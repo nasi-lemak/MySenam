@@ -407,8 +407,19 @@ optionally to one sport, to bookings of at least N hours (which is how a bulk
 discount is expressed), to a date range the **booking** must fall in, to certain
 **weekdays and hours of the day** (below), to a number of uses, and to a
 customer's [first booking](#first-time-codes). Codes are for bookings of court
-time or places on a resource; a class enrolment, a pass and a membership take
-none ([known limitations](../roadmap/known-limitations.md#several-courts-at-once-the-weeks-prices-and-off-peak-codes)).
+time or places on a resource, including a single paid drop-in class place booked online.
+A whole class term, multiple places enrolled together, a membership-included
+place, a pass and a membership take no code. Counter class enrolment is outside
+this draft.
+
+For a drop-in class the form checks the code via `POST /api/classes/promo`
+against the class fee and shows the discounted price before confirming. It
+sends `promoCode` and `expectedClassCents` to the enrolment route. The same
+`applyAskedDiscounts` engine claims the code inside the enrolment transaction;
+if the code is refused or the fee changes, the entire enrolment rolls back.
+Extras remain separate and follow the existing addon rules. The quote is
+advisory, does not reserve a place or code, and uses the existing sport,
+duration, date, first-time and usage-limit rules.
 
 **Off-peak codes.** A code can be limited to some weekdays (Monday to Friday)
 and to hours of the day (09:00 to 17:00), or either; with neither it is good
@@ -572,7 +583,7 @@ form and route), the venue's API key (`POST /api/v1/bookings`), several
 courts at once and lessons. The refusal's
 code is `ONE_DISCOUNT` where the venue gives one discount at a time and
 `STK_NOT_COMBINABLE` where the code does not combine; each route returns it as
-`promoErrorCode` beside `promoError`. A class enrolment takes neither.
+`promoErrorCode` beside `promoError`. A single paid online drop-in class place can take a checked promo code, but not a concession.
 
 **The same request, the same price.** The form, the counter and the venue's
 API key put the discounts asked for on through one function
