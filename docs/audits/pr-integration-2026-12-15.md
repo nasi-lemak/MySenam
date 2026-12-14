@@ -149,6 +149,8 @@ are the known-limitations numbers where one was given.
 | Date | Commit | What | Result |
 | --- | --- | --- | --- |
 | 15 Dec 2026 | integration after merges | `tsc --noEmit`, `eslint . --max-warnings 0`, `tests/docs.test.ts` | Typecheck one error, lint three warnings, documentation three failures (five routes not in the HTTP reference, a stale feature-status count); all fixed, then all pass |
+| 15 Dec 2026 | integration after merges (`1ce6e03`), before any review | Full PGlite suite (`npx vitest run`) | 9,550 passed, 43 failed, 15 skipped, plus 17 Edge `node --test` files wrongly collected by vitest. The 43 failures were in 34 files of guardrail and other areas' tests the PRs broke (route classes, staff branches, announcements, field names, date words, page weight, three migration-upgrade tests, security headers, the venue page's order, the site's name in phrases): none of the PRs had run the full suite |
+| 15 Dec 2026 | after the defects, play, Edge, access and plans corrections (`ce8f1e7`) | The 34 files again | 24 failures in 20 files remain; assigned to a fixer (guardrails), the reporting and the money reviewers |
 | 15 Dec 2026 | integration after merges | Edge package `node --test` (`edge/`, `edge/access/`) | 70 of 70, 5 of 5 (the `edge/access/` package was later folded into `edge/`) |
 
 ## Decisions for the owner
