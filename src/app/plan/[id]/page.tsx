@@ -17,6 +17,6 @@ export default async function GroupPlanPage({ params }: { params: Promise<{ id: 
   const userId = session ? ((await getUserByToken(session))?.id ?? null) : null;
   const plan = await groupPlan(id, userId, jar.get(PLAN_VOTER_COOKIE)?.value);
   if (!plan) notFound();
-  const proposal = await groupCourtProposal(plan, (await currentStorefront())?.venueIds);
+  const proposal = await groupCourtProposal(plan, (await currentStorefront())?.venueIds, userId);
   return <GroupPlanPanel plan={plan} proposal={proposal} />;
 }
