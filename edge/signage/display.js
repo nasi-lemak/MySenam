@@ -1,6 +1,6 @@
 import {statusAt,words} from "/display-model.js";
 const el=id=>document.getElementById(id);
-let snapshot=null, received=0, lease=0, locale="en", busy=false;
+let snapshot=null, received=0, wallReceived=0, lease=0, locale="en", busy=false;
 function offline(){
   snapshot=null;document.body.classList.add("offline");
   el("courts").replaceChildren();el("clock").textContent="";
@@ -8,7 +8,7 @@ function offline(){
   el("notice").textContent=words[locale].offline;el("foot").textContent=words[locale].disclaimer;
 }
 function draw(){
-  if(!snapshot||performance.now()-received>=lease){offline();return;}
+  if(!snapshot||performance.now()-received>=lease||Date.now()<wallReceived||Date.now()-wallReceived>=lease){offline();return;}
   const now=Date.parse(snapshot.serverNow)+performance.now()-received;
   const w=words[locale], fmt=new Intl.DateTimeFormat(locale,{timeZone:snapshot.timeZone,hour:"numeric",minute:"2-digit"});
   const time=t=>fmt.format(new Date(t));
@@ -41,7 +41,7 @@ async function refresh(){
     if(data.offline){offline();return;}
     const remaining=Date.parse(data.expiresAt)-Date.parse(data.serverNow)-(performance.now()-start);
     if(!Number.isFinite(remaining)||remaining<=0||!Array.isArray(data.courts))throw Error("stale");
-    snapshot=data;received=performance.now();lease=Math.min(remaining,10000);
+    snapshot=data;received=performance.now();wallReceived=Date.now();lease=Math.min(remaining,10000);
     draw();
   }catch{offline();}
   finally{clearTimeout(timeout);busy=false;}
