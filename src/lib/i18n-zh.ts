@@ -1000,6 +1000,8 @@ export const ZH: Record<Phrase, string> = {
   "pmatch.title": "寻找合适的球友",
   "pmatch.explain": "MySenam 可为两位同意匹配的单人玩家推荐合适的公开场地和时间，不共享联系方式。",
   "pmatch.waiting": "正在寻找合适的需求，请稍后查看更新。",
+  "pmatch.paused": "该建议已结束或不可用。如仍想运动，请停止匹配后重新开启。",
+  "pmatch.gameLinked": "球局已关联，请查看当前详情。",
   "pmatch.off": "匹配已关闭。可在下方符合条件的已保存需求中开启。",
   "pmatch.quote": "场地报价：总计 {total}，以结账为准。",
   "pmatch.waitOther": "您已接受，正在等待另一位玩家。",
