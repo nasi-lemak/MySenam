@@ -482,3 +482,15 @@ Plan disk-space management and preserve active and previous releases.
 No cloud download, fleet orchestration, health-gated activation, automatic
 maintenance scheduling, container updates, or on-device deployment testing
 is included in this pilot.
+
+
+## Verification and release gate
+
+See [verification and physical commissioning](VERIFICATION.md) for the
+per-site acceptance matrix and evidence template. Run `npm run check` from
+`edge/` before release. The added resilience and mixed-brand tests exercise
+the scheduler and HA/Shelly/MQTT adapter routing with simulated time and
+injected transports; physical device compatibility is not established.
+Automatic off requires consecutive empty observations within a bounded
+monotonic observation gap; clock discontinuities invalidate a snapshot.
+Do not enable apply mode based on simulated results alone.
