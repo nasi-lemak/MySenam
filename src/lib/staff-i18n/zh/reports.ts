@@ -37,6 +37,7 @@ const zh: Record<keyof typeof en, string> = {
   "fill.socialText": "新手友好的{sport}社交活动 — {venue}，{date}，{time}。仅为建议，发布前请确认场地、组织者、容量、安全要求及价格。",
   "fill.socialNote": "复制并调整草稿。尚未安排或发送消息，请使用常规预订或活动流程。",
   "fill.history": "优惠活动 · 过去30天及即将到来",
+  "fill.observed": "{n} 笔已确认且无支付保留的预订 · 记录的预订金额 {value} · 记录的折扣 {discount}",
   "fill.historyNote": "优惠码使用次数为实际兑换记录，并非新增预订或净收入的证明。",
   "fill.noOffers": "暂无已追踪优惠。",
   "fill.uses": "已使用 {n}/{max} 次",
