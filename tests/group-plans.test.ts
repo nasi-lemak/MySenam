@@ -9,6 +9,9 @@ vi.mock("next/headers", () => ({
 }));
 
 import { POST as create } from "../src/app/api/plans/route";
+import { POST as propose } from "../src/app/api/plans/[id]/court/route";
+import { groupCourtProposal, proposeGroupCourt, readCourtProposal } from "../src/lib/group-plan-court";
+import { createCourt, createVenue } from "../src/lib/store";
 import { PATCH as close, POST as vote } from "../src/app/api/plans/[id]/route";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
@@ -108,5 +111,45 @@ describe("group date polls", () => {
     const context = { params: Promise.resolve({ id }) };
     expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(404);
     expect(await groupPlan(id, null)).toMatchObject({ closed: false, selected: null });
+  });
+  it("validates proposal identifiers without accepting price or arbitrary paths", () => {
+    expect(readCourtProposal({ venueId: 1, courtId: 2, startMin: 1080, price: 1, path: "https://example.com" }))
+      .toEqual({ venueId: 1, courtId: 2, startMin: 1080 });
+    expect(readCourtProposal({ venueId: "1", courtId: 2, startMin: 1080 })).toBeNull();
+    expect(readCourtProposal({ venueId: 1, courtId: 2, startMin: 1440 })).toBeNull();
+    expect(readCourtProposal({ venueId: 1, courtId: 2, startMin: 1080.5 })).toBeNull();
+  });
+
+  it("shares an owner-selected live court without granting booking authority", async () => {
+    const organiser = await user(6);
+    const other = await user(7);
+    const venue = await createVenue({ name: "Group proposal arena", area: "Petaling Jaya", address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
+    if (!venue.ok) throw new Error("venue");
+    const court = await createCourt({ venueId: venue.venue.id, name: "Court A", sport: "badminton", offPeakRate: 30, peakRate: 40 });
+    if (!court.ok) throw new Error("court");
+    const values = input();
+    const created = await create(request("/api/plans", "POST", values, organiser.cookie));
+    expect(created.status).toBe(201);
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    const path = `/api/plans/${id}/court`;
+    const choice = { venueId: venue.venue.id, courtId: court.court.id, startMin: 18 * 60 };
+    expect((await propose(request(path, "POST", choice), context)).status).toBe(401);
+    expect((await propose(request(path, "POST", choice, organiser.cookie), context)).status).toBe(409);
+    expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(200);
+    expect((await propose(request(path, "POST", choice, other.cookie), context)).status).toBe(409);
+    expect(await proposeGroupCourt(id, organiser.id, choice, [])).toBe(false);
+    expect((await propose(request(path, "POST", { ...choice, startMin: 12 * 60 }, organiser.cookie), context)).status).toBe(409);
+    expect((await propose(request(path, "POST", choice, organiser.cookie), context)).status).toBe(200);
+    const plan = (await groupPlan(id, null))!;
+    const proposal = await groupCourtProposal(plan);
+    expect(proposal).toMatchObject({ venueName: "Group proposal arena", courtName: "Court A", startMin: 1080, endMin: 1140 });
+    expect(proposal?.path).toContain("via=shared");
+    expect(proposal?.path).toContain(`date=${values.dates[0]}`);
+    expect(proposal?.path).not.toContain(id);
+    expect(await groupCourtProposal(plan, [])).toBeNull();
+    await getDb().prepare("UPDATE venues SET access = 'private' WHERE id = ?").run(venue.venue.id);
+    expect(await groupCourtProposal(plan)).toBeNull();
+    expect((await propose(request(path, "POST", choice, organiser.cookie), context)).status).toBe(409);
   });
 });
