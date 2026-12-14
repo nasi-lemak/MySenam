@@ -95,7 +95,8 @@ export async function proposePlayMatches(): Promise<number> {
   let searches = 0;
   let checked = 0;
   for (const a of candidates) {
-    if (used.has(a.id) || searches >= 8 || checked >= 24) break;
+    if (searches >= 8 || checked >= 24) break;
+    if (used.has(a.id)) continue;
     await db.prepare("UPDATE play_intents SET match_checked_at = now() WHERE id = ? AND match_opted_at IS NOT NULL").run(a.id);
     const partners = await db.prepare(ACTIVE_REQUEST + " AND " + NO_PROPOSAL +
       " AND i.user_id <> ? AND i.sport = ? AND i.area = ? AND i.play_date = ? AND i.minutes = ? AND i.people = 1 AND i.max_share IS NOT NULL" +
