@@ -1416,6 +1416,13 @@ export const MS: Record<Phrase, string> = {
   "classes.enrolFailed": "Pendaftaran gagal",
 
   // Menyemak tempahan
+  "err.BOOKING_MANAGEMENT_REQUIRED": "Buka pautan tempahan bertandatangan anda atau log masuk untuk mengurus tempahan ini.",
+  "mine.recoveryTitle": "Tempahan ditemui — sahkan akses",
+  "mine.recoveryNote": "Buka pautan dalam pengesahan tempahan, log masuk ke akaun pemilik tempahan atau minta e-mel baharu. Jika tiada akses kepada e-mel itu atau anda tidak pernah memberikannya, hubungi pusat.",
+  "mine.recoverySend": "E-mel pautan tempahan saya",
+  "mine.recoverySent": "Jika alamat e-mel direkodkan pada tempahan, pautan pemulihan telah diminta. Semak peti masuk dan spam.",
+  "mine.recoverySubject": "Pautan pemulihan tempahan MySenam anda",
+  "mine.recoveryBody": "Anda meminta akses kepada tempahan anda. Buka pautan peribadi ini dalam masa 30 minit: {link}. Abaikan e-mel ini jika anda tidak memintanya.",
   "mine.title": "Tempahan Saya",
   "mine.intro": "Masukkan kod tempahan dan nombor telefon yang anda guna semasa menempah.",
   "mine.code": "Kod tempahan",
