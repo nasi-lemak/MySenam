@@ -5,6 +5,7 @@ import { listVenues, listVenuesByIds } from "@/lib/store";
 import { pruneIfDue } from "@/lib/privacy";
 import { hasTwoFactor, twoFactorRequired, twoFactorStatus } from "@/lib/two-factor";
 import { staffMay } from "@/lib/roles";
+import { isMarketplace } from "@/lib/mode";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,7 @@ export async function GET(req: NextRequest) {
     branches,
     twoFactor: await twoFactorStatus(admin),
     canManage: admin.role !== "desk",
+    courtFillEnabled: isMarketplace() && admin.role === "manager",
     may: staffMay(admin.role),
   });
 }
