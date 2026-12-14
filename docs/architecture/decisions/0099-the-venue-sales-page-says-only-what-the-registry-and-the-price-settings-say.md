@@ -45,6 +45,7 @@ its feature-status row, and the invoices already price a venue from one function
    *Previous*/*Next* with script, every step listed without), and a journey step of the public guide that one of them
    shows displays it, labelled as a real screen at a demo venue, in place of its illustration. Still screenshots: the
    script that takes them books nothing, since a booking it made would be real and end the demo.
+   *Amended 14 December 2026:* a separately labelled interactive sample uses only a small synthetic browser state, never the actual application, server mutations, sessions or integrations. The original screenshot claims and restrictions remain; the isolated live application sandbox is still deferred.
 5. **The door wording corrected.** *The team's:* the registry gained `door-devices` (a venue's own door or turnstile asking
    the entry API who may enter, built and integration-dependent), and the unsupported `door-credentials` now says what it
    is: one keypad code per person is not built, and revealing a shared code records who was shown it, not who walked in.

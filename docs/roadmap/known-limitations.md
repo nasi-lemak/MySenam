@@ -905,10 +905,7 @@ The public guide, the setup journey, the playbook and the contextual help
   by the data. The capabilities' outcomes (*why it matters*) are written in
   English and machine-assisted in Malay, Chinese and Tamil, awaiting native
   review; they say what a capability is for, never what it will save or earn,
-  and nothing measures whether a venue sees that result. It has no interactive demo:
-  its walkthrough is screenshots of the application at a demo venue, which a
-  visitor pages through but cannot use (a sandbox is a [roadmap](roadmap.md)
-  proposal), and no dark theme (the application has none). Its ten screens are
+  and nothing measures whether a venue sees that result. Its separate browser-only interactive sample uses illustrative data and does not exercise the real application. The screenshot walkthrough remains non-operational; an isolated live application sandbox is still deferred ([roadmap](roadmap.md)). It has no dark theme (the application has none). Its ten screens are
   retaken by hand (`scripts/for-venues-shots.mjs`) when the screens they show
   change, so a screen can lag the application until then; they are English
   only, under words in the visitor's language. The staff screens are taken as

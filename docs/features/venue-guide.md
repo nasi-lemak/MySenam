@@ -1298,9 +1298,11 @@ people are tabs (arrow keys, Home and End) and each shows one step at a time
 with *Previous*, *Next* and the steps listed beside it; a picture is loaded
 lazily, only when its step is shown, at its own width and height so nothing
 moves. It is captioned as real screens at a demo venue with invented data.
-There is no live demo to click through: the page points to the draft a venue
-sets up and tests before going live (a sandbox is a
-[roadmap](../roadmap/roadmap.md) proposal).
+There is no live application demo to click through: the page points to the draft a venue sets up and tests before going live (an isolated live application sandbox remains on the [roadmap](../roadmap/roadmap.md)).
+
+### Interactive sample venue
+
+A separately labelled browser-only simulation at `/for-venues#interactive-demo` supplements the actual screenshots. Six synthetic badminton court-hours support customer booking, front-desk sample payment and check-in, and a manager's 20% morning offer and sample totals. The same local state is shared across the three roles, with reset and reload clearing changes. No API, account, real venue, payment, message, persistence or new telemetry is used by the simulation. Prices are illustrative and use the install currency, not its actual venue rates. This is not a working copy of the application; actual workflows, roles and integration behaviour are not verified by it. The sample is reachable from the main sales hero, tailored choices and industry pages; the screenshot tour remains available without JavaScript.
 
 A journey step of the public guide that one of these screens shows (`real` in
 `STEP_LIST`: choosing a court, the price, the day list, booking at the counter,

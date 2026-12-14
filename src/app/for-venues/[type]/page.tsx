@@ -4,6 +4,7 @@ import { BUSINESS_TONES } from "@/lib/icons/glyphs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { demoText } from "@/components/fit/venue-demo-text";
 import FitGuide from "@/components/fit/FitGuide";
 import { priceLine } from "@/components/fit/offer-text";
 import PricingPreview from "@/components/fit/PricingPreview";
@@ -87,6 +88,7 @@ export default async function ForVenueTypePage({ params, searchParams }: Props) 
         </p>
       </header>
       <FitGuide view={view} t={t} price={priceLine(t, offer)} />
+      <p><Link href="/for-venues#interactive-demo" className="font-semibold text-brand-800 underline">{demoText(t.locale).title}</Link></p>
       <PricingPreview t={t} offer={offer} />
       <SalesCount beacons={pageCounts(known.id)} />
     </div>

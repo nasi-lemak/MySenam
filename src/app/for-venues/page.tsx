@@ -11,6 +11,9 @@ import GettingStarted from "@/components/fit/GettingStarted";
 import IntegrationsOverview from "@/components/fit/IntegrationsOverview";
 import OfferFacts from "@/components/fit/OfferFacts";
 import PricingPreview from "@/components/fit/PricingPreview";
+import InteractiveVenueDemo from "@/components/fit/InteractiveVenueDemo";
+import { demoText } from "@/components/fit/venue-demo-text";
+import { currencySymbol } from "@/lib/region";
 import ProductTour from "@/components/fit/ProductTour";
 import SalesCount from "@/components/fit/SalesCount";
 import VenueFaq, { venueFaqItems } from "@/components/fit/VenueFaq";
@@ -93,6 +96,7 @@ export default async function ForVenuesPage({ searchParams }: Props) {
         </header>
         <FitPicker selection={selection} t={t} guidesHeading="h2" />
         <FitGuide view={view} t={t} price={priceLine(t, offer)} />
+        <p><Link href="/for-venues#interactive-demo" className="font-semibold text-brand-800 underline">{demoText(t.locale).title}</Link></p>
         <PricingPreview t={t} offer={offer} />
         {ai}
         <SalesCount beacons={pageCounts("for-venues", selection)} />
@@ -127,6 +131,7 @@ export default async function ForVenuesPage({ searchParams }: Props) {
       </section>
 
       <CapabilityOverview t={t} />
+      <InteractiveVenueDemo text={demoText(t.locale)} currency={currencySymbol()} />
       <ProductTour t={t} />
       <PricingPreview t={t} offer={offer} />
       <GettingStarted t={t} offer={offer} />
