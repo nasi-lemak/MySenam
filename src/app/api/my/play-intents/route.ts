@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   }
   if (body.action !== "save" || body.consent !== true || !isMarketplace() || await storefrontForRequest(req))
     return NextResponse.json({ error: "Explicit consent required on the marketplace." }, { status: 400, headers });
-  const [sports, areas] = await Promise.all([sportsOfferedAt(), listAreas()]);
+  const [sports, areas] = await Promise.all([sportsOfferedAt(undefined, { courtsOnly: true }), listAreas()]);
   const intent = readPlayIntent(body, sports, areas);
   if (!intent) return NextResponse.json({ error: "Choose valid play preferences." }, { status: 400, headers });
   const id = await savePlayIntent(user.id, intent);
