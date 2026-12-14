@@ -1031,7 +1031,7 @@ export const MS: Record<Phrase, string> = {
   "pmatch.enable": "Carikan saya pemain",
   "pmatch.enabled": "Padanan dihidupkan untuk permintaan ini",
   "fillDemand.explain": "Pilihan: benarkan venue melihat permintaan ini hanya dalam julat permintaan kawasan, sukan dan tarikh daripada sekurang-kurangnya lima orang dewasa yang bersetuju. Nama, butiran hubungan, masa individu dan bajet tidak ditunjukkan. Ini bukan kebenaran menerima tawaran. Perlu umur diisytiharkan 18+ dan e-mel disahkan.",
-  "fillDemand.enable": "Kongsi isyarat permintaan tanpa nama",
+  "fillDemand.enable": "Kongsi isyarat permintaan agregat",
   "fillDemand.stop": "Hentikan perkongsian permintaan",
   "fillDemand.on": "Termasuk dalam permintaan agregat semasa permintaan ini aktif.",
   "fillDemand.error": "Pilihan tidak dapat diubah. Semak akaun dan cuba lagi.",
