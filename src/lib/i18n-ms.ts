@@ -4070,6 +4070,7 @@ export const MS: Record<Phrase, string> = {
   "err.ATTEMPT_KEY_TAKEN": "Tempahan ini sudah dihantar dengan butiran lain. Semak Tempahan Saya sebelum menempah lagi.",
   "err.ATTEMPT_BUSY": "Tempahan ini masih sedang dibuat. Semak Tempahan Saya sebentar lagi sebelum mencuba lagi.",
   "err.ATTEMPT_KEY_REUSED": "Tempahan ini sudah dihantar dengan pilihan lain (hari, masa, gelanggang, orang, tambahan atau cara bayaran). Tiada lagi yang ditempah. Semak Tempahan Saya dahulu; untuk membuat tempahan lain, tutup borang ini dan pilih masa sekali lagi.",
+  "err.ATTEMPT_KEY_EXPIRED": "Permintaan tempahan ini telah tamat tempoh. Tiada tempahan tambahan dibuat. Semak Tempahan Saya dahulu. Jika masih perlu menempah, tutup borang ini dan pilih masa semula.",
   "err.ATTEMPT_PARTIAL": "Hanya {made} daripada {of} tempahan yang anda minta telah dibuat: {codes}. Tempahan itu kekal dan ada dalam Tempahan Saya. Tidak ditempah: {missing}. Tiada lagi yang ditempah daripada permintaan ini: untuk menempah tarikh itu, pilih semula sebagai tempahan baharu. Kami telah dimaklumkan dan akan menyemak bayarannya.",
   "err.ATTEMPT_UNRESOLVED": "Tempahan anda telah dibuat ({codes}), tetapi permintaan terhenti sebelum kami dapat mengesahkan selebihnya, seperti bayaran, pas, tambahan atau jurulatih. Tempahan itu kekal dan ada dalam Tempahan Saya: jangan tempah sekali lagi. Kami telah dimaklumkan dan akan menyemaknya.",
   "q8b.contact.call": "Hubungi {venue}:",

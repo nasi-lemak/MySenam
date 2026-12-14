@@ -74,6 +74,7 @@ export async function POST(req: NextRequest) {
   if (claim.state === "answered") return NextResponse.json(claim.body, { status: 201 });
   if (claim.state === "foreign") return refusal(refuse("ATTEMPT_KEY_TAKEN"), 409);
   if (claim.state === "mismatch") return refusal(refuse("ATTEMPT_KEY_REUSED"), 409);
+  if (claim.state === "expired") return refusal(refuse("ATTEMPT_KEY_EXPIRED"), 409);
   if (claim.state === "busy" && !claim.bookings?.length) return refusal(refuse("ATTEMPT_BUSY"), 409);
   // Stopped part-way before (B124, B150): which bookings stand, never "done", nothing booked or paid again; the owners are told
   // where it was left to a person. Said to the customer booking by booking (`stopped`: the date, time and court, whether it

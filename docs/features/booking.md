@@ -1974,6 +1974,18 @@ browser's own *Failed to fetch*; the lesson form does the same.
 
 ### A booking sent twice
 
+**Expired attempt keys (B154, draft).** The form now creates a versioned random key with its issue time.
+A missing versioned key older than seven days (or more than five minutes ahead of the server clock) cannot
+start a booking. Existing answers and unresolved attempts keep their existing replay and recovery rules.
+When retention deletes an answered, settled or reconciled attempt, it keeps only a SHA-256 digest of the key
+and its expiry, not the answer, caller, fingerprint, dates, payments or booking links. The marker is retained
+one day for versioned keys (covering clock skew), and 400 days for legacy opaque keys, or until a later
+recorded booking-plan horizon. A retry of a retired key receives `ATTEMPT_KEY_EXPIRED`, asking the customer
+to check My Booking before choosing a new time. Legacy opaque keys already pruned before this migration,
+or retried after the marker expires, cannot be distinguished from new legacy keys. Unkeyed API requests
+are unchanged. The retention policy and concurrency behavior require release review.
+
+
 Every choice made on the grid or a lesson form carries a key of its own
 (`attemptKey`, a random identifier made in the browser, `lib/attempt-key.ts`),
 made afresh when the court, time, length or day changes and kept across every
