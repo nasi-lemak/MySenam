@@ -31,6 +31,8 @@ import { createBooking, createCourt, createVenue } from "../src/lib/store";
 import { PATCH as close, POST as vote } from "../src/app/api/plans/[id]/route";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
+import { eraseCustomer, exportCustomerData } from "../src/lib/privacy";
+import { savePlayIntent } from "../src/lib/play-intents";
 import { groupPlan, MAX_PLAN_BALLOTS, ownedPlans, planExpiry, PLAN_VOTER_COOKIE, pruneGroupPlans, readPlanInput } from "../src/lib/group-plans";
 import { addDays, todayISO } from "../src/lib/time";
 
@@ -616,6 +618,49 @@ describe("group date polls", () => {
     expect(await recoverGroupPlan(id, organiser.id, later, 0)).toBe(true);
     const { expires_at } = await getDb().prepare("SELECT expires_at FROM group_plans WHERE id = ?").get(id) as { expires_at: string | Date };
     expect(new Date(expires_at).getTime()).toBeGreaterThan(new Date(addDays(todayISO(), 42) + "T00:00:00Z").getTime());
+  });
+
+  it("never refuses stopping the emails or taking the pay link off by a rate limit; only turning them on is counted", async () => {
+    const organiser = await user(18);
+    const friend = await user(19);
+    await getDb().prepare("UPDATE users SET email_confirmed_at = now() WHERE id = ?").run(friend.id);
+    const created = await create(request("/api/plans", "POST", input(), organiser.cookie));
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    const followPath = `/api/plans/${id}/follow`;
+    for (let i = 0; i < 10; i++) expect((await follow(request(followPath, "POST", { on: true }, friend.cookie), context)).status).toBe(200);
+    expect((await follow(request(followPath, "POST", { on: true }, friend.cookie), context)).status).toBe(429);
+    for (let i = 0; i < 12; i++) expect((await follow(request(followPath, "POST", { on: false }, friend.cookie), context)).status).toBe(200);
+    expect(await planFollowStatus(id, friend.id)).toBe("off");
+
+    const sharePath = `/api/plans/${id}/payment-share`;
+    for (let i = 0; i < 10; i++) expect((await togglePayShare(request(sharePath, "POST", { enabled: true, revision: 0 }, organiser.cookie), context)).status).toBe(409);
+    expect((await togglePayShare(request(sharePath, "POST", { enabled: true, revision: 0 }, organiser.cookie), context)).status).toBe(429);
+    for (let i = 0; i < 12; i++) expect((await togglePayShare(request(sharePath, "POST", { enabled: false, revision: 0 }, organiser.cookie), context)).status).toBe(200);
+  });
+
+  it("gives the account its plans, follows and saved requests in its export without any link's secret, and closing the account removes them", async () => {
+    const organiser = await user(20);
+    const friend = await user(21);
+    const db = getDb();
+    await db.prepare("UPDATE users SET email_confirmed_at = now() WHERE id = ?").run(friend.id);
+    const id = (await (await create(request("/api/plans", "POST", input(), organiser.cookie))).json()).path.split("/").at(-1) as string;
+    const theirs = (await (await create(request("/api/plans", "POST", input(), friend.cookie))).json()).path.split("/").at(-1) as string;
+    expect((await follow(request(`/api/plans/${id}/follow`, "POST", { on: true }, friend.cookie), { params: Promise.resolve({ id }) })).status).toBe(200);
+    const intent = await savePlayIntent(friend.id, { sport: "badminton", area: "Petaling Jaya", date: addDays(todayISO(), 2), fromHour: 18, toHour: 20, minutes: 60, people: 2, maxShare: null });
+    expect(intent).toBeTruthy();
+    const out = (await exportCustomerData(friend.id))!;
+    expect(out.groupPlans).toHaveLength(1);
+    expect(out.groupPlanFollows).toHaveLength(1);
+    expect(out.playIntents).toHaveLength(1);
+    const file = JSON.stringify(out);
+    for (const secret of [id, theirs, intent!]) expect(file).not.toContain(secret);
+    expect((await eraseCustomer(friend.id)).ok).toBe(true);
+    expect(await db.prepare("SELECT 1 FROM group_plans WHERE owner_id = ?").get(friend.id)).toBeUndefined();
+    expect(await db.prepare("SELECT 1 FROM group_plan_followers WHERE user_id = ?").get(friend.id)).toBeUndefined();
+    expect(await db.prepare("SELECT 1 FROM play_intents WHERE user_id = ?").get(friend.id)).toBeUndefined();
+    // The organiser's plan stands; only the follower left it.
+    expect(await groupPlan(id, organiser.id)).not.toBeNull();
   });
 });
 

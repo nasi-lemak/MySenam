@@ -6,7 +6,10 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
 
-import { registerUser } from "../src/lib/auth";
+import { NextRequest } from "next/server";
+import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
+import { POST as intents } from "../src/app/api/my/play-intents/route";
+import { myVenueDemandConsents } from "../src/lib/court-fill-demand";
 import { getDb } from "../src/lib/db";
 import { openGame } from "../src/lib/games";
 import { makeItHappen } from "../src/lib/make-it-happen";
@@ -117,5 +120,36 @@ describe("Make It Happen", () => {
     expect(scopedOut.courts).toEqual([]);
     await getDb().prepare("UPDATE open_games SET visibility = 'private' WHERE id = ?").run(game.game.id);
     expect((await makeItHappen(intent, null, [venue.venue.id])).games).toEqual([]);
+  });
+
+  it("never refuses removing a request or withdrawing it from venues' demand by a rate limit; saving and agreeing are counted", async () => {
+    vi.stubEnv("MYSENAM_MARKETPLACE", "on");
+    try {
+      const venue = await createVenue({ name: "Intent limits venue", area, address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
+      if (!venue.ok) throw new Error("venue");
+      if (!(await createCourt({ venueId: venue.venue.id, name: "Court L", sport, offPeakRate: 30, peakRate: 40 })).ok) throw new Error("court");
+      const player = await user(7);
+      await getDb().prepare("UPDATE users SET email_confirmed_at = now() WHERE id = ?").run(player.id);
+      if (!(await saveProfile(player.id, { adult: true })).ok) throw new Error("profile");
+      const cookie = `${SESSION_COOKIE}=${(await createSession(player.id)).token}`;
+      const post = (body: unknown) => intents(new NextRequest("http://localhost/api/my/play-intents", {
+        method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body),
+      }));
+      const save = { action: "save", consent: true, ...input() };
+      const saved = await post(save);
+      expect(saved.status).toBe(201);
+      const { id } = await saved.json() as { id: string };
+      expect((await post({ action: "demand", id, on: true })).status).toBe(200);
+      for (let i = 0; i < 8; i++) expect((await post(save)).status).toBe(201);
+      // Ten saves and agreements in the hour: the eleventh is refused, but withdrawing and removing never are.
+      expect((await post({ action: "demand", id, on: true })).status).toBe(429);
+      expect((await post(save)).status).toBe(429);
+      for (let i = 0; i < 3; i++) expect((await post({ action: "demand", id, on: false })).status).toBe(200);
+      expect(await myVenueDemandConsents(player.id)).toEqual([]);
+      expect((await post({ action: "remove", id })).status).toBe(200);
+      expect(await myPlayIntents(player.id)).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

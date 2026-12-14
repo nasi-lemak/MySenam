@@ -16,10 +16,13 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Sign in." }, { status: 401, headers });
   if (req.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json")
     return NextResponse.json({ error: "Expected JSON." }, { status: 415, headers });
-  const limited = await rateLimitSubject("planCreate", `play-intent:${user.id}`);
-  if (limited) return limited;
   const body = await readJsonObject(req);
   if (body instanceof NextResponse) return body;
+  // Removing a request or withdrawing it from venues' demand is never refused by a limit; saving and agreeing are counted.
+  if (body.action === "save" || (body.action === "demand" && body.on === true)) {
+    const limited = await rateLimitSubject("playIntent", `account:${user.id}`);
+    if (limited) return limited;
+  }
   if (body.action === "demand" && typeof body.id === "string" && typeof body.on === "boolean") {
     if (body.on && (!isMarketplace() || await storefrontForRequest(req))) return NextResponse.json({ error: "Unavailable." }, { status: 404, headers });
     const ok = await setVenueDemandConsent(user.id, body.id, body.on);

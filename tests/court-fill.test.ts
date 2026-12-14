@@ -7,7 +7,10 @@ vi.mock("next/headers", () => ({
 }));
 
 import { registerUser } from "../src/lib/auth";
-import { createAdmin } from "../src/lib/admin-auth";
+import { NextRequest } from "next/server";
+import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
+import { GET as fillRead, POST as fillApprove } from "../src/app/api/admin/court-fill/route";
+import { rateLimitSubject } from "../src/lib/rate-limit";
 import { getDb } from "../src/lib/db";
 import { saveProfile } from "../src/lib/player-profiles";
 import { savePlayIntent, removePlayIntent } from "../src/lib/play-intents";
@@ -123,6 +126,50 @@ describe("Fill My Empty Courts", () => {
       expect((await courtFillOffers(admin, venueId, sport, date))[0].code).toBe(offer.code);
       await removePlayIntent(users[4].id, users[4].request);
       expect(await venueDemandBand(area, sport, date)).toBeNull();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("counts a manager's reads of empty hours in Fill's own limit, not the group plans' votes", async () => {
+    vi.stubEnv("MYSENAM_MARKETPLACE", "on");
+    try {
+      const v = await createVenue({ name: "Fill limit venue", area: "Fill limit area", address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
+      if (!v.ok) throw new Error(v.error);
+      const manager = await createAdmin({ name: "Fill limit manager", email: "fill-limit-manager@example.my", password: "example password", venueId: v.venue.id });
+      if (!manager.ok) throw new Error(manager.error);
+      const cookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(manager.admin.id)).token}`;
+      const read = () => fillRead(new NextRequest(`http://localhost/api/admin/court-fill?venueId=${v.venue.id}&sport=badminton&date=${addDays(todayISO(), 1)}`, { headers: { cookie } }));
+      expect((await read()).status).not.toBe(429);
+      // The group plans' vote bucket for this account is no part of it; Fill's own, used up, is.
+      for (let i = 0; i < 40; i++) await rateLimitSubject("planVote", `court-fill-read:${manager.admin.id}`);
+      expect((await read()).status).not.toBe(429);
+      for (let i = 0; i < 30; i++) await rateLimitSubject("courtFillRead", `admin:${manager.admin.id}`);
+      expect((await read()).status).toBe(429);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("answers a manager for their own venue only, and never the desk", async () => {
+    vi.stubEnv("MYSENAM_MARKETPLACE", "on");
+    try {
+      const mine = await createVenue({ name: "Fill own venue", area: "Fill own area", address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
+      const theirs = await createVenue({ name: "Fill their venue", area: "Fill their area", address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
+      if (!mine.ok || !theirs.ok) throw new Error("venue");
+      const cookieOf = async (role: "manager" | "desk") => {
+        const made = await createAdmin({ name: "Fill " + role, email: `fill-scope-${role}@example.my`, password: "example password", venueId: mine.venue.id, role });
+        if (!made.ok) throw new Error(made.error);
+        return `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(made.admin.id)).token}`;
+      };
+      const manager = await cookieOf("manager");
+      const desk = await cookieOf("desk");
+      const date = addDays(todayISO(), 1);
+      const read = (cookie: string, venueId: number) => fillRead(new NextRequest(`http://localhost/api/admin/court-fill?venueId=${venueId}&sport=badminton&date=${date}`, { headers: { cookie } }));
+      const approve = (cookie: string, venueId: number) => fillApprove(new NextRequest("http://localhost/api/admin/court-fill", {
+        method: "POST", headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ venueId, sport: "badminton", date, startMin: 600, percent: 10, expectedTotal: 30, confirmed: true }),
+      }));
+      expect((await read(manager, theirs.venue.id)).status).toBe(403);
+      expect((await approve(manager, theirs.venue.id)).status).toBe(403);
+      expect((await read(desk, mine.venue.id)).status).toBe(403);
+      expect((await approve(desk, mine.venue.id)).status).toBe(403);
     } finally { vi.unstubAllEnvs(); }
   });
 });

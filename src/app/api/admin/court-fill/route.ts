@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   if (!Number.isSafeInteger(venueId) || venueId <= 0) return json({ error: "Choose a venue." }, 400);
   const denied = denyVenue(admin, venueId);
   if (denied) return denied;
-  const limited = await rateLimitSubject("planVote", "court-fill-read:" + admin.id);
+  const limited = await rateLimitSubject("courtFillRead", `admin:${admin.id}`);
   if (limited) return limited;
   await releaseExpiredHolds();
   const report = await courtFillReport(admin, venueId, sport, date);
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       typeof startMin !== "number" || typeof percent !== "number" || typeof expectedTotal !== "number" || confirmed !== true) return json({ error: "Review and approve a valid offer." }, 400);
   const denied = denyVenue(admin, venueId);
   if (denied) return denied;
-  const limited = await rateLimitSubject("planCreate", "court-fill-approve:" + admin.id);
+  const limited = await rateLimitSubject("courtFillApprove", `admin:${admin.id}`);
   if (limited) return limited;
   const result = await approveFillOffer(admin, { venueId, sport, date, startMin, percent, expectedTotal });
   return result ? json(result, 201) : json({ error: "The opportunity changed, is not off-peak, or already has an offer." }, 409);

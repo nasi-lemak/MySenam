@@ -24,13 +24,16 @@ export async function POST(req: NextRequest, { params }: Context) {
   if (!user) return NextResponse.json({ error: "Sign in." }, { status: 401, headers });
   if (req.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json")
     return NextResponse.json({ error: "Expected JSON." }, { status: 415, headers });
-  const limited = await rateLimitSubject("planCreate", `payment-share:${user.id}`);
-  if (limited) return limited;
   const body = await readJsonObject(req);
   if (body instanceof NextResponse) return body;
   const { enabled, revision } = body;
   if (typeof enabled !== "boolean" || typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0 || revision > 2147483647)
     return NextResponse.json({ error: "Choose a current revision and sharing preference." }, { status: 400, headers });
+  // Taking the pay link off the plan is never refused by a limit; only putting it on is counted.
+  if (enabled) {
+    const limited = await rateLimitSubject("planCreate", `payment-share:${user.id}`);
+    if (limited) return limited;
+  }
   const { id } = await params;
   if (!(await setGroupPlanPaymentShare(id, user.id, revision, enabled, (await storefrontForRequest(req))?.venueIds)))
     return NextResponse.json({ error: "Payment sharing is unavailable. Refresh the plan." }, { status: 409, headers });
