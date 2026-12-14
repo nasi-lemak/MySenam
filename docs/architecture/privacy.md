@@ -1047,7 +1047,7 @@ migrations 0424 and 0426).
   distinct accounts let a request count for its area, activity and date
   (nothing under five), never which, nor their times or budgets
   ([Fill My Empty Courts](../features/pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour));
-  that band is suppression, not anonymity (S-NEW-play-1 in
+  that band is suppression, not anonymity (S45 in
   [known limitations](../roadmap/known-limitations.md#make-it-happen-and-fill-my-empty-courts)).
   Counting is a separate yes per request, for declared adults with a confirmed
   email; it is not consent to marketing.

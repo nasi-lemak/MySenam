@@ -428,7 +428,7 @@ then does not open, a person who turns back, or an answer lost on the way leaves
 entry nobody used. MySenam has no call for a door to say the person did or did not
 pass. Staff see a door's entries in *Here now* marked *came in by the door* and *Check out* one
 that is not there; a pass's entry spent that way is not given back by that (known
-limitation B-NEW-access-1). One scan per person: a second scan while in answers
+limitation B178). One scan per person: a second scan while in answers
 `already_in` with `recorded: false`, never a second entry, and stopping one code from
 letting two people in (tailgating, passback) is the hardware's.
 

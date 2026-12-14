@@ -146,7 +146,7 @@ A BMS engineer may expose a dedicated non-commandable Binary Value for ordinary 
   is let out regardless: egress is the venue's hardware's and never waits on MySenam.
 - **Recorded is not passed.** An admission is recorded before the person goes through; there is no call to say they did
   not. Staff check out an unused entry in *Here now*; a pass's entry spent that way is not given back (known limitation
-  B-NEW-access-1). Smart locks, PINs, turnstiles and commercial access-control systems still need what
+  B178). Smart locks, PINs, turnstiles and commercial access-control systems still need what
   [the edge guide lists](../../../edge/README.md#before-a-real-lock-turnstile-or-access-control-system); the tests check
   authorisation decisions, not that any door is safe.
 

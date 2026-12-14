@@ -1383,7 +1383,7 @@ the record (and spends a pass's entry) before they go through. Where the door th
 does not open, or its answer was lost (the edge client says `outcome_unknown`), the
 entry stays in *Here now* as *came in by the door*: staff *Check out* one who is not
 there. A pass's entry spent that way is not given back by checking out (known
-limitation B-NEW-access-1). A second scan while in is `already_in`, never a second
+limitation B178). A second scan while in is `already_in`, never a second
 entry.
 
 **What the door is told** is allowed or not, a reason, until when and, when allowed,

@@ -163,7 +163,7 @@ see in each state). Not run in a real browser.
 Ballots are per browser, so one person can vote from several browsers; the
 totals are a show of hands, and the organiser decides
 ([known limitations](../roadmap/known-limitations.md#booking-and-availability-b),
-`B-NEW-plans-1`). A booking moved by the venue to a court or time that the
+`B182`). A booking moved by the venue to a court or time that the
 plan cannot suggest (the slot is taken by that very booking) is shown again
 only after a restart, through *Show the group my booking* with no suggestion.
 Live email delivery is unverified ([email transports](../integrations/messaging.md#email-transports)).
