@@ -25,6 +25,7 @@ import {
   cancelBooking,
   cancelClassSession,
   createClassSessions,
+  getClass,
   createCourt,
   createVenue,
   enrolInClass,
@@ -394,4 +395,19 @@ describe("the form's line and the routes", () => {
     expect(body.booking).toMatchObject({ totalPrice: 0, paymentStatus: "unpaid" });
     expect(body.holdUntil).toBeNull();
   });
+});
+
+
+it("refuses a promo on an included class place without consuming the allowance (B161)", async () => {
+  const p = await plan({ kind: "monthly", perMonth: 1 });
+  const u = await adult();
+  await member(u, p.id);
+  const [session] = await classOn(addDays(today(), 6));
+  const denied = await enrolPeople({
+    classId: session.id, name: u.name, phone: u.phone, userId: u.id, people: [null],
+    promotion: { code: "CLASS20", expectedCents: 1600 },
+  });
+  expect(denied).toMatchObject({ ok: false, code: "MCI_INCLUDED" });
+  expect((await getClass(session.id))?.enrolled).toBe(0);
+  expect((await enrol(session.id, u)).totalPrice).toBe(0);
 });
