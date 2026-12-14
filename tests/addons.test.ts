@@ -8,6 +8,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession, ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
 import {
   addonById,
@@ -257,7 +258,7 @@ describe("the routes", () => {
     expect(courtOnly).toBeGreaterThan(0);
 
     // Looked up later, it still says what came with it.
-    const look = await (await mod.GET(withPhone(req(`/api/bookings?code=${out.booking.code}`), "0131111111"))).json();
+    const look = await (await mod.GET(withPhone(req(`/api/bookings?code=${out.booking.code}&t=${bookingLinkToken(out.booking.code, out.booking.date)}`), "0131111111"))).json();
     expect(look.addons).toHaveLength(1);
     expect(look.booking.totalPrice).toBe(out.booking.totalPrice);
 

@@ -9,6 +9,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { forgiveStrikes, setCancelPolicy, strikesFor } from "../src/lib/cancel-policy";
 import { saveCoach } from "../src/lib/coaching";
 import { getDb } from "../src/lib/db";
@@ -91,7 +92,7 @@ describe("messages", () => {
     const free = await (await post({ courtId, date: addDays(todayISO(), 5), hours: [11] })).json();
     await cancelRoute(new NextRequest("http://localhost/api/bookings/cancel", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code: free.booking.code, phone: free.booking.phone }),
+      body: JSON.stringify({ code: free.booking.code, phone: free.booking.phone, token: bookingLinkToken(free.booking.code, free.booking.date) }),
     }));
     expect((await messagesFor(free.booking.id)).find((m) => m.kind === "booking_cancelled")!.body).toContain("Nothing is owed for it.");
 
@@ -101,7 +102,7 @@ describe("messages", () => {
     await getDb().prepare("UPDATE bookings SET payment_status = 'paid', paid_via = 'cash' WHERE id = ?").run(late.booking.id);
     await cancelRoute(new NextRequest("http://localhost/api/bookings/cancel", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code: late.booking.code, phone: late.booking.phone }),
+      body: JSON.stringify({ code: late.booking.code, phone: late.booking.phone, token: bookingLinkToken(late.booking.code, late.booking.date) }),
     }));
     expect((await messagesFor(late.booking.id)).find((m) => m.kind === "booking_cancelled")!.body).toContain("The venue kept RM10 as its late-cancellation fee.");
   });
@@ -124,7 +125,7 @@ describe("messages", () => {
 describe("moving a booking", () => {
   it("can go as far as the venue's window", async () => {
     const { booking } = await (await post({ courtId, date: addDays(todayISO(), 4), hours: [9] })).json();
-    const res = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${booking.code}`), booking.phone));
+    const res = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${booking.code}&t=${bookingLinkToken(booking.code, booking.date)}`), booking.phone));
     expect((await res.json()).venue.lastDate).toBe(addDays(todayISO(), 30));
   });
 });

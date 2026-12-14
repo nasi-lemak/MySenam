@@ -11,6 +11,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession, ensureBootstrapAdmin } from "../src/lib/admin-auth";
 import { setCancelPolicy } from "../src/lib/cancel-policy";
 import {
@@ -136,7 +137,7 @@ describe("a customer whose refund the venue makes by hand", () => {
     const { booking, refunds, paymentId } = await cancelledAfterPaying();
     expect(refunds).toEqual([{ how: "staff", amount: 20, dueBy: addDays(todayISO(), 3) }]); // The venue's calendar date (Singapore), not UTC's.
 
-    const looked = await (await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${booking.code}`), booking.phone))).json();
+    const looked = await (await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${booking.code}&t=${bookingLinkToken(booking.code, booking.date)}`), booking.phone))).json();
     expect(looked.refunds).toEqual([expect.objectContaining({ state: "owed", paymentId, owed: 20, how: "staff", refundedAt: null, clock: expect.objectContaining({ overdue: false }) })]);
     const t = translator("en");
     expect(refundStatusLine(t, looked.refunds[0])).toEqual({ text: `The venue will refund the S$20 you paid online by ${shortDate(addDays(todayISO(), 3), "en", true)}. It makes this refund itself, and may contact you for your bank details.`, late: false });

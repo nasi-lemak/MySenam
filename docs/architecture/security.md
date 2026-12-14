@@ -108,9 +108,12 @@ the expiry and a keyed hash of the code and the expiry under the install's key
 (`keyedHash`, as receipts' links), so it cannot be made from a booking code,
 names one booking only, and runs out 30 days after the booking's day (never
 sooner than 14 days after it was made); the phone number is never in it. Whoever
-holds it may do what the code and phone allow: the booking route answers it
-with the booking's phone, which the page uses for every action after, and
-`POST /api/payments` takes it in place of the phone. It goes where the
+holds it can open the full booking and authorise its individual cancellation.
+`POST /api/payments` also takes it in place of the phone. A guest lookup with
+the booking code and phone shows only the code and venue contact. It can
+request a 30-minute recovery link to the existing email address on the booking,
+subject to the lookup rate limit and per-booking mail deduplication. The
+response gives the same acknowledgement regardless of email availability. It goes where the
 booking's messages already go, so it gives nobody more than the inbox did.
 My Booking, which it opens, sends no referrer at all and is never cached
 ([response headers](#response-headers)); other pages keep it out of other
@@ -141,11 +144,9 @@ log) keep. One small helper does it for every page and route
   no number (`400`, *code and phone are required*; booking again, which an
   account may ask without one, finds nothing). So no page, old or new, can
   leak it there and still work.
-- Nothing else about the proof changes: the same code-and-phone match, the
-  booking's [link](#links-that-open-a-booking) (`t`) on the lookup in place
-  of the phone, the signed-in account on booking again, and the same
-  [lookup limit](#rate-limiting) of 20 in 10 minutes, counted per client
-  address in one bucket for all of them.
+- The [lookup limit](#rate-limiting) is 20 in 10 minutes per client address,
+  shared across these routes. Full My Booking details and individual
+  cancellation require a signed link or the booking's signed-in account.
 - What they answer with a booking is `Cache-Control: private, no-store`, since
   a cache keyed by address alone would not see the phone that proved it.
 - Nothing logs the header: the error log keeps a request's path without its
