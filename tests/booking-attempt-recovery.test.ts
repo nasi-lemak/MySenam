@@ -13,8 +13,8 @@ import { createAdmin, getAdminById } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { pruneOldData } from "../src/lib/privacy";
-import { newAttemptKey, attemptKeyCanStart, isAttemptKeyFormat } from "../src/lib/attempt-key";
-import { createCourt, createVenue, getPass, getWalletBalance, issuePass, payBookingFromWallet, topUpWallet } from "../src/lib/store";
+import { newAttemptKey, attemptKeyCanStart, isAttemptKeyFormat, MAX_CLOCK_AHEAD_MS } from "../src/lib/attempt-key";
+import { createBooking, createCourt, createVenue, getPass, getWalletBalance, issuePass, payBookingFromWallet, topUpWallet } from "../src/lib/store";
 import {
   ATTEMPT_MAX_RECOVERIES,
   attemptFingerprint,
@@ -1028,6 +1028,44 @@ describe("venue managers review interrupted requests one at a time (B150)", () =
   });
 });
 
+describe("a manager of one branch and desk at another (B150)", () => {
+  it("sees the requests of the branch they manage however many the other branch has waiting", async () => {
+    const manager = await getAdminById(managerId);
+    if (!manager) throw new Error("manager");
+    const attemptKey = key();
+    diesAt(AFTER_PAYING);
+    await expect(post({ courtId: courts[3], sport: "badminton", date: addDays(date, 1), start: 10 * 60, end: 11 * 60, name: "Review Test", phone: guestPhone(), attemptKey })).rejects.toThrow("process died");
+    vi.restoreAllMocks();
+    await quiet(attemptKey, THREE_MINUTES);
+    expect(await flagStoppedAttempt(attemptKey, "by_hand")).toBe(true);
+    const [mine] = await linkedIds(attemptKey);
+    // A branch where they are desk, with more stopped requests than the page holds, each flagged before theirs.
+    const d = await createVenue({ name: "Desk Branch", area: "Klang", address: "5 Jalan Cuba", phone: "0333330004" });
+    if (!d.ok) throw new Error("venue");
+    const dc = await createCourt({ venueId: d.venue.id, name: "Court D", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!dc.ok) throw new Error(dc.error);
+    const theirs: string[] = [];
+    for (let i = 0; i < 21; i++) {
+      const on = addDays(date, 2 + Math.floor(i / 7));
+      const b = await createBooking({ courtId: dc.court.id, date: on, hours: [8 + (i % 7)], name: "Desk Test", phone: guestPhone() });
+      if (!b.ok) throw new Error(b.error);
+      const k = key();
+      theirs.push(k);
+      await getDb().prepare("INSERT INTO booking_attempts (key, caller, flagged_at, stop_reason) VALUES (?, 'test', now() - interval '1 day', 'by_hand')").run(k);
+      await getDb().prepare("INSERT INTO booking_attempt_bookings (attempt_key, booking_id, made_for, claim) VALUES (?, ?, ?, 'test')").run(k, b.booking.id, on);
+    }
+    try {
+      const both = { ...manager, venueIds: [venueId, d.venue.id], heldBranches: [{ venueId, role: "manager" as const }, { venueId: d.venue.id, role: "desk" as const }] };
+      const work = await stoppedAttemptWorklist(both);
+      expect(work.items.some((x) => x.bookingId === mine)).toBe(true);
+      expect(work.items.every((x) => x.venueId === venueId)).toBe(true);
+    } finally {
+      for (const k of theirs) await getDb().prepare("DELETE FROM booking_attempts WHERE key = ?").run(k);
+      await getDb().prepare("UPDATE booking_attempts SET resolved_at = now(), resolved_how = 'owner' WHERE key = ?").run(attemptKey);
+    }
+  });
+});
+
 describe("the clean-up (B124: seven days to replay, a stopped one kept until reconciled)", () => {
   /** An attempt's every time moved back `days` days, as if it were that old. */
   const age = async (attemptKey: string, days: number) =>
@@ -1071,7 +1109,7 @@ describe("the clean-up (B124: seven days to replay, a stopped one kept until rec
     const phone = guestPhone();
     const body = { venueId, sport: "badminton", start: 20 * 60, end: 21 * 60, name: "Lina Test", phone };
     const old = `v1-${Date.now() - 8 * 86_400_000}-${key()}`;
-    const future = `v1-${Date.now() + 86_400_000}-${key()}`;
+    const future = `v1-${Date.now() + 2 * 86_400_000}-${key()}`;
     for (const attemptKey of [old, future]) {
       const after = await post({ ...body, attemptKey });
       expect(after.status).toBe(409);
@@ -1093,15 +1131,28 @@ describe("the clean-up (B124: seven days to replay, a stopped one kept until rec
     expect(await attemptRow(attemptKey)).toBeUndefined();
     expect((await post(body)).body.code).toBe("ATTEMPT_KEY_EXPIRED");
     expect(await countFor(phone)).toBe(1);
+    // The marker outlives the day a key's time may run ahead of the server, so a fast phone's key never starts again.
+    const marker = (await getDb()
+      .prepare("SELECT expires_at > now() + (? * interval '1 millisecond') AS outlives FROM booking_attempt_tombstones WHERE key_digest = encode(sha256(convert_to(?, 'UTF8')), 'hex')")
+      .get(MAX_CLOCK_AHEAD_MS, attemptKey)) as { outlives: boolean };
+    expect(marker.outlives).toBe(true);
   });
 
-  it("versioned keys accept the seven-day boundary and five-minute clock allowance, but not malformed versions", () => {
+  it("books from a phone whose clock runs hours fast (the key's time is the browser's)", async () => {
+    const phone = guestPhone();
+    const attemptKey = `v1-${Date.now() + 3 * 60 * 60_000}-${key()}`;
+    const made = await post({ venueId, sport: "badminton", date: addDays(date, 2), start: 20 * 60, end: 21 * 60, name: "Fast Clock", phone, attemptKey });
+    expect(made.status).toBe(201);
+    expect(await countFor(phone)).toBe(1);
+  });
+
+  it("versioned keys accept the seven-day boundary and a day's clock allowance, but not malformed versions", () => {
     const now = 1_800_000_000_000;
     const issued = (ms: number) => `v1-${ms}-abcdefghijklmnop`;
     expect(attemptKeyCanStart(issued(now - 7 * 86_400_000), now)).toBe(true);
     expect(attemptKeyCanStart(issued(now - 7 * 86_400_000 - 1), now)).toBe(false);
-    expect(attemptKeyCanStart(issued(now + 300_000), now)).toBe(true);
-    expect(attemptKeyCanStart(issued(now + 300_001), now)).toBe(false);
+    expect(attemptKeyCanStart(issued(now + 86_400_000), now)).toBe(true);
+    expect(attemptKeyCanStart(issued(now + 86_400_001), now)).toBe(false);
     expect(isAttemptKeyFormat("v1-invalid-abcdefghijklmnop")).toBe(false);
     expect(isAttemptKeyFormat(newAttemptKey())).toBe(true);
   });

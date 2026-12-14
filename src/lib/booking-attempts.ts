@@ -841,8 +841,10 @@ interface ReviewCandidate { key: string; booking_id: number; venue_id: number; p
 
 /** Entire attempt must belong to one manageable venue. No guessing for legacy unlinked or mixed-venue attempts. */
 async function reviewCandidates(admin: Admin, bookingId?: number): Promise<ReviewCandidate[]> {
-  if (admin.role === "desk" || admin.venueIds?.length === 0) return [];
-  const scope = admin.venueIds === null ? "" : ` AND MIN(c.venue_id) IN (${admin.venueIds.map(() => "?").join(",")})`;
+  // Only the venues where they are a manager, before the limit: a desk role at another branch must not fill the page.
+  const managed = admin.venueIds === null ? null : admin.venueIds.filter((v) => roleAt(admin, v) === "manager");
+  if (admin.role === "desk" || (managed === null && admin.role !== "manager") || managed?.length === 0) return [];
+  const scope = managed === null ? "" : ` AND MIN(c.venue_id) IN (${managed.map(() => "?").join(",")})`;
   const specific = bookingId === undefined ? "" : " AND MIN(l.booking_id) = ?";
   const rows = (await getDb().prepare(
     `SELECT a.key, a.plan, a.stop_reason, MIN(l.booking_id) AS booking_id, MIN(c.venue_id) AS venue_id
@@ -852,7 +854,7 @@ async function reviewCandidates(admin: Admin, bookingId?: number): Promise<Revie
       GROUP BY a.key, a.plan, a.stop_reason, a.flagged_at
      HAVING MIN(c.venue_id) = MAX(c.venue_id)${scope}${specific}
       ORDER BY a.flagged_at, a.key LIMIT 21`
-  ).all(...(admin.venueIds ?? []), ...(bookingId === undefined ? [] : [bookingId]))) as ReviewCandidate[];
+  ).all(...(managed ?? []), ...(bookingId === undefined ? [] : [bookingId]))) as ReviewCandidate[];
   return rows.map(r => ({ ...r, booking_id: Number(r.booking_id), venue_id: Number(r.venue_id) }))
     .filter(r => roleAt(admin, r.venue_id) === "manager");
 }
