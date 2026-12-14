@@ -581,11 +581,13 @@ today. A place typed keeps its name and the point it was found at; the
 phone's own position is never kept, only that it was *near you*, and the
 phone is asked again when the search runs. The same search is kept once, the
 newest first. Each has a × that forgets it at once (the focus moves to the
-next one), and *Clear all* forgets every one; a line under them says they
+next one), and *Clear all* forgets every one, including chips in other open
+homepage tabs and pages restored from the browser cache; a line under them says they
 stay on this device. A search for a way in or an activity no longer offered
 here is not shown. Nothing is sent to the server or kept in the account, so
 another device, or a private window, shows none
-(`tests/components/recent-searches.test.tsx`).
+(`tests/components/recent-searches.test.tsx`; browser scenario
+`tests/uat/recent-searches.uat.ts`, awaiting execution).
 
 ## Facilities: what players compare
 
