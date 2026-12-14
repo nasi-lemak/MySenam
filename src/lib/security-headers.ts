@@ -77,6 +77,13 @@ export function staffCameraHeaders(): { key: string; value: string }[] {
  */
 export const PRIVATE_PAGE_SOURCE = "/my-booking";
 
+/**
+ * The other pages sent with `privatePageHeaders`: those whose address is a link's secret (a group plan's, a split's, a
+ * booking's check-in QR) and those that show one account's own plans and requests. None may be kept by a cache, and
+ * none sends its address on, even to this site, where a proxy's log could keep it.
+ */
+export const PRIVATE_LINK_PAGES = ["/plan/:id", "/split/:token", "/checkin/:token", "/my-plans", "/make-it-happen"] as const;
+
 export function privatePageHeaders(): { key: string; value: string }[] {
   return [
     { key: "Cache-Control", value: "private, no-store" },

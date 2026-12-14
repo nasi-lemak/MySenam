@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { PRIVATE_PAGE_SOURCE, privatePageHeaders, securityHeaders, STAFF_CAMERA_SOURCE, staffCameraHeaders } from "./src/lib/security-headers";
+import { PRIVATE_LINK_PAGES, PRIVATE_PAGE_SOURCE, privatePageHeaders, securityHeaders, STAFF_CAMERA_SOURCE, staffCameraHeaders } from "./src/lib/security-headers";
 import { DEFERRED_DICTIONARY, deferDictionaries } from "./src/lib/dictionary-split";
 
 const nextConfig: NextConfig = {
@@ -15,9 +15,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders() },
       { source: STAFF_CAMERA_SOURCE, headers: staffCameraHeaders() },
       { source: PRIVATE_PAGE_SOURCE, headers: privatePageHeaders() },
-      { source: "/plan/:id", headers: privatePageHeaders() },
-      { source: "/my-plans", headers: privatePageHeaders() },
-      { source: "/make-it-happen", headers: privatePageHeaders() },
+      ...PRIVATE_LINK_PAGES.map((source) => ({ source, headers: privatePageHeaders() })),
     ];
   },
   // Every dictionary but English leaves the browser's shared bundle, fetched by the page that needs one (lib/dictionary-split.ts).

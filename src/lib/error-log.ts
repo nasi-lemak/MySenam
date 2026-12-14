@@ -56,10 +56,18 @@ export function scrub(text: string): string {
     .replace(/\+?\d[\d\s-]{7,}\d/g, "[number]");
 }
 
-/** A path without its query string or fragment, which may carry codes and tokens. */
+/**
+ * A path without its query string or fragment, which may carry codes and tokens, nor a segment that is a link's secret
+ * (a group plan's `/plan/<token>`, a split's `/split/<token>`, a booking's `/checkin/<token>`, a coach's `/coach/<token>`, a
+ * calendar feed's `<token>.ics`):
+ * sixteen or more letters, digits, `-` or `_` that are not just lower-case words and hyphens, as a page's own name is.
+ */
 function bare(path: string | null | undefined): string | null {
   if (!path) return null;
-  return scrub(path.split(/[?#]/)[0]).slice(0, 300);
+  const secret = (s: string) => s.length >= 16 && /^[A-Za-z0-9_-]+$/.test(s) && !/^[a-z-]+$/.test(s);
+  // A calendar feed's address ends in its file's kind: `/api/calendar/<token>.ics`.
+  const segments = path.split(/[?#]/)[0].split("/").map((s) => (secret(s.replace(/\.[a-z]{2,4}$/, "")) ? "[token]" + (s.match(/\.[a-z]{2,4}$/)?.[0] ?? "") : s));
+  return scrub(segments.join("/")).slice(0, 300);
 }
 
 /**
