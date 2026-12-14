@@ -1330,8 +1330,6 @@ venue's late terms; that is a known limitation, not a rule.
 
 ## Doors and turnstiles
 
-For a trusted local scanner integrator there is a separate [edge authorization adapter](../../edge/README.md#separate-local-access-authorizer). It does not operate a lock or interlock; physical passage and unconditional egress remain the venue's responsibility.
-
 A venue's own door, turnstile or gate may ask MySenam whether a person may enter
 now, and tell it who came and went (the team's decision of 23 November 2026,
 [ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md);
@@ -1341,9 +1339,14 @@ MySenam cannot be reached are in [for devices](../integrations/external-api.md#f
 
 **Setting it up.** A manager makes a key *For a door or turnstile* under *Venues &
 staff → API and webhooks*. It is the venue's own by default and can call the entry
-endpoints and nothing else: it reads no booking and no customer's details. The
-venue's integrator programs the device with it and with the id of the resource it
-stands at. The hardware, its wiring, tailgating and anti-passback are the venue's.
+endpoints and nothing else: it reads no booking and no customer's details. *Which
+door it is for* binds it to one court or resource, so a key copied off one reader
+lets nobody in through another; *Any door at this venue* answers venue-wide. The key
+list says which. The venue's integrator programs the device with it and with the id
+of the resource it stands at, or runs the edge package's
+[local entry client](../../edge/README.md#local-entry-client). The hardware, its
+wiring, tailgating and anti-passback are the venue's, and so is every exit: people
+are let out by the venue's own hardware whether or not MySenam answers.
 
 **What a customer shows.** *Your entry code* on the account page and on My Booking
 (signed in): a QR code of a random code that is the account's alone, offered where it
@@ -1375,21 +1378,35 @@ asks the same functions the customer letting themself in asks.
   their entry, so *Here now* and the occupancy are right without waiting for the
   longest stay, which stays the backstop for anybody leaving another way.
 
+**Recorded is not passed through.** A door asking with `record` lets the person in on
+the record (and spends a pass's entry) before they go through. Where the door then
+does not open, or its answer was lost (the edge client says `outcome_unknown`), the
+entry stays in *Here now* as *came in by the door*: staff *Check out* one who is not
+there. A pass's entry spent that way is not given back by checking out (known
+limitation B-NEW-access-1). A second scan while in is `already_in`, never a second
+entry.
+
 **What the door is told** is allowed or not, a reason, until when and, when allowed,
 the first name and initial: never a number, an email or a full name. Every answer is
 logged without personal data beyond the account's or booking's id, and kept as door
 codes shown are ([privacy](../architecture/privacy.md#doors-and-turnstiles)).
 
 **Not tried with a real door.** Tested against MySenam's own functions only
-([known limitations](../roadmap/known-limitations.md#the-public-api-and-webhooks-for-devices)).
+([known limitations](../roadmap/known-limitations.md#the-public-api-and-webhooks-for-devices));
+what is needed before a real lock, turnstile or access-control system is in
+[the edge guide](../../edge/README.md#before-a-real-lock-turnstile-or-access-control-system).
 
 Tested: `tests/entry-devices.test.ts` (the key reaches nothing else and no other key
-calls it; 600 a minute; a member in by the code with a short name only and logged; on
-the record as `device`, through again, out by the exit; no membership, an ended one, a
+calls it, an occupancy key included; 600 a minute; a key bound to one door answering
+for it only, in and out; a member in by the code with a short name only and logged; on
+the record as `device`, through again, out by the exit, an exit at a door that is not
+the venue's closing nothing; no membership, an ended one, a
 suspended one; the waiver; another venue's door; the induction when nobody is on the
 counter, for the door and the self check-in alike; a code made new and erasure; the
 same queries however many members; a booking while staffed and while not: unmanned,
-induction, paid, the window; the account's code finding its booking; another venue's
+induction, paid, the window; a booking's QR exit at another court closing nothing; the
+booking's QR telling whoever scans the check-in page nothing but the first name, time and
+code; the account's code finding its booking; another venue's
 booking and a short code refused; the account's route), `tests/components/entry-pass.test.tsx`
 and `tests/components/integrations-panel.test.tsx`.
 

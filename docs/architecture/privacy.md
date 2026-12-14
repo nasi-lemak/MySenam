@@ -918,6 +918,10 @@ A venue's own door, turnstile or gate may ask MySenam whether a person may enter
   in on the record is an entry or a check-in, kept as those are (above).
 - **Nothing on the device.** No list of members or codes is given to a device to work
   offline: the door asks each time, and fails closed when it cannot.
+- **A booking's QR** (its check-in token) is a door credential too, and is passed round
+  a group by screenshot. Whoever opens its check-in page is told the first name, the
+  time, the court and the booking's code: never the number, email, price or payment.
+  The edge's local entry client parses a scanned address and never visits it.
 
 ### Teams
 

@@ -128,12 +128,28 @@ The optional configurable REST driver maps explicitly approved local ordinary li
 
 A BMS engineer may expose a dedicated non-commandable Binary Value for ordinary lighting demand, independent physical feedback and maintained override Binary Inputs. The edge verifies device instance, status flags, and absence of priority-array and relinquish-default; it does not write Binary Outputs or take a command priority. The BMS retains responsibility for local controls, independent safety, and loss-of-supervision policy; a demand may persist on loss of the gateway. Classic BACnet/IP is unauthenticated and requires isolation. See [commissioning](../../../edge/README.md#bacnetip-lighting-demand). No general BMS or safety-control channel.
 
-## Amendment (14 December 2026): separate local authorization interface
+## Amendment (14–15 December 2026): one local entry client, keys bound to a door
 
-An optional local process uses the existing entry API with a separate entry-only key and fixed local court/resource mapping. Observe mode never grants access; explicitly configured admission mode records before returning a short-lived positive decision. That is not proof of physical passage, and a compromised venue-scoped key is not constrained by the local door mapping. The integrator owns consumption of decisions, actuation, anti-passback, staff fallback and unconditional independent egress. Post-egress reporting never gates exit. No new cloud admission rules, offline cache or lock provisioning. See [local access](../../../edge/README.md#separate-local-access-authorizer).
+- **One client, in the edge package.** The edge package's `edge/src/access.mjs` is the only local client of the entry endpoints
+  (the separate preview package drafted beside it was folded into it, so there is one decision path, one key and one set
+  of answer checks). *Observe* asks with `record: false` and never grants; *admit* asks with `record: true` and returns a
+  decision for at most two seconds. It operates no lock, keeps no credential or decision, never retries, and never follows
+  a scanned address: only the configured origin's entry endpoints are called. A request in admit mode that may have
+  reached MySenam without a usable answer is `outcome_unknown`, refused, for staff to reconcile. See
+  [the local entry client](../../../edge/README.md#local-entry-client).
+- **A key bound to a door** (migration `0460_entry_key_door.sql`): an entry key may be made for one court or resource;
+  it then answers for that door only, a request naming no door is that door's and one naming another is `wrong_door`, in
+  and out. A key made for any door answers venue-wide as before. This puts on the server what the local configuration
+  alone could not: a key copied off one reader lets nobody in through another.
+- **An exit names its door honestly.** An exit at a door that is not the venue's (or not the bound key's) closes nothing,
+  rather than the person's entries everywhere; a booking's QR closes its arrival only at the booking's own court. The person
+  is let out regardless: egress is the venue's hardware's and never waits on MySenam.
+- **Recorded is not passed.** An admission is recorded before the person goes through; there is no call to say they did
+  not. Staff check out an unused entry in *Here now*; a pass's entry spent that way is not given back (known limitation
+  B-NEW-access-1). Smart locks, PINs, turnstiles and commercial access-control systems still need what
+  [the edge guide lists](../../../edge/README.md#before-a-real-lock-turnstile-or-access-control-system); the tests check
+  authorisation decisions, not that any door is safe.
 
 ## Amendment (14 December 2026): booking-driven cooling demand
 
 HVAC is a separate explicit opt-in per BMS-approved BACnet demand point, with independent accepted-demand feedback, local override, shared booked-court mapping and conservative observed-demand dwell. The local BMS owns equipment protection, safety and loss-of-supervision policy; no direct compressor, setpoint or ventilation commands. Lighting apply alone does not enable HVAC. See [commissioning](../../../edge/README.md#booking-driven-hvac-demand).
-## Amendment (14 December 2026): separate access preview
-A local standalone access reader package previews online decisions at one fixed court with a dedicated entry key and record false. It never actuates, caches grants, records attendance or gates exit. The key remains venue-scoped at the server. Explicit invalid exit mappings do not mutate attendance; booking QR exits respect the requested court. Egress stays independent. See [access preview](../../../edge/access/README.md). Vendor-issued offline credentials remain blocked.

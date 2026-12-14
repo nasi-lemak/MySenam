@@ -6,8 +6,8 @@ inbound cloud port, Home Assistant requirement or remote command channel. See
 [the external API](../docs/integrations/external-api.md#venue-side-multi-brand-lighting-bridge)
 and [ADR 0090](../docs/architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md).
 
-For access control, see the separate [access decision preview](access/README.md).
-It is not a lighting adapter or a door controller and uses a different key and OS identity.
+For doors, see the [local entry client](#local-entry-client): not a lighting adapter or
+a door controller, with its own entry key and OS identity.
 
 ## Commissioning
 
@@ -283,49 +283,83 @@ isolated V8 sandbox with injected test/assertion and URLSearchParams/performance
 shims. Full Node package and application regression, configuration integration
 and actual BMS/hardware commissioning remain unverified.
 
-## Separate local access authorizer
+## Local entry client
 
-The access module is not a lighting adapter. It uses a dedicated entry-scope
-key in `MYSENAM_ENTRY_KEY`, never an occupancy key, and a separate private
-config copied from `access.example.json`. Run it as a dedicated restricted
-access-controller service account, separate from the lighting process and its
-environment. One config and key per logical door; the configured door is the
-MySenam court/resource ID. Cloud key scope is venue-wide, not door-bound;
-the local config binds the request to a door, not a compromised key holder.
-Keep the config and program protected from modification by the scanner.
-No public or local TCP listener, no relay commands, no lock/PIN provisioning.
+`src/access.mjs` and `src/access-cli.mjs` are the edge package's one client of
+MySenam's [entry endpoints](../docs/integrations/external-api.md#letting-people-in-the-entry-endpoints)
+(ADR 0090). They are not a lighting adapter and not a door controller: they operate
+no lock, relay or interlock, keep no credentials or decisions, and never retry.
 
-A trusted local reader/integrator invokes `node src/access-cli.mjs /path/to/private-access.json`
-with one JSON message on stdin and closes stdin:
-`{"action":"check","credential":"<scanned token>"}`.
-Never pass credentials on argv, persist them or log stdin/stdout. The scanner
-must not accept untrusted request actions or controller configuration.
-The CLI outputs one JSON decision; absence of a well-formed successful
-decision is refusal or staff assistance. Observe mode is the example default:
-it asks without recording and never returns allow:true, even for eligible
-credentials. Explicit admit mode asks with record:true, so the server checks
-entitlement and capacity and records before returning a positive decision.
-A grant expires at the earlier of the cloud entitlement end and two seconds
-after receipt; consume immediately once, never store or replay it. Keep clocks
-synchronized and enforce a separate local end-to-end deadline (including
-process startup); never use a delayed or cached decision. The command does not
-prove that anybody passed through; a recorded admission can precede a failed
-or unused physical passage, so staff must reconcile those cases. No automatic
-retries of an ambiguous check or exit. Separate controller logic must enforce
-one person per grant and independent physical safety, anti-passback, local
-staff procedures and legal egress. The cloud's existing rules are unchanged.
+**Key and configuration.** Make a key *For a door or turnstile* bound to the reader's
+door (*Which door it is for*); the server then answers for that door only, whatever a
+request names. Put it in `MYSENAM_ENTRY_KEY` in the access service's own protected
+environment, never in a file, argument or Git; an occupancy (lighting) key or any
+other key is refused before anything is asked. Copy `access.example.json` to a
+private file: the installation's HTTPS origin, the door (the court or resource id),
+the mode, and optionally `timeoutMs` (500 to 5000, default 3000). One file and one
+key per door. Run it as its own unprivileged service account, apart from the
+lighting process and its environment, and keep the program and file out of the
+scanner's reach. It has no listener.
 
-For an actual completed exit the controller may send
-`{"action":"report_exit","credential":"<scanned token>"}` **after** egress
-has occurred. This is optional reporting only, never permission to exit.
-Observe mode does not send exit reports. Network/credential failure must
-never delay or prevent exit. Entry is online only; no offline allow-list.
-No customer names, scan values or API tokens are returned in CLI decisions,
-but the cloud retains its existing audit events. The local process does not
-maintain a credential database. Use the real controller vendor's certified
-hardware and installer. Five focused access tests passed in isolated Node 22 with hash-matched source
-and mocked HTTP responses. Full edge/app regression and real controller
-commissioning remain outstanding.
+**One message per process.** The trusted integrator pipes one JSON message to
+`node src/access-cli.mjs /path/to/private-access.json` and closes stdin:
+`{"action":"check","credential":"<scanned>"}` or, after somebody has gone out,
+`{"action":"report_exit","credential":"<scanned>"}`. It prints one JSON line and exits
+non-zero unless it is a grant (or an accepted exit report). Anything but
+`"allow": true` is a refusal. The scan is a personal entry code, a booking's
+check-in token, or this installation's own `/checkin/<token>` address, parsed
+locally and never visited; anything else (another host, a query, a short booking
+code) is `invalid_credential` with no call made. Only the configured origin's two
+entry endpoints are ever called, with redirects refused and answers bounded.
+
+**Observe** (the example's default) asks with `record: false` and never grants:
+`{"allow":false,"wouldAllow":true,"reason":"observe","basis":"membership"}` is a
+supervised preview for commissioning, with no name. **Admit** asks with
+`record: true`, so MySenam checks and records the entry before it answers, and
+returns `{"allow":true,"reason":…,"validUntil":…,"recorded":…}`: a decision for at
+most two seconds (never past the entitlement), to be used at once by one person and
+never stored or replayed. A refusal keeps MySenam's reason code; `expired`,
+`busy` (a scan already being checked) and `unavailable` (no answer, or MySenam
+refused the key or the request) never grant. In admit mode a request that may have
+reached MySenam without a usable answer (a timeout, a lost or late or malformed
+answer) is `outcome_unknown`: the person may be in on the record without having
+passed, so the controller refuses and staff check *Here now*
+([doors and turnstiles](../docs/features/venue-operations.md#doors-and-turnstiles)).
+A second scan while in is MySenam's `already_in` with `recorded: false`.
+
+**Exits are the hardware's.** `report_exit` is telemetry after somebody has gone out,
+admit mode only; its failure never delays an exit. Egress, fire and emergency release
+must work with the gateway, the network and MySenam all down, by the venue's own
+certified hardware. Offline, nothing is granted: there is no allow-list or cache.
+
+### Before a real lock, turnstile or access-control system
+
+These tests (`edge/tests/access.test.mjs` and the app's `tests/entry-devices.test.ts`)
+check MySenam's authorisation decisions against mocked HTTP and its own functions.
+They are not evidence that any door is safe or secure, and nothing here is production
+ready for physical access. Before a pilot venue relies on it:
+
+- **Any real door, turnstile or gate:** a qualified installer's design with fail-secure
+  entry and fail-safe egress in the hardware (free exit, fire-alarm release, power-loss
+  behaviour) under local codes; the controller consuming one grant per person within
+  its validity, with door-position feedback so a grant that did not open is known;
+  anti-passback and tailgating handled by the hardware or its policy; a staffed
+  fallback; the reader's key bound to its door; time kept in sync; and the
+  [verification matrix](VERIFICATION.md) row AC-01 run on site with synthetic
+  credentials.
+- **Smart locks and per-person PINs** (TTLock, Igloohome): not built, and
+  [blocked on vendor access](../docs/roadmap/roadmap.md). They work offline, which
+  this client deliberately does not; they need the vendor's API under a test account,
+  a decision on who holds the lock's admin credentials, revocation when a membership
+  ends, and an owner's decision on offline entitlements.
+- **Commercial access-control systems** (OSDP or Wiegand readers, vendor panels and
+  their APIs): nothing is built or tried. A panel should keep its own credential
+  database and egress logic and ask MySenam through its integrator, with OSDP Secure
+  Channel rather than plain Wiegand where the reader allows, and the vendor's
+  certification and installer. Each vendor's integration is new development.
+- **Staff reconciliation**: staff can check out an entry recorded without passage,
+  but a pass's entry spent that way is not given back
+  ([known limitations](../docs/roadmap/known-limitations.md#the-public-api-and-webhooks-for-devices)).
 
 ## Tests and limitations
 
