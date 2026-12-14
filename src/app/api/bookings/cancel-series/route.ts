@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refusal } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
+import { managementRequired, mayManageSeries } from "@/lib/booking-management";
 import { cancelSeries, getBookingById, seriesCancelPlan } from "@/lib/store";
 import { notifySeriesCancelled, tickOutbox } from "@/lib/notify";
 import { currentLocale } from "@/lib/locale";
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  const { seriesCode, phone, preview, codes, acceptLate } = (body ?? {}) as Record<string, unknown>;
+  const { seriesCode, phone, preview, codes, acceptLate, token } = (body ?? {}) as Record<string, unknown>;
   if (typeof seriesCode !== "string" || typeof phone !== "string")
     return NextResponse.json({ error: "seriesCode and phone are required." }, { status: 400 });
   const list = (v: unknown) => (Array.isArray(v) && v.every((c) => typeof c === "string") ? (v as string[]) : null);
@@ -27,6 +28,8 @@ export async function POST(req: NextRequest) {
 
   const limited = await rateLimit(req, "bookingLookup");
   if (limited) return limited;
+  // Code and phone find the series; its link or the account it is on may cancel it (S38).
+  if (!(await mayManageSeries(req, seriesCode, phone, token))) return managementRequired();
 
   // What cancelling each upcoming week would do, before anything is done.
   if (preview === true) {

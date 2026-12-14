@@ -23,7 +23,7 @@ import { shortDate } from "../src/lib/region";
 import * as bookingsRoute from "../src/app/api/bookings/route";
 import * as renewRoute from "../src/app/api/bookings/renew/route";
 import * as endingRoute from "../src/app/api/admin/bookings/series-ending/route";
-import { withPhone } from "./helpers/booking-phone";
+import { withPhone, asBooker } from "./helpers/booking-phone";
 
 /**
  * A regular's weekly court booking, warned before it ends and renewed in one step (the decisions of 22 November 2026;
@@ -87,12 +87,17 @@ async function staff(role: "manager" | "desk") {
   return { id: made.admin.id, cookie: `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(made.admin.id)).token}` };
 }
 
+// The booker's own requests carry the booking's signed link, as My Booking sends it (S38).
 const req = (url: string, method: string, cookie: string | null, body?: unknown) =>
-  new NextRequest(url, {
-    method,
-    headers: { "content-type": "application/json", "x-forwarded-for": `10.77.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  asBooker(
+    new NextRequest(url, {
+      method,
+      headers: { "content-type": "application/json", "x-forwarded-for": `10.77.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    body,
+    cookie
+  );
 const post = async (cookie: string | null, body: Record<string, unknown>) => {
   const res = await bookingsRoute.POST(req("http://localhost/api/bookings", "POST", cookie, body));
   return { status: res.status, body: (await res.json()) as Record<string, unknown> & { code?: string; bookings?: { id: number; code: string; date: string; courtId: number; startMin: number; endMin: number; totalPrice: number; paymentStatus: string; seriesCode: string | null }[]; skipped?: { date: string; reason: string }[] } };

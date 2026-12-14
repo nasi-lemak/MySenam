@@ -4,6 +4,7 @@ process.env.MYSENAM_DB = ":memory:";
 process.env.MYSENAM_URL = "https://book.example.sg";
 process.env.MYSENAM_COUNTRY = "SG";
 
+import { asBooker, withLink } from "./helpers/booking-phone";
 import { NextRequest } from "next/server";
 import { documentFor } from "../src/lib/documents";
 import { getDb } from "../src/lib/db";
@@ -76,11 +77,14 @@ describe("splitting", () => {
     const cash = await booking(8, plainCourtId);
     expect(await splitBooking(cash.code, cash.phone, 3)).toMatchObject({ ok: false, status: 409 });
     const res = await splitRoute(
-      new NextRequest("http://localhost/api/bookings/split", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code: b.code, phone: b.phone, parts: 3 }),
-      })
+      withLink(
+        new NextRequest("http://localhost/api/bookings/split", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ code: b.code, phone: b.phone, parts: 3 }),
+        }),
+        b.code
+      )
     );
     expect(res.status).toBe(200);
     const data = await res.json();
@@ -164,7 +168,7 @@ describe("splitting", () => {
 
 describe("who has paid, as the booker sees it", () => {
   const ask = (body: unknown) =>
-    sharesRoute(new NextRequest("http://localhost/api/bookings/split/shares", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+    sharesRoute(asBooker(new NextRequest("http://localhost/api/bookings/split/shares", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), body));
 
   it("shows each share paid by the name the friend gave, or not yet paid, and never a payer's number or email", async () => {
     fakeStripe();
@@ -200,7 +204,7 @@ describe("who has paid, as the booker sees it", () => {
   it("are given back with the split when it is made", async () => {
     const b = await booking(15);
     const res = await splitRoute(
-      new NextRequest("http://localhost/api/bookings/split", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: b.code, phone: b.phone, parts: 3 }) })
+      withLink(new NextRequest("http://localhost/api/bookings/split", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: b.code, phone: b.phone, parts: 3 }) }), b.code)
     );
     expect(await res.json()).toMatchObject({ split: { parts: 3 }, shares: [{ paid: false }, { paid: false }] });
   });

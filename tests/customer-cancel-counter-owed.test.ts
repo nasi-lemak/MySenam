@@ -409,7 +409,7 @@ describe("a week of a weekly series, a class place, an account closed", () => {
     if (!made.ok) throw new Error(made.error);
     const codes = ((await getDb().prepare("SELECT code, id FROM bookings WHERE series_code = ? ORDER BY date").all(made.seriesCode)) as { code: string; id: number }[]);
     for (const c of codes) await setPaymentStatus(c.code, true, "qr");
-    const res = await post(cancelSeriesRoute, "/api/bookings/cancel-series", null, { seriesCode: made.seriesCode, phone: ph, codes: codes.map((c) => c.code) });
+    const res = await post(cancelSeriesRoute, "/api/bookings/cancel-series", null, { seriesCode: made.seriesCode, phone: ph, codes: codes.map((c) => c.code), token: bookingLinkToken(codes[0].code, today()) });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { refunds: unknown[] }).refunds).toEqual([{ how: "counter", amount: 40 }]);
     const msg = (await getDb().prepare("SELECT body FROM messages WHERE booking_id = ? AND kind = 'booking_cancelled'").get(codes[0].id)) as { body: string };

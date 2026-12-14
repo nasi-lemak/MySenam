@@ -29,7 +29,7 @@ import * as customerReschedule from "../src/app/api/bookings/reschedule/route";
 import * as staffReschedule from "../src/app/api/admin/bookings/reschedule/route";
 import * as cancelMoved from "../src/app/api/bookings/cancel-moved/route";
 import * as myCancelMoved from "../src/app/api/my/bookings/cancel-moved/route";
-import { withPhone } from "./helpers/booking-phone";
+import { withPhone, withLink } from "./helpers/booking-phone";
 
 /**
  * A coached lesson's time moved by staff (lib/lesson-venue-moves.ts; docs/features/programmes.md#a-lesson-moved-by-the-venue): through the
@@ -219,7 +219,7 @@ describe("the price stays as agreed", () => {
     const date = weekday(6);
     const l = await lesson(ana, date, 10);
     const res = await customerReschedule.POST(
-      new NextRequest("http://localhost/api/bookings/reschedule", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify({ code: l.code, phone: l.phone, date, start: H(19) }) })
+      withLink(new NextRequest("http://localhost/api/bookings/reschedule", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify({ code: l.code, phone: l.phone, date, start: H(19) }) }), l.code)
     );
     expect(res.status).toBe(200);
     expect((await res.json()).booking).toMatchObject({ totalPrice: 120, startMin: H(19) });

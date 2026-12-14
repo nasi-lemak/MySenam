@@ -1449,6 +1449,8 @@ export async function getAvailability(
       slots.push({
         minute,
         hour: hoursOf(minute),
+        // A column's price: its time at the court's rates with any lights in it, without fixed prices, minimum charges or
+        // fees, which belong to whole bookings; what `/api/v1` and the AI assistants say a slot costs too.
         rate: priceBooking({ court, date, span: cell, member, rules, pricing: timeOnly, at: now }).total,
         ...(lastMinute > 0 ? { lastMinute } : {}),
         ...(isPeakMinute(date, minute, own) ? { peak: true } : {}),
@@ -5397,7 +5399,7 @@ async function extendBookingOnce(
         // (lib/pricing.ts). What was paid towards it, and its receipts, stay as they are.
         await db.prepare(
           `UPDATE bookings SET total_price = total_price + ?,
-             lights_from_min = CASE WHEN ? = 0 THEN lights_from_min
+             lights_from_min = CASE WHEN ?::numeric = 0 THEN lights_from_min
                WHEN lights_fee = 0 THEN ?
                WHEN lights_from_min IS NOT DISTINCT FROM ? THEN lights_from_min
                ELSE NULL END,

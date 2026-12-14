@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { accessCodeFor } from "@/lib/store";
+import { accessCodeFor, findBooking } from "@/lib/store";
+import { managementRequired, mayManageBooking } from "@/lib/booking-management";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -18,13 +19,16 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  const { code, phone } = (body ?? {}) as Record<string, unknown>;
+  const { code, phone, token } = (body ?? {}) as Record<string, unknown>;
   if (typeof code !== "string" || code.trim() === "" || typeof phone !== "string" || phone.trim() === "")
     return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
 
   const limited = await rateLimit(req, "accessCode");
   if (limited) return limited;
 
+  // A door code is for the booking's own link or account, never for its code and phone alone (S38).
+  const booking = await findBooking(code, phone);
+  if (booking && !(await mayManageBooking(req, booking, token))) return managementRequired();
   const result = await accessCodeFor(code, phone);
   if (result === null)
     return NextResponse.json(

@@ -6,6 +6,7 @@ import { jsonObject, refusal } from "@/lib/api";
 import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
+import { mayManageBooking, managementRequired } from "@/lib/booking-management";
 import { customerChangeRefusal, findBooking, getVenueIdForBookingCode, rescheduleBooking, rescheduleOptions } from "@/lib/store";
 import { houseRuleRefusal } from "@/lib/house-rules";
 import { getDb } from "@/lib/db";
@@ -24,6 +25,7 @@ export async function GET(req: NextRequest) {
   if (limited) return limited;
   const booking = await findBooking(code, phone);
   if (!booking) return NextResponse.json({ error: "Booking not found. Check the code and phone number.", code: "BOOKING_NOT_FOUND_CODE" }, { status: 404 });
+  if (!(await mayManageBooking(req, booking))) return managementRequired();
   // Offer nothing that choosing would be refused for.
   const tooLate = await customerChangeRefusal(booking);
   if (tooLate) return refusal(tooLate);
@@ -60,6 +62,7 @@ export async function POST(req: NextRequest) {
   // The code and the phone number together, as for cancelling.
   const booking = await findBooking(code, phone);
   if (!booking) return NextResponse.json({ error: "Booking not found. Check the code and phone number.", code: "BOOKING_NOT_FOUND_CODE" }, { status: 404 });
+  if (!(await mayManageBooking(req, booking, body.token))) return managementRequired();
   // The venue's house rules hold for the new day as for a new booking: the members' longer window
   // is the account's privilege, asked now as booking online asks it (a number the account that made
   // the booking has proved or is linked to), never the number typed on it alone.

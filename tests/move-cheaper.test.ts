@@ -8,6 +8,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
 
+import { withLink } from "./helpers/booking-phone";
 import { NextRequest } from "next/server";
 import { authenticateAdmin, ensureBootstrapAdmin, createAdmin } from "../src/lib/admin-auth";
 import { ADMIN_SESSION_COOKIE, createAdminSession } from "../src/lib/admin-auth";
@@ -119,11 +120,14 @@ const moveNotes = async (bookingId: number) =>
   (await getDb().prepare("SELECT total::float AS total, paid_via FROM receipts WHERE kind = 'credit_note' AND source LIKE ?").all(`booking:${bookingId}:move:%`)) as { total: number; paid_via: string | null }[];
 const customerMove = (b: { booking: { code: string }; phone: string; date: string }, hour: number, extra: Record<string, unknown> = {}) =>
   customerReschedule(
-    new NextRequest("http://localhost/api/bookings/reschedule", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-for": `198.51.100.${(++n % 200) + 1}` },
-      body: JSON.stringify({ code: b.booking.code, phone: b.phone, date: b.date, start: hour * 60, ...extra }),
-    })
+    withLink(
+      new NextRequest("http://localhost/api/bookings/reschedule", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": `198.51.100.${(++n % 200) + 1}` },
+        body: JSON.stringify({ code: b.booking.code, phone: b.phone, date: b.date, start: hour * 60, ...extra }),
+      }),
+      b.booking.code
+    )
   );
 
 beforeAll(async () => {

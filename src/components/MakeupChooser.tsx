@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { readJson } from "@/lib/read-response";
-import { withBookingPhone } from "@/lib/booking-phone";
+import { withBookingPhone, bookingJsonHeaders } from "@/lib/booking-phone";
 import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
@@ -56,7 +56,7 @@ export function MakeupChooser({ makeup, source, who, onDone }: { makeup: Makeup;
     try {
       const res = await fetch(byCode ? "/api/bookings/makeups" : "/api/my/makeups", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: bookingJsonHeaders(),
         body: JSON.stringify(byCode ? { code: source.code, phone: source.phone, classId: s.classId } : { makeupId: state.id, classId: s.classId }),
       });
       const data = await readJson(res);

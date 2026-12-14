@@ -1,6 +1,7 @@
 import { DELIVERIES_OF_USER, PAYMENTS_OF_USER } from "./erasure-traces";
 import { getDb } from "./db";
 import { ATTEMPT_EMPTY_DAYS, ATTEMPT_REPLAY_DAYS } from "./booking-attempts";
+import { ATTEMPT_MARKER_DAYS } from "./attempt-key";
 import { addDays, todayISO } from "./time";
 import { deleteStaleDrafts, STALE_DRAFT_DAYS, staleDrafts } from "./drafts";
 import { forgetPlayer } from "./games";
@@ -596,7 +597,7 @@ export async function pruneOldData(): Promise<PruneResult> {
         )
         INSERT INTO booking_attempt_tombstones (key_digest, expires_at)
           SELECT encode(sha256(convert_to(key, 'UTF8')), 'hex'),
-                 CASE WHEN key LIKE 'v1-%' THEN now() + interval '1 day'
+                 CASE WHEN key LIKE 'v1-%' THEN now() + interval '${ATTEMPT_MARKER_DAYS} days'
                       ELSE GREATEST(now() + interval '400 days', keep_until::timestamptz) END
             FROM removed
            WHERE booking_ids IS NOT NULL OR settled_at IS NOT NULL OR resolved_at IS NOT NULL

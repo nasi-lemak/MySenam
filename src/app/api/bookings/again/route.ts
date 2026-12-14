@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
+import { mayManageBooking, managementRequired } from "@/lib/booking-management";
 import { bookAgainLink, findBooking } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,11 @@ export async function GET(req: NextRequest) {
   if (limited) return limited;
 
   let mine = false;
-  if (phone) mine = (await findBooking(code, phone)) !== null;
+  if (phone) {
+    const booking = await findBooking(code, phone);
+    if (booking && !(await mayManageBooking(req, booking))) return managementRequired();
+    mine = booking !== null;
+  }
   else {
     const user = await getSessionUser(req);
     if (user)

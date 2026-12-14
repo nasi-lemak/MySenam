@@ -19,7 +19,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { POST as book } from "../src/app/api/bookings/route";
 import * as customerReschedule from "../src/app/api/bookings/reschedule/route";
 import * as staffReschedule from "../src/app/api/admin/bookings/reschedule/route";
-import { withPhone } from "./helpers/booking-phone";
+import { withPhone, withLink } from "./helpers/booking-phone";
 
 /**
  * Moving a one-to-one lesson to another time (lib/store.ts rescheduleBooking;
@@ -68,16 +68,19 @@ const tryLesson = (coach: Coach, date: string, hour: number) =>
   );
 const customerMove = (b: { code: string; phone: string }, date: string, hour: number) =>
   customerReschedule.POST(
-    new NextRequest("http://localhost/api/bookings/reschedule", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-for": ip() },
-      body: JSON.stringify({ code: b.code, phone: b.phone, date, start: H(hour) }),
-    })
+    withLink(
+      new NextRequest("http://localhost/api/bookings/reschedule", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": ip() },
+        body: JSON.stringify({ code: b.code, phone: b.phone, date, start: H(hour) }),
+      }),
+      b.code
+    )
   );
 const customerOptions = async (b: { code: string; phone: string }, date: string) =>
   (await (
     await customerReschedule.GET(
-      withPhone(new NextRequest(`http://localhost/api/bookings/reschedule?code=${b.code}&date=${date}`, { headers: { "x-forwarded-for": ip() } }), b.phone)
+      withLink(withPhone(new NextRequest(`http://localhost/api/bookings/reschedule?code=${b.code}&date=${date}`, { headers: { "x-forwarded-for": ip() } }), b.phone), b.code)
     )
   ).json()) as { options: { startMin: number; difference: number }[] };
 const staffMove = (cookie: string, body: Record<string, unknown>) =>

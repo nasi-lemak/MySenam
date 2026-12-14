@@ -12,6 +12,7 @@ import { todayISO, addDays } from "@/lib/time";
 import { MAX_SERIES_WEEKS, Sport } from "@/lib/types";
 import BookingBoard from "@/components/BookingBoard";
 import CounterPromoProof from "@/components/CounterPromoProof";
+import { offersCounterPromoProof } from "@/lib/counter-promo-proof";
 import LiveOccupancy from "@/components/LiveOccupancy";
 import { serverT } from "@/lib/locale";
 import { currentStorefront, shows } from "@/lib/storefront";
@@ -561,7 +562,7 @@ export default async function VenuePage({
       <ApprovalOffers t={t} venueId={venue.id} />
       {/* Booking first, after the venue and what changes what can be booked: it is what nearly everybody came for. */}
       <div id="book" className="scroll-mt-20">
-        {viewer.userId !== null && viewer.admin === null && <CounterPromoProof venueId={venue.id} />}
+        {viewer.userId !== null && viewer.admin === null && (await offersCounterPromoProof(venue.id)) && <CounterPromoProof venueId={venue.id} />}
         <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} source={linkSource} />
       </div>
       <LiveOccupancy venueId={venue.id} />

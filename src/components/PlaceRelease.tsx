@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { bookingJsonHeaders } from "@/lib/booking-phone";
 import { readJson } from "@/lib/read-response";
 import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -70,7 +71,7 @@ export function PlaceRelease({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...source, release: what }) });
+      const res = await fetch(url, { method: "POST", headers: bookingJsonHeaders(), body: JSON.stringify({ ...source, release: what }) });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("rel.failed"));
       onDone?.(what === "take-back" ? t("rel.takenBack") : data.offered === true ? t("rel.doneOffered") : t("rel.done"));

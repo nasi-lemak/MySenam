@@ -6,6 +6,7 @@ import { readChosen } from "@/lib/addons";
 import { startAddonPayment } from "@/lib/payments";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
+import { mayManageBooking, managementRequired } from "@/lib/booking-management";
 import { findBooking } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export const dynamic = "force-dynamic";
  */
 type Who = { bookingId: number; whose: "customer" | { gamePlayerId: number }; userId: number | null; email: string | null };
 
-async function whoIs(req: NextRequest, q: { code?: unknown; phone?: unknown; gameId?: unknown }): Promise<Who | NextResponse> {
+async function whoIs(req: NextRequest, q: { code?: unknown; phone?: unknown; gameId?: unknown; token?: unknown }): Promise<Who | NextResponse> {
   if (q.gameId !== undefined && q.gameId !== null && q.gameId !== "") {
     const user = await getSessionUser(req);
     if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
@@ -32,6 +33,7 @@ async function whoIs(req: NextRequest, q: { code?: unknown; phone?: unknown; gam
     return NextResponse.json({ error: "code and phone, or gameId, are required." }, { status: 400 });
   const booking = await findBooking(q.code, q.phone);
   if (!booking) return NextResponse.json({ error: "Booking not found. Check the code and phone number.", code: "BOOKING_NOT_FOUND" }, { status: 404 });
+  if (!(await mayManageBooking(req, booking, q.token))) return managementRequired();
   return { bookingId: booking.id, whose: "customer", userId: null, email: booking.email ?? null };
 }
 

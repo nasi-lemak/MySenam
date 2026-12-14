@@ -38,7 +38,7 @@ import {
 } from "../src/lib/store";
 import * as accountRoute from "../src/app/api/my/bookings/absence/route";
 import * as guestRoute from "../src/app/api/bookings/absence/route";
-import { withPhone } from "./helpers/booking-phone";
+import { withPhone, asBooker } from "./helpers/booking-phone";
 
 /**
  * Giving up one session's class place for somebody else (lib/class-place-releases.ts; docs/features/programmes.md#giving-up-one-sessions-place;
@@ -68,8 +68,9 @@ async function account(name = "Parent") {
   return { ...made.user, cookie: `${SESSION_COOKIE}=${(await createSession(made.user.id)).token}` };
 }
 const actor = (u: { id: number; name: string }): AbsenceActor => ({ kind: "account", userId: u.id, name: u.name });
+// The booker's own requests carry the booking's signed link, as My Booking sends it (S38).
 const req = (url: string, method: string, cookie: string | null, body?: unknown) =>
-  new NextRequest(url, { method, headers: { "content-type": "application/json", "x-forwarded-for": `10.78.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  asBooker(new NextRequest(url, { method, headers: { "content-type": "application/json", "x-forwarded-for": `10.78.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), body, cookie);
 
 /** A weekly class from `k` days ahead at 17:00, in a room of its own. */
 async function aClass(k: number, opts: { weeks?: number; capacity?: number; price?: number; venue?: number } = {}) {

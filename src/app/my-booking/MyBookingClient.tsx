@@ -1,7 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { withBookingPhone, withBookingManagement } from "@/lib/booking-phone";
+import { holdBookingLink, withBookingPhone, withBookingManagement, bookingJsonHeaders } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useState } from "react";
 import { Booking, Court } from "@/lib/types";
@@ -99,6 +99,11 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   const [phone, setPhone] = useState(start.found?.booking.phone ?? "");
   const [result, setResult] = useState<Result | null>(start.found);
   const [managementToken, setManagementToken] = useState<string | null>(null);
+  // The link the page was opened by goes with every request about this booking, from each part of the page (S38).
+  useEffect(() => {
+    holdBookingLink(managementToken);
+    return () => holdBookingLink(null);
+  }, [managementToken]);
   const [recovery, setRecovery] = useState<{ code: string; phone: string; venue: { name: string; contact: VenueContactInfo | null } | null } | null>(null);
   const [recoverySent, setRecoverySent] = useState(false);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
@@ -146,6 +151,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       setError(null);
       setResult(null);
       setManagementToken(null);
+      // A lookup by code and phone proves nothing by a link held for another booking.
+      holdBookingLink(null);
       setRecovery(null);
       setRecoverySent(false);
       setKept(null);
@@ -262,7 +269,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
     try {
       const res = await fetch("/api/access", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: bookingJsonHeaders(),
         body: JSON.stringify({ code, phone }),
       });
       const data = await readJson(res);
@@ -867,14 +874,14 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                       quote={(o, date) =>
                         fetch("/api/bookings/reschedule", {
                           method: "POST",
-                          headers: { "Content-Type": "application/json" },
+                          headers: bookingJsonHeaders(),
                           body: JSON.stringify({ code, phone, date, start: o.startMin, preview: true }),
                         })
                       }
                       submit={(o, date) =>
                         fetch("/api/bookings/reschedule", {
                           method: "POST",
-                          headers: { "Content-Type": "application/json" },
+                          headers: bookingJsonHeaders(),
                           body: JSON.stringify({ code, phone, date, start: o.startMin }),
                         })
                       }

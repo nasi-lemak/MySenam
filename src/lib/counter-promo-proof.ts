@@ -2,6 +2,8 @@ import { getDb } from "./db";
 import { phoneKey } from "./phone";
 import { phoneNumber } from "./phone-check";
 import { seal, unseal } from "./secrets";
+import { listPromoCodes } from "./store";
+import { todayISO } from "./time";
 
 const PURPOSE = "counter-first-time-promo-v1";
 export const COUNTER_PROMO_MINUTES = 10;
@@ -47,4 +49,12 @@ export async function counterPromoUser(token: unknown, venueId: number, code: st
       typeof proof.expires !== "number" || !Number.isSafeInteger(proof.expires) || proof.expires <= now ||
       proof.expires > now + COUNTER_PROMO_MINUTES * 60_000) return null;
   return (await verifiedNumber(proof.userId!)) === proof.phone ? proof.userId! : null;
+}
+
+/**
+ * Whether the venue's page offers the counter permission at all: only where a first-time code is good there now (its own,
+ * or a branch's that names it), so a page with none to share does not ask a signed-in customer to share anything.
+ */
+export async function offersCounterPromoProof(venueId: number, today = todayISO()): Promise<boolean> {
+  return (await listPromoCodes(venueId)).some((p) => p.firstTime === true && p.status === "active" && p.validTo >= today);
 }

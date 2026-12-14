@@ -25,7 +25,7 @@ import { venueReport } from "../src/lib/reports";
 import { cancelBooking, createBooking, createCourt, createVenue, findBookingByCode } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { PAID_VIA_LABELS } from "../src/lib/types";
-import { withPhone } from "./helpers/booking-phone";
+import { withPhone, asBooker } from "./helpers/booking-phone";
 
 /**
  * Extras added after booking (docs/features/payments-and-credit.md#extras-added-after-booking; the team's decisions of
@@ -47,12 +47,17 @@ let n = 0;
 const phone = () => `0188${String(++n).padStart(6, "0")}`;
 const staff = { id: null as number | null, name: "Dina Desk", role: "manager" as const };
 
+// The booker's own requests carry the booking's signed link, as My Booking sends it (S38).
 const req = (method: string, url: string, body?: unknown, cookie?: string) =>
-  new NextRequest(`http://localhost${url}`, {
-    method,
-    headers: { "content-type": "application/json", "x-forwarded-for": `198.51.100.${n % 250}`, ...(cookie ? { cookie } : {}) },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
+  asBooker(
+    new NextRequest(`http://localhost${url}`, {
+      method,
+      headers: { "content-type": "application/json", "x-forwarded-for": `198.51.100.${n % 250}`, ...(cookie ? { cookie } : {}) },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    }),
+    body,
+    cookie
+  );
 
 async function booked(on = courtId, opts: { userId?: number; name?: string; ph?: string; date?: string } = {}) {
   const k = day++;

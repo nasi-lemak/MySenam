@@ -1400,7 +1400,7 @@ the time goes while the customer rebooks.
   (`/games?game=<id>`), rather than a change of time that would be refused once a slot was picked (`RESCHEDULE_GAME`;
   [matchmaking](matchmaking.md)). With nobody in the game yet, *Change date or time* is as below.
 - **Customers** change their own from `/my-booking` (*Change date or time*),
-  with the code and phone number, up to the venue's cancellation cutoff and
+  opened by the booking's signed link or on the account it is on, up to the venue's cancellation cutoff and
   within the booking window, to a start and length the target court's
   booking rules allow: a 60-minute booking cannot be moved onto a court that
   sells 90 minutes at least. Inside the cutoff no time is offered: the
@@ -1979,16 +1979,18 @@ browser's own *Failed to fetch*; the lesson form does the same.
 
 ### A booking sent twice
 
-**Expired attempt keys (B154, draft).** The form now creates a versioned random key with its issue time.
-A missing versioned key older than seven days (or more than five minutes ahead of the server clock) cannot
-start a booking. Existing answers and unresolved attempts keep their existing replay and recovery rules.
-When retention deletes an answered, settled or reconciled attempt, it keeps only a SHA-256 digest of the key
-and its expiry, not the answer, caller, fingerprint, dates, payments or booking links. The marker is retained
-one day for versioned keys (covering clock skew), and 400 days for legacy opaque keys, or until a later
-recorded booking-plan horizon. A retry of a retired key receives `ATTEMPT_KEY_EXPIRED`, asking the customer
-to check My Booking before choosing a new time. Legacy opaque keys already pruned before this migration,
-or retried after the marker expires, cannot be distinguished from new legacy keys. Unkeyed API requests
-are unchanged. The retention policy and concurrency behavior require release review.
+**Expired attempt keys (B154).** The form makes a versioned random key that carries the time it was made
+(`v1-<ms>-<uuid>`, `src/lib/attempt-key.ts`). A versioned key the server has no record of cannot start a
+booking when it is more than seven days old, or more than a day ahead of the server's clock
+(`MAX_CLOCK_AHEAD_MS`: a phone whose clock runs hours fast still books). An answered or unresolved attempt
+keeps its replay and recovery rules. When the retention run deletes an answered, settled or reconciled
+attempt, it keeps only a SHA-256 digest of the key and when that marker ends, never the answer, caller,
+fingerprint, dates, payments or booking links: two days for a versioned key (`ATTEMPT_MARKER_DAYS`, longer
+than a key made by a fast clock can still be accepted), and 400 days for an older opaque key, or until a later
+recorded booking-plan horizon (`src/lib/privacy.ts`). A retry of a retired key is answered
+`ATTEMPT_KEY_EXPIRED`, which asks the customer to check My Booking before choosing a new time. An opaque key
+pruned before migration 0410, or retried after its marker ends, cannot be told from a new one; requests
+without a key are unchanged (`tests/booking-attempt-recovery.test.ts`).
 
 
 Every choice made on the grid or a lesson form carries a key of its own
@@ -2063,13 +2065,16 @@ first) and names no other booking.
 
 #### A request that stopped after booking
 
-**Venue review worklist (B150, draft).** Managers see flagged interrupted requests under Needs attention, up to
-20 at a time, oldest first. Each has its linked booking codes, dates, recorded payment states and reason
-for review. No contact information or retry key is returned. Managers verify the records using normal booking,
-payment and refund workflows, then acknowledge one request. Reconciliation only closes the review and
-records the manager's action; it does not change bookings or payments. The server rechecks venue authority,
-current displayed evidence and the unresolved state in one transaction. Legacy unlinked or mixed-venue requests
-remain with the platform owner; the existing platform alert workflow is unchanged. Release tests pending.
+**The venue's review worklist (B150).** A manager sees the venue's flagged stopped requests under *Needs
+attention*, 20 at a time, oldest first, from the branches where they are a manager (a branch where they are
+desk staff adds none). Each shows its linked booking codes, dates, recorded payment states and why it was left
+to a person, never the booker's contact or the request's key. The manager checks the records through the
+ordinary booking, payment and refund screens and then marks that one request reviewed. Marking it closes the
+review and records who did it (`booking.attempt_reconciled`); it changes no booking and moves no money. The
+server checks again, in one transaction, that they manage the venue, that what they were shown has not changed
+since (`revision`), and that the request is still unresolved, so two clicks mark it once
+(`reconcileVenueAttempt`, `src/lib/booking-attempts.ts`; `tests/booking-attempt-recovery.test.ts`). A request
+with no linked bookings, or with bookings at more than one venue, stays with the platform owner's alert.
 
 
 A request that made its bookings and then stopped (the process killed, the
@@ -2671,8 +2676,15 @@ claim and a class enrolment links to it directly:
 (`src/lib/booking-access.ts`;
 [security](../architecture/security.md#links-that-open-a-booking)). My Booking
 opens with it [drawn on the server](#my-booking-drawn-on-the-server), without
-the code and phone being typed, and every action there
-(pay, change the time, split the cost, cancel) then works as with them typed.
+the code and phone being typed, and every action there works by that link
+(pay, change the time, split the cost, cancel, can't come, extras, take
+somebody off, move or give up a class place, make-ups, renew, book again):
+the page sends it with each request in the `X-Booking-Link` header, or a
+change's body. A code and phone alone find the booking and offer recovery, and
+nothing more: every customer route that shows a booking whole or changes it
+answers `BOOKING_MANAGEMENT_REQUIRED` (403) without the booking's own link or
+the signed-in account it is on (`mayManageBooking`,
+`src/lib/booking-management.ts`; `tests/booking-phone.test.ts`).
 An opened signed link stays in the address for refresh and the Back button. A
 code-and-phone lookup does not issue a signed link. The phone is never in the address,
 nor in the address of any request the page makes: a read by code sends it in
