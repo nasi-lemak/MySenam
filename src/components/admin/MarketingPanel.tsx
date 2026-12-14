@@ -21,7 +21,10 @@ import { useAnnounce } from "./useAnnounce";
 export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const clock = useStaffClock();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useState(() => {
+    const asked = typeof window === "undefined" ? 0 : Number(new URLSearchParams(window.location.search).get("venue"));
+    return venues.some(v => v.id === asked) ? asked : venues[0]?.id ?? 0;
+  });
   const [data, setData] = useState<(Audience & { activities?: string[] }) | null>(null);
   const [segment, setSegment] = useState("all");
   const [count, setCount] = useState<number | null>(null);
