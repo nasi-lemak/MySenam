@@ -492,7 +492,7 @@ export default function AdminPage() {
               somebody (each shown only when there are some), under Today's overview. */}
           {tab === "bookings" && <BookingsTab venues={venues} decisions={decisions} />}
           {tab === "schedule" && <ScheduleTab venues={venues} />}
-          {tab === "occupancy" && <><OccupancyTab venues={venues} />{courtFillEnabled && !desk && <CourtFillPanel venues={venues} />}</>}
+          {tab === "occupancy" && <><OccupancyTab venues={venues} />{courtFillEnabled && !desk && <CourtFillPanel key={`${admin.id}:${venues.map(v => v.id).join(",")}`} venues={venues} />}</>}
           {tab === "reports" && (
             <ReportsTab
               venues={venues}
