@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useT } from "@/components/Language";
 import { currentNav, navLinks } from "@/components/SiteNav";
@@ -24,9 +25,47 @@ const OFF: RegExp[] = [
   /^\/(for-venues|list-your-venue|pricing)(\/|$)/,
 ];
 
-/** Whether the bar is drawn on this page at all (it is hidden from 1,024 px up, and while a sheet is open, by CSS). */
+/** Whether the bar is drawn on this page at all (responsive and page-action visibility is handled separately). */
 export function bottomNavShown(pathname: string): boolean {
   return !OFF.some((re) => re.test(pathname));
+}
+
+/**
+ * Only browsers without :has() need DOM observation. Their bar starts hidden
+ * until the fallback knows the current page's state, including an already
+ * open sheet on hydration. Watch the DOM rather than individual forms, so
+ * portal content, async sheets and client-side navigation all use one rule.
+ */
+function useLegacyBottomNav(shown: boolean) {
+  useEffect(() => {
+    if (!shown || window.CSS?.supports?.("selector(:has(*))")) return;
+    const root = document.documentElement;
+    const sync = () => {
+      const focused = document.activeElement;
+      const typing = focused instanceof HTMLElement &&
+        (focused.tagName === "TEXTAREA" ||
+          (focused instanceof HTMLInputElement &&
+            !["checkbox", "radio", "range", "button", "submit", "reset", "file", "color", "hidden"].includes(focused.type)) ||
+          focused.getAttribute("contenteditable") === "true");
+      const state = document.querySelector("[data-bottom-action]") ? "blocked" : typing ? "typing" : "ready";
+      if (root.getAttribute("data-bottom-nav-legacy") !== state)
+        root.setAttribute("data-bottom-nav-legacy", state);
+    };
+    // Observe removal as well as insertion and attribute changes, even
+    // when a sheet is rendered in a portal outside the page's main content.
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true,
+      attributeFilter: ["data-bottom-action", "contenteditable", "type"] });
+    document.addEventListener("focusin", sync);
+    document.addEventListener("focusout", sync);
+    sync();
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("focusin", sync);
+      document.removeEventListener("focusout", sync);
+      root.removeAttribute("data-bottom-nav-legacy");
+    };
+  }, [shown]);
 }
 
 /**
@@ -52,7 +91,9 @@ const CURRENT = "font-semibold text-primary underline decoration-2 underline-off
 export default function BottomNav({ classes = true }: { classes?: boolean }) {
   const t = useT();
   const pathname = usePathname() ?? "";
-  if (!bottomNavShown(pathname)) return null;
+  const shown = bottomNavShown(pathname);
+  useLegacyBottomNav(shown);
+  if (!shown) return null;
   const current = currentNav(pathname);
   const links = navLinks(t, classes);
   return (

@@ -461,9 +461,14 @@ async function bookingFlow(page, rec) {
   const slot = page.locator("main table button:not([disabled])").filter({ hasText: /^\d/ }).first();
   const t0 = await now();
   const before = rec.list().length;
+  const nav = page.getByTestId("bottom-nav");
+  flow.bottomNavBeforeSlot = await nav.isVisible();
   await slot.tap();
   await page.getByTestId("booking-form").waitFor({ timeout: 60_000 });
   flow.formMs = Math.round((await now()) - t0);
+  // The page's own booking controls must take precedence over the customer bar.
+  await nav.waitFor({ state: "hidden", timeout: 5_000 });
+  flow.bottomNavHiddenWithSlot = true;
   const name = page.getByLabel("Name", { exact: true });
   const change = page.getByRole("button", { name: "Change details" });
   await name.or(change).first().waitFor({ timeout: 60_000 });
@@ -654,7 +659,7 @@ async function main() {
     await new Promise(() => {});
   }
   const local = "/opt/pw-browsers/chromium";
-  const browser = await chromium.launch({ executablePath: fs.existsSync(local) ? local : undefined, headless: true });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? (fs.existsSync(local) ? local : undefined), headless: true });
   const report = { when: new Date().toISOString(), url: server ? "(started by this script)" : url, profile: { ...PROFILE, lang: LANG || "en", phone: PHONE.viewport, tablet: TABLET.viewport, runs: RUNS }, data: { ...data, desk: undefined, customer: data.customer ? { booking: data.customer.booking } : null }, perf: {}, a11y: null, keyboard: null, lang: null };
   try {
     if (ONLY.has("perf")) {
