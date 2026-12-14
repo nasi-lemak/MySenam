@@ -18,6 +18,7 @@ import {
   listVenues,
   searchAvailability,
 } from "../src/lib/store";
+import { authenticateAdmin, ensureBootstrapAdmin } from "../src/lib/admin-auth";
 import { addDays, todayISO } from "../src/lib/time";
 
 const futureDate = (offset: number) => addDays(todayISO(), offset);
@@ -234,9 +235,12 @@ describe("drop-in class promotions", () => {
     const made = await schedule(court.id, { date: futureDate(8), price: 25, capacity: 3 });
     if (!made.ok) throw new Error(made.error);
     const session = made.classes[0];
+    await ensureBootstrapAdmin();
+    const admin = await authenticateAdmin("admin@mysenam.my", "mysenam-admin");
+    if (!admin) throw new Error("Test admin could not sign in");
     const promo = await createPromoCode({
       venueId: court.venueId, code: "CLASS20", description: "Class discount", kind: "percent", value: 20,
-      validFrom: todayISO(), validTo: futureDate(30), maxUses: 1, adminId: 1,
+      validFrom: todayISO(), validTo: futureDate(30), maxUses: 1, adminId: admin.id,
     });
     if (!promo.ok) throw new Error(promo.error);
     const enrol = (phone: string, expectedCents: number) => enrolPeople({
