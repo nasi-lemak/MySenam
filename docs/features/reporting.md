@@ -22,7 +22,10 @@ column.
 - **Revenue** is split into *booked* and *collected*, so the gap between them is
   the number a venue chases. Cancellations are counted as their own figure
   rather than folded into revenue: a thin month should read as either "we sold
-  less" or "they cancelled", never an ambiguous total. Each figure has one
+  less" or "they cancelled", never an ambiguous total. A no-show is counted only
+  on a booking that stands; a hold that was let go unpaid
+  ([paying online to hold a booking](payments-and-credit.md#paying-online-to-hold-a-booking)) is not a customer's cancellation and is counted apart,
+  *holds let go unpaid* (`bookings.released`), outside *cancelled and no-shows*. Each figure has one
   definition, below, implemented once (`bookingMoney` in `src/lib/reports.ts`)
   and shown to reconcile with the sales journal over a scenario set
   (`tests/report-reconciliation.test.ts`;
@@ -30,7 +33,7 @@ column.
 
   | Figure | Definition |
   | --- | --- |
-  | **Booked** (`expected`) | The price of confirmed bookings played in the period, as booked, with any time added after a booking was paid ([more time on a booking](venue-operations.md#more-time-on-a-booking)). A manager's later adjustment does not change it (it is shown as *given back*). |
+  | **Booked** (`expected`) | The price of confirmed bookings played in the period, as booked, with any time added after a booking was paid ([more time on a booking](venue-operations.md#more-time-on-a-booking)); every breakdown of it (by activity, court, month, channel, tag and promotion) uses the same sum (`bookedValue` in `src/lib/accounting.ts`), so they add up to it. A manager's later adjustment does not change it (it is shown as *given back*). |
   | **Collected** (`collected`) | The money the venue holds for the bookings played in the period, as the sales journal has it: each booking's own receipt (the price less what friends paid on their own receipts) when it is paid and not paid with a pass; plus the deposit paid online and the friends' shares paid on it, and time added after it was paid, on their own receipts; less the credit notes taken off them (a goodwill price adjustment on a booking that stays confirmed, a place taken off, a cheaper coach, a refund); plus what the venue kept of bookings cancelled late (*kept*, below). The same figure, by how it was paid (`collectedBy`: a deposit or a share is *online*; time added, by the method it was taken), by activity and by month. |
   | **Still owed** (`outstanding`) | For confirmed bookings not paid in full, the price less the deposit and shares already paid on it (not the whole price). A booking paid in full, or with a pass, owes nothing. |
   | **Kept from late cancellations** (`lateKept`) | What the venue kept of a booking in the period cancelled late: its receipt, and the deposit and friends' shares paid on it, less the credit notes that gave the rest back (a late-cancellation fee, or all of it where late cancelling is not allowed; a deposit forfeited by one never paid in full). Inside *collected*. The tax on the fee is worked out on the fee itself, the credit note taking the rest of the receipt's. |
@@ -62,9 +65,11 @@ column.
 - **Periods.** A report covers any dates from one to 400 days; the quick
   choices are the last 30 days (the default), **this week** (Monday to today)
   and **last week** (Monday to Sunday), this month, last month and the last
-  three months. Weeks start on Monday and are counted from the venue's own
-  today, in its time zone (`thisWeek`, `lastWeek` in
-  `src/components/admin/ReportsTab.tsx`).
+  three months. Every one is counted from the venue's own today, in its time
+  zone, never the browser's or UTC's (at 1 a.m. on the 1st in Kuala Lumpur, UTC
+  is still in the month before); weeks start on Monday (`RANGES`, `thisWeek`,
+  `lastWeek` in `src/components/admin/ReportsTab.tsx`;
+  `tests/components/reports-weeks.test.tsx`).
 - **What changed.** Under each figure at the top (*collected*, *still owed*,
   *how full*, *cancelled and no-shows*) the report says how it moved against
   the period of the same length just before (`previousPeriod`,
@@ -91,7 +96,10 @@ column.
   is booked when a booking covers it, as the court or as a pitch over it
   (B11). An hour that was open and sold nothing reads 0%, so an empty Tuesday
   afternoon is visible; an hour nothing was open reads as closed. Hours past
-  midnight belong to the day they started on. Shared facilities are measured
+  midnight belong to the day they started on, their row marked *+1*. On screen
+  the weekdays are the columns and the hours the rows, so the grid fits a
+  phone's width without scrolling sideways; each cell says its percentage and
+  opens its hours booked and open. Shared facilities are measured
   in places (below) and are not in the grid
   (`tests/reports-week-grid.test.ts`).
 - **Courts are measured by their floor.** Each piece of floor that can be sold
@@ -294,7 +302,7 @@ and `tests/components/reports-all-branches.test.tsx`.
 Below the money, *Reports* says who the customers were in the period
 (`src/lib/customer-report.ts`): how many, how many booked here for the first
 time ever and how many came back, bookings per customer, the share of bookings
-played that nobody turned up for, and late cancellations. Then the ten best
+played that nobody turned up for (a no-show today counts among them), and late cancellations. Then the ten best
 customers by what they spent (money they paid: a paid booking at what its receipt shows less the credit notes
 taken off it, plus a deposit paid online towards one; not the price of an unpaid booking, nor of one a pass paid, whose
 entries are not money, nor a friend's share; a paid no-show counts, as the money was kept; [ADR 0068](../architecture/decisions/0068-money-hardening-credit-notes-are-not-cash-spent-is-money-paid-and-the-till-lists-every-payout.md),
@@ -412,54 +420,105 @@ added, and the set-up checklist. `tests/activity-labels.test.ts` fails for a
 kind of entry without words, including one chosen by `? :`.
 
 
-## Evidence-based venue opportunities
+## Insights and the sections below the headline
 
-Single-venue reports can identify aggregate underused and highly booked court-floor slots using the existing weekday/hour report. The observation window must contain at least 28 completed calendar days, end before the venue's local today, and each candidate slot must have at least 20 available court-hours. Low utilisation is at most 25% with at least 15 unsold hours; high utilisation is at least 90%. At most one of each is shown. These are aggregate observations, not proof of recurring demand, causation or attendance. No separate data collection, external AI, background job or automatic action is introduced.
+The single-venue report opens with the period's headline figures and an
+operational review, then folds the rest into sections that open on demand
+(`ReportDisclosure`): money, capacity, demand, programme, competition and
+attendance, customers, administration. The sections stay mounted while closed,
+so folding them makes the page shorter, not faster to load. The all-branches
+view asks for a compact report without the programme, demand and recurrence
+queries it does not show.
 
-The optional scenario calculator multiplies additional hours (bounded by the observed unsold capacity) by an operator-entered price. It is hypothetical booked value, not profit or a forecast, and makes no automatic changes.
+Every insight is a figure from the period with the threshold that put it on
+screen, and a link to where staff act on it under their own permissions;
+nothing changes prices, sends a message or creates a promotion by itself, and
+there is no generic advice and no estimate of what a change would earn.
 
-The monthly chart presents booked value and collected amounts independently: outstanding cannot be derived by subtraction because adjustments, passes and late cancellation receipts affect the figures. Partial months are marked, negative values are supported and zero has no positive bar height. The weekday/hour grid includes a colour scale and touch/keyboard detail inspection.
+- **The next seven days** (`upcomingFloor` in `src/lib/reports.ts`,
+  `upcomingCapacity` in `src/lib/operational-opportunities.ts`): the courts'
+  floor hours from tomorrow to a week on that are not booked yet, out of those
+  that can be sold, measured exactly as utilisation is (`measureUse`: closures,
+  blocks, outages, special hours, the floor once), and the day with most hours
+  free, linking to that day's schedule and to the Occupancy tab, where
+  [Fill My Empty Courts](fill-empty-courts.md) offers them. Shown whenever the
+  venue has floor to sell in those days.
+- **Money still owed on days already played**: the day with the most still
+  owed in the period, by the same balance as *still owed*, opening that day's
+  unpaid bookings. Owed is not overdue; the venue's terms decide that.
+- **Memberships and passes lapsing** between today and 30 days on, as of today
+  whatever the period, linking to the lapsing list it counts (a membership
+  already started; pass minutes and session entries never added together).
+- **A court much emptier than its like**: at least 28 completed days, 20
+  sellable hours per court, at least two peers of the same activity and
+  capacity with comparable hours (within 0.75 of each other), the court at most
+  40% used and at least 20 points under its peers' weighted figure.
+- **An hour of the week that was nearly empty or nearly full**
+  (`VenueOpportunities`): from the week grid, over at least 28 completed days
+  ending before today, a slot with at least 20 available court-hours, at most
+  25% used with at least 15 hours unsold, or at least 90% used; at most one of
+  each. With recurrence evidence (at least four dates the slot was open, and
+  the same pattern on at least 75% of them) it links to the schedule for the next
+  such weekday, pricing and a promotion draft with the same-day hours filled in
+  (an overnight slot is not prefilled).
 
-### Customer mix and booking source comparisons
+These are observations, not causes or forecasts. Their thresholds are the
+product's starting values, to be revisited with venues' data.
 
-Customer mix separates first-ever bookers from customers who booked before the selected period. Repeat customers are those with at least two confirmed bookings during that period, not cross-period cohort retention or actual attendance. Source shares use all confirmed bookings in the reported sources, including unrecorded attribution; they are not conversion rates. Branch comparisons show court-floor utilisation and booked value per sellable floor-hour, retaining the detailed financial table. No shared-resource or cross-sport performance ranking is inferred.
+**Charts.** Every chart answers one question, starts its bars at zero, uses
+the brand's tokens, fits 390 px without scrolling sideways, and has the same
+figures as text or a table, so none is read by colour alone. The month trend
+draws booked value and collected side by side on one scale from zero (a
+negative month below the line), marks a month the period only partly covers,
+and lists every month in a table beneath; outstanding is not their difference,
+since adjustments, passes and late-cancellation money sit between them. Where a
+table already holds the figures (sources, demand, customers), there is no
+chart of them as well.
 
-### Cross-period customer retention
+**Customers over time** (`src/lib/customer-retention.ts`): of the identified
+customers who booked in the period's completed days (to yesterday), how many
+also booked in the same number of days just before; and for the latest six
+first-booking months whose following month is complete, how many booked again
+in that next month. Fewer than five in a denominator shows the counts and no
+rate. These are bookings by phone number, not attendance or churn; a name the
+retention policy removed can move a customer's first booking.
 
-The customer report compares distinct identified customers with confirmed bookings in the selected completed dates against the immediately preceding interval of the same length, excluding today's and future booking dates in the venue's time zone. Overlap is the numerator and previous-period customers are the denominator. A missing return is not proof of churn. The six latest first-known-booking calendar-month cohorts with a fully observed following month show next-month booking counts; acquisition months may precede the selected start. Small denominators (fewer than five) show counts but no rate. The existing customer exclusions and venue scoping apply to each query; no additional identifying data leaves the server. Anonymisation can change the earliest known booking date, and these are bookings, not actual attendance.
+**Demand** (`src/lib/demand-report.ts`): promotion uses on bookings that stand
+(confirmed, not a test, not still held), counted by the booking's court's
+venue, with the discount recorded and the booked value (not receipts, profit or
+added revenue), the top 20 codes; a cancelled booking releases its use, so no
+historic redemption rate is kept. [Fill My Empty Courts](fill-empty-courts.md)
+reads its offers' results by the same rule (`promoOutcomes`). Waiting-list
+entries by the date asked for and their current status; at least five expired
+on three dates for one resource and queue suggest reviewing it. A queue status
+proves no payment, attendance or lost sale, and setup activity cannot be told
+from real entries.
 
-### Recurrence and opportunity workflows
+**Programme and resources** (`src/lib/programme-report.ts`,
+`src/lib/activity-report-math.ts`): class sessions, the places offered and
+confirmed non-test enrolments, coached lessons and their booked time, sessions
+still to come in the period included; resources grouped by primary activity
+and capacity model, the floor as utilisation measures it. Not attendance,
+coach availability or profit; an inconsistent capacity shows no percentage.
 
-Completed-period reports also provide distinct-date evidence derived from the same court-floor intervals as the heatmap. At least four eligible dates and at least 75% matching dates are required in addition to the existing aggregate thresholds; an eligible date has at least one available court-hour in the slot. Only aggregate counts are returned, not individual booking or customer records. An older response without this evidence can only support the aggregate observation. Operators may open the relevant venue's schedule or pricing tab, or prepare a promotion with ordinary same-day hours filled in; the existing permissions and create form still control every mutation. Overnight slots are not prefilled into promotion drafts. Suggestions can be snoozed for seven days on the current browser and restored; this is not an account-wide preference and applies to the selected venue, period and slot. No automatic prices, promotions or messages are created.
+**Competition and attendance** (`src/lib/competition-report.ts`): tournament
+divisions, box league seasons and team leagues starting in the period, by
+sport, counted for the whole event; entries are entry records, not people;
+byes and void fixtures are left out, administrative outcomes kept apart from
+results played. Check-ins on confirmed non-test bookings to yesterday say at
+least one person arrived, not how many; a no-show flag wins; a register's marks
+are declarations, apart from customers' absence notices, and a missing mark is
+not an absence. No names, minors' details or rosters are returned.
 
-### Activity-aware reporting
+**The management CSV and print summary** (`src/lib/management-report.ts`,
+`src/lib/management-report-csv.ts`, `ManagementPrint`): one aggregate row per
+figure, each with its scope, dates, currency, unit and definition (a ratio as a
+decimal, blank where unavailable); branch files have venue rows and
+`business_total` rows that are not to be added together, and no customer
+counts across branches. No customer's name or number is in it. The same
+permissions, audit entry, 400-day limit and CSV writer as the other exports.
+Print gives a headline summary for saving as PDF, not every chart and not a
+statutory statement.
 
-Resource capacity is grouped by configured primary activity and actual capacity model, not by a sport's assumed model. The floor uses the same physical-space set as venue utilisation (combined parent offers do not add capacity), with in-use hours; shared resources use place-hours sold. This is not sport-exclusive capacity for multi-activity resources. Hourly floor utilisation sums booked and available hours across weekday cells before division, retaining overnight operating-day hours. The programme section reports class session counts, class-specific offered places and confirmed non-test enrolments, plus confirmed non-test coached lesson count and booked duration, separate from class enrolments. Future selected sessions are explicitly included; these figures are not attendance, coach availability, profit or labour utilisation. Missing and inconsistent capacity ratios are not displayed as percentages. Competition analytics and register-level attendance comparisons remain separate work.
-
-### Recorded promotion and waitlist demand
-
-Promotion reporting counts standing confirmed non-test booking rows with a recorded code use, scoped by the booking's court venue, including legitimate cross-branch codes. It shows recorded discount and current booked value (not receipts, profit or incremental revenue), with the top 20 codes and total code count. Cancelled uses are released; no historical redemption or cancellation rate is reconstructed. Waitlist counts use requested resource dates or the class's current session date, and retained rows' current status, not as-of-period snapshots or unique customers. No waitlist status proves a payment, attendance or lost revenue. The review suggestion requires at least five expired entries on three distinct requested dates for a resource and queue type. Only aggregates are returned. Waitlist records may include setup activity; no test flag is available on those rows. No marketing is automatically sent and no capacity or prices are changed.
-
-### Management exports and print summaries
-
-The management CSV is an additional aggregate export, separate from the booking, payment, journal and accounting summary downloads. It uses the existing report calculation, permissions, audit log, maximum date range and CSV writer. Each row identifies scope, ID, name, date range, currency, UTC generation time, section, dimension, metric, numeric value, unit and definition. Fraction values are decimal ratios; blank means unavailable or suppressed. Branch exports contain separate venue and business_total scopes; do not sum the total rows with venue rows. No names or contact fields of individual customers are exported; single-venue files include aggregate customer and retention metrics, while branch files do not combine customer counts. Existing transaction exports are unchanged. The print button renders a dedicated aggregate headline summary, not a screenshot of the dashboard or the accounting statement; browser print can save to PDF. It includes selected dates, identity, currency, definitions and per-branch/weighted total figures. Print CSS hides other dashboard content. This is not an exhaustive printable copy of every chart or a statutory report. Browser pagination and print-to-PDF require visual verification.
-
-### Reporting integration review
-
-The all-branches dashboard asks for the compact report variant, avoiding programme, demand and recurrence queries/aggregation that its layout does not render. Single-venue reports and management CSVs retain full detail. The heatmaps distinguish very small positive utilisation and nearly full occupancy from true zero and 100%, and the occupancy week response is keyed to the selected venue and dates. CSV formula-like text with leading whitespace is neutralised by the common writer. Promotion draft links require recurrence evidence. The date-range limit for retention matches the 400-day API limit.
-
-### Operational review opportunities
-
-Completed booking dates in the selected report period are separated from today/future dates using the same unpaid balance calculation as booking money. The largest outstanding day opens the unpaid day-list filter for the authorised venue. Outstanding does not imply overdue; payment terms must be checked. Active-status memberships and active passes with positive balances expiring between venue-local today and 30 days later are current snapshots independent of selected report dates. Pass minutes and session entries are never added together in this review. Review links open the relevant lapsing list; the existing pass filter excludes exhausted balances. A resource comparison requires at least 28 completed days, 20 sellable hours per resource, at least two same-activity/same-capacity peers with comparable available hours (smaller/larger at least 0.75), resource utilisation at most 40%, and a gap of at least 20 percentage points against weighted peers. Combined exclusive offers are excluded; physical floor in-use hours and shared place-hours are separate. These are observations, not causal conclusions. No automatic contact, renewal, extension, payment or price change. Management CSV includes aggregate review evidence.
-
-### Competition and attendance intelligence
-
-Competition comparisons group tournament divisions, box league seasons and team leagues by sport and start date within the selected window; counts describe current records for the entire event, not activity during the window. Current entries are entry records, not people or unique customers. Cancelled tournaments contribute event counts only. Byes and void fixtures are excluded from result resolution; administrative and retired outcomes are distinct from ordinary results, and pending/disputed fixtures remain visible. The separate attendance panels use completed dates through venue-local yesterday. Confirmed non-test booking check-ins indicate at least one recorded arrival, not headcount; explicit no-show flags take precedence and missing/pruned check-ins stay unrecorded. Class/lesson register marks are aggregated for current sessions in the venue, separating staff/coach declarations from customer absence notices. Known linked test bookings are excluded, but retained anonymous or walk-in marks may not be identifiable as test data. Missing marks are not assumed absent, and register coverage is not attendance rate. No customer identity, minors' details, personal notes or event rosters are returned. Management CSV uses the same aggregate figures. No automatic results, payments or attendance changes.
-
-### Reporting hierarchy
-
-The single-venue report begins with a concise period summary and actionable opportunity review. Financial details, capacity, demand, programme/competition/attendance, customers and administration are native expandable sections. Payment methods and adjustments are available within the headline collection card; raw booked-hour volume is secondary to weighted utilisation. A shared-only venue uses shared capacity as its headline instead of implying zero exclusive court occupancy. All-branch views show headline totals, then a detailed comparison on demand; the trend and branch utilisation comparison remain visible. Exports remain directly available, and accounting callback returns open administration automatically. Disclosures keep their children mounted to preserve existing workflows and requests; this improves information hierarchy, not network load. No approved brand colours or business rules are changed. Rendered mobile/desktop, keyboard and print QA remains necessary.
-
-### Final integration fixes
-
-The existing liabilities summary now displays active unexpired time-pass minutes and session-pass entries separately, including in multi-branch totals and aggregate exports. The old heterogeneous `passEntriesUnspent` field remains for compatibility but is no longer shown as hours. Accounting return venue selection is captured before the child panel consumes callback URL parameters, and the initial date preset uses that venue's local time. See `docs/development/reporting-intelligence-handover.md` for remaining release gates and review scope.
+The liabilities summary shows pass minutes and session entries apart; the old
+combined `passEntriesUnspent` field stays in the response but is not shown.
