@@ -341,3 +341,21 @@ Vendor references: [Shelly RPC](https://shelly-api-docs.shelly.cloud/gen2/Genera
 [Input](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Input/),
 [Mosquitto publish](https://mosquitto.org/man/mosquitto_pub-1.html),
 [subscribe](https://mosquitto.org/man/mosquitto_sub-1.html).
+
+
+## Read-only energy monitoring (pilot)
+
+Run a separate process, never inside the booking-driven control loop:
+
+```sh
+node edge/src/energy-cli.mjs /etc/mysenam-edge/energy.json --once
+node edge/src/energy-cli.mjs /etc/mysenam-edge/energy.json
+```
+
+Copy `edge/energy.example.json` into a restricted local configuration file, set the indicated secret environment variables without putting credentials in arguments, and confirm physical metering topology, import-only semantics, circuit capacity (maxKw) and court IDs with the installer. Use restricted local network access and dedicated read-only HA credentials where supported; a Shelly device password may itself allow writes, so protect it even though the collector only calls identity and status. Do not treat this as a security boundary for the device credential. No cloud credentials or outbound MySenam connection are needed. Run one collector per configured meter set under a dedicated service account; configure bounded journal/log retention and permissions in the deployment.
+
+Native Shelly Gen2–4 **metered switch** channels with documented `aenergy.total` (Wh), plus Home Assistant cumulative energy sensors with explicit Wh/kWh/MWh units and source timestamps are supported. HA can bridge other metering hardware with suitable sensors; native dedicated EM/3EM, Modbus and BACnet meter mappings are not yet supported. HA sensors must update/report regularly; unavailable and stale values remain unknown. Shelly time is the gateway's observation time, not a device measurement timestamp. Check device counter semantics and calibration before use; generation or brand alone does not guarantee compatibility.
+
+Each JSON line is a versioned local observation with meter ID, venue ID, scope, court IDs, observation time, quality and (when valid) cumulative kWh and an interval. Optional instantaneous powerW is not energy. Only quality=measured has a usable interval; zero is valid consumption, null is unknown. Restart, failed reads, stale/non-advancing timestamps, reset, long gaps and implausible jumps do not generate synthetic consumption. Source quality is conservative, not a revenue-grade certification. Some resets between samples cannot be detected. `--once` is a connectivity/reading check, not an interval measurement. The default 60-second delay follows each complete polling cycle, so actual cadence may vary. Meter failure does not stop other meters.
+
+Venue mains, equipment, court and shared meters may overlap electrically. Never sum them without a verified non-overlapping topology, and never assign a shared zone's entire usage to each court. Duplicate exact source mappings are rejected locally; aliases or overlapping circuits still require commissioning. Local NDJSON is the integration output, not yet a cloud telemetry store. No dashboard ingestion, automatic cost allocation, tariff calculation, durable interval recovery across restarts, or hardware verification is included. Do not use this pilot for customer billing.
