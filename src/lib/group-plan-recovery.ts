@@ -36,6 +36,7 @@ export async function recoverGroupPlan(id: string, ownerId: number, option: numb
       await db.prepare("INSERT INTO group_plan_poll_history (plan_id, poll_revision, dates, vote_totals, selected_option) VALUES (?, ?, ?, ?, ?)")
         .run(id, plan.poll_revision, plan.dates, JSON.stringify(totals), plan.selected_option);
       await db.prepare("DELETE FROM group_plan_votes WHERE plan_id = ?").run(id);
+      await db.prepare("DELETE FROM group_plan_payment_shares WHERE plan_id = ?").run(id);
       await db.prepare(`
         UPDATE group_plans SET dates = ?, closed_at = NULL, selected_option = NULL,
           proposed_venue_id = NULL, proposed_court_id = NULL, proposed_start_min = NULL,
@@ -47,6 +48,7 @@ export async function recoverGroupPlan(id: string, ownerId: number, option: numb
     }
     const date = (JSON.parse(plan.dates) as string[])[option];
     if (!date || !isBookableDate(date, undefined, MAX_VENUE_AHEAD_DAYS) || isPastSlot(date, choices.toHour)) return false;
+    await db.prepare("DELETE FROM group_plan_payment_shares WHERE plan_id = ?").run(id);
     await db.prepare(`
       UPDATE group_plans SET selected_option = ?, proposed_venue_id = NULL, proposed_court_id = NULL,
         proposed_start_min = NULL, linked_booking_id = NULL, booking_linked_at = NULL,
