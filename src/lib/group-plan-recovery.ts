@@ -1,10 +1,13 @@
 import { getDb, withTransaction } from "./db";
-import { validPlanToken, readPlanInput, type GroupPlanView } from "./group-plans";
+import { LINKED_BOOKING_STANDS } from "./group-plan-booking";
+import { planExpiry, validPlanToken, readPlanInput, type GroupPlanView } from "./group-plans";
 import { isBookableDate, isPastSlot } from "./time";
 import { MAX_VENUE_AHEAD_DAYS } from "./types";
 
-/** Restart only after the previous booking is cancelled or deleted, never merely hidden or moved.
- * Keep the link and expiry. A fresh poll archives prior totals; an original-date recovery keeps its votes. Never alter bookings or payments. */
+/** Restart only once the shared booking no longer stands as the group was told (LINKED_BOOKING_STANDS): cancelled,
+ * deleted, moved to another court or time, or at a venue no longer public. Keep the link. A fresh poll archives prior
+ * totals and keeps the plan until the day after its new last date; an original-date recovery keeps its votes and expiry.
+ * Never alter bookings or payments. */
 export async function recoverGroupPlan(id: string, ownerId: number, option: number | string[], revision: number, scope?: number[]): Promise<boolean> {
   if (!validPlanToken(id) || (!Array.isArray(option) && (!Number.isInteger(option) || option < 0 || option > 2)) ||
       !Number.isSafeInteger(revision) || revision < 0 || revision >= 2147483647) return false;
@@ -12,18 +15,17 @@ export async function recoverGroupPlan(id: string, ownerId: number, option: numb
     const db = getDb();
     const plan = await db.prepare(`
       SELECT choices, dates, linked_booking_id, proposed_venue_id, recovery_revision, poll_revision, selected_option
-      FROM group_plans WHERE id = ? AND owner_id = ? AND expires_at > now()
+      FROM group_plans p WHERE id = ? AND owner_id = ? AND expires_at > now()
         AND booking_linked_at IS NOT NULL AND recovery_revision = ? FOR UPDATE
     `).get(id, ownerId, revision) as {
       choices: string; dates: string; linked_booking_id: number | null;
       proposed_venue_id: number | null; recovery_revision: number; poll_revision: number; selected_option: number | null;
     } | undefined;
     if (!plan || (scope && (plan.proposed_venue_id === null || !scope.includes(plan.proposed_venue_id)))) return false;
-    if (plan.linked_booking_id !== null) {
-      const previous = await db.prepare("SELECT status FROM bookings WHERE id = ? FOR UPDATE")
-        .get(plan.linked_booking_id) as { status: string } | undefined;
-      if (previous && previous.status !== "cancelled") return false;
-    }
+    // The booking is locked first, so a move or cancellation in flight is seen whole.
+    if (plan.linked_booking_id !== null) await db.prepare("SELECT id FROM bookings WHERE id = ? FOR UPDATE").get(plan.linked_booking_id);
+    const stands = await db.prepare(`SELECT ${LINKED_BOOKING_STANDS} AS stands FROM group_plans p WHERE p.id = ?`).get(id) as { stands: boolean };
+    if (stands.stands) return false;
     const choices = JSON.parse(plan.choices) as GroupPlanView["choices"];
     if (Array.isArray(option)) {
       const fresh = readPlanInput({ ...choices, dates: option });
@@ -41,9 +43,10 @@ export async function recoverGroupPlan(id: string, ownerId: number, option: numb
         UPDATE group_plans SET dates = ?, closed_at = NULL, selected_option = NULL,
           proposed_venue_id = NULL, proposed_court_id = NULL, proposed_start_min = NULL,
           linked_booking_id = NULL, booking_linked_at = NULL,
-          recovery_revision = recovery_revision + 1, poll_revision = recovery_revision + 1
+          recovery_revision = recovery_revision + 1, poll_revision = recovery_revision + 1,
+          expires_at = GREATEST(expires_at, ?::timestamptz)
         WHERE id = ?
-      `).run(JSON.stringify(fresh.dates), id);
+      `).run(JSON.stringify(fresh.dates), planExpiry(fresh.dates).toISOString(), id);
       return true;
     }
     const date = (JSON.parse(plan.dates) as string[])[option];

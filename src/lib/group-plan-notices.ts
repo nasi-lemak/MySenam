@@ -1,6 +1,6 @@
 import { getDb, withTransaction } from "./db";
 import { groupPlan, newPlanToken, validPlanToken, type GroupPlanView } from "./group-plans";
-import { LISTED_PUBLICLY } from "./listing";
+import { LINKED_BOOKING_STANDS } from "./group-plan-booking";
 import { accountLocale, baseUrl, enqueue } from "./outbox";
 import { linkIn } from "./link-locale";
 
@@ -12,16 +12,7 @@ const NOTICE_PREFIX = "groupplan-notice:";
 // that has moved away from the exact linked session is no longer confirmed on this plan.
 const STATE = `concat(p.recovery_revision, ':', CASE WHEN p.closed_at IS NULL THEN 'poll' ELSE 'closed' END,
   ':', COALESCE(p.selected_option, -1), ':',
-  CASE WHEN p.booking_linked_at IS NULL THEN 'unlinked'
-    WHEN EXISTS (
-      SELECT 1 FROM bookings b JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
-      WHERE b.id = p.linked_booking_id AND b.user_id = p.owner_id AND c.id = p.proposed_court_id
-        AND v.id = p.proposed_venue_id AND b.date::text = (p.dates::jsonb ->> p.selected_option)
-        AND b.sport = (p.choices::jsonb ->> 'sport') AND b.start_min = p.proposed_start_min
-        AND b.end_min = p.proposed_start_min + (p.choices::jsonb ->> 'minutes')::int
-        AND b.status = 'confirmed' AND (b.payment_status = 'paid' OR b.deposit_paid > 0 OR b.hold_until IS NULL)
-        AND ${LISTED_PUBLICLY} AND v.access = 'public'
-    ) THEN 'confirmed' ELSE 'unavailable' END)`;
+  CASE WHEN p.booking_linked_at IS NULL THEN 'unlinked' WHEN ${LINKED_BOOKING_STANDS} THEN 'confirmed' ELSE 'unavailable' END)`;
 
 export type PlanFollowStatus = "signedOut" | "unverified" | "off" | "on";
 
