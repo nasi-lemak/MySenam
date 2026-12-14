@@ -13,6 +13,7 @@ Every response carries (`src/lib/security-headers.ts`; the policy from `src/midd
 | `Strict-Transport-Security` | A year, not preloaded, and not for sub-domains (a storefront may be a venue's own domain, whose other sites are not ours to bind); ignored over plain HTTP |
 | `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` | `nosniff`; `strict-origin-when-cross-origin`; only geolocation, for *near me*, and the camera on the staff dashboard (`/admin`) alone, for [scanning customers in](../features/venue-operations.md#scanning-a-customers-qr-code) |
 | On *My Booking* (`/my-booking`) only | `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer` in place of the referrer policy above (`privatePageHeaders`), and a `no-referrer` meta tag: it is [drawn on the server](../features/booking.md#my-booking-drawn-on-the-server) for whoever proves the booking is theirs, and its address may carry the booking's link, so no browser or shared cache keeps it and its address is sent on to no site, this one included (`tests/my-booking-server.test.tsx`) |
+| On a group plan (`/plan/<link>`), a split's page (`/split/<link>`), a booking's check-in QR page (`/checkin/<token>`), *My plans* (`/my-plans`) and *Make It Happen* (`/make-it-happen`) | The same `privatePageHeaders` (`PRIVATE_LINK_PAGES`; `tests/my-booking-server.test.tsx`): the first three's address is a link's secret ([date polls](privacy.md#date-polls)), so it is sent on to no site, this one's proxy logs included, and the other two show an account's own plans and requests; the plan's own API redirects (`/api/plans/<link>/calendar`, `game`, `host`, `payment`, `payment-share`) answer `private, no-store`, `no-referrer` and `noindex` |
 
 The middleware makes a fresh nonce for every request and names it in the
 policy, on the request (so Next.js puts it on its own scripts) and on the
@@ -118,7 +119,10 @@ booking's messages already go, so it gives nobody more than the inbox did.
 My Booking, which it opens, sends no referrer at all and is never cached
 ([response headers](#response-headers)); other pages keep it out of other
 sites' logs by the referrer policy (`strict-origin-when-cross-origin`), and
-the error log keeps no query. The page puts the booking in what it draws only
+the error log keeps no query, nor a path segment that is a link's secret (a
+group plan's, a split's, a check-in's, a coach's, a calendar feed's: sixteen or more letters,
+digits, `-` or `_` that are not just lower-case words and hyphens, kept as `[token]`;
+`src/lib/error-log.ts`, `tests/error-log.test.ts`). The page puts the booking in what it draws only
 for its own link or the account whose booking it is, and adds no link of its
 own; Next.js writes the page's address into the page it sends, as for any
 address, so the link the address carries is there and nowhere else.
@@ -392,6 +396,15 @@ per client IP (`src/lib/rate-limit.ts`), returning `429` with `Retry-After`:
 | The MCP server without a key | 60 per minute ([MCP server](../integrations/mcp.md)); with a key, the public API's 120 per minute per key; signed in from an assistant, 120 per minute per connection |
 | Registering an AI assistant's connector (`/api/oauth/register`) | 30 per hour (a provider registers for all its users from few addresses) |
 | Exchanging or revoking an assistant's tokens (`/api/oauth/token`, `/api/oauth/revoke`) | 600 per 10 min (every connection of a provider refreshes from few addresses; the tokens cannot be guessed) |
+| A [group plan](../features/group-planning.md) (`/api/plans`, `/api/plans/<link>/…`) | Making one, and each kind of change by its organiser (closing, a court, the booking, a restart, the pay link) or a follower's following, 10 per hour per account each (`planCreate`); votes 30 per 10 min per address (`planVote`); the pay link's redirect counts with the split reads above. The plan's own link is 144 random bits, so its other reads (the calendar, the game) are not limited |
+| Saving a [Make It Happen](../features/matchmaking.md#make-it-happen) request, or letting it count in venues' demand (`/api/my/play-intents`) | 10 per hour per account (`playIntent`) |
+| A manager's [Fill My Empty Courts](../features/pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour) (`/api/admin/court-fill`) | Reading a day's empty hours 30 per 10 min, approving a code 10 per hour, per staff account (`courtFillRead`, `courtFillApprove`) |
+| An Edge gateway's health report (`/api/v1/edge/heartbeat`) | One accepted every 10 seconds per gateway (`429` with `Retry-After` sooner), within the key's 120 per minute ([Edge gateway monitoring](../integrations/external-api.md#edge-gateway-monitoring)) |
+| Asking for a booking's recovery link (`/api/bookings/recover`), checking a class's promo code (`/api/classes/promo`), and a customer's first-time-code consent for the counter (`/api/me/counter-promo`) | The booking lookup's 20 per 10 min (recovery: also one email per booking per 15 minutes); the other two count in booking creation's 20 per hour per address, the consent also 240 an hour per account |
+
+**Turning something off is never refused by a limit.** Stopping a plan's emails, taking a plan's pay link off,
+removing a saved Make It Happen request or withdrawing it from venues' demand is not counted; only turning each on
+is, so a person can always withdraw what they agreed to (`tests/group-plans.test.ts`, `tests/play-intents.test.ts`).
 
 **Many customers behind one network** (a venue's own Wi-Fi, a mobile carrier's shared
 address) count together against every per-address number above (a venue's staff making
