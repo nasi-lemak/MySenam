@@ -31,3 +31,8 @@ export function bookingPhone(req: { headers: Headers }): string | null {
     return raw;
   }
 }
+
+/** A management refresh carries its existing signed link only in a request header. */
+export function withBookingManagement(phone: string, token: string | null): RequestInit {
+  return { cache: "no-store", headers: { [BOOKING_PHONE_HEADER]: encodeURIComponent(phone), ...(token ? { "X-Booking-Link": token } : {}) } };
+}
