@@ -35,7 +35,11 @@ export function configOf(raw, env = process.env) {
     key: env.MYSENAM_IOT_KEY, token: env.MYSENAM_HA_TOKEN, pollSeconds, leadMinutes, tailMinutes, outputs };
 }
 
-export function jsonClient(base, token, fetcher = fetch) {
+// The largest difference allowed between this host's clock and MySenam's (its HTTP Date header).
+// Bookings are compared with the local clock, so a gateway whose clock has drifted would light
+// the wrong hour or switch off during play; a cloud reply from such a host is refused instead.
+export const CLOUD_CLOCK_SKEW_MS = 120000;
+export function jsonClient(base, token, fetcher = fetch, { maxClockSkewMs, now = Date.now } = {}) {
   return async (path, body) => {
     const res = await fetcher(base + path, {
       method: body === undefined ? "GET" : "POST",
@@ -44,6 +48,10 @@ export function jsonClient(base, token, fetcher = fetch) {
       redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
     });
     assert(res.ok, "http-" + res.status);
+    if (maxClockSkewMs !== undefined) {
+      const server = Date.parse(res.headers.get("date") ?? "");
+      assert(Number.isFinite(server) && Math.abs(now() - server) <= maxClockSkewMs, "clock-skew");
+    }
     return res.json();
   };
 }
@@ -124,10 +132,18 @@ export function hvacPolicy(raw, kind) {
     integer(minOnMinutes, 5, 120) && integer(minOffMinutes, 5, 120), "hvac-timing");
   return { preCoolMinutes, postCoolMinutes, minOnMinutes, minOffMinutes };
 }
+function buffers(config, o) {
+  return { lead: (o.hvac?.preCoolMinutes ?? config.leadMinutes) * 60000, tail: (o.hvac?.postCoolMinutes ?? config.tailMinutes) * 60000 };
+}
 function demandAt(windows, config, o, now) {
-  const lead = (o.hvac?.preCoolMinutes ?? config.leadMinutes) * 60000;
-  const tail = (o.hvac?.postCoolMinutes ?? config.tailMinutes) * 60000;
+  const { lead, tail } = buffers(config, o);
   return windows.some(w => o.courtIds.includes(w.courtId) && w.lo - lead <= now && now < w.hi + tail);
+}
+// When the sessions demanding this output now end (with the tail), or 0 when none does.
+function demandUntil(windows, config, o, now) {
+  const { lead, tail } = buffers(config, o);
+  return windows.filter(w => o.courtIds.includes(w.courtId) && w.lo - lead <= now && now < w.hi + tail)
+    .reduce((end, w) => Math.max(end, w.hi + tail), 0);
 }
 export function desiredLights(data, config, now) {
   const windows = spansOf(data);
@@ -155,6 +171,11 @@ export function hvacDwell({ maxGapMs }) {
 }
 export function controller({ config, cloud, adapter, dryRun = true, hvacApply = false, log = console.log, clock = Date.now, monotonic = () => performance.now(), onHealth = () => {} }) {
   const empty = new Map();
+  // A session seen in progress keeps its output from being switched off automatically until the end
+  // it had when seen (plus the tail), even if it then disappears from the snapshot: a booking
+  // cancelled, marked a no-show or moved while people are on court must not cut their lights.
+  // In memory only: a restart forgets it, and then two empty observations are needed as before.
+  const inProgress = new Map();
   const dwell = hvacDwell({ maxGapMs: config.pollSeconds * 1000 + 40000 });
   let offset = 0;
   const maxObservationGap = config.pollSeconds * 1000 + 40000;
@@ -192,12 +213,17 @@ export function controller({ config, cloud, adapter, dryRun = true, hvacApply = 
         const current = await adapter.read(o.entity);
         assert(typeof current === "boolean" && fresh(), "unknown-or-stale-device-state");
         health.set(o.entity, "checked");
-        const on = demandAt(windows, config, o, clock());
+        const wallNow = clock();
+        const on = demandAt(windows, config, o, wallNow);
+        if (on) inProgress.set(o.entity, Math.max(inProgress.get(o.entity) ?? 0, demandUntil(windows, config, o, wallNow)));
+        else if ((inProgress.get(o.entity) ?? 0) <= wallNow) inProgress.delete(o.entity);
+        const held = !on && inProgress.has(o.entity);
         const observed = monotonic(), prior = empty.get(o.entity);
         const count = on ? 0 : (prior && observed >= prior.at && observed - prior.at <= maxObservationGap ? prior.count : 0) + 1;
         empty.set(o.entity, { count, at: observed });
         if (o.hvac) dwell.observe(o.entity, current, monotonic());
         if (current === on || (!on && (!o.autoOff || count < 2))) continue;
+        if (held) { log(o.entity + " kept on until the end of the session seen in progress"); continue; }
         if (o.hvac && !dwell.ready(o.entity, current, o.hvac, monotonic())) { log(o.entity + " HVAC demand dwell"); continue; }
         if (dryRun || (o.hvac && !hvacApply)) { log(o.entity + " dry-run " + (on ? "on" : "off")); continue; }
         // Check again immediately before a command. Do not toggle or retry a write blindly.

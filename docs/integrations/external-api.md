@@ -580,7 +580,8 @@ reads state again. A reported state is not proof of actual illumination.
    the actual venue id, HTTPS MySenam origin, local Home Assistant origin
    (HTTP only on loopback, otherwise HTTPS with trusted certificate), and
    map each physical lighting entity to the relevant MySenam court ids.
-   Map every whole/part court that uses the same circuit (automatic off is\n   refused for incomplete linked-floor mappings); do not use a
+   Map every whole/part court that uses the same circuit (automatic off is
+   refused for incomplete linked-floor mappings); do not use a
    booking-controlled output for walk-in facilities. Create a Home Assistant
    input_boolean override for each circuit. Turning it on pauses automation;
    the bridge never changes this override. Do not share a physical output with
@@ -604,27 +605,18 @@ reads state again. A reported state is not proof of actual illumination.
    and clear the empty counter. Each write also checks snapshot age. Off requires two consecutive empty
    successful polls and explicit per-circuit opt-in. Unknown device state
    or override state means no command. Network failure leaves the current
-   light state alone; it does not use a stale schedule to switch off.
+   light state alone; it does not use a stale schedule to switch off. A
+   cloud reply whose HTTP `Date` is more than two minutes from the gateway's
+   clock is refused as a clock fault. A session seen in progress keeps its
+   circuit from automatic off until its end as seen, even if it is then
+   cancelled, marked a no-show or moved.
    There is no guarantee a cloud booking snapshot and local manual control
    cannot race; physical override, independent safety lighting, staff and
    on-site verification remain necessary.
 
-**Compatibility, not certification:** the bridge works at the Home Assistant
-light/switch entity boundary. The exact supported models and capabilities
-depend on the installed Home Assistant integration, hub, firmware and network.
-
-| Brand / ecosystem | Integration path to the bridge |
-| --- | --- |
-| Shelly relays and Pro devices | [Shelly](https://www.home-assistant.io/integrations/shelly/) |
-| TP-Link Tapo / Kasa | [TP-Link](https://www.home-assistant.io/integrations/tplink/) |
-| Tuya / Smart Life / compatible OEM | [Tuya](https://www.home-assistant.io/integrations/tuya/) (some cloud-dependent) |
-| SONOFF, Aqara, IKEA and other supported Zigbee switches | [ZHA](https://www.home-assistant.io/integrations/zha/) or [Zigbee2MQTT](https://www.zigbee2mqtt.io/guide/usage/integrations/home_assistant.html) |
-| Philips Hue | [Hue](https://www.home-assistant.io/integrations/hue/) |
-| SwitchBot, Aqara, IKEA, Hue and other supported Matter bridges | [Matter](https://www.home-assistant.io/integrations/matter/) |
-| ESPHome, Tasmota and compatible MQTT controllers | Home Assistant integrations / [MQTT](https://www.home-assistant.io/integrations/mqtt/) |
-| Modbus TCP lighting relays and compatible RTU gateways | Native narrow coil/discrete-input adapter, see [Modbus](#native-industrial-lighting-via-modbus-tcp); commissioning required |
-| BACnet/IP with a BMS-approved non-commandable lighting demand point | Native narrow demand adapter, see [BACnet](#native-bacnetip-lighting-demand); commissioning required |
-| KNX or other BMS/PLC systems without supported mapping | Model-specific Home Assistant integration or external gateway exposing a light/switch; commissioning required |
+**Compatibility, not certification:** which equipment Edge drives natively, which
+only through Home Assistant or a BMS, and which not at all is listed once, in
+[Edge's hardware compatibility](../../edge/README.md#hardware-compatibility).
 
 No native vendor-cloud clients, device discovery in MySenam, lock/PIN
 provisioning, entry relay actuation, direct HVAC equipment control, power metering, emergency lighting,
@@ -634,8 +626,9 @@ Commercial lighting circuits require qualified electrical installation and
 appropriately rated contactors and manual controls. The separate entry API
 remains the only MySenam authorization path for integrators; egress must
 never depend on it. No live vendor hardware has been verified. The stand-in
-tests in `tests/iot-bridge.test.ts` cover the polling and adapter rules; full
-suite, runtime and real-hardware commissioning remain outstanding.
+tests in `tests/iot-bridge.test.ts` and the Edge package's own tests (run by
+`tests/edge-package.test.ts`) cover the polling and adapter rules; real-hardware
+commissioning remains outstanding.
 
 
 ### Local entry authorization adapter

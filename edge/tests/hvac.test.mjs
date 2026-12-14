@@ -47,7 +47,10 @@ test("controller requires HVAC apply, waits dwell, resets on outage and override
   await cycles(tick,5);manual=true;await tick();manual=false;
   await cycles(tick,10);assert.deepEqual(writes,[]);
   await cycles(tick,1);assert.deepEqual(writes,[true]);
-  bookings=[];await cycles(tick,19);assert.deepEqual(writes,[true]);
+  // Cancelled while in progress: demand is kept until the end the session had (plus post-cooling).
+  bookings=[];await cycles(tick,20);assert.deepEqual(writes,[true]);
+  while(time<now+130*60000)await cycles(tick,1);
+  assert.deepEqual(writes,[true]);
   await cycles(tick,1);assert.deepEqual(writes,[true,false]);
 });
 test("demand boundary is rechecked immediately before writing",async()=>{

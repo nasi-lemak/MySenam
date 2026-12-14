@@ -112,6 +112,48 @@ independent override switch; confirm its actual on/off semantics in commissionin
 Only switch-mode outputs and boolean input state are supported. Gen1, cover/roller
 mode, unsupported profiles and unknown state are not supported.
 
+### Hardware compatibility
+
+This is the one list of what Edge can drive and how. It is not a certification
+or a promise that a given model works: no physical device of any brand has been
+tested with Edge yet, and approval is per site, output and firmware
+([verification gate](VERIFICATION.md)). Classes:
+
+- **Implemented, tested against stand-ins**: a native adapter in this package,
+  covered by its automated tests against simulated device replies or wire
+  vectors, not against hardware.
+- **Protocol-level**: should work through a native adapter if the device follows
+  that adapter's contract exactly (often needing a local translator); untested.
+- **Via an external gateway**: through Home Assistant (or a BMS) exposing an
+  ordinary `light.*`/`switch.*` entity or demand point; Edge tests only its side.
+- **Theoretical**: the protocol could carry it, but nothing here maps it.
+- **Needs development**: a new adapter would be required.
+- **Unsupported**: refused by design or not possible without a vendor cloud.
+
+| Equipment | Class | Path and conditions |
+| --- | --- | --- |
+| Shelly Gen2, Gen3, Gen4 relays (switch mode) | Implemented, tested against stand-ins | Native RPC with Digest auth, device ID check and a maintained input as override; energy from `aenergy.total` on metered switch channels |
+| Shelly Gen1, cover/roller mode, Shelly EM/3EM meters | Via an external gateway | Home Assistant's Shelly integration; native: needs development |
+| TP-Link Kasa / Tapo | Via an external gateway | Home Assistant's TP-Link integration (local); native: needs development |
+| Tuya / Smart Life | Via an external gateway | Home Assistant's Tuya integration depends on the Tuya cloud; native local protocol: needs development; cloud-only control: unsupported |
+| SONOFF (eWeLink) | Via an external gateway | A Home Assistant integration; reflashed with Tasmota or ESPHome: protocol-level over MQTT with a translator; eWeLink cloud: unsupported; DIY LAN API does not fit the REST contract |
+| ESPHome | Via an external gateway | Home Assistant's ESPHome integration (recommended); its MQTT component: protocol-level, needs a once-a-second live state feed |
+| Zigbee (any brand) | Via an external gateway | Home Assistant ZHA or Zigbee2MQTT exposed to Home Assistant; Zigbee2MQTT straight to Edge's MQTT adapter: protocol-level only with a translator, since it does not publish live state every second |
+| Matter | Via an external gateway | Home Assistant's Matter integration; native: needs development |
+| MQTT (Mosquitto 2.x broker on the gateway) | Implemented, tested against stand-ins | MQTT 5 through Mosquitto clients; exact topics, ACL credentials, a live non-retained state and override feed at least once a second; devices on it: protocol-level |
+| Modbus TCP relay I/O | Implemented, tested against stand-ins | Function codes 01, 02, 05 only; a coil, an independent feedback input and an override input; isolated network |
+| Modbus RTU behind a TCP gateway | Protocol-level | Through a protocol-converting TCP-to-RTU gateway with the serial unit ID; raw RTU over TCP and direct RS-485: needs development |
+| BACnet/IP | Implemented, tested against stand-ins | A BMS-owned non-commandable Binary Value as lighting or cooling demand, Binary Inputs for feedback and override; no discovery, routing or priority writes |
+| BACnet MS/TP, BACnet/SC | Needs development | — |
+| KNX | Via an external gateway | Home Assistant's KNX integration (KNXnet/IP); native: needs development |
+| Commercial BMS (other than the BACnet/IP demand contract) | Via an external gateway | The BMS itself exposes a demand point (BACnet/IP above) or an engineer-approved Home Assistant entity; direct plant control: unsupported |
+| Vendor local HTTP/REST lighting APIs | Protocol-level | The constrained REST adapter (fixed paths, JSON state, one-field PUT/POST command) is implemented and tested against stand-ins; whether a given vendor API fits is decided at commissioning |
+| Home Assistant | Implemented, tested against stand-ins | REST API with a dedicated token, `light.*`/`switch.*` entities and an `input_boolean` override |
+| Philips Hue and other bridges | Via an external gateway | Home Assistant's integration for the bridge |
+| Energy meters: Home Assistant energy sensors | Implemented, tested against stand-ins | Cumulative Wh/kWh/MWh sensors with source timestamps (pilot collector); Modbus or BACnet meters: needs development |
+| Emergency lighting, fire, alarms, safety PLCs, compressors, setpoints | Unsupported | Never mapped; independent local controls stay in charge |
+| Door locks, turnstiles | Unsupported here | See the separate [access preview](access/README.md) |
+
 ### BACnet/IP lighting demand
 
 This narrow direct unicast BACnet/IP adapter uses UDP (default 47808) and
@@ -145,10 +187,9 @@ PICS and BMS documentation; many devices will not expose this contract.
 Start with read-only commissioning and keep auto-off disabled until reviewed.
 References: [BACnet International](https://bacnetinternational.org/),
 [Binary Value properties](https://www.bacnetstack.com/documentation/objects/binary-value/).
-Three focused wire/mock cases and one real loopback UDP transport case passed
-in isolated Node 22 using the committed adapter and test source. The full
-edge suite and configuration integration case were not run. No BACnet
-conformance or physical hardware certification.
+Tested against wire vectors and a loopback UDP stand-in only (see
+[tests and limitations](#tests-and-limitations)); no BACnet conformance
+testing or physical hardware.
 
 ### Local HTTP/REST lighting APIs
 
@@ -267,8 +308,10 @@ protection guarantees. Startup, faults, override or a long observation gap
 reset dwell; an unchanged state must be observed through the minimum
 interval before requesting its opposite. Booking times are reevaluated
 before the request, and stale or changed snapshots block a send.
-Automatic demand withdrawal is opt-in (`autoOff: true`) and still requires
-two empty successful polls. The BMS must independently decide what cooling
+Automatic demand withdrawal is opt-in per zone (`autoOff: true`, separate
+from any lighting output's automatic off) and still requires two empty
+successful polls; demand for a session seen in progress is kept until that
+session's end plus post-cooling even if the booking is then cancelled. The BMS must independently decide what cooling
 or ventilation is needed. Unavailable cloud/device state sends no commands.
 
 The wizard creates HVAC zones with automatic withdrawal disabled. Run the
@@ -278,10 +321,7 @@ in dry-run; `--apply --hvac-apply` requires explicit operator approval.
 The health report uses the existing opaque circuit states, not temperatures,
 equipment telemetry or per-output mode. If lighting is in apply mode but
 HVAC is not, the gateway's overall report still says apply. The local log
-shows dry-run/dwell decisions. Five focused HVAC scenarios passed using exact module/test bodies in an
-isolated V8 sandbox with injected test/assertion and URLSearchParams/performance
-shims. Full Node package and application regression, configuration integration
-and actual BMS/hardware commissioning remain unverified.
+shows dry-run/dwell decisions. No real BMS or equipment has been commissioned.
 
 ## Separate local access authorizer
 
@@ -330,9 +370,20 @@ commissioning remain outstanding.
 ## Tests and limitations
 
 From this directory run `npm test` (Node's built-in test runner, no booking
-database). Root regression tests still import the compatibility entry point.
-Mocks test contracts, not actual curl/Mosquitto/device behavior. The gateway reports local cycle success/degradation to its supervisor logs. For optional cloud monitoring, create a distinct venue-owned occupancy key per gateway, register that key under Venue details → API and webhooks → IoT gateway health, and set `reportHealth: true` in its private v2 config. The same key sends a small latest-cycle report; no control commands come back. Use opaque circuit IDs, never names of people, local addresses or secrets. Legacy configs do not report. See [the monitoring contract](../docs/integrations/external-api.md#edge-gateway-monitoring). Failed/stale snapshots send no commands; no cached offline schedule
-or durable command queue. Circuit checks are sequential with a rotating starting
+database). From the repository root, `npm test` runs this package's and
+`access/`'s tests too (`tests/edge-package.test.ts`), so the release check
+covers them; root `tests/iot-bridge.test.ts` imports the compatibility entry point.
+Mocks test contracts, not actual curl/Mosquitto/device behavior. The gateway reports local cycle success/degradation to its supervisor logs. For optional cloud monitoring, create a distinct venue-owned occupancy key per gateway, register that key under Venue details → API and webhooks → IoT gateway health, and set `reportHealth: true` in its private v2 config. The same key sends a small latest-cycle report; no control commands come back. Use opaque circuit IDs, never names of people, local addresses or secrets. Legacy configs do not report. See [the monitoring contract](../docs/integrations/external-api.md#edge-gateway-monitoring). Failed/stale snapshots send no commands, so every output holds its current
+state (lights left on stay on); there is no cached offline schedule or durable
+command queue. Each cloud reply must carry an HTTP `Date` within two minutes of
+the gateway's clock, or the cycle is refused as a clock fault (keep NTP running).
+A session seen in progress keeps its outputs from automatic off until the end it
+had when seen, so a booking cancelled, marked a no-show or moved during play does
+not cut the lights; this is held in memory and a restart forgets it. After an
+unconfirmed command the output is reported as a fault; no retry happens within
+the cycle, and the next cycle rereads its override and state before any new command.
+In apply mode the service refuses to start as root or with a configuration file
+it owns, and in any mode with one writable by group or others. Circuit checks are sequential with a rotating starting
 point and bounded snapshot freshness; large or slow installations need tuning
 and load testing. Automatic off is conservative, not proof nobody is present.
 No firmware updates, remote administration, physical door actuation, direct HVAC equipment control or energy meters in
@@ -388,7 +439,7 @@ node edge/src/signage-cli.mjs /etc/mysenam-edge/signage.json
 # open http://127.0.0.1:8787/ in a local modern browser's kiosk mode
 ```
 
-The separate loopback-only service fetches adjacent business days of occupancy and bookings using the existing privacy-restricted key. Browser responses contain only court labels and generic time intervals, no credentials, booking IDs, names, contact details, arrival/payment status or staff notes. Blocks/outages take priority, holds/test/no-shows are generic reservations, and linked floor claims are reflected. It is a schedule, not live attendance, admission authorization or availability: closed hours, policy, capacity, holds not exposed by occupancy and actual check-in may differ. The display says no scheduled session rather than available; countdown means next observed schedule boundary, not guaranteed release. On fetch failure or expiry the schedule is hidden and staff consultation shown. No stale booking data is persisted. Clock sync on host is required; kiosk sleep and browser recovery should be tested.
+The separate loopback-only service fetches adjacent business days of occupancy and bookings using the existing privacy-restricted key. Browser responses contain only court labels and generic time intervals, no credentials, booking IDs, names, contact details, arrival/payment status or staff notes. Blocks/outages take priority, holds/test/no-shows are generic reservations, and linked floor claims are reflected. It is a schedule, not live attendance, admission authorization or availability: closed hours, policy, capacity, holds not exposed by occupancy and actual check-in may differ. The display says no scheduled session rather than available; countdown means next observed schedule boundary, not guaranteed release. On fetch failure or expiry the schedule is hidden and staff consultation shown. No stale booking data is persisted. Clock sync on host is required (a host clock more than two minutes from MySenam's hides the schedule as unavailable); kiosk sleep and browser recovery should be tested.
 
 Loopback prevents direct access from other devices: attach TV by HDMI, or run browser on the same host. Android TVs/tablets without a local Node host, remote pairing, LAN access, HTTPS reverse proxy, remote management, dynamic multilingual announcements and booking/check-in QR are not included; do not expose this service on an untrusted network. No verified public QR target was wired in this pilot. The kiosk cannot perform bookings or check-ins. No cloud changes, physical display testing or browser end-to-end verification yet.
 

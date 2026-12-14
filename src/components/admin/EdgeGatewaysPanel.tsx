@@ -4,6 +4,7 @@ import type { EdgeGateway } from "@/lib/edge-health";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { readJson } from "@/lib/read-response";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 const tone = { reporting: "text-emerald-800", degraded: "text-amber-800", stale: "text-rose-800", waiting: "text-slate-600", disabled: "text-slate-600" };
 export default function EdgeGatewaysPanel({ venueId }: { venueId: number }) {
@@ -45,7 +46,7 @@ export default function EdgeGatewaysPanel({ venueId }: { venueId: number }) {
     } catch { setError(true); }
     finally { setBusy(false); }
   }
-  const button = "min-h-10 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50";
+  const button = `min-h-10 ${STAFF_TAP} rounded-md border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50`;
   return <section className="mt-5 rounded-xl border border-slate-200 p-4" aria-label={t("edge.title")}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">{t("edge.title")}</h3>
@@ -79,14 +80,14 @@ export default function EdgeGatewaysPanel({ venueId }: { venueId: number }) {
             </ul>
             <p className="text-xs text-slate-600">{t("edge.reported")}</p>
           </div>}
-          <button type="button" disabled={busy} className="mt-2 min-h-10 text-sm font-medium text-rose-700 underline" onClick={async () => {
+          <button type="button" disabled={busy} className={`mt-2 min-h-10 ${STAFF_TAP} text-sm font-medium text-rose-700 underline disabled:opacity-50`} onClick={async () => {
             if (await ask({ title: t("edge.remove"), body: t("edge.removeBody"), confirmLabel: t("edge.remove"), cancelLabel: t("c.neverMind"), tone: "danger" })) await change("remove", g.keyId);
           }}>{t("edge.remove")}</button>
         </li>)}
       </ul>
       <p className="mt-4 text-sm text-slate-600">{t("edge.instructions")}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <select aria-label={t("edge.key")} className="max-w-full min-h-10 rounded border border-slate-300 px-2 text-sm" value={selected} onChange={e => setSelected(e.target.value)}>
+        <select aria-label={t("edge.key")} className={`max-w-full min-h-10 ${STAFF_TAP} rounded border border-slate-300 px-2 text-sm`} value={selected} onChange={e => setSelected(e.target.value)}>
           <option value="">{t("edge.choose")}</option>
           {data.availableKeys.map(k => <option value={k.id} key={k.id}>{k.name}</option>)}
         </select>
