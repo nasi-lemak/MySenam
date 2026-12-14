@@ -123,3 +123,7 @@ Native Modbus TCP is an optional local adapter for ordinary lighting only. A map
 ## Amendment (14 December 2026): bounded local REST lighting contract
 
 The optional configurable REST driver maps explicitly approved local ordinary lighting APIs only, with a fixed private origin, identity and override reads, exact typed state values and a separate explicit PUT/POST command. Bearer credentials require trusted HTTPS; unauthenticated HTTP requires an approved isolated network. No cloud command channel, remote provisioning or arbitrary request execution is introduced. See [local REST commissioning](../../../edge/README.md#local-httprest-lighting-apis).
+
+## Amendment (14 December 2026): narrow BACnet/IP demand integration
+
+A BMS engineer may expose a dedicated non-commandable Binary Value for ordinary lighting demand, independent physical feedback and maintained override Binary Inputs. The edge verifies device instance, status flags, and absence of priority-array and relinquish-default; it does not write Binary Outputs or take a command priority. The BMS retains responsibility for local controls, independent safety, and loss-of-supervision policy; a demand may persist on loss of the gateway. Classic BACnet/IP is unauthenticated and requires isolation. See [commissioning](../../../edge/README.md#bacnetip-lighting-demand). No general BMS or safety-control channel.

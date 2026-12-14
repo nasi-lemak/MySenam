@@ -123,8 +123,7 @@ Status_Flags are checked. Priority_Array and Relinquish_Default must each
 return the exact unknown-property error before writes; a commandable point
 is refused, not seized at a priority. Only Present_Value of the approved
 Binary Value can be written, using active/inactive enumerations, and the
-scheduler checks demand versus independent feedback. A 2xx-style BACnet
-acknowledgement is not proof of physical switching. A non-commandable
+scheduler checks demand versus independent feedback. A BACnet SimpleACK is not proof of physical switching. A non-commandable
 value may persist after gateway loss: the local BMS must provide its own
 approved loss-of-supervision/occupancy policy, independent of MySenam.
 There is no automatic relinquish, heartbeat to the BMS or safety guarantee.
@@ -142,7 +141,10 @@ PICS and BMS documentation; many devices will not expose this contract.
 Start with read-only commissioning and keep auto-off disabled until reviewed.
 References: [BACnet International](https://bacnetinternational.org/),
 [Binary Value properties](https://www.bacnetstack.com/documentation/objects/binary-value/).
-No BACnet conformance or physical hardware certification.
+Three focused wire/mock cases and one real loopback UDP transport case passed
+in isolated Node 22 using the committed adapter and test source. The full
+edge suite and configuration integration case were not run. No BACnet
+conformance or physical hardware certification.
 
 ### Local HTTP/REST lighting APIs
 
