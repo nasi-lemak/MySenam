@@ -13,8 +13,8 @@ it stays as the record of what was found; open items are carried to the
 | --- | --- |
 | Integration branch | `claude/integration-dec2026` |
 | Base | release `1fbc785` (the last verified release, `99cf0e2` plus its record) |
-| State | All 48 non-superseded pull requests merged; typecheck, lint and documentation checks pass; independent review by area under way |
-| Next action | Review and correct each area (below), merge the corrections, run the full release check, record it |
+| State | All 48 non-superseded pull requests merged; every pull request reviewed and given a verdict; corrections from seven area reviews, a guardrail fixer and a security sweep merged; a rendered review of the screens under way |
+| Next action | Merge the rendered-screen review, give the new limitations their numbers, run the full release check (`node scripts/verify.mjs release --pg docker`), record it |
 
 ## What each verification word means here
 
@@ -127,6 +127,16 @@ are the known-limitations numbers where one was given.
 | Reporting | Breakdowns left out paid time added, not adding up to the headline (older than the PR) | P2 | One `bookedValue` | `tests/report-metrics.test.ts` |
 | Reporting | Lapsed unpaid holds counted as cancellations (older than the PR) | P2 | Counted apart | `tests/report-metrics.test.ts` |
 | Reporting (#1) | Charts scrolled sideways at 390 px | P2 | Bars from zero with a table; week grid turned | component tests |
+| Guardrails | Migrations 0412 and 0415–0427 could not run a second time (no `IF NOT EXISTS`, unguarded constraints): an interrupted upgrade could not be resumed | P1 | Guarded as migration 0382 is | the three migration-upgrade tests; all migrations applied twice on PostgreSQL 19 |
+| Guardrails | The group plan's booking reference was not checked at commit like every other | P3 | Deferred | `tests/booking-references-deferred.test.ts` |
+| Guardrails | New staff and customer screens did not announce results, read answers by hand, left fields unnamed, wrote the site's name into phrases | P3 | Fixed at each screen | the guardrail tests |
+| Guardrails | The counter's first-time code panel sat inside the booking area ahead of the grid | P3 | After the grid | `tests/venue-page-order.test.ts` |
+| Guardrails | Three pages over their script budgets: 17.5 kB is the dictionary's 238 new phrases; My Booking carried all of the arrival module for one function | P3 | Function split out; three budgets raised with the reason (new limitation for the dictionary's cost) | `tests/page-weight.test.ts` |
+| Security | Turning off a follow, a plan's payment link, a Make It Happen request or venue demand counted against the same hourly limit as turning on, so withdrawal could be refused | P2 | Only turning on is limited | security tests |
+| Security | The error log, alerts and Sentry kept paths holding link secrets (`/plan/`, `/split/`, `/checkin/`, coach and calendar links) | P2 | Stored as `[token]` | `tests/error-log.test.ts` |
+| Security | `/split/:token` and `/checkin/:token` were cacheable and sent a referrer | P3 | Private-page headers, one list `PRIVATE_PAGE_SOURCES` | `tests/launch-security.test.ts` |
+| Security | A signed-in lookup without a phone told which booking codes exist | P3 | One answer | `tests/booking-phone.test.ts` |
+| Security | Court-fill and play-intent routes borrowed other routes' rate-limit names | P3 | Named policies, same numbers | security tests |
 | Edge (#41) | The full test suite could never pass: vitest collected the Edge package's `node --test` files | P1 | Excluded from vitest; `tests/edge-package.test.ts` runs them | `tests/edge-package.test.ts` |
 | Edge (#40, #41, #49) | Lights or cooling demand could be cut mid-session when a booking was cancelled, a no-show or moved | P1 | A session seen in progress holds its output to its end plus the tail (in memory; a restart forgets it) | `edge/tests/*.test.mjs`, `tests/iot-bridge.test.ts` |
 | Access (#48) | `POST /api/checkin` from a booking's QR (also a door credential) returned the whole booking: phone, email, price, payment | P1 | Returns first name, date, time, court, booking code only | `tests/entry-devices.test.ts` |
@@ -159,6 +169,7 @@ are the known-limitations numbers where one was given.
 | 15 Dec 2026 | integration after merges | `tsc --noEmit`, `eslint . --max-warnings 0`, `tests/docs.test.ts` | Typecheck one error, lint three warnings, documentation three failures (five routes not in the HTTP reference, a stale feature-status count); all fixed, then all pass |
 | 15 Dec 2026 | integration after merges (`1ce6e03`), before any review | Full PGlite suite (`npx vitest run`) | 9,550 passed, 43 failed, 15 skipped, plus 17 Edge `node --test` files wrongly collected by vitest. The 43 failures were in 34 files of guardrail and other areas' tests the PRs broke (route classes, staff branches, announcements, field names, date words, page weight, three migration-upgrade tests, security headers, the venue page's order, the site's name in phrases): none of the PRs had run the full suite |
 | 15 Dec 2026 | after the defects, play, Edge, access and plans corrections (`ce8f1e7`) | The 34 files again | 24 failures in 20 files remain; assigned to a fixer (guardrails), the reporting and the money reviewers |
+| 15 Dec 2026 | after all area, guardrail and security corrections (`81871d9`) | The failing files again, plus each area's own tests | All pass (each reviewer's counts are in its section of the findings); the full suite follows |
 | 15 Dec 2026 | integration after merges | Edge package `node --test` (`edge/`, `edge/access/`) | 70 of 70, 5 of 5 (the `edge/access/` package was later folded into `edge/`) |
 
 ## Decisions for the owner
