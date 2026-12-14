@@ -21,7 +21,7 @@ import { GET as staffNotes } from "../src/app/api/admin/customer-notes/route";
 import { GET as staffExport } from "../src/app/api/admin/data-request/route";
 import { DELETE as staffRemoveBooker } from "../src/app/api/admin/accounts/bookers/route";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
-import { BOOKING_PHONE_HEADER, bookingPhone, withBookingPhone } from "../src/lib/booking-phone";
+import { BOOKING_LINK_HEADER, BOOKING_PHONE_HEADER, bookingJsonHeaders, bookingPhone, holdBookingLink, withBookingManagement, withBookingPhone } from "../src/lib/booking-phone";
 import { getDb } from "../src/lib/db";
 import { listErrors } from "../src/lib/error-log";
 import { resetRateLimits } from "../src/lib/rate-limit";
@@ -39,6 +39,7 @@ import { GET as renew } from "../src/app/api/bookings/renew/route";
 import { GET as absence } from "../src/app/api/bookings/absence/route";
 import { GET as movePlace } from "../src/app/api/bookings/move-place/route";
 import { GET as reschedule } from "../src/app/api/bookings/reschedule/route";
+import { POST as door } from "../src/app/api/access/route";
 
 /**
  * A booking's phone never in a request's address (B152, decided 11 December 2026;
@@ -106,6 +107,19 @@ describe("the shared helper", () => {
     // Sent as typed, unencoded, it is still read.
     expect(bookingPhone({ headers: new Headers({ [BOOKING_PHONE_HEADER]: "0123456789" }) })).toBe("0123456789");
   });
+
+  it("sends the link the page holds with every request about its booking, and none once let go (S38)", () => {
+    holdBookingLink("signed-token");
+    try {
+      expect(new Headers(withBookingPhone("0123456789").headers).get(BOOKING_LINK_HEADER)).toBe("signed-token");
+      expect(bookingJsonHeaders()).toEqual({ "Content-Type": "application/json", [BOOKING_LINK_HEADER]: "signed-token" });
+      expect(new Headers(withBookingManagement("0123456789", "fresher").headers).get(BOOKING_LINK_HEADER)).toBe("fresher");
+    } finally {
+      holdBookingLink(null);
+    }
+    expect(new Headers(withBookingPhone("0123456789").headers).get(BOOKING_LINK_HEADER)).toBeNull();
+    expect(bookingJsonHeaders()).toEqual({ "Content-Type": "application/json" });
+  });
 });
 
 describe("a phone in the address is never read", () => {
@@ -135,18 +149,19 @@ describe("the phone in its header", () => {
     expect((await lookup(get(`/api/bookings?code=${b.code}`))).status).toBe(400);
   });
 
-  it("is what every other read by code takes: each answers, privately, and a wrong number is not found", async () => {
+  it("is what every other read by code takes: each answers, privately, with the booking's link, and a wrong number is not found", async () => {
     const b = await booked();
+    const link = { [BOOKING_LINK_HEADER]: bookingLinkToken(b.code, b.date) };
     for (const [route, url] of [
       [extras, `/api/bookings/extras?code=${b.code}`],
       [withdraw, `/api/bookings/withdraw?code=${b.code}`],
       [again, `/api/bookings/again?code=${b.code}`],
       [reschedule, `/api/bookings/reschedule?code=${b.code}&date=${b.date}`],
     ] as const) {
-      const res = await route(get(url, header(b.phone)));
+      const res = await route(get(url, { ...header(b.phone), ...link }));
       expect(res.status, url).toBe(200);
       expect(res.headers.get("Cache-Control"), url).toBe("private, no-store");
-      expect((await route(get(url, header("0100000000")))).status, url).toBe(404);
+      expect((await route(get(url, { ...header("0100000000"), ...link }))).status, url).toBe(404);
     }
     // A class place's reads find this court booking by its header too, and answer as before for a booking that is no class
     // place; a wrong number does not find it. (Each is answered for a class place in its own tests, renewing a weekly
@@ -156,9 +171,50 @@ describe("the phone in its header", () => {
       [makeups, `/api/bookings/makeups?code=${b.code}`],
       [movePlace, `/api/bookings/move-place?code=${b.code}`],
     ] as const) {
-      expect((await route(get(url, header(b.phone)))).status, url).not.toBe(404);
-      expect((await route(get(url, header("0100000000")))).status, url).toBe(404);
+      const res = await route(get(url, { ...header(b.phone), ...link }));
+      expect(res.status, url).not.toBe(404);
+      expect(res.status, url).not.toBe(403);
+      expect((await route(get(url, { ...header("0100000000"), ...link }))).status, url).toBe(404);
     }
+  });
+
+  it("is a lookup hint, not permission (S38): every read by code and phone without the link or the account is refused, saying what to do", async () => {
+    const b = await booked();
+    for (const { name, route, path, ...r } of READS) {
+      if (path === "/api/bookings") continue; // the lookup answers the hint alone, as above
+      const url = `${path}?code=${b.code}${"extra" in r ? `&date=${b.date}` : ""}`;
+      const res = await route(get(url, header(b.phone)));
+      expect(res.status, name).toBe(403);
+      expect(res.headers.get("Cache-Control"), name).toBe("private, no-store");
+      const said = await res.json();
+      expect(said.code, name).toBe("BOOKING_MANAGEMENT_REQUIRED");
+      expect(JSON.stringify(said), name).not.toContain(b.phone);
+      // Another booking's link proves nothing about this one.
+      const other = await booked();
+      const wrong = await route(get(url, { ...header(b.phone), [BOOKING_LINK_HEADER]: bookingLinkToken(other.code, other.date) }));
+      expect(wrong.status, name).toBe(403);
+    }
+  });
+
+  it("gives no door code by code and phone alone (S38)", async () => {
+    const b = await booked();
+    const ask = (headers: Record<string, string>) =>
+      door(new NextRequest("http://localhost/api/access", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": from(), ...headers }, body: JSON.stringify({ code: b.code, phone: b.phone }) }));
+    const bare = await ask({});
+    expect(bare.status).toBe(403);
+    expect((await bare.json()).code).toBe("BOOKING_MANAGEMENT_REQUIRED");
+    // With its link it is asked as before (this court has no door, so it is refused for that, not for who asks).
+    const linked = await ask({ [BOOKING_LINK_HEADER]: bookingLinkToken(b.code, b.date) });
+    expect(linked.status).not.toBe(403);
+  });
+
+  it("is answered for the booking's own signed-in account without the link", async () => {
+    const user = await registerUser({ name: "Nurul", email: `nurul${++n}@header.test`, phone: phone(), password: "a long enough password" });
+    if (!user.ok) throw new Error(user.error);
+    const mine = await booked({ userId: user.user.id });
+    const cookie = `${SESSION_COOKIE}=${(await createSession(user.user.id)).token}`;
+    const res = await extras(get(`/api/bookings/extras?code=${mine.code}`, { ...header(mine.phone), cookie }));
+    expect(res.status).toBe(200);
   });
 
   it("still gives way to the booking's link on the lookup, and to the account on booking again", async () => {

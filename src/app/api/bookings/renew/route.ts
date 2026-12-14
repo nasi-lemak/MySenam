@@ -3,8 +3,9 @@ import { refusal } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
+import { mayManageBooking, managementRequired } from "@/lib/booking-management";
 import { isRenewal, renewalFor } from "@/lib/series-renewal";
-import { quoteFor } from "@/lib/store";
+import { findBooking, quoteFor } from "@/lib/store";
 import { addDays } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,8 @@ export async function GET(req: NextRequest) {
   if (!code.trim() || !phone.trim()) return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
   const limited = await rateLimit(req, "bookingLookup");
   if (limited) return limited;
+  const booking = await findBooking(code, phone);
+  if (booking && !(await mayManageBooking(req, booking))) return managementRequired();
   const plan = await renewalFor(code, phone);
   if (!isRenewal(plan)) return refusal(plan, plan.code === "RENEW_NOT_FOUND" ? 404 : 409);
   const user = await getSessionUser(req);

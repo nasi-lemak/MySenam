@@ -8,6 +8,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
 
+import { withLink } from "./helpers/booking-phone";
 import { NextRequest } from "next/server";
 import { bookingLinkToken } from "../src/lib/booking-access";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
@@ -107,11 +108,14 @@ describe("alerts for customers' online cancellations and changes", () => {
   it("tell the venue of a change online, saying where it was", async () => {
     const b = await booked(addDays(todayISO(), 1), 10);
     const res = await rescheduleOnline(
-      new NextRequest("http://localhost/api/bookings/reschedule", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code: b.code, phone: b.phone, date: addDays(todayISO(), 1), start: (b.startMin + 120) }),
-      })
+      withLink(
+        new NextRequest("http://localhost/api/bookings/reschedule", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ code: b.code, phone: b.phone, date: addDays(todayISO(), 1), start: (b.startMin + 120) }),
+        }),
+        b.code
+      )
     );
     expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
     const [mail] = await alertsFor(b.id);

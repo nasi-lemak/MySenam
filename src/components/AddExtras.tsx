@@ -1,7 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { withBookingPhone } from "@/lib/booking-phone";
+import { withBookingPhone, bookingJsonHeaders } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
@@ -80,7 +80,7 @@ export function AddExtras({ source, player = false }: { source: ExtrasSource; pl
     setBusy(`pay:${purchaseId}`);
     setError(null);
     try {
-      const res = await fetch("/api/bookings/extras", { method: "POST", headers: { "Content-Type": "application/json" }, body: body({ action: "pay", purchaseId }) });
+      const res = await fetch("/api/bookings/extras", { method: "POST", headers: bookingJsonHeaders(), body: body({ action: "pay", purchaseId }) });
       const data = await readJson(res);
       if (!res.ok || typeof data.url !== "string") throw new Error(translateError(t, data) || t("pay.failed"));
       window.location.assign(data.url);
@@ -99,7 +99,7 @@ export function AddExtras({ source, player = false }: { source: ExtrasSource; pl
     setBusy("add");
     setError(null);
     try {
-      const res = await fetch("/api/bookings/extras", { method: "POST", headers: { "Content-Type": "application/json" }, body: body({ chosen }) });
+      const res = await fetch("/api/bookings/extras", { method: "POST", headers: bookingJsonHeaders(), body: body({ chosen }) });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("xa.failed"));
       setPicked({});
@@ -120,7 +120,7 @@ export function AddExtras({ source, player = false }: { source: ExtrasSource; pl
     setBusy(`remove:${purchaseId}`);
     setError(null);
     try {
-      const res = await fetch("/api/bookings/extras", { method: "POST", headers: { "Content-Type": "application/json" }, body: body({ action: "remove", purchaseId }) });
+      const res = await fetch("/api/bookings/extras", { method: "POST", headers: bookingJsonHeaders(), body: body({ action: "remove", purchaseId }) });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("xa.failed"));
       if (data.state) setState(data.state as unknown as ExtrasStateView);

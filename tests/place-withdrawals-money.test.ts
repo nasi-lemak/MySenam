@@ -8,6 +8,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
 
+import { asBooker } from "./helpers/booking-phone";
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { accountById, chargeToAccount, invoiceById, invoiceLines, issueInvoice, markInvoicePaid, saveAccount, withdrawInvoice } from "../src/lib/accounts";
@@ -62,12 +63,17 @@ async function kids(parent: Adult, ...names: string[]) {
   }
   return out;
 }
+// The booker's own requests carry the booking's signed link, as My Booking sends it (S38).
 const req = (url: string, method: string, cookie: string | null, body?: unknown) =>
-  new NextRequest(url, {
-    method,
-    headers: { "content-type": "application/json", "x-forwarded-for": `10.67.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  asBooker(
+    new NextRequest(url, {
+      method,
+      headers: { "content-type": "application/json", "x-forwarded-for": `10.67.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    body,
+    cookie
+  );
 const book = async (who: Adult, body: Record<string, unknown>) => {
   const res = await bookingsRoute.POST(req("http://localhost/api/bookings", "POST", who.cookie, { name: who.name, phone: who.phone, ...body }));
   const out = (await res.json()) as { booking: { id: number; code: string; totalPrice: number } };

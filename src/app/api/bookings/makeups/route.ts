@@ -6,6 +6,7 @@ import { currentLocale } from "@/lib/locale";
 import { notifyClassEnrolled, rememberLocale, tickOutbox } from "@/lib/notify";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
+import { mayManageBooking, managementRequired } from "@/lib/booking-management";
 import { findBooking } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
   if (limited) return limited;
   const booking = await findBooking(code, phone);
   if (!booking) return notFound();
+  if (!(await mayManageBooking(req, booking))) return managementRequired();
   const makeup = await makeupForGuest(booking.id);
   if (!makeup) return NextResponse.json({ makeup: null, sessions: [] }, { headers: PRIVATE_ANSWER });
   const found = await makeupOptions(makeup.id, { kind: "guest", bookingId: booking.id });
@@ -41,6 +43,7 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const booking = await findBooking(body.code, body.phone);
   if (!booking) return notFound();
+  if (!(await mayManageBooking(req, booking, body.token))) return managementRequired();
   const makeup = await makeupForGuest(booking.id);
   if (!makeup) return refusal(refuse("MAKEUP_NOT_FOUND"), 404);
   const used = await takeMakeup(makeup.id, body.classId as number, { kind: "guest", bookingId: booking.id });

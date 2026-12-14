@@ -11,6 +11,8 @@ import { NextRequest } from "next/server";
 import { POST as cancelSeriesRoute } from "../src/app/api/bookings/cancel-series/route";
 import { setCancelPolicy } from "../src/lib/cancel-policy";
 import { getDb } from "../src/lib/db";
+import { BOOKING_LINK_HEADER } from "../src/lib/booking-phone";
+import { seriesLinkToken } from "./helpers/booking-phone";
 import {
   cancelSeries,
   createBookingSeries,
@@ -53,11 +55,12 @@ const row = async (code: string) =>
     late_kept_percent: number | null;
   };
 
-const route = (body: object) =>
+/** The booker's own request: the series' signed link beside its code and phone (S38). */
+const route = async (body: { seriesCode: string } & Record<string, unknown>) =>
   cancelSeriesRoute(
     new NextRequest("http://localhost/api/bookings/cancel-series", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", [BOOKING_LINK_HEADER]: await seriesLinkToken(body.seriesCode) },
       body: JSON.stringify(body),
     })
   );
@@ -118,6 +121,24 @@ describe("cancelling a weekly series", () => {
     expect(await row(s.codes[0])).toMatchObject({ status: "cancelled", late_cancelled: 1, late_kept_percent: 50 });
     expect(await row(s.codes[1])).toMatchObject({ status: "cancelled", late_cancelled: 0 });
     expect((await row(s.codes[2])).status).toBe("confirmed");
+  });
+
+  it("is refused by code and phone alone, or with another booking's link, and nothing is cancelled (S38)", async () => {
+    const s = await series(2, 21);
+    const other = await series(2, 22);
+    const bare = (headers: Record<string, string>, body: object) =>
+      cancelSeriesRoute(new NextRequest("http://localhost/api/bookings/cancel-series", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) }));
+    for (const headers of [{}, { [BOOKING_LINK_HEADER]: await seriesLinkToken(other.seriesCode) }] as Record<string, string>[]) {
+      for (const body of [{ seriesCode: s.seriesCode, phone: s.phone, preview: true }, { seriesCode: s.seriesCode, phone: s.phone }]) {
+        const res = await bare(headers, body);
+        expect(res.status).toBe(403);
+        expect((await res.json()).code).toBe("BOOKING_MANAGEMENT_REQUIRED");
+      }
+    }
+    expect((await row(s.codes[0])).status).toBe("confirmed");
+    expect((await row(s.codes[1])).status).toBe("confirmed");
+    // A code and phone that find nothing are answered as before.
+    expect((await (await bare({}, { seriesCode: "MS-NOSUCH", phone: s.phone, preview: true })).json()).code).toBe("SERIES_NOT_FOUND");
   });
 
   it("previews over the route without cancelling anything", async () => {

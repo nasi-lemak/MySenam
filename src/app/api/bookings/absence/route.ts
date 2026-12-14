@@ -5,6 +5,7 @@ import { cantComeFor, giveNotice, releaseFor, withdrawNotice, type AbsenceActor 
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { tickOutbox } from "@/lib/notify";
 import { rateLimit } from "@/lib/rate-limit";
+import { mayManageBooking, managementRequired } from "@/lib/booking-management";
 import { findBooking } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export async function GET(req: NextRequest) {
   if (limited) return limited;
   const booking = await findBooking(code, phone);
   if (!booking) return notFound();
+  if (!(await mayManageBooking(req, booking))) return managementRequired();
   const found = await cantComeFor(booking.id, { kind: "guest", name: booking.name });
   if (!found.ok) return refusal(found);
   return NextResponse.json({ cantCome: found }, { headers: PRIVATE_ANSWER });
@@ -39,6 +41,7 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const booking = await findBooking(body.code, body.phone);
   if (!booking) return notFound();
+  if (!(await mayManageBooking(req, booking, body.token))) return managementRequired();
   const user = await getSessionUser(req);
   const actor: AbsenceActor = { kind: "guest", name: user?.name ?? booking.name };
   if (body.release !== undefined) {

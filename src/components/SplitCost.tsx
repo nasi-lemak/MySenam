@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import { bookingJsonHeaders } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
@@ -21,8 +22,11 @@ function made(data: { url: string; split: { share: number; paid: number; parts: 
  * and, once split, who has paid each share by the name they gave, or not yet (lib/splits.ts `sharesOf`). Only the
  * booker sees it: it is fetched with the booking's code and number.
  */
-export function SplitCost({ code, phone, total, venueName, date, sport }: { code: string; phone: string; total: number; venueName: string; date: string; sport?: Sport }) {
+export function SplitCost({ code, phone, total, venueName, date, sport, bookingLink }: { code: string; phone: string; total: number; venueName: string; date: string; sport?: Sport; bookingLink?: string | null }) {
   const t = useT();
+  // The booking's signed link where the page has it (the confirmation just after booking): the code and number alone do
+  // not prove a booking is the booker's (lib/booking-management.ts); elsewhere the page's held link or the account does.
+  const token = bookingLink ? (new URL(bookingLink, "https://link.invalid").searchParams.get("t") ?? undefined) : undefined;
   const most = mostSplitParts(sport);
   const [parts, setParts] = useState(2);
   const [link, setLink] = useState<Made | null>(null);
@@ -39,8 +43,8 @@ export function SplitCost({ code, phone, total, venueName, date, sport }: { code
       try {
         const res = await fetch("/api/bookings/split/shares", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code, phone }),
+          headers: bookingJsonHeaders(),
+          body: JSON.stringify({ code, phone, token }),
         });
         if (!res.ok) return;
         const data = await readJson(res);
@@ -56,7 +60,7 @@ export function SplitCost({ code, phone, total, venueName, date, sport }: { code
     return () => {
       live = false;
     };
-  }, [code, phone]);
+  }, [code, phone, token]);
 
   async function make() {
     setBusy(true);
@@ -64,8 +68,8 @@ export function SplitCost({ code, phone, total, venueName, date, sport }: { code
     try {
       const res = await fetch("/api/bookings/split", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, phone, parts }),
+        headers: bookingJsonHeaders(),
+        body: JSON.stringify({ code, phone, parts, token }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(data.error);

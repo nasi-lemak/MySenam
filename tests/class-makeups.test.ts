@@ -24,7 +24,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { cancelClassSession, cancelUserBooking, createClassSessions, createCourt, createVenue, enrolInClass, enrolPeople, setPaymentStatus } from "../src/lib/store";
 import * as accountRoute from "../src/app/api/my/makeups/route";
 import * as guestRoute from "../src/app/api/bookings/makeups/route";
-import { withPhone } from "./helpers/booking-phone";
+import { withPhone, asBooker } from "./helpers/booking-phone";
 
 /**
  * Make-ups for an absence told in advance (lib/class-makeups.ts; docs/features/programmes.md#make-ups): offered per weekly class by a
@@ -50,8 +50,9 @@ async function account(name = "Parent") {
 }
 const actor = (u: { id: number; name: string }): AbsenceActor => ({ kind: "account", userId: u.id, name: u.name });
 const holder = (u: { id: number }) => ({ kind: "account" as const, userId: u.id });
+// The booker's own requests carry the booking's signed link, as My Booking sends it (S38).
 const req = (url: string, method: string, cookie: string | null, body?: unknown) =>
-  new NextRequest(url, { method, headers: { "content-type": "application/json", "x-forwarded-for": `10.88.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  asBooker(new NextRequest(url, { method, headers: { "content-type": "application/json", "x-forwarded-for": `10.88.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), body, cookie);
 
 /** A weekly class from `k` days ahead at 17:00, `weeks` sessions, in a room of its own; make-ups for `days` days where given. */
 async function aClass(k: number, opts: { weeks?: number; capacity?: number; days?: number | null } = {}) {

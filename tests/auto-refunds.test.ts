@@ -170,7 +170,7 @@ describe("when a customer cancels", () => {
       new NextRequest("http://localhost/api/bookings/cancel-series", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ seriesCode: made.seriesCode, phone: made.booking.phone }),
+        body: JSON.stringify({ seriesCode: made.seriesCode, phone: made.booking.phone, token: bookingLinkToken(made.booking.code, made.booking.date) }),
       })
     );
     expect(await res.json()).toMatchObject({ cancelled: 3, refunds: [{ how: "credit", amount: 60 }], left: [] });

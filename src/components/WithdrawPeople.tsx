@@ -1,7 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { withBookingPhone } from "@/lib/booking-phone";
+import { withBookingPhone, bookingJsonHeaders } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
 import { useState } from "react";
 import { useT } from "@/components/Language";
@@ -108,7 +108,7 @@ export function WithdrawPeople({
     try {
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: bookingJsonHeaders(),
         body: JSON.stringify({
           ...source,
           ...(o.who === "unnamed" ? { unnamed: 1 } : o.who === "customer" ? { customer: true } : { participantId: o.participantId }),
