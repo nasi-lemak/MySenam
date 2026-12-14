@@ -76,7 +76,7 @@ the same command plus `--apply`. Automatic off remains disabled unless explicitl
 enabled per output and approved on site. Use independent physical override and
 safety lighting. Manual override checks are not an atomic electrical interlock.
 
-For a container, build with `docker build -t mysenam-edge:0.3.0 edge` from the
+For a container, build with `docker build -t mysenam-edge:0.4.0 edge` from the
 repository root. Mount only the private configuration and broker credential files
 read-only, pass environment secrets securely, and use an appropriate local
 network configuration (loopback broker/HA requires host networking on Linux or a
@@ -96,6 +96,7 @@ to the same physical circuit and multiple processes controlling it.
 | --- | --- | --- |
 | Shelly | Gen2+ Switch.GetStatus, Switch.Set, Input.GetStatus, device identity | Static RFC1918 IP; expected device ID; enabled Digest authentication; physical maintained switch input for override |
 | MQTT | MQTT 5 exact state/command topics, plain ON/OFF or JSON state | Local Mosquitto broker, ACL credentials, fresh periodic non-retained state and override feeds |
+| Modbus TCP | Single coil read/write, independent feedback and override discrete inputs | Static RFC1918 address, explicit unit ID, isolated network, vendor address map |
 | Home Assistant | REST state and light/switch services | Optional local HTTPS or loopback HTTP, dedicated token and input_boolean override |
 
 Shelly uses curl's Digest implementation, with password via stdin rather than
@@ -105,6 +106,39 @@ and use trusted HTTPS when supported. Configure the input as a maintained,
 independent override switch; confirm its actual on/off semantics in commissioning.
 Only switch-mode outputs and boolean input state are supported. Gen1, cover/roller
 mode, unsupported profiles and unknown state are not supported.
+
+### Modbus TCP (including a TCP-to-RTU gateway)
+
+The native Node TCP driver supports only function codes 01 (read coil), 02
+(read discrete input), and 05 (write one coil). An output requires a separate
+feedback discrete input and an independent maintained override discrete input.
+True override blocks automation; output coil and feedback must agree, including
+after a write. The feedback must represent the physical contactor's auxiliary
+contact, not an echo of the command bit. Confirm active-high semantics and the
+manufacturer's zero-based wire addresses during installation; a manual's
+one-based reference labels are not necessarily wire addresses. A valid reply
+does not authenticate a device or prove the court is illuminated.
+
+Use only approved private IPv4 endpoints on a dedicated isolated lighting
+VLAN with restrictive firewall ACLs. Standard Modbus TCP has no encryption
+or authentication. Do not expose its TCP port (normally 502) to the internet
+or a shared customer network. The explicit `isolatedNetwork: true` setting
+acknowledges, but cannot verify, that requirement. Use one controller and
+a vendor-approved coil map; do not map arbitrary PLC functions or safety
+equipment. Unit IDs 1–247 and 255 are supported; no broadcast. An RTU device
+behind a properly configured protocol-converting Modbus TCP gateway can use its
+serial unit ID; raw RTU-over-TCP and direct USB/RS-485 serial are unsupported.
+Unit ID 255 is for compatible direct TCP devices, not an RTU broadcast.
+The driver checks MBAP transaction, unit, protocol, lengths and reply function,
+uses bounded timeouts, refuses unsolicited extra bytes, sends no automatic
+retries within a request and does not queue offline commands. On mismatch or
+timeout, the scheduler reports a fault; local inspection is required.
+Device settling may need a later read cycle; no automatic rapid retry or
+toggle. Start in dry-run, test each circuit and both override positions with
+the qualified installer, and do not enable auto-off without approval.
+No generic register writes, scanning, motor/HVAC control, energy metering,
+doors, safety PLC logic, authenticated Modbus Security or conformance
+certification. See [Modbus protocol specifications](https://www.modbus.org/modbus-specifications).
 
 For MQTT, run a broker on the gateway's loopback address, optionally using a
 separate LAN/TLS listener for hardware. The bridge itself does not expose any

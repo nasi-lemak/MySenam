@@ -25,6 +25,15 @@
       "kind": "home-assistant",
       "url": "http://127.0.0.1:8123",
       "tokenEnv": "MYSENAM_EDGE_HA_TOKEN"
+    },
+    {
+      "id": "industrial",
+      "kind": "modbus-tcp",
+      "host": "192.168.50.20",
+      "port": 502,
+      "unitId": 1,
+      "isolatedNetwork": true,
+      "timeoutMs": 1500
     }
   ],
   "outputs": [
@@ -59,6 +68,19 @@
       "override": "input_boolean.court_3_manual",
       "courtIds": [
         103
+      ],
+      "autoOff": false
+    },
+    {
+      "id": "court-4",
+      "adapter": "industrial",
+      "output": {
+        "coil": 0,
+        "feedbackInput": 0
+      },
+      "override": 1,
+      "courtIds": [
+        104
       ],
       "autoOff": false
     }

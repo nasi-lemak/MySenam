@@ -2,6 +2,7 @@ import { assert, integer, origin, configOf, jsonClient, entityPattern, overrideP
 import { homeAssistant } from "./adapters/home-assistant.mjs";
 import { shelly, shellyOrigin, shellyRequest } from "./adapters/shelly.mjs";
 import { mqttAdapter, mqttOutput, topicOf } from "./adapters/mqtt.mjs";
+import { modbusAdapter, modbusOutput, bitTarget } from "./adapters/modbus.mjs";
 import { runTool } from "./run-tool.mjs";
 
 const name = /^[a-z][a-z0-9_-]{0,47}$/;
@@ -11,7 +12,7 @@ function secret(env, key) {
   assert(typeof value === "string" && value.length > 0 && !/[\x00-\x1f\x7f]/.test(value), "edge-secret-required");
   return value;
 }
-export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool } = {}) {
+export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool, modbusConnect } = {}) {
   // Preserve the earlier HA-only config and command during migration.
   if (raw?.version === undefined) {
     const config = configOf(raw, env);
@@ -37,6 +38,10 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
       assert(typeof a.deviceId === "string" && /^shelly[a-z0-9-]+$/.test(a.deviceId), "shelly-device-id");
       identity = "shelly:" + base;
       driver = shelly(shellyRequest(base, secret(env, a.passwordEnv), run), a.deviceId);
+    } else if (a.kind === "modbus-tcp") {
+      driver = modbusAdapter(a, { connect: modbusConnect });
+      const e = driver.endpoint;
+      identity = "modbus:" + e.host + ":" + e.port + ":" + e.unitId;
     } else if (a.kind === "mqtt") {
       identity = "mqtt:" + (a.port ?? 1883);
       driver = mqttAdapter(a, run);
@@ -59,6 +64,15 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
       assert(integer(o.output, 0, 31) && integer(o.override, 0, 31), "shelly-channel");
       target = { kind: "switch", channel: o.output }; override = { kind: "input", channel: o.override };
       physical = "switch:" + o.output;
+    } else if (a.kind === "modbus-tcp") {
+      target = modbusOutput(o.output);
+      override = bitTarget("input", o.override);
+      physical = "coil:" + target.address;
+      const feedback = a.identity + ":input:" + target.feedbackInput;
+      manual = a.identity + ":input:" + override.address;
+      assert(feedback !== manual && !reads.has(feedback) && !writes.has(feedback) && !writes.has(manual), "modbus-feedback-override-collision");
+      // A feedback channel belongs to one circuit; an override may be shared.
+      writes.add(feedback); reads.add(manual);
     } else {
       target = mqttOutput(o.output);
       override = { kind: "override", stateTopic: topicOf(o.override), format: "plain" };

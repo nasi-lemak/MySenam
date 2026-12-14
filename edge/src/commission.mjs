@@ -71,13 +71,18 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
   const adapters = [], outputs = [];
   do {
     need(adapters.length < 32, "too-many-adapters");
-    const kind = await choice("Adapter (shelly/mqtt/home-assistant)", ["shelly", "mqtt", "home-assistant"]);
+    const kind = await choice("Adapter (shelly/mqtt/modbus-tcp/home-assistant)", ["shelly", "mqtt", "modbus-tcp", "home-assistant"]);
     const id = await identifier("Adapter ID", "adapter-" + (adapters.length + 1));
     need(!adapters.some(a => a.id === id), "duplicate-adapter");
     let adapter;
     if (kind === "shelly") {
       adapter = { id, kind, url: await answer("Known private Shelly origin"), deviceId: await answer("Expected Shelly device ID from its label or trusted local UI"),
         passwordEnv: await secretRef("MYSENAM_EDGE_SHELLY_" + (adapters.length + 1)) };
+    } else if (kind === "modbus-tcp") {
+      show("Traditional Modbus TCP has no authentication or encryption. Use a dedicated isolated IoT network and an approved controller.");
+      need(await choice("Confirm this is an isolated authorised lighting network (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
+      adapter = { id, kind, host: await answer("Known private IPv4 address"), port: await numeric("TCP port", 1, 65535, 502),
+        unitId: await numeric("Unit ID (1–247 or 255)", 1, 255), isolatedNetwork: true, timeoutMs: 1500 };
     } else if (kind === "mqtt") {
       adapter = { id, kind, port: await numeric("Loopback broker port", 1, 65535, 1883),
         configDir: await answer("Protected Mosquitto client config directory", "/etc/mysenam-edge/mqtt") };
@@ -100,6 +105,10 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
       if (kind === "shelly") {
         output = await numeric("Switch channel", 0, 31);
         override = await numeric("Independent maintained override input channel", 0, 31);
+      } else if (kind === "modbus-tcp") {
+        output = { coil: await numeric("Zero-based lighting coil address", 0, 65535),
+          feedbackInput: await numeric("Zero-based independent feedback discrete input", 0, 65535) };
+        override = await numeric("Zero-based maintained override discrete input", 0, 65535);
       } else if (kind === "mqtt") {
         output = { stateTopic: await answer("Live actual state topic"), commandTopic: await answer("Explicit command topic"),
           format: await choice("Payload (plain/json-state)", ["plain", "json-state"], "plain") };

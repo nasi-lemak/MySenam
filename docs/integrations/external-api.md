@@ -624,6 +624,18 @@ tests in `tests/iot-bridge.test.ts` cover the polling and adapter rules; full
 suite, runtime and real-hardware commissioning remain outstanding.
 
 
+### Native industrial lighting via Modbus TCP
+
+The edge service supports the narrow ordinary-lighting Modbus TCP adapter
+([commissioning and address mapping](../../edge/README.md#modbus-tcp-including-a-tcp-to-rtu-gateway)).
+It uses explicit unicast unit, coil, separate actual-state feedback and
+override input addresses on a private isolated network. Native TCP-to-RTU
+protocol gateways can reach serial equipment; raw serial and raw RTU-over-TCP
+are not implemented. No arbitrary register writes or device discovery.
+Traditional Modbus has no authentication/encryption, and commissioning
+must validate the manufacturer's mappings and hardware independently.
+Physical hardware and conformance tests remain outstanding.
+
 ### Guided local gateway setup
 
 Use the [edge commissioning guide](../../edge/README.md#guided-local-setup).
