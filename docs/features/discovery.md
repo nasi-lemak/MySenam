@@ -774,6 +774,6 @@ host-booking mode. Sharing the link creates no booking or hold.
 A signed-in customer can create a date poll from a court search. The current
 and alternate dates use the same search time window, duration, area and
 headcount. Friends vote without signing in, and can change their vote in the
-same browser. The organiser can close voting. Use **Check current prices** to compare the lowest current price returned by
+same browser. The organiser can close voting without a choice or select a future date and close voting in one action. Friends see the selected date, and the organiser can open live availability for that date. A selected date is not a confirmed court reservation and cannot be changed after closure. Use **Check current prices** to compare the lowest current price returned by
 search for each date. Each date also links to its live list of courts. Voting
 creates no hold, booking or charge.
