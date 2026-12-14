@@ -201,6 +201,14 @@ const label = (via: string | null) => (via ? (PAID_VIA_LABELS[via as PaidVia] ??
 export const bookingGross = (b: string) => `(${b}.total_price - ${b}.shares_paid)`;
 
 /**
+ * A confirmed booking's booked value (SQL, for the booking aliased `b`): its price, with the time added after it was paid,
+ * which is sold on receipts of its own (lib/booking-extensions.ts). The one definition of every *booked* figure in the
+ * report (the headline, by court, by activity, by month, by where it came from, by promo code), so they add up.
+ */
+export const bookedValue = (b: string): string =>
+  `(${b}.total_price + COALESCE((SELECT SUM(e.amount) FROM booking_extensions e WHERE e.booking_id = ${b}.id), 0))`;
+
+/**
  * What the journal's credit notes took back of a booking's own receipt (`column`: their totals or their tax): its
  * cancellation (`booking:<id>`), places taken off it and a cheaper coach (`booking:<id>:…`), and, charged to a
  * company account and invoiced, its credit notes on the account (`account-credit:<id>`). With `bookingGross`, the

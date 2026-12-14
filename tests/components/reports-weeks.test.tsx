@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
-import { lastWeek, ReportsTab, thisWeek } from "../../src/components/admin/ReportsTab";
+import { lastWeek, monthStart, RANGES, ReportsTab, thisWeek } from "../../src/components/admin/ReportsTab";
 import { OccupancyTab } from "../../src/components/admin/OccupancyTab";
 
 /**
@@ -99,6 +99,31 @@ describe("this week and last week", () => {
       fireEvent.click(screen.getByRole("button", { name: "This week" }));
     });
     expect(asked.filter((u) => u.startsWith("/api/admin/reports?")).at(-1)).toContain("venueId=2&from=2026-11-16&to=2026-11-18");
+  });
+});
+
+describe("the month presets", () => {
+  it("count from the venue's today, not UTC's", () => {
+    const range = (label: string, today: string) => RANGES.find(([l]) => l === label)![1](today);
+    expect(monthStart("2026-12-01", 0)).toBe("2026-12-01");
+    expect(monthStart("2026-01-15", 2)).toBe("2025-11-01");
+    // 01:00 on 1 December in Kuala Lumpur is 17:00 on 30 November in UTC: the venue's today is the 1st.
+    expect(range("rpt.range.thisMonth", "2026-12-01")).toEqual({ from: "2026-12-01", to: "2026-12-01" });
+    expect(range("p8b.rpt.lastMonth", "2026-12-01")).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+    expect(range("rpt.range.last3", "2026-12-01")).toEqual({ from: "2026-10-01", to: "2026-12-01" });
+    expect(range("rpt.range.last30", "2026-12-01")).toEqual({ from: "2026-11-02", to: "2026-12-01" });
+  });
+
+  it("send the venue's month when the browser's clock is still on the month before", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-30T17:00:00Z"));
+    serve(body(30));
+    render(<ReportsTab venues={[{ id: 1, name: "Arena", timeZone: "Asia/Kuala_Lumpur" }] as never} />);
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "This month" }));
+    });
+    expect(asked.filter((u) => u.startsWith("/api/admin/reports?")).at(-1)).toContain("from=2026-12-01&to=2026-12-01");
   });
 });
 

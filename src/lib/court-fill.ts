@@ -10,6 +10,7 @@ import { venueDemandBand, type DemandBand } from "./court-fill-demand";
 import { canAccessVenue, type Admin } from "./admin-auth";
 import { logAction } from "./activity";
 import { isMarketplace } from "./mode";
+import { promoOutcomes } from "./demand-report";
 
 export interface FillSlot { courtId: number; courtName: string; startMin: number; total: number; offPeak: boolean; offer: { code: string; used: number; limit: number | null; status: string; percent: number } | null }
 export interface FillReport { venueId: number; sport: string; date: string; area: string; demand: DemandBand; slots: FillSlot[]; sampledHours: number }
@@ -67,18 +68,15 @@ export async function courtFillOffers(admin: Admin, venueId: number, sport: stri
   if (!scope) return [];
   const today = todayISO(scope.venue.timeZone);
   const rows = await getDb().prepare("SELECT sport, play_date, start_min, promo_id FROM court_fill_offers WHERE venue_id = ? AND play_date BETWEEN ? AND ? ORDER BY play_date DESC, start_min LIMIT 100").all(venueId, addDays(today, -30), addDays(today, 6)) as { sport: string; play_date: string; start_min: number; promo_id: number }[];
+  // What each offer's code came to, as the period report's promotions count it (lib/demand-report.ts): one query for all.
+  const outcomes = await promoOutcomes(venueId, rows.map((r) => r.promo_id));
   const out = [];
   for (const row of rows) {
     const p = await promoById(row.promo_id);
     if (!p) continue;
-    const activity = await getDb().prepare(`
-      SELECT COUNT(*)::int AS n, COALESCE(SUM(b.total_price), 0)::float AS value,
-             COALESCE(SUM(u.discount), 0)::float AS discount
-      FROM promo_uses u JOIN bookings b ON b.id = u.booking_id JOIN courts c ON c.id = b.court_id
-      WHERE u.promo_id = ? AND c.venue_id = ? AND b.status = 'confirmed' AND b.hold_until IS NULL AND b.test IS NOT TRUE
-    `).get(row.promo_id, venueId) as { n: number; value: number; discount: number };
+    const activity = outcomes.get(row.promo_id) ?? { bookings: 0, discount: 0, bookedValue: 0 };
     out.push({ date: row.play_date, sport: row.sport, startMin: row.start_min, code: p.code, percent: p.value, used: Number(p.used), limit: p.maxUses, status: p.status,
-      confirmedBookings: Number(activity.n), bookingValue: Number(activity.value), discountGiven: Number(activity.discount) });
+      confirmedBookings: activity.bookings, bookingValue: activity.bookedValue, discountGiven: activity.discount });
   }
   return out;
 }

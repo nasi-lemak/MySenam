@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { bookedValue } from "./accounting";
 
 /** Attribution to standing promo uses, not an accounting or causal measure. */
 export interface PromotionActivity {
@@ -26,6 +27,38 @@ export interface DemandReport {
   queues: QueueActivity[];
 }
 
+/**
+ * A booking a promo use stands on (SQL, for the booking aliased `b`): confirmed, not a test, and not held waiting for
+ * an online payment (lib/holds.ts; a hold let go gives its use back). The one definition for the period report's
+ * promotions and Fill My Empty Courts' offer history (lib/court-fill.ts), so the two never count differently.
+ */
+export const STANDING_PROMO_USE = "b.status = 'confirmed' AND NOT b.test AND b.hold_until IS NULL";
+
+/** What one promo code's standing uses at a venue came to: bookings, recorded discount and booked value (`bookedValue`). */
+export interface PromoOutcome {
+  bookings: number;
+  discount: number;
+  bookedValue: number;
+}
+
+/** The standing uses of each of these codes on bookings at this venue, whatever their dates (one query). */
+export async function promoOutcomes(venueId: number, promoIds: readonly number[]): Promise<Map<number, PromoOutcome>> {
+  const out = new Map<number, PromoOutcome>();
+  if (promoIds.length === 0) return out;
+  const rows = (await getDb()
+    .prepare(
+      `SELECT u.promo_id AS id, COUNT(*)::int AS bookings, COALESCE(SUM(u.discount), 0)::float AS discount,
+              COALESCE(SUM(${bookedValue("b")}), 0)::float AS booked_value
+         FROM promo_uses u JOIN bookings b ON b.id = u.booking_id
+        WHERE u.promo_id IN (${promoIds.map(() => "?").join(",")})
+          AND b.court_id IN (SELECT id FROM courts WHERE venue_id = ?) AND ${STANDING_PROMO_USE}
+        GROUP BY u.promo_id`
+    )
+    .all(...promoIds, venueId)) as { id: number; bookings: number; discount: number; booked_value: number }[];
+  for (const r of rows) out.set(Number(r.id), { bookings: r.bookings, discount: r.discount, bookedValue: r.booked_value });
+  return out;
+}
+
 /** Booking/service dates, not code issuance or queue creation dates.
  * Promo uses are scoped to the actual booking's venue, including valid
  * cross-branch codes. Cancellation releases uses, so a historical redemption
@@ -38,12 +71,12 @@ export async function demandReport(venueId: number, from: string, to: string): P
   const db = getDb();
   const rows = (await db.prepare(
     `SELECT p.id, p.code, COUNT(*)::int AS bookings,
-             SUM(u.discount)::float AS discount, SUM(b.total_price)::float AS booked_value,
+             SUM(u.discount)::float AS discount, SUM(${bookedValue("b")})::float AS booked_value,
              COUNT(*) OVER ()::int AS code_count
         FROM bookings b JOIN promo_uses u ON u.booking_id = b.id
         JOIN promo_codes p ON p.id = u.promo_id
        WHERE b.court_id IN (SELECT id FROM courts WHERE venue_id = ?)
-         AND b.date BETWEEN ? AND ? AND b.status = 'confirmed' AND NOT b.test
+         AND b.date BETWEEN ? AND ? AND ${STANDING_PROMO_USE}
        GROUP BY p.id, p.code
        ORDER BY COUNT(*) DESC, p.id LIMIT 20`
   ).all(venueId, from, to)) as { id: number; code: string; bookings: number; discount: number; booked_value: number; code_count: number }[];

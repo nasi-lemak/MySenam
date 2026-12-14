@@ -3,15 +3,14 @@
 import { ActivityGlyph } from "@/components/Glyph";
 import { sportLabel } from "@/lib/i18n";
 import { intlTag } from "@/lib/region";
-import { formatHour } from "@/lib/time";
-import { capacityFraction, type ActivityUse, type HourlyFloorUse, type ProgrammeActivity } from "@/lib/activity-report-math";
+import { capacityFraction, type ActivityUse, type ProgrammeActivity } from "@/lib/activity-report-math";
 import { useStaffT } from "./StaffLanguage";
 
-export function ActivityReportPanel({ activityUse, hourly, programmes }: { activityUse: ActivityUse[]; hourly: HourlyFloorUse[]; programmes: ProgrammeActivity[] }) {
+export function ActivityReportPanel({ activityUse, programmes }: { activityUse: ActivityUse[]; programmes: ProgrammeActivity[] }) {
   const t = useStaffT();
   const number = (n: number) => n.toLocaleString(intlTag(t.locale), { maximumFractionDigits: 2 });
   const percent = (n: number) => n.toLocaleString(intlTag(t.locale), { style: "percent", maximumFractionDigits: 1 });
-  if (!activityUse.length && !hourly.length && !programmes.length) return null;
+  if (!activityUse.length && !programmes.length) return null;
   const meter = (used: number, available: number) => {
     const ratio = capacityFraction(used, available);
     return ratio === null ? <p className="text-xs text-slate-500">{t(available === 0 ? "rpt.activity.noCapacity" : "rpt.activity.invalidRatio")}</p> : (
@@ -23,7 +22,7 @@ export function ActivityReportPanel({ activityUse, hourly, programmes }: { activ
   };
   const sport = (key: string) => <span className="inline-flex items-center gap-1.5"><ActivityGlyph sport={key} />{sportLabel(t.customer, key)}</span>;
   return (
-    <section className="space-y-4" data-testid={activityUse.length || hourly.length ? "activity-report" : "programme-report"}>
+    <section className="space-y-4" data-testid={activityUse.length ? "activity-report" : "programme-report"}>
       {activityUse.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4">
         <h3 className="text-sm font-semibold">{t("rpt.activity.title")}</h3>
         <p className="mt-1 text-xs text-slate-500">{t("rpt.activity.note")}</p>
@@ -40,24 +39,6 @@ export function ActivityReportPanel({ activityUse, hourly, programmes }: { activ
             ))}</div>
           </div>;
         })}
-      </div>}
-      {hourly.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <h3 className="text-sm font-semibold">{t("rpt.activity.hourly")}</h3>
-        <p className="mt-1 text-xs text-slate-500">{t("rpt.activity.hourlyNote")}</p>
-        <div className="mt-3 space-y-2">
-          {hourly.map((h) => {
-            const fraction = capacityFraction(h.bookedHours, h.openHours);
-            return <div key={h.hour} className="grid grid-cols-[5rem_minmax(0,1fr)_4rem] items-center gap-2 text-xs tabular-nums">
-              <span>{formatHour(h.hour % 24, t.locale)}{h.hour >= 24 ? " +1" : ""}</span>
-              <div className="h-2 bg-slate-100" aria-hidden="true">{fraction !== null && <div className="h-full bg-brand-600" style={{ width: fraction * 100 + "%" }} />}</div>
-              <span className="text-right">{fraction === null ? "—" : percent(fraction)}</span>
-            </div>;
-          })}
-        </div>
-        <details className="mt-3 text-xs text-slate-600">
-          <summary className="cursor-pointer text-brand-700">{t("rpt.viz.values")}</summary>
-          <ul className="mt-2 space-y-1 tabular-nums">{hourly.map((h) => <li key={h.hour}>{formatHour(h.hour % 24, t.locale)}{h.hour >= 24 ? " +1" : ""}: {t("rpt.activity.floorHours", { used: number(h.bookedHours), available: number(h.openHours) })}</li>)}</ul>
-        </details>
       </div>}
       {programmes.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4">
         <h3 className="text-sm font-semibold">{t("rpt.activity.programmes")}</h3>

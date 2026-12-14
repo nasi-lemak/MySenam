@@ -20,6 +20,34 @@ export interface OperationalOpportunities {
   membershipsExpiring: number;
   passes: { passes: number; minutes: number; entries: number };
   resource: ResourceObservation | null;
+  /** The courts' floor over the next seven days (from tomorrow), as booked now; null where the venue has none to sell. */
+  upcoming?: UpcomingCapacity | null;
+}
+
+/** Court-floor hours still unbooked over the days ahead, and the day with the most of them. */
+export interface UpcomingCapacity {
+  from: string;
+  to: string;
+  soldHours: number;
+  sellableHours: number;
+  /** The day with the most unbooked floor hours (the earliest of equals), for the schedule link. */
+  emptiest: { date: string; freeHours: number };
+}
+
+/** The days ahead added up (hours in use over hours that can be sold, each day as `measureUse` measures it). */
+export function upcomingCapacity(days: readonly { date: string; soldHours: number; sellableHours: number }[]): UpcomingCapacity | null {
+  const usable = days.filter((d) => Number.isFinite(d.soldHours) && Number.isFinite(d.sellableHours) && d.sellableHours > 0);
+  if (!usable.length) return null;
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const free = (d: { soldHours: number; sellableHours: number }) => Math.max(0, d.sellableHours - d.soldHours);
+  const emptiest = usable.reduce((best, d) => (free(d) > free(best) ? d : best));
+  return {
+    from: days[0].date,
+    to: days[days.length - 1].date,
+    soldHours: round(usable.reduce((n, d) => n + Math.min(d.soldHours, d.sellableHours), 0)),
+    sellableHours: round(usable.reduce((n, d) => n + d.sellableHours, 0)),
+    emptiest: { date: emptiest.date, freeHours: round(free(emptiest)) },
+  };
 }
 export function completedCollections(days: readonly CollectionDay[], today: string): CollectionOpportunity | null {
   const past = days.filter((d) => d.date < today && Number.isFinite(d.amount) && d.amount > 0 && Number.isInteger(d.bookings) && d.bookings > 0);
