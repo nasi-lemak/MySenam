@@ -443,8 +443,12 @@ blocked the host, nobody the rule on who may join refuses, a child only within
 a group both sides joined, an adult only one the host may invite (in a group
 together, invitable, findable or related), within the daily limit; it stops
 at the limit. The host is told how many were invited, never who was left out
-or why. A weekly game opened from it invites nobody
-([known limitations](../roadmap/known-limitations.md#booking-and-availability-b), B166). Tested in
+or why. A weekly game opened from it offers the same unchecked option: only
+its first successfully opened game receives these invitations, not later dates
+or carry-on bookings. Current members of the chosen roll-call group receive
+its normal roll call instead, and the count is of additional direct invitations.
+No invitation is a place or payment, and a rejected series retry does not invite
+again. Tested in
 `tests/organise-again.test.ts` and `tests/components/game-details-ui.test.tsx`.
 
 ### How many a game looks for

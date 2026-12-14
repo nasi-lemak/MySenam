@@ -509,6 +509,8 @@ export const ZH: Record<Phrase, string> = {
   "games.again.invite_other": "同时再次邀请那场球局的 {n} 位球友",
   "games.again.inviteHint": "球局开放后，按一般规则向每人发送邀请：目前无法邀请或不能参加本球局的人会被略过。",
   "games.again.openAndInvite": "开放球局并发送邀请",
+  "games.again.weeklyInviteHint": "仅邀请符合条件的旧球友参加第一场球局。所选群组的现有成员仍会收到群组的常规点名邀请。无人自动加入。",
+  "games.again.openWeeklyAndInvite": "开始每周球局并发送邀请",
   "games.again.invited_one": "已发送 {n} 份邀请。",
   "games.again.invited_other": "已发送 {n} 份邀请。",
   "games.overCap.line": "此球局开设时有 {places} 个名额，多于您的预订人数：{booked} 人（含您）。超出部分不再接收新人，已在其中的人不会被移出，也不会额外收费。",

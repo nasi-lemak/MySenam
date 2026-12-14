@@ -1492,7 +1492,7 @@ export type InviteResult = { ok: true; game: OpenGame } | { ok: false; error: st
  * Invite somebody to a game: its host, or a player in it where the game is
  * public. It stands for INVITE_HOURS, or until the game starts.
  */
-export async function invitePlayer(inviterId: number, gameId: number, inviteeId: number, opts: { rollCall?: boolean } = {}): Promise<InviteResult> {
+export async function invitePlayer(inviterId: number, gameId: number, inviteeId: number, opts: { rollCall?: boolean; weeklyAgain?: boolean } = {}): Promise<InviteResult> {
   const game = await gameById(gameId);
   if (!game || game.status !== "open") return { ok: false, error: NOT_TAKING, status: 404 };
   if (isPastSlot(game.date, game.startHour, game.timeZone)) return { ok: false, error: "That game has started." };
@@ -1519,7 +1519,12 @@ export async function invitePlayer(inviterId: number, gameId: number, inviteeId:
     const existing = (await db.prepare("SELECT id, status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(gameId, inviteeId)) as
       | { id: number; status: PlayerStatus }
       | undefined;
-    if (existing && ACTIVE.includes(existing.status)) return "They are already in the game, asking, or invited.";
+    if (existing && (opts.weeklyAgain || ACTIVE.includes(existing.status))) return "They are already in the game, asking, or invited.";
+    // A weekly repeat must not turn a group member's normal roll call into
+    // a short-lived ordinary invitation, or reinvite someone who answered it.
+    if (opts.weeklyAgain && await db.prepare(
+      "SELECT 1 FROM open_games g JOIN group_members m ON m.group_id = g.roll_call_group_id WHERE g.id = ? AND m.user_id = ? AND m.status = 'member'"
+    ).get(gameId, inviteeId)) return "They receive the group roll call.";
     // Somebody the host turned down is invited again only by the host.
     if (existing && (existing.status === "declined" || existing.status === "removed") && !byHost) return "They cannot be invited to this game.";
     let rowId: number;
@@ -2444,16 +2449,17 @@ export async function organiseAgainLink(hostId: number, gameId: number): Promise
  * daily limit and the invitations a game may have waiting), and the new game's rule on who may join. Those who cannot be
  * invited are passed over without saying who or why; the number invited is all that is said.
  */
-export async function invitePrevious(hostId: number, fromGameId: number, toGameId: number): Promise<{ ok: true; invited: number } | { ok: false; error: string; status: number }> {
+export async function invitePrevious(hostId: number, fromGameId: number, toGameId: number, opts: { weeklyFirst?: boolean } = {}): Promise<{ ok: true; invited: number } | { ok: false; error: string; status: number }> {
   const [from, to] = await Promise.all([gameById(fromGameId), gameById(toGameId)]);
   if (!from || !to || from.id === to.id || from.hostId !== hostId || to.hostId !== hostId) return { ok: false, error: "Not found.", status: 404 };
+  if (opts.weeklyFirst && (to.seriesId === null || !isPastSlot(from.date, from.startHour, from.timeZone))) return { ok: false, error: "Not found.", status: 404 };
   const rows = (await getDb()
     .prepare("SELECT user_id FROM open_game_players WHERE game_id = ? AND status = 'accepted' AND no_show = 0 ORDER BY id")
     .all(fromGameId)) as { user_id: number }[];
   let invited = 0;
   for (const p of rows) {
     if (await whoRefusal(p.user_id, to.who)) continue;
-    const sent = await invitePlayer(hostId, to.id, p.user_id);
+    const sent = await invitePlayer(hostId, to.id, p.user_id, { weeklyAgain: opts.weeklyFirst });
     if (sent.ok) invited++;
     else if (sent.status === 429) break;
   }

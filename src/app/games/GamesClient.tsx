@@ -1581,7 +1581,8 @@ function OpenOne({
   const kitSent = kit.filter((k) => kits.includes(k));
   // Never more places than this booking takes (B114, B151), whatever the old game had.
   const spotsSent = chosen?.mostSpots ? Math.min(spots, chosen.mostSpots) : spots;
-  const invitingAgain = again !== null && again.players > 0 && inviteAgain && !(weekly && chosen?.seriesCode);
+  const weeklyGame = Boolean(weekly && chosen?.seriesCode);
+  const invitingAgain = again !== null && again.players > 0 && inviteAgain;
   const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
@@ -1614,12 +1615,15 @@ function OpenOne({
                 ...(groupId ? { groupId: Number(groupId) } : {}),
                 ...(invitingAgain ? { inviteFrom: again!.gameId } : {}),
               },
-              groupId
-                ? t("games.rollCall.opened")
-                : weekly && chosen?.seriesCode
-                  ? t("games.weeklyStarted")
-                  : invitingAgain
-                    ? (answer) => `${t("games.opened")} ${t.plural("games.again.invited", Number(answer.invited ?? 0))}`
+              invitingAgain
+                ? (answer) => {
+                    const opened = weeklyGame ? t("games.weeklyStarted") : groupId ? t("games.rollCall.opened") : t("games.opened");
+                    return typeof answer.invited === "number" ? `${opened} ${t.plural("games.again.invited", answer.invited)}` : opened;
+                  }
+                : groupId
+                  ? t("games.rollCall.opened")
+                  : weeklyGame
+                    ? t("games.weeklyStarted")
                     : t("games.opened")
             );
           }}
@@ -1767,18 +1771,18 @@ function OpenOne({
             className={`min-w-0 flex-1 ${input}`}
           />
           {kits.length > 0 && <KitChoice t={t} kits={kits} chosen={kitSent} onChange={setKit} open={kitSent.length > 0} />}
-          {again && again.players > 0 && !(weekly && chosen?.seriesCode) && (
+          {again && again.players > 0 && (
             <label className="flex basis-full items-start gap-1.5 text-slate-700" data-testid="organise-again-invite">
               <input type="checkbox" checked={inviteAgain} onChange={(e) => setInviteAgain(e.target.checked)} name="inviteAgain" className="mt-1" />
               <span>
                 {t.plural("games.again.invite", again.players)}
-                <span className="block text-xs text-slate-500">{t("games.again.inviteHint")}</span>
+                <span className="block text-xs text-slate-500">{t(weeklyGame ? "games.again.weeklyInviteHint" : "games.again.inviteHint")}</span>
               </span>
             </label>
           )}
           {chosen && <CostExplained t={t} total={chosen.totalPrice} spots={spotsSent} share={share === "" ? suggested : Number(share)} courtPaid={courtPaid} />}
           <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">
-            {invitingAgain ? t("games.again.openAndInvite") : t("games.openIt")}
+            {invitingAgain ? t(weeklyGame ? "games.again.openWeeklyAndInvite" : "games.again.openAndInvite") : t("games.openIt")}
           </button>
         </form>
       )}
