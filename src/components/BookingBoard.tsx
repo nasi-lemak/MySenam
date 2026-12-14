@@ -1248,6 +1248,10 @@ function BookingForm({
     !atCounter && !split && named.length > 0 ? `&participantIds=${named.join(",")}${customerTakesPart ? "&customerTakesPart=1" : ""}` : "";
   // A promo code, checked with the price before booking (app/api/quote), so nobody is booked at full price by surprise.
   const [promoCode, setPromoCode] = useState("");
+  const [counterPromoProof, setCounterPromoProof] = useState("");
+  const proofAllowed = Boolean(atCounter && weeks === 1 && !groupIds && named.length === 0 && court.id !== ANY_COURT && !concession && !asGuest);
+  const proofAsked = proofAllowed ? counterPromoProof.trim() : "";
+  const proofPhone = proofAsked ? phone.trim() : "";
   const promoAsked = !concession || codeWithConcession ? promoCode.trim() : "";
   // The price, as the server will charge it: worked out there, shown before booking.
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -1266,7 +1270,7 @@ function BookingForm({
           // Who takes part, so each person's own membership prices their place as the booking will (lib/entitlements.ts).
           peopleKey ? peopleKey : forOthers ? "&forOthers=1" : ""
         }${promoAsked ? `&promoCode=${encodeURIComponent(promoAsked)}` : ""}`,
-        { cache: "no-store" }
+        { cache: "no-store", ...(proofAsked && promoAsked && /^[+0-9 -]{7,20}$/.test(proofPhone) ? { headers: { "x-counter-promo-proof": proofAsked, "x-counter-promo-phone": proofPhone } } : {}) }
       )
         .then((res) => readJson(res))
         .then((data) => live && typeof data.total === "number" && setQuote({ others: [], ...data }))
@@ -1276,7 +1280,7 @@ function BookingForm({
       live = false;
       clearTimeout(timer);
     };
-  }, [court.id, court.venueId, court.sport, counted, date, start, end, games, players, moreKey, forOthers, peopleKey, promoAsked, weeks]);
+  }, [court.id, court.venueId, court.sport, counted, date, start, end, games, players, moreKey, forOthers, peopleKey, promoAsked, weeks, proofAsked, proofPhone]);
   // A concession for one person's place (lib/entitlements.ts): whose, among those taking part; off their place's share alone.
   const onePlace = concession?.scope === "participant";
   const whoCanHave: { id: number | null; name: string }[] = [
@@ -1435,6 +1439,7 @@ function BookingForm({
       : null;
   const weekTotals = weekLines ? weekLines.map((l) => l.total) : null;
   const seriesTotal = weekTotals ? Math.round(weekTotals.reduce((sum, w) => sum + w, 0) * 100) / 100 : null;
+  const seriesPriceKey = weekLines?.map(l => `${l.date}:${Math.round(l.total * 100)}`).join(",") ?? "";
   const seriesPromoOff = weekLines ? Math.round(weekLines.reduce((sum, l) => sum + l.off, 0) * 100) / 100 : 0;
   // What the credit ticked pays of those weeks: week by week in order, each whole or not at all; null where no credit is used.
   const creditUsed = chargeTo === null && (hasExtras || passCodes.length === 0) && payFromWallet && balance !== null && balance > 0;
@@ -1542,7 +1547,7 @@ function BookingForm({
     setCounterOffer(null);
     setCounterExtra({});
     setAcceptedTotal(null);
-  }, [court.id, start, length, date, phone, weeks, asGuest, hostPhone, promoCode, concession?.id, withExtras]);
+  }, [court.id, start, length, date, phone, weeks, asGuest, hostPhone, promoCode, counterPromoProof, concession?.id, withExtras, seriesPriceKey, skipConflicts, peopleKey, concessionPerson, players]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -1577,6 +1582,10 @@ function BookingForm({
   async function send(extra: typeof counterExtra) {
     if (!atCounter && forIds.length === 0 && !meToo) {
       onError(t("pbk.nobody"));
+      return;
+    }
+    if (counterPromoProof.trim() && (!proofAllowed || !promoAsked || !codeOk?.firstTime || withExtras === null)) {
+      onError(t("err.PROMO_COUNTER_PROOF"));
       return;
     }
     lastExtra.current = extra;
@@ -1615,8 +1624,10 @@ function BookingForm({
               ? { expectedTotal: Math.round(withExtras * 100) }
               : {}),
           // A weekly booking: each week's price as shown, by date, so that no week is charged above it (a code that does not
-          // cover a week was shown so). Not for a court picked for them or a concession, as above.
-          ...(weeks > 1 && court.id !== ANY_COURT && !concession && weekLines
+          // cover a week was shown so). The any-court quote is a price ceiling, not a court guarantee.
+          // Whole-booking, all-day concessions use the same rounding as the server; off-peak and
+          // individual-place concessions still need a date/person-specific server preview.
+          ...(weeks > 1 && (!concession || (!onePlace && !concession.offPeakOnly)) && weekLines
             ? { expectedWeeks: Object.fromEntries(weekLines.map((l) => [l.date, Math.round(l.total * 100)])) }
             : {}),
           // On an account, paid on its invoice: not from credit or a pass.
@@ -1639,6 +1650,7 @@ function BookingForm({
               : {}),
           // Not sent where it would be refused at once: a concession chosen where the venue gives one discount at a time.
           promoCode: ((!concession || codeWithConcession) && promoCode.trim()) || undefined,
+          ...(proofAsked && promoAsked ? { counterPromoProof: proofAsked } : {}),
           addons: pickedList(picked),
           marketing: email.trim() !== "" && marketing,
           ...(concession
@@ -2238,10 +2250,17 @@ function BookingForm({
           id="promo-code"
           ref={promoField}
           value={promoCode}
-          onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+          onChange={(e) => { setPromoCode(e.target.value.toUpperCase()); setCounterPromoProof(""); }}
           placeholder="RAYA20"
           className={`w-32 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-brand-500 focus:outline-none ${TAP}`}
         />
+        {atCounter && promoCode.trim() && (proofAllowed || counterPromoProof) && (
+          <label className="basis-full space-y-1">
+            <span>{t("cpromo.proof")}</span>
+            <input value={counterPromoProof} maxLength={1024} onChange={(e) => setCounterPromoProof(e.target.value.trim())} autoComplete="off" spellCheck={false} className="block min-h-11 w-full rounded-md border border-slate-300 px-2" />
+            <span className="block text-xs text-slate-600">{t(proofAllowed ? "cpromo.deskHint" : "cpromo.singleOnly")}</span>
+          </label>
+        )}
         {promoAsked !== "" &&
           (codeRefusal !== null ? (
             <span role="alert" className="basis-full text-red-700" data-testid="promo-refused">

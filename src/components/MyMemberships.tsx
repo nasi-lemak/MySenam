@@ -41,7 +41,7 @@ export default function MyMemberships() {
   }, []);
 
   const today = todayISO();
-  const unpaid = (m: Membership) => ["due", "failed"].includes(renewals.get(m.id)?.kind ?? "");
+  const unpaid = (m: Membership) => ["due", "failed", "billing_wait"].includes(renewals.get(m.id)?.kind ?? "");
   const running = (memberships ?? []).filter((m) => m.status === "active" && (m.expiresOn >= today || unpaid(m)));
   if (running.length === 0) return null;
 
@@ -117,6 +117,13 @@ function RenewalLine({ t, m, state, today }: { t: T; m: Membership; state: Renew
         </>
       )}
       {state.kind === "paused" && line(t("rn.acct.paused"))}
+      {state.kind === "billing_wait" && (
+        <>
+          {line(state.on && state.on >= today ? t("rn.acct.billingWait", { date: day(state.on) }) : t("rn.acct.billingUnknown"), true)}
+          {m.expiresOn < today && line(t("rn.acct.billingEnded"))}
+          {link(venuePage, t("rn.acct.venue"))}
+        </>
+      )}
       {state.kind === "due" && (
         <>
           {line(t("rn.acct.due", { date: day(state.endedOn) }), true)}

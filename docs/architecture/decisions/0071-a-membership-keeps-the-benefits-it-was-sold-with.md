@@ -63,3 +63,8 @@ before it renews, with the date and the plan's price, and, where the plan's bene
 email follows only if the plan changes again before then, and the account page says the same ([where a renewal stands](../../features/pricing.md#where-a-renewal-stands);
 `lib/membership-renewals.ts`). Nothing about this decision changes: the term keeps its snapshot and the renewal still takes the plan as it is then. There is no
 minimum notice before a changed renewal is charged (known limitations, B169).
+
+
+## Proposed amendment: protect changed automatic-renewal benefits (B169)
+
+For draft review: a minimum of seven full days after an email notice of the exact proposed snapshot was sent, measured against the gateway's actual paid timestamp, not webhook processing time. The most recent sent notice before payment must match those benefits and the same term, venue and account email. Otherwise retain the previous term's saved benefits and version when selling the next term. This applies conservatively to all changed snapshot benefits, including improvements; it does not delay, cancel or change the charge. The account and email describe the terms as proposed, not guaranteed. New purchases and manual renewals continue to use the current plan. Missing evidence retains the prior snapshot when known; legacy unsnapshotted terms cannot be reconstructed. Family cover limits/replacement policies are separate and not changed here. Existing short-hash notices are not sufficient evidence. Owner approval, regression execution and real Stripe verification remain required.

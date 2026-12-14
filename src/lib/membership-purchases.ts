@@ -5,6 +5,7 @@ import { addMonths, joinTerms, planById, type JoinTerms, type MembershipPlan } f
 import { guardianshipOf, isRefusal, participantEvent, refused, type ParticipantRefusal } from "./participants";
 import { selectionAtVenue, type Named } from "./participant-bookings";
 import { membershipById, sellMembership } from "./store";
+import { benefitsForRenewal } from "./membership-renewal-notice";
 import { addDays, todayISO } from "./time";
 import { MAX_MEMBERSHIP_COVERS, type Membership } from "./types";
 
@@ -397,7 +398,8 @@ async function renewalRequest(subscriptionId: string): Promise<{ participantId: 
  */
 export async function membershipForPayment(
   payment: { id: number; member_user_id?: number | null; membership_plan_id?: number | null; amount: number; subscription_id?: string | null },
-  paidVia: string | undefined
+  paidVia: string | undefined,
+  renewalPaidAt: string | null = null
 ): Promise<number | null> {
   if (!payment.member_user_id || !payment.membership_plan_id) return null;
   const db = getDb();
@@ -427,6 +429,7 @@ export async function membershipForPayment(
   const { plan, phone, startsOn, expiresOn, holder, covers } = bought.terms;
   const user = (await db.prepare("SELECT name FROM users WHERE id = ?").get(userId)) as { name: string } | undefined;
   if (!user) return owed("MBO_GONE");
+  const renewalBenefits = !purchase && payment.subscription_id ? await benefitsForRenewal(payment.subscription_id, userId, plan, renewalPaidAt) : undefined;
   const sold = await sellMembership({
     venueId: plan.venueId,
     holderName: user.name,
@@ -437,6 +440,7 @@ export async function membershipForPayment(
     price: Math.round(Number(payment.amount) * 100) / 100,
     userId,
     planId: plan.id,
+    renewalBenefits,
     paidVia,
     holderParticipantId: holder?.id ?? null,
     covers: covers.map((c) => c.id),

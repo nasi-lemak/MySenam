@@ -743,13 +743,41 @@ function EnrolModal({
   const [term, setTerm] = useState<{ sessions: number; total: number; offPercent: number } | null>(null);
   const [wholeTerm, setWholeTerm] = useState(false);
   const [termNote, setTermNote] = useState<string | null>(null);
+  const [promoCode, setPromoCode] = useState("");
+  const [promoQuote, setPromoQuote] = useState<{ key: string; discount: number; expectedClassCents: number } | null>(null);
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
   // Each person takes a place of their own at the class's price (lib/store.ts enrolPeopleOnce), the extras once.
   const places = forIds.length > 0 ? forIds.length + (meToo ? 1 : 0) : 1;
   // Places a membership includes cost nothing (lib/class-allowances.ts); a whole term is at the term's price.
   const [free, setFree] = useState(0);
   const paying = wholeTerm && term ? places : Math.max(0, places - free);
   const each = wholeTerm && term ? term.total : session.price;
-  const total = Math.round((each * paying + (wholeTerm && term ? 0 : pickedTotal(offered, picked))) * 100) / 100;
+  const promoAllowed = !isFull && !wholeTerm && !nobody && places === 1 && free === 0 && session.price > 0;
+  const promoKey = JSON.stringify([session.id, session.price, phone.trim(), signedIn, forIds, meToo, promoCode.trim()]);
+  const checkedPromo = promoAllowed && promoQuote?.key === promoKey ? promoQuote : null;
+  const wantsPromo = promoAllowed && promoCode.trim() !== "";
+  const total = Math.round((each * paying - (checkedPromo?.discount ?? 0) + (wholeTerm && term ? 0 : pickedTotal(offered, picked))) * 100) / 100;
+  async function checkPromo() {
+    setPromoBusy(true);
+    setPromoError(null);
+    setPromoQuote(null);
+    try {
+      const res = await fetch("/api/classes/promo", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ classId: session.id, phone, promoCode: promoCode.trim(), ...whoBody(forIds, meToo) }),
+      });
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(translateError(t, data) || t("q8a.promo.fix"));
+      if (!Number.isFinite(data.discount) || !Number.isInteger(data.expectedClassCents)) throw new Error(t("q8a.promo.fix"));
+      setPromoQuote({ key: promoKey, discount: data.discount, expectedClassCents: data.expectedClassCents });
+    } catch (err) {
+      setPromoError(err instanceof Error ? err.message : t("q8a.promo.fix"));
+    } finally {
+      setPromoBusy(false);
+    }
+  }
+
   useEffect(() => {
     if (!session.seriesCode || isFull) return;
     fetch(`/api/classes/term?classId=${session.id}`, { cache: "no-store" })
@@ -787,6 +815,10 @@ function EnrolModal({
       setTriedNobody(true);
       return;
     }
+    if (wantsPromo && !checkedPromo) {
+      setError(t("q8a.promo.fix"));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -805,6 +837,7 @@ function EnrolModal({
           ...(ranged && mayOverride && overrideReason.trim() ? { ageOverrideReason: overrideReason.trim() } : {}),
           ...(mayPass && passReason.trim() ? { priorityOverrideReason: passReason.trim() } : {}),
           ...(isFull ? {} : wholeTerm ? { term: true } : { addons: pickedList(picked) }),
+          ...(wantsPromo && checkedPromo ? { promoCode: promoCode.trim(), expectedClassCents: checkedPromo.expectedClassCents } : {}),
         }),
       });
       const data = await readJson(res);
@@ -813,6 +846,7 @@ function EnrolModal({
       // Staff at the counter may enrol outside the ages, with a reason (the server says so only to them).
       if (!res.ok && data?.ageOverridable === true) setMayOverride(true);
       if (!res.ok && data?.priorityOverridable === true) setMayPass(true);
+      if (!res.ok && wantsPromo) setPromoQuote(null);
       if (!res.ok)
         throw new Error(
           translateError(t, data) || (isFull ? t("classes.joinFailed") : t("classes.enrolFailed"))
@@ -1117,6 +1151,21 @@ function EnrolModal({
               {!isFull && !wholeTerm && (
                 <AddonPicker t={t} query={`classId=${session.id}`} picked={picked} onChange={setPicked} onList={setOffered} />
               )}
+              {promoAllowed && (
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium">
+                    {t("form.promoLabel")}
+                    <input value={promoCode} maxLength={80} onChange={(e) => { setPromoCode(e.target.value); setPromoQuote(null); setPromoError(null); }} className={inputClass} />
+                  </label>
+                  {promoCode.trim() && (
+                    <button type="button" disabled={promoBusy || busy} onClick={() => void checkPromo()} className="min-h-11 rounded-lg border border-brand-300 px-3 text-sm font-semibold text-brand-800 disabled:opacity-50">
+                      {promoBusy ? t("q8a.promo.checking") : t("classes.checkPromo")}
+                    </button>
+                  )}
+                  {checkedPromo && <p role="status" className="text-sm text-slate-700">{t("q8a.promo.applied", { code: promoCode.trim(), amount: money(checkedPromo.discount) })}</p>}
+                  {promoError && <p role="alert" className="text-sm text-red-600">{promoError}</p>}
+                </div>
+              )}
               {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
               <div className="flex gap-2 pt-1">
                 <button
@@ -1128,7 +1177,7 @@ function EnrolModal({
                 </button>
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={busy || promoBusy || (wantsPromo && !checkedPromo)}
                   className="flex-1 rounded-lg bg-accent py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
                 >
                   {busy

@@ -12,6 +12,10 @@ import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { authenticateAdmin, ensureBootstrapAdmin } from "../src/lib/admin-auth";
 import { priceRefusal, readExpectedWeeks } from "../src/lib/booking-discounts";
 import { getDb } from "../src/lib/db";
+import { saveConcession } from "../src/lib/concessions";
+import { setDiscountStacking } from "../src/lib/discounts";
+import { concessionOff } from "../src/lib/pricing";
+import { promoDiscount } from "../src/lib/promo-math";
 import { createCourt, createPromoCode, createVenue, topUpWallet } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { GET as quote } from "../src/app/api/quote/route";
@@ -41,6 +45,7 @@ beforeAll(async () => {
   const codes: Parameters<typeof createPromoCode>[0][] = [
     // Runs out after the third week.
     { venueId, code: "MONTH10", description: "Ten percent this month", kind: "percent", value: 10, validFrom: todayISO(), validTo: addDays(first, 14), adminId: ADMIN_ID },
+    { venueId, code: "STACK10", description: "Ten percent with concession", kind: "percent", value: 10, validFrom: todayISO(), validTo: addDays(first, 7), combinable: true, adminId: ADMIN_ID },
     // Once a customer (the form's default).
     { venueId, code: "ONCE5", description: "Five off once", kind: "amount", value: 5, validFrom: todayISO(), validTo: addDays(first, 90), maxPerCustomer: 1, adminId: ADMIN_ID },
     // Two uses left in all.
@@ -140,11 +145,42 @@ describe("the weekly booking then charges each week what was shown", () => {
     expect(Number(kept.n)).toBe(0);
   });
 
+  it("settles a whole-booking concession and expiring code from credit at the shown weekly prices (B163)", async () => {
+    const me = await signedIn();
+    expect((await setDiscountStacking(venueId, "promotion")).ok).toBe(true);
+    const concession = await saveConcession(venueId, { name: "Student weekly", percent: 25, proof: "student card", scope: "booking" });
+    if (!concession.ok) throw new Error(concession.error);
+    expect((await topUpWallet({ userId: me.user.id, amount: 100, adminId: ADMIN_ID, venueId })).ok).toBe(true);
+    const { body } = await ask(`courtId=${courtId}&date=${first}&start=960&end=1020&weeks=3&promoCode=STACK10`, me.cookie);
+    const expectedWeeks = Object.fromEntries((body.series as Week[]).map(w => {
+      const off = concessionOff(w.court, 25);
+      const code = w.promo?.ok ? promoDiscount({ kind: "percent", value: 10 }, w.court - off) : 0;
+      return [w.date, Math.round((w.total - off - code) * 100)];
+    }));
+    const res = await post({ courtId, date: first, start: 960, end: 1020, weeks: 3, name: "Weekly Player", phone: me.user.phone, concessionId: concession.concession.id, promoCode: "STACK10", payFromWallet: true, expectedWeeks }, me.cookie);
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(201);
+    const made = (await res.json()) as { bookings: { date: string; totalPrice: number; paymentStatus: string }[] };
+    expect(Object.fromEntries(made.bookings.map(b => [b.date, Math.round(b.totalPrice * 100)]))).toEqual(expectedWeeks);
+    expect(made.bookings.map(b => b.totalPrice)).toEqual([13.5, 13.5, 15]);
+    expect(made.bookings.every(b => b.paymentStatus === "paid")).toBe(true);
+  });
+
+  it("honors the price ceiling when the venue chooses a court for the series", async () => {
+    const me = await signedIn();
+    const { body } = await ask(`venueId=${venueId}&sport=badminton&date=${first}&start=1020&end=1080&weeks=2&promoCode=MONTH10`, me.cookie);
+    const expectedWeeks = shown(body.series);
+    const res = await post({ venueId, sport: "badminton", date: first, start: 1020, end: 1080, weeks: 2, name: "Weekly Player", phone: me.user.phone, promoCode: "MONTH10", expectedWeeks }, me.cookie);
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(201);
+    const made = (await res.json()) as { bookings: { date: string; totalPrice: number }[] };
+    expect(Object.fromEntries(made.bookings.map(b => [b.date, Math.round(b.totalPrice * 100)]))).toEqual(expectedWeeks);
+  });
+
   it("reads expectedWeeks strictly, and checks each week against its own price", () => {
     expect(readExpectedWeeks(undefined)).toBeNull();
     expect(readExpectedWeeks({ "2027-01-01": 1800 })?.get("2027-01-01")).toBe(1800);
     expect(readExpectedWeeks({ "2027-01-01": 18.5 })).toBeUndefined();
     expect(readExpectedWeeks({ tomorrow: 1800 })).toBeUndefined();
+    expect(readExpectedWeeks({ "2027-02-30": 1800 })).toBeUndefined();
     expect(readExpectedWeeks([1800])).toBeUndefined();
     const weeks = new Map([
       ["2027-01-01", 1800],
@@ -153,6 +189,8 @@ describe("the weekly booking then charges each week what was shown", () => {
     const none = { promoError: "This code ran out.", promoErrorCode: null, concessionError: null };
     // The second week at its price without the code, as shown: fine, even settling at once.
     expect(priceRefusal([{ date: "2027-01-01", totalPrice: 18 }, { date: "2027-01-08", totalPrice: 20 }], null, none, true, weeks)).toBeNull();
+    expect(priceRefusal([{ date: "2027-01-15", totalPrice: 20 }], null, none, false, weeks)).toMatchObject({ code: "PRICE_CHANGED" });
+    expect(priceRefusal([{ date: "2027-01-01", totalPrice: 9 }, { date: "2027-01-01", totalPrice: 9 }], null, none, false, weeks)).toMatchObject({ code: "PRICE_CHANGED" });
     // A week skipped: fine.
     expect(priceRefusal([{ date: "2027-01-01", totalPrice: 18 }], null, none, true, weeks)).toBeNull();
     // A week dearer than shown: refused with the price now.

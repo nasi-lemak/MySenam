@@ -120,6 +120,25 @@ describe("where a membership stands on renewing", () => {
     expect(states.has(endedLongAgo)).toBe(false);
   });
 
+  it("does not infer an unpaid renewal before the resumed billing date, or when that date is unknown (B168)", async () => {
+    const u = await user("Resumed");
+    const m = await membership(u.id, -5);
+    const sub = await subscription(m, u.id);
+    const next = addDays(today, 6);
+    const db = getDb();
+    await db.prepare("UPDATE membership_subscriptions SET resumed_at = datetime('now'), next_billing_at = ?::timestamptz WHERE id = ?").run(`${next}T04:00:00Z`, sub);
+    const state = async (on = today) => (await renewalsOf(u.id, on)).find(r => r.membershipId === m)?.state;
+    expect(await state()).toEqual({ kind: "billing_wait", on: next });
+    expect(await state(next)).toMatchObject({ kind: "billing_wait" });
+    expect(await state(addDays(next, 2))).toMatchObject({ kind: "due" });
+    await tellExpiring(new Date(), true);
+    expect((await mails(u.email)).some(mail => mail.dedupe_key.startsWith(`renewal-due:${m}:`))).toBe(false);
+    await db.prepare("UPDATE membership_subscriptions SET next_billing_at = NULL WHERE id = ?").run(sub);
+    expect(await state()).toEqual({ kind: "billing_wait", on: null });
+    await tellExpiring(new Date(), true);
+    expect((await mails(u.email)).some(mail => mail.dedupe_key.startsWith(`renewal-due:${m}:`))).toBe(false);
+  });
+
   it("says what the next term gives where the plan has changed since this term was sold, and nothing where it changed back", async () => {
     const u = await user("Changed");
     const m = await membership(u.id, 10);

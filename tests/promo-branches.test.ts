@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 process.env.MYSENAM_DB = ":memory:";
 
 import { groupIntoBusiness } from "../src/lib/branches";
+import { getDb } from "../src/lib/db";
 import { authenticateAdmin, ensureBootstrapAdmin } from "../src/lib/admin-auth";
 import { applyPromo, createBooking, createCourt, createPromoCode, createVenue, getPromoCode, listPromoCodes, quotePromo } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
@@ -78,6 +79,27 @@ describe("a code for several branches", () => {
     expect(await createPromoCode({ ...base, venueId: north, code: "EAST10", branchIds: [east] })).toMatchObject({ ok: false, error: "EAST10 already exists at another branch it would cover." });
     // A venue outside the business may have its own code by the same name.
     expect((await createPromoCode({ ...base, venueId: outside, code: "OPEN10" })).ok).toBe(true);
+  });
+
+  it("reserves overlapping branch names atomically for racing managers (B163)", async () => {
+    const attempts = await Promise.all([
+      createPromoCode({ ...base, venueId: north, code: "RACE10", branchIds: [east] }),
+      createPromoCode({ ...base, venueId: south, code: "race10", branchIds: [east] }),
+    ]);
+    expect(attempts.filter(x => x.ok)).toHaveLength(1);
+    expect(attempts.filter(x => !x.ok)).toHaveLength(1);
+    const db = getDb();
+    const codes = await db.prepare("SELECT id, venue_id FROM promo_codes WHERE upper(code) = ?").all("RACE10") as { id: number; venue_id: number }[];
+    expect(codes).toHaveLength(1);
+    const reserved = await db.prepare("SELECT venue_id FROM promo_venue_names WHERE code = ? ORDER BY venue_id").all("RACE10") as { venue_id: number }[];
+    expect(reserved.map(r => Number(r.venue_id))).toEqual([codes[0].venue_id, east].sort((a, b) => a - b));
+    expect((await getPromoCode(east, "race10"))?.id).toBe(codes[0].id);
+    // Even a writer bypassing the application check cannot attach an
+    // existing same-name promotion to the already reserved venue.
+    const independent = await createPromoCode({ ...base, venueId: outside, code: "RACE10" });
+    if (!independent.ok) throw new Error(independent.error);
+    await expect(db.prepare("INSERT INTO promo_code_branches (promo_id, venue_id) VALUES (?, ?)").run(independent.promo.id, east)).rejects.toThrow();
+    expect(await getPromoCode(east, "RACE10")).toMatchObject({ id: codes[0].id });
   });
 
   it("is listed at each branch it covers, saying whose it is", async () => {

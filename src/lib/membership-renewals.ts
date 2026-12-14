@@ -3,7 +3,8 @@ import { renewPath } from "./entitlements";
 import { benefitsOf, planById, RENEW_WINDOW_DAYS } from "./membership-plans";
 import { suspendedOn } from "./membership-suspensions";
 import type { MembershipBenefits } from "./types";
-import { addDays, todayISO } from "./time";
+import { addDays, localDateOf, todayISO } from "./time";
+import { venueZoneOf } from "./zones";
 
 /**
  * Where each of an account's memberships stands on renewing (the owner's brief of 12 December 2026, item 13;
@@ -36,6 +37,7 @@ export const RENEWAL_LOOKBACK_DAYS = 30;
 export type RenewalState =
   | { kind: "scheduled"; on: string; amount: number; next: MembershipBenefits | null }
   | { kind: "paused" }
+  | { kind: "billing_wait"; on: string | null }
   | { kind: "due"; endedOn: string }
   | { kind: "failed"; renew: string }
   | { kind: "stopped"; by: "you" | "other"; renew: string; from: string }
@@ -74,6 +76,11 @@ interface Row {
   sub_status: string | null;
   sub_plan_id: number | null;
   paused_at: string | null;
+  resumed_at: string | null;
+  next_billing_at: string | Date | null;
+  time_zone: string | null;
+  lat: number | null;
+  lng: number | null;
   stopped_why: string | null;
   next_from: string | null;
   young: boolean;
@@ -87,7 +94,7 @@ async function standings(where: string, args: unknown[], today: string): Promise
     .prepare(
       `SELECT m.id, m.venue_id, v.name AS venue, m.user_id, m.expires_on, m.price, m.tier_id, m.benefits, m.benefits_version,
               m.holder_participant_id, hp.display_name AS holder_name,
-              s.id AS sub_id, s.status AS sub_status, s.plan_id AS sub_plan_id, s.paused_at, s.stopped_why,
+              s.id AS sub_id, s.status AS sub_status, s.plan_id AS sub_plan_id, s.paused_at, s.stopped_why, s.resumed_at, s.next_billing_at, v.time_zone, v.lat, v.lng,
               -- A later term for the same holder, here or at a branch of the same business: already renewed.
               (SELECT MIN(n.starts_on) FROM memberships n
                  WHERE n.id <> m.id AND n.status = 'active' AND n.expires_on > m.expires_on
@@ -130,12 +137,22 @@ async function stateOf(r: Row, today: string): Promise<RenewalState | null> {
   if (r.next_from) return ended ? null : { kind: "renewed", nextFrom: r.next_from };
   if (r.sub_id !== null && r.sub_status === "active") {
     if (r.paused_at) return ended ? null : { kind: "paused" };
-    if (today >= addDays(r.expires_on, RENEWAL_LATE_DAYS)) return { kind: "due", endedOn: r.expires_on };
+    const normalOn = addDays(r.expires_on, 1);
+    const nextBilling = r.next_billing_at ? localDateOf(new Date(r.next_billing_at).toISOString(), venueZoneOf(r)) : null;
+    // A paused collection skips invoices, not billing cycles. Do not call it
+    // unpaid before the provider's next date, or when the date is unknown.
+    if (r.resumed_at && (!nextBilling || (nextBilling > normalOn && today < nextBilling)))
+      return { kind: "billing_wait", on: nextBilling };
+    const lateOn = nextBilling && nextBilling > normalOn
+      ? addDays(nextBilling, RENEWAL_LATE_DAYS)
+      : addDays(r.expires_on, RENEWAL_LATE_DAYS);
+    if (today >= lateOn) return { kind: "due", endedOn: r.expires_on };
+    if (r.resumed_at && ended) return { kind: "billing_wait", on: nextBilling };
     // What the gateway charges, and what the next term takes: the plan as it is then (ADR 0071).
     const plan = r.sub_plan_id !== null ? await planById(r.sub_plan_id, { retired: true }) : null;
     const next = plan ? benefitsOf(plan) : null;
     const changed = plan !== null && next !== null && (r.tier_id !== plan.id || (r.benefits_version !== null && plan.version > r.benefits_version && !sameBenefits(r.benefits, next)));
-    return { kind: "scheduled", on: addDays(r.expires_on, 1), amount: plan ? plan.price : Number(r.price), next: changed ? next : null };
+    return { kind: "scheduled", on: nextBilling && nextBilling > normalOn ? nextBilling : normalOn, amount: plan ? plan.price : Number(r.price), next: changed ? next : null };
   }
   const renew = await renewPath(r.venue_id, r.holder_participant_id !== null);
   if (r.sub_id !== null && r.stopped_why === "payment_failed") return { kind: "failed", renew };
