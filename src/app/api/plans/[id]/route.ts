@@ -33,7 +33,17 @@ export async function PATCH(req: NextRequest, { params }: Context) {
   if (!user) return NextResponse.json({ error: "Sign in." }, { status: 401 });
   const limit = await rateLimitSubject("planCreate", `close:${user.id}`);
   if (limit) return limit;
+  let option: number | null = null;
+  if (req.body !== null) {
+    if (req.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json")
+      return NextResponse.json({ error: "Expected JSON." }, { status: 415 });
+    const body = await readJsonObject(req);
+    if (body instanceof NextResponse) return body;
+    if (typeof body.option !== "number" || !Number.isInteger(body.option) || body.option < 0 || body.option > 2)
+      return NextResponse.json({ error: "Choose an option." }, { status: 400 });
+    option = body.option;
+  }
   const { id } = await params;
-  if (!(await closeGroupPlan(id, user.id))) return NextResponse.json({ error: "Plan not found." }, { status: 404 });
+  if (!(await closeGroupPlan(id, user.id, option))) return NextResponse.json({ error: "Plan not found." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
