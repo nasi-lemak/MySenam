@@ -1607,10 +1607,32 @@ rather than TimescaleDB, is in
 
 ### Date polls
 
-Anyone with a plan link can see its activity, proposed dates, hours, broad area,
-headcount and vote totals. Voters provide no account or contact details. A
-first-party, HTTP-only browser cookie identifies a ballot for seven days. The
-stored ballot key is hashed separately for each plan. Only totals and the
-current browser's choice are shown. Plans expire after seven days and scheduled
-pruning deletes expired plans and their ballots. Deleting the organiser's
-account deletes their plans. The organiser may explicitly associate a directly owned booking with the plan. Readers see the public venue, court, time and confirmation status only, not the booking ID, code, contact details, participant identities, payment status or amount. A deleted or changed booking stops appearing confirmed, and a venue that is no longer public is not shown. The association is deleted with the plan; it does not extend booking retention. Calendar exports contain only the session time, public venue address and court name, and a hashed event UID in the iCalendar file. The plan token and booking code are not passed to calendar providers. Exports and redirects are private, no-store, no-referrer and noindex. The authenticated organiser alone may follow a handoff to their existing game or booking; ordinary game consent and access checks still apply. Signed-in readers can open an existing game only where the existing game visibility rules allow it, with blocks respected except for accepted players' existing places. The plan does not reveal private game identifiers, mint invitation links or publish split-payment tokens. Payment management redirects are organiser-only. Restarting a plan after cancellation or deletion removes the prior booking association and leaves its booking and payment records untouched. The shared plan shows a replacement status and original vote totals, not the prior booking identifiers. The original expiry is unchanged.
+What a [group plan](../features/group-planning.md) holds and shows. Anyone
+with the plan's link (an unguessable 144-bit token) sees its activity, broad
+area, hours, headcount, dates and vote totals and, once the organiser shows a
+booking, the venue's public name and address, the court, the time and whether
+it is booked: never the organiser's or anybody's name or contact, the booking
+code, price or payment status, or a game's identifier. Plan pages and their
+redirects are private, no-store, no-referrer and not indexed.
+
+- **Voters** give no account or contact details. A random first-party,
+  HTTP-only cookie identifies the browser for about 99 days (longer than any
+  plan lasts); the plan stores only a key derived from it and the plan, so
+  ballots cannot be linked across plans. A fresh poll deletes the previous
+  round's ballots and keeps only its totals.
+- **How long:** a plan lasts a week after it is made, or until the day after
+  its last date if later (a fresh poll extends it the same way); it then stops
+  opening at once, and the scheduler's next pass deletes it with its ballots,
+  poll history, followers and its link to the booking. Deleting the organiser's account deletes their plans.
+  The link to a booking never extends how long the booking is kept.
+- **Calendar files** carry the venue, court, address and time and an event id
+  hashed from the plan: not the plan's link or the booking code, so neither
+  reaches a calendar provider.
+- **Following by email** keeps the follower's account and the plan's last
+  state seen; the emails carry no plan link, venue or person and are kept as
+  any outbox message is.
+- **Pay your share** sends people with the link to the booking's split page
+  (the organiser's first name, the session, the share) only after the
+  organiser turns it on.
+- **The organiser's export** has the plans they organise and the plans they
+  follow, without link tokens or anybody's ballot.
