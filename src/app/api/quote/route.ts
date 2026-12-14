@@ -2,6 +2,8 @@ import { isActivity } from "@/lib/activities";
 import { NextRequest, NextResponse } from "next/server";
 import { readTime, refusal } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
+import { getActingStaff, canAccessVenue } from "@/lib/admin-auth";
+import { counterPromoUser } from "@/lib/counter-promo-proof";
 import { mayShowVenue } from "@/lib/listing";
 import { rateLimit } from "@/lib/rate-limit";
 import { courtsForAnyBooking, getCourt, quotePromo, quotePromoWeeks, quoteFor } from "@/lib/store";
@@ -176,14 +178,23 @@ export async function GET(req: NextRequest) {
   const asked = (q.get("promoCode") ?? "").trim().slice(0, 40);
   let promo: Record<string, unknown> | undefined;
   if (asked) {
-    const customer = user ? { userId: user.id, phone: user.phone } : null;
+    const staff = await getActingStaff(req);
+    const atCounter = staff !== null && canAccessVenue(staff, court.venueId);
+    const proof = req.headers.get("x-counter-promo-proof");
+    const phone = req.headers.get("x-counter-promo-phone") ?? "";
+    const proved = atCounter && proof && !series && !q.get("also") && !q.get("participantIds") && q.get("forOthers") !== "1"
+      ? await counterPromoUser(proof, court.venueId, asked, phone) : null;
+    const customer = atCounter ? proved !== null ? { userId: proved, phone } : null : user ? { userId: user.id, phone: user.phone } : null;
     const said = (checked: Awaited<ReturnType<typeof quotePromo>>) =>
       checked.ok
         ? { ok: true, code: checked.promo.code, kind: checked.promo.kind, value: checked.promo.value, combinable: checked.promo.combinable === true, firstTime: checked.promo.firstTime === true, discount: checked.discount }
         : { ok: false, error: checked.error, ...(checked.code ? { code: checked.code } : {}), ...(checked.vars ? { vars: checked.vars } : {}) };
     const hours = (priced.span.end - priced.span.start) / 60;
     const where = { venueId: court.venueId, code: asked, sport: activity ?? court.sport, hours, startMin: priced.span.start, endMin: priced.span.end };
-    promo = said(await quotePromo({ ...where, date, price: priced.quote.court, customer }));
+    const checked = await quotePromo({ ...where, date, price: priced.quote.court, customer });
+    promo = proof && (proved === null || (checked.ok && !checked.promo.firstTime))
+      ? { ok: false, code: "PROMO_COUNTER_PROOF", error: "The counter authorization is invalid or expired." }
+      : said(checked);
     // A weekly booking: the code on every week, each on its own date and price and in turn for its uses, as the
     // booking will claim it (a week it would not cover is said, with why); a week not booked, nothing.
     if (series) {

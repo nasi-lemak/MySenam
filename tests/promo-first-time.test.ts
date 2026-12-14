@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 process.env.MYSENAM_DB = ":memory:";
 
 import { registerUser } from "../src/lib/auth";
+import { issueCounterPromoProof, counterPromoUser, COUNTER_PROMO_MINUTES } from "../src/lib/counter-promo-proof";
+import { phoneNumber } from "../src/lib/phone-check";
 import { groupIntoBusiness } from "../src/lib/branches";
 import { getDb } from "../src/lib/db";
 import { authenticateAdmin, ensureBootstrapAdmin } from "../src/lib/admin-auth";
@@ -194,5 +196,58 @@ describe("a first-time code", () => {
     expect(again.every((r) => !r.ok)).toBe(true);
     const uses = (await getDb().prepare("SELECT COUNT(*) AS n FROM promo_uses u JOIN promo_codes p ON p.id = u.promo_id WHERE p.code = 'RACE6'").get()) as { n: number | string };
     expect(Number(uses.n)).toBe(1);
+  });
+});
+
+
+describe("customer-authorized counter promo (B162)", () => {
+  async function verify(me: Awaited<ReturnType<typeof account>>) {
+    await getDb().prepare("UPDATE users SET verified_phone = ?, phone_verified_at = datetime('now') WHERE id = ?").run(phoneNumber(me.phone), me.id);
+  }
+
+  it("requires a currently verified phone and binds the opaque consent to venue, code, number and time", async () => {
+    const me = await account("0171110020");
+    expect(await issueCounterPromoProof(me.id, lone, "HELLO5")).toBeNull();
+    await verify(me);
+    const now = Date.now();
+    const proof = (await issueCounterPromoProof(me.id, lone, "HELLO5", now))!;
+    expect(proof).toBeTruthy();
+    expect(proof).not.toContain(me.phone);
+    expect(await counterPromoUser(proof, lone, "hello5", "+60 17 111 0020", now)).toBe(me.id);
+    expect(await counterPromoUser(proof, hallA, "HELLO5", me.phone, now)).toBeNull();
+    expect(await counterPromoUser(proof, lone, "OTHER5", me.phone, now)).toBeNull();
+    expect(await counterPromoUser(proof, lone, "HELLO5", "0171110021", now)).toBeNull();
+    expect(await counterPromoUser(proof, lone, "HELLO5", me.phone, now + COUNTER_PROMO_MINUTES * 60_000)).toBeNull();
+    expect(await counterPromoUser(proof.slice(0, 12) + (proof[12] === "A" ? "B" : "A") + proof.slice(13), lone, "HELLO5", me.phone, now)).toBeNull();
+    // Editing the account phone invalidates a previously issued proof even if an old verification survives.
+    await getDb().prepare("UPDATE users SET phone = ? WHERE id = ?").run("0171110021", me.id);
+    expect(await counterPromoUser(proof, lone, "HELLO5", me.phone, now)).toBeNull();
+  });
+
+  it("claims the same first-time account key at the desk without linking booking ownership; a replay cannot claim it again", async () => {
+    const me = await account("0171110022");
+    await verify(me);
+    await code(lone, "DESK5");
+    const proof = (await issueCounterPromoProof(me.id, lone, "DESK5"))!;
+    const first = await createBooking({ courtId: court[lone], date: day(12), hours: [10], name: me.name, phone: me.phone, by: "staff" });
+    if (!first.ok) throw new Error(first.error);
+    expect(await applyPromo(first.booking.id, "DESK5")).toMatchObject({ ok: false, code: "PROMO_FIRST_TIME_SIGN_IN" });
+    expect(await applyPromo(first.booking.id, "DESK5", proof)).toMatchObject({ ok: true, discount: 5, newTotal: 15 });
+    expect(await getDb().prepare("SELECT user_id FROM bookings WHERE id = ?").get(first.booking.id)).toEqual({ user_id: null });
+    expect(await getDb().prepare("SELECT first_key FROM promo_uses WHERE booking_id = ?").get(first.booking.id)).toEqual({ first_key: `v${lone}:u${me.id}` });
+    const second = await createBooking({ courtId: court[lone], date: day(12), hours: [11], name: me.name, phone: me.phone, by: "staff" });
+    if (!second.ok) throw new Error(second.error);
+    expect(await applyPromo(second.booking.id, "DESK5", proof)).toMatchObject({ ok: false, code: "PROMO_FIRST_TIME_ONLY" });
+  });
+
+  it("does not accept counter proof on a customer booking or a different phone", async () => {
+    const me = await account("0171110023");
+    await verify(me);
+    const proof = (await issueCounterPromoProof(me.id, lone, "DESK5"))!;
+    const online = await book(lone, day(13), 10, { phone: me.phone, userId: me.id });
+    expect(await applyPromo(online.id, "DESK5", proof)).toMatchObject({ ok: false, code: "PROMO_COUNTER_PROOF" });
+    const wrong = await createBooking({ courtId: court[lone], date: day(13), hours: [11], name: me.name, phone: "0171110024", by: "staff" });
+    if (!wrong.ok) throw new Error(wrong.error);
+    expect(await applyPromo(wrong.booking.id, "DESK5", proof)).toMatchObject({ ok: false, code: "PROMO_COUNTER_PROOF" });
   });
 });

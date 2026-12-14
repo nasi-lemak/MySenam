@@ -407,8 +407,19 @@ optionally to one sport, to bookings of at least N hours (which is how a bulk
 discount is expressed), to a date range the **booking** must fall in, to certain
 **weekdays and hours of the day** (below), to a number of uses, and to a
 customer's [first booking](#first-time-codes). Codes are for bookings of court
-time or places on a resource; a class enrolment, a pass and a membership take
-none ([known limitations](../roadmap/known-limitations.md#several-courts-at-once-the-weeks-prices-and-off-peak-codes)).
+time or places on a resource, including a single paid drop-in class place booked online.
+A whole class term, multiple places enrolled together, a membership-included
+place, a pass and a membership take no code. Counter class enrolment is outside
+this draft.
+
+For a drop-in class the form checks the code via `POST /api/classes/promo`
+against the class fee and shows the discounted price before confirming. It
+sends `promoCode` and `expectedClassCents` to the enrolment route. The same
+`applyAskedDiscounts` engine claims the code inside the enrolment transaction;
+if the code is refused or the fee changes, the entire enrolment rolls back.
+Extras remain separate and follow the existing addon rules. The quote is
+advisory, does not reserve a place or code, and uses the existing sport,
+duration, date, first-time and usage-limit rules.
 
 **Off-peak codes.** A code can be limited to some weekdays (Monday to Friday)
 and to hours of the day (09:00 to 17:00), or either; with neither it is good
@@ -455,6 +466,9 @@ discount ever exceeds the price, so a total cannot go negative.
 
 ### Checked before booking
 
+B163 (draft): a weekly price preview also supplies per-date price ceilings for whole-booking all-day concessions and any-court bookings. The latter is not a promise of a specific court: a higher actual price is refused before settlement. Missing or duplicate booked dates cannot bypass an explicit weekly preview. A concession refusal still prevents immediate settlement; off-peak and individual-place concessions need a more detailed server preview. A customer who explicitly accepts a revised total uses the existing retry contract. Tests pending.
+
+
 The booking form checks a code as it is typed, with the price
 (`GET /api/quote?…&promoCode=`, `quotePromo` in `src/lib/store.ts`): valid,
 it says what the code takes off and the total on *Book* includes it, by the
@@ -495,16 +509,17 @@ A code may be **for a first booking only** (*First booking only* when it is made
 `promo_codes.first_time`, migration 0400): `NEWBIE5`. Decided 12 December 2026,
 from the brief's item 9b, by the most conservative reading:
 
-- **Who.** A signed-in account only (`bookings.user_id`). A number typed without
-  an account is never enough: a guest, a booking at the counter and one through a
-  venue's API key are refused with *This code is for a first booking: sign in to
-  use it* (`PROMO_FIRST_TIME_SIGN_IN`). An account's number is the one it
+- **Who.** A signed-in account, or a customer's explicit counter promotion
+  authorization (draft B162 below). A number typed without an account is never
+  enough: guests, unauthorised counter bookings and bookings through a venue's
+  API key are refused (`PROMO_FIRST_TIME_SIGN_IN`). An account's number is the one it
   verified where the install checks numbers
   ([checking a customer's phone number](../architecture/authentication.md#checking-a-customers-phone-number)).
 - **First.** In the code's scope — its venue, or **every branch of the business**
   for a code that covers other branches — there is no booking that is not
   cancelled, and no pass or membership that is not void, by the account or with
-  its number or the number booked with, apart from the bookings of this same
+  its number or the number booked with, or a named participant whose own account
+  is linked to that participant, apart from the bookings of this same
   request (its other weeks, its other courts). A cancelled booking never
   happened; a pass bought counts as having been there. Otherwise *This code is
   only for a first booking here* (`PROMO_FIRST_TIME_ONLY`).
@@ -519,7 +534,26 @@ from the brief's item 9b, by the most conservative reading:
   booking and again in the claim's transaction (`firstTimeRefusal` in
   `src/lib/store.ts`).
 
+**Draft counter authorization (B162).** A signed-in customer with a currently
+verified phone opens the venue's page, enters its first-time promo code and
+explicitly generates an encrypted, ten-minute authorization. Staff at that
+venue paste it into the full booking form. Quote headers and the booking
+request body carry the proof, not the URL. The claim rechecks the account's
+current verified phone, venue, code and expiry and uses the existing account
+first-time key. It never links the booking to the account or grants staff access
+to its wallet, passes or other records. One chosen court, one date, the
+customer's own booking, no concessions or account/credit/pass payment; a
+refused proof or changed total refuses the booking before payment. The code's
+usual cancellation and usage limits still apply. The venue API remains
+ineligible without a customer identity. Where phone verification is unavailable,
+customers must use their own signed-in online booking. A new account and new
+number with no linked history cannot reliably be identified as a returning
+person; no identity-document collection is added. The copy/paste handoff and
+its tests require review before release.
+
 ### A code for several branches
+
+B163 (draft): the database reserves the normalized name at every venue covered, including its owning venue. Competing inserts either commit the whole scope or fail with a duplicate-name response. Withdrawn and expired names remain reserved, as before. Migration 0413 refuses pre-existing overlaps rather than silently picking a winner; review historical collisions before deployment. Release tests pending.
 
 A manager of more than one branch of a business may make a code that is also
 good at other branches they manage (*Also good at*, `promo_code_branches`,
@@ -572,7 +606,7 @@ form and route), the venue's API key (`POST /api/v1/bookings`), several
 courts at once and lessons. The refusal's
 code is `ONE_DISCOUNT` where the venue gives one discount at a time and
 `STK_NOT_COMBINABLE` where the code does not combine; each route returns it as
-`promoErrorCode` beside `promoError`. A class enrolment takes neither.
+`promoErrorCode` beside `promoError`. A single paid online drop-in class place can take a checked promo code, but not a concession.
 
 **The same request, the same price.** The form, the counter and the venue's
 API key put the discounts asked for on through one function
@@ -1352,6 +1386,8 @@ charges every 3 months), on the venue's own account:
 
 #### Where a renewal stands
 
+B168 (draft): on resuming a subscription after a venue suspension, record the provider's billing-period end if available (migration 0414). An expired term is not active, but before the next billing date plus grace it is not described as unpaid. Where the provider cannot confirm a date, show an unconfirmed schedule and suppress inferred unpaid reminders for that term. The provider's date is a schedule, not a promise of successful collection; no backfill of old resumes, card changes or billing mutations. Real gateway and release tests pending.
+
 Each membership of an account says, on the account page under its benefits,
 where it stands on renewing, worked out from what is already recorded and
 never stored (the owner's brief of 12 December 2026, item 13;
@@ -1361,7 +1397,7 @@ plan or a charge.
 
 | Where it stands | What the member reads | What they can do |
 | --------------- | --------------------- | ---------------- |
-| **Renews by itself** | *Renews by itself on 23 Dec 2026: RM120 by card. Nothing to do.* The day after it ends, and the plan's price (a plan's price cannot be edited, so it is what Stripe charges). Where the venue has changed the plan's benefits since this term was sold, also what the next term gives (*From 23 Dec 2026 it gives: 20% off courts*), since a renewal takes the plan as it is then ([ADR 0071](../architecture/decisions/0071-a-membership-keeps-the-benefits-it-was-sold-with.md)) | *Stop or change it on the venue's page* |
+| **Renews by itself** | *Renews by itself on 23 Dec 2026: RM120 by card. Nothing to do.* The day after it ends, and the plan's price (a plan's price cannot be edited, so it is what Stripe charges). Where the venue has changed the plan's benefits since this term was sold, also what the next term gives (*From 23 Dec 2026 it gives: 20% off courts*), subject to the advance notice protection described below ([ADR 0071](../architecture/decisions/0071-a-membership-keeps-the-benefits-it-was-sold-with.md)) | *Stop or change it on the venue's page* |
 | **Renewal paused** | The venue is suspended, so its renewal is paused at the gateway and nothing is charged meanwhile ([ADR 0063](../architecture/decisions/0063-a-suspended-venue-tells-its-customers-sells-nothing-new-and-an-overdue-one-can-be-given-time.md)) | Nothing |
 | **Not paid yet** (action required) | It renews by itself, ended two days or more ago (`RENEWAL_LATE_DAYS`), and no charge has made the next term: *Renewal not paid yet… Ask the venue if it does not come through.* Shown for 30 days after it ended, with the card in amber | The venue's page |
 | **Failed** | Stripe ended its renewal because the card payment kept failing; nothing more is charged. Shown while it runs and for 30 days after | Renew by hand, as below |
@@ -1382,8 +1418,8 @@ never at a suspended or closing venue; each once under a key of its own.
 
 - **Before it renews by itself**, within 14 days of its end: the date, the
   amount the card is charged, that nothing needs doing, and how to stop it.
-  Where the plan has changed since the term was sold, what the next term
-  gives. One more only if the venue changes the plan's benefits again before
+  Where the plan has changed since the term was sold, the proposed benefits,
+  subject to the advance notice protection below. One more only if the venue changes the plan's benefits again before
   then (the key carries what the next term gives); none for a term under a
   week old or suspended today.
 - **Not paid yet**: once, from two days after it ended until 14 days after.
@@ -1393,6 +1429,19 @@ never at a suspended or closing venue; each once under a key of its own.
   ([what ends soon](../integrations/messaging.md#no-show-marks-and-what-ends-soon))
   names the venue's page to renew it on where the venue sells a plan for it
   online, and asks the venue otherwise.
+
+**Draft advance notice protection (B169).** For automatic renewals with a known
+sold or backfilled benefits snapshot, a changed snapshot is applied only when
+the most recent notice sent to the account before the actual provider-reported
+payment matches the exact proposed benefits and was sent at least seven days
+before that payment. Otherwise the previous snapshot and its version carry
+into the next term. This includes improvements as well as reductions, so mixed
+changes cannot be silently imposed. A queued notice is not enough; missing
+payment time, old notice keys and removed evidence fail closed to the previous
+snapshot. A historical term without a snapshot cannot be reconstructed. No
+Stripe charge is paused or altered; family-limit and replacement policies are
+separate from this snapshot and remain outside this draft. The date shown on
+the account is an estimate, not the actual charge time.
 
 Tested in `tests/membership-renewal-reminders.test.ts` (the states and the
 reminders, on PGlite) and `tests/membership-renewal.test.ts` (why it stopped,
@@ -1429,11 +1478,11 @@ set under *Credit → Plans and tiers*:
   (and the venue's outer window, which reaches as far as any running term's
   does), entry at the desk and a suspension's extension. **Editing a tier
   changes terms sold from then on**, a **renewal** included (it takes the tier
-  as it is when it is sold, and the tier's `version` goes up on each edit that
+  as it is when it is sold, subject to the automatic-renewal notice rule above, and the tier's `version` goes up on each edit that
   changes a benefit a membership carries); the term already paid for runs out
   with the benefits it had, in either direction, and bookings already made keep
-  their price. Nothing tells a member that a renewal will come on changed
-  terms: no message exists for an upcoming renewal ([known limitations](../roadmap/known-limitations.md)).
+  their price. The account and renewal reminders describe proposed changed terms, subject
+  to the draft advance notice rule above.
   The membership list shows a staff member, under each term's plan, the
   benefits that term has, the version, and that the plan has been edited since.
   Terms sold before this was kept were given their tier's benefits as they stood

@@ -13,11 +13,13 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import { getDb } from "../src/lib/db";
 import { registerUser } from "../src/lib/auth";
-import { addMonths, createPlan } from "../src/lib/membership-plans";
+import { addMonths, createPlan, setPlanBenefits, planById, benefitsOf } from "../src/lib/membership-plans";
 import { documentsForUser } from "../src/lib/documents";
 import { renewalFor, renewsByItself, savePaymentSettings, startMembershipPayment, stopRenewal, stopRenewalOf } from "../src/lib/payments";
 import { createVenue, listMembershipsFor } from "../src/lib/store";
 import { renewalsOf } from "../src/lib/membership-renewals";
+import { benefitsForRenewal, renewalTermsKey } from "../src/lib/membership-renewal-notice";
+import { enqueue } from "../src/lib/outbox";
 import { addDays, todayISO } from "../src/lib/time";
 import { POST as callback } from "../src/app/api/payments/[provider]/callback/route";
 
@@ -229,5 +231,69 @@ describe("stopping", () => {
     expect(await renewalFor(u.user.id, venueId)).toBeNull();
     expect(await getDb().prepare("SELECT stopped_why FROM membership_subscriptions WHERE subscription_id = 'sub_wei'").get()).toEqual({ stopped_why: "payment_failed" });
     expect((await renewalsOf(u.user.id)).find((r) => r.membershipId === m.id)?.state).toMatchObject({ kind: "failed", renew: `/venue/${venueId}#membership` });
+  });
+});
+
+
+describe("changed automatic renewal benefits (B169)", () => {
+  it("honours the previous benefits until matching notice has been sent seven days before the actual charge", async () => {
+    const plan = await createPlan(venueId, { name: "Notice plan", months: 1, price: 120, ratePercent: 60 });
+    if (!plan.ok) throw new Error(plan.error);
+    const pId = plan.plan.id;
+    const made = await registerUser({ name: "Notice Member", email: "notice-member@example.sg", phone: "91230008", password: "a long enough password" });
+    if (!made.ok) throw new Error(made.error);
+    const u = made.user;
+    fakeStripe();
+    expect((await startMembershipPayment(u, pId, { autoRenew: true })).ok).toBe(true);
+    await post(completed(`cs_test_member${n}`, "sub_notice"));
+    const [first] = await listMembershipsFor(u.id);
+    expect(first.benefits?.ratePercent).toBe(60);
+    expect((await setPlanBenefits(venueId, pId, { ratePercent: 80 })).ok).toBe(true);
+
+    const now = Date.now();
+    const instant = (daysAgo: number) => new Date(now - daysAgo * 86_400_000).toISOString();
+    const invoice = (id: string, paidDaysAgo: number) => {
+      const event = invoicePaid(id, "sub_notice");
+      return { ...event, data: { object: { ...event.data.object, status_transitions: { paid_at: Math.floor((now - paidDaysAgo * 86_400_000) / 1000) } } } };
+    };
+    const current = (await planById(pId))!;
+    const notice = async (m: typeof first, key: string, sentDaysAgo: number | null) => {
+      await enqueue({
+        venueId, kind: "customer_notice", channel: "email", recipient: u.email, locale: "en",
+        subject: "msg.programmeSubject", body: "msg.programmeBody",
+        vars: { subject: "Renewal", text: "Proposed benefits" }, dedupeKey: key,
+      });
+      if (sentDaysAgo !== null)
+        await getDb().prepare("UPDATE messages SET status = 'sent', sent_at = ? WHERE dedupe_key = ?").run(instant(sentDaysAgo), key);
+      return m.id;
+    };
+    const firstKey = renewalTermsKey(first.id, first.expiresOn, benefitsOf(current));
+    await notice(first, firstKey, null);
+    expect((await benefitsForRenewal("sub_notice", u.id, current, instant(0))).benefits.ratePercent).toBe(60);
+    // A notice sent eight days before webhook arrival, but only one day before Stripe actually charged.
+    await getDb().prepare("UPDATE messages SET status = 'sent', sent_at = ? WHERE dedupe_key = ?").run(instant(8), firstKey);
+    const db = getDb();
+    await db.prepare("UPDATE membership_subscriptions SET resumed_at = ?, next_billing_at = ? WHERE subscription_id = ?")
+      .run(instant(10), addDays(first.expiresOn, 1), "sub_notice");
+    expect((await post(invoice("in_notice_late", 7))).status).toBe(200);
+    expect(await db.prepare("SELECT resumed_at, next_billing_at FROM membership_subscriptions WHERE subscription_id = ?")
+      .get("sub_notice")).toEqual({ resumed_at: null, next_billing_at: null });
+    const second = (await listMembershipsFor(u.id)).find((m) => m.startsOn === addDays(first.expiresOn, 1))!;
+    expect(second.benefits?.ratePercent).toBe(60);
+    expect(second.benefits?.version).toBe(first.benefits?.version);
+    const secondKey = renewalTermsKey(second.id, second.expiresOn, benefitsOf(current));
+    await notice(second, secondKey, 9);
+    expect((await benefitsForRenewal("sub_notice", u.id, current, null)).benefits.ratePercent).toBe(60);
+    expect((await benefitsForRenewal("sub_notice", u.id, current, instant(0))).benefits.ratePercent).toBe(80);
+    const conflictingKey = renewalTermsKey(second.id, second.expiresOn, { ...benefitsOf(current), ratePercent: 90 });
+    await notice(second, conflictingKey, 8);
+    expect((await benefitsForRenewal("sub_notice", u.id, current, instant(0))).benefits.ratePercent).toBe(60);
+    await getDb().prepare("UPDATE messages SET sent_at = ? WHERE dedupe_key = ?").run(instant(10), conflictingKey);
+    expect((await post(invoice("in_notice_timely", 0))).status).toBe(200);
+    const third = (await listMembershipsFor(u.id)).find((m) => m.startsOn === addDays(second.expiresOn, 1))!;
+    expect(third.benefits?.ratePercent).toBe(80);
+    expect(third.benefits?.version).toBe(current.version);
+    expect((await post(invoice("in_notice_timely", 0))).status).toBe(200);
+    expect(await listMembershipsFor(u.id)).toHaveLength(3);
   });
 });
