@@ -27,7 +27,7 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
   const q = await searchParams;
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = token ? await getUserByToken(token) : null;
-  const [t, sports, areas, saved] = await Promise.all([serverT(), sportsOfferedAt(), listAreas(), user ? myPlayIntents(user.id) : Promise.resolve([])]);
+  const [t, sports, areas, saved] = await Promise.all([serverT(), sportsOfferedAt(undefined, { courtsOnly: true }), listAreas(), user ? myPlayIntents(user.id) : Promise.resolve([])]);
   const intent = intentFromQuery(q, sports, areas);
   const run = q.run === "1";
   const result = run && intent ? await makeItHappen(intent, user?.id ?? null) : null;
