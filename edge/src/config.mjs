@@ -27,7 +27,7 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
   assert(Array.isArray(raw.adapters) && raw.adapters.length > 0 && raw.adapters.length <= 32, "edge-adapters-required");
   assert(Array.isArray(raw.outputs) && raw.outputs.length > 0 && raw.outputs.length <= 64, "outputs-required");
   const drivers = new Map(), identities = new Set(), routes = new Map(), endpoints = new Set(), writes = new Set(), reads = new Set();
-  const restReadPaths = new Set(), restWritePaths = new Set(), restStates = new Set(), restOverrides = new Set();
+  const restReadPaths = new Set(), restWritePaths = new Set(), restStates = new Set(), restOverrides = new Map();
   for (const a of raw.adapters) {
     assert(typeof a.id === "string" && name.test(a.id) && !drivers.has(a.id), "duplicate-or-invalid-adapter-id");
     let driver, identity;
@@ -84,8 +84,10 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
         !restWritePaths.has(commandPath) && !restWritePaths.has(statePath) && !restWritePaths.has(overridePath) &&
         stateKey !== overrideKey && stateKey !== identityKey && overrideKey !== identityKey &&
         !restStates.has(stateKey) && !restOverrides.has(stateKey) && !restStates.has(overrideKey), "rest-mapping-collision");
+      const existingOverride = restOverrides.get(overrideKey);
+      assert(!existingOverride || (existingOverride.on === override.on && existingOverride.off === override.off), "rest-override-semantics-conflict");
       restReadPaths.add(statePath); restReadPaths.add(overridePath); restWritePaths.add(commandPath);
-      restStates.add(stateKey); restOverrides.add(overrideKey);
+      restStates.add(stateKey); restOverrides.set(overrideKey, override);
     } else if (a.kind === "modbus-tcp") {
       target = modbusOutput(o.output);
       override = bitTarget("input", o.override);

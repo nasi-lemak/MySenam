@@ -119,3 +119,7 @@ The gateway may opt into reporting bounded latest-cycle health using a separatel
 ## Amendment (14 December 2026): narrow industrial lighting adapter
 
 Native Modbus TCP is an optional local adapter for ordinary lighting only. A mapped coil, independent physical-state feedback input and maintained override input are required; no general PLC writes, broadcast, direct serial, door or safety logic. Standard Modbus is unauthenticated and must be isolated; an installer acknowledgement cannot prove network isolation or hardware identity. See [commissioning](../../../edge/README.md#modbus-tcp-including-a-tcp-to-rtu-gateway).
+
+## Amendment (14 December 2026): bounded local REST lighting contract
+
+The optional configurable REST driver maps explicitly approved local ordinary lighting APIs only, with a fixed private origin, identity and override reads, exact typed state values and a separate explicit PUT/POST command. Bearer credentials require trusted HTTPS; unauthenticated HTTP requires an approved isolated network. No cloud command channel, remote provisioning or arbitrary request execution is introduced. See [local REST commissioning](../../../edge/README.md#local-httprest-lighting-apis).

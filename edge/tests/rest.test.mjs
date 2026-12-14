@@ -73,4 +73,7 @@ test("config routes only approved outputs and rejects collisions", async () => {
   assert.throws(() => prepare({ ...raw, outputs: [{ ...raw.outputs[0], override: state }] }, env));
   assert.throws(() => prepare({ ...raw, outputs: [{ ...raw.outputs[0], output: { state, command: { ...command, path: state.path } } }] }, env));
   assert.throws(() => prepare({ ...raw, outputs: [...raw.outputs, { ...raw.outputs[0], id: "court2" }] }, env));
+  const second = { ...raw.outputs[0], id: "court2", output: { state: { ...state, path: "/relay/2/status" }, command: { ...command, path: "/relay/2/set" } } };
+  assert.doesNotThrow(() => prepare({ ...raw, outputs: [...raw.outputs, second] }, env));
+  assert.throws(() => prepare({ ...raw, outputs: [...raw.outputs, { ...second, override: { ...override, on: 0, off: 1 } }] }, env));
 });

@@ -131,6 +131,7 @@ Unknown values, wrong identity, timeout, malformed/oversized JSON (16 KiB
 maximum) or HTTP failure result in a fault. A 2xx reply is not proof of
 actuation. No retry within a request. Paths used for commands cannot also
 be used as read paths; state fields cannot alias another output or override.
+A shared override selector must have identical on/off semantics across circuits.
 Do not configure devices whose APIs require a common read/write path,
 challenge-response login, custom authentication, arrays or complex payloads;
 use a dedicated adapter or a reviewed local translator instead. The
