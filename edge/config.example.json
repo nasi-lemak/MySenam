@@ -147,6 +147,27 @@
         106
       ],
       "autoOff": false
+    },
+    {
+      "id": "cooling-zone-1",
+      "adapter": "bms",
+      "output": {
+        "demandInstance": 10,
+        "feedbackInstance": 11
+      },
+      "override": 12,
+      "courtIds": [
+        101,
+        102
+      ],
+      "autoOff": false,
+      "hvac": {
+        "bmsApproved": true,
+        "preCoolMinutes": 30,
+        "postCoolMinutes": 10,
+        "minOnMinutes": 10,
+        "minOffMinutes": 5
+      }
     }
   ]
 }

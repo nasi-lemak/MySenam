@@ -615,7 +615,7 @@ depend on the installed Home Assistant integration, hub, firmware and network.
 | KNX or other BMS/PLC systems without supported mapping | Model-specific Home Assistant integration or external gateway exposing a light/switch; commissioning required |
 
 No native vendor-cloud clients, device discovery in MySenam, lock/PIN
-provisioning, entry relay actuation, HVAC, power metering, emergency lighting,
+provisioning, entry relay actuation, direct HVAC equipment control, power metering, emergency lighting,
 fire systems, gate/turnstile control or remote firmware updates are provided by
 this bridge. Do not connect them to switch entities on this controller.
 Commercial lighting circuits require qualified electrical installation and
@@ -637,6 +637,16 @@ command. Exit reporting happens only after independent egress. No offline
 credentials, direct hardware control, PIN provisioning or new cloud rules.
 The key remains venue-scoped; local door mapping is not a server-side key
 restriction. Recording before passage is not proof of passage.
+
+### Booking-driven HVAC demand
+
+The edge can request cooling from an engineer-approved BACnet/IP BMS
+demand point for shared booked-court zones, with independent acceptance
+feedback, override, pre/post-cooling windows and conservative demand dwell.
+No direct compressor, setpoint or ventilation control. Hardware protections
+and local loss-of-supervision policies remain with the BMS. Automatic
+withdrawal and HVAC apply mode are separately opt-in. See
+[HVAC commissioning](../../edge/README.md#booking-driven-hvac-demand).
 
 ### Native BACnet/IP lighting demand
 

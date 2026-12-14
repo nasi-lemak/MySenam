@@ -130,13 +130,20 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
         show("Review additional linked court IDs: " + links.join(",") + ". They are not automatically mapped.");
         need(await choice("Have you reviewed this physical mapping (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
       }
-      let output, override;
+      let output, override, hvac;
       if (kind === "shelly") {
         output = await numeric("Switch channel", 0, 31);
         override = await numeric("Independent maintained override input channel", 0, 31);
       } else if (kind === "bacnet-ip") {
-        output = { demandInstance: await numeric("Non-commandable lighting demand Binary Value instance", 0, 4194302),
-          feedbackInstance: await numeric("Independent actual-state Binary Input instance", 0, 4194302) };
+        const service = await choice("BMS demand use (lighting/hvac)", ["lighting", "hvac"], "lighting");
+        if (service === "hvac") {
+          need(await choice("BMS engineer approves dedicated cooling demand, protection and loss-of-supervision policy (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
+          hvac = { bmsApproved: true, preCoolMinutes: await numeric("Pre-cool minutes", 0, 120, 30),
+            postCoolMinutes: await numeric("Post-cool minutes", 0, 60, 10), minOnMinutes: await numeric("Minimum accepted demand on minutes", 5, 120, 10),
+            minOffMinutes: await numeric("Minimum accepted demand off minutes", 5, 120, 5) };
+        }
+        output = { demandInstance: await numeric("Non-commandable " + service + " demand Binary Value instance", 0, 4194302),
+          feedbackInstance: await numeric(service === "hvac" ? "Independent BMS accepted-demand Binary Input instance (not compressor state)" : "Independent actual-state Binary Input instance", 0, 4194302) };
         override = await numeric("Maintained override Binary Input instance", 0, 4194302);
       } else if (kind === "http-rest") {
         output = { state: await readMapping("Actual lighting state"), command: {
@@ -156,7 +163,7 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
         output = await answer("Ordinary light/switch entity");
         override = await answer("Manual override input_boolean entity");
       }
-      outputs.push({ id: outputId, adapter: id, output, override, courtIds, autoOff: false });
+      outputs.push({ id: outputId, adapter: id, output, override, courtIds, autoOff: false, ...(hvac ? { hvac } : {}) });
     } while (outputs.length < 64 && await choice("Add another circuit on this adapter (yes/no)", ["yes", "no"], "no") === "yes");
   } while (adapters.length < 32 && outputs.length < 64 && await choice("Add another adapter (yes/no)", ["yes", "no"], "no") === "yes");
   const reportHealth = await choice("Enable optional monitoring (key must be registered in MySenam) (yes/no)", ["yes", "no"], "no") === "yes";
@@ -196,7 +203,7 @@ export async function commission({ config, readVenue, readSnapshot, desiredLight
       need(typeof actual === "boolean" && typeof override === "boolean", "unknown-state");
       result.override = override;
       result.actual = actual;
-      result.status = o.autoOff && result.missingLinkedCourts.length ? "fault" : "checked";
+      result.status = (o.autoOff || o.hvac) && result.missingLinkedCourts.length ? "fault" : "checked";
     } catch { /* Only fixed state is reported; raw exception may contain credentials. */ }
     report.circuits.push(result);
   }

@@ -76,7 +76,7 @@ the same command plus `--apply`. Automatic off remains disabled unless explicitl
 enabled per output and approved on site. Use independent physical override and
 safety lighting. Manual override checks are not an atomic electrical interlock.
 
-For a container, build with `docker build -t mysenam-edge:0.7.0 edge` from the
+For a container, build with `docker build -t mysenam-edge:0.8.0 edge` from the
 repository root. Mount only the private configuration and broker credential files
 read-only, pass environment secrets securely, and use an appropriate local
 network configuration (loopback broker/HA requires host networking on Linux or a
@@ -116,7 +116,8 @@ confirmed ReadProperty/WriteProperty. It is intended for a BMS engineer
 to expose a dedicated, writable **non-commandable Binary Value** as an
 ordinary lighting demand input. The BMS itself owns the physical contactor,
 interlocks, timeouts, local control, and fail-safe policy. Do not map
-Binary Outputs, emergency systems, HVAC, or shared operational points.
+Binary Outputs, emergency systems, or shared operational points. HVAC is
+supported only through the separate approved demand configuration below.
 Use separate Binary Input points for actual feedback and maintained manual
 override (active means override). Device Object_Identifier and zero
 Status_Flags are checked. Priority_Array and Relinquish_Default must each
@@ -241,6 +242,41 @@ Home Assistant is optional; legacy config without a version still works through
 `node scripts/iot-bridge.mjs` from the repository root. Do not expose it publicly
 or share its token with the cloud. See the [existing HA instructions](../docs/integrations/external-api.md#venue-side-multi-brand-lighting-bridge).
 
+## Booking-driven HVAC demand
+
+Optional HVAC zones use the narrow BACnet/IP non-commandable Binary Value
+contract above, never Shelly/relay compressor power, setpoints, fan speed,
+ventilation shutdown or safety control. The BMS engineer must expose a
+dedicated cooling demand point, independent accepted-demand feedback and
+maintained manual override. Feedback represents acceptance of demand, not
+actual compressor operation. The BMS owns thermostat, minimum equipment
+cycle times, ventilation, freeze/fire protection, local control and its
+loss-of-supervision policy (a demand can persist on gateway failure).
+
+Add an `hvac` object with `bmsApproved: true` to an output on a BACnet adapter.
+Map all courts in the physical cooling zone, including linked floors. One
+zone can serve multiple courts; demand is the union of firm bookings,
+classes and competitions. Walk-in resources are refused because bookings
+alone cannot establish their occupancy. Pre-cooling defaults to 30 minutes
+(0–120), post-cooling 10 (0–60), minimum observed accepted-demand on 10
+and off 5 (each 5–120). These are demand dwell periods, not equipment
+protection guarantees. Startup, faults, override or a long observation gap
+reset dwell; an unchanged state must be observed through the minimum
+interval before requesting its opposite. Booking times are reevaluated
+before the request, and stale or changed snapshots block a send.
+Automatic demand withdrawal is opt-in (`autoOff: true`) and still requires
+two empty successful polls. The BMS must independently decide what cooling
+or ventilation is needed. Unavailable cloud/device state sends no commands.
+
+The wizard creates HVAC zones with automatic withdrawal disabled. Run the
+normal read-only check and a full dry-run, including equipment protections,
+manual control, and loss of network. `--apply` alone still leaves HVAC
+in dry-run; `--apply --hvac-apply` requires explicit operator approval.
+The health report uses the existing opaque circuit states, not temperatures,
+equipment telemetry or per-output mode. If lighting is in apply mode but
+HVAC is not, the gateway's overall report still says apply. The local log
+shows dry-run/dwell decisions. No HVAC hardware or BMS has been verified.
+
 ## Separate local access authorizer
 
 The access module is not a lighting adapter. It uses a dedicated entry-scope
@@ -293,7 +329,7 @@ Mocks test contracts, not actual curl/Mosquitto/device behavior. The gateway rep
 or durable command queue. Circuit checks are sequential with a rotating starting
 point and bounded snapshot freshness; large or slow installations need tuning
 and load testing. Automatic off is conservative, not proof nobody is present.
-No firmware updates, remote administration, physical door actuation, HVAC or energy meters in
+No firmware updates, remote administration, physical door actuation, direct HVAC equipment control or energy meters in
 this release. Hardware, container and systemd commissioning remain outstanding.
 
 Vendor references: [Shelly RPC](https://shelly-api-docs.shelly.cloud/gen2/General/RPCChannels/),

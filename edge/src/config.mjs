@@ -1,4 +1,4 @@
-import { assert, integer, origin, configOf, jsonClient, entityPattern, overridePattern } from "./core.mjs";
+import { assert, integer, origin, configOf, jsonClient, entityPattern, overridePattern, hvacPolicy } from "./core.mjs";
 import { homeAssistant } from "./adapters/home-assistant.mjs";
 import { shelly, shellyOrigin, shellyRequest } from "./adapters/shelly.mjs";
 import { mqttAdapter, mqttOutput, topicOf } from "./adapters/mqtt.mjs";
@@ -67,6 +67,7 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
     assert(o.autoOff === undefined || typeof o.autoOff === "boolean", "invalid-auto-off");
     const a = drivers.get(o.adapter);
     assert(a, "missing-adapter");
+    const hvac = o.hvac === undefined ? undefined : hvacPolicy(o.hvac, a.kind);
     let target, override, physical, command, state, manual;
     if (a.kind === "home-assistant") {
       assert(entityPattern.test(o.output) && overridePattern.test(o.override), "ha-output-or-override");
@@ -127,7 +128,7 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
     // ':' cannot occur in configured IDs, preventing output/override aliasing.
     routes.set(o.id, { driver: a.driver, target, writable: true });
     routes.set(o.id + ":override", { driver: a.driver, target: override, writable: false });
-    return { entity: o.id, override: o.id + ":override", courtIds: [...new Set(o.courtIds)], autoOff: o.autoOff === true };
+    return { entity: o.id, override: o.id + ":override", courtIds: [...new Set(o.courtIds)], autoOff: o.autoOff === true, ...(hvac ? { hvac } : {}) };
   });
   return {
     config: { reportHealth: raw.reportHealth === true, venueId: raw.venueId, cloud: origin(raw.mysenamUrl), key: env.MYSENAM_IOT_KEY, pollSeconds, leadMinutes, tailMinutes, outputs },

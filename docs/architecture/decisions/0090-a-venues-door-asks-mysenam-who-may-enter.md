@@ -131,3 +131,7 @@ A BMS engineer may expose a dedicated non-commandable Binary Value for ordinary 
 ## Amendment (14 December 2026): separate local authorization interface
 
 An optional local process uses the existing entry API with a separate entry-only key and fixed local court/resource mapping. Observe mode never grants access; explicitly configured admission mode records before returning a short-lived positive decision. That is not proof of physical passage, and a compromised venue-scoped key is not constrained by the local door mapping. The integrator owns consumption of decisions, actuation, anti-passback, staff fallback and unconditional independent egress. Post-egress reporting never gates exit. No new cloud admission rules, offline cache or lock provisioning. See [local access](../../../edge/README.md#separate-local-access-authorizer).
+
+## Amendment (14 December 2026): booking-driven cooling demand
+
+HVAC is a separate explicit opt-in per BMS-approved BACnet demand point, with independent accepted-demand feedback, local override, shared booked-court mapping and conservative observed-demand dwell. The local BMS owns equipment protection, safety and loss-of-supervision policy; no direct compressor, setpoint or ventilation commands. Lighting apply alone does not enable HVAC. See [commissioning](../../../edge/README.md#booking-driven-hvac-demand).

@@ -30,14 +30,14 @@ export async function main(args = process.argv.slice(2)) {
     const report = await commission({
       // The checker reports incomplete linked mappings individually; it cannot actuate.
       config, readVenue: () => cloud("/api/v1/venue"), readSnapshot: now => snapshot(cloud, {
-        ...config, outputs: config.outputs.map(o => ({ ...o, autoOff: false })),
+        ...config, outputs: config.outputs.map(o => ({ ...o, autoOff: false, hvac: undefined })),
       }, now),
       desiredLights, read: id => adapter.read(id),
     });
     // Only bounded fixed state and configured circuit identifiers, no raw exceptions.
     console.log(JSON.stringify(report, null, 2));
     console.log("Read-only check. No relay commands or heartbeat sent. A passing check is not approval to apply.");
-    console.log("On site: verify physical mapping, independent safety lighting and manual override in both positions; repeat check, restore override, and observe a full dry-run booking cycle.");
+    console.log("On site: verify physical mapping, independent safety controls and manual override in both positions; repeat check, restore override, and observe a full dry-run booking cycle.");
     if (!report.readyForDryRun) process.exitCode = 1;
   }
 }

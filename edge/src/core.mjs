@@ -79,7 +79,7 @@ export async function snapshot(request, config, now) {
     for (const id of output.courtIds) {
       const court = venue.courts.find((c) => c.id === id);
       assert(court && !court.entry, "unsupported-or-missing-court");
-      if (output.autoOff) assert((court.sharesFloorWith ?? []).every((linked) => output.courtIds.includes(linked)), "linked-floor-mapping-incomplete");
+      if (output.autoOff || output.hvac) assert((court.sharesFloorWith ?? []).every((linked) => output.courtIds.includes(linked)), "linked-floor-mapping-incomplete");
     }
   }
   const day = dayAt(now, venue.timeZone);
@@ -91,14 +91,14 @@ export async function snapshot(request, config, now) {
   ]);
   return { bookings, occupancy };
 }
-function spansOf(data, config) {
+function spansOf(data) {
   const windows = [];
   const add = (courtId, start, end) => {
     assert(integer(courtId, 1, 2147483647), "bad-court");
     const lo = instant(start);
     const hi = instant(end);
     assert(hi > lo, "bad-interval");
-    windows.push({ courtId, lo: lo - config.leadMinutes * 60000, hi: hi + config.tailMinutes * 60000 });
+    windows.push({ courtId, lo, hi });
   };
   for (const b of data.bookings) {
     assert(["confirmed", "cancelled"].includes(b.status) && typeof b.test === "boolean" && (typeof b.noShow === "boolean" || b.noShow === 0 || b.noShow === 1) && (b.holdUntil === null || typeof b.holdUntil === "string"), "invalid-booking");
@@ -114,17 +114,51 @@ function spansOf(data, config) {
   }
   return windows;
 }
-export function desiredLights(data, config, now) {
-  const windows = spansOf(data, config);
-  return config.outputs.map((o) => ({
-    ...o, on: windows.some((w) => o.courtIds.includes(w.courtId) && w.lo <= now && now < w.hi),
-  }));
+// HVAC requests demand from a BMS, never compressor power or temperature setpoints.
+export function hvacPolicy(raw, kind) {
+  assert(kind === "bacnet-ip" && raw && typeof raw === "object" && !Array.isArray(raw) &&
+    Object.keys(raw).every(k => ["bmsApproved","preCoolMinutes","postCoolMinutes","minOnMinutes","minOffMinutes"].includes(k)) &&
+    raw.bmsApproved === true, "hvac-bms-approval-required");
+  const { preCoolMinutes = 30, postCoolMinutes = 10, minOnMinutes = 10, minOffMinutes = 5 } = raw;
+  assert(integer(preCoolMinutes, 0, 120) && integer(postCoolMinutes, 0, 60) &&
+    integer(minOnMinutes, 5, 120) && integer(minOffMinutes, 5, 120), "hvac-timing");
+  return { preCoolMinutes, postCoolMinutes, minOnMinutes, minOffMinutes };
 }
-export function controller({ config, cloud, adapter, dryRun = true, log = console.log, clock = Date.now, onHealth = () => {} }) {
+function demandAt(windows, config, o, now) {
+  const lead = (o.hvac?.preCoolMinutes ?? config.leadMinutes) * 60000;
+  const tail = (o.hvac?.postCoolMinutes ?? config.tailMinutes) * 60000;
+  return windows.some(w => o.courtIds.includes(w.courtId) && w.lo - lead <= now && now < w.hi + tail);
+}
+export function desiredLights(data, config, now) {
+  const windows = spansOf(data);
+  return config.outputs.map(o => ({ ...o, on: demandAt(windows, config, o, now) }));
+}
+// Dwell is based on uninterrupted observations of accepted demand, not a guessed
+// compressor runtime. A restart, fault, override or long observation gap resets it.
+export function hvacDwell({ maxGapMs }) {
+  const states = new Map();
+  return {
+    clear() { states.clear(); },
+    forget(id) { states.delete(id); },
+    observe(id, on, time) {
+      assert(typeof on === "boolean" && Number.isFinite(time), "hvac-observation");
+      const prev = states.get(id);
+      const since = prev && prev.on === on && time >= prev.last && time - prev.last <= maxGapMs ? prev.since : time;
+      states.set(id, { on, since, last: time });
+    },
+    ready(id, current, policy, time) {
+      const v = states.get(id);
+      const minutes = current ? policy.minOnMinutes : policy.minOffMinutes;
+      return !!v && v.on === current && time >= v.last && time - v.last <= maxGapMs && time - v.since >= minutes * 60000;
+    },
+  };
+}
+export function controller({ config, cloud, adapter, dryRun = true, hvacApply = false, log = console.log, clock = Date.now, monotonic = () => performance.now(), onHealth = () => {} }) {
   const empty = new Map();
+  const dwell = hvacDwell({ maxGapMs: config.pollSeconds * 1000 + 40000 });
   let offset = 0;
   return async () => {
-    let desired;
+    let desired, windows;
     const health = new Map(config.outputs.map(o => [o.entity, "not_checked"]));
     const emit = (snapshot) => onHealth({ snapshot, circuits: [...health].map(([id, state]) => ({ id, state })) });
     const start = clock();
@@ -133,9 +167,10 @@ export function controller({ config, cloud, adapter, dryRun = true, log = consol
       const data = await snapshot(cloud, config, start);
       const now = clock();
       assert(fresh(), "stale-snapshot");
-      desired = desiredLights(data, config, now);
+      windows = spansOf(data);
+      desired = config.outputs.map(o => ({ ...o, on: demandAt(windows, config, o, now) }));
     } catch {
-      empty.clear();
+      empty.clear(); dwell.clear();
       log("snapshot unavailable; no commands sent");
       emit("unavailable");
       return false;
@@ -148,23 +183,29 @@ export function controller({ config, cloud, adapter, dryRun = true, log = consol
       try {
         assert(fresh(), "stale-snapshot");
         const override = await adapter.read(o.override);
-        if (override) { health.set(o.entity, "override"); empty.delete(o.entity); log(o.entity + " manual override"); continue; }
+        if (override) { health.set(o.entity, "override"); empty.delete(o.entity); dwell.forget(o.entity); log(o.entity + " manual override"); continue; }
         const current = await adapter.read(o.entity);
+        assert(typeof current === "boolean" && fresh(), "unknown-or-stale-device-state");
         health.set(o.entity, "checked");
-        const count = o.on ? 0 : (empty.get(o.entity) ?? 0) + 1;
+        const on = demandAt(windows, config, o, clock());
+        const count = on ? 0 : (empty.get(o.entity) ?? 0) + 1;
         empty.set(o.entity, count);
-        if (current === o.on || (!o.on && (!o.autoOff || count < 2))) continue;
-        if (dryRun) { log(o.entity + " dry-run " + (o.on ? "on" : "off")); continue; }
+        if (o.hvac) dwell.observe(o.entity, current, monotonic());
+        if (current === on || (!on && (!o.autoOff || count < 2))) continue;
+        if (o.hvac && !dwell.ready(o.entity, current, o.hvac, monotonic())) { log(o.entity + " HVAC demand dwell"); continue; }
+        if (dryRun || (o.hvac && !hvacApply)) { log(o.entity + " dry-run " + (on ? "on" : "off")); continue; }
         // Check again immediately before a command. Do not toggle or retry a write blindly.
-        if (await adapter.read(o.override)) { health.set(o.entity, "override"); empty.delete(o.entity); continue; }
-        assert(fresh(), "stale-snapshot");
-        await adapter.set(o.entity, o.on, fresh);
+        if (await adapter.read(o.override)) { health.set(o.entity, "override"); empty.delete(o.entity); dwell.forget(o.entity); continue; }
+        const commandFresh = () => fresh() && demandAt(windows, config, o, clock()) === on;
+        assert(commandFresh(), "stale-or-changed-demand");
+        await adapter.set(o.entity, on, commandFresh);
         const actual = await adapter.read(o.entity);
-        assert(actual === o.on, "unconfirmed-device-state");
+        assert(actual === on, "unconfirmed-device-state");
+        if (o.hvac) dwell.observe(o.entity, actual, monotonic());
         log(o.entity + " reported " + (actual ? "on" : "off"));
       } catch {
         health.set(o.entity, "fault");
-        empty.delete(o.entity);
+        empty.delete(o.entity); dwell.forget(o.entity);
         ok = false;
         log(o.entity + " device state/command unconfirmed; check locally");
       }
