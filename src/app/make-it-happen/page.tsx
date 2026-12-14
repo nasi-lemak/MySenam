@@ -32,7 +32,8 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = token ? await getUserByToken(token) : null;
   const [t, sports, areas, saved] = await Promise.all([serverT(), sportsOfferedAt(undefined, { courtsOnly: true }), listAreas(), user ? myPlayIntents(user.id) : Promise.resolve([])]);
-  const [matches, consentId] = user ? await Promise.all([myPlayMatches(user.id), myMatchConsent(user.id)]) : [[], null] as [Awaited<ReturnType<typeof myPlayMatches>>, null];
+  const [matches, consent] = user ? await Promise.all([myPlayMatches(user.id), myMatchConsent(user.id)]) : [[], null] as [Awaited<ReturnType<typeof myPlayMatches>>, null];
+  const consentId = consent?.id ?? null;
   const intent = intentFromQuery(q, sports, areas);
   const run = q.run === "1";
   const result = run && intent ? await makeItHappen(intent, user?.id ?? null) : null;
@@ -128,7 +129,7 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
         </>}
       </section>
     </>}
-    {user && <PlayMatchPanel t={t} matches={matches} consentId={consentId} />}
+    {user && <PlayMatchPanel t={t} matches={matches} consentId={consentId} paused={consent?.consumed === true && matches.length === 0} />}
     {user && <section id="saved" className={card}>
       <h2 className="text-xl font-bold">{t("intent.savedTitle")}</h2>
       {saved.length === 0 ? <p className="text-sm">{t("intent.savedEmpty")}</p> : <ul className="divide-y divide-slate-200">
