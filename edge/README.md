@@ -152,7 +152,7 @@ tested with Edge yet, and approval is per site, output and firmware
 | Philips Hue and other bridges | Via an external gateway | Home Assistant's integration for the bridge |
 | Energy meters: Home Assistant energy sensors | Implemented, tested against stand-ins | Cumulative Wh/kWh/MWh sensors with source timestamps (pilot collector); Modbus or BACnet meters: needs development |
 | Emergency lighting, fire, alarms, safety PLCs, compressors, setpoints | Unsupported | Never mapped; independent local controls stay in charge |
-| Door locks, turnstiles | Unsupported here | See the separate [access preview](access/README.md) |
+| Door locks, turnstiles, access-control panels | Unsupported as outputs | Never driven by a lighting adapter; the [local entry client](#local-entry-client) only asks MySenam whether to admit and operates no lock ([what a real door needs](#before-a-real-lock-turnstile-or-access-control-system)) |
 
 ### BACnet/IP lighting demand
 
@@ -404,9 +404,8 @@ ready for physical access. Before a pilot venue relies on it:
 ## Tests and limitations
 
 From this directory run `npm test` (Node's built-in test runner, no booking
-database). From the repository root, `npm test` runs this package's and
-`access/`'s tests too (`tests/edge-package.test.ts`), so the release check
-covers them; root `tests/iot-bridge.test.ts` imports the compatibility entry point.
+database). From the repository root, `npm test` runs this package's tests too
+(`tests/edge-package.test.ts`), so the release check covers them; root `tests/iot-bridge.test.ts` imports the compatibility entry point.
 Mocks test contracts, not actual curl/Mosquitto/device behavior. The gateway reports local cycle success/degradation to its supervisor logs. For optional cloud monitoring, create a distinct venue-owned occupancy key per gateway, register that key under Venue details → API and webhooks → IoT gateway health, and set `reportHealth: true` in its private v2 config. The same key sends a small latest-cycle report; no control commands come back. Use opaque circuit IDs, never names of people, local addresses or secrets. Legacy configs do not report. See [the monitoring contract](../docs/integrations/external-api.md#edge-gateway-monitoring). Failed/stale snapshots send no commands, so every output holds its current
 state (lights left on stay on); there is no cached offline schedule or durable
 command queue. Each cloud reply must carry an HTTP `Date` within two minutes of
@@ -420,8 +419,9 @@ In apply mode the service refuses to start as root or with a configuration file
 it owns, and in any mode with one writable by group or others. Circuit checks are sequential with a rotating starting
 point and bounded snapshot freshness; large or slow installations need tuning
 and load testing. Automatic off is conservative, not proof nobody is present.
-No firmware updates, remote administration, physical door actuation, direct HVAC equipment control or energy meters in
-this release. Hardware, container and systemd commissioning remain outstanding.
+The control loop does no firmware updates, remote administration, physical door actuation,
+direct HVAC equipment control or metering; energy reading, signage and signed updates are
+separate pilot processes described below. Hardware, container and systemd commissioning remain outstanding.
 
 Vendor references: [Shelly RPC](https://shelly-api-docs.shelly.cloud/gen2/General/RPCChannels/),
 [authentication](https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/),
