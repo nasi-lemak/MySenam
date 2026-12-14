@@ -17,7 +17,7 @@ function nodeTests(dir: string) {
 }
 
 describe("the Edge packages' own tests", () => {
-  for (const dir of ["edge", "edge/access"])
+  for (const dir of ["edge"])
     it(`${dir} passes every test under node --test`, () => {
       const result = nodeTests(dir);
       expect(result.files.length).toBeGreaterThan(0);

@@ -10,7 +10,8 @@ import { translateError } from "@/lib/i18n";
 import { announce } from "@/components/ui/Announcer";
 
 interface Success {
-  booking: Booking;
+  /** Only what this page shows (api/checkin): never the booking's number, email or price. */
+  booking: Pick<Booking, "code" | "date" | "startHour" | "endHour" | "name">;
   court: { name: string; sport: Sport };
   venue: { name: string; area: string };
 }

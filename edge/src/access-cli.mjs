@@ -23,6 +23,8 @@ export async function main(args = process.argv.slice(2)) {
   const input = await readRequest(process.stdin);
   const result = await dispatchAccess(accessAuthorizer(config), input);
   process.stdout.write(JSON.stringify(result) + "\n");
+  // Anything but a grant (or an accepted exit report) is a failure to the caller too, so a shell integration fails secure.
+  if (result.allow !== true && result.reported !== true) process.exitCode = 1;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(() => {

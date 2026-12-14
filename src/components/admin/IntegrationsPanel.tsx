@@ -37,7 +37,9 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
   const [ai, setAi] = useState<AiPersonalData>({ on: false, changedAt: null, changedBy: null });
   // The venue's own by default, so a device's key or a receiver's address keeps working when whoever set it up leaves (the team's
   // decision of 22 November 2026); the manager can untick it.
-  const [keyForm, setKeyForm] = useState({ name: "", scope: "read", venueOwned: true, test: false });
+  const [keyForm, setKeyForm] = useState({ name: "", scope: "read", venueOwned: true, test: false, door: "" });
+  // The courts and resources a door's key may be bound to (migration 0460).
+  const [doors, setDoors] = useState<{ id: number; name: string }[]>([]);
   const [url, setUrl] = useState("");
   const [hookVenueOwned, setHookVenueOwned] = useState(true);
   // A new address hears of arrivals, no-shows and court occupancy too, unless unticked (migration 0380).
@@ -55,6 +57,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
     const d = await readJson(res);
     if (!res.ok) return setError(t.err(d, t("int.couldNotLoad")));
     setKeys(d.keys);
+    setDoors(d.doors ?? []);
     setMe(d.me ?? 0);
     setEndpoints(d.endpoints);
     if (d.webhookRetry) setRetry(d.webhookRetry);
@@ -171,6 +174,11 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                       : t("int.scopeRead")}
               {/* A test key, said plainly: what it books is a test booking (migration 0380). */}
               {k.test && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">{t("int.testBadge")}</span>}
+              {k.scope === "entry" && (
+                <span className="block text-xs text-slate-500">
+                  {k.entryCourtId ? t("int.doorOnly", { door: doors.find((d) => d.id === k.entryCourtId)?.name ?? `#${k.entryCourtId}` }) : t("int.doorAny")}
+                </span>
+              )}
               <span className="block text-xs text-slate-500">
                 {k.revokedAt
                   ? t("int.revokedOn", { date: clock.day(k.revokedAt, venueId) })
@@ -259,10 +267,11 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
               scope: keyForm.scope,
               ownership: keyForm.venueOwned ? "venue" : "person",
               ...(keyForm.scope === "write" && keyForm.test ? { test: true } : {}),
+              ...(keyForm.scope === "entry" && keyForm.door ? { door: Number(keyForm.door) } : {}),
             });
             if (d) {
               setShown({ label: t("int.apiKeyLabel", { name: d.record.name }), value: d.key });
-              setKeyForm({ name: "", scope: "read", venueOwned: true, test: false });
+              setKeyForm({ name: "", scope: "read", venueOwned: true, test: false, door: "" });
             }
           }}
         >
@@ -270,6 +279,19 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         </button>
         {/* A door's key reaches the entry endpoints only (ADR 0090): said where it is chosen. */}
         {keyForm.scope === "entry" && <p className="basis-full text-xs text-slate-600">{t("int.entryNote")}</p>}
+        {keyForm.scope === "entry" && (
+          <label className="flex basis-full flex-wrap items-center gap-2 text-xs text-slate-600">
+            {t("int.doorLabel")}
+            <select className={`max-w-full ${input}`} value={keyForm.door} onChange={(e) => setKeyForm({ ...keyForm, door: e.target.value })}>
+              <option value="">{t("int.doorAnyOption")}</option>
+              {doors.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {keyForm.scope === "occupancy" && <p className="basis-full text-xs text-slate-600">{t("int.occupancyNote")}</p>}
         {keyForm.scope === "write" && (
           <label className="flex basis-full items-start gap-2 text-xs text-slate-600">

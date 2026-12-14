@@ -20,6 +20,6 @@ export async function POST(req: NextRequest) {
   }
   if (typeof body.credential !== "string" || body.credential.trim() === "" || body.credential.length > 512)
     return NextResponse.json({ error: "credential is required: the entry code or the booking's QR code as scanned." }, { status: 400 });
-  const answer = await entryExit({ venueId: caller.venueId, keyId: caller.keyId, credential: body.credential, door: body.door });
+  const answer = await entryExit({ venueId: caller.venueId, keyId: caller.keyId, credential: body.credential, door: body.door, boundDoor: caller.entryCourtId });
   return NextResponse.json(answer, { headers: { "Cache-Control": "no-store" } });
 }

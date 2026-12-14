@@ -350,6 +350,12 @@ read or write key cannot call them (403).
 - `door`: the id of the court or resource the device stands at (`GET /venue` as read
   by a read key, or the venue's staff). Given, the answer is for that resource only;
   another venue's resource is `wrong_door`. Left out, any of the venue's resources.
+  A key may be made **for one door** (*Which door it is for*, migration
+  `0460_entry_key_door.sql`): it then answers for that resource only, a request
+  naming no door is that door's, and one naming any other is `wrong_door`, so a key
+  copied off one reader lets nobody in anywhere else. A key made for any door answers
+  venue-wide, as every entry key did before; give each reader its own key, bound to
+  its door.
 - `record: true`: an allowed person is let in on the record, as the self check-in
   lets them in: an entry with no set time admitted with the channel `device` (its
   membership's entry, its pass's entry spent), or a booking's arrival recorded as the
@@ -401,9 +407,12 @@ functions, never a second set of rules:
 `POST /api/v1/entry/exit` with `{ credential, door? }`: the person went out. Their
 open entries at the venue (on that door, where given) close as left by the door, and a
 booking's arrival is marked out, so occupancy is right without waiting for the longest
-stay. It answers `{ allow: true, reason }` (`checked_out`, `not_in` or
-`unknown_credential`): **MySenam never keeps anybody in**; an exit opens whatever it
-answers.
+stay. A door that is not the venue's, or not the one a bound key is for, closes
+nothing (`not_in`) rather than the person's entries everywhere; a booking's QR at
+another court than the booking's closes nothing (`unknown_credential`). It answers
+`{ allow: true, reason }` (`checked_out`, `not_in` or `unknown_credential`): **MySenam
+never keeps anybody in**; an exit is the venue's hardware's to open, whatever it
+answers or whether it answers, and the call only keeps the count right.
 
 **Failure modes.** The device must **fail closed**: when MySenam cannot be reached, is
 slow, or answers anything but `allow: true`, it keeps the door shut, or sends people to
@@ -412,6 +421,16 @@ members' identities and entitlements on a box in the venue, to be kept in step a
 wiped, and it could not ask the induction, the waiver or the room. A device that must
 work without the internet needs per-person lock credentials, which are
 [on the roadmap](../roadmap/roadmap.md), blocked on a vendor. An exit is never kept shut.
+
+**Recorded is not passed.** With `record: true` the person is let in on the record
+(a pass's entry spent, a booking's arrival) *before* anybody goes through: a door that
+then does not open, a person who turns back, or an answer lost on the way leaves an
+entry nobody used. MySenam has no call for a door to say the person did or did not
+pass. Staff see a door's entries in *Here now* marked *came in by the door* and *Check out* one
+that is not there; a pass's entry spent that way is not given back by that (known
+limitation B-NEW-access-1). One scan per person: a second scan while in answers
+`already_in` with `recorded: false`, never a second entry, and stopping one code from
+letting two people in (tailgating, passback) is the hardware's.
 
 **Fast.** The credential is found by **one indexed lookup** (an entry code by its
 hash, a booking by its check-in token); the rules then ask their own queries, the same
@@ -546,18 +565,6 @@ booking at a live venue. The key list marks it *test key*, and its making is in 
 activity log.
 
 
-### Local access decision preview
-
-The separate [access preview package](../../edge/access/README.md) offers a
-local one-shot reader/library for supervised online eligibility checks at a
-fixed court/resource. It accepts a dedicated entry key only and sends
-`record: false`; it strips names and returns a bounded advisory result.
-No actuation, attendance recording, cached grant, exit gating or vendor PIN
-provisioning. Use synthetic credentials and a separate protected OS identity.
-An explicitly invalid exit door is a no-op for attendance records, and a
-booking QR exit at another court does not close that booking. Physical egress
-is always independent of MySenam.
-
 ### Venue-side multi-brand lighting bridge
 
 **Independent edge service.** `edge/` is a separate Node 22 package and deployment artifact in the same repository. It does not load Next.js or connect to Postgres. The legacy `scripts/iot-bridge.mjs` command remains a compatibility entry point. Home Assistant is optional. New v2 configurations (`edge/config.example.json`) choose Shelly Gen2+ RPC, generic MQTT 5, Modbus TCP, local HTTP/REST, BACnet/IP or Home Assistant per output; no web deployment or extra cloud VM is required. See [edge deployment and adapter contracts](../../edge/README.md). The native adapters are initial implementations, not hardware-certified.
@@ -631,17 +638,16 @@ tests in `tests/iot-bridge.test.ts` and the Edge package's own tests (run by
 commissioning remains outstanding.
 
 
-### Local entry authorization adapter
+### Local entry client (edge)
 
-The separate [edge access authorizer](../../edge/README.md#separate-local-access-authorizer)
-provides a local one-message stdin/stdout contract for a trusted access
-integrator, with a separate entry-scope key and fixed court/resource ID.
-Observation never grants; explicit admission mode calls the existing
-entry API with recording and issues a short-lived decision, not an unlock
-command. Exit reporting happens only after independent egress. No offline
-credentials, direct hardware control, PIN provisioning or new cloud rules.
-The key remains venue-scoped; local door mapping is not a server-side key
-restriction. Recording before passage is not proof of passage.
+The edge package has one optional client of the entry endpoints for a venue's
+access integrator: [the local entry client](../../edge/README.md#local-entry-client),
+with its own entry key (bound to its door) and a fixed door. *Observe* asks without
+recording and never grants (a supervised preview); *admit* records and returns a
+two-second decision, never an unlock command. It operates no lock, keeps no
+credentials and never follows a scanned address. What is needed before a real lock,
+turnstile or access-control system is
+[listed there](../../edge/README.md#before-a-real-lock-turnstile-or-access-control-system).
 
 ### Booking-driven HVAC demand
 

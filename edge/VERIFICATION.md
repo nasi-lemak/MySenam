@@ -52,7 +52,7 @@ apply mode; any non-applicable row needs a reason. Test each physical mapping in
 | RE-01 | REST | Approved identity and distinct state/override/command endpoints; TLS, bounded replies, no redirect |
 | BA-01 | BACnet | Approved non-commandable Binary Value, independent Binary Inputs and actual BMS loss-of-supervision behavior |
 | HV-01 | HVAC | Engineer confirms demand only, independent compressor protection/ventilation, dwell and pre/post cooling |
-| AC-01 | Entry | Separate credential, door authorization tests, local life safety/egress and approved offline policy; no direct lock power |
+| AC-01 | Entry | Door-bound entry key; observe then admit with synthetic credentials; offline, timeout and lost answer never open; door-position feedback and staff check-out of an unused admission; egress, fire release and power loss work with gateway and MySenam down; no direct lock power |
 | EN-01 | Energy | Compare import counter and units to reference meter; verify topology, counter reset, stale and missing readings |
 | EN-02 | Costs | Compare known tariffs and manual calculations; missing data remains incomplete, no overlapping meters or billing |
 | DS-01 | Signage | Actual display legibility, privacy, local language review, kiosk disconnect and expiry; no promise of availability |

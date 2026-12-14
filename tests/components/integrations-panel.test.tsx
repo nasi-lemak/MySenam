@@ -55,7 +55,7 @@ function answer(keys: unknown[], endpoints: unknown[]) {
       posted.push(body);
       return json(body.action === "key" ? { key: "ms_r_shownonce", record: { name: "x" } } : body.action === "webhook" ? { secret: "whsec_x" } : {});
     }
-    return json({ me: 1, keys, endpoints, webhookRetry: { tries: 8, days: 30, most: 50 }, google: false, aiPersonalData: { on: false, changedAt: null, changedBy: null } });
+    return json({ me: 1, keys, endpoints, doors: [{ id: 41, name: "Gym floor" }, { id: 42, name: "Studio" }], webhookRetry: { tries: 8, days: 30, most: 50 }, google: false, aiPersonalData: { on: false, changedAt: null, changedBy: null } });
   });
 }
 
@@ -82,6 +82,30 @@ describe("the integrations screen", () => {
     fireEvent.change(screen.getByLabelText("Key name"), { target: { value: "Side gate" } });
     await act(async () => fireEvent.click(screen.getByText("Make a key")));
     expect(posted[0]).toMatchObject({ action: "key", name: "Side gate", scope: "entry", ownership: "venue" });
+    expect(posted[0]).not.toHaveProperty("door");
+  });
+
+  it("binds a door's key to one door, and says which door a key is for (migration 0460)", async () => {
+    answer(
+      [
+        { ...KEY, id: 9, name: "Studio reader", prefix: "ms_e_studio", scope: "entry", oldPrefix: null, oldKeyUntil: null, entryCourtId: 42 },
+        { ...KEY, id: 10, name: "Old turnstile", prefix: "ms_e_oldtrn", scope: "entry", oldPrefix: null, oldKeyUntil: null, entryCourtId: null },
+      ],
+      []
+    );
+    render(<IntegrationsPanel venues={VENUES} isOwner={false} />);
+    await act(async () => {});
+    expect(screen.getByText(/Studio reader/).parentElement!.textContent).toContain("for Studio only");
+    expect(screen.getByText(/Old turnstile/).parentElement!.textContent).toContain("for any door at this venue");
+    // The door choice is offered for a door's key only.
+    expect(screen.queryByLabelText("Which door it is for")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Key scope"), { target: { value: "entry" } });
+    const door = screen.getByLabelText("Which door it is for") as HTMLSelectElement;
+    expect([...door.options].map((o) => o.textContent)).toEqual(["Any door at this venue", "Gym floor", "Studio"]);
+    fireEvent.change(door, { target: { value: "41" } });
+    fireEvent.change(screen.getByLabelText("Key name"), { target: { value: "Gym reader" } });
+    await act(async () => fireEvent.click(screen.getByText("Make a key")));
+    expect(posted[0]).toMatchObject({ action: "key", name: "Gym reader", scope: "entry", door: 41 });
   });
 
   it("makes keys and addresses the venue's own unless the manager unticks it", async () => {
