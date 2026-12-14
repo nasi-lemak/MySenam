@@ -190,15 +190,15 @@ describe("B173: anonymous visits on a currently verified number", () => {
     await db.prepare("UPDATE users SET phone = ? WHERE id = ?").run(phone, uid);
     await agree(v.venueId, email);
     await book(v.courts.badminton, addDays(REAL_TODAY, 1), { email });
-    const counter = await book(v.courts.badminton, addDays(REAL_TODAY, 15), {});
-    const third = await book(v.courts.badminton, addDays(REAL_TODAY, 16), {});
-    const foreign = await book(elsewhere.courts.badminton, addDays(REAL_TODAY, 17), {});
-    const linked = await book(v.courts.badminton, addDays(REAL_TODAY, 18), { userId: other });
-    const addressed = await book(v.courts.badminton, addDays(REAL_TODAY, 19), { email: "another-address@example.my" });
+    const counter = await book(v.courts.badminton, addDays(REAL_TODAY, 10), {});
+    const third = await book(v.courts.badminton, addDays(REAL_TODAY, 11), {});
+    const foreign = await book(elsewhere.courts.badminton, addDays(REAL_TODAY, 12), {});
+    const linked = await book(v.courts.badminton, addDays(REAL_TODAY, 13), { userId: other });
+    const addressed = await book(v.courts.badminton, addDays(REAL_TODAY, 14), { email: "another-address@example.my" });
     for (const id of [counter, third, foreign, linked, addressed])
       await db.prepare("UPDATE bookings SET phone = ? WHERE id = ?").run("+60 12 345 6789", id);
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(`${addDays(REAL_TODAY, 40)}T04:00:00Z`));
+    vi.setSystemTime(new Date(`${addDays(REAL_TODAY, 38)}T04:00:00Z`));
     const lapsed = seg("lapsed:30"), regular = seg("regulars:badminton");
     expect(await segmentCount(v.venueId, lapsed)).toBe(1);
     expect(await segmentCount(v.venueId, regular)).toBe(0);
@@ -214,6 +214,10 @@ describe("B173: anonymous visits on a currently verified number", () => {
     await db.prepare("UPDATE users SET phone = ? WHERE id = ?").run("0191112222", uid);
     expect(await segmentCount(v.venueId, lapsed)).toBe(1);
     await db.prepare("UPDATE users SET phone = ? WHERE id = ?").run(phone, uid);
+    await db.prepare("UPDATE users SET verified_phone = ?, phone_verified_at = datetime('now') WHERE id = ?").run("60123456789", other);
+    expect(await segmentCount(v.venueId, lapsed)).toBe(1);
+    await db.prepare("UPDATE users SET verified_phone = NULL, phone_verified_at = NULL WHERE id = ?").run(other);
+    expect(await segmentCount(v.venueId, regular)).toBe(1);
     await db.prepare("UPDATE marketing_consents SET withdrawn_at = datetime('now') WHERE venue_id = ?").run(v.venueId);
     expect(await segmentCount(v.venueId, regular)).toBe(0);
     expect(await segmentCount(v.venueId, seg("all"))).toBe(0);
