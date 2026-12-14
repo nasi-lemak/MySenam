@@ -26,8 +26,28 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
   const [loadingCourts, setLoadingCourts] = useState(false);
   const selectedDate = plan.selected === null ? null : plan.options[plan.selected];
 
+  const linked = plan.linked || (proposal !== null && proposal.state !== "proposed");
+  const [linkingError, setLinkingError] = useState(false);
+
+  async function shareBooking() {
+    setBusy(true);
+    setLinkingError(false);
+    try {
+      const response = await fetch(`/api/plans/${plan.id}/booking`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+      });
+      if (!response.ok) throw new Error();
+      setCourtOptions(null);
+      router.refresh();
+    } catch {
+      setLinkingError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function loadCourts() {
-    if (!selectedDate || selectedDate.past) return;
+    if (linked || !selectedDate || selectedDate.past) return;
     setLoadingCourts(true);
     setCourtOptions(null);
     setError(false);
@@ -113,7 +133,7 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
       <p className="text-sm text-slate-700">
         {[choices.area, `${formatHour(choices.fromHour, t.locale)} – ${formatHour(choices.toHour, t.locale)}`, t("poll.players", { n: choices.people })].filter(Boolean).join(" · ")}
       </p>
-      <p className="text-sm text-slate-600">{t(plan.selected !== null ? "poll.finalised" : plan.closed ? "poll.closed" : "poll.explain")}</p>
+      <p className="text-sm text-slate-600">{t(linked ? "poll.bookingShared" : plan.selected !== null ? "poll.finalised" : plan.closed ? "poll.closed" : "poll.explain")}</p>
       <ul className="grid gap-2 sm:grid-cols-2">
         {plan.options.map((option, index) => (
           <li key={option.date} className={`space-y-2 rounded-xl border bg-white p-4 ${plan.selected === index ? "border-brand-600" : "border-slate-200"}`}>
@@ -131,7 +151,7 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
                 {t(plan.voted === index ? "poll.voted" : "poll.vote")}
               </button>
             )}
-            {!option.past && <Link className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline" href={option.path}>{t(plan.owner && plan.selected === index ? "poll.findCourt" : "poll.check")}</Link>}
+            {!linked && !option.past && <Link className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline" href={option.path}>{t(plan.owner && plan.selected === index ? "poll.findCourt" : "poll.check")}</Link>}
             {plan.owner && !plan.closed && !option.past && (
               <button type="button" className="block min-h-11 text-sm font-medium text-brand-700 underline disabled:opacity-60" disabled={busy} onClick={() => void change(index, true)}>{t("poll.finalise")}</button>
             )}
@@ -140,22 +160,42 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
       </ul>
       {selectedDate && (
         <section aria-label={t("poll.courtProposal")} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="font-semibold">{t("poll.courtProposal")}</h2>
+          <h2 className="font-semibold">{t(linked ? "poll.sharedBooking" : "poll.courtProposal")}</h2>
           {proposal && (
             <div className="space-y-1">
               <p className="font-medium">{proposal.venueName} · {proposal.courtName}</p>
               <p className="text-sm">{shortDate(selectedDate.date, t.locale, true)} · {formatHour(proposal.startMin / 60, t.locale)} – {formatHour(proposal.endMin / 60, t.locale)}</p>
-              {plan.owner && proposal.path && <Link className="inline-flex min-h-11 items-center font-medium text-brand-700 underline" href={proposal.path}>{t("poll.reviewBooking")}</Link>}
+              {!linked && plan.owner && proposal.path && <Link className="inline-flex min-h-11 items-center font-medium text-brand-700 underline" href={proposal.path}>{t("poll.reviewBooking")}</Link>}
             </div>
           )}
-          <p className="text-sm text-slate-600">{t("poll.proposalWarning")}</p>
-          {plan.owner && !selectedDate.past && (
+          {linked ? (
+            <div className="space-y-2">
+              <p role="status" className="font-medium text-sm">
+                {t(proposal?.state === "confirmed" ? "poll.bookingConfirmed" : "poll.bookingUnavailable")}
+              </p>
+              {plan.owner && <Link href="/my-booking" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.manageBooking")}</Link>}
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-slate-600">{t("poll.proposalWarning")}</p>
+              {plan.owner && proposal?.path && (
+                <div className="space-y-1">
+                  <button type="button" disabled={busy || loadingCourts} onClick={() => void shareBooking()} className="min-h-11 font-medium text-brand-700 underline disabled:opacity-60">
+                    {t("poll.shareBooking")}
+                  </button>
+                  <p className="text-sm text-slate-600">{t("poll.shareBookingExplain")}</p>
+                  {linkingError && <p role="alert" className="text-sm text-red-700">{t("poll.shareBookingError")}</p>}
+                </div>
+              )}
+            </>
+          )}
+          {!linked && plan.owner && !selectedDate.past && (
             <button type="button" disabled={loadingCourts || busy} onClick={() => void loadCourts()} className="min-h-11 font-medium text-brand-700 underline disabled:opacity-60">
               {t(loadingCourts ? "poll.loadingCourts" : "poll.showCourts")}
             </button>
           )}
-          {courtOptions?.length === 0 && <p role="status" className="text-sm">{t("poll.noCourtOptions")}</p>}
-          {courtOptions && courtOptions.length > 0 && (
+          {!linked && courtOptions?.length === 0 && <p role="status" className="text-sm">{t("poll.noCourtOptions")}</p>}
+          {!linked && courtOptions && courtOptions.length > 0 && (
             <ul className="space-y-2">
               {courtOptions.map(r => (
                 <li key={`${r.venue.id}:${r.court.id}:${r.startMin}`} className="rounded-lg border border-slate-200 p-3">
@@ -169,7 +209,7 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
         </section>
       )}
       <div className="flex flex-wrap gap-4 text-sm font-medium">
-        {plan.options.some(option => !option.past) && (
+        {!linked && plan.options.some(option => !option.past) && (
           <button type="button" className="min-h-11 text-brand-700 underline" disabled={checking} onClick={() => void compare()}>
             {t(checking ? "poll.checkingPrices" : "poll.checkPrices")}
           </button>
