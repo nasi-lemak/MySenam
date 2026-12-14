@@ -5,11 +5,11 @@ import { formatMinute } from "@/lib/interval";
 import { money, shortDate } from "@/lib/region";
 import type { PlayMatchView } from "@/lib/play-matches";
 
-export function PlayMatchPanel({ t, matches, consentId }: { t: T; matches: PlayMatchView[]; consentId: string | null }) {
+export function PlayMatchPanel({ t, matches, consentId, paused }: { t: T; matches: PlayMatchView[]; consentId: string | null; paused: boolean }) {
   return <section id="matches" className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
     <h2 className="text-xl font-bold">{t("pmatch.title")}</h2>
     <p className="text-sm text-slate-600">{t("pmatch.explain")}</p>
-    {matches.length === 0 ? <p>{t(consentId ? "pmatch.waiting" : "pmatch.off")}</p> : matches.map(m => (
+    {matches.length === 0 ? <p>{t(paused ? "pmatch.paused" : consentId ? "pmatch.waiting" : "pmatch.off")}</p> : matches.map(m => (
       <article key={m.id} className="space-y-3 rounded-lg border border-brand-200 p-4">
         <h3 className="font-bold">{sportLabel(t, m.sport)} · {m.area}</h3>
         <p>{shortDate(m.date, t.locale, true)} · {formatMinute(m.startMin, t.locale)}–{formatMinute(m.startMin + m.minutes, t.locale)}</p>
