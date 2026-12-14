@@ -84,7 +84,7 @@ function lateNow(b: UserBookingRow): { late: boolean; keep: number | null; giveB
  * Without `initial` (a test, or a client-side navigation that did not draw it) the summary is read once from
  * `GET /api/my/summary`.
  */
-export default function AccountHub({ initial = null }: { initial?: AccountSummary | null }) {
+export default function AccountHub({ initial = null, playIntentEnabled = false }: { initial?: AccountSummary | null; playIntentEnabled?: boolean }) {
   const router = useRouter();
   const t = useT();
   const [summary, setSummary] = useState<AccountSummary | null>(initial);
@@ -247,7 +247,7 @@ export default function AccountHub({ initial = null }: { initial?: AccountSummar
       <SectionNav t={t} sections={sections} />
       <div className="flex flex-wrap gap-4">
         <Link href="/my-plans" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.followedPlans")}</Link>
-        <Link href="/make-it-happen#saved" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("intent.savedTitle")}</Link>
+        {playIntentEnabled && <Link href="/make-it-happen#saved" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("intent.savedTitle")}</Link>}
       </div>
 
       <FormError id="account-error" message={error} />
