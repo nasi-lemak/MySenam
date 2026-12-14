@@ -19,11 +19,12 @@ export function PlayMatchPanel({ t, matches, consentId, paused }: { t: T; matche
           <p>{t(m.accepted ? "pmatch.waitOther" : "pmatch.review")}</p>
           {!m.accepted && <PlayMatchAction key={m.id + ":accept"} label="pmatch.accept" command={{ action: "accept", id: m.id }} />}
         </> : <>
-          <p className="font-semibold">{t("pmatch.bothAccepted")}</p>
+          <p className="font-semibold">{t(m.gameHref ? "pmatch.gameLinked" : "pmatch.bothAccepted")}</p>
           {m.gameHref ? <Link href={m.gameHref} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("pmatch.openGame")}</Link> :
             m.organiser ? <>
               <p className="text-sm">{t("pmatch.organiser")}</p>
               {m.bookHref && <Link href={m.bookHref} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("pmatch.reviewCourt")}</Link>}
+              <Link href="/games#open-game" className="block min-h-11 font-semibold text-brand-700 underline">{t("games.host")}</Link>
               {m.eligibleGames.map(g => <div key={g.id} className="space-y-1">
                 <p>{g.name}</p>
                 <PlayMatchAction label="pmatch.linkGame" command={{ action: "link", id: m.id, gameId: g.id }} />
