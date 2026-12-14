@@ -14,6 +14,7 @@ import { gameById, gamesByIds, LEVELS, NO_SHOW_COUNTS, NO_SHOW_DAYS, NO_SHOW_HER
 import { earnedRatingsOf, gameFormat, gameReferenceRatings, poolEarned, ratingKey, ratingRulesNow } from "./ratings";
 import { levelOfRating, type RatingRules } from "./rating-math";
 import type { Sport } from "./types";
+import type { PlayIntent } from "./play-intent";
 
 /**
  * Matchmaking: which open games suit a player, and which players might suit
@@ -172,7 +173,7 @@ function levelFor(basis: "declared" | "earned" | "either", declared: Reason | nu
  */
 export async function recommendGames(
   userId: number,
-  opts: { sport?: Sport; limit?: number; offset?: number; venueIds?: number[] } = {}
+  opts: { sport?: Sport; limit?: number; offset?: number; venueIds?: number[]; intent?: PlayIntent } = {}
 ): Promise<GameRecommendations> {
   const [profile, levels, gender, noShows] = await Promise.all([playerProfile(userId), playerLevels(userId), playerGender(userId), recentNoShows(userId, null)]);
   const basis = { levels, hasPoint: profile.near !== null, area: profile.area, levelBasis: profile.levelBasis };
@@ -194,6 +195,15 @@ export async function recommendGames(
     "NOT EXISTS (SELECT 1 FROM open_game_players p WHERE p.game_id = g.id AND p.user_id = ? AND p.status NOT IN ('left', 'expired'))",
   ];
   const params: (string | number)[] = [today, addDays(today, DAYS_AHEAD), userId, userId];
+  if (opts.intent) {
+    const i = opts.intent;
+    clauses.push("v.area = ?", "b.date = ?", "b.start_min >= ?", "b.start_min <= ?", "b.end_min - b.start_min >= ?");
+    params.push(i.area, i.date, i.fromHour * 60, i.toHour * 60, i.minutes);
+    if (i.maxShare !== null) {
+      clauses.push("(CASE WHEN b.payment_status = 'paid' THEN 0 ELSE g.share END) <= ?");
+      params.push(i.maxShare);
+    }
+  }
   const sports = opts.sport ? [opts.sport] : ([...new Set([...Object.keys(levels), ...[...(earned?.keys() ?? [])].map((k) => k.split("|")[1])])] as Sport[]);
   if (sports.length > 0) {
     clauses.push(`b.sport IN (${sports.map(() => "?").join(",")})`);
@@ -243,6 +253,9 @@ export async function recommendGames(
       leaveOut("ADULTS_ONLY");
       continue;
     }
+    if (opts.intent && (game.date !== opts.intent.date || game.startHour < opts.intent.fromHour ||
+        game.startHour > opts.intent.toHour || Math.round((game.endHour - game.startHour) * 60) < opts.intent.minutes ||
+        game.spots - game.joined - game.held < opts.intent.people)) continue;
     const full = game.joined + game.held >= game.spots;
     if (full && !game.waitlist) {
       leaveOut("FULL");
