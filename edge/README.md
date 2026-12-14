@@ -54,7 +54,7 @@ The check does not prove MQTT command ACL/write delivery or actual illumination.
 ### Manual configuration (alternative)
 
 Copy `config.example.json` and remove unused adapters/outputs; it deliberately
-illustrates three different drivers, not a default installation. Set the actual
+illustrates four different drivers, not a default installation. Set the actual
 venue ID and court IDs, occupancy key `MYSENAM_IOT_KEY`, and the specified
 adapter-specific environment variables. A v2 secret reference must start
 `MYSENAM_EDGE_`. Do not use read/write or entry keys. Map only ordinary court
@@ -130,7 +130,7 @@ behind a properly configured protocol-converting Modbus TCP gateway can use its
 serial unit ID; raw RTU-over-TCP and direct USB/RS-485 serial are unsupported.
 Unit ID 255 is for compatible direct TCP devices, not an RTU broadcast.
 The driver checks MBAP transaction, unit, protocol, lengths and reply function,
-uses bounded timeouts, refuses unsolicited extra bytes, sends no automatic
+uses bounded timeouts, refuses extra bytes received with the reply, sends no automatic
 retries within a request and does not queue offline commands. On mismatch or
 timeout, the scheduler reports a fault; local inspection is required.
 Device settling may need a later read cycle; no automatic rapid retry or

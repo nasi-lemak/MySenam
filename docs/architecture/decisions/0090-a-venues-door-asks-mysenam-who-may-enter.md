@@ -115,3 +115,7 @@ The edge service is separately packaged within the same repository. Native Shell
 ## Amendment (14 December 2026): latest-cycle monitoring
 
 The gateway may opt into reporting bounded latest-cycle health using a separately registered venue-owned occupancy key. Managers can read or remove monitoring registration; no remote command or configuration channel is added. Key revocation and venue suspension deny reports, and timestamps are server receipt time. See [monitoring](../../integrations/external-api.md#edge-gateway-monitoring).
+
+## Amendment (14 December 2026): narrow industrial lighting adapter
+
+Native Modbus TCP is an optional local adapter for ordinary lighting only. A mapped coil, independent physical-state feedback input and maintained override input are required; no general PLC writes, broadcast, direct serial, door or safety logic. Standard Modbus is unauthenticated and must be isolated; an installer acknowledgement cannot prove network isolation or hardware identity. See [commissioning](../../../edge/README.md#modbus-tcp-including-a-tcp-to-rtu-gateway).

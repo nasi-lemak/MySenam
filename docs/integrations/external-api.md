@@ -610,7 +610,8 @@ depend on the installed Home Assistant integration, hub, firmware and network.
 | Philips Hue | [Hue](https://www.home-assistant.io/integrations/hue/) |
 | SwitchBot, Aqara, IKEA, Hue and other supported Matter bridges | [Matter](https://www.home-assistant.io/integrations/matter/) |
 | ESPHome, Tasmota and compatible MQTT controllers | Home Assistant integrations / [MQTT](https://www.home-assistant.io/integrations/mqtt/) |
-| KNX, Modbus, BACnet/PLC systems | Model-specific Home Assistant integration or external gateway exposing a light/switch; commissioning required |
+| Modbus TCP lighting relays and compatible RTU gateways | Native narrow coil/discrete-input adapter, see [Modbus](#native-industrial-lighting-via-modbus-tcp); commissioning required |
+| KNX, BACnet/PLC systems without a supported Modbus mapping | Model-specific Home Assistant integration or external gateway exposing a light/switch; commissioning required |
 
 No native vendor-cloud clients, device discovery in MySenam, lock/PIN
 provisioning, entry relay actuation, HVAC, power metering, emergency lighting,
