@@ -6,6 +6,9 @@ import {
   cancelClassSession,
   createBooking,
   createClassSessions,
+  createPromoCode,
+  enrolPeople,
+  promoById,
   createCourt,
   enrolInClass,
   getAvailability,
@@ -221,5 +224,33 @@ describe("cancelling a class", () => {
     expect(
       (await createBooking({ courtId: court.id, date, hours: [19], name: "Walk In", phone: "0160000504" })).ok
     ).toBe(true);
+  });
+});
+
+
+describe("drop-in class promotions", () => {
+  it("discounts the class fee rather than the court price, and atomically refuses changed or exhausted quotes", async () => {
+    const court = await studio(10, "Studio Promo");
+    const made = await schedule(court.id, { date: futureDate(8), price: 25, capacity: 3 });
+    if (!made.ok) throw new Error(made.error);
+    const session = made.classes[0];
+    const promo = await createPromoCode({
+      venueId: court.venueId, code: "CLASS20", description: "Class discount", kind: "percent", value: 20,
+      validFrom: todayISO(), validTo: futureDate(30), maxUses: 1, adminId: 1,
+    });
+    if (!promo.ok) throw new Error(promo.error);
+    const enrol = (phone: string, expectedCents: number) => enrolPeople({
+      classId: session.id, name: "Class Guest", phone, people: [null],
+      promotion: { code: "CLASS20", expectedCents },
+    });
+    expect(await enrol("0160000901", 1000)).toMatchObject({ ok: false, code: "PRICE_CHANGED" });
+    expect((await getClass(session.id))?.enrolled).toBe(0);
+    expect((await promoById(promo.promo.id))?.used).toBe(0);
+    const booked = await enrol("0160000901", 2000);
+    expect(booked).toMatchObject({ ok: true, bookings: [{ totalPrice: 20 }] });
+    expect((await promoById(promo.promo.id))?.used).toBe(1);
+    expect(await enrol("0160000902", 2000)).toMatchObject({ ok: false });
+    expect((await getClass(session.id))?.enrolled).toBe(1);
+    expect((await promoById(promo.promo.id))?.used).toBe(1);
   });
 });
