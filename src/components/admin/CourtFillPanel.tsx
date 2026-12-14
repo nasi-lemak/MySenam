@@ -94,8 +94,8 @@ export function CourtFillPanel({ venues }: { venues: ManagedVenue[] }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-slate-200 p-3">
           <p className="text-sm text-slate-600">{t("fill.hours")}</p>
-          <p className="text-2xl font-bold tabular-nums">{data.sampledHours}</p>
-          <p className="text-xs text-slate-600">{t("fill.hoursNote")}</p>
+          <p className="text-2xl font-bold tabular-nums">{t("fill.hoursValue", { free: data.freeCourtHours, open: data.openCourtHours })}</p>
+          <p className="text-xs text-slate-600">{t(data.bookable ? "fill.hoursNote" : "fill.notBookable")}</p>
         </div>
         <div className="rounded-lg border border-slate-200 p-3">
           <p className="text-sm text-slate-600">{t("fill.demand", { area: data.area })}</p>
@@ -107,11 +107,11 @@ export function CourtFillPanel({ venues }: { venues: ManagedVenue[] }) {
       {data.slots.length === 0 ? <p className="text-sm">{t("fill.empty")}</p> : <ul className="divide-y divide-slate-200">
         {data.slots.map(s => <li key={s.startMin} className="flex flex-wrap items-center justify-between gap-2 py-3">
           <div>
-            <p className="font-semibold">{time(s.startMin)} · {s.courtName}</p>
-            <p className="text-sm text-slate-600">{money(s.total)} · {t(s.offPeak ? "fill.offPeak" : "fill.peak")}</p>
+            <p className="font-semibold">{time(s.startMin)} · {t("fill.courtsFree", { n: s.freeCourts })}</p>
+            <p className="text-sm text-slate-600">{s.total !== null && s.courtName ? t("fill.from", { price: money(s.total), court: s.courtName }) + " · " : ""}{t(s.offPeak ? "fill.offPeak" : "fill.peak")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {!s.offer && s.offPeak && <button disabled={busy} type="button" className={button} onClick={() => { setSelected(s); setConfirmed(false); setSocial(null); setPercent("10"); }}>{t("fill.prepareOffer")}</button>}
+            {!s.offer && s.offPeak && s.total !== null && <button disabled={busy} type="button" className={button} onClick={() => { setSelected(s); setConfirmed(false); setSocial(null); setPercent("10"); }}>{t("fill.prepareOffer")}</button>}
             {s.offer && <span className="text-sm font-semibold">{s.offer.code}</span>}
             <button disabled={busy} type="button" className={button} onClick={() => { setSocial(s); setSelected(null); setConfirmed(false); }}>{t("fill.prepareSocial")}</button>
           </div>
@@ -123,7 +123,7 @@ export function CourtFillPanel({ venues }: { venues: ManagedVenue[] }) {
         <label className="flex flex-col gap-1 text-sm">{t("fill.discount")}
           <input type="number" min={5} max={30} step={1} className={field} value={percent} disabled={busy} onChange={e => { setPercent(e.target.value); setConfirmed(false); }} />
         </label>
-        {Number.isInteger(Number(percent)) && Number(percent) >= 5 && Number(percent) <= 30 && <p className="text-sm">{t("fill.preview", { price: money(selected.total * (1 - Number(percent) / 100)) })}</p>}
+        {selected.total !== null && Number.isInteger(Number(percent)) && Number(percent) >= 5 && Number(percent) <= 30 && <p className="text-sm">{t("fill.preview", { price: money(selected.total * (1 - Number(percent) / 100)) })}</p>}
         <p className="text-sm text-slate-600">{t("fill.offerScope")}</p>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)}/>{t("fill.confirm")}</label>
         <button type="button" disabled={busy || !confirmed || !Number.isInteger(Number(percent)) || Number(percent) < 5 || Number(percent) > 30} onClick={() => void approve()} className={button}>{t("fill.approve")}</button>
