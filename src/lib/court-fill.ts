@@ -76,9 +76,9 @@ export async function courtFillOffers(admin: Admin, venueId: number, sport: stri
 }
 
 /** An explicit manager approval, never a change to base rates or an automatic campaign. */
-export async function approveFillOffer(admin: Admin, input: { venueId: number; sport: string; date: string; startMin: number; percent: number }) {
+export async function approveFillOffer(admin: Admin, input: { venueId: number; sport: string; date: string; startMin: number; percent: number; expectedTotal: number }) {
   if (!Number.isInteger(input.startMin) || input.startMin < 0 || input.startMin > 1380 || input.startMin % 60 !== 0 ||
-      !Number.isInteger(input.percent) || input.percent < 5 || input.percent > 30) return null;
+      !Number.isInteger(input.percent) || input.percent < 5 || input.percent > 30 || !Number.isFinite(input.expectedTotal) || input.expectedTotal <= 0) return null;
   if (!await venueFor(admin, input.venueId, input.sport, input.date)) return null;
   await releaseExpiredHolds();
   return withTransaction(async () => {
@@ -87,7 +87,7 @@ export async function approveFillOffer(admin: Admin, input: { venueId: number; s
     // Recheck under the venue lock; an exact-date, exact-hour offer may only be approved once.
     const report = await courtFillReport(admin, input.venueId, input.sport, input.date);
     const slot = report?.slots.find(s => s.startMin === input.startMin);
-    if (!slot || !slot.offPeak || slot.offer) return null;
+    if (!slot || !slot.offPeak || slot.offer || Math.round(slot.total * 100) !== Math.round(input.expectedTotal * 100)) return null;
     if (await db.prepare("SELECT 1 FROM court_fill_offers WHERE venue_id = ? AND sport = ? AND play_date = ? AND start_min = ?").get(input.venueId, input.sport, input.date, input.startMin)) return null;
     const made = await createPromoCode({ venueId: input.venueId, sport: input.sport, code: "FILL-" + randomBytes(6).toString("hex").toUpperCase(),
       description: "Fill My Empty Courts", kind: "percent", value: input.percent, minHours: 1,
