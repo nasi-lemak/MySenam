@@ -5,12 +5,14 @@ import { readJson } from "@/lib/read-response";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { GroupPlanView } from "@/lib/group-plans";
+import type { CourtProposalView } from "@/lib/group-plan-court";
+import type { SearchResult } from "@/lib/store";
 import { useT } from "@/components/Language";
 import { sportLabel } from "@/lib/i18n";
 import { money, shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 
-export function GroupPlanPanel({ plan }: { plan: GroupPlanView }) {
+export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; proposal: CourtProposalView | null }) {
   const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -19,6 +21,50 @@ export function GroupPlanPanel({ plan }: { plan: GroupPlanView }) {
   const [manualLink, setManualLink] = useState("");
   const [checking, setChecking] = useState(false);
   const [prices, setPrices] = useState<Record<string, number | null>>({});
+
+  const [courtOptions, setCourtOptions] = useState<SearchResult[] | null>(null);
+  const [loadingCourts, setLoadingCourts] = useState(false);
+  const selectedDate = plan.selected === null ? null : plan.options[plan.selected];
+
+  async function loadCourts() {
+    if (!selectedDate || selectedDate.past) return;
+    setLoadingCourts(true);
+    setCourtOptions(null);
+    setError(false);
+    try {
+      const query = new URL(selectedDate.path, window.location.origin).searchParams;
+      query.set("sort", "cheapest");
+      const response = await fetch(`/api/search?${query}`, { cache: "no-store" });
+      const data = await readJson(response);
+      if (!response.ok || !Array.isArray(data.results)) throw new Error();
+      setCourtOptions((data.results as SearchResult[]).filter(r =>
+        r.venue.access === "public" && r.court.capacity === 1 && !r.needs && !r.games &&
+        !r.laneOnArrival && r.endMin - r.startMin === plan.choices.minutes).slice(0, 8));
+    } catch {
+      setError(true);
+    } finally {
+      setLoadingCourts(false);
+    }
+  }
+
+  async function chooseCourt(result: SearchResult) {
+    setBusy(true);
+    setError(false);
+    try {
+      const response = await fetch(`/api/plans/${plan.id}/court`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ venueId: result.venue.id, courtId: result.court.id, startMin: result.startMin }),
+      });
+      if (!response.ok) throw new Error();
+      setCourtOptions(null);
+      router.refresh();
+    } catch {
+      setCourtOptions(null);
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function compare() {
     setChecking(true);
@@ -92,6 +138,36 @@ export function GroupPlanPanel({ plan }: { plan: GroupPlanView }) {
           </li>
         ))}
       </ul>
+      {selectedDate && (
+        <section aria-label={t("poll.courtProposal")} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+          <h2 className="font-semibold">{t("poll.courtProposal")}</h2>
+          {proposal && (
+            <div className="space-y-1">
+              <p className="font-medium">{proposal.venueName} · {proposal.courtName}</p>
+              <p className="text-sm">{shortDate(selectedDate.date, t.locale, true)} · {formatHour(proposal.startMin / 60, t.locale)} – {formatHour(proposal.endMin / 60, t.locale)}</p>
+              {plan.owner && proposal.path && <Link className="inline-flex min-h-11 items-center font-medium text-brand-700 underline" href={proposal.path}>{t("poll.reviewBooking")}</Link>}
+            </div>
+          )}
+          <p className="text-sm text-slate-600">{t("poll.proposalWarning")}</p>
+          {plan.owner && !selectedDate.past && (
+            <button type="button" disabled={loadingCourts || busy} onClick={() => void loadCourts()} className="min-h-11 font-medium text-brand-700 underline disabled:opacity-60">
+              {t(loadingCourts ? "poll.loadingCourts" : "poll.showCourts")}
+            </button>
+          )}
+          {courtOptions?.length === 0 && <p role="status" className="text-sm">{t("poll.noCourtOptions")}</p>}
+          {courtOptions && courtOptions.length > 0 && (
+            <ul className="space-y-2">
+              {courtOptions.map(r => (
+                <li key={`${r.venue.id}:${r.court.id}:${r.startMin}`} className="rounded-lg border border-slate-200 p-3">
+                  <p className="font-medium">{r.venue.name} · {r.court.name}</p>
+                  <p className="text-sm">{formatHour(r.startHour, t.locale)} – {formatHour(r.endHour, t.locale)} · {money(r.totalPrice)}</p>
+                  <button type="button" disabled={busy || loadingCourts} onClick={() => void chooseCourt(r)} className="min-h-11 text-sm font-medium text-brand-700 underline disabled:opacity-60">{t("poll.chooseCourt")}</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <div className="flex flex-wrap gap-4 text-sm font-medium">
         {plan.options.some(option => !option.past) && (
           <button type="button" className="min-h-11 text-brand-700 underline" disabled={checking} onClick={() => void compare()}>
