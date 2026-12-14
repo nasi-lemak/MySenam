@@ -9,7 +9,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
-import { createAdmin } from "../src/lib/admin-auth";
+import { createAdmin, getAdminById } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { pruneOldData } from "../src/lib/privacy";
@@ -26,6 +26,8 @@ import {
   recoverStoppedAttempt,
   recoverStoppedAttempts,
   STOPPED_ATTEMPTS_ALERT,
+  stoppedAttemptWorklist,
+  reconcileVenueAttempt,
 } from "../src/lib/booking-attempts";
 import { clearAlert } from "../src/lib/alerts";
 import { setHoldPolicy } from "../src/lib/holds";
@@ -978,6 +980,51 @@ describe("the same key with other choices", () => {
     expect(attemptFingerprint(base)).toBe(attemptFingerprint({ ...base, phone: "0123456789" }));
     for (const change of [{ courtId: 2 }, { date: "2027-01-05" }, { start: 540 }, { weeks: 2 }, { players: 3 }, { participantIds: [7] }, { payFromWallet: true }, { payWithPasses: ["P-1"] }, { addons: [{ addonId: 1, quantity: 1 }] }, { promoCode: "SAVE" }, { moreCourts: [3] }, { phone: "0199999999" }])
       expect(attemptFingerprint({ ...base, ...change })).not.toBe(attemptFingerprint(base));
+  });
+});
+
+describe("venue managers review interrupted requests one at a time (B150)", () => {
+  it("scopes the worklist, rejects stale evidence and concurrent repeats, and leaves money and other requests alone", async () => {
+    const manager = await getAdminById(managerId);
+    if (!manager) throw new Error("manager");
+    const cases: { key: string; phone: string; bookingId: number }[] = [];
+    for (const start of [8 * 60, 9 * 60]) {
+      const attemptKey = key();
+      const phone = guestPhone();
+      diesAt(AFTER_PAYING);
+      await expect(post({ courtId: courts[3], sport: "badminton", date: addDays(date, 1), start, end: start + 60, name: "Review Test", phone, attemptKey })).rejects.toThrow("process died");
+      vi.restoreAllMocks();
+      await quiet(attemptKey, THREE_MINUTES);
+      expect(await flagStoppedAttempt(attemptKey, "by_hand")).toBe(true);
+      const [bookingId] = await linkedIds(attemptKey);
+      cases.push({ key: attemptKey, phone, bookingId });
+    }
+    // Other tests can leave flagged rows. Narrow the representative ids to the two made here.
+    const work = await stoppedAttemptWorklist(manager);
+    const first = work.items.find(x => x.bookingId === cases[0].bookingId);
+    expect(first).toBeDefined();
+    if (!first) throw new Error("missing review");
+    expect(JSON.stringify(first)).not.toContain(cases[0].key);
+    expect(JSON.stringify(first)).not.toContain(cases[0].phone);
+    expect(JSON.stringify(first)).not.toContain("Review Test");
+    expect(first.venueId).toBe(venueId);
+    const desk = { ...manager, role: "desk" as const };
+    const outside = { ...manager, venueId: -1, venueIds: [-1] };
+    expect((await stoppedAttemptWorklist(desk)).items).toEqual([]);
+    expect((await stoppedAttemptWorklist(outside)).items).toEqual([]);
+    expect(await reconcileVenueAttempt(desk, first.bookingId, first.revision)).toBe("not_found");
+    expect(await reconcileVenueAttempt(outside, first.bookingId, first.revision)).toBe("not_found");
+    expect(await reconcileVenueAttempt(manager, first.bookingId, "0".repeat(64))).toBe("changed");
+    const before = await ledger(first.bookingId);
+    const results = await Promise.all([reconcileVenueAttempt(manager, first.bookingId, first.revision), reconcileVenueAttempt(manager, first.bookingId, first.revision)]);
+    expect(results.filter(x => x === "done")).toHaveLength(1);
+    expect((await attemptRow(cases[0].key))?.resolved_how).toBe("manager");
+    expect((await attemptRow(cases[1].key))?.resolved_how).toBeNull();
+    expect(await ledger(first.bookingId)).toEqual(before);
+    expect(await countFor(cases[0].phone)).toBe(1);
+    const audits = await getDb().prepare("SELECT admin_id, venue_id FROM staff_actions WHERE action = 'booking.attempt_reconciled' AND booking_code = ?").all(first.bookings[0].code);
+    expect(audits).toEqual([{ admin_id: managerId, venue_id: venueId }]);
+    expect((await stoppedAttemptWorklist(manager)).items.some(x => x.bookingId === first.bookingId)).toBe(false);
   });
 });
 

@@ -1267,6 +1267,21 @@ const zh: Record<keyof typeof en, string> = {
   "hrd.cx.current": "此预订是在条款被记录之前创建的，因此显示的是场馆目前的条款。",
   "hrd.cx.arrived": "顾客已签到。他们无法在线取消：在此取消由您决定，日志会注明他们已签到。",
   "hrd.cx.codeShown": "已向顾客显示门禁码。这不妨碍他们按预订条款取消。",
+  "attemptReview.title": "中断的预订请求",
+  "attemptReview.help": "请核对预订及原始记录中未完成的步骤或付款。对账仅记录您的核查，不会修正付款、退款或预订。",
+  "attemptReview.unknownPlan": "原始预订计划不明。",
+  "attemptReview.missing": "未预订的日期：{dates}",
+  "attemptReview.recorded": "已记录预订金额 {total}；已记录分摊款/订金 {shares}",
+  "attemptReview.method": "已记录付款方式：{method}",
+  "attemptReview.onlinePaid": "记录显示已在线付款。",
+  "attemptReview.account": "已记入账户；请核对发票。",
+  "attemptReview.online": "已发起在线付款；请通过付款记录或支付服务商核实当前状态。",
+  "attemptReview.hold": "已记录未付款保留时限；请核对预订。",
+  "attemptReview.done": "标记为已核查",
+  "attemptReview.confirm": "确认此请求已核查？",
+  "attemptReview.ack": "我已核对预订和付款记录，并通过正常流程解决未完成事项。此操作仅关闭核查，不会创建、取消或支付任何预订。",
+  "attemptReview.changed": "此请求已变更或已核查。请查看刷新后的列表。",
+  "attemptReview.more": "显示前 20 个请求，核查后将显示更多。",
 };
 
 export default zh;

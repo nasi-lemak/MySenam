@@ -110,6 +110,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "checkin.confirmed": "Confirmed a customer's own check-in as attendance",
   "checkin.verified": "Checked a customer in by their QR code or booking code",
   "safety.flag_resolved": "Decided a booking left for a decision",
+  "booking.attempt_reconciled": "Reviewed an interrupted booking request",
   "no-show.reviewed": "Reviewed a host's no-show mark in an open game",
   "signoff.bookings_flagged": "Flagged bookings after a sign-off was taken back",
   "lesson.coach_changed": "Gave a lesson to another coach",
