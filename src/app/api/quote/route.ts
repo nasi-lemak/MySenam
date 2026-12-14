@@ -191,7 +191,10 @@ export async function GET(req: NextRequest) {
         : { ok: false, error: checked.error, ...(checked.code ? { code: checked.code } : {}), ...(checked.vars ? { vars: checked.vars } : {}) };
     const hours = (priced.span.end - priced.span.start) / 60;
     const where = { venueId: court.venueId, code: asked, sport: activity ?? court.sport, hours, startMin: priced.span.start, endMin: priced.span.end };
-    promo = proof && proved === null ? { ok: false, code: "PROMO_COUNTER_PROOF", error: "The counter authorization is invalid or expired." } : said(await quotePromo({ ...where, date, price: priced.quote.court, customer }));
+    const checked = await quotePromo({ ...where, date, price: priced.quote.court, customer });
+    promo = proof && (proved === null || (checked.ok && !checked.promo.firstTime))
+      ? { ok: false, code: "PROMO_COUNTER_PROOF", error: "The counter authorization is invalid or expired." }
+      : said(checked);
     // A weekly booking: the code on every week, each on its own date and price and in turn for its uses, as the
     // booking will claim it (a week it would not cover is said, with why); a week not booked, nothing.
     if (series) {
