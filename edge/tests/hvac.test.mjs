@@ -51,9 +51,9 @@ test("controller requires HVAC apply, waits dwell, resets on outage and override
   await cycles(tick,1);assert.deepEqual(writes,[true,false]);
 });
 test("demand boundary is rechecked immediately before writing",async()=>{
-  let time=now, calls=0;
+  let time=now, calls=0, writes=0;
   const light={entity:"light",override:"light:override",courtIds:[1],autoOff:false};
   const cloud=async path=>path==="/api/v1/venue"?{venue:{id:1,timeZone:"Asia/Kuala_Lumpur",courts:[{id:1}]}}:path.includes("bookings")?{bookings:[booking(1,-1,0.1)],next:null}:{occupancy:[],next:null};
-  const tick=controller({config:{...config,leadMinutes:0,tailMinutes:0,outputs:[light]},cloud,dryRun:false,clock:()=>time,log:()=>{},adapter:{read:async()=>{if(++calls===3)time+=7000;return false;},set:async()=>{throw Error("must not send");}}});
-  assert.equal(await tick(),false);assert.equal(calls,3);
+  const tick=controller({config:{...config,leadMinutes:0,tailMinutes:0,outputs:[light]},cloud,dryRun:false,clock:()=>time,log:()=>{},adapter:{read:async()=>{if(++calls===3)time+=7000;return false;},set:async()=>{writes++;throw Error("must not send");}}});
+  assert.equal(await tick(),false);assert.equal(calls,3);assert.equal(writes,0);
 });

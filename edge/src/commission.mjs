@@ -96,7 +96,7 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
       adapter = { id, kind, url: await answer("Known private Shelly origin"), deviceId: await answer("Expected Shelly device ID from its label or trusted local UI"),
         passwordEnv: await secretRef("MYSENAM_EDGE_SHELLY_" + (adapters.length + 1)) };
     } else if (kind === "bacnet-ip") {
-      show("BACnet/IP is unauthenticated. Only BMS-owned non-commandable lighting demand values, not direct outputs, are supported.");
+      show("BACnet/IP is unauthenticated. Only BMS-owned non-commandable demand values, not direct equipment outputs, are supported.");
       need(await choice("Confirm isolated network and BMS engineer-approved demand mapping (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
       adapter = { id, kind, host: await answer("Known private IPv4 address"), port: await numeric("BACnet UDP port", 1, 65535, 47808),
         deviceInstance: await numeric("Expected BACnet device instance", 0, 4194302), isolatedNetwork: true, bmsDemandOnly: true, timeoutMs: 1000 };
@@ -122,7 +122,7 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
     adapters.push(adapter);
     do {
       need(outputs.length < 64, "too-many-outputs");
-      const outputId = await identifier("Opaque lighting circuit ID", "circuit-" + (outputs.length + 1));
+      const outputId = await identifier("Opaque circuit or cooling zone ID", "circuit-" + (outputs.length + 1));
       need(!outputs.some(o => o.id === outputId), "duplicate-circuit");
       const courtIds = courtSelection(venue, await answer("Court IDs served by this physical circuit (comma separated)"));
       const links = missingLinks(venue, courtIds);
@@ -170,7 +170,7 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
   const config = { version: 2, venueId, mysenamUrl, reportHealth, pollSeconds: 30, leadMinutes: 5, tailMinutes: 10, adapters, outputs };
   validate(config); // Same validation as the service; no hardware writes.
   show("All automatic-off flags are disabled. No service will be started.");
-  need(await choice("Save ordinary-lighting configuration only (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
+  need(await choice("Save approved lighting/HVAC demand configuration (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
   return config;
 }
 

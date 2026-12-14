@@ -183,6 +183,7 @@ export function controller({ config, cloud, adapter, dryRun = true, hvacApply = 
       try {
         assert(fresh(), "stale-snapshot");
         const override = await adapter.read(o.override);
+        assert(typeof override === "boolean", "unknown-override");
         if (override) { health.set(o.entity, "override"); empty.delete(o.entity); dwell.forget(o.entity); log(o.entity + " manual override"); continue; }
         const current = await adapter.read(o.entity);
         assert(typeof current === "boolean" && fresh(), "unknown-or-stale-device-state");
@@ -195,8 +196,11 @@ export function controller({ config, cloud, adapter, dryRun = true, hvacApply = 
         if (o.hvac && !dwell.ready(o.entity, current, o.hvac, monotonic())) { log(o.entity + " HVAC demand dwell"); continue; }
         if (dryRun || (o.hvac && !hvacApply)) { log(o.entity + " dry-run " + (on ? "on" : "off")); continue; }
         // Check again immediately before a command. Do not toggle or retry a write blindly.
-        if (await adapter.read(o.override)) { health.set(o.entity, "override"); empty.delete(o.entity); dwell.forget(o.entity); continue; }
-        const commandFresh = () => fresh() && demandAt(windows, config, o, clock()) === on;
+        const finalOverride = await adapter.read(o.override);
+        assert(typeof finalOverride === "boolean", "unknown-override");
+        if (finalOverride) { health.set(o.entity, "override"); empty.delete(o.entity); dwell.forget(o.entity); continue; }
+        const commandFresh = () => fresh() && demandAt(windows, config, o, clock()) === on &&
+          (!o.hvac || dwell.ready(o.entity, current, o.hvac, monotonic()));
         assert(commandFresh(), "stale-or-changed-demand");
         await adapter.set(o.entity, on, commandFresh);
         const actual = await adapter.read(o.entity);

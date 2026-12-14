@@ -275,7 +275,10 @@ in dry-run; `--apply --hvac-apply` requires explicit operator approval.
 The health report uses the existing opaque circuit states, not temperatures,
 equipment telemetry or per-output mode. If lighting is in apply mode but
 HVAC is not, the gateway's overall report still says apply. The local log
-shows dry-run/dwell decisions. No HVAC hardware or BMS has been verified.
+shows dry-run/dwell decisions. Five focused HVAC scenarios passed using exact module/test bodies in an
+isolated V8 sandbox with injected test/assertion and URLSearchParams/performance
+shims. Full Node package and application regression, configuration integration
+and actual BMS/hardware commissioning remain unverified.
 
 ## Separate local access authorizer
 
