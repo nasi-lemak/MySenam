@@ -143,3 +143,9 @@ export async function groupPlanHostBooking(plan: GroupPlanView, scope?: number[]
   if (!found?.view.calendarAvailable || !found.bookingCode || found.bookingId === null) return null;
   return { code: found.bookingCode, id: found.bookingId };
 }
+
+/** Server-only booking identity for the explicit payment-share handoff, subject to the shared plan's live checks. */
+export async function groupPlanShareBookingId(plan: GroupPlanView, scope?: number[]): Promise<number | null> {
+  const found = await readGroupPlanCourt(plan, scope);
+  return found?.view.calendarAvailable ? found.bookingId : null;
+}
