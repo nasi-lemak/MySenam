@@ -76,7 +76,7 @@ the same command plus `--apply`. Automatic off remains disabled unless explicitl
 enabled per output and approved on site. Use independent physical override and
 safety lighting. Manual override checks are not an atomic electrical interlock.
 
-For a container, build with `docker build -t mysenam-edge:0.6.0 edge` from the
+For a container, build with `docker build -t mysenam-edge:0.7.0 edge` from the
 repository root. Mount only the private configuration and broker credential files
 read-only, pass environment secrets securely, and use an appropriate local
 network configuration (loopback broker/HA requires host networking on Linux or a
@@ -241,6 +241,48 @@ Home Assistant is optional; legacy config without a version still works through
 `node scripts/iot-bridge.mjs` from the repository root. Do not expose it publicly
 or share its token with the cloud. See the [existing HA instructions](../docs/integrations/external-api.md#venue-side-multi-brand-lighting-bridge).
 
+## Separate local access authorizer
+
+The access module is not a lighting adapter. It uses a dedicated entry-scope
+key in `MYSENAM_ENTRY_KEY`, never an occupancy key, and a separate private
+config copied from `access.example.json`. Run it as a dedicated restricted
+access-controller service account, separate from the lighting process and its
+environment. One config and key per logical door; the configured door is the
+MySenam court/resource ID. Cloud key scope is venue-wide, not door-bound;
+the local config binds the request to a door, not a compromised key holder.
+Keep the config and program protected from modification by the scanner.
+No public or local TCP listener, no relay commands, no lock/PIN provisioning.
+
+A trusted local reader/integrator invokes `node src/access-cli.mjs /path/to/private-access.json`
+with one JSON message on stdin and closes stdin:
+`{"action":"check","credential":"<scanned token>"}`.
+Never pass credentials on argv, persist them or log stdin/stdout. The scanner
+must not accept untrusted request actions or controller configuration.
+The CLI outputs one JSON decision; absence of a well-formed successful
+decision is refusal or staff assistance. Observe mode is the example default:
+it asks without recording and never returns allow:true, even for eligible
+credentials. Explicit admit mode asks with record:true, so the server checks
+entitlement and capacity and records before returning a positive decision.
+A grant expires at the earlier of the cloud entitlement end and two seconds
+after receipt; consume immediately once, never store or replay it. Keep clocks
+synchronized and enforce a separate local end-to-end deadline (including
+process startup); never use a delayed or cached decision. The command does not
+prove that anybody passed through; a recorded admission can precede a failed
+or unused physical passage, so staff must reconcile those cases. No automatic
+retries of an ambiguous check or exit. Separate controller logic must enforce
+one person per grant and independent physical safety, anti-passback, local
+staff procedures and legal egress. The cloud's existing rules are unchanged.
+
+For an actual completed exit the controller may send
+`{"action":"report_exit","credential":"<scanned token>"}` **after** egress
+has occurred. This is optional reporting only, never permission to exit.
+Observe mode does not send exit reports. Network/credential failure must
+never delay or prevent exit. Entry is online only; no offline allow-list.
+No customer names, scan values or API tokens are returned in CLI decisions,
+but the cloud retains its existing audit events. The local process does not
+maintain a credential database. Use the real controller vendor's certified
+hardware and installer. No physical access integration has been commissioned.
+
 ## Tests and limitations
 
 From this directory run `npm test` (Node's built-in test runner, no booking
@@ -249,7 +291,7 @@ Mocks test contracts, not actual curl/Mosquitto/device behavior. The gateway rep
 or durable command queue. Circuit checks are sequential with a rotating starting
 point and bounded snapshot freshness; large or slow installations need tuning
 and load testing. Automatic off is conservative, not proof nobody is present.
-No firmware updates, remote administration, doors, HVAC or energy meters in
+No firmware updates, remote administration, physical door actuation, HVAC or energy meters in
 this release. Hardware, container and systemd commissioning remain outstanding.
 
 Vendor references: [Shelly RPC](https://shelly-api-docs.shelly.cloud/gen2/General/RPCChannels/),

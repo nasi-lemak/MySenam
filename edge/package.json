@@ -1,6 +1,6 @@
 {
   "name": "@mysenam/edge",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node src/main.mjs",
+    "access": "node src/access-cli.mjs",
     "setup": "node src/setup.mjs init",
     "commission": "node src/setup.mjs check",
     "test": "node --test tests/*.test.mjs",

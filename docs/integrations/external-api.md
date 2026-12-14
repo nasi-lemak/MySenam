@@ -626,6 +626,18 @@ tests in `tests/iot-bridge.test.ts` cover the polling and adapter rules; full
 suite, runtime and real-hardware commissioning remain outstanding.
 
 
+### Local entry authorization adapter
+
+The separate [edge access authorizer](../../edge/README.md#separate-local-access-authorizer)
+provides a local one-message stdin/stdout contract for a trusted access
+integrator, with a separate entry-scope key and fixed court/resource ID.
+Observation never grants; explicit admission mode calls the existing
+entry API with recording and issues a short-lived decision, not an unlock
+command. Exit reporting happens only after independent egress. No offline
+credentials, direct hardware control, PIN provisioning or new cloud rules.
+The key remains venue-scoped; local door mapping is not a server-side key
+restriction. Recording before passage is not proof of passage.
+
 ### Native BACnet/IP lighting demand
 
 A bounded direct-unicast adapter reads device identity, binary inputs and
