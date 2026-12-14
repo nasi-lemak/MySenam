@@ -13,7 +13,7 @@ import {
   summariseCourts,
 } from "../src/lib/facilities";
 import { getVenue, listVenuePage, listVenues, searchAvailability, setCourtFeatures, setVenueAmenities } from "../src/lib/store";
-import { arrivalDirections } from "../src/lib/venue-arrival";
+import { arrivalDirections } from "../src/lib/arrival-directions";
 import { addDays, todayISO } from "../src/lib/time";
 
 /** What venues offer and what their courts are like: shown, compared and searched by. */
