@@ -88,3 +88,34 @@ test("core dry-run, outage and override do not actuate; auto-off is opt-in", asy
   fail = true; assert.equal(await tick(), false);
   fail = false; bookings = []; await tick(); await tick(); assert.deepEqual(writes, [true]);
 });
+
+test("health callback describes checks, override, fault and unavailable snapshots without leaking device settings", async () => {
+  const { config } = prepare({ ...raw, reportHealth: true, outputs: [
+    raw.outputs[0], { ...raw.outputs[0], id: "court2", output: 1, override: 1 },
+    { ...raw.outputs[0], id: "court3", output: 2, override: 2 },
+  ] }, env);
+  let offline = false;
+  const reports = [];
+  const cloud = async (path) => {
+    if (offline) throw Error("offline");
+    if (path === "/api/v1/venue") return { venue: { id: 1, timeZone: "Asia/Kuala_Lumpur", courts: [{ id: 1 }] } };
+    return path.includes("bookings") ? { bookings: [booking], next: null } : { occupancy: [], next: null };
+  };
+  const adapter = {
+    read: async id => {
+      if (id === "court3") throw Error("local secret must not appear");
+      return id === "court2:override";
+    },
+    set: async () => { throw Error("dry run must not write"); },
+  };
+  const tick = controller({ config, cloud, adapter, clock: () => now, log: () => {}, onHealth: r => reports.push(r) });
+  assert.equal(config.reportHealth, true);
+  assert.equal(await tick(), false);
+  assert.deepEqual(reports[0], { snapshot: "ok", circuits: [
+    { id: "court1", state: "checked" }, { id: "court2", state: "override" }, { id: "court3", state: "fault" },
+  ] });
+  offline = true;
+  assert.equal(await tick(), false);
+  assert.deepEqual(reports[1], { snapshot: "unavailable", circuits: config.outputs.map(o => ({ id: o.entity, state: "not_checked" })) });
+  assert.equal(prepare(raw, env).config.reportHealth, false);
+});

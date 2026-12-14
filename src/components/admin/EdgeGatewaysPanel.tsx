@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { EdgeGateway } from "@/lib/edge-health";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -14,25 +14,28 @@ export default function EdgeGatewaysPanel({ venueId }: { venueId: number }) {
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const generation = useRef(0);
   const load = useCallback(async (signal?: AbortSignal) => {
+    const current = ++generation.current;
     try {
       const res = await fetch(`/api/admin/edge-gateways?venueId=${venueId}`, { cache: "no-store", signal });
       if (!res.ok) throw Error("load");
       const d = await readJson(res);
-      if (signal?.aborted) return;
+      if (signal?.aborted || current !== generation.current) return;
       setData({ gateways: d.gateways ?? [], availableKeys: d.availableKeys ?? [] });
       setError(false);
-    } catch { if (!signal?.aborted) setError(true); }
+    } catch { if (!signal?.aborted && current === generation.current) setError(true); }
   }, [venueId]);
   useEffect(() => {
     const ctrl = new AbortController();
     void load(ctrl.signal);
     const timer = setInterval(() => void load(ctrl.signal), 30000);
-    return () => { ctrl.abort(); clearInterval(timer); };
+    return () => { generation.current++; ctrl.abort(); clearInterval(timer); };
   }, [load]);
   async function change(action: "register" | "remove", keyId: number) {
     if (busy) return;
     setBusy(true);
+    generation.current++;
     try {
       const res = await fetch("/api/admin/edge-gateways", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ venueId, action, keyId }) });
       if (!res.ok) throw Error("change");

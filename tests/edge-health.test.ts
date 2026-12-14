@@ -37,6 +37,8 @@ describe("edge heartbeat monitoring", () => {
     expect((await call(made.key, { ...body, secret: "not allowed" })).status).toBe(400);
     expect((await call(made.key)).status).toBe(200);
     expect((await call(made.key)).status).toBe(429);
+    const oversized = await call(made.key, { padding: "x".repeat(8200) });
+    expect(oversized.status).toBe(413);
     const row = (await edgeGateways(venue)).find(g => g.keyId === id)!;
     expect(row.status).toBe("reporting");
     expect(row.report).toEqual(report);
