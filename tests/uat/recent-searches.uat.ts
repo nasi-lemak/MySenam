@@ -17,8 +17,8 @@ describe("homepage recent searches (B172)", () => {
       }
       await guest.page.goto(home);
       await recent.getByText("Recent searches", { exact: true }).waitFor();
-      await recent.getByRole("button", { name: /Badminton.*Evening/ }).waitFor();
-      await recent.getByRole("button", { name: /Badminton.*Morning/ }).waitFor();
+      await recent.getByRole("button", { name: "Book a venue · Badminton · Evening", exact: true }).waitFor();
+      await recent.getByRole("button", { name: "Book a venue · Badminton · Morning", exact: true }).waitFor();
       expect(await recent.getByRole("listitem").count()).toBe(2);
       expect(await recent.getByRole("listitem").first().innerText()).toContain("Evening");
     });
