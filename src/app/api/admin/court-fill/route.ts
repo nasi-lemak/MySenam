@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, denyVenue } from "@/lib/admin-auth";
 import { rateLimitSubject } from "@/lib/rate-limit";
 import { readJsonObject } from "@/lib/api";
+import { releaseExpiredHolds } from "@/lib/holds";
 import { approveFillOffer, courtFillOffers, courtFillReport } from "@/lib/court-fill";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
   const limited = await rateLimitSubject("planVote", "court-fill-read:" + admin.id);
   if (limited) return limited;
+  await releaseExpiredHolds();
   const report = await courtFillReport(admin, venueId, sport, date);
   if (!report) return json({ error: "Choose a listed public venue, sport and date in the next seven days." }, 400);
   return json({ ...report, offers: await courtFillOffers(admin, venueId, sport, date) });
