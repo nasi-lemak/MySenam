@@ -637,6 +637,7 @@ interface BookingRow {
   coach_fee?: number | string;
   account_id?: number | null;
   user_id: number | null;
+  made_on?: SignOffChannel;
   checked_in_at?: string | null;
   checked_out_at?: string | null;
   check_in_source?: string | null;
@@ -9873,7 +9874,9 @@ async function firstTimeRefusal(promo: PromoCode, customer: PromoCustomer | null
     .prepare(
       `SELECT 1 FROM bookings b JOIN courts c ON c.id = b.court_id
         WHERE c.venue_id ${scope.venues} AND b.status <> 'cancelled'
-          AND (b.user_id = ? OR b.phone_key IN ${phones})
+          AND (b.user_id = ? OR b.phone_key IN ${phones}
+            OR EXISTS (SELECT 1 FROM booking_participants bp JOIN participants p ON p.id = bp.participant_id
+                        WHERE bp.booking_id = b.id AND bp.takes_part_as = 'participant' AND p.linked_user_id = ?))
           AND b.id <> ? AND (b.series_code IS NULL OR b.series_code <> ?) AND (b.group_code IS NULL OR b.group_code <> ?)
        UNION ALL
        SELECT 1 FROM passes x WHERE x.venue_id ${scope.venues} AND x.status <> 'void' AND (x.user_id = ? OR phone_key(x.holder_phone) IN ${phones})
@@ -9882,7 +9885,7 @@ async function firstTimeRefusal(promo: PromoCode, customer: PromoCustomer | null
        LIMIT 1`
     )
     .get(
-      scope.param, customer.userId, customer.phone ?? "", customer.userId, customer.bookingId ?? 0, customer.seriesCode ?? "", customer.groupCode ?? "",
+      scope.param, customer.userId, customer.phone ?? "", customer.userId, customer.userId, customer.bookingId ?? 0, customer.seriesCode ?? "", customer.groupCode ?? "",
       scope.param, customer.userId, customer.phone ?? "", customer.userId,
       scope.param, customer.userId, customer.phone ?? "", customer.userId
     );
@@ -10012,7 +10015,7 @@ export type PromoApplyResult =
  * or a pass, and the day's takings — sees the discounted figure without
  * knowing promo codes exist.
  */
-export async function applyPromo(bookingId: number, code: string): Promise<PromoApplyResult> {
+export async function applyPromo(bookingId: number, code: string, counterProof?: string): Promise<PromoApplyResult> {
   const db = getDb();
   const row = await db
     .prepare(
@@ -10029,8 +10032,13 @@ export async function applyPromo(bookingId: number, code: string): Promise<Promo
 
   const court = await getCourt(booking.courtId);
   if (!court) return refuse("COURT_NOT_FOUND");
-  const customer: PromoCustomer = { userId: row.user_id ?? null, phone: booking.phone, bookingId: booking.id, seriesCode: booking.seriesCode ?? null, groupCode: booking.groupCode ?? null };
   const asked = await getPromoCode(court.venueId, code);
+  const counterIdentity = async () => counterProof && row.made_on === "staff" && asked?.firstTime && !booking.seriesCode && !booking.groupCode
+    ? (await import("./counter-promo-proof")).counterPromoUser(counterProof, court.venueId, code, booking.phone)
+    : null;
+  const proved = await counterIdentity();
+  if (counterProof && proved === null) return refuse("PROMO_COUNTER_PROOF");
+  const customer: PromoCustomer = { userId: row.made_on === "staff" || row.made_on === "api" ? proved : row.user_id ?? null, phone: booking.phone, bookingId: booking.id, seriesCode: booking.seriesCode ?? null, groupCode: booking.groupCode ?? null };
   // One discount at a time, unless the venue and the code both allow a concession with it (lib/discounts.ts).
   // (A code that is not there at all: where no code could go with what is on the booking, that is the reason.)
   const stacked = await stackRefusal(booking.id, { kind: "promo", combinable: asked?.combinable === true });
@@ -10069,6 +10077,7 @@ export async function applyPromo(bookingId: number, code: string): Promise<Promo
       // One customer cannot take a code's every use: counted by phone, however it is typed.
       if (fresh.maxPerCustomer !== null && (await promoUsesByPhone(fresh.id, booking.phone)) >= fresh.maxPerCustomer) throw new Error("LIMIT");
       // A first-time code: asked again here; between two requests at once, the unique key on the use decides (migration 0400).
+      if (counterProof && (!fresh.firstTime || await counterIdentity() !== customer.userId)) throw new PromoRefused(refuse("PROMO_COUNTER_PROOF"));
       const notFirst = await firstTimeRefusal(fresh, customer);
       if (notFirst) throw new PromoRefused(notFirst);
       const firstKey = fresh.firstTime && customer.userId !== null ? (await firstTimeScope(fresh, customer.userId)).key : null;
