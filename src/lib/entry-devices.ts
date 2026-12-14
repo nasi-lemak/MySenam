@@ -301,6 +301,12 @@ export async function entryCheck(input: Asked): Promise<EntryAnswer> {
 export async function entryExit(input: Omit<Asked, "record">): Promise<ExitAnswer> {
   const raw = typeof input.credential === "string" ? input.credential.trim() : "";
   const door = await doorOf(input.venueId, input.door);
+  // An invalid explicit door must not fall back to venue-wide checkout.
+  // Egress remains unconditional; only the occupancy mutation is refused.
+  if (door === false) {
+    await logEvent(input.venueId, input.keyId, { action: "exit", courtId: null, userId: null, bookingId: null, entryId: null, allowed: true, reason: "not_in", recorded: false });
+    return { allow: true, reason: "not_in" };
+  }
   const courtId = door ? door.id : null;
   const db = getDb();
   const now = new Date().toISOString();
@@ -326,7 +332,7 @@ export async function entryExit(input: Omit<Asked, "record">): Promise<ExitAnswe
   } else {
     const token = checkInTokenOf(raw);
     const row = token
-      ? ((await db.prepare("SELECT b.id FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.check_in_token = ? AND c.venue_id = ?").get(token, input.venueId)) as
+      ? ((await db.prepare(`SELECT b.id FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.check_in_token = ? AND c.venue_id = ? ${courtId ? "AND c.id = ?" : ""}`).get(token, input.venueId, ...(courtId ? [courtId] : []))) as
           | { id: number }
           | undefined)
       : undefined;

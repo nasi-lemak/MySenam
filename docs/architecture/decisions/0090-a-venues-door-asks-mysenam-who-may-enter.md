@@ -135,3 +135,5 @@ An optional local process uses the existing entry API with a separate entry-only
 ## Amendment (14 December 2026): booking-driven cooling demand
 
 HVAC is a separate explicit opt-in per BMS-approved BACnet demand point, with independent accepted-demand feedback, local override, shared booked-court mapping and conservative observed-demand dwell. The local BMS owns equipment protection, safety and loss-of-supervision policy; no direct compressor, setpoint or ventilation commands. Lighting apply alone does not enable HVAC. See [commissioning](../../../edge/README.md#booking-driven-hvac-demand).
+## Amendment (14 December 2026): separate access preview
+A local standalone access reader package previews online decisions at one fixed court with a dedicated entry key and record false. It never actuates, caches grants, records attendance or gates exit. The key remains venue-scoped at the server. Explicit invalid exit mappings do not mutate attendance; booking QR exits respect the requested court. Egress stays independent. See [access preview](../../../edge/access/README.md). Vendor-issued offline credentials remain blocked.
