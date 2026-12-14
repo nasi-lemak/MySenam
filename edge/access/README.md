@@ -38,6 +38,8 @@ Egress must work locally without the gateway, network or MySenam. This preview
 does not call the exit endpoint. No hardware or vendor interoperability has
 been verified. TTLock/Igloohome provisioning remains blocked on vendor access.
 
-Run `npm test` in this directory for mock tests. See the
+Run `npm test` in this directory for mock tests. Five focused client tests
+passed in Node 22.16.0 using hash-matched committed source and test files.
+The CLI, server regression, real entry API and hardware were not exercised. See the
 [entry API](../../docs/integrations/external-api.md#for-devices) for authoritative
 authorization and recording rules.
