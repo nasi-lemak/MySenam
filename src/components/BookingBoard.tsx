@@ -1245,6 +1245,10 @@ function BookingForm({
     !atCounter && !split && named.length > 0 ? `&participantIds=${named.join(",")}${customerTakesPart ? "&customerTakesPart=1" : ""}` : "";
   // A promo code, checked with the price before booking (app/api/quote), so nobody is booked at full price by surprise.
   const [promoCode, setPromoCode] = useState("");
+  const [counterPromoProof, setCounterPromoProof] = useState("");
+  const proofAllowed = Boolean(atCounter && weeks === 1 && !groupIds && named.length === 0 && court.id !== ANY_COURT && !concession && !asGuest);
+  const proofAsked = proofAllowed ? counterPromoProof.trim() : "";
+  const proofPhone = proofAsked ? phone.trim() : "";
   const promoAsked = !concession || codeWithConcession ? promoCode.trim() : "";
   // The price, as the server will charge it: worked out there, shown before booking.
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -1263,7 +1267,7 @@ function BookingForm({
           // Who takes part, so each person's own membership prices their place as the booking will (lib/entitlements.ts).
           peopleKey ? peopleKey : forOthers ? "&forOthers=1" : ""
         }${promoAsked ? `&promoCode=${encodeURIComponent(promoAsked)}` : ""}`,
-        { cache: "no-store" }
+        { cache: "no-store", ...(proofAsked && promoAsked && /^[+0-9 -]{7,20}$/.test(proofPhone) ? { headers: { "x-counter-promo-proof": proofAsked, "x-counter-promo-phone": proofPhone } } : {}) }
       )
         .then((res) => readJson(res))
         .then((data) => live && typeof data.total === "number" && setQuote({ others: [], ...data }))
@@ -1273,7 +1277,7 @@ function BookingForm({
       live = false;
       clearTimeout(timer);
     };
-  }, [court.id, court.venueId, court.sport, counted, date, start, end, games, players, moreKey, forOthers, peopleKey, promoAsked, weeks]);
+  }, [court.id, court.venueId, court.sport, counted, date, start, end, games, players, moreKey, forOthers, peopleKey, promoAsked, weeks, proofAsked, proofPhone]);
   // A concession for one person's place (lib/entitlements.ts): whose, among those taking part; off their place's share alone.
   const onePlace = concession?.scope === "participant";
   const whoCanHave: { id: number | null; name: string }[] = [
@@ -1539,7 +1543,7 @@ function BookingForm({
     setCounterOffer(null);
     setCounterExtra({});
     setAcceptedTotal(null);
-  }, [court.id, start, length, date, phone, weeks, asGuest, hostPhone, promoCode, concession?.id, withExtras]);
+  }, [court.id, start, length, date, phone, weeks, asGuest, hostPhone, promoCode, counterPromoProof, concession?.id, withExtras]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -1574,6 +1578,10 @@ function BookingForm({
   async function send(extra: typeof counterExtra) {
     if (!atCounter && forIds.length === 0 && !meToo) {
       onError(t("pbk.nobody"));
+      return;
+    }
+    if (counterPromoProof.trim() && (!proofAllowed || !promoAsked || !codeOk?.firstTime || withExtras === null)) {
+      onError(t("err.PROMO_COUNTER_PROOF"));
       return;
     }
     lastExtra.current = extra;
@@ -1636,6 +1644,7 @@ function BookingForm({
               : {}),
           // Not sent where it would be refused at once: a concession chosen where the venue gives one discount at a time.
           promoCode: ((!concession || codeWithConcession) && promoCode.trim()) || undefined,
+          ...(proofAsked && promoAsked ? { counterPromoProof: proofAsked } : {}),
           addons: pickedList(picked),
           marketing: email.trim() !== "" && marketing,
           ...(concession
@@ -2235,10 +2244,17 @@ function BookingForm({
           id="promo-code"
           ref={promoField}
           value={promoCode}
-          onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+          onChange={(e) => { setPromoCode(e.target.value.toUpperCase()); setCounterPromoProof(""); }}
           placeholder="RAYA20"
           className={`w-32 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-brand-500 focus:outline-none ${TAP}`}
         />
+        {atCounter && promoCode.trim() && (proofAllowed || counterPromoProof) && (
+          <label className="basis-full space-y-1">
+            <span>{t("cpromo.proof")}</span>
+            <input value={counterPromoProof} maxLength={1024} onChange={(e) => setCounterPromoProof(e.target.value.trim())} autoComplete="off" spellCheck={false} className="block min-h-11 w-full rounded-md border border-slate-300 px-2" />
+            <span className="block text-xs text-slate-600">{t(proofAllowed ? "cpromo.deskHint" : "cpromo.singleOnly")}</span>
+          </label>
+        )}
         {promoAsked !== "" &&
           (codeRefusal !== null ? (
             <span role="alert" className="basis-full text-red-700" data-testid="promo-refused">
