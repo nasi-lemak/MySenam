@@ -229,13 +229,13 @@ describe("customer-authorized counter promo (B162)", () => {
     await verify(me);
     await code(lone, "DESK5");
     const proof = (await issueCounterPromoProof(me.id, lone, "DESK5"))!;
-    const first = await createBooking({ courtId: court[lone], date: day(16), hours: [10], name: me.name, phone: me.phone, by: "staff" });
+    const first = await createBooking({ courtId: court[lone], date: day(12), hours: [10], name: me.name, phone: me.phone, by: "staff" });
     if (!first.ok) throw new Error(first.error);
     expect(await applyPromo(first.booking.id, "DESK5")).toMatchObject({ ok: false, code: "PROMO_FIRST_TIME_SIGN_IN" });
     expect(await applyPromo(first.booking.id, "DESK5", proof)).toMatchObject({ ok: true, discount: 5, newTotal: 15 });
     expect(await getDb().prepare("SELECT user_id FROM bookings WHERE id = ?").get(first.booking.id)).toEqual({ user_id: null });
     expect(await getDb().prepare("SELECT first_key FROM promo_uses WHERE booking_id = ?").get(first.booking.id)).toEqual({ first_key: `v${lone}:u${me.id}` });
-    const second = await createBooking({ courtId: court[lone], date: day(16), hours: [11], name: me.name, phone: me.phone, by: "staff" });
+    const second = await createBooking({ courtId: court[lone], date: day(12), hours: [11], name: me.name, phone: me.phone, by: "staff" });
     if (!second.ok) throw new Error(second.error);
     expect(await applyPromo(second.booking.id, "DESK5", proof)).toMatchObject({ ok: false, code: "PROMO_FIRST_TIME_ONLY" });
   });
@@ -244,9 +244,9 @@ describe("customer-authorized counter promo (B162)", () => {
     const me = await account("0171110023");
     await verify(me);
     const proof = (await issueCounterPromoProof(me.id, lone, "DESK5"))!;
-    const online = await book(lone, day(17), 10, { phone: me.phone, userId: me.id });
+    const online = await book(lone, day(13), 10, { phone: me.phone, userId: me.id });
     expect(await applyPromo(online.id, "DESK5", proof)).toMatchObject({ ok: false, code: "PROMO_COUNTER_PROOF" });
-    const wrong = await createBooking({ courtId: court[lone], date: day(17), hours: [11], name: me.name, phone: "0171110024", by: "staff" });
+    const wrong = await createBooking({ courtId: court[lone], date: day(13), hours: [11], name: me.name, phone: "0171110024", by: "staff" });
     if (!wrong.ok) throw new Error(wrong.error);
     expect(await applyPromo(wrong.booking.id, "DESK5", proof)).toMatchObject({ ok: false, code: "PROMO_COUNTER_PROOF" });
   });
