@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 
 /** An explicit, limited consent; never a sign-in or a customer lookup. */
 export default function CounterPromoProof({ venueId }: { venueId: number }) {
@@ -24,6 +25,8 @@ export default function CounterPromoProof({ venueId }: { venueId: number }) {
       const data = await readJson(response);
       if (!response.ok || typeof data.proof !== "string") throw new Error(translateError(t, data) || t("form.failed"));
       setProof(data.proof);
+      // Said as shown: what appeared, and for how long it is good.
+      announce(`${t("cpromo.proof")}. ${t("cpromo.expires")}`);
     } catch (err) { setError(err instanceof Error ? err.message : t("form.failed")); }
     finally { setBusy(false); }
   }
@@ -41,7 +44,7 @@ export default function CounterPromoProof({ venueId }: { venueId: number }) {
         <label className="block">{t("cpromo.proof")}
           <textarea readOnly value={proof} rows={3} onFocus={(e) => e.target.select()} className="block w-full rounded-md border p-2 font-mono text-xs" />
         </label>
-        <button type="button" className="min-h-11 underline" onClick={async () => { try { await navigator.clipboard.writeText(proof); setCopied(true); } catch { setCopied(false); } }}>{t(copied ? "cpromo.copied" : "cpromo.copy")}</button>
+        <button type="button" className="min-h-11 underline" onClick={async () => { try { await navigator.clipboard.writeText(proof); setCopied(true); announce(t("cpromo.copied")); } catch { setCopied(false); } }}>{t(copied ? "cpromo.copied" : "cpromo.copy")}</button>
         <p className="text-xs text-slate-600">{t("cpromo.expires")}</p>
       </div>}
       {error && <p role="alert" className="mt-2 text-red-700">{error}</p>}

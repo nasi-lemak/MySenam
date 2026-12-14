@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { readJson } from "@/lib/read-response";
+import { announce } from "@/components/ui/Announcer";
 import { addDays } from "@/lib/time";
 import { shortDate } from "@/lib/region";
 import type { T } from "@/lib/i18n";
@@ -13,6 +14,9 @@ export function CreateGroupPlan({ t, choices, returnPath }: { t: T; choices: Sea
   const [alternate, setAlternate] = useState("");
   const [path, setPath] = useState("");
   const [status, setStatus] = useState<"idle" | "saving" | "signIn" | "error">("idle");
+  // The button pressed goes once the plan is made: the focus goes on to the link that opens it.
+  const made = useRef<HTMLAnchorElement>(null);
+  useEffect(() => { if (path) made.current?.focus(); }, [path]);
 
   async function create() {
     setStatus("saving");
@@ -30,6 +34,7 @@ export function CreateGroupPlan({ t, choices, returnPath }: { t: T; choices: Sea
       if (!response.ok || typeof data.path !== "string" || !/^\/plan\/[a-f0-9]{36}$/.test(data.path)) throw new Error();
       setPath(data.path);
       setStatus("idle");
+      announce(t("ann.done"));
     } catch {
       setStatus("error");
     }
@@ -42,7 +47,7 @@ export function CreateGroupPlan({ t, choices, returnPath }: { t: T; choices: Sea
       </button>
       {open && (
         <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
-          {path ? <Link href={path} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("poll.open")}</Link> : (
+          {path ? <Link ref={made} href={path} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("poll.open")}</Link> : (
             <>
               <p className="text-slate-600">{t("poll.start", { date: shortDate(choices.date, t.locale, true) })}</p>
               <label className="block">{t("poll.alternate")}
