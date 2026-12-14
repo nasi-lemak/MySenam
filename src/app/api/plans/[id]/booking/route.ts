@@ -16,8 +16,11 @@ export async function POST(req: NextRequest, { params }: Context) {
   if (limited) return limited;
   const body = await readJsonObject(req);
   if (body instanceof NextResponse) return body;
+  const revision = body.revision ?? 0;
+  if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0 || revision > 2147483647)
+    return NextResponse.json({ error: "Invalid revision." }, { status: 400 });
   const { id } = await params;
-  if (!(await linkGroupBooking(id, user.id, (await storefrontForRequest(req))?.venueIds)))
+  if (!(await linkGroupBooking(id, user.id, (await storefrontForRequest(req))?.venueIds, revision)))
     return NextResponse.json({ error: "No matching confirmed booking could be shared." }, { status: 409 });
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
 }
