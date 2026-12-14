@@ -27,7 +27,7 @@ import { ManagementPrint } from "./ManagementPrint";
 import { ReportDisclosure } from "./ReportDisclosure";
 import { chartDomain, monthIsPartial, occupancyPercent } from "@/lib/report-visuals";
 import type { ManagedVenue } from "./shared";
-import { money, intlTag, hourHeading } from "@/lib/region";
+import { money, intlTag, hourHeading, shortDate } from "@/lib/region";
 import { STAFF_TAP } from "@/components/ui/Button";
 
 /* ---------------- Reports tab ---------------- */
@@ -319,7 +319,7 @@ export function ReportsTab({
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-900">{t("rpt.layout.headlines")}</h3>
-            <span className="text-xs tabular-nums text-slate-500">{report.from} — {report.to}</span>
+            <span className="text-xs tabular-nums text-slate-500">{shortDate(report.from, t.locale, true)} – {shortDate(report.to, t.locale, true)}</span>
           </div>
           {/* The four numbers the period is judged on. */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -524,15 +524,15 @@ export function ReportsTab({
                     ] as [string, string, string][]
                   ),
                 ].map(([label, value, note]) => (
+                  // A term and its two descriptions straight in the group, as a list of definitions takes them; the value
+                  // wraps under the label on a phone rather than running off it.
                   <div
                     key={label}
-                    className="flex items-baseline justify-between gap-3 border-b border-slate-100 pb-2 last:border-0"
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-slate-100 pb-2 last:border-0"
                   >
-                    <div>
-                      <dt className="font-medium text-slate-700">{label}</dt>
-                      <dd className="text-xs text-slate-500">{note}</dd>
-                    </div>
-                    <div className="shrink-0 font-semibold text-slate-900">{value}</div>
+                    <dt className="min-w-0 font-medium text-slate-700">{label}</dt>
+                    <dd className="ml-auto text-right font-semibold text-slate-900">{value}</dd>
+                    {note && <dd className="basis-full text-xs text-slate-500">{note}</dd>}
                   </div>
                 ))}
               </dl>
@@ -862,7 +862,7 @@ export function WeekGrid({ cells }: { cells: SlotFullness[] }) {
                       title={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })}
                       className={`rounded text-center font-semibold tabular-nums ${shade(fraction)}`}
                     >
-                      <button type="button" className={`block min-h-8 w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2 ${STAFF_TAP}`} aria-label={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })} aria-pressed={selected === `${weekday}:${h}`} onClick={() => setSelected(selected === `${weekday}:${h}` ? null : `${weekday}:${h}`)}>{occupancyPercent(fraction, intlTag(t.locale))}</button>
+                      <button type="button" className={`block min-h-8 w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2 ${STAFF_TAP}`} aria-label={`${occupancyPercent(fraction, intlTag(t.locale))} · ${t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })}`} aria-pressed={selected === `${weekday}:${h}`} onClick={() => setSelected(selected === `${weekday}:${h}` ? null : `${weekday}:${h}`)}>{occupancyPercent(fraction, intlTag(t.locale))}</button>
                     </td>
                   );
                 })}

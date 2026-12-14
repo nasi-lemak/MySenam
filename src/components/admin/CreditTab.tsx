@@ -190,7 +190,7 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
           )}
 
           <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-4">
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-slate-600">
               {t("cr.topUpField")}
               <input
                 type="number"
@@ -494,7 +494,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
 
       <form onSubmit={issue} className="mt-4 flex flex-wrap items-end gap-2">
         {venues.length > 1 && (
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-slate-600">
             {t("c.venue")}
             <select
               value={venueId}
@@ -509,7 +509,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
             </select>
           </label>
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.pass")}
           <select
             required
@@ -545,7 +545,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
         )}
         {custom && (
         <>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.passName")}
           <input
             required
@@ -554,7 +554,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-56 ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.sport")}
           <select
             value={form.sport}
@@ -570,7 +570,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
           </select>
         </label>
         {coaches.length > 0 && (
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-slate-600">
             {t("cr.for")}
             <select
               value={form.coachId}
@@ -586,7 +586,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
             </select>
           </label>
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.spends")}
           <select
             value={form.kind}
@@ -597,7 +597,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
             <option value="time">{t("cr.courtTime")}</option>
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("ent.cr.covers")}
           <select
             value={form.scope}
@@ -610,7 +610,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
             <option value="places">{t("ent.cr.scopePlaces")}</option>
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {form.kind === "time" ? t("cr.hoursOfCourtTime") : t("cr.entries")}
           <input
             type="number"
@@ -624,7 +624,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
           />
         </label>
         {form.kind === "session" && (
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-slate-600">
             {t("cr.entryCovers")}
             <input
               type="number"
@@ -637,7 +637,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
             />
           </label>
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.longestBooking")}
           <input
             type="number"
@@ -653,7 +653,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
         )}
         {(custom || otherTerms) && (
           <>
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-slate-600">
               {t("cr.price")}
               <input
                 type="number"
@@ -665,7 +665,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
                 className={`mt-1 w-24 ${inputClass}`}
               />
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-slate-600">
               {t("cr.expires")}
               <input
                 type="date"
@@ -677,7 +677,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
               />
               <StaffDateWords value={form.expiresOn} />
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-slate-600">
               {t("p8b.price.reason")}
               <input
                 required
@@ -692,7 +692,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
           </>
         )}
         {product && !otherTerms && <p className="self-center text-xs text-slate-600">{t("p8b.prod.sellsAt", { price: money(product.price), days: product.validDays })}</p>}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.holder")}
           <input
             required
@@ -702,7 +702,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-40 ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("c.phone")}
           <input
             required
@@ -712,7 +712,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-36 ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.accountEmail")}
           <input
             type="email"
@@ -1093,7 +1093,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
       )}
       <form onSubmit={create} className="mt-4 flex flex-wrap items-end gap-2">
         {venues.length > 1 && (
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-slate-600">
             {t("c.venue")}
             <select
               value={venueId}
@@ -1108,7 +1108,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             </select>
           </label>
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.code")}
           <input
             required
@@ -1119,7 +1119,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-32 font-mono ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.promoFor")}
           <input
             required
@@ -1129,7 +1129,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-56 ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.type")}
           <select
             value={form.kind}
@@ -1140,7 +1140,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             <option value="amount">{t("cr.amountOff")}</option>
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {form.kind === "percent" ? t("cr.percent") : t("cr.ringgit")}
           <input
             type="number"
@@ -1152,7 +1152,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-24 ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.sport")}
           <select
             value={form.sport}
@@ -1167,7 +1167,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             ))}
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.minHours")}
           <input
             type="number"
@@ -1178,7 +1178,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-24 ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("c.from")}
           <input
             type="date"
@@ -1189,7 +1189,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
           />
           <StaffDateWords value={form.validFrom} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("c.until")}
           <input
             type="date"
@@ -1201,7 +1201,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
           />
           <StaffDateWords value={form.validTo} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.limit")}
           <input
             type="number"
@@ -1213,7 +1213,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-20 ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.perCustomer")}
           <input
             type="number"
@@ -1225,7 +1225,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-20 ${inputClass}`}
           />
         </label>
-        <fieldset className="flex flex-col text-xs font-medium text-slate-500" title={t("cr.promoDaysHint")}>
+        <fieldset className="flex flex-col text-xs font-medium text-slate-600" title={t("cr.promoDaysHint")}>
           <legend>{t("cr.promoDays")}</legend>
           <span className="mt-1 flex flex-wrap gap-1">
             {WEEK.map((d) => {
@@ -1244,11 +1244,11 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             })}
           </span>
         </fieldset>
-        <label className="flex flex-col text-xs font-medium text-slate-500" title={t("cr.promoHoursHint")}>
+        <label className="flex flex-col text-xs font-medium text-slate-600" title={t("cr.promoHoursHint")}>
           {t("cr.promoHoursFrom")}
           <input type="time" step={60} value={form.fromTime} onChange={(e) => setForm({ ...form, fromTime: e.target.value })} className={`mt-1 ${inputClass}`} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500" title={t("cr.promoHoursHint")}>
+        <label className="flex flex-col text-xs font-medium text-slate-600" title={t("cr.promoHoursHint")}>
           {t("cr.promoHoursUntil")}
           <input type="time" step={60} value={form.untilTime} onChange={(e) => setForm({ ...form, untilTime: e.target.value })} className={`mt-1 ${inputClass}`} />
         </label>
@@ -1271,7 +1271,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
           {t("cr.firstTime")}
         </label>
         {branches.length > 0 && (
-          <fieldset className="flex flex-col text-xs font-medium text-slate-500" title={t("cr.alsoAtHint")}>
+          <fieldset className="flex flex-col text-xs font-medium text-slate-600" title={t("cr.alsoAtHint")}>
             <legend>{t("cr.alsoAt")}</legend>
             <span className="mt-1 flex flex-wrap gap-2">
               {branches.map((b) => (
@@ -1569,7 +1569,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
 
       <form onSubmit={sell} className="mt-4 flex flex-wrap items-end gap-2">
         {venues.length > 1 && (
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-slate-600">
             {t("c.venue")}
             <select
               value={venueId}
@@ -1584,7 +1584,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
             </select>
           </label>
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.member")}
           <input
             required
@@ -1594,7 +1594,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-44 ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("c.phone")}
           <input
             required
@@ -1604,7 +1604,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
             className={`mt-1 w-36 ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.plan")}
           <select
             value={form.tierId}
@@ -1622,7 +1622,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
             ))}
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("c.from")}
           <input
             type="date"
@@ -1650,7 +1650,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
         {plan && !otherTerms && <p className="self-center text-xs text-slate-600">{t("p8b.plan.sellsAt", { price: money(plan.price), months: plan.months })}</p>}
         {ownTerms && (plan || manager) && (
           <>
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-slate-600">
               {t("c.until")}
               <input
                 type="date"
@@ -1662,7 +1662,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
               />
               <StaffDateWords value={form.expiresOn} />
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-slate-600">
               {t("cr.fee")}
               <input
                 type="number"
@@ -1674,7 +1674,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
                 className={`mt-1 w-24 ${inputClass}`}
               />
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-slate-600">
               {t("p8b.price.reason")}
               <input
                 required
@@ -1688,7 +1688,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
             </label>
           </>
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.accountEmail")}
           <input
             type="email"
@@ -2156,7 +2156,7 @@ function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[
         </ul>
       )}
       <form onSubmit={add} className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.plan")}
           <input
             required
@@ -2166,7 +2166,7 @@ function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[
             className={`mt-1 w-40 ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.monthsField")}
           <input
             type="number"
@@ -2178,7 +2178,7 @@ function MembershipPlans({ venueId, sports }: { venueId: number; sports: string[
             className={`mt-1 w-20 ${inputClass}`}
           />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.fee")}
           <input
             type="number"

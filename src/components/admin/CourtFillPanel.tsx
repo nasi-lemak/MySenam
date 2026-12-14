@@ -12,11 +12,14 @@ import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAnnounce } from "./useAnnounce";
 import { readJson } from "@/lib/read-response";
+import { buttonClass } from "@/components/ui/Button";
 
 type Offer = { date: string; sport: string; startMin: number; code: string; used: number; limit: number | null; status: string; percent: number; confirmedBookings: number; bookingValue: number; discountGiven: number };
 type Data = FillReport & { offers: Offer[] };
 const field = "min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
-const button = "min-h-11 rounded-lg border border-brand-600 px-3 font-semibold text-brand-700 disabled:opacity-50";
+// Staff density (docs/development/design-system.md#buttons): 32 px with a mouse, 44 px to a finger.
+const button = buttonClass({ variant: "secondary", size: "sm" });
+const quiet = buttonClass({ variant: "quiet", size: "sm" });
 
 export function CourtFillPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
@@ -122,28 +125,29 @@ export function CourtFillPanel({ venues }: { venues: ManagedVenue[] }) {
             <p className="text-sm text-slate-600">{s.total !== null && s.courtName ? t("fill.from", { price: money(s.total), court: s.courtName }) + " · " : ""}{t(s.offPeak ? "fill.offPeak" : "fill.peak")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {!s.offer && s.offPeak && s.total !== null && <button disabled={busy} type="button" className={button} onClick={() => { setSelected(s); setConfirmed(false); setSocial(null); setPercent("10"); }}>{t("fill.prepareOffer")}</button>}
+            {!s.offer && s.offPeak && s.total !== null && <button disabled={busy} type="button" className={button} aria-expanded={selected?.startMin === s.startMin} onClick={() => { setSelected(s); setConfirmed(false); setSocial(null); setPercent("10"); }}>{t("fill.prepareOffer")}</button>}
             {s.offer && <span className="text-sm font-semibold">{s.offer.code}</span>}
-            <button disabled={busy} type="button" className={button} onClick={() => { setSocial(s); setSelected(null); setConfirmed(false); }}>{t("fill.prepareSocial")}</button>
+            <button disabled={busy} type="button" className={quiet} aria-expanded={social?.startMin === s.startMin} onClick={() => { setSocial(s); setSelected(null); setConfirmed(false); }}>{t("fill.prepareSocial")}</button>
           </div>
+          {/* The review opens under the hour it is for, where the manager is looking, not past the end of the list. */}
+          {selected?.startMin === s.startMin && <div className="mt-2 w-full space-y-3 rounded-lg border border-brand-200 p-4">
+            <h3 className="font-semibold">{t("fill.reviewOffer")}</h3>
+            <p className="text-sm">{venue?.name} · {sportLabel(t.customer, sport)} · {shortDate(date, t.locale, true)} · {time(selected.startMin)}</p>
+            <label className="flex flex-col gap-1 text-sm">{t("fill.discount")}
+              <input autoFocus type="number" min={5} max={30} step={1} className={field} value={percent} disabled={busy} onChange={e => { setPercent(e.target.value); setConfirmed(false); }} />
+            </label>
+            {selected.total !== null && Number.isInteger(Number(percent)) && Number(percent) >= 5 && Number(percent) <= 30 && <p className="text-sm">{t("fill.preview", { price: money(selected.total * (1 - Number(percent) / 100)) })}</p>}
+            <p className="text-sm text-slate-600">{t("fill.offerScope")}</p>
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)}/>{t("fill.confirm")}</label>
+            <button type="button" disabled={busy || !confirmed || !Number.isInteger(Number(percent)) || Number(percent) < 5 || Number(percent) > 30} onClick={() => void approve()} className={buttonClass({ variant: "primary", size: "sm" })}>{t("fill.approve")}</button>
+          </div>}
+          {social?.startMin === s.startMin && <div className="mt-2 w-full space-y-2 rounded-lg border border-slate-200 p-4">
+            <h3 className="font-semibold">{t("fill.socialDraft")}</h3>
+            <textarea autoFocus aria-label={t("fill.socialDraft")} readOnly rows={4} className={field + " w-full"} value={t("fill.socialText", { sport: sportLabel(t.customer, sport), venue: venue?.name ?? "", date: shortDate(date, t.locale, true), time: time(s.startMin) })}/>
+            <p className="text-sm text-slate-600">{t("fill.socialNote")}</p>
+          </div>}
         </li>)}
       </ul>}
-      {selected && <div className="space-y-3 rounded-lg border border-brand-200 p-4">
-        <h3 className="font-semibold">{t("fill.reviewOffer")}</h3>
-        <p className="text-sm">{venue?.name} · {sportLabel(t.customer, sport)} · {shortDate(date, t.locale, true)} · {time(selected.startMin)}</p>
-        <label className="flex flex-col gap-1 text-sm">{t("fill.discount")}
-          <input type="number" min={5} max={30} step={1} className={field} value={percent} disabled={busy} onChange={e => { setPercent(e.target.value); setConfirmed(false); }} />
-        </label>
-        {selected.total !== null && Number.isInteger(Number(percent)) && Number(percent) >= 5 && Number(percent) <= 30 && <p className="text-sm">{t("fill.preview", { price: money(selected.total * (1 - Number(percent) / 100)) })}</p>}
-        <p className="text-sm text-slate-600">{t("fill.offerScope")}</p>
-        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)}/>{t("fill.confirm")}</label>
-        <button type="button" disabled={busy || !confirmed || !Number.isInteger(Number(percent)) || Number(percent) < 5 || Number(percent) > 30} onClick={() => void approve()} className={button}>{t("fill.approve")}</button>
-      </div>}
-      {social && <div className="space-y-2 rounded-lg border border-slate-200 p-4">
-        <h3 className="font-semibold">{t("fill.socialDraft")}</h3>
-        <textarea aria-label={t("fill.socialDraft")} readOnly rows={4} className={field + " w-full"} value={t("fill.socialText", { sport: sportLabel(t.customer, sport), venue: venue?.name ?? "", date: shortDate(date, t.locale, true), time: time(social.startMin) })}/>
-        <p className="text-sm text-slate-600">{t("fill.socialNote")}</p>
-      </div>}
       <h3 className="font-semibold">{t("fill.history")}</h3>
       <p className="text-xs text-slate-600">{t("fill.historyNote")}</p>
       {data.offers.length === 0 ? <p className="text-sm">{t("fill.noOffers")}</p> : <ul className="divide-y divide-slate-200">

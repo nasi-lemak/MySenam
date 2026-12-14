@@ -143,11 +143,11 @@ export function PassProducts({
         </ul>
       )}
       <form onSubmit={add} className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.passName")}
           <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`mt-1 w-48 ${input}`} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.sport")}
           <select value={form.sport} onChange={(e) => setForm({ ...form, sport: e.target.value })} className={`mt-1 w-36 ${input}`}>
             <option value="">{t("cr.anySport")}</option>
@@ -159,7 +159,7 @@ export function PassProducts({
           </select>
         </label>
         {coaches.length > 0 && (
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-slate-600">
             {t("cr.for")}
             <select value={form.coachId} onChange={(e) => setForm({ ...form, coachId: e.target.value })} className={`mt-1 w-44 ${input}`}>
               <option value="">{t("cr.courtTime")}</option>
@@ -171,14 +171,14 @@ export function PassProducts({
             </select>
           </label>
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.spends")}
           <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as "session" | "time" })} className={`mt-1 w-36 ${input}`}>
             <option value="session">{t("cr.entries")}</option>
             <option value="time">{t("cr.courtTime")}</option>
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {form.kind === "time" ? t("cr.hoursOfCourtTime") : t("cr.entries")}
           <input
             type="number"
@@ -192,16 +192,16 @@ export function PassProducts({
           />
         </label>
         {form.kind === "session" && (
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-slate-600">
             {t("cr.entryCovers")}
             <input type="number" min={1} max={1440} placeholder={t("cr.wholeBooking")} value={form.entryMinutes} onChange={(e) => setForm({ ...form, entryMinutes: e.target.value })} className={`mt-1 w-28 ${input}`} />
           </label>
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.longestBooking")}
           <input type="number" min={1} max={1440} placeholder={t("cr.any")} value={form.maxMinutes} onChange={(e) => setForm({ ...form, maxMinutes: e.target.value })} className={`mt-1 w-24 ${input}`} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("ent.cr.covers")}
           <select value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value as BenefitScope })} className={`mt-1 w-48 ${input}`}>
             <option value="booking">{t("ent.cr.scopeBooking")}</option>
@@ -210,11 +210,11 @@ export function PassProducts({
             <option value="places">{t("ent.cr.scopePlaces")}</option>
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("p8b.prod.validDays")}
           <input type="number" required min={1} max={744} value={form.validDays} onChange={(e) => setForm({ ...form, validDays: e.target.value })} className={`mt-1 w-20 ${input}`} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("cr.price")}
           <input type="number" required step={0.01} min={0} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={`mt-1 w-24 ${input}`} />
         </label>
@@ -230,7 +230,7 @@ export function PassProducts({
           {t("p8b.prod.add")}
         </button>
       </form>
-      <p className="mt-1 text-xs text-slate-500">{t("pso.prod.soldOnlineHint")}</p>
+      <p className="mt-1 text-xs text-slate-600">{t("pso.prod.soldOnlineHint")}</p>
     </div>
   );
 }

@@ -4,8 +4,11 @@ import { useReducer, useState } from "react";
 import { demoPrice, demoReducer, demoTotals, initialSlots, type Role, type Action } from "@/lib/venue-demo";
 import type { DemoText } from "./venue-demo-text";
 import { ctaCount } from "@/lib/venue-sales-events";
+import { StatusPill, type StatusTone } from "@/components/StatusPill";
 
 const roles: Role[] = ["customer", "desk", "owner"];
+/** Each sample status as the dashboard shows one: a word and an icon, never colour alone (components/StatusPill.tsx). */
+const statusTone: Record<string, StatusTone> = { free: "neutral", reserved: "warning", paid: "success", arrived: "info" };
 const actionStyle = "min-h-11 rounded-lg border border-brand-600 px-3 py-2 text-sm font-semibold text-brand-800 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2";
 
 export default function InteractiveVenueDemo({ text: t, currency }: { text: DemoText; currency: string }) {
@@ -25,7 +28,7 @@ export default function InteractiveVenueDemo({ text: t, currency }: { text: Demo
       <div role="group" aria-label={t.roles} className="mt-5 flex flex-wrap gap-2">
         {roles.map((item) => (
           <button key={item} type="button" aria-pressed={role === item} onClick={() => setRole(item)}
-            className={role === item ? "min-h-11 rounded-lg bg-brand-800 px-4 py-2 font-semibold text-white" : actionStyle}>
+            className={role === item ? "min-h-11 rounded-lg border border-brand-800 bg-brand-800 px-3 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2" : actionStyle}>
             {t[item]}
           </button>
         ))}
@@ -40,7 +43,7 @@ export default function InteractiveVenueDemo({ text: t, currency }: { text: Demo
           ))}
         </dl>
       )}
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-4 grid grid-flow-col grid-cols-2 grid-rows-3 gap-2 sm:gap-3 lg:grid-flow-row lg:grid-cols-3 lg:grid-rows-2">
         {slots.map((slot) => {
           const hour = String(slot.hour).padStart(2, "0") + ":00–" + String(slot.hour + 1).padStart(2, "0") + ":00";
           const name = t.court.replace("{n}", String(slot.court)) + " · " + hour;
@@ -49,9 +52,9 @@ export default function InteractiveVenueDemo({ text: t, currency }: { text: Demo
             : role === "desk" && slot.status === "paid" ? "arrive"
             : role === "owner" && slot.status === "free" && slot.hour < 12 && !slot.discount ? "offer" : null;
           return (
-            <article key={slot.id} aria-label={name} className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3">
+            <article key={slot.id} aria-label={name} className="flex min-w-0 flex-col gap-2 rounded-xl border border-slate-200 p-3">
               <h3 className="font-semibold">{name}</h3>
-              <p className="text-sm text-slate-700">{t[slot.status]}</p>
+              <p><StatusPill tone={statusTone[slot.status] ?? "neutral"}>{t[slot.status]}</StatusPill></p>
               <p className="font-semibold tabular-nums">{slot.discount && <del className="mr-2 text-sm font-normal text-slate-600">{money(slot.price)}</del>}{money(demoPrice(slot))}</p>
               {slot.discount && <p className="text-sm text-brand-800">{t.discount}</p>}
               {/* What the lighting automation would do, as text only: the sample controls no device. */}

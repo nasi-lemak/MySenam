@@ -208,7 +208,7 @@ describe("drawn without it otherwise: the lookup form, as for a code that does n
     expect(forged.start.found).toBeNull();
     expect(forged.start.via).toBeNull();
     expect(forged.start.refused?.error).toBe("Booking not found. Check the code and phone number.");
-    expect(forged.html).toContain("Booking not found");
+    expect(forged.html).toContain("This link did not open a booking");
     // Her own booking's link, run out: the account it belongs to is proof enough on its own.
     const longAgo = Date.now() - (LINK_DAYS_AFTER + 30) * 86_400_000;
     const ran = await draw({ code: accountCode, t: bookingLinkToken(accountCode, addDays(todayISO(ZONE), -(LINK_DAYS_AFTER + 30)), longAgo) }, owner.session);

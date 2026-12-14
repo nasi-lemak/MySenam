@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
@@ -14,8 +15,10 @@ export default function CounterPromoProof({ venueId }: { venueId: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  // Refused for want of a checked number: the way to check it, then back here (app/account/phone, its `next`).
+  const [needsPhone, setNeedsPhone] = useState(false);
   async function generate() {
-    setBusy(true); setProof(""); setCopied(false); setError("");
+    setBusy(true); setProof(""); setCopied(false); setError(""); setNeedsPhone(false);
     try {
       const response = await fetch("/api/me/counter-promo", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -23,7 +26,10 @@ export default function CounterPromoProof({ venueId }: { venueId: number }) {
         cache: "no-store",
       });
       const data = await readJson(response);
-      if (!response.ok || typeof data.proof !== "string") throw new Error(translateError(t, data) || t("form.failed"));
+      if (!response.ok || typeof data.proof !== "string") {
+        setNeedsPhone(data.code === "PROMO_COUNTER_VERIFY");
+        throw new Error(translateError(t, data) || t("form.failed"));
+      }
       setProof(data.proof);
       // Said as shown: what appeared, and for how long it is good.
       announce(`${t("cpromo.proof")}. ${t("cpromo.expires")}`);
@@ -48,6 +54,7 @@ export default function CounterPromoProof({ venueId }: { venueId: number }) {
         <p className="text-xs text-slate-600">{t("cpromo.expires")}</p>
       </div>}
       {error && <p role="alert" className="mt-2 text-red-700">{error}</p>}
+      {needsPhone && <Link href={`/account/phone?next=${encodeURIComponent(`/venue/${venueId}`)}`} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("cpromo.verifyLink")}</Link>}
     </details>
   );
 }

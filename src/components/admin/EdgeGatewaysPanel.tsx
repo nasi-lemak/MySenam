@@ -6,8 +6,10 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { readJson } from "@/lib/read-response";
 import { STAFF_TAP } from "@/components/ui/Button";
 import { announce } from "@/components/ui/Announcer";
+import { StatusPill, type StatusTone } from "@/components/StatusPill";
 
-const tone = { reporting: "text-emerald-800", degraded: "text-amber-800", stale: "text-rose-800", waiting: "text-slate-600", disabled: "text-slate-600" };
+/** A gateway's health as every status on the dashboard is shown: a word and an icon, never colour alone. */
+const tone: Record<EdgeGateway["status"], StatusTone> = { reporting: "success", degraded: "warning", stale: "danger", waiting: "neutral", disabled: "neutral" };
 export default function EdgeGatewaysPanel({ venueId }: { venueId: number }) {
   const t = useStaffT();
   const clock = useStaffClock();
@@ -72,7 +74,7 @@ export default function EdgeGatewaysPanel({ venueId }: { venueId: number }) {
         {data.gateways.map(g => <li key={g.keyId} className="rounded-lg border border-slate-200 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold break-all">{g.name}</span>
-            <span className={tone[g.status]}>{t(`edge.status.${g.status}`)}</span>
+            <StatusPill tone={tone[g.status]}>{t(`edge.status.${g.status}`)}</StatusPill>
           </div>
           <p className="text-xs text-slate-600">{g.lastSeenMs === null ? t("edge.never") : t("edge.seen", { time: clock.when(new Date(g.lastSeenMs).toISOString(), venueId) })}</p>
           {g.report && <div className="mt-2 space-y-2">

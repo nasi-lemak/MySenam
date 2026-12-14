@@ -74,4 +74,23 @@ describe("the shared plan page", () => {
     expect(within(tools).getByRole("button", { name: "Start new poll" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Download calendar event" })).toBeNull();
   });
+
+  it("puts sending the link first, counts one player as one, and marks the date voted for in words", () => {
+    const { container } = show(plan({ voted: 0, choices: { ...plan().choices, people: 1 } }));
+    const share = screen.getByRole("link", { name: "Share on WhatsApp" });
+    const firstDate = screen.getAllByRole("heading", { level: 2 })[0];
+    expect(share.compareDocumentPosition(firstDate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.textContent).toContain("1 player");
+    expect(container.textContent).not.toContain("1 players");
+    expect(screen.getByText("Your vote")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Vote for this date" })).toHaveLength(1);
+  });
+
+  it("gives the organiser's suggested court one clear next step: booking it", () => {
+    show(plan({ owner: true, closed: true, selected: 0 }), { ...booked, state: "proposed", path: "/venue/1?court=2", calendarAvailable: false });
+    const tools = screen.getByTestId("plan-organiser");
+    const book = within(tools).getByRole("link", { name: "Book this court" });
+    expect(book.className).toContain("bg-primary");
+    expect(within(tools).getByRole("button", { name: "Show the group my booking" }).className).not.toContain("bg-primary");
+  });
 });

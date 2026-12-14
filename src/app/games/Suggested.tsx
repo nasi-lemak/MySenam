@@ -44,7 +44,7 @@ export function Suggested({ t, refreshKey, join }: { t: T; refreshKey: number; j
       {rec.stopped === "NO_SHOWS" ? (
         <p className="text-sm text-amber-800">{t("match.noShows")}</p>
       ) : rec.games.length === 0 ? (
-        <p className="text-sm text-slate-500">{t("match.none")}</p>
+        <p className="text-sm text-slate-600">{t("match.none")}</p>
       ) : (
         <ul className="space-y-2">
           {rec.games.map((g) => (

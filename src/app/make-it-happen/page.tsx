@@ -41,13 +41,8 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
   const startArea = typeof q.area === "string" && areas.includes(q.area) ? q.area : "";
   const hours = Array.from({ length: 24 }, (_, i) => i);
   const time = (a: number, b: number) => formatHour(a, t.locale) + " – " + formatHour(b, t.locale);
-  return <main className="mx-auto max-w-3xl space-y-6 py-4">
-    <header className="space-y-2">
-      <Link href="/play" className={action}>{t("nav.play")}</Link>
-      <h1 className="text-3xl font-extrabold">{t("intent.title")}</h1>
-      <p className="text-slate-600">{t("intent.intro")}</p>
-    </header>
-    <form action="/make-it-happen" method="get" className={card}>
+  const form = (
+    <form action="/make-it-happen" method="get" className="space-y-2">
       <input type="hidden" name="run" value="1" />
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium">{t("intent.sport")}
@@ -87,6 +82,21 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
       {run && !intent && <p role="alert" className="text-sm text-red-700">{t("intent.invalid")}</p>}
       <button type="submit" className={buttonClass({ full: true })}>{t("intent.search")}</button>
     </form>
+  );
+  return <div className="mx-auto max-w-3xl space-y-6 py-4">
+    <header className="space-y-2">
+      <Link href="/play" className={action}>{t("nav.play")}</Link>
+      <h1 className="text-3xl font-extrabold">{t("intent.title")}</h1>
+      <p className="text-slate-600">{t("intent.intro")}</p>
+    </header>
+    {/* With results showing, the choices fold to one line, so a phone opens on what was found, not on eight fields. */}
+    {result && intent ? <details className={card}>
+      <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <span className="font-semibold">{[sportLabel(t, intent.sport), intent.area, shortDate(intent.date, t.locale, true), time(intent.fromHour, intent.toHour), t.plural("cmp.players", intent.people)].join(" · ")}</span>
+        <span className="text-sm font-semibold text-brand-700 underline">{t("intent.change")}</span>
+      </summary>
+      <div className="pt-3">{form}</div>
+    </details> : <div className={card}>{form}</div>}
     {result && intent && <>
       <p className="text-sm text-slate-600">{t("intent.liveExplain")}</p>
       <section className={card}>
@@ -158,5 +168,5 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
         </li>)}
       </ul>}
     </section>}
-  </main>;
+  </div>;
 }

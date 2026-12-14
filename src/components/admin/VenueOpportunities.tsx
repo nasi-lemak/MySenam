@@ -2,7 +2,7 @@
 
 import type { VenueReport } from "@/lib/reports";
 import { venueOpportunities, opportunityPromoWindow } from "@/lib/report-visuals";
-import { intlTag } from "@/lib/region";
+import { intlTag, shortDate } from "@/lib/region";
 import { addDays, dayOfWeek, formatHour } from "@/lib/time";
 import { useStaffT } from "./StaffLanguage";
 import { useStaffMay } from "./StaffMay";
@@ -24,7 +24,7 @@ export function VenueOpportunities({ report, today, onHistory }: { report: Venue
     <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="venue-opportunities">
       <h3 className="text-sm font-semibold">{t("rpt.viz.opportunities")}</h3>
       {report.operationalOpportunities && <OperationalReview review={report.operationalOpportunities} venueId={report.venueId} />}
-      <p className="mt-3 text-xs text-slate-500">{t("rpt.viz.evidence", range)}</p>
+      <p className="mt-3 text-xs text-slate-500">{t("rpt.viz.evidence", { from: shortDate(range.from, t.locale, true), to: shortDate(range.to, t.locale, true) })}</p>
       {report.opportunityEvidence !== undefined && <p className="mt-1 text-xs text-slate-500">{t("rpt.opp.threshold")}</p>}
       {!insights.length ? (
         <div className="mt-3 text-sm text-slate-600">
@@ -48,7 +48,7 @@ export function VenueOpportunities({ report, today, onHistory }: { report: Venue
                 {i.cell.hour >= 24 && <p className="mt-1 text-xs text-slate-500">{t("rpt.opp.overnight")}</p>}
                 {i.evidence && <p className="mt-1 text-xs text-slate-600">{t("rpt.opp.recurrence", { n: i.kind === "low" ? i.evidence.lowDates : i.evidence.highDates, total: i.evidence.openDates })}</p>}
                 <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-medium">
-                  <a className="text-brand-700 underline" href={schedule}>{t("rpt.opp.schedule", { date: nextDate })}</a>
+                  <a className="text-brand-700 underline" href={schedule}>{t("rpt.opp.schedule", { date: shortDate(nextDate, t.locale, true) })}</a>
                   {may("courtChange") && <a className="text-brand-700 underline" href={pricing}>{t("rpt.opp.pricing")}</a>}
                   {i.kind === "low" && i.evidence && promo && may("promos") && <a className="text-brand-700 underline" href={promoHref}>{t("rpt.opp.promo")}</a>}
                 </div>
