@@ -5,7 +5,7 @@ import { commonPlay, matchableIntent } from "./play-match-rules";
 import type { PlayIntent } from "./play-intent";
 import { courtFitsBudget } from "./play-intent";
 import { countSearchCourts, SEARCH_COURT_LIMIT, searchAvailability } from "./store";
-import { gameById, MAX_NO_SHOWS, recentNoShows } from "./games";
+import { gameById, LEVELS, type Level, MAX_NO_SHOWS, recentNoShows } from "./games";
 import { blockedBetween, blockedInGame } from "./player-safety";
 import { phoneRefusal } from "./phone-check";
 import { isBlocked } from "./limits";
@@ -18,7 +18,7 @@ import { withSource } from "./booking-source";
 interface RequestRow {
   id: string; user_id: number; sport: string; area: string; play_date: string;
   from_hour: number; to_hour: number; minutes: number; people: number; max_share: string | number | null;
-  phone: string; email: string; adult: number | null;
+  phone: string; email: string; adult: number | null; intensity: string; declared_level: Level | null;
 }
 interface ProposalRow {
   id: string; a_intent: string; b_intent: string; venue_id: number; court_id: number;
@@ -30,11 +30,12 @@ const requestView = (r: RequestRow): PlayIntent => ({
   minutes: r.minutes, people: r.people, maxShare: r.max_share === null ? null : Number(r.max_share),
 });
 const ACTIVE_REQUEST = `
-  SELECT i.*, u.phone, u.email, p.adult FROM play_intents i JOIN users u ON u.id = i.user_id
+  SELECT i.*, u.phone, u.email, p.adult, p.intensity, l.level AS declared_level FROM play_intents i JOIN users u ON u.id = i.user_id
     JOIN player_profiles p ON p.user_id = i.user_id
+    LEFT JOIN player_levels l ON l.user_id = i.user_id AND l.sport = i.sport
   WHERE i.match_opted_at IS NOT NULL AND i.expires_at > now() AND u.email_confirmed_at IS NOT NULL AND p.adult = 1
 `;
-const NO_PROPOSAL = "NOT EXISTS (SELECT 1 FROM play_match_proposals m WHERE m.a_intent = i.id OR m.b_intent = i.id)";
+const NO_PROPOSAL = "i.match_consumed_at IS NULL AND NOT EXISTS (SELECT 1 FROM play_match_proposals m WHERE m.a_intent = i.id OR m.b_intent = i.id)";
 const PREFIX = "play-match:";
 const MAX_CANDIDATES = 40;
 
@@ -46,6 +47,8 @@ async function compatible(a: RequestRow, b: RequestRow): Promise<PlayIntent | nu
   if (a.user_id === b.user_id) return null;
   const common = commonPlay(requestView(a), requestView(b));
   if (!common || await blockedBetween(a.user_id, b.user_id)) return null;
+  if (a.intensity !== "any" && b.intensity !== "any" && a.intensity !== b.intensity) return null;
+  if (a.declared_level && b.declared_level && Math.abs(LEVELS.indexOf(a.declared_level) - LEVELS.indexOf(b.declared_level)) > 1) return null;
   const refusals = await Promise.all([phoneRefusal(a.user_id), phoneRefusal(b.user_id), recentNoShows(a.user_id, null), recentNoShows(b.user_id, null)]);
   return refusals[0] || refusals[1] || Number(refusals[2]) >= MAX_NO_SHOWS || Number(refusals[3]) >= MAX_NO_SHOWS ? null : common;
 }
@@ -61,7 +64,7 @@ export async function setPlayMatchConsent(userId: number, id: string, on: boolea
     if (!req) return false;
     if (!on) {
       await db.prepare("DELETE FROM play_match_proposals WHERE a_intent = ? OR b_intent = ?").run(id, id);
-      await db.prepare("UPDATE play_intents SET match_opted_at = NULL, match_checked_at = NULL WHERE id = ?").run(id);
+      await db.prepare("UPDATE play_intents SET match_opted_at = NULL, match_checked_at = NULL, match_consumed_at = NULL WHERE id = ?").run(id);
       return true;
     }
     if (!user.verified || !matchableIntent(requestView(req)) || new Date(req.expires_at).getTime() <= Date.now() ||
@@ -70,7 +73,7 @@ export async function setPlayMatchConsent(userId: number, id: string, on: boolea
     if (req.match_opted_at !== null) return true;
     await db.prepare("DELETE FROM play_intents WHERE user_id = ? AND expires_at <= now()").run(userId);
     if (await db.prepare("SELECT 1 FROM play_intents WHERE user_id = ? AND match_opted_at IS NOT NULL").get(userId)) return false;
-    await db.prepare("UPDATE play_intents SET match_opted_at = now(), match_checked_at = NULL WHERE id = ?").run(id);
+    await db.prepare("UPDATE play_intents SET match_opted_at = now(), match_checked_at = NULL, match_consumed_at = NULL WHERE id = ?").run(id);
     return true;
   });
 }
@@ -132,12 +135,14 @@ export async function proposePlayMatches(): Promise<number> {
         const right = first.id === a.id ? second : first;
         const current = await compatible(left, right);
         if (!current || !courtFitsBudget(slot.totalPrice, current) || !await venueAllowed(left, right, slot.venue.id)) return false;
+        if (await db.prepare("SELECT 1 FROM play_intents WHERE id IN (?, ?) AND match_consumed_at IS NOT NULL").get(...ids)) return false;
         if (await db.prepare("SELECT 1 FROM play_match_proposals WHERE a_intent IN (?, ?) OR b_intent IN (?, ?)").get(...ids, ...ids)) return false;
         const expiry = new Date(Math.min(Date.now() + 24 * 3600_000, slotStartsAt(current.date, slot.startHour, slot.venue.timeZone).getTime() - 30 * 60_000));
         if (expiry.getTime() <= Date.now()) return false;
         const id = newPlanToken();
         await db.prepare(`INSERT INTO play_match_proposals (id, a_intent, b_intent, venue_id, court_id, start_min, quoted_total, expires_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, left.id, right.id, slot.venue.id, slot.court.id, slot.startMin, slot.totalPrice, expiry.toISOString());
+        await db.prepare("UPDATE play_intents SET match_consumed_at = now() WHERE id IN (?, ?)").run(...ids);
         for (const [side, req] of [["a", left], ["b", right]] as const) await queueNotice(id, side, req, "proposal");
         return true;
       });
@@ -276,9 +281,9 @@ async function queueNotice(id: string, side: "a" | "b", req: RequestRow, stage: 
     vars: { link: linkIn(baseUrl() + "/make-it-happen#matches", locale) }, dedupeKey: PREFIX + id + ":" + side + ":" + stage });
 }
 
-export async function myMatchConsent(userId: number): Promise<string | null> {
-  const row = await getDb().prepare("SELECT id FROM play_intents WHERE user_id = ? AND match_opted_at IS NOT NULL AND expires_at > now()").get(userId) as { id: string } | undefined;
-  return row?.id ?? null;
+export async function myMatchConsent(userId: number): Promise<{ id: string; consumed: boolean } | null> {
+  const row = await getDb().prepare("SELECT id, match_consumed_at IS NOT NULL AS consumed FROM play_intents WHERE user_id = ? AND match_opted_at IS NOT NULL AND expires_at > now()").get(userId) as { id: string; consumed: boolean } | undefined;
+  return row ?? null;
 }
 
 export async function playMatchNoticeStillAllowed(key: string, recipient: string): Promise<boolean> {
