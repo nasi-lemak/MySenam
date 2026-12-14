@@ -151,7 +151,10 @@ menu; the menu keeps the four with the venue's pages and the language.
   (`scroll-padding-bottom`, WCAG 2.4.11). It sits under the header, dialogs and the booking sheet.
 - **A page's own bar comes first.** A sheet or action bar a page holds at the foot of the screen says so with
   `data-bottom-action` (the booking sheet and its footer, the venue guide's way on), and the bar goes while it shows
-  (`app/globals.css`); browsers without `:has()` start with the bar hidden and use a single DOM/focus observer\n  in `BottomNav` to restore it only when the page has no bottom action. If JavaScript cannot initialise the\n  fallback, the header menu remains the way to those destinations. `tests/components/bottom-nav.test.tsx` checks every customer element drawn `fixed` or
+  (`app/globals.css`); a browser without `:has()` starts with the bar hidden, and one observer of the page and the focus
+  in `BottomNav` shows it only while the page holds no such action and nothing is typed into (B167); without
+  JavaScript there it stays hidden, and the header's menu leads to the same places. The rules use `max-width` and
+  `min-height`, not range syntax, so Safari 15.4 to 16.3 (`:has()` without range queries) shows it too. `tests/components/bottom-nav.test.tsx` checks every customer element drawn `fixed` or
   `sticky` at `bottom-0` carries it. The bar also goes while a field is typed into on a touch screen and on a screen
   under 30rem tall (a phone on its side).
 - **Not on every page.** Off on the staff dashboard and the private links coaches and officials work from, on pages

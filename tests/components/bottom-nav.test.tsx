@@ -127,7 +127,10 @@ describe("where the bar is off", async () => {
     const css = fs.readFileSync(path.join(ROOT, "src/app/globals.css"), "utf8").replace(/\s+/g, " ");
     expect(css).toContain("body:has([data-bottom-action]) [data-bottom-nav] { display: none; }");
     expect(css).toMatch(/@media \(pointer: coarse\) \{ body:has\(:is\(input:not\([^)]*\), textarea, \[contenteditable="true"\]\):focus\) \[data-bottom-nav="bar"\] \{ display: none; \}/);
-    expect(css).toContain("@media (height <= 30rem) { [data-bottom-nav] { display: none; } }");
+    expect(css).toContain("@media (max-height: 30rem) { [data-bottom-nav] { display: none; } }");
+    // Shown only by rules a browser with :has() but no range queries (Safari 15.4 to 16.3) still reads (B167).
+    expect(css).toContain("[data-bottom-nav] { display: none; } @media screen and (max-width: 63.99rem) and (min-height: 30.01rem) { @supports selector(:has(*)) { [data-bottom-nav] { display: grid; } } }");
+    for (const range of ["(width < 64rem)", "(height > 30rem)", "(height <= 30rem)"]) expect(css).not.toContain(range);
     // A control given the focus scrolls clear of it (WCAG 2.4.11).
     expect(css).toMatch(/html:has\(\[data-bottom-nav="bar"\]\):not\(:has\(\[data-bottom-action\]\)\) \{ scroll-padding-bottom: calc\(/);
   });
