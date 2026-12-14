@@ -61,6 +61,7 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   { path: /^\/api\/admin\/accounting(\/xero\/callback)?$/, methods: "all" },
   { path: /^\/api\/admin\/reviews$/, methods: ["POST"] },
   { path: /^\/api\/admin\/marketing$/, methods: "all" },
+  { path: /^\/api\/admin\/court-fill$/, methods: "all" },
   { path: /^\/api\/admin\/coach-payouts$/, methods: "all" },
   // Closing a register, correcting it afterwards, the attendance report and its spreadsheet, and how long a moved lesson's customer may cancel (lib/attendance.ts):
   // a manager's; the desk marks and walks people in (POST /api/admin/attendance).
