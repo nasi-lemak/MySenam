@@ -905,10 +905,7 @@ The public guide, the setup journey, the playbook and the contextual help
   by the data. The capabilities' outcomes (*why it matters*) are written in
   English and machine-assisted in Malay, Chinese and Tamil, awaiting native
   review; they say what a capability is for, never what it will save or earn,
-  and nothing measures whether a venue sees that result. It has no interactive demo:
-  its walkthrough is screenshots of the application at a demo venue, which a
-  visitor pages through but cannot use (a sandbox is a [roadmap](roadmap.md)
-  proposal), and no dark theme (the application has none). Its ten screens are
+  and nothing measures whether a venue sees that result. Its separate browser-only interactive sample uses illustrative data and does not exercise the real application. The screenshot walkthrough remains non-operational; an isolated live application sandbox is still deferred ([roadmap](roadmap.md)). It has no dark theme (the application has none). Its ten screens are
   retaken by hand (`scripts/for-venues-shots.mjs`) when the screens they show
   change, so a screen can lag the application until then; they are English
   only, under words in the visitor's language. The staff screens are taken as
@@ -1000,7 +997,7 @@ What a lights or door controller can rely on is in [for devices](../integrations
   - **An entry code does not lapse** and a screenshot of it works until the account
     makes a new one; each answer is still the account's own rules at that moment, and
     tailgating and anti-passback are the hardware's (kind 5).
-- **Nothing is sent to a device on the local network,** and webhooks are found by
+- **The cloud sends nothing to a device on the local network.** The optional [venue-side lighting bridge](../integrations/external-api.md#venue-side-multi-brand-lighting-bridge) polls outbound and controls approved ordinary lighting circuits through native Shelly, Modbus TCP (with separate feedback and override inputs), generic MQTT, constrained local HTTP/REST, narrow BACnet/IP demand or optional Home Assistant adapters; traditional Modbus requires an isolated network, and direct serial RTU is unsupported; no physical hardware has been verified. The standalone edge package supports opt-in latest-cycle health reporting with explicit registration, and a local guided setup/read-only commissioning CLI, but not historical telemetry, alerts, network discovery, remote provisioning, fleet updates, or offline scheduling. Reported health is not proof of actual physical state; runtime tests and commissioning remain outstanding. The separate local access authorizer offers a narrow online scanner decision contract, not physical lock control; admission can be recorded before an actual passage, and a dedicated key is still venue-wide. No real controller or egress commissioning yet. Optional HVAC demand scheduling uses approved BACnet points only, not direct compressor control or actual equipment runtime; BMS protections, actual occupancy, loss-of-supervision behavior and physical commissioning remain the venue's responsibility. Existing webhooks are found by
   a sweep each scheduler tick, not at the moment of the change: a controller polls
   `GET /bookings` as well (kind 3).
 - **A hold that ends without a payment** (staff put the booking on a company or

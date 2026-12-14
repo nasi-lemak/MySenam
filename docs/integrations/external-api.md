@@ -545,6 +545,160 @@ to real people. A payment taken on one at the counter makes it real, as for any 
 booking at a live venue. The key list marks it *test key*, and its making is in the
 activity log.
 
+
+### Venue-side multi-brand lighting bridge
+
+**Independent edge service.** `edge/` is a separate Node 22 package and deployment artifact in the same repository. It does not load Next.js or connect to Postgres. The legacy `scripts/iot-bridge.mjs` command remains a compatibility entry point. Home Assistant is optional. New v2 configurations (`edge/config.example.json`) choose Shelly Gen2+ RPC, generic MQTT 5, Modbus TCP, local HTTP/REST, BACnet/IP or Home Assistant per output; no web deployment or extra cloud VM is required. See [edge deployment and adapter contracts](../../edge/README.md). The native adapters are initial implementations, not hardware-certified.
+
+The optional standalone Node 22 process in `edge/src/main.mjs` polls the
+venue's existing read-only occupancy API over outbound HTTPS. A local Home
+Assistant adapter maps physical lighting circuits to approved `light.*` and
+`switch.*` entities; it reads state, sends explicit on/off (never toggle), and
+reads state again. A reported state is not proof of actual illumination.
+
+**Setup (no inbound internet port):**
+
+1. Run Home Assistant and the bridge on a dedicated venue-side host or isolated
+   IoT network. Do not expose Home Assistant to the internet. Use a separate,
+   non-admin Home Assistant account and long-lived token; its permissions may
+   still cover other entities, so dedicate the instance to ordinary court
+   lighting rather than sharing it with door, alarm or building-safety controls.
+2. Create a venue-owned **occupancy** API key. Copy
+   `deploy/iot-bridge.example.json` to a private configuration file. Set
+   the actual venue id, HTTPS MySenam origin, local Home Assistant origin
+   (HTTP only on loopback, otherwise HTTPS with trusted certificate), and
+   map each physical lighting entity to the relevant MySenam court ids.
+   Map every whole/part court that uses the same circuit (automatic off is\n   refused for incomplete linked-floor mappings); do not use a
+   booking-controlled output for walk-in facilities. Create a Home Assistant
+   input_boolean override for each circuit. Turning it on pauses automation;
+   the bridge never changes this override. Do not share a physical output with
+   another controller. Do not put credentials in the JSON or Git.
+3. Set environment variables `MYSENAM_IOT_KEY` and `MYSENAM_HA_TOKEN` via a
+   protected service environment. Run
+   `node scripts/iot-bridge.mjs /path/to/private-config.json --once` to inspect
+   the dry-run logs, then run continuously without `--once` to observe a full
+   booking cycle. Dry-run is the default. Add `--apply` only after the venue
+   approves each mapped lighting circuit. Start with automatic off disabled;
+   enable `autoOff: true` individually only after on-site verification.
+   Run under a dedicated unprivileged account and restart on failure via the
+   local service supervisor. Do not run multiple instances for one circuit.
+4. The bridge reads adjacent business days, pages both booking and occupancy
+   snapshots, checks the venue id and mapped courts, and uses UTC instants
+   with configurable lead/tail minutes. Firm confirmed bookings (including
+   unpaid bookings made on trust), active classes and competitions can
+   request light. Holds, cancellations, test bookings, no-shows, ordinary
+   blocks and outages do not request light. Overlapping sessions keep a
+   shared circuit on. Missing/malformed/stale snapshots send no commands
+   and clear the empty counter. Each write also checks snapshot age. Off requires two consecutive empty
+   successful polls and explicit per-circuit opt-in. Unknown device state
+   or override state means no command. Network failure leaves the current
+   light state alone; it does not use a stale schedule to switch off.
+   There is no guarantee a cloud booking snapshot and local manual control
+   cannot race; physical override, independent safety lighting, staff and
+   on-site verification remain necessary.
+
+**Compatibility, not certification:** the bridge works at the Home Assistant
+light/switch entity boundary. The exact supported models and capabilities
+depend on the installed Home Assistant integration, hub, firmware and network.
+
+| Brand / ecosystem | Integration path to the bridge |
+| --- | --- |
+| Shelly relays and Pro devices | [Shelly](https://www.home-assistant.io/integrations/shelly/) |
+| TP-Link Tapo / Kasa | [TP-Link](https://www.home-assistant.io/integrations/tplink/) |
+| Tuya / Smart Life / compatible OEM | [Tuya](https://www.home-assistant.io/integrations/tuya/) (some cloud-dependent) |
+| SONOFF, Aqara, IKEA and other supported Zigbee switches | [ZHA](https://www.home-assistant.io/integrations/zha/) or [Zigbee2MQTT](https://www.zigbee2mqtt.io/guide/usage/integrations/home_assistant.html) |
+| Philips Hue | [Hue](https://www.home-assistant.io/integrations/hue/) |
+| SwitchBot, Aqara, IKEA, Hue and other supported Matter bridges | [Matter](https://www.home-assistant.io/integrations/matter/) |
+| ESPHome, Tasmota and compatible MQTT controllers | Home Assistant integrations / [MQTT](https://www.home-assistant.io/integrations/mqtt/) |
+| Modbus TCP lighting relays and compatible RTU gateways | Native narrow coil/discrete-input adapter, see [Modbus](#native-industrial-lighting-via-modbus-tcp); commissioning required |
+| BACnet/IP with a BMS-approved non-commandable lighting demand point | Native narrow demand adapter, see [BACnet](#native-bacnetip-lighting-demand); commissioning required |
+| KNX or other BMS/PLC systems without supported mapping | Model-specific Home Assistant integration or external gateway exposing a light/switch; commissioning required |
+
+No native vendor-cloud clients, device discovery in MySenam, lock/PIN
+provisioning, entry relay actuation, direct HVAC equipment control, power metering, emergency lighting,
+fire systems, gate/turnstile control or remote firmware updates are provided by
+this bridge. Do not connect them to switch entities on this controller.
+Commercial lighting circuits require qualified electrical installation and
+appropriately rated contactors and manual controls. The separate entry API
+remains the only MySenam authorization path for integrators; egress must
+never depend on it. No live vendor hardware has been verified. The stand-in
+tests in `tests/iot-bridge.test.ts` cover the polling and adapter rules; full
+suite, runtime and real-hardware commissioning remain outstanding.
+
+
+### Local entry authorization adapter
+
+The separate [edge access authorizer](../../edge/README.md#separate-local-access-authorizer)
+provides a local one-message stdin/stdout contract for a trusted access
+integrator, with a separate entry-scope key and fixed court/resource ID.
+Observation never grants; explicit admission mode calls the existing
+entry API with recording and issues a short-lived decision, not an unlock
+command. Exit reporting happens only after independent egress. No offline
+credentials, direct hardware control, PIN provisioning or new cloud rules.
+The key remains venue-scoped; local door mapping is not a server-side key
+restriction. Recording before passage is not proof of passage.
+
+### Booking-driven HVAC demand
+
+The edge can request cooling from an engineer-approved BACnet/IP BMS
+demand point for shared booked-court zones, with independent acceptance
+feedback, override, pre/post-cooling windows and conservative demand dwell.
+No direct compressor, setpoint or ventilation control. Hardware protections
+and local loss-of-supervision policies remain with the BMS. Automatic
+withdrawal and HVAC apply mode are separately opt-in. See
+[HVAC commissioning](../../edge/README.md#booking-driven-hvac-demand).
+
+### Native BACnet/IP lighting demand
+
+A bounded direct-unicast adapter reads device identity, binary inputs and
+binary demand values. Only approved non-commandable Binary Value lighting
+demand points are writable; priority-array and relinquish-default must be
+absent, with independent manual override, physical feedback and BMS-owned
+safety/loss-of-supervision controls. Traditional BACnet/IP requires isolation.
+See [BACnet commissioning](../../edge/README.md#bacnetip-lighting-demand).
+No general BMS writes, discovery, routing, BACnet/SC or certification.
+
+### Configurable local HTTP/REST lighting APIs
+
+The optional local REST adapter uses fixed private IPv4 endpoints, strict
+JSON identity and state mappings, a separate override and explicit PUT/POST
+lighting commands. Bearer credentials require trusted HTTPS; HTTP is
+unauthenticated on an approved isolated network only. No arbitrary request
+executor, vendor cloud integration or physical certification. See
+[local REST commissioning](../../edge/README.md#local-httprest-lighting-apis)
+for the exact supported mapping and constraints.
+
+### Native industrial lighting via Modbus TCP
+
+The edge service supports the narrow ordinary-lighting Modbus TCP adapter
+([commissioning and address mapping](../../edge/README.md#modbus-tcp-including-a-tcp-to-rtu-gateway)).
+It uses explicit unicast unit, coil, separate actual-state feedback and
+override input addresses on a private isolated network. Native TCP-to-RTU
+protocol gateways can reach serial equipment; raw serial and raw RTU-over-TCP
+are not implemented. No arbitrary register writes or device discovery.
+Traditional Modbus has no authentication/encryption, and commissioning
+must validate the manufacturer's mappings and hardware independently.
+Physical hardware and conformance tests remain outstanding.
+
+### Guided local gateway setup
+
+Use the [edge commissioning guide](../../edge/README.md#guided-local-setup).
+The installer provides a dedicated occupancy key through the protected local
+environment, confirms the trusted cloud origin and expected venue, maps
+explicit known devices to the authenticated court list, and saves a new private
+v2 config. The local read-only check validates the schedule and reads output
+and override states, but never writes a relay or enables automation. Automatic
+off is disabled in generated configurations. No subnet discovery, pairing token,
+remote provisioning, device credentials stored in cloud, or certification.
+
+### Edge gateway monitoring
+
+Managers register a dedicated venue-owned occupancy key per gateway under API and webhooks. A v2 edge configuration with `reportHealth: true` posts its latest cycle to `POST /api/v1/edge/heartbeat`. Only the registered exact occupancy scope is accepted; the key determines the venue and gateway, not the body. Rotation/revocation follow the existing key rules. Suspended venues and personal or revoked keys cannot report. Unregistering deletes the latest report but does not revoke the key or stop local automation.
+
+Body (maximum 8192 bytes): `{ version, mode, pollSeconds, snapshot, circuits }`. Version is numeric semver, mode `dry_run` or `apply`, pollSeconds 15–300, snapshot `ok` or `unavailable`, and 1–64 distinct opaque circuit IDs (lowercase letters, digits, underscore/hyphen, start with letter, up to 48 characters) with states `checked`, `override`, `fault` or `not_checked`. Unavailable snapshots report only not_checked. Extra fields are refused; no addresses, tokens, customer data or arbitrary diagnostics are collected. One latest report per registered key, server receipt time, at most one update every ten seconds (429 otherwise), deleted on unregister or key deletion. Returns only `{ ok: true }`, no instructions or configuration. A missed report does not affect local automation.
+
+The manager sees waiting, reporting, degraded, no recent report (after max(120, three polling intervals plus 60) seconds), or disabled, and the last report's mode/version/circuit checks. Polling the dashboard every 30 seconds refreshes the view. These are self-reported checks, not proof of connectivity to every device, light output or physical safety. No commands, fleet updates, alert delivery, historical telemetry or new cloud service. Registration and removal use existing staff activity logging. Runtime and hardware checks outstanding.
+
 ## Reserve with Google (readiness only)
 
 Google's Reserve with Google puts a *Book* button on a venue's Google listing,

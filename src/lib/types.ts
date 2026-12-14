@@ -14,6 +14,7 @@ import { region } from "./region.ts";
 export type Sport = string;
 
 export interface Venue {
+  arrival?: import("./venue-arrival").VenueArrival | null;
   id: number;
   name: string;
   area: string;

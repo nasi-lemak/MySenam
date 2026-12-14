@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import Link from "next/link";
+import { isMarketplace } from "@/lib/mode";
 import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
 import { OpponentFinder } from "@/components/Opponents";
 import { minePlaces, PlayGames, PlayLadders, PlayLeagues, PlayTournaments } from "@/components/play/PlayDiscovery";
@@ -132,6 +134,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-6 sm:space-y-8">
       <PlayHero t={t} signedIn={signedIn} findHref={findHref} />
+      {isMarketplace() && venueIds === undefined && <Link href={sport ? `/make-it-happen?sport=${encodeURIComponent(sport)}` : "/make-it-happen"} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("intent.title")}</Link>}
       {/* A shared request for an opposing team is what its link was opened for: first. */}
       {sharedId !== null && (
         <div id="opponents" className="scroll-mt-4">

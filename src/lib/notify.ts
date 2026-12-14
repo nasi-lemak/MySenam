@@ -872,6 +872,9 @@ export async function tickOutbox(): Promise<DrainResult> {
     await step("reminders", async () => void (await notifyReminders()));
     // Players in somebody else's open game: the booking's reminder goes to its host only.
     await step("game-reminders", async () => void (await (await import("./games")).remindPlayers()));
+    await step("group-plan-notices", async () => void (await (await import("./group-plan-notices")).queueGroupPlanNotices()));
+    await step("play-intent-prune", async () => void (await (await import("./play-intents")).prunePlayIntents()));
+    await step("play-match-proposals", async () => void (await (await import("./play-matches")).proposePlayMatches()));
     // What became of money paid back: made, failed, late, or the venue's to make (told once per change).
     await step("refund-notices", async () => void (await notifyRefundStates()));
   }

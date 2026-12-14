@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { T } from "@/lib/i18n";
 import { feeShown, type VenueOffer } from "@/lib/venue-offer";
 import { monthsText } from "./offer-text";
+import { demoText } from "./venue-demo-text";
 import { SHOTS } from "./shots";
 import { ctaCount } from "@/lib/venue-sales-events";
 
@@ -36,6 +37,7 @@ export default function VenueHero({ t, offer }: { t: T; offer: VenueOffer }) {
             {t("fv.hero.secondary")}
           </a>
         </div>
+        <p className="mt-3"><a href="#interactive-demo" className="inline-flex min-h-11 items-center font-semibold text-brand-800 underline">{demoText(t.locale).title}</a></p>
         <p className="mt-2 text-sm text-slate-600">
           {offer.pricing.kind === "free" ? t("fv.hero.ctaNoteFree") : t("fv.hero.ctaNote", { months: monthsText(t, offer.freeMonths) })}
         </p>

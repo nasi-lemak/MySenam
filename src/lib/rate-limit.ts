@@ -62,6 +62,8 @@ export const POLICIES = {
   official: { limit: 120, windowMs: 10 * MINUTE },
   /** Stops a script filling a venue's day with junk bookings. */
   booking: { limit: 20, windowMs: 60 * MINUTE },
+  planCreate: { limit: 10, windowMs: 60 * MINUTE },
+  planVote: { limit: 30, windowMs: 10 * MINUTE },
   /**
    * The venue's own staff booking at their venue, per staff account rather than per address (lib/booking-limit.ts, B139):
    * a busy counter's walk-ins, the walk-in sheet's tries and refusals, and a desk login shared through a shift, five a

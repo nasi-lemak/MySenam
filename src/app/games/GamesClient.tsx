@@ -1491,6 +1491,7 @@ function OpenOne({
   sport?: Sport | "";
 }) {
   const [bookings, setBookings] = useState<MyBooking[]>([]);
+  const [planBooking, setPlanBooking] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [spots, setSpots] = useState(1);
   const [level, setLevel] = useState<Level | "">("");
@@ -1531,8 +1532,14 @@ function OpenOne({
       })
       .catch(() => {});
     // Come from a booking ("find players or invite your group"), or from "Host a game": that booking chosen, and the form in view.
-    const named = new URLSearchParams(window.location.search).get("booking");
+    const params = new URLSearchParams(window.location.search);
+    const named = params.get("booking");
     if (named) setCode(named.toUpperCase());
+    if (named && params.get("groupPlan") === "1") {
+      setPlanBooking(named.toUpperCase());
+      setVisibility("private");
+      setShare("0");
+    }
     // Organising an old game again: its settings, never its share, players, invitations or results (lib/games.ts againSettings).
     const againId = Number(new URLSearchParams(window.location.search).get("again"));
     if (Number.isInteger(againId) && againId > 0)
@@ -1565,11 +1572,12 @@ function OpenOne({
     (b) =>
       b.status === "confirmed" &&
       b.classId === null &&
+      (planBooking === null || b.code.toUpperCase() === planBooking) &&
       !hosted.includes(b.code) &&
       (hostable === null || hostable.includes(b.code)) &&
       slotStartsAt(b.date, b.startHour, b.venueTimeZone) > now
   );
-  const chosen = upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) ?? upcoming[0];
+  const chosen = upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) ?? (planBooking === null ? upcoming[0] : undefined);
   // A booking already paid in full takes no shares (B113): the game is free to join, and the form says so.
   const courtPaid = chosen?.paymentStatus === "paid";
   // Split the court evenly among everybody playing, to the 50 sen.
@@ -1589,7 +1597,7 @@ function OpenOne({
     <section id="open-game" className="scroll-mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-4" data-testid="open-game">
       <h2 className="font-semibold">{t("games.openTitle")}</h2>
       {upcoming.length === 0 ? (
-        <NoBookingToHost t={t} sport={sport} bookings={bookings} refused={refused} />
+        planBooking !== null ? <p role="status" className="mt-2 text-sm text-slate-600">{t("poll.hostUnavailable")}</p> : <NoBookingToHost t={t} sport={sport} bookings={bookings} refused={refused} />
       ) : (
         <form
           onSubmit={(e) => {
@@ -1629,6 +1637,7 @@ function OpenOne({
           }}
           className="mt-3 flex flex-wrap items-end gap-3 text-sm"
         >
+          {planBooking !== null && <p role="status" className="basis-full text-sm text-slate-600">{t("poll.hostDefaults")}</p>}
           {again && (
             <p role="status" className="basis-full rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-900" data-testid="organise-again-filled">
               {t("games.again.filled", { date: shortDate(again.date, t.locale, true), venue: again.venueName })}

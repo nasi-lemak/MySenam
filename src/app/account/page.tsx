@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { accountSummary } from "@/lib/account-summary";
 import AccountHub from "./AccountHub";
+import { isMarketplace } from "@/lib/mode";
+import { currentStorefront } from "@/lib/storefront";
 
 export const dynamic = "force-dynamic";
 // The account's own page: never in a search engine's index.
@@ -19,5 +21,5 @@ export default async function AccountPage() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = token ? await getUserByToken(token).catch(() => null) : null;
   if (!user) redirect("/login");
-  return <AccountHub initial={await accountSummary(user)} />;
+  return <AccountHub initial={await accountSummary(user)} playIntentEnabled={isMarketplace() && !(await currentStorefront())} />;
 }

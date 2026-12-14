@@ -760,3 +760,37 @@ desk's tablet, add the site to its home screen and open it full screen in the
 brand's sky blue. The icon is drawn at `/app-icon/192` and `/app-icon/512` from the
 first letter of `SITE_NAME`, in ink on sky blue, so an install under its own name gets its own
 initial with no image files to make.
+
+### Getting here
+
+A venue manager can publish an arrival note and up to six labelled parking areas,
+entrances or drop-off points. Each point has its own map pin or written
+instructions. A manager can include charges, access hours and walking directions
+in the instructions. These details are public venue information. Keep door codes
+and private contacts out of them. Venues without this information can still offer
+directions to their venue pin or address.
+
+The venue page, My Booking and successful payment return show the arrival
+details. A new branch starts with its own location and blank arrival details.
+
+### Sharing a search with friends
+
+Search can share the activity, date, time window, duration, area, headcount and
+facility filters as a link. Each recipient sees current availability under their
+own access. The shared link omits the selected map pin, named participants and
+host-booking mode. Sharing the link creates no booking or hold.
+
+### Date polls for friends
+
+A signed-in customer can create a date poll from a court search. The current
+and alternate dates use the same search time window, duration, area and
+headcount. Friends vote without signing in, and can change their vote in the
+same browser. The organiser can close voting without a choice or select a future date and close voting in one action. Friends see the selected date, and the organiser can open live availability for that date. A selected date is not a confirmed court reservation and cannot be changed after closure. Use **Check current prices** to compare the lowest current price returned by
+search for each date. Each date also links to its live list of courts. Voting
+creates no hold, booking or charge.
+
+After the date is finalised, the organiser can request up to eight of the cheapest ordinary public whole-court results and propose one to the group. The server checks the chosen time and court against live search before saving. Friends see the proposal; the organiser can open the ordinary venue booking flow with the date, court, start, duration and group size prefilled. The proposal may be replaced and does not reserve inventory, guarantee a price, or confirm a booking. Unlisted or private venues are not shown. Other inventory types are not included.
+
+After booking, the organiser can return to the plan and choose **Share my confirmed booking**. The server finds one directly owned matching booking. A temporary unpaid online hold is not a confirmation; unpaid non-free counter-pay bookings are eligible once their booking attempt completed, and a paid booking or a paid deposit can also stand. Friends see whether that court and time are confirmed; they never receive the booking code, payment details or permission to manage the booking. If it is moved, cancelled, deleted or no longer visible to the group, the plan stops showing confirmation. A linked plan is frozen until the previous booking is cancelled or deleted. Plans still expire after seven days. No games, invitations, calendar entries or payment requests are created by this action.
+
+While the linked booking is still confirmed and upcoming, friends can download an iCalendar event or open Google Calendar. Both use the venue's time zone, and neither includes a booking code, price or plan link. Imported events are snapshots and do not receive automatic cancellation or rescheduling updates. The organiser can open their existing game or the eligible booking's normal hosting form; the form starts private with no share charged and never substitutes another booking. The organiser must explicitly review and create a game, and invite people through the existing consent and eligibility flow. If hosting is not available the handoff opens My Booking instead. Voters are not automatically made players, invited or charged. Signed-in viewers who can already see an existing game may open it directly from the plan; private games are not unlocked by a plan link. The organiser can open the exact linked booking's payment or split controls, or use the game's existing shares and invitations. Sharing a plan creates no payment request. If a shared booking is no longer confirmed, the organiser can search again using the original future date options or choose another date. The organiser can explicitly restart the same link for one of its original future dates once the previous booking is cancelled or deleted. Original votes stay visible as historical preferences; friends see a replacement-pending notice until a new booking is confirmed. The existing expiry is unchanged. A replacement requires a normal new booking; previous games, payments and refunds are not transferred. A moved or hidden but still standing booking cannot be replaced this way. Calendar exports retain their event identity and advance the sequence; imported events do not update automatically. A new date outside the original options requires a new plan. No automatic notifications are sent.

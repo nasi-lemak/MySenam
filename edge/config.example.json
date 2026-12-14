@@ -1,0 +1,173 @@
+{
+  "version": 2,
+  "reportHealth": false,
+  "venueId": 123,
+  "mysenamUrl": "https://mysenam.example",
+  "pollSeconds": 30,
+  "leadMinutes": 5,
+  "tailMinutes": 10,
+  "adapters": [
+    {
+      "id": "court-relay",
+      "kind": "shelly",
+      "url": "http://192.168.50.10",
+      "deviceId": "shellypro4pm-000000000000",
+      "passwordEnv": "MYSENAM_EDGE_SHELLY_PASSWORD"
+    },
+    {
+      "id": "local-mqtt",
+      "kind": "mqtt",
+      "port": 1883,
+      "configDir": "/etc/mysenam-edge/mqtt"
+    },
+    {
+      "id": "optional-ha",
+      "kind": "home-assistant",
+      "url": "http://127.0.0.1:8123",
+      "tokenEnv": "MYSENAM_EDGE_HA_TOKEN"
+    },
+    {
+      "id": "industrial",
+      "kind": "modbus-tcp",
+      "host": "192.168.50.20",
+      "port": 502,
+      "unitId": 1,
+      "isolatedNetwork": true,
+      "timeoutMs": 1500
+    },
+    {
+      "id": "local-rest",
+      "kind": "http-rest",
+      "url": "https://192.168.50.30",
+      "auth": "bearer",
+      "tokenEnv": "MYSENAM_EDGE_REST_TOKEN",
+      "isolatedNetwork": true,
+      "identityPath": "/identity",
+      "identityField": "device.id",
+      "deviceId": "example-relay",
+      "timeoutMs": 2000
+    },
+    {
+      "id": "bms",
+      "kind": "bacnet-ip",
+      "host": "192.168.50.40",
+      "port": 47808,
+      "deviceInstance": 100,
+      "isolatedNetwork": true,
+      "bmsDemandOnly": true,
+      "timeoutMs": 1000
+    }
+  ],
+  "outputs": [
+    {
+      "id": "court-1",
+      "adapter": "court-relay",
+      "output": 0,
+      "override": 0,
+      "courtIds": [
+        101
+      ],
+      "autoOff": false
+    },
+    {
+      "id": "court-2",
+      "adapter": "local-mqtt",
+      "output": {
+        "stateTopic": "venue/court2/state",
+        "commandTopic": "venue/court2/set",
+        "format": "plain"
+      },
+      "override": "venue/court2/manual",
+      "courtIds": [
+        102
+      ],
+      "autoOff": false
+    },
+    {
+      "id": "court-3",
+      "adapter": "optional-ha",
+      "output": "switch.court_3",
+      "override": "input_boolean.court_3_manual",
+      "courtIds": [
+        103
+      ],
+      "autoOff": false
+    },
+    {
+      "id": "court-4",
+      "adapter": "industrial",
+      "output": {
+        "coil": 0,
+        "feedbackInput": 0
+      },
+      "override": 1,
+      "courtIds": [
+        104
+      ],
+      "autoOff": false
+    },
+    {
+      "id": "court-5",
+      "adapter": "local-rest",
+      "output": {
+        "state": {
+          "path": "/relay/1/status",
+          "field": "actual",
+          "on": true,
+          "off": false
+        },
+        "command": {
+          "path": "/relay/1/set",
+          "method": "PUT",
+          "field": "enabled",
+          "on": true,
+          "off": false
+        }
+      },
+      "override": {
+        "path": "/relay/1/override",
+        "field": "manual",
+        "on": true,
+        "off": false
+      },
+      "courtIds": [
+        105
+      ],
+      "autoOff": false
+    },
+    {
+      "id": "court-6",
+      "adapter": "bms",
+      "output": {
+        "demandInstance": 1,
+        "feedbackInstance": 2
+      },
+      "override": 3,
+      "courtIds": [
+        106
+      ],
+      "autoOff": false
+    },
+    {
+      "id": "cooling-zone-1",
+      "adapter": "bms",
+      "output": {
+        "demandInstance": 10,
+        "feedbackInstance": 11
+      },
+      "override": 12,
+      "courtIds": [
+        101,
+        102
+      ],
+      "autoOff": false,
+      "hvac": {
+        "bmsApproved": true,
+        "preCoolMinutes": 30,
+        "postCoolMinutes": 10,
+        "minOnMinutes": 10,
+        "minOffMinutes": 5
+      }
+    }
+  ]
+}

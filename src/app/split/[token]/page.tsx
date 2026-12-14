@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { withSource } from "@/lib/booking-source";
@@ -8,6 +9,7 @@ import { formatHour } from "@/lib/time";
 import { SplitPay } from "@/components/SplitCost";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 /** A friend's view of a split booking: what it is, their share, and paying it (lib/splits.ts). */
 export default async function SplitPage({ params }: { params: Promise<{ token: string }> }) {

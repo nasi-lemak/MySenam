@@ -1940,6 +1940,10 @@ type GameFilter = {
   maxPrice?: number;
   /** At least this many places nobody has or holds (`TAKEN_SQL`): not counting requests, places held or anybody waiting. */
   minPlaces?: number;
+  /** Explicit intent: window of game starts and minimum duration. */
+  fromHour?: number;
+  toHour?: number;
+  minMinutes?: number;
 };
 
 /** The most rows one search reads. */
@@ -1985,6 +1989,18 @@ function openGameClauses(filter: GameFilter): { where: string; params: (string |
   if (filter.sport) {
     clauses.push("b.sport = ?");
     params.push(filter.sport);
+  }
+  if (filter.fromHour !== undefined) {
+    clauses.push("COALESCE(g.was_start_min, b.start_min) >= ?");
+    params.push(filter.fromHour * 60);
+  }
+  if (filter.toHour !== undefined) {
+    clauses.push("COALESCE(g.was_start_min, b.start_min) <= ?");
+    params.push(filter.toHour * 60);
+  }
+  if (filter.minMinutes !== undefined) {
+    clauses.push("COALESCE(g.was_end_min, b.end_min) - COALESCE(g.was_start_min, b.start_min) >= ?");
+    params.push(filter.minMinutes);
   }
   if (filter.area && !filter.near) {
     clauses.push("v.area = ?");

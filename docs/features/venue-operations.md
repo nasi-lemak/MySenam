@@ -1330,6 +1330,8 @@ venue's late terms; that is a known limitation, not a rule.
 
 ## Doors and turnstiles
 
+For a trusted local scanner integrator there is a separate [edge authorization adapter](../../edge/README.md#separate-local-access-authorizer). It does not operate a lock or interlock; physical passage and unconditional egress remain the venue's responsibility.
+
 A venue's own door, turnstile or gate may ask MySenam whether a person may enter
 now, and tell it who came and went (the team's decision of 23 November 2026,
 [ADR 0090](../architecture/decisions/0090-a-venues-door-asks-mysenam-who-may-enter.md);
