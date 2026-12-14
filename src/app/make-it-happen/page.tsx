@@ -3,6 +3,10 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { PlayIntentAction } from "@/components/PlayIntentAction";
+import { PlayMatchAction } from "@/components/PlayMatchAction";
+import { PlayMatchPanel } from "@/components/PlayMatchPanel";
+import { myMatchConsent, myPlayMatches } from "@/lib/play-matches";
+import { matchableIntent } from "@/lib/play-match-rules";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { serverT } from "@/lib/locale";
 import { sportLabel } from "@/lib/i18n";
@@ -28,6 +32,7 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = token ? await getUserByToken(token) : null;
   const [t, sports, areas, saved] = await Promise.all([serverT(), sportsOfferedAt(undefined, { courtsOnly: true }), listAreas(), user ? myPlayIntents(user.id) : Promise.resolve([])]);
+  const [matches, consentId] = user ? await Promise.all([myPlayMatches(user.id), myMatchConsent(user.id)]) : [[], null] as [Awaited<ReturnType<typeof myPlayMatches>>, null];
   const intent = intentFromQuery(q, sports, areas);
   const run = q.run === "1";
   const result = run && intent ? await makeItHappen(intent, user?.id ?? null) : null;
@@ -123,6 +128,7 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
         </>}
       </section>
     </>}
+    {user && <PlayMatchPanel t={t} matches={matches} consentId={consentId} />}
     {user && <section id="saved" className={card}>
       <h2 className="text-xl font-bold">{t("intent.savedTitle")}</h2>
       {saved.length === 0 ? <p className="text-sm">{t("intent.savedEmpty")}</p> : <ul className="divide-y divide-slate-200">
@@ -130,6 +136,11 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
           <p className="font-semibold">{sportLabel(t, s.sport)} · {s.area}</p>
           <p className="text-sm">{shortDate(s.date, t.locale, true)} · {time(s.fromHour, s.toHour)} · {t("intent.people")}: {s.people}</p>
           <Link href={"/make-it-happen?run=1&" + intentQuery(s)} className={action}>{t("intent.searchAgain")}</Link>
+          {matchableIntent(s) && consentId === null && <>
+            <p className="text-sm text-slate-600">{t("pmatch.consentExplain")}</p>
+            <PlayMatchAction key={s.id + ":on"} label="pmatch.enable" command={{ action: "consent", id: s.id, on: true }} />
+          </>}
+          {consentId === s.id && <p className="text-sm font-semibold">{t("pmatch.enabled")}</p>}
           <PlayIntentAction removeId={s.id} />
         </li>)}
       </ul>}
