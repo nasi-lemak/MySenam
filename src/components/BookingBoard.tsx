@@ -797,7 +797,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                                   time: formatMinute(slot.minute, t.locale),
                                   shows: onArrival ? slot.courts : slot.rate === 0 ? t("price.free") : plainAmount(slot.rate),
                                 })
-                              : undefined
+                              : t("board.cellName", { row: onArrival ? t("bowl.anyLane") : anyLabel, time: formatMinute(slot.minute, t.locale), shows: t("board.anyNone") })
                           }
                           title={
                             slot.available
@@ -848,7 +848,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                   <td className={`sticky left-0 z-10 whitespace-nowrap bg-white py-2 pr-3 font-medium ${under ? "pl-6" : "pl-3"}`}>
                     {court.name}
                     <div className="text-xs font-normal text-slate-500">
-                      {court.offPeakRate === 0 && court.peakRate === 0
+                      {court.offPeakRate === 0 && court.peakRate === 0 && !court.lights?.perHour && !(court.rateChanges ?? []).some((change) => !!change.peakLights?.lights?.perHour)
                         ? t("price.free")
                         : t(court.perPlayer ? "board.rateRangePlayer" : "board.rateRange", { from: court.offPeakRate, to: plainAmount(court.peakRate) })}
                       {isShared(court) && ` · ${t("board.places", { n: court.capacity })}`}
@@ -916,7 +916,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                               : queue
                                 ? // The + is a button of its own: named by what it shows and what it does, not only by its tooltip (audit COM-11).
                                   t("board.queueName", { row: court.name, time: formatMinute(slot.minute, t.locale), shows })
-                                : undefined
+                                : t("board.cellName", { row: court.name, time: formatMinute(slot.minute, t.locale), shows: t("board.unavailable") })
                           }
                           title={
                             slot.partly
@@ -984,6 +984,9 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
               <LegendCell className="bg-white text-slate-900 ring-1 ring-inset ring-brand-300">{onArrival ? "3" : "12"}</LegendCell>
               {onArrival ? t("board.legendLanes") : t("board.legendCell", { len: lengthLabel(t, grid) })}
             </span>
+            {!onArrival && availability.some(({ court }) => !!court.lights?.perHour || (court.rateChanges ?? []).some((change) => !!change.peakLights?.lights?.perHour)) && (
+              <span>{t("board.lightsNote")}</span>
+            )}
             <span className="inline-flex items-center gap-1.5">
               <LegendCell className="bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300">12</LegendCell>
               {t("board.legendPartly")}

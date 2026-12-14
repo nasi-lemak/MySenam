@@ -1413,7 +1413,8 @@ export async function getAvailability(
     const clear = occupants.flatMap(clearZones);
     // Its peak hours on the day shown: a court's own from a date where a set of rates carries them (lib/pricing.ts `ratesOn`).
     const own = forCourt(rules, ratesOn(court, date));
-    // The rate of a column of time, without fixed prices or minimum charges, which belong to whole bookings.
+    // Price one booking of this column (one person/place for quantity pricing), including mandatory lights.
+    // Fixed prices and minimum charges belong to whole bookings, not individual grid cells.
     const timeOnly = { ...day.policy.pricing, fixedPrices: null, minCharge: null, minBilled: null, billStep: null, setupFee: 0, cleanupFee: 0 };
     const slots: SlotInfo[] = [];
     for (let minute = from; minute < to; minute += grid) {
@@ -1444,7 +1445,7 @@ export async function getAvailability(
       slots.push({
         minute,
         hour: hoursOf(minute),
-        rate: priceBooking({ court, date, span: cell, member, rules, pricing: timeOnly, at: now }).court,
+        rate: priceBooking({ court, date, span: cell, member, rules, pricing: timeOnly, at: now }).total,
         ...(lastMinute > 0 ? { lastMinute } : {}),
         ...(isPeakMinute(date, minute, own) ? { peak: true } : {}),
         booked,

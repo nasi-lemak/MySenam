@@ -1386,24 +1386,25 @@ type PlaceMail = (to: { partner: boolean; name: (playerId: number) => string }) 
 
 /**
  * An email about a place, to the account that holds it and to its partner with an account of their own (lib/place-partners.ts),
- * each once (`told`, shared across the calls about one match). The holder reads the places' names as they always have; the
- * partner reads every place as the public sees it (lib/public-names.ts), a child's place included, and is told first which place
+ * each once (`told`, shared across the calls about one match). A current holder reads their own place in full and other places
+ * as the public sees them (lib/public-names.ts); the partner reads every place by that rule and is told first which place
  * it is about, by that name: never a child's full name, nor anything for the holder alone, such as the fee.
  */
 async function tellPlace(playerId: number, league: League, write: PlaceMail, matchId?: number, told: Set<number> = new Set()): Promise<void> {
   const db = getDb();
-  const place = (await db.prepare("SELECT user_id FROM league_players WHERE id = ?").get(playerId)) as { user_id: number | null } | undefined;
+  const place = (await db.prepare("SELECT user_id, participant_id FROM league_players WHERE id = ?").get(playerId)) as { user_id: number | null; participant_id: number | null } | undefined;
   if (!place) return;
   const rows = (await db.prepare("SELECT id, name, participant_id FROM league_players WHERE league_id = ?").all(league.id)) as { id: number; name: string; participant_id: number | null }[];
   const full = new Map(rows.map((r) => [r.id, r.name]));
-  if (place.user_id !== null && !told.has(place.user_id)) {
+  const shown = await publicLeagueNames(league, rows);
+  const mayTellHolder = place.user_id !== null && (place.participant_id === null || !!(await db.prepare(`SELECT 1 FROM participants p WHERE p.id = ? AND ${ACTS_FOR("p")}`).get(place.participant_id, place.user_id, place.user_id)));
+  if (place.user_id !== null && mayTellHolder && !told.has(place.user_id)) {
     told.add(place.user_id);
-    const mail = write({ partner: false, name: (id) => full.get(id) ?? "" });
+    const mail = write({ partner: false, name: (id) => (id === playerId ? full.get(id) : shown.get(id)) ?? "" });
     await tellPlayer(place.user_id, league, mail.subject, mail.body, matchId);
   }
   const partners = (await partnersOfPlaces("league", [playerId])).get(playerId) ?? [];
   if (partners.every((u) => told.has(u))) return;
-  const shown = await publicLeagueNames(league, rows);
   const name = (id: number) => shown.get(id) ?? "";
   const mail = write({ partner: true, name });
   for (const userId of partners) {

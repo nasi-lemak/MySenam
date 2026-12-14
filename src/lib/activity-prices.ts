@@ -73,7 +73,7 @@ export function activityPrices(courts: Court[]): ActivityPrice[] {
     out.push({
       sport,
       from,
-      varies: same.some((c) => Number(c.offPeakRate) !== from || Number(c.peakRate) > from),
+      varies: same.some((c) => Number(c.offPeakRate) !== from || Number(c.peakRate) > from || !!c.lights?.perHour || (c.rateChanges ?? []).some((change) => !!change.peakLights?.lights?.perHour)),
       unit,
       noun: [...nouns.entries()].sort((a, b) => b[1] - a[1])[0][0],
       count: offered.length,

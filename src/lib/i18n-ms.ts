@@ -994,6 +994,7 @@ export const MS: Record<Phrase, string> = {
   "quote.loading": "mengira harga…",
   "quote.fees": "Termasuk {cur}{amount} untuk persediaan dan pembersihan",
   "lt.quote.lights": "Termasuk {amount} untuk lampu",
+  "board.lightsNote": "Harga petak termasuk caj lampu yang berkenaan untuk satu tempahan (seorang jika harga dikira mengikut orang). Caj lampu dikenakan sekali bagi setiap tempahan; sebut harga akhir bergantung pada pilihan penuh.",
   "lt.rcpt.lights": "Lampu dari {time}",
   "quote.billed": "Dicaj sebagai {len}",
   "form.override": "Tempah di luar peraturan gelanggang ini (pengurus; direkodkan dalam log aktiviti)",

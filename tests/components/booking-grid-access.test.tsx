@@ -28,7 +28,7 @@ const availability = [
     grid: 60,
     unit: 1,
     policy: POLICY,
-    slots: [slot(8), slot(9), slot(10, false)],
+    slots: [slot(8), slot(9), slot(10, false), { ...slot(11, false), blocked: true }],
     starts: HOURS.slice(0, 2).map((h) => ({ minute: h * 60, maxLength: 60 })),
   },
 ];
@@ -63,7 +63,7 @@ const cells = () => within(screen.getByRole("table")).getAllByRole("button");
 describe("the booking grid without sight or a mouse", () => {
   it("names each free cell by its row and time, then what it shows; a taken one offering its waiting list says so", async () => {
     await board();
-    const [eight, nine, ten] = cells();
+    const [eight, nine, ten, eleven] = cells();
     expect(eight.getAttribute("aria-label")).toBe("Badminton Court 1, 8:00 AM: 15");
     expect(nine.getAttribute("aria-label")).toBe("Badminton Court 1, 9:00 AM: 15");
     // What it shows is still what it shows, and part of its name (WCAG 2.5.3).
@@ -72,6 +72,8 @@ describe("the booking grid without sight or a mouse", () => {
     // Taken, its waiting list offered: not a time to choose; named by what it shows and what it does (audit COM-11).
     expect(ten.getAttribute("aria-label")).toBe("Badminton Court 1, 10:00 AM: + taken, join the waiting list");
     expect(ten.textContent).toBe("+");
+    expect(eleven.getAttribute("aria-label")).toBe("Badminton Court 1, 11:00 AM: Unavailable");
+    expect(eleven.hasAttribute("disabled")).toBe(true);
     // And the key under the grid says what the + is for, outside the part that scrolls sideways (audit DSC-21).
     expect(screen.getByTestId("legend-queue").textContent).toContain("tap it to join the waiting list");
     expect(screen.getByTestId("board-grid").contains(screen.getByTestId("board-legend"))).toBe(false);
