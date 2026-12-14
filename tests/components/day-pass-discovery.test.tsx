@@ -35,6 +35,15 @@ describe("day-pass discovery (B171)", () => {
     expect(document.querySelector('a[href="/venue/4?date=2026-12-20&sport=climbing&via=marketplace#entry"]')).not.toBeNull();
   });
 
+  it("chooses none of several day passes on the home card: the cheapest is named as a starting price and the venue lists them all", () => {
+    const weekend = { productId: 8, name: "Kids climb day", price: 15, validDays: 1 };
+    render(<DropInCards t={t} marketplace={true} places={[{ ...place, dayPass: weekend, dayPasses: [weekend, day] }]} />);
+    const offer = screen.getByTestId("home-day-pass-4");
+    expect(offer.textContent).toContain("2 day passes, from RM15");
+    expect(offer.textContent).not.toContain("Kids climb day");
+    expect(within(offer).getByRole("link", { name: "Compare the day passes" }).getAttribute("href")).toBe("/venue/4?via=marketplace#passes");
+  });
+
   it("keeps venue storefront links independent of marketplace attribution", () => {
     render(<DropInCards t={t} marketplace={false} places={[place]} />);
     expect(within(screen.getByTestId("home-day-pass-4")).getByRole("link").getAttribute("href")).toBe("/venue/4?pass=7#passes");

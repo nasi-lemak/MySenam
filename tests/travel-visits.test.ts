@@ -89,10 +89,10 @@ const optionsAt = async (host: Gym, who: { phone: string; participantId?: number
 
 const out = async (host: Gym, entryId: number) => expect((await checkOutEntry(host.venueId, entryId)).ok).toBe(true);
 
-const req = (url: string, init: { method?: string; body?: unknown; cookie?: string } = {}) =>
+const req = (url: string, init: { method?: string; body?: unknown; cookie?: string; phone?: string } = {}) =>
   new NextRequest(`http://localhost${url}`, {
     method: init.method ?? "GET",
-    headers: { "content-type": "application/json", "x-forwarded-for": `198.51.100.${n % 250}`, ...(init.cookie ? { cookie: init.cookie } : {}) },
+    headers: { "content-type": "application/json", "x-forwarded-for": `198.51.100.${n % 250}`, ...(init.cookie ? { cookie: init.cookie } : {}), ...(init.phone ? { "X-Booking-Phone": init.phone } : {}) },
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
   });
 
@@ -295,7 +295,7 @@ describe("what the venue sees", () => {
     const managerCookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(ipoh.manager.id)).token}`;
     const visitor = { name: "Vera Visitor", phone: phone() };
     await member(kl, visitor);
-    const look = (await (await deskRoute.GET(req(`/api/admin/entries?venueId=${ipoh.venueId}&courtId=${ipoh.floor}&phone=${visitor.phone}`, { cookie: managerCookie }))).json()) as {
+    const look = (await (await deskRoute.GET(req(`/api/admin/entries?venueId=${ipoh.venueId}&courtId=${ipoh.floor}`, { cookie: managerCookie, phone: visitor.phone }))).json()) as {
       customer: { travel: unknown };
     };
     expect(look.customer.travel).toMatchObject({ home: { name: "Kuala Lumpur Lift" }, used: 0 });

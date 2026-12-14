@@ -27,7 +27,7 @@ const row = {
 };
 const BOOKED = { code: "MS-WALKIN", date: DAY, startHour: 10, endHour: 11, startMin: 600, endMin: 660, totalPrice: 15, paymentStatus: "paid", courtId: 1, groupCode: null, participantName: null };
 
-let calls: { url: string; method: string; body?: Record<string, unknown> }[] = [];
+let calls: { url: string; method: string; body?: Record<string, unknown>; phone?: string }[] = [];
 let checkInAnswer: { ok: boolean; body: unknown } = { ok: true, body: {} };
 let known: unknown[] = [];
 
@@ -41,10 +41,11 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/venue/1?date=2026-11-21&desk=1");
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    vi.fn(async (url: string, init?: { method?: string; body?: string; headers?: Record<string, string> }) => {
       const u = String(url);
       const method = init?.method ?? "GET";
-      calls.push({ url: u, method, ...(init?.body ? { body: JSON.parse(init.body) } : {}) });
+      const phone = init?.headers?.["X-Booking-Phone"];
+      calls.push({ url: u, method, ...(init?.body ? { body: JSON.parse(init.body) } : {}), ...(phone ? { phone: decodeURIComponent(phone) } : {}) });
       if (u.includes("/api/availability"))
         return { ok: true, json: async () => ({ availability: [row], closure: null, memberRates: false, atCounter: true, mayOverride: false, timeZone: "Asia/Kuala_Lumpur" }) };
       if (u.includes("/api/quote")) return { ok: true, json: async () => ({ total: 15, court: 15, fees: 0, billedMinutes: 60, allowed: true, others: [] }) };
@@ -146,7 +147,8 @@ describe("finding a regular by number", () => {
     expect(calls.some((c) => c.url.startsWith("/api/admin/customer-lookup"))).toBe(false);
     await act(async () => void fireEvent.change(screen.getByLabelText(/^Phone/), { target: { value: "0123456" } }));
     await act(async () => void (await new Promise((r) => setTimeout(r, 400))));
-    expect(calls.filter((c) => c.url.startsWith("/api/admin/customer-lookup")).map((c) => c.url)).toEqual(["/api/admin/customer-lookup?venueId=1&phone=0123456"]);
+    // The number in its header, never the address (B153).
+    expect(calls.filter((c) => c.url.startsWith("/api/admin/customer-lookup")).map((c) => [c.url, c.phone])).toEqual([["/api/admin/customer-lookup?venueId=1", "0123456"]]);
     const offer = screen.getByTestId("counter-lookup");
     expect(offer.textContent).toContain("Siti Aminah");
     expect(offer.textContent).toContain("Note: Prefers court 1");

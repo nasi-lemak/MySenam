@@ -5578,6 +5578,8 @@ const EN = {
   "walkin.dayPassHowOne": "Bought online, then in and out all day on the day you buy it.",
   "walkin.vsWalkIn": "A walk-in is one entry, paid at the desk.",
   "walkin.dayPassBuy": "Buy a day pass",
+  "walkin.dayPassesFrom": "{n} day passes, from {price}",
+  "walkin.dayPassesCompare": "Compare the day passes",
   "walkin.people": "People",
   "walkin.fewer": "One fewer",
   "walkin.more": "One more",

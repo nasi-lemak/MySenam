@@ -5514,6 +5514,8 @@ export const MS: Record<Phrase, string> = {
   "walkin.dayPassHowOne": "Dibeli dalam talian, kemudian keluar masuk sepanjang hari pada hari anda membelinya.",
   "walkin.vsWalkIn": "Masuk terus ialah satu kemasukan, dibayar di kaunter.",
   "walkin.dayPassBuy": "Beli pas harian",
+  "walkin.dayPassesFrom": "{n} pas harian, dari {price}",
+  "walkin.dayPassesCompare": "Bandingkan pas harian",
   "walkin.people": "Orang",
   "walkin.fewer": "Kurang seorang",
   "walkin.more": "Tambah seorang",

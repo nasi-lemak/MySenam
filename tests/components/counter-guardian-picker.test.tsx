@@ -32,7 +32,7 @@ beforeEach(() => {
   posts = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    vi.fn(async (url: string, init?: { method?: string; body?: string; headers?: Record<string, string> }) => {
       const u = new URL(String(url), "http://localhost");
       if (init?.method === "POST") {
         const body = JSON.parse(init.body!);
@@ -43,7 +43,9 @@ beforeEach(() => {
           json: async () => ({ request: { id: 7, code: "ABCDE-FGHJK", expiresAt: "2026-11-03T00:00:00.000Z", consentPossible: false } }),
         };
       }
-      const phone = u.searchParams.get("phone");
+      // The number in its header, never the address (B153).
+      expect(u.searchParams.has("phone")).toBe(false);
+      const phone = decodeURIComponent(init?.headers?.["X-Booking-Phone"] ?? "");
       return { ok: true, status: 200, json: async () => ({ participants: phone === MUM ? [IRFAN] : [] }) };
     })
   );

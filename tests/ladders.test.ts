@@ -581,12 +581,13 @@ describe("minors: a guardian acts, a stranger does not", () => {
     ok(await report(dad.id, made.id, { winner: b.playerId, score: "21-10, 21-12" }));
     ok(await confirm(mum.id, made.id));
     expect((await ladderDetail(l.id))!.rows.map((r) => r.name)).toEqual(["Ben T.", "Aina L."]);
-    // A guardian whose two children play each other answers for neither.
+    // A guardian whose two children are on the ladder cannot have one challenge the other: nobody could answer it, and
+    // ignored it would forfeit (B156). The venue arranges such a match.
     const sibling = await addManaged(mum.id, { displayName: "Chloe Binti Lim", relationship: "parent", authority: true }, mum.name);
     if (!sibling.ok) throw new Error("sibling");
     const c = ok(await joinAs((await guardianEntrant(mum, sibling.person.id)) as Entrant, l.id));
-    const cross = ok(await challenge(mum.id, l.id, c.playerId, a.playerId));
-    expect(await answer(mum.id, cross.id, { accept: true })).toMatchObject({ ok: false });
+    expect(await challenge(mum.id, l.id, c.playerId, a.playerId)).toMatchObject({ ok: false, code: "LD_SHARED_ACCOUNT" });
+    expect((await myPlaces(mum.id, l.id)).find((p) => p.playerId === c.playerId)!.targets.find((tg) => tg.playerId === a.playerId)?.not).toEqual({ code: "LD_SHARED_ACCOUNT" });
   });
 });
 

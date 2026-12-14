@@ -5404,6 +5404,8 @@ export const TA: Record<Phrase, string> = {
   "walkin.dayPassHowOne": "ஆன்லைனில் வாங்கி, வாங்கிய நாளில் நாள் முழுவதும் உள்ளே வெளியே செல்லலாம்.",
   "walkin.vsWalkIn": "நேரடி நுழைவு ஒரு முறை நுழைவு, கவுண்டரில் செலுத்தப்படும்.",
   "walkin.dayPassBuy": "நாள் பாஸ் வாங்கு",
+  "walkin.dayPassesFrom": "{n} நாள் பாஸ்கள், {price} முதல்",
+  "walkin.dayPassesCompare": "நாள் பாஸ்களை ஒப்பிடு",
   "walkin.people": "நபர்கள்",
   "walkin.fewer": "ஒருவர் குறைவு",
   "walkin.more": "ஒருவர் கூடுதல்",

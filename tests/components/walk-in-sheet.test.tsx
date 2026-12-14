@@ -54,7 +54,7 @@ const listed = {
 const earlier = { ...listed, id: 1, code: "MS-EARLY1", courtId: 2, courtName: "Court 2", startHour: 9, endHour: 10, startMin: 540, endMin: 600, name: "Priya Devi", phone: "0163211606", totalPrice: 15, paymentStatus: "paid", paidVia: "cash", checkedInAt: null };
 const walkInRow = { ...listed, id: 2, code: "MS-WALKIN", courtId: 1, courtName: "Court 1", startHour: 10, endHour: 11, startMin: 600, endMin: 660, name: "Walk In", phone: "0123456789", totalPrice: 15, paymentStatus: "paid", paidVia: "cash", checkedInAt: null };
 
-let calls: { url: string; method: string; body?: Record<string, unknown> }[] = [];
+let calls: { url: string; method: string; body?: Record<string, unknown>; phone?: string }[] = [];
 let day: object[] = [];
 let known: unknown[] = [];
 let bookingAnswers: ({ ok: boolean; body: unknown } | "lost")[] = [];
@@ -75,10 +75,11 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    vi.fn(async (url: string, init?: { method?: string; body?: string; headers?: Record<string, string> }) => {
       const u = String(url);
       const method = init?.method ?? "GET";
-      calls.push({ url: u, method, ...(init?.body ? { body: JSON.parse(init.body) } : {}) });
+      const phone = init?.headers?.["X-Booking-Phone"];
+      calls.push({ url: u, method, ...(init?.body ? { body: JSON.parse(init.body) } : {}), ...(phone ? { phone: decodeURIComponent(phone) } : {}) });
       if (u.includes("/api/availability"))
         return { ok: true, json: async () => ({ availability, closure: null, memberRates: false, atCounter: true, mayOverride: false, timeZone: "Asia/Kuala_Lumpur" }) };
       if (u.includes("/api/quote")) return { ok: true, json: async () => ({ total: 15, court: 15, fees: 0, billedMinutes: 60, allowed: true, others: [] }) };
@@ -282,7 +283,7 @@ describe("the staff booking sheet", () => {
     await openFromToday();
     await act(async () => void fireEvent.change(within(sheet()).getByLabelText("Phone"), { target: { value: "0123456789" } }));
     await act(async () => void (await new Promise((r) => setTimeout(r, 400))));
-    expect(calls.some((c) => c.url === "/api/admin/customer-lookup?venueId=1&phone=0123456789")).toBe(true);
+    expect(calls.some((c) => c.url === "/api/admin/customer-lookup?venueId=1" && c.phone === "0123456789")).toBe(true);
     expect((within(sheet()).getByLabelText("Name") as HTMLInputElement).value).toBe("");
     await act(async () => within(screen.getByTestId("counter-lookup")).getByRole("button", { name: "Use" }).click());
     expect((within(sheet()).getByLabelText("Name") as HTMLInputElement).value).toBe("Siti Regular");

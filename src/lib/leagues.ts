@@ -1397,10 +1397,22 @@ async function tellPlace(playerId: number, league: League, write: PlaceMail, mat
   const rows = (await db.prepare("SELECT id, name, participant_id FROM league_players WHERE league_id = ?").all(league.id)) as { id: number; name: string; participant_id: number | null }[];
   const full = new Map(rows.map((r) => [r.id, r.name]));
   const shown = await publicLeagueNames(league, rows);
-  const mayTellHolder = place.user_id !== null && (place.participant_id === null || !!(await db.prepare(`SELECT 1 FROM participants p WHERE p.id = ? AND ${ACTS_FOR("p")}`).get(place.participant_id, place.user_id, place.user_id)));
-  if (place.user_id !== null && mayTellHolder && !told.has(place.user_id)) {
+  // The places the holder holds and acts for now (S40): this one and, where one account answers for both sides of a match (a
+  // guardian's two children), the other too. Every other place is named as the public sees it.
+  const own =
+    place.user_id === null
+      ? new Set<number>()
+      : new Set(
+          ((await db
+            .prepare(
+              `SELECT lp.id FROM league_players lp LEFT JOIN participants p ON p.id = lp.participant_id
+                WHERE lp.league_id = ? AND lp.user_id = ? AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})`
+            )
+            .all(league.id, place.user_id, place.user_id, place.user_id)) as { id: number }[]).map((r) => r.id)
+        );
+  if (place.user_id !== null && own.has(playerId) && !told.has(place.user_id)) {
     told.add(place.user_id);
-    const mail = write({ partner: false, name: (id) => (id === playerId ? full.get(id) : shown.get(id)) ?? "" });
+    const mail = write({ partner: false, name: (id) => (own.has(id) ? full.get(id) : shown.get(id)) ?? "" });
     await tellPlayer(place.user_id, league, mail.subject, mail.body, matchId);
   }
   const partners = (await partnersOfPlaces("league", [playerId])).get(playerId) ?? [];

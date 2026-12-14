@@ -23,7 +23,7 @@ beforeEach(() => {
   sent = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    vi.fn(async (url: string, init?: { method?: string; body?: string; headers?: Record<string, string> }) => {
       const u = new URL(String(url), "http://localhost");
       if (init?.method && init.method !== "GET") {
         sent.push({ url: u.pathname, method: init.method, body: JSON.parse(init.body!) });
@@ -35,7 +35,7 @@ beforeEach(() => {
           status: 200,
           json: async () => ({
             participants:
-              u.searchParams.get("phone") === MUM
+              !u.searchParams.has("phone") && decodeURIComponent(init?.headers?.["X-Booking-Phone"] ?? "") === MUM
                 ? [{ id: 41, displayName: "Irfan", birthYear: 2016, linked: false, guardians: [], inductionId: null, requests: [] }]
                 : [],
           }),

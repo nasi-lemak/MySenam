@@ -9,8 +9,8 @@ import { accountAgenda } from "../src/lib/agenda-reads";
 import { registerUser, type User } from "../src/lib/auth";
 import { guardianEntrant, isEntrantRefusal, type Entrant } from "../src/lib/competition-entrants";
 import { getDb } from "../src/lib/db";
-import { answer, attachBooking, challenge, confirm as confirmLadder, createLadder, join as joinLadder, joinAs as joinLadderAs, ladderHousekeeping, ranksOf, report as reportLadder } from "../src/lib/ladders";
-import { confirmResult as confirmLeague, createLeague, join as joinLeague, joinAs as joinLeagueAs, reportResult as reportLeague, startSeason } from "../src/lib/leagues";
+import { answer, attachBooking, challenge, confirm as confirmLadder, createLadder, join as joinLadder, joinAs as joinLadderAs, ladderHousekeeping, myPlaces, ranksOf, report as reportLadder } from "../src/lib/ladders";
+import { confirmResult as confirmLeague, createLeague, decideResult as decideLeague, join as joinLeague, joinAs as joinLeagueAs, reportResult as reportLeague, startSeason } from "../src/lib/leagues";
 import { addManaged } from "../src/lib/managed-people";
 import { matchFeed } from "../src/lib/match-feed";
 import { answerReport as answerTournamentReport, reportResult as reportTournament } from "../src/lib/match-reports";
@@ -556,6 +556,9 @@ describe("a match between two sides one account answers for (B149)", () => {
     const after = await getDb().prepare("SELECT status, winner, forfeit FROM ladder_challenges WHERE id = ?").get(pending.challengeId);
     expect(after).toMatchObject({ status: "lapsed", winner: null, forfeit: false });
     expect((await ranksOf(season_id)).map((r) => [r.playerId, r.rank])).toEqual(before.map((r) => [r.playerId, r.rank]));
+    // Nor is the guardian offered that challenge again: the other child's place is shown as one the venue arranges.
+    const low = (await myPlaces(parent.id, pending.id)).find((p) => p.playerId === pending.low)!;
+    expect(low.targets.find((tg) => tg.playerId === pending.top)?.not).toEqual({ code: "LD_SHARED_ACCOUNT" });
   });
 
   it("does not auto-confirm a reported fixture when legacy captaincy puts both sides under one account (B156)", async () => {
@@ -573,6 +576,23 @@ describe("a match between two sides one account answers for (B149)", () => {
       await getDb().prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(capQ.id, team_id);
       await getDb().prepare("UPDATE team_fixtures SET status = 'confirmed' WHERE id = ?").run(f.id);
     }
+  });
+
+  it("tells the guardian of both sides the venue's decision once, both children by name, and the rival by the public rule (S40)", async () => {
+    const ab = box.matches.find((m) => [m.a, m.b].includes(box.places[0]) && [m.a, m.b].includes(box.places[1]))!;
+    const vs = box.matches.find((m) => [m.a, m.b].includes(box.places[1]) && [m.a, m.b].includes(box.places[2]))!;
+    const count = async (email: string) => Number(((await getDb().prepare("SELECT COUNT(*)::int AS n FROM messages WHERE recipient = ?").get(email)) as { n: number }).n);
+    const latest = async (email: string) => (await getDb().prepare("SELECT subject, body FROM messages WHERE recipient = ? ORDER BY id DESC LIMIT 1").get(email)) as { subject: string; body: string };
+    const before = await count(parent.email);
+    const voided = await decideLeague(ab.id, ownerId, { void: true });
+    expect(voided.ok).toBe(true);
+    expect(await count(parent.email)).toBe(before + 1);
+    const own = await latest(parent.email);
+    for (const name of [HANA, NADIA]) expect(own.body).toContain(name);
+    expect((await decideLeague(vs.id, ownerId, { void: true })).ok).toBe(true);
+    // The rival's family reads the child as the public does; the guardian reads their own child in full.
+    expect(JSON.stringify(await latest(rival.email))).not.toMatch(/Omar Hakim/);
+    expect((await latest(parent.email)).body).toContain(HANA);
   });
 });
 

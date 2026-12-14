@@ -2918,8 +2918,13 @@ nor an answer to a challenge between two places it holds, so where the players w
 match says *The venue settles the result* (staff enter it or decide it; *disputed* where it is); a challenge waiting on the one place it holds, beside a pair's place it
 partners, is still its to answer. In a league of teams a captain reports and answers for their own team only, so where
 the account captains one team and its child is on the other, it reports for its team and the other team's captain
-confirms. Two gaps in that independence are recorded as
-[B156](../roadmap/known-limitations.md#booking-and-availability-b). *Play* lists such a match once, naming each child
+confirms. No act of one account decides such a match with no answer from the other side
+([B156](../roadmap/known-limitations.md#fixed-since-the-audit)): a ladder challenge between two places it holds is
+refused (*Both places are represented by your account. Ask the venue to handle this match.*) and not offered on the
+ladder page, one made before lapses on its last day to answer without a forfeit, and a result reported on one never
+stands by itself, so staff decide it; accepting a team's captaincy that would make it captain two teams entered in a
+league forming or being played is refused, and an account captaining both teams of a fixture reports and confirms
+for neither, the report never standing by itself. *Play* lists such a match once, naming each child
 of the account's on it, and the [agenda](booking.md#your-agenda) once, for both children.
 
 Which entries, places and teams are the account's, and which of their matches are open, is one answer
