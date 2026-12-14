@@ -95,6 +95,10 @@ describe("Make It Happen", () => {
     expect(later.games).toEqual([]);
     const tooMany = await makeItHappen({ ...intent, people: 4 }, null, [venue.venue.id]);
     expect(tooMany.games).toEqual([]);
+    const viewer = await user(4);
+    expect((await makeItHappen(intent, viewer.id, [venue.venue.id])).games.map(g => g.id)).toContain(game.game.id);
+    await getDb().prepare("INSERT INTO player_blocks (blocker_id, blocked_id) VALUES (?, ?)").run(host.id, viewer.id);
+    expect((await makeItHappen(intent, viewer.id, [venue.venue.id])).games).toEqual([]);
     const scopedOut = await makeItHappen(intent, null, []);
     expect(scopedOut.games).toEqual([]);
     expect(scopedOut.courts).toEqual([]);
