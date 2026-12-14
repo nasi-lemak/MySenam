@@ -562,8 +562,9 @@ export default async function VenuePage({
       <ApprovalOffers t={t} venueId={venue.id} />
       {/* Booking first, after the venue and what changes what can be booked: it is what nearly everybody came for. */}
       <div id="book" className="scroll-mt-20">
-        {viewer.userId !== null && viewer.admin === null && (await offersCounterPromoProof(venue.id)) && <CounterPromoProof venueId={venue.id} />}
         <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} source={linkSource} />
+        {/* Under the board, not above it: a permission for staff at the counter, which nobody booking online needs. */}
+        {viewer.userId !== null && viewer.admin === null && (await offersCounterPromoProof(venue.id)) && <div className="mt-4"><CounterPromoProof venueId={venue.id} /></div>}
       </div>
       <LiveOccupancy venueId={venue.id} />
       {/* After booking: what else the venue sells, who teaches there, and what it looks like. */}

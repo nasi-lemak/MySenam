@@ -885,7 +885,9 @@ describe.skipIf(!serverLog)("times in Malay", () => {
       expect(new URL(link).searchParams.get("lang")).toBe("ms");
       await customer.context.clearCookies();
       await p.goto(link);
-      await p.getByRole("button", { name: "Cari tempahan saya" }).waitFor();
+      // The booking is shown, so the form to find another sits folded under its Malay summary.
+      await p.getByTestId("my-booking-find").waitFor();
+      expect(await p.getByTestId("my-booking-find").textContent()).toBe("Cari tempahan dengan kodnya");
     });
   });
 });

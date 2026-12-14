@@ -10,6 +10,7 @@ import type { GroupPlanPaymentShareView } from "@/lib/group-plan-payment-share";
 import type { SearchResult } from "@/lib/store";
 import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
 import { sportLabel } from "@/lib/i18n";
 import { money, shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
@@ -143,12 +144,22 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
       {confirmDialog}
       <h1 className="text-2xl font-bold">{t("poll.title", { sport })}</h1>
       <p className="text-sm text-slate-700">
-        {[choices.area, `${formatHour(choices.fromHour, t.locale)} – ${formatHour(choices.toHour, t.locale)}`, t("poll.players", { n: choices.people })].filter(Boolean).join(" · ")}
+        {[choices.area, `${formatHour(choices.fromHour, t.locale)} – ${formatHour(choices.toHour, t.locale)}`, t.plural("poll.players", choices.people)].filter(Boolean).join(" · ")}
       </p>
       <p role="status" className="text-sm text-slate-700">{t(status)}</p>
       {plan.revision > 0 && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t(confirmed ? "poll.replacementConfirmed" : "poll.replacementPending")}</p>
       )}
+
+      {/* The one link is the plan: sending it to the group is the first thing an organiser does, so it comes first. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a className={buttonClass({ variant: "secondary", size: "lg" })} href={`https://wa.me/?text=${encodeURIComponent(t("poll.whatsappText", { sport, url: planUrl }))}`} target="_blank" rel="noopener noreferrer">
+          {t("poll.whatsapp")}
+        </a>
+        <button type="button" className={`${linkClass} text-sm`} onClick={() => void copyLink()}>{t("plan.copy")}</button>
+      </div>
+      {manualLink && <input aria-label={t("poll.link")} className="w-full rounded-md border border-slate-300 p-2 text-sm" readOnly value={manualLink} onFocus={e => e.target.select()} />}
+      {copied && <p role="status" className="text-sm text-slate-600">{t("plan.copied")}</p>}
 
       <ul className="grid gap-2 sm:grid-cols-2">
         {plan.options.map((option, index) => (
@@ -161,12 +172,9 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
               <p className="text-sm text-slate-700">{prices[option.date] === null ? t("poll.noQuote") : t("poll.price", { price: money(prices[option.date]!) })}</p>
             )}
             <div className="flex flex-wrap items-center gap-x-4">
-              {!plan.closed && !option.past && (
-                <button type="button" aria-pressed={plan.voted === index} disabled={busy || plan.voted === index} onClick={() => void vote(index)}
-                  className="min-h-11 rounded-lg border border-brand-600 px-3 text-sm font-medium text-brand-700 disabled:opacity-60">
-                  {t(plan.voted === index ? "poll.voted" : "poll.vote")}
-                </button>
-              )}
+              {!plan.closed && !option.past && (plan.voted === index
+                ? <p className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-success"><span aria-hidden="true">✓</span>{t("poll.voted")}</p>
+                : <Button variant="secondary" disabled={busy} onClick={() => void vote(index)}>{t("poll.vote")}</Button>)}
               {!linked && !option.past && <Link className={`${linkClass} text-sm`} href={option.path}>{t("poll.check")}</Link>}
             </div>
             {plan.owner && plan.selected === null && !option.past && (
@@ -214,16 +222,16 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
               <h3 className="text-sm font-semibold text-slate-700">{t("poll.organiser")}</h3>
               {!linked && !selectedDate.past && (
                 <>
-                  {proposal?.path && <Link className={linkClass} href={proposal.path}>{t("poll.reviewBooking")}</Link>}
+                  {proposal?.path && <ButtonLink href={proposal.path} size="lg">{t("poll.reviewBooking")}</ButtonLink>}
                   <div>
                     <button type="button" disabled={loadingCourts || busy} onClick={() => void loadCourts()} className={`${linkClass} text-sm`}>
                       {t(loadingCourts ? "poll.loadingCourts" : proposal ? "poll.changeCourt" : "poll.showCourts")}
                     </button>
                     {courtOptions?.length === 0 && <p role="status" className="text-sm">{t("poll.noCourtOptions")}</p>}
                     {courtOptions && courtOptions.length > 0 && (
-                      <ul className="mt-2 space-y-2">
+                      <ul className="mt-2 divide-y divide-slate-200">
                         {courtOptions.map(r => (
-                          <li key={`${r.venue.id}:${r.court.id}:${r.startMin}`} className="rounded-lg border border-slate-200 bg-white p-3">
+                          <li key={`${r.venue.id}:${r.court.id}:${r.startMin}`} className="py-2">
                             <p className="font-medium">{r.venue.name} · {r.court.name}</p>
                             <p className="text-sm">{formatHour(r.startHour, t.locale)} – {formatHour(r.endHour, t.locale)} · {money(r.totalPrice)}</p>
                             <button type="button" disabled={busy || loadingCourts} onClick={() => void chooseCourt(r)} className={`${linkClass} text-sm`}>{t("poll.chooseCourt")}</button>
@@ -233,9 +241,7 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
                     )}
                   </div>
                   <div className="space-y-1 border-t border-slate-200 pt-3">
-                    <button type="button" disabled={busy || loadingCourts} onClick={() => void shareBooking()} className="min-h-11 rounded-lg bg-brand-600 px-3 text-sm font-semibold text-white disabled:opacity-60">
-                      {t("poll.shareBooking")}
-                    </button>
+                    <Button variant="secondary" disabled={busy || loadingCourts} onClick={() => void shareBooking()}>{t("poll.shareBooking")}</Button>
                     <p className="text-sm text-slate-600">{t("poll.shareBookingExplain")}</p>
                     {linkingError && <p role="alert" className="text-sm text-red-700">{t("poll.shareBookingError")}</p>}
                   </div>
@@ -299,14 +305,6 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
         </section>
       )}
 
-      <div className="flex flex-wrap gap-x-4 text-sm font-medium">
-        <a className={linkClass} href={`https://wa.me/?text=${encodeURIComponent(t("poll.whatsappText", { sport, url: planUrl }))}`} target="_blank" rel="noopener noreferrer">
-          {t("poll.whatsapp")}
-        </a>
-        <button type="button" className={linkClass} onClick={() => void copyLink()}>{t("plan.copy")}</button>
-      </div>
-      {manualLink && <input aria-label={t("poll.link")} className="w-full rounded-md border border-slate-300 p-2 text-sm" readOnly value={manualLink} onFocus={e => e.target.select()} />}
-      {copied && <p role="status" className="text-sm text-slate-600">{t("plan.copied")}</p>}
       {error && <p role="alert" className="text-sm text-red-700">{t("poll.error")}</p>}
     </section>
   );

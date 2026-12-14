@@ -2648,7 +2648,9 @@ booking that exists as for one that does not: nothing of the booking (its
 booker, number, venue, court or price) is in the page or in what it hands the
 browser. A link that has run out says so (`Q8A_LINK_EXPIRED`), and one that
 is not a working link to a booking is answered as the lookup by link answers
-it. What it shows of a booking is what `GET /api/bookings` answers, but the
+it, the page saying the link did not open a booking (nothing was typed) and
+asking for the code and phone. With a booking shown, the lookup for another is
+folded under *Find a booking by its code*. What it shows of a booking is what `GET /api/bookings` answers, but the
 link: the page makes no link of its own, the address already carrying the one
 it came by, which is kept on the device as a lookup keeps it. Signed in, the
 account's bookings are drawn with it. The page is never cached

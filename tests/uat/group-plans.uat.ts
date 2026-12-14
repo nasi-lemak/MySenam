@@ -31,7 +31,8 @@ describe("group plans", () => {
       expect(await friend.page.getByRole("button", { name: "Pick this date" }).count()).toBe(0);
       const second = friend.page.getByRole("listitem").filter({ hasText: weekdayDate(dates[1]) });
       await second.getByRole("button", { name: "Vote for this date" }).click();
-      await second.getByRole("button", { name: "Your vote" }).waitFor();
+      await second.getByText("Your vote").waitFor();
+      expect(await second.getByRole("button", { name: "Vote for this date" }).count()).toBe(0);
       await second.getByText("Votes: 1").waitFor();
       expect(await fitsScreen(friend.page)).toBeLessThanOrEqual(0);
     });

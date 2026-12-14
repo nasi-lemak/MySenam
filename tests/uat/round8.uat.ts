@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Locator, Page } from "playwright-core";
-import { bookCourt, confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, rowAction, scenario, signInOwner, signUp, url, weekdayDate, withBookingPhoneHeader, type Actor } from "./harness";
+import { bookCourt, confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, rowAction, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 
 /**
@@ -399,7 +399,8 @@ describe.skipIf(!serverLog)("links the app emails, round 8", () => {
       await p.getByRole("button", { name: "Cancel booking" }).click();
       await confirmOnPage(p);
       await p.getByText("Cancelled", { exact: true }).waitFor();
-      const res = await laptop.api("GET", `/api/bookings?code=${code}`, undefined, withBookingPhoneHeader(customer.phone));
+      // Read back by the booking's own link: a code and phone alone is a weak lookup that answers no booking (S38).
+      const res = await laptop.api("GET", `/api/bookings?code=${code}`, undefined, { "X-Booking-Link": new URL(link).searchParams.get("t") ?? "" });
       expect((res.body.booking as { status: string }).status).toBe("cancelled");
     });
 
@@ -408,7 +409,7 @@ describe.skipIf(!serverLog)("links the app emails, round 8", () => {
       const forged = new URL(link);
       forged.searchParams.set("code", strangers);
       await p.goto(forged.toString());
-      await p.getByRole("alert").getByText("Booking not found", { exact: false }).waitFor();
+      await p.getByRole("alert").getByText("This link did not open a booking", { exact: false }).waitFor();
       expect(await p.locator("dl").count()).toBe(0);
     });
   });

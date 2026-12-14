@@ -780,7 +780,9 @@ venue's own pin, so swapped or mistyped numbers are refused rather than
 published. Each pin (the venue's, and each destination's) has its own
 directions: Google Maps, Apple Maps and Waze (Waze for a pin only); a
 destination with no pin has instructions only, never the venue's pin under
-its name.
+its name. With destinations published, the venue's own directions are
+captioned *Directions to the venue*, so they are not read as one
+destination's.
 
 *Getting here* is on the venue page, on My Booking for a confirmed booking,
 and on the payment return page once paid. A new branch starts with its own

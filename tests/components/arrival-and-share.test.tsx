@@ -22,6 +22,14 @@ it("offers separate links to the venue and recommended parking", () => {
   expect(new URL(parking.href).searchParams.get("destination")).toBe("3.12,101.63");
   expect(screen.getByText("RM3 after 6 pm")).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Google Maps · North entrance" })).toBeNull();
+  // The first links are said to lead to the venue itself, apart from the car park and entrance listed under them.
+  expect(screen.getByText("Directions to the venue")).toBeTruthy();
+});
+
+it("does not caption the venue's links when nothing else is listed", () => {
+  render(<GettingHere t={translator("en")} venue={{ name: "Sports Hall", address: "1 Jalan Satu", lat: 3.11, lng: 101.62, arrival: null }} />);
+  expect(screen.getByRole("link", { name: "Google Maps · Sports Hall" })).toBeTruthy();
+  expect(screen.queryByText("Directions to the venue")).toBeNull();
 });
 
 it("only shows the outbound share link when asked", () => {

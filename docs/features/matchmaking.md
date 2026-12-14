@@ -1263,6 +1263,9 @@ done:
 - **Venues** offering the activity in the area, which says nothing about a free
   time.
 
+With results shown, the form folds to a one-line summary of the request
+(activity, area, date, times, people) that opens to change it.
+
 Nothing is held, booked, joined or charged here: booking, joining and enrolling
 check eligibility, price and availability again.
 

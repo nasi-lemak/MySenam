@@ -113,7 +113,11 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   // Signed out: the bookings this device made or opened, each by its own link (lib/device-bookings.ts).
   const [onDevice, setOnDevice] = useState<DeviceBooking[]>([]);
   // A link that opened nothing: said as the lookup by link says it.
-  const [error, setError] = useState<string | null>(() => (start.refused ? translateError(t, start.refused) || t("mine.lookupFailed") : null));
+  // Refused with no code of its own, the address held a link that opened nothing (forged, cut short, another booking's): said
+  // as such, since nothing was typed to check, and the same for every such link (lib/my-booking-view.ts).
+  const [error, setError] = useState<string | null>(() =>
+    start.refused ? (start.refused.code ? translateError(t, start.refused) : null) || t("mine.linkInvalid") : null
+  );
   /** What the venue kept of a late cancellation just made. */
   const [kept, setKept] = useState<number | null>(null);
   // What the cancellation just made said of the money (how each part goes back), for the booking's total.
@@ -365,7 +369,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       <div>
         <h1 className="text-2xl font-bold">{t("mine.title")}</h1>
         <p className="mt-1 text-sm text-slate-600">
-          {signedIn ? t("mine.signedInIntro") : t("mine.intro")}
+          {signedIn ? t("mine.signedInIntro") : result ? null : t("mine.intro")}
         </p>
       </div>
 
@@ -419,11 +423,12 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
         </p>
       )}
 
-      {/* The account is known with the page, so the form never flashes up before the list. */}
-      {signedIn ? (
-        !result && (
+      {/* The account is known with the page, so the form never flashes up before the list. Once a booking is shown (from
+          its link, or found), the form folds away under it: one way to look up another, not a second screen to read. */}
+      {(signedIn || result) ? (
+        !(signedIn && result) && (
           <details className="rounded-xl border border-slate-200 bg-white px-4 py-2">
-            <summary className="min-h-9 cursor-pointer py-1.5 text-sm font-medium text-slate-700" data-testid="my-booking-find">{t("mine.findByCode")}</summary>
+            <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium text-slate-700" data-testid="my-booking-find">{t("mine.findByCode")}</summary>
             <div className="pb-2 pt-1">
             <form
               onSubmit={lookup}
@@ -464,7 +469,6 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           </details>
         )
       ) : (
-        <>
         <form
           onSubmit={lookup}
           className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
@@ -500,7 +504,6 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
             {busy ? t("auth.working") : t("mine.find")}
           </button>
         </form>
-        </>
       )}
 
       {error && (

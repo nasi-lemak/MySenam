@@ -21,10 +21,11 @@ names anybody.
    search's activity, area, time window, length and headcount. The exact map
    pin, named participants and host mode stay out of the plan, as they stay out
    of a [shared search](discovery.md#sharing-a-search-with-friends). The plan
-   is at `/plan/<token>`; *Share on WhatsApp* and *Copy link* send it.
+   is at `/plan/<token>`; *Share on WhatsApp* and *Copy link*, at the top of the
+   plan above its dates, send it.
 2. **Vote.** Anyone with the link votes for one date, without an account, and
    may change their vote from the same browser. Everybody sees the totals and
-   their own vote, never who voted. *Check current prices* shows, per date,
+   their own vote (marked *Your vote*), never who voted. *Check current prices* shows, per date,
    the lowest whole-court price search returns now ([prices on a
    card](discovery.md#prices-on-a-card)); *Check live courts* opens the
    ordinary search for that date.

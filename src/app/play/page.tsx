@@ -134,7 +134,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-6 sm:space-y-8">
       <PlayHero t={t} signedIn={signedIn} findHref={findHref} />
-      {isMarketplace() && venueIds === undefined && <Link href={sport ? `/make-it-happen?sport=${encodeURIComponent(sport)}` : "/make-it-happen"} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("intent.title")}</Link>}
+      {isMarketplace() && venueIds === undefined && <Link href={sport ? `/make-it-happen?sport=${encodeURIComponent(sport)}` : "/make-it-happen"} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("intent.homeLink")}</Link>}
       {/* A shared request for an opposing team is what its link was opened for: first. */}
       {sharedId !== null && (
         <div id="opponents" className="scroll-mt-4">

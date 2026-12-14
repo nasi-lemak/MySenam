@@ -83,7 +83,7 @@ export default function BookingAs({
             type="button"
             aria-label={t("bkas.changeLabel")}
             onClick={() => setOpen(true)}
-            className="rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium text-brand-700 hover:border-brand-500"
+            className="inline-flex min-h-11 items-center rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium text-brand-700 hover:border-brand-500 sm:min-h-6 pointer-coarse:min-h-11"
           >
             {t("bkas.change")}
           </button>

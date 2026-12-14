@@ -15,7 +15,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false }, ref
 
 function PlanRow({ t, plan, following }: { t: T; plan: GroupPlanView; following: boolean }) {
   return <li className="space-y-1 rounded-xl border border-slate-200 p-4">
-    <Link href={`/plan/${plan.id}`} className="font-semibold text-brand-700 underline">{t("poll.title", { sport: sportLabel(t, plan.choices.sport) })}</Link>
+    <Link href={`/plan/${plan.id}`} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("poll.title", { sport: sportLabel(t, plan.choices.sport) })}</Link>
     <p className="text-sm text-slate-600">{[plan.choices.area, ...plan.options.map(o => shortDate(o.date, t.locale, true))].filter(Boolean).join(" · ")}</p>
     {following && <PlanFollow id={plan.id} status="on" compact />}
   </li>;
