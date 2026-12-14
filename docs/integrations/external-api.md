@@ -548,7 +548,7 @@ activity log.
 
 ### Venue-side multi-brand lighting bridge
 
-**Independent edge service.** `edge/` is a separate Node 22 package and deployment artifact in the same repository. It does not load Next.js or connect to Postgres. The legacy `scripts/iot-bridge.mjs` command remains a compatibility entry point. Home Assistant is optional. New v2 configurations (`edge/config.example.json`) choose Shelly Gen2+ RPC, generic MQTT 5 or Home Assistant per output; no web deployment or extra cloud VM is required. See [edge deployment and adapter contracts](../../edge/README.md). The native adapters are initial implementations, not hardware-certified.
+**Independent edge service.** `edge/` is a separate Node 22 package and deployment artifact in the same repository. It does not load Next.js or connect to Postgres. The legacy `scripts/iot-bridge.mjs` command remains a compatibility entry point. Home Assistant is optional. New v2 configurations (`edge/config.example.json`) choose Shelly Gen2+ RPC, generic MQTT 5, Modbus TCP, local HTTP/REST or Home Assistant per output; no web deployment or extra cloud VM is required. See [edge deployment and adapter contracts](../../edge/README.md). The native adapters are initial implementations, not hardware-certified.
 
 The optional standalone Node 22 process in `edge/src/main.mjs` polls the
 venue's existing read-only occupancy API over outbound HTTPS. A local Home
@@ -624,6 +624,16 @@ never depend on it. No live vendor hardware has been verified. The stand-in
 tests in `tests/iot-bridge.test.ts` cover the polling and adapter rules; full
 suite, runtime and real-hardware commissioning remain outstanding.
 
+
+### Configurable local HTTP/REST lighting APIs
+
+The optional local REST adapter uses fixed private IPv4 endpoints, strict
+JSON identity and state mappings, a separate override and explicit PUT/POST
+lighting commands. Bearer credentials require trusted HTTPS; HTTP is
+unauthenticated on an approved isolated network only. No arbitrary request
+executor, vendor cloud integration or physical certification. See
+[local REST commissioning](../../edge/README.md#local-httprest-lighting-apis)
+for the exact supported mapping and constraints.
 
 ### Native industrial lighting via Modbus TCP
 

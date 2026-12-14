@@ -3,6 +3,7 @@ import { homeAssistant } from "./adapters/home-assistant.mjs";
 import { shelly, shellyOrigin, shellyRequest } from "./adapters/shelly.mjs";
 import { mqttAdapter, mqttOutput, topicOf } from "./adapters/mqtt.mjs";
 import { modbusAdapter, modbusOutput, bitTarget } from "./adapters/modbus.mjs";
+import { restAdapter, restOutput } from "./adapters/rest.mjs";
 import { runTool } from "./run-tool.mjs";
 
 const name = /^[a-z][a-z0-9_-]{0,47}$/;
@@ -26,6 +27,7 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
   assert(Array.isArray(raw.adapters) && raw.adapters.length > 0 && raw.adapters.length <= 32, "edge-adapters-required");
   assert(Array.isArray(raw.outputs) && raw.outputs.length > 0 && raw.outputs.length <= 64, "outputs-required");
   const drivers = new Map(), identities = new Set(), routes = new Map(), endpoints = new Set(), writes = new Set(), reads = new Set();
+  const restReadPaths = new Set(), restWritePaths = new Set(), restStates = new Set(), restOverrides = new Set();
   for (const a of raw.adapters) {
     assert(typeof a.id === "string" && name.test(a.id) && !drivers.has(a.id), "duplicate-or-invalid-adapter-id");
     let driver, identity;
@@ -38,6 +40,10 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
       assert(typeof a.deviceId === "string" && /^shelly[a-z0-9-]+$/.test(a.deviceId), "shelly-device-id");
       identity = "shelly:" + base;
       driver = shelly(shellyRequest(base, secret(env, a.passwordEnv), run), a.deviceId);
+    } else if (a.kind === "http-rest") {
+      driver = restAdapter(a, a.auth === "bearer" ? secret(env, a.tokenEnv) : undefined, fetcher);
+      identity = "rest:" + driver.base;
+      restReadPaths.add(identity + driver.identityPath.toLowerCase());
     } else if (a.kind === "modbus-tcp") {
       driver = modbusAdapter(a, { connect: modbusConnect });
       const e = driver.endpoint;
@@ -64,6 +70,22 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
       assert(integer(o.output, 0, 31) && integer(o.override, 0, 31), "shelly-channel");
       target = { kind: "switch", channel: o.output }; override = { kind: "input", channel: o.override };
       physical = "switch:" + o.output;
+    } else if (a.kind === "http-rest") {
+      target = restOutput(o.output, o.override);
+      override = target.override;
+      physical = target.command.path.toLowerCase();
+      const commandPath = a.identity + physical;
+      const statePath = a.identity + target.state.path.toLowerCase();
+      const overridePath = a.identity + override.path.toLowerCase();
+      const stateKey = statePath + ":" + target.state.field.toLowerCase();
+      const overrideKey = overridePath + ":" + override.field.toLowerCase();
+      const identityKey = a.identity + a.driver.identityPath.toLowerCase() + ":" + a.driver.identityField.toLowerCase();
+      assert(commandPath !== statePath && commandPath !== overridePath && !restReadPaths.has(commandPath) &&
+        !restWritePaths.has(commandPath) && !restWritePaths.has(statePath) && !restWritePaths.has(overridePath) &&
+        stateKey !== overrideKey && stateKey !== identityKey && overrideKey !== identityKey &&
+        !restStates.has(stateKey) && !restOverrides.has(stateKey) && !restStates.has(overrideKey), "rest-mapping-collision");
+      restReadPaths.add(statePath); restReadPaths.add(overridePath); restWritePaths.add(commandPath);
+      restStates.add(stateKey); restOverrides.add(overrideKey);
     } else if (a.kind === "modbus-tcp") {
       target = modbusOutput(o.output);
       override = bitTarget("input", o.override);

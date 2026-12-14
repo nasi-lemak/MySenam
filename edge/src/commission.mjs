@@ -57,6 +57,23 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
     return value;
   };
 
+  const mappingValues = async () => {
+    const kind = await choice("JSON value type (boolean/bit/text)", ["boolean", "bit", "text"], "boolean");
+    if (kind === "boolean") {
+      const on = await choice("On value (true/false)", ["true", "false"], "true") === "true";
+      return { on, off: !on };
+    }
+    if (kind === "bit") {
+      const on = await numeric("On value (0/1)", 0, 1, 1);
+      return { on, off: 1 - on };
+    }
+    return { on: await answer("Exact on string"), off: await answer("Exact off string") };
+  };
+  const readMapping = async label => ({
+    path: await answer(label + " GET path"), field: await answer(label + " JSON field (dot-separated if nested)"),
+    ...await mappingValues(),
+  });
+
   show("Setup is local and read-only. Do not enter passwords or API keys at these prompts.");
   const mysenamUrl = normalizeOrigin(await answer("Trusted MySenam HTTPS origin"));
   show("The occupancy key will be sent to " + mysenamUrl + " only.");
@@ -71,13 +88,20 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
   const adapters = [], outputs = [];
   do {
     need(adapters.length < 32, "too-many-adapters");
-    const kind = await choice("Adapter (shelly/mqtt/modbus-tcp/home-assistant)", ["shelly", "mqtt", "modbus-tcp", "home-assistant"]);
+    const kind = await choice("Adapter (shelly/mqtt/modbus-tcp/http-rest/home-assistant)", ["shelly", "mqtt", "modbus-tcp", "http-rest", "home-assistant"]);
     const id = await identifier("Adapter ID", "adapter-" + (adapters.length + 1));
     need(!adapters.some(a => a.id === id), "duplicate-adapter");
     let adapter;
     if (kind === "shelly") {
       adapter = { id, kind, url: await answer("Known private Shelly origin"), deviceId: await answer("Expected Shelly device ID from its label or trusted local UI"),
         passwordEnv: await secretRef("MYSENAM_EDGE_SHELLY_" + (adapters.length + 1)) };
+    } else if (kind === "http-rest") {
+      need(await choice("Confirm approved isolated lighting API (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
+      const url = await answer("Known private IPv4 HTTP(S) origin");
+      const auth = await choice("Authentication (bearer/none; bearer requires trusted HTTPS)", ["bearer", "none"], "bearer");
+      adapter = { id, kind, url, auth, isolatedNetwork: true, identityPath: await answer("Device identity GET path"),
+        identityField: await answer("Device ID JSON field"), deviceId: await answer("Expected device ID"), timeoutMs: 2000 };
+      if (auth === "bearer") adapter.tokenEnv = await secretRef("MYSENAM_EDGE_REST_" + (adapters.length + 1));
     } else if (kind === "modbus-tcp") {
       show("Traditional Modbus TCP has no authentication or encryption. Use a dedicated isolated IoT network and an approved controller.");
       need(await choice("Confirm this is an isolated authorised lighting network (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
@@ -105,6 +129,12 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
       if (kind === "shelly") {
         output = await numeric("Switch channel", 0, 31);
         override = await numeric("Independent maintained override input channel", 0, 31);
+      } else if (kind === "http-rest") {
+        output = { state: await readMapping("Actual lighting state"), command: {
+          path: await answer("Explicit lighting command path"), method: await choice("Command method (PUT/POST)", ["PUT", "POST"], "PUT"),
+          field: await answer("Top-level command JSON field"), ...await mappingValues(),
+        } };
+        override = await readMapping("Independent maintained override");
       } else if (kind === "modbus-tcp") {
         output = { coil: await numeric("Zero-based lighting coil address", 0, 65535),
           feedbackInput: await numeric("Zero-based independent feedback discrete input", 0, 65535) };

@@ -54,7 +54,7 @@ The check does not prove MQTT command ACL/write delivery or actual illumination.
 ### Manual configuration (alternative)
 
 Copy `config.example.json` and remove unused adapters/outputs; it deliberately
-illustrates four different drivers, not a default installation. Set the actual
+illustrates five different drivers, not a default installation. Set the actual
 venue ID and court IDs, occupancy key `MYSENAM_IOT_KEY`, and the specified
 adapter-specific environment variables. A v2 secret reference must start
 `MYSENAM_EDGE_`. Do not use read/write or entry keys. Map only ordinary court
@@ -76,7 +76,7 @@ the same command plus `--apply`. Automatic off remains disabled unless explicitl
 enabled per output and approved on site. Use independent physical override and
 safety lighting. Manual override checks are not an atomic electrical interlock.
 
-For a container, build with `docker build -t mysenam-edge:0.4.0 edge` from the
+For a container, build with `docker build -t mysenam-edge:0.5.0 edge` from the
 repository root. Mount only the private configuration and broker credential files
 read-only, pass environment secrets securely, and use an appropriate local
 network configuration (loopback broker/HA requires host networking on Linux or a
@@ -97,6 +97,7 @@ to the same physical circuit and multiple processes controlling it.
 | Shelly | Gen2+ Switch.GetStatus, Switch.Set, Input.GetStatus, device identity | Static RFC1918 IP; expected device ID; enabled Digest authentication; physical maintained switch input for override |
 | MQTT | MQTT 5 exact state/command topics, plain ON/OFF or JSON state | Local Mosquitto broker, ACL credentials, fresh periodic non-retained state and override feeds |
 | Modbus TCP | Single coil read/write, independent feedback and override discrete inputs | Static RFC1918 address, explicit unit ID, isolated network, vendor address map |
+| Local HTTP/REST | Fixed JSON state, override, identity GETs and explicit PUT/POST command | Private IPv4, isolated network, trusted TLS for bearer authentication |
 | Home Assistant | REST state and light/switch services | Optional local HTTPS or loopback HTTP, dedicated token and input_boolean override |
 
 Shelly uses curl's Digest implementation, with password via stdin rather than
@@ -106,6 +107,37 @@ and use trusted HTTPS when supported. Configure the input as a maintained,
 independent override switch; confirm its actual on/off semantics in commissioning.
 Only switch-mode outputs and boolean input state are supported. Gen1, cover/roller
 mode, unsupported profiles and unknown state are not supported.
+
+### Local HTTP/REST lighting APIs
+
+For a vendor-approved local lighting API, configure `kind: "http-rest"` and
+the exact private IPv4 origin, expected device ID (a string) and identity
+GET path/JSON field. Use an isolated lighting network; the acknowledgement
+does not verify isolation. Bearer credentials are referenced through a
+protected environment variable and require HTTPS with a trusted certificate
+valid for the configured IP. HTTP is unauthenticated only; use it only on
+an approved isolated segment. No certificate verification bypass, external
+hostnames, query parameters, URL templates, arbitrary headers, redirects,
+vendor cloud, device discovery, GET commands or general request execution.
+
+Each output has a read-only actual-state mapping, explicit JSON PUT/POST
+command with one top-level field and an independent manual override mapping.
+Each mapping defines distinct same-type on/off values (boolean, 0/1, or a
+short literal string). Reads support nested object fields, not arrays or
+executable expressions. Use the vendor's documented physical state, not an
+echo of the desired command. The driver rechecks device identity and manual
+override before each write and the scheduler reads actual state afterward.
+Unknown values, wrong identity, timeout, malformed/oversized JSON (16 KiB
+maximum) or HTTP failure result in a fault. A 2xx reply is not proof of
+actuation. No retry within a request. Paths used for commands cannot also
+be used as read paths; state fields cannot alias another output or override.
+Do not configure devices whose APIs require a common read/write path,
+challenge-response login, custom authentication, arrays or complex payloads;
+use a dedicated adapter or a reviewed local translator instead. The
+installer must prevent aliases across protocols and configure a restricted
+device account and independent physical safety/override controls. Start
+with the local setup and read-only check, then full dry-run observation.
+No vendor-specific hardware or physical certification is implied.
 
 ### Modbus TCP (including a TCP-to-RTU gateway)
 
