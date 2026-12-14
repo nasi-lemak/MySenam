@@ -91,10 +91,10 @@ row; a row both sides changed would have stopped the merge, and none did.
 | #33 | Save My Game: fresh date polling on the original link | `chatgpt/group-plan-fresh-date-poll` at `07dab7be` | #32 | Group planning | Merged with the stack tip #54 | Pending review |
 | #34 | Add opt-in payment-share links to group plans | `chatgpt/group-plan-payment-share` at `38f0e805` | #33 | Group planning | Merged with the stack tip #54 | Pending review |
 | #35 | Notify opted-in followers about group plan changes | `chatgpt/group-plan-change-notices` at `05ea9086` | #34 | Group planning | Merged with the stack tip #54 | Pending review |
-| #36 | Make It Happen: unified play discovery and private saved requests | `chatgpt/make-it-happen` at `b29d050f` | #35 | Play and venue growth | Merged with the stack tip #54 | Pending review |
-| #37 | Intelligent play matching: mutual opt-in court proposals | `chatgpt/intelligent-play-matching` at `e3db7579` | #36 | Play and venue growth | Merged with the stack tip #54 | Pending review |
-| #38 | Fill My Empty Courts: consented demand and manager-approved off-peak offers | `chatgpt/fill-empty-courts` at `526725dc` | #37 | Play and venue growth | Merged with the stack tip #54 | Pending review |
-| #39 | Interactive venue demo: browser-only sample booking, front desk and manager | `chatgpt/interactive-venue-demo` at `9f9d56d4` | #38 | Play and venue growth | Merged with the stack tip #54 | Pending review |
+| #36 | Make It Happen: unified play discovery and private saved requests | `chatgpt/make-it-happen` at `b29d050f` | #35 | Play and venue growth | Merged with the stack tip #54 | Corrected: classes were missing from the results; signed-in players' games were filtered by their profile's area and budget instead of the ones asked for; the page failed when the session lookup threw |
+| #37 | Intelligent play matching: mutual opt-in court proposals | `chatgpt/intelligent-play-matching` at `e3db7579` | #36 | Play and venue growth | Merged with the stack tip #54 | Rejected: a second matchmaking system beside open games (its own opt-in, pairings tied to no game and made without a row lock, its own outbox step), against ADR 0016. Library, API, screens, 25 keys and migration 0425 (never released) removed; Make It Happen covers the need through open games' existing filters and suggestions (owner decision D5) |
+| #38 | Fill My Empty Courts: consented demand and manager-approved off-peak offers | `chatgpt/fill-empty-courts` at `526725dc` | #37 | Play and venue growth | Merged with the stack tip #54 | Corrected (P2): counted distinct start times, not unused court-hours, so three empty courts showed as one; rewritten on the booking board's availability code (ordinary courts only, 60 bookable minutes, mandatory lights in the price, each court's own peak window, a code usable once per free court, offer history in one query) |
+| #39 | Interactive venue demo: browser-only sample booking, front desk and manager | `chatgpt/interactive-venue-demo` at `9f9d56d4` | #38 | Play and venue growth | Merged with the stack tip #54 | Corrected: all text was hard-coded English (now 30 keys in four languages); it broke `tests/for-venues-sales.test.tsx`, so its tests had not run; QR check-in, lights and occupancy added; demo links counted; a test that it makes no network calls and stores nothing |
 | #40 | IoT edge bridge: multi-brand court lighting via Home Assistant | `chatgpt/iot-edge-bridge` at `f00f8ad9` | #39 | Edge | Merged with the stack tip #54 | Pending review |
 | #41 | Independent MySenam Edge service with native Shelly and MQTT adapters | `chatgpt/edge-native-adapters` at `23cb2bc8` | #40 | Edge | Merged with the stack tip #54 | Pending review |
 | #42 | MySenam Edge: venue gateway registration and health monitoring | `chatgpt/edge-health-monitoring` at `0a98a414` | #41 | Edge | Merged with the stack tip #54 | Pending review |
@@ -119,6 +119,10 @@ are the known-limitations numbers where one was given.
 
 | Area | Finding | Severity | Correction | Test |
 | --- | --- | --- | --- | --- |
+| Play (#38) | Fill My Empty Courts counted start times, not unused court-hours, and could price from a coached lane | P2 | Rebuilt on the booking board's availability | `tests/court-fill.test.ts` (PGlite and PostgreSQL 19) |
+| Play (#37) | A parallel matchmaking system contrary to ADR 0016 | P2 | Removed | — |
+| Play (#39) | Demo untranslated; its own test file broken | P3 | Translated, fixed, extended | `tests/for-venues-sales.test.tsx` |
+| Play (#36) | Make It Happen ignored the area and budget asked for, when signed in | P3 | Uses the request's values | `tests/play-intents.test.ts` |
 | Defects (#15) | The phone bottom bar never showed on Safari 15.4–16.3 (media range syntax) | P2 | `min-`/`max-` media queries | design-system CSS test |
 | Defects (#5) | Removing a company account's booker checked the phone before staff access and logged the request body | P2 | Access checked first; only the account id logged | `tests/booking-phone.test.ts` |
 | Defects (#3) | B160 fix refused any hours change that opened late minutes on an outage's last day | P3 | Those minutes stay closed for the outage; refused only if a booking or claim holds them | `tests/date-hours.test.ts` |
@@ -143,6 +147,8 @@ Collected as the review finds them; each says what the default is meanwhile.
 | D1 | B175: only the friend's own yes adds them to a pair (adults; children only through an agreed group) | As built |
 | D2 | B156: ladder challenges and forfeit reports between two places held by one account are refused, not arranged by the venue | Refused |
 | D3 | B160: late minutes newly opened on an outage's last day stay closed for the outage (the PR refused the hours change instead) | Kept closed; refused only if a booking or claim holds them |
+| D5 | Whether players may be paired directly outside an open game (#37, removed). Reinstating it needs ADR 0016 amended first | Removed; open games and Make It Happen only |
+| D6 | How many times a Fill My Empty Courts code can be used, and its thresholds and demand bands (not privacy-reviewed) | Once per free court at approval; the PR's thresholds |
 | D4 | B153: staff send a customer's phone in a request header, not the address | As built |
 
 ## External verification still required
