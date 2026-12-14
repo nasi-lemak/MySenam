@@ -153,7 +153,11 @@ log) keep. One small helper does it for every page and route
   query and none of its headers (`src/instrumentation.ts`,
   `src/lib/error-log.ts`), and the deploy kit's proxy keeps no access log.
 
-Staff customer lookup, participant lookup, customer notes, personal data export and entry options now use the same header in the B153 draft; company account booker removal uses a JSON body. Export is fetched with `private, no-store` and downloaded as a local blob, not a navigation link. Staff permissions and rate limits still apply. Review proxy configuration to ensure the custom header is not logged. These new changes await verification.
+The staff dashboard does the same (B153): the counter's customer lookup, participants by a guardian's number, a
+customer's note history, the personal data export and entry with no set time send the number in that header, and
+taking a booker off a company account sends it in the `DELETE` body; the routes read it from there only. The export is
+fetched and saved from the answer, never followed as a link, so the browser's history keeps no number. Staff scope,
+the lookup limit and the activity log are as before. A proxy put in front of the app must not log request headers.
 
 Checked in `tests/booking-phone.test.ts` (every read: a phone in the address
 not read; the header found, answered privately, a wrong number not found; the
