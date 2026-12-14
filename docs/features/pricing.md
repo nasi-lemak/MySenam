@@ -556,7 +556,9 @@ ineligible without a customer identity. Where phone verification is unavailable,
 customers must use their own signed-in online booking. A new account and new
 number with no linked history cannot reliably be identified as a returning
 person; no identity-document collection is added. The venue's page offers the
-permission only while a first-time code is good there (`offersCounterPromoProof`).
+permission only while a first-time code is good there (`offersCounterPromoProof`),
+below the booking board; refused because the number is not verified, it links
+to verifying it.
 It is a long string to copy from the customer's phone to the desk
 (`tests/promo-first-time.test.ts`).
 
@@ -614,7 +616,8 @@ hours, outages, linked courts, holds, notice and rosters):
   area, activity and date. It says some people want to play that day, not at
   which hour, and not that they will book.
 
-On a free off-peak hour the manager may review and approve one code, ticking
+On a free off-peak hour the manager may review and approve one code (the review
+opens under the hour chosen, as does a social session's draft), ticking
 that they approve it (`POST /api/admin/court-fill`). It is an ordinary
 [promo code](#promo-codes), checked at checkout like any other: 5–30% off, this
 venue and activity, exactly that date and hour, one booking per customer, never

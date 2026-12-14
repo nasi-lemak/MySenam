@@ -33,7 +33,7 @@ const ms: Record<keyof typeof en, string> = {
   "edge.reported": "Semakan dilaporkan sendiri, bukan bukti pencahayaan sebenar atau keselamatan fizikal.",
   "edge.remove": "Buang pemantauan",
   "edge.removeBody": "Ini hanya membuang laporan dan pendaftaran. Ia tidak membatalkan kunci API atau menghentikan automasi setempat. Batalkan kunci secara berasingan jika menamatkan gerbang.",
-  "edge.instructions": "Cipta satu kunci okupansi milik pusat bagi setiap gerbang di atas. Daftar di sini, kemudian aktifkan reportHealth dalam konfigurasi peribadi edge v2.",
+  "edge.instructions": "Buat satu kunci okupansi milik pusat bagi setiap gerbang di bawah kunci API di atas, dan daftarkan di sini. Pemasang anda kemudian menghidupkan laporan kesihatan (reportHealth) dalam tetapan gerbang itu sendiri.",
   "edge.key": "Kunci okupansi gerbang",
   "edge.choose": "Pilih kunci okupansi",
   "edge.register": "Daftar untuk pemantauan",

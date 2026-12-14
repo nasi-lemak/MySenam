@@ -33,7 +33,7 @@ const zh: Record<keyof typeof en, string> = {
   "edge.reported": "网关自报检查结果，不代表实际照明或物理安全已确认。",
   "edge.remove": "移除监控",
   "edge.removeBody": "仅删除报告和注册，不撤销 API 密钥或停止本地自动化。停用网关时请另行撤销密钥。",
-  "edge.instructions": "在上方为每个网关创建一个场馆所有的占用情况密钥。在此注册，然后在私有 v2 edge 配置中启用 reportHealth。",
+  "edge.instructions": "在上方的 API 密钥中为每个网关建立一个场馆所有的占用情况密钥，并在此注册。之后由安装人员在网关自己的设置中开启健康报告（reportHealth）。",
   "edge.key": "网关占用情况密钥",
   "edge.choose": "选择占用情况密钥",
   "edge.register": "注册监控",

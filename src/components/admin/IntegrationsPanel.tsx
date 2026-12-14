@@ -126,7 +126,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
           </select>
         )}
       </div>
-      <p className="mt-1 text-sm text-slate-500">
+      <p className="mt-1 text-sm text-slate-600">
         {/* The code samples are requests and headers as typed, the same in every language. */}
         {withParts(t("int.apiIntro"), {
           url: <code className="rounded bg-slate-100 px-1">{origin}/api/v1</code>,

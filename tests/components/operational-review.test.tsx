@@ -15,7 +15,7 @@ const review: OperationalOpportunities = {
 describe("operational review", () => {
   it("preserves venue and review context and keeps pass units separate", () => {
     render(<OperationalReview review={review} venueId={17} />);
-    expect(screen.getByRole("link", { name: "Review unpaid bookings on 2026-12-10" }).getAttribute("href")).toBe("/admin?tab=bookings&venue=17&date=2026-12-10&unpaid=1");
+    expect(screen.getByRole("link", { name: "Review unpaid bookings on Thu, 10 Dec" }).getAttribute("href")).toBe("/admin?tab=bookings&venue=17&date=2026-12-10&unpaid=1");
     expect(screen.getByRole("link", { name: "Review expiring memberships" }).getAttribute("href")).toContain("venue=17&review=memberships");
     expect(screen.getByRole("link", { name: "Review expiring passes" }).getAttribute("href")).toContain("venue=17&review=passes");
     expect(screen.getByText("90 unused minutes")).toBeTruthy();
@@ -25,9 +25,9 @@ describe("operational review", () => {
   it("says how much of the next week's floor is still unbooked, with the emptiest day to act on", () => {
     const upcoming = { from: "2026-12-14", to: "2026-12-20", soldHours: 6, sellableHours: 98, emptiest: { date: "2026-12-15", freeHours: 14 } };
     render(<OperationalReview review={{ ...review, collections: null, membershipsExpiring: 0, passes: { passes: 0, minutes: 0, entries: 0 }, resource: null, upcoming }} venueId={17} />);
-    expect(screen.getByTestId("upcoming-floor").textContent).toContain("Next 7 days (2026-12-14 to 2026-12-20): 92 of 98 court-floor hours not booked yet.");
-    expect(screen.getByText("Most free: 2026-12-15, 14 court-floor hours.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open the schedule for 2026-12-15" }).getAttribute("href")).toBe("/admin?tab=schedule&venue=17&date=2026-12-15");
+    expect(screen.getByTestId("upcoming-floor").textContent).toContain("Next 7 days (Mon, 14 Dec to Sun, 20 Dec): 92 of 98 court-floor hours not booked yet.");
+    expect(screen.getByText("Most free: Tue, 15 Dec, 14 court-floor hours.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open the schedule for Tue, 15 Dec" }).getAttribute("href")).toBe("/admin?tab=schedule&venue=17&date=2026-12-15");
     expect(screen.getByRole("link", { name: "Open the occupancy grid" }).getAttribute("href")).toBe("/admin?tab=occupancy&venue=17");
   });
   it("omits pricing actions without permission and hides empty reviews", () => {

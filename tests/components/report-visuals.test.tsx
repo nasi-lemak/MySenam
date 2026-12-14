@@ -53,7 +53,7 @@ describe("opportunity actions", () => {
     render(<VenueOpportunities report={report} today="2026-11-01" onHistory={() => {}} />);
     expect(screen.getByText(/3 of 4 eligible dates/)).toBeTruthy();
     // 1 November 2026 is a Sunday: the next Monday is the 2nd.
-    expect(screen.getByRole("link", { name: "Open the schedule for 2026-11-02" }).getAttribute("href")).toBe("/admin?tab=schedule&venue=57&date=2026-11-02");
+    expect(screen.getByRole("link", { name: "Open the schedule for Mon, 2 Nov" }).getAttribute("href")).toBe("/admin?tab=schedule&venue=57&date=2026-11-02");
     expect(screen.getByRole("link", { name: "Prepare promotion" }).getAttribute("href")).toContain("venue=57&oppDay=0&oppHour=14");
   });
   it("does not offer pricing or promotion actions without permission", () => {

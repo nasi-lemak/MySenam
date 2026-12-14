@@ -35,7 +35,7 @@ const en = {
   "edge.reported": "Self-reported checks, not proof of actual illumination or physical safety.",
   "edge.remove": "Remove monitoring",
   "edge.removeBody": "This removes the report and registration only. It does not revoke the API key or stop local automation. Revoke the key separately if retiring the gateway.",
-  "edge.instructions": "Create one venue-owned occupancy key per gateway above. Register it here, then enable reportHealth in the private v2 edge config.",
+  "edge.instructions": "Make one venue-owned occupancy key for each gateway under API keys above, and register it here. Your installer then turns on health reports (reportHealth) in the gateway's own settings.",
   "edge.key": "Gateway occupancy key",
   "edge.choose": "Choose an occupancy key",
   "edge.register": "Register for monitoring",

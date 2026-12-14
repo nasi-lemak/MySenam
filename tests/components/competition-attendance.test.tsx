@@ -20,7 +20,7 @@ describe("competition and attendance analytics",()=>{
   it("keeps unrecorded check-ins and customer absence notices separate",()=>{
     render(<CompetitionAttendancePanel data={data} venueId={17}/>);
     expect(screen.getByText("Unrecorded")).toBeTruthy();
-    expect(screen.getByText(/Missing or pruned records are unrecorded, not no-shows/)).toBeTruthy();
+    expect(screen.getByText(/A booking with no record is unrecorded, not a no-show/)).toBeTruthy();
     expect(screen.getByText("3 of 5 sessions have recorded marks")).toBeTruthy();
     expect(screen.getByText("2 customer absence notices (separate)")).toBeTruthy();
   });

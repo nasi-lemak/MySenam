@@ -57,6 +57,8 @@ export function VenueArrivalEditor({ venue, onSave }: {
           </label>
           {points.map((p, i) => (
             <fieldset key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
+              {/* Each destination named, so its fields (all called Name, Coordinates…) are told apart by a screen reader. */}
+              <legend className="px-1 font-semibold">{t.customer("arrival.point", { n: i + 1 })}</legend>
               <label>{t.customer("arrival.kind")}
                 <select className={field} value={p.kind} onChange={e => update(i, { kind: e.target.value as ArrivalPoint["kind"] })}>
                   {ARRIVAL_KINDS.map(kind => <option key={kind} value={kind}>{t.customer(`arrival.${kind}`)}</option>)}
