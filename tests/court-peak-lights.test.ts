@@ -146,7 +146,7 @@ describe("a lights fee", () => {
   });
 
   it("keeps the sold lights threshold after the court changes it, without guessing legacy values (B165)", async () => {
-    const made = await createBooking({ courtId: own.id, date: weekday(3), start: H(19), end: H(20), name: "Lights history", phone: phone() });
+    const made = await createBooking({ courtId: own.id, date: weekday(), start: H(21), end: H(22), name: "Lights history", phone: phone() });
     if (!made.ok) throw new Error(made.error);
     const db = getDb();
     expect(await db.prepare("SELECT lights_from_min FROM bookings WHERE id = ?").get(made.booking.id)).toMatchObject({ lights_from_min: H(19) });
