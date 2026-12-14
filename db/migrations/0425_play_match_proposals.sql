@@ -1,5 +1,6 @@
 ALTER TABLE play_intents ADD COLUMN match_opted_at TIMESTAMPTZ;
 ALTER TABLE play_intents ADD COLUMN match_checked_at TIMESTAMPTZ;
+ALTER TABLE play_intents ADD COLUMN match_consumed_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX play_intents_one_match_optin ON play_intents(user_id) WHERE match_opted_at IS NOT NULL;
 CREATE INDEX play_intents_match_candidates ON play_intents(sport, area, play_date, minutes, match_opted_at) WHERE match_opted_at IS NOT NULL;
 
