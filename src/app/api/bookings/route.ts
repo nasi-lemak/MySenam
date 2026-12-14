@@ -324,8 +324,10 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   const proofRaw = (body as Record<string, unknown> | null)?.counterPromoProof;
   let counterPromoProof: string | undefined;
   if (proofRaw !== undefined && proofRaw !== null && proofRaw !== "") {
-    if (!byStaff || venueBooked === undefined || group || (weeks !== undefined && weeks !== 1) || renewsSeries !== null ||
-        selection || typeof promoCode !== "string" || typeof proofRaw !== "string" || expectedTotal === null)
+    if (!byStaff || venueBooked === undefined || anyCourt || group || (weeks !== undefined && weeks !== 1) || renewsSeries !== null ||
+        selection || hostPhone !== null || (concessionId !== undefined && concessionId !== null) || perPlace.length > 0 ||
+        (chargeTo !== undefined && chargeTo !== null) || payFromWallet === true || passCodes.length > 0 ||
+        typeof promoCode !== "string" || typeof proofRaw !== "string" || expectedTotal === null)
       return refusal(refuse("PROMO_COUNTER_PROOF"), 403);
     if (await counterPromoUser(proofRaw, venueBooked, promoCode, phone) === null)
       return refusal(refuse("PROMO_COUNTER_PROOF"), 403);
@@ -472,7 +474,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
     name: name.trim(),
     phone: phone.trim(),
     email: typeof email === "string" && email !== "" ? email.trim() : undefined,
-    userId: deskRenewsFor ?? user?.id,
+    userId: counterPromoProof ? undefined : (deskRenewsFor ?? user?.id),
     skipConflicts: skipConflicts === true,
     // How many play, where the court is priced per player, or how many places on a shared one (checked there).
     ...(players !== undefined ? { players: Number(players) } : {}),
