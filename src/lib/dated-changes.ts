@@ -204,7 +204,8 @@ export async function setHoursChange(
   input: { id?: number; from: unknown; openMin: unknown; closeMin: unknown; weekHours?: unknown }
 ): Promise<{ ok: true; change: HoursChange; was: string; now: string } | DatedRefusal> {
   await applyDueHours(venueId);
-  return withTransaction(async () => {
+  const { guardHoursEdit } = await import("./outages");
+  return guardHoursEdit<Awaited<ReturnType<typeof setHoursChange>>>([venueId], async () => {
     const row = await venueRow(venueId);
     if (!row) return { ok: false, error: "Venue not found." };
     const today = todayISO(venueZoneOf(row));
@@ -254,7 +255,8 @@ export async function setHoursChange(
 /** Withdraw a change not yet in force; refused while bookings made under it would fall outside the hours left. */
 export async function withdrawHoursChange(venueId: number, id: number): Promise<{ ok: true; change: HoursChange; then: string } | DatedRefusal> {
   await applyDueHours(venueId);
-  return withTransaction(async () => {
+  const { guardHoursEdit } = await import("./outages");
+  return guardHoursEdit<Awaited<ReturnType<typeof withdrawHoursChange>>>([venueId], async () => {
     const row = await venueRow(venueId);
     if (!row) return { ok: false, error: "Venue not found." };
     const before = { ...storedOf(row), dateHours: await dateHoursFrom(venueId, todayISO(venueZoneOf(row))) };
@@ -679,7 +681,8 @@ export async function setCourtHoursChange(
   const usual = hoursFor(storedOf(vrow), from);
   const week = validateWeekHours(input.weekHours ?? null, usual);
   if (!week.ok) return week;
-  return withTransaction(async () => {
+  const { guardHoursEdit } = await import("./outages");
+  return guardHoursEdit<Awaited<ReturnType<typeof setCourtHoursChange>>>([court.venueId], async () => {
     const rows = await courtRows({ courtId: court.id });
     if (rows.length === 0) return { ok: false, error: "Court not found." };
     const before = courtChangesOf(rows[0].dated_changes)
@@ -706,14 +709,16 @@ export async function setCourtHoursChange(
 export async function withdrawCourtChange(court: Court, id: number): Promise<{ ok: true; kind: "rates" | "hours"; from: string } | DatedRefusal> {
   await applyDueCourtChanges({ courtId: court.id });
   const today = await venueToday(court.venueId);
-  return withTransaction(async () => {
+  const { guardHoursEdit } = await import("./outages");
+  return guardHoursEdit<Awaited<ReturnType<typeof withdrawCourtChange>>>([court.venueId], async () => {
     const rows = await courtRows({ courtId: court.id });
     const all = rows.length ? courtChangesOf(rows[0].dated_changes) : [];
     const change = all.find((c) => c.id === id);
     if (!change) return { ok: false, error: NOT_WAITING };
     if (change.kind === "hours") {
       const before = all.filter((c): c is { kind: "hours" } & CourtHoursChange => c.kind === "hours").map(({ kind: _kind, ...c }) => c);
-      const stranded = await strandedOnCourt(court, before, before.filter((c) => c.id !== id), today);
+      const after = before.filter((c) => c.id !== id);
+      const stranded = await strandedOnCourt(court, before, after, today);
       if (stranded.length > 0) return strandedRefusal(stranded);
     }
     await getDb().prepare("DELETE FROM court_changes WHERE id = ? AND court_id = ?").run(id, court.id);
@@ -739,7 +744,8 @@ export async function updatePolicyKeepingBookings(
   // while the rules are being changed either is among the bookings read here, or finds the new rules when it asks again in its own
   // transaction (`createBookingSeries`). Serializable, so never neither; one of them is run again.
   try {
-    return await withTransaction(() => updatePolicyMeasured(scope, changes, venueIds));
+    const { guardHoursEdit } = await import("./outages");
+    return await guardHoursEdit<Awaited<ReturnType<typeof updatePolicyMeasured>>>(changes.weekHours !== undefined ? venueIds : [], () => updatePolicyMeasured(scope, changes, venueIds));
   } catch (err) {
     if (err instanceof StrandedUndo) return strandedRefusal(err.stranded);
     throw err;
@@ -780,7 +786,7 @@ async function updatePolicyMeasured(
   }
   const venues = new Map<number, DatedHours>();
   // A date with hours of its own keeps them, whatever the rules become (lib/date-hours.ts).
-  const special = await readDateHours(venueIds, earliest, rows[rows.length - 1].date);
+  const special = await readDateHours(venueIds, earliest, rows.length ? rows[rows.length - 1].date : earliest);
   for (const id of venueIds) {
     const v = await venueRow(id);
     venues.set(id, { ...(v ? storedOf(v) : { openMin: 0, closeMin: 1440 }), dateHours: special.get(id) ?? [] });
