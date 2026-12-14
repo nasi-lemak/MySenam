@@ -180,7 +180,7 @@ change of them can be set ahead [from a date](#prices-from-a-date).
 
 ### Lights
 
-**Receipt lighting threshold (B165, draft).** The threshold used in the quote is saved with the booking, including the applicable dated rate on each week. An unpaid repriced move updates it; a settled move keeps the sold threshold. Paid extensions retain their separate receipt. An unpaid extension combining different thresholds, or a pre-migration booking with no reliable historical threshold, shows the generic lighting label rather than inventing a time. Amounts and existing issued receipts are unchanged. Release tests pending.
+**The lights time a receipt names (B165).** The time lights start that the quote used is kept with the booking (`bookings.lights_from_min`, migration 0412), each week of a weekly booking at its own date's prices. An unpaid booking moved and priced again takes the new time; a settled move keeps the one sold. Time added to a paid booking keeps its own on its own receipt line (`booking_extensions.lights_from_min`); time added to an unpaid one keeps the booking's time where it is the same, and its lights fee may be in fractions of the currency. A booking made before migration 0412, or one extended across two different times, says *Lights* with its amount rather than a time it cannot know. Amounts and receipts already issued are unchanged (`tests/court-peak-lights.test.ts`).
 
 
 Decided by the team on 23 November 2026. A court may have a **lights fee**: so
@@ -416,8 +416,8 @@ discount is expressed), to a date range the **booking** must fall in, to certain
 customer's [first booking](#first-time-codes). Codes are for bookings of court
 time or places on a resource, including a single paid drop-in class place booked online.
 A whole class term, multiple places enrolled together, a membership-included
-place, a pass and a membership take no code. Counter class enrolment is outside
-this draft.
+place, a pass and a membership take no code, and nor does a class place enrolled
+at the counter (B161).
 
 For a drop-in class the form checks the code via `POST /api/classes/promo`
 against the class fee and shows the discounted price before confirming. It
@@ -473,7 +473,7 @@ discount ever exceeds the price, so a total cannot go negative.
 
 ### Checked before booking
 
-B163 (draft): a weekly price preview also supplies per-date price ceilings for whole-booking all-day concessions and any-court bookings. The latter is not a promise of a specific court: a higher actual price is refused before settlement. Missing or duplicate booked dates cannot bypass an explicit weekly preview. A concession refusal still prevents immediate settlement; off-peak and individual-place concessions need a more detailed server preview. A customer who explicitly accepts a revised total uses the existing retry contract. Tests pending.
+**Each week's price ceiling (B163).** A weekly price preview also gives each date's price ceiling for a whole-booking, all-day concession and for a booking for any court. For any court it is no promise of a particular court: a higher price on the court given is refused before anything is settled. A booked date missing from the preview, or given twice, is refused rather than let past it. A concession that is refused still stops the booking before it is settled; an off-peak or one-person concession needs a finer preview from the server and is not given a ceiling. A customer who accepts a changed total sends it again as any retry does (`tests/promo-weeks.test.ts`).
 
 
 The booking form checks a code as it is typed, with the price
@@ -517,7 +517,7 @@ A code may be **for a first booking only** (*First booking only* when it is made
 from the brief's item 9b, by the most conservative reading:
 
 - **Who.** A signed-in account, or a customer's explicit counter promotion
-  authorization (draft B162 below). A number typed without an account is never
+  authorization (B162 below). A number typed without an account is never
   enough: guests, unauthorised counter bookings and bookings through a venue's
   API key are refused (`PROMO_FIRST_TIME_SIGN_IN`). An account's number is the one it
   verified where the install checks numbers
@@ -541,7 +541,7 @@ from the brief's item 9b, by the most conservative reading:
   booking and again in the claim's transaction (`firstTimeRefusal` in
   `src/lib/store.ts`).
 
-**Draft counter authorization (B162).** A signed-in customer with a currently
+**The customer's permission at the counter (B162).** A signed-in customer with a currently
 verified phone opens the venue's page, enters its first-time promo code and
 explicitly generates an encrypted, ten-minute authorization. Staff at that
 venue paste it into the full booking form. Quote headers and the booking
@@ -555,12 +555,14 @@ usual cancellation and usage limits still apply. The venue API remains
 ineligible without a customer identity. Where phone verification is unavailable,
 customers must use their own signed-in online booking. A new account and new
 number with no linked history cannot reliably be identified as a returning
-person; no identity-document collection is added. The copy/paste handoff and
-its tests require review before release.
+person; no identity-document collection is added. The venue's page offers the
+permission only while a first-time code is good there (`offersCounterPromoProof`).
+It is a long string to copy from the customer's phone to the desk
+(`tests/promo-first-time.test.ts`).
 
 ### A code for several branches
 
-B163 (draft): the database reserves the normalized name at every venue covered, including its owning venue. Competing inserts either commit the whole scope or fail with a duplicate-name response. Withdrawn and expired names remain reserved, as before. Migration 0413 refuses pre-existing overlaps rather than silently picking a winner; review historical collisions before deployment. Release tests pending.
+**One name at each venue (B163).** The database holds each code's name, as written in capitals, at every venue it covers, its own included (`promo_venue_names`, migration 0413). Of two codes made at once that would share a name at one venue, one is made with every venue it covers and the other refused as a duplicate name. A withdrawn or ended code keeps its name, as before. Where codes already shared a name at a venue before migration 0413, the name there stays with the code a customer typing it was already given (the venue's own, else the oldest), and the other keeps its other venues (`tests/promo-branches.test.ts`, `tests/promo-venue-names-migration.test.ts`).
 
 A manager of more than one branch of a business may make a code that is also
 good at other branches they manage (*Also good at*, `promo_code_branches`,
@@ -1393,7 +1395,7 @@ charges every 3 months), on the venue's own account:
 
 #### Where a renewal stands
 
-B168 (draft): on resuming a subscription after a venue suspension, record the provider's billing-period end if available (migration 0414). An expired term is not active, but before the next billing date plus grace it is not described as unpaid. Where the provider cannot confirm a date, show an unconfirmed schedule and suppress inferred unpaid reminders for that term. The provider's date is a schedule, not a promise of successful collection; no backfill of old resumes, card changes or billing mutations. Real gateway and release tests pending.
+**A renewal resumed after a suspension (B168).** When a subscription is resumed after the venue's suspension is lifted, the provider's end of the billing period is kept where it gives one (migration 0414). A term that has ended is not active, but before that date and the grace after it the renewal is not said to be unpaid; where the provider gives no date, the account says the date is not confirmed and no *not paid* reminder is sent for that term. The provider's date is when it plans to charge, not a promise that the charge will succeed. Resumes from before migration 0414 are not reconstructed (`tests/membership-renewal-reminders.test.ts`; against Stripe itself, not verified).
 
 Each membership of an account says, on the account page under its benefits,
 where it stands on renewing, worked out from what is already recorded and
@@ -1437,7 +1439,7 @@ never at a suspended or closing venue; each once under a key of its own.
   names the venue's page to renew it on where the venue sells a plan for it
   online, and asks the venue otherwise.
 
-**Draft advance notice protection (B169).** For automatic renewals with a known
+**Seven days' notice of changed renewal benefits (B169).** For automatic renewals with a known
 sold or backfilled benefits snapshot, a changed snapshot is applied only when
 the most recent notice sent to the account before the actual provider-reported
 payment matches the exact proposed benefits and was sent at least seven days
@@ -1447,8 +1449,10 @@ changes cannot be silently imposed. A queued notice is not enough; missing
 payment time, old notice keys and removed evidence fail closed to the previous
 snapshot. A historical term without a snapshot cannot be reconstructed. No
 Stripe charge is paused or altered; family-limit and replacement policies are
-separate from this snapshot and remain outside this draft. The date shown on
-the account is an estimate, not the actual charge time.
+separate from this snapshot and not changed by it. The date shown on
+the account is an estimate, not the actual charge time. Seven days and
+treating every change alike are a default awaiting the owner's decision
+(`tests/membership-renewal.test.ts`).
 
 Tested in `tests/membership-renewal-reminders.test.ts` (the states and the
 reminders, on PGlite) and `tests/membership-renewal.test.ts` (why it stopped,

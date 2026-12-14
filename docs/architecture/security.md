@@ -145,8 +145,14 @@ log) keep. One small helper does it for every page and route
   account may ask without one, finds nothing). So no page, old or new, can
   leak it there and still work.
 - The [lookup limit](#rate-limiting) is 20 in 10 minutes per client address,
-  shared across these routes. Full My Booking details and individual
-  cancellation require a signed link or the booking's signed-in account.
+  shared across these routes. The code and phone are a lookup hint, never
+  permission (S38): seeing the booking whole, cancelling it or a series' weeks,
+  every other change by code and its door code need its signed link (in
+  `X-Booking-Link`, or `token` in a change's body) or the signed-in account it
+  is on (`mayManageBooking`, `mayManageSeries` in
+  `src/lib/booking-management.ts`), and otherwise answer
+  `BOOKING_MANAGEMENT_REQUIRED`. My Booking, opened by the link, holds it and
+  sends it with each request its panels make (`holdBookingLink`).
 - What they answer with a booking is `Cache-Control: private, no-store`, since
   a cache keyed by address alone would not see the phone that proved it.
 - Nothing logs the header: the error log keeps a request's path without its
