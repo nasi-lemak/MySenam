@@ -29,12 +29,32 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
   const linked = plan.linked || (proposal !== null && proposal.state !== "proposed");
   const [linkingError, setLinkingError] = useState(false);
 
+  const [recoverError, setRecoverError] = useState(false);
+
+  async function restart(option: number) {
+    if (!window.confirm(t("poll.restartConfirm"))) return;
+    setBusy(true);
+    setRecoverError(false);
+    try {
+      const response = await fetch(`/api/plans/${plan.id}/recover`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ option, revision: plan.revision }),
+      });
+      if (!response.ok) throw new Error();
+      router.refresh();
+    } catch {
+      setRecoverError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function shareBooking() {
     setBusy(true);
     setLinkingError(false);
     try {
       const response = await fetch(`/api/plans/${plan.id}/booking`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision: plan.revision }),
       });
       if (!response.ok) throw new Error();
       setCourtOptions(null);
@@ -73,7 +93,7 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
     try {
       const response = await fetch(`/api/plans/${plan.id}/court`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ venueId: result.venue.id, courtId: result.court.id, startMin: result.startMin }),
+        body: JSON.stringify({ venueId: result.venue.id, courtId: result.court.id, startMin: result.startMin, revision: plan.revision }),
       });
       if (!response.ok) throw new Error();
       setCourtOptions(null);
@@ -134,11 +154,14 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
         {[choices.area, `${formatHour(choices.fromHour, t.locale)} – ${formatHour(choices.toHour, t.locale)}`, t("poll.players", { n: choices.people })].filter(Boolean).join(" · ")}
       </p>
       <p className="text-sm text-slate-600">{t(linked ? "poll.bookingShared" : plan.selected !== null ? "poll.finalised" : plan.closed ? "poll.closed" : "poll.explain")}</p>
+      {plan.revision > 0 && (
+        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t(linked && proposal?.state === "confirmed" ? "poll.replacementConfirmed" : "poll.replacementPending")}</p>
+      )}
       <ul className="grid gap-2 sm:grid-cols-2">
         {plan.options.map((option, index) => (
           <li key={option.date} className={`space-y-2 rounded-xl border bg-white p-4 ${plan.selected === index ? "border-brand-600" : "border-slate-200"}`}>
             <h2 className="font-semibold">{shortDate(option.date, t.locale, true)}</h2>
-            <p className="text-sm text-slate-600">{t("poll.votes", { n: option.votes })}</p>
+            <p className="text-sm text-slate-600">{t(plan.revision > 0 ? "poll.originalVotes" : "poll.votes", { n: option.votes })}</p>
             {plan.selected === index && <p className="text-sm font-semibold text-brand-700">{t("poll.selected")}</p>}
             {!option.past && option.date in prices && (
               <p className="text-sm text-slate-700">
@@ -196,11 +219,12 @@ export function GroupPlanPanel({ plan, proposal }: { plan: GroupPlanView; propos
                 <div className="space-y-2 border-t border-slate-200 pt-3">
                   <h3 className="font-semibold">{t("poll.recover")}</h3>
                   <p className="text-sm text-slate-600">{t("poll.recoverExplain")}</p>
-                  {plan.options.filter(o => !o.past).map(o => (
-                    <Link key={o.date} href={o.path} className="flex min-h-11 items-center font-medium text-brand-700 underline">
-                      {t("poll.recoverDate", { date: shortDate(o.date, t.locale, true) })}
-                    </Link>
+                  {plan.options.map((o, index) => !o.past && (
+                    <button key={o.date} type="button" disabled={busy} onClick={() => void restart(index)} className="flex min-h-11 items-center font-medium text-brand-700 underline disabled:opacity-60">
+                      {t("poll.restartDate", { date: shortDate(o.date, t.locale, true) })}
+                    </button>
                   ))}
+                  {recoverError && <p role="alert" className="text-sm text-red-700">{t("poll.restartError")}</p>}
                   <Link href="/search" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.recoverOther")}</Link>
                 </div>
               )}
