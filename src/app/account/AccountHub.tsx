@@ -245,6 +245,7 @@ export default function AccountHub({ initial = null }: { initial?: AccountSummar
 
       {/* Where each part of the page is, one tap away on a phone's long page. */}
       <SectionNav t={t} sections={sections} />
+      <Link href="/my-plans" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.followedPlans")}</Link>
 
       <FormError id="account-error" message={error} />
       {confirmDialog}
