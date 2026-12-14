@@ -78,4 +78,35 @@ describe("group date polls", () => {
     await pruneGroupPlans();
     expect(await getDb().prepare("SELECT plan_id FROM group_plan_votes WHERE plan_id = ?").get(id)).toBeUndefined();
   });
+  it("only lets the organiser finalise a valid future date, and never changes a closed selection", async () => {
+    const organiser = await user(3);
+    const other = await user(4);
+    const created = await create(request("/api/plans", "POST", input(), organiser.cookie));
+    expect(created.status).toBe(201);
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    const path = `/api/plans/${id}`;
+    expect((await close(request(path, "PATCH", { option: 1 }), context)).status).toBe(401);
+    expect((await close(request(path, "PATCH", { option: 1 }, other.cookie), context)).status).toBe(404);
+    expect((await close(request(path, "PATCH", { option: "1" }, organiser.cookie), context)).status).toBe(400);
+    expect((await close(request(path, "PATCH", { option: 2 }, organiser.cookie), context)).status).toBe(404);
+    expect((await groupPlan(id, null))?.selected).toBeNull();
+    expect((await close(request(path, "PATCH", { option: 1 }, organiser.cookie), context)).status).toBe(200);
+    expect(await groupPlan(id, null)).toMatchObject({ closed: true, selected: 1, owner: false });
+    expect((await close(request(path, "PATCH", { option: 1 }, organiser.cookie), context)).status).toBe(200);
+    expect((await close(request(path, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(404);
+    expect((await vote(request(path, "POST", { option: 0 }), context)).status).toBe(409);
+    expect((await groupPlan(id, null))?.selected).toBe(1);
+  });
+
+  it("refuses to select a date that has passed since poll creation", async () => {
+    const organiser = await user(5);
+    const created = await create(request("/api/plans", "POST", input(), organiser.cookie));
+    expect(created.status).toBe(201);
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    await getDb().prepare("UPDATE group_plans SET dates = ? WHERE id = ?").run(JSON.stringify([addDays(todayISO(), -1), addDays(todayISO(), 2)]), id);
+    const context = { params: Promise.resolve({ id }) };
+    expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(404);
+    expect(await groupPlan(id, null)).toMatchObject({ closed: false, selected: null });
+  });
 });
