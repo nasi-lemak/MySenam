@@ -31,7 +31,7 @@ import { createBooking, createCourt, createVenue } from "../src/lib/store";
 import { PATCH as close, POST as vote } from "../src/app/api/plans/[id]/route";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { groupPlan, PLAN_VOTER_COOKIE, pruneGroupPlans, readPlanInput } from "../src/lib/group-plans";
+import { groupPlan, MAX_PLAN_BALLOTS, ownedPlans, planExpiry, PLAN_VOTER_COOKIE, pruneGroupPlans, readPlanInput } from "../src/lib/group-plans";
 import { addDays, todayISO } from "../src/lib/time";
 
 function input() {
@@ -325,7 +325,9 @@ describe("group date polls", () => {
     expect((await groupPlan(id, null, originalVoter.value))?.voted).toBeNull();
     expect(await getDb().prepare("SELECT dates, vote_totals FROM group_plan_poll_history WHERE plan_id = ? AND poll_revision = 0").get(id))
       .toEqual({ dates: JSON.stringify(values.dates), vote_totals: JSON.stringify(publicPlan.options.map(o => o.votes)) });
-    expect(await getDb().prepare("SELECT expires_at FROM group_plans WHERE id = ?").get(id)).toEqual(expiry);
+    // A fresh poll keeps the plan at least a week from the restart, and until the day after its new last date.
+    const { expires_at: renewed } = await getDb().prepare("SELECT expires_at FROM group_plans WHERE id = ?").get(id) as { expires_at: string | Date };
+    expect(new Date(renewed).getTime()).toBeGreaterThanOrEqual(new Date((expiry as { expires_at: string | Date }).expires_at).getTime());
     const pollPath = `/api/plans/${id}`;
     expect((await vote(request(pollPath, "POST", { option: 0 }), context)).status).toBe(409);
     expect((await vote(request(pollPath, "POST", { option: 0, revision: 1 }), context)).status).toBe(409);
@@ -494,4 +496,126 @@ describe("group date polls", () => {
     expect(url.searchParams.get("dates")).toBe("20270110T100000Z/20270110T110000Z");
     expect(url.searchParams.has("details")).toBe(false);
   });
+
+  it("keeps a plan until the day after its last date, and at least a week", async () => {
+    const now = new Date("2027-01-01T04:00:00Z");
+    expect(planExpiry(["2027-01-02", "2027-01-03"], now).toISOString()).toBe("2027-01-08T04:00:00.000Z");
+    // A month ahead: the link still works on the day played and the morning after (the install's time).
+    expect(planExpiry(["2027-02-01", "2027-02-05"], now).getTime()).toBeGreaterThan(new Date("2027-02-06T15:59:00Z").getTime());
+    const organiser = await user(12);
+    const later = [addDays(todayISO(), 30), addDays(todayISO(), 31)];
+    const created = await create(request("/api/plans", "POST", { ...input(), dates: later }, organiser.cookie));
+    expect(created.status).toBe(201);
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    const { expires_at } = await getDb().prepare("SELECT expires_at FROM group_plans WHERE id = ?").get(id) as { expires_at: string | Date };
+    expect(new Date(expires_at).getTime()).toBeGreaterThan(new Date(addDays(todayISO(), 32) + "T00:00:00Z").getTime());
+    const voted = await vote(request(`/api/plans/${id}`, "POST", { option: 0 }), { params: Promise.resolve({ id }) });
+    expect(voted.cookies.get(PLAN_VOTER_COOKIE)!.maxAge).toBeGreaterThan(90 * 86400);
+    expect((await ownedPlans(organiser.id)).map(p => p.id)).toEqual([id]);
+    expect(await ownedPlans((await user(13)).id)).toEqual([]);
+  });
+
+  it("lets the organiser give a date to a poll closed without one, then never change it", async () => {
+    const organiser = await user(14);
+    const created = await create(request("/api/plans", "POST", input(), organiser.cookie));
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    const path = `/api/plans/${id}`;
+    expect((await close(request(path, "PATCH", undefined, organiser.cookie), context)).status).toBe(200);
+    expect(await groupPlan(id, null)).toMatchObject({ closed: true, selected: null });
+    expect((await close(request(path, "PATCH", { option: null }, organiser.cookie), context)).status).toBe(200);
+    expect((await close(request(path, "PATCH", { option: 1 }, organiser.cookie), context)).status).toBe(200);
+    expect(await groupPlan(id, null)).toMatchObject({ closed: true, selected: 1 });
+    expect((await close(request(path, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(404);
+    expect((await close(request(path, "PATCH", { option: null }, organiser.cookie), context)).status).toBe(404);
+    expect((await groupPlan(id, null))?.selected).toBe(1);
+  });
+
+  it("takes a limited number of ballots per plan, and lets those who voted change their vote", async () => {
+    const organiser = await user(15);
+    const created = await create(request("/api/plans", "POST", input(), organiser.cookie));
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    const first = await vote(request(`/api/plans/${id}`, "POST", { option: 0 }), context);
+    expect(first.status).toBe(200);
+    const voter = first.cookies.get(PLAN_VOTER_COOKIE)!;
+    for (let i = 1; i < MAX_PLAN_BALLOTS; i++)
+      await getDb().prepare("INSERT INTO group_plan_votes (plan_id, voter_key, option_index) VALUES (?, ?, 0)").run(id, `stuffed-${i}`);
+    expect((await vote(request(`/api/plans/${id}`, "POST", { option: 1 }), context)).status).toBe(409);
+    expect((await vote(request(`/api/plans/${id}`, "POST", { option: 1 }, `${voter.name}=${voter.value}`), context)).status).toBe(200);
+    expect((await groupPlan(id, null))?.options.map(o => o.votes)).toEqual([MAX_PLAN_BALLOTS - 1, 1]);
+  });
+
+  it("shares a booking the organiser made without a proposal, follows a venue's move through a same-link restart, and refuses ambiguity", async () => {
+    const organiser = await user(16);
+    const venue = await createVenue({ name: "Booked-first arena", area: "Petaling Jaya", address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
+    if (!venue.ok) throw new Error("venue");
+    const court = await createCourt({ venueId: venue.venue.id, name: "Court C", sport: "badminton", offPeakRate: 30, peakRate: 40 });
+    if (!court.ok) throw new Error("court");
+    const values = input();
+    const created = await create(request("/api/plans", "POST", values, organiser.cookie));
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(200);
+    const second = await createCourt({ venueId: venue.venue.id, name: "Court E", sport: "badminton", offPeakRate: 30, peakRate: 40 });
+    if (!second.ok) throw new Error("court");
+    const book = async (start: number, minutes = 60, courtId = court.court.id) => {
+      const made = await createBooking({ courtId, date: values.dates[0], start, minutes,
+        name: "Organiser 16", phone: "0175550016", email: "group-planner-16@example.my", userId: organiser.id });
+      if (!made.ok) throw new Error(JSON.stringify(made));
+      await getDb().prepare("UPDATE bookings SET payment_status = 'paid' WHERE id = ?").run(made.booking.id);
+      return made.booking;
+    };
+    // Outside the plan's hours, or another length: not this plan's session.
+    const early = await book(12 * 60);
+    const long = await book(20 * 60, 120);
+    expect((await shareBooking(request(`/api/plans/${id}/booking`, "POST", {}, organiser.cookie), context)).status).toBe(409);
+    const booking = await book(18 * 60);
+    expect(await linkGroupBooking(id, organiser.id, [])).toBe(false);
+    expect((await shareBooking(request(`/api/plans/${id}/booking`, "POST", {}, organiser.cookie), context)).status).toBe(200);
+    const shared = await groupCourtProposal((await groupPlan(id, null))!);
+    expect(shared).toMatchObject({ venueName: "Booked-first arena", courtName: "Court C", startMin: 1080, state: "confirmed" });
+    expect(await getDb().prepare("SELECT linked_booking_id FROM group_plans WHERE id = ?").get(id)).toEqual({ linked_booking_id: booking.id });
+
+    // The venue moves it an hour later: no longer what the group was told, so the organiser may restart on the same link.
+    await getDb().prepare("UPDATE bookings SET start_min = 1140, end_min = 1200 WHERE id = ?").run(booking.id);
+    expect((await groupCourtProposal((await groupPlan(id, null))!))?.state).toBe("unavailable");
+    expect(await recoverGroupPlan(id, organiser.id, 0, 0)).toBe(true);
+    expect(await linkGroupBooking(id, organiser.id, undefined, 1)).toBe(true);
+    expect((await groupCourtProposal((await groupPlan(id, null))!))).toMatchObject({ startMin: 1140, state: "confirmed" });
+    // Still standing as shared: no restart.
+    expect(await recoverGroupPlan(id, organiser.id, 0, 1)).toBe(false);
+    for (const b of [early, long]) await getDb().prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(b.id);
+
+    // Two of the organiser's bookings that day in the plan's hours: which one is ambiguous, so neither is shared.
+    await getDb().prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(booking.id);
+    expect(await recoverGroupPlan(id, organiser.id, 0, 1)).toBe(true);
+    await book(18 * 60, 60, second.court.id);
+    await book(20 * 60, 60, second.court.id);
+    expect(await linkGroupBooking(id, organiser.id, undefined, 2)).toBe(false);
+    expect((await groupPlan(id, null))?.linked).toBe(false);
+  });
+
+  it("keeps a plan restarted with later dates until the day after its new last date", async () => {
+    const organiser = await user(17);
+    const venue = await createVenue({ name: "Fresh dates arena", area: "Petaling Jaya", address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
+    if (!venue.ok) throw new Error("venue");
+    const court = await createCourt({ venueId: venue.venue.id, name: "Court D", sport: "badminton", offPeakRate: 30, peakRate: 40 });
+    if (!court.ok) throw new Error("court");
+    const values = input();
+    const created = await create(request("/api/plans", "POST", values, organiser.cookie));
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), { params: Promise.resolve({ id }) })).status).toBe(200);
+    const made = await createBooking({ courtId: court.court.id, date: values.dates[0], start: 1080, minutes: 60,
+      name: "Organiser 17", phone: "0175550017", email: "group-planner-17@example.my", userId: organiser.id });
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    await getDb().prepare("UPDATE bookings SET payment_status = 'paid' WHERE id = ?").run(made.booking.id);
+    expect(await linkGroupBooking(id, organiser.id)).toBe(true);
+    await getDb().prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(made.booking.id);
+    const later = [addDays(todayISO(), 40), addDays(todayISO(), 41)];
+    expect(await recoverGroupPlan(id, organiser.id, later, 0)).toBe(true);
+    const { expires_at } = await getDb().prepare("SELECT expires_at FROM group_plans WHERE id = ?").get(id) as { expires_at: string | Date };
+    expect(new Date(expires_at).getTime()).toBeGreaterThan(new Date(addDays(todayISO(), 42) + "T00:00:00Z").getTime());
+  });
 });
+

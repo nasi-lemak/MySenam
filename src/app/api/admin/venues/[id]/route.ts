@@ -7,11 +7,11 @@ import { tellOwnersEach } from "@/lib/owner-alerts";
 import { markDetailsChecked } from "@/lib/setup";
 import { getVenue, setVenueAmenities, setVenuePin, updateVenue } from "@/lib/store";
 import { isAmenity } from "@/lib/facilities";
-import { formatDistance, inCountry, readPoint } from "@/lib/geo";
+import { distanceM, formatDistance, inCountry, readPoint } from "@/lib/geo";
 import { FAR_FROM_ADDRESS_M } from "@/lib/applications";
 import { MAX_CANCEL_CUTOFF_HOURS, MAX_EMERGENCY_INFO } from "@/lib/types";
 import { logFromRequest } from "@/lib/activity";
-import { readVenueArrival, type VenueArrival } from "@/lib/venue-arrival";
+import { ARRIVAL_POINT_MAX_M, arrivalPointsTooFar, readVenueArrival, type VenueArrival } from "@/lib/venue-arrival";
 import { region } from "@/lib/region";
 
 export const dynamic = "force-dynamic";
@@ -142,6 +142,16 @@ export async function PATCH(
     pin = readPoint(input.lat, input.lng);
     if (!pin) return NextResponse.json({ error: "Drop the pin on the map where the venue is." }, { status: 400 });
     if (!inCountry(pin)) return NextResponse.json({ error: `The pin is outside ${region().name}.` }, { status: 400 });
+  }
+
+  // A destination is a real place near the venue: in the country, and within a walk of the venue's pin (the pin saved
+  // with it, else the one on record), so swapped or mistyped numbers never send customers somewhere else.
+  if (changes.arrival) {
+    if (changes.arrival.points.some(p => p.lat !== null && p.lng !== null && !inCountry({ lat: p.lat, lng: p.lng })))
+      return NextResponse.json({ error: `A destination's pin is outside ${region().name}.` }, { status: 400 });
+    const stored = pin ? null : await getVenue(venueId);
+    const far = arrivalPointsTooFar(changes.arrival, pin ?? { lat: stored?.lat ?? null, lng: stored?.lng ?? null }, distanceM);
+    if (far.length) return NextResponse.json({ error: `${far.join(", ")}: more than ${formatDistance(ARRIVAL_POINT_MAX_M)} from the venue's pin. Check the latitude and longitude.` }, { status: 400 });
   }
 
   // What it offers, from the fixed list: replaced whole.

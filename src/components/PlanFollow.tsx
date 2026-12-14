@@ -6,7 +6,8 @@ import { useState } from "react";
 import { useT } from "@/components/Language";
 import type { PlanFollowStatus } from "@/lib/group-plan-notices";
 
-export function PlanFollow({ id, status }: { id: string; status: PlanFollowStatus }) {
+/** `compact`: the switch alone, for a row of the account's plans (one tap to stop, as the notice email promises). */
+export function PlanFollow({ id, status, compact = false }: { id: string; status: PlanFollowStatus; compact?: boolean }) {
   const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -26,6 +27,13 @@ export function PlanFollow({ id, status }: { id: string; status: PlanFollowStatu
       setBusy(false);
     }
   }
+  const toggle = (
+    <button type="button" aria-pressed={status === "on"} disabled={busy} onClick={() => void change(status !== "on")}
+      className="min-h-11 rounded-lg border border-brand-600 px-3 text-sm font-medium text-brand-700 disabled:opacity-60">
+      {t(status === "on" ? "poll.unfollow" : "poll.follow")}
+    </button>
+  );
+  if (compact) return <div>{toggle}{error && <p role="alert" className="text-sm text-red-700">{t("poll.followError")}</p>}</div>;
   return <div className="space-y-2 rounded-lg border border-slate-200 p-3">
     <h2 className="font-semibold">{t("poll.followTitle")}</h2>
     <p className="text-sm text-slate-600">{t("poll.followExplain")}</p>
@@ -33,13 +41,8 @@ export function PlanFollow({ id, status }: { id: string; status: PlanFollowStatu
       <Link className="inline-flex min-h-11 items-center font-medium text-brand-700 underline" href={`/login?next=${encodeURIComponent("/plan/" + id)}`}>{t("auth.signIn")}</Link>
     ) : status === "unverified" ? (
       <p className="text-sm">{t("poll.followVerify")}</p>
-    ) : (
-      <button type="button" aria-pressed={status === "on"} disabled={busy} onClick={() => void change(status !== "on")}
-        className="min-h-11 rounded-lg border border-brand-600 px-3 text-sm font-medium text-brand-700 disabled:opacity-60">
-        {t(status === "on" ? "poll.unfollow" : "poll.follow")}
-      </button>
-    )}
+    ) : toggle}
     {error && <p role="alert" className="text-sm text-red-700">{t("poll.followError")}</p>}
-    {status === "on" && <Link href="/my-plans" className="block text-sm font-medium text-brand-700 underline">{t("poll.followedPlans")}</Link>}
+    {status === "on" && <Link href="/my-plans" className="block text-sm font-medium text-brand-700 underline">{t("poll.myPlans")}</Link>}
   </div>;
 }

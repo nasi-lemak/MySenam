@@ -2,11 +2,27 @@ import { createHash, randomBytes } from "node:crypto";
 import { DURATIONS, MOST_PEOPLE, groupSearchPath, type SearchChoices } from "@/app/search/search-address";
 import { isActiveActivity } from "./activity-registry";
 import { getDb, withTransaction } from "./db";
-import { addDays, isBookableDate, isPastSlot, isValidDateString } from "./time";
+import { addDays, isBookableDate, isPastSlot, isValidDateString, slotStartsAt } from "./time";
 import { CLOSE_HOUR, MAX_VENUE_AHEAD_DAYS, OPEN_HOUR } from "./types";
 
+/** A plan lasts at least this long, and in any case until the day after its last date (planExpiry). */
 export const PLAN_TTL_DAYS = 7;
 export const PLAN_VOTER_COOKIE = "mysenam_plan_voter";
+/** The browser's ballot id outlives any plan it votes in: the furthest date a plan may hold, and its last week. */
+export const PLAN_VOTER_COOKIE_DAYS = MAX_VENUE_AHEAD_DAYS + PLAN_TTL_DAYS + 2;
+/** Ballots one plan takes: far more than a casual group, few enough that a script cannot fill the table. */
+export const MAX_PLAN_BALLOTS = 50;
+
+/**
+ * When a plan and everything hanging off it (ballots, followers, its link to a booking) is deleted: seven days after
+ * it was made, or the end of the day after its last date if that is later, so the link still works on the day played.
+ */
+export function planExpiry(dates: string[], now = new Date()): Date {
+  const last = [...dates].sort().at(-1)!;
+  const afterLast = slotStartsAt(addDays(last, 2), 0);
+  const week = new Date(now.getTime() + PLAN_TTL_DAYS * 86_400_000);
+  return afterLast > week ? afterLast : week;
+}
 
 type SharedChoices = Pick<SearchChoices, "sport" | "area" | "fromHour" | "toHour" | "minutes" | "people">;
 interface PlanInput { choices: SharedChoices; dates: string[] }
@@ -55,9 +71,18 @@ export function readPlanInput(body: Record<string, unknown>): PlanInput | null {
 export async function createGroupPlan(ownerId: number, { choices, dates }: PlanInput) {
   const id = newPlanToken();
   await getDb().prepare(
-    "INSERT INTO group_plans (id, owner_id, choices, dates, expires_at) VALUES (?, ?, ?, ?, now() + (?::int * INTERVAL '1 day'))"
-  ).run(id, ownerId, JSON.stringify(choices), JSON.stringify(dates), PLAN_TTL_DAYS);
+    "INSERT INTO group_plans (id, owner_id, choices, dates, expires_at) VALUES (?, ?, ?, ?, ?::timestamptz)"
+  ).run(id, ownerId, JSON.stringify(choices), JSON.stringify(dates), planExpiry(dates).toISOString());
   return id;
+}
+
+/** The plans this account organises and that have not expired, newest first: how an organiser finds a link they lost. */
+export async function ownedPlans(userId: number): Promise<GroupPlanView[]> {
+  const rows = await getDb().prepare(
+    "SELECT id FROM group_plans WHERE owner_id = ? AND expires_at > now() ORDER BY expires_at DESC, id LIMIT 20"
+  ).all(userId) as { id: string }[];
+  const plans = await Promise.all(rows.map(r => groupPlan(r.id, userId)));
+  return plans.filter((p): p is GroupPlanView => p !== null);
 }
 
 export async function groupPlan(id: string, userId: number | null, voter?: string): Promise<GroupPlanView | null> {
@@ -95,8 +120,14 @@ export async function voteOnPlan(id: string, voter: string, option: number, revi
     const date = (JSON.parse(plan.dates) as string[])[option];
     const { toHour } = JSON.parse(plan.choices) as SharedChoices;
     if (!date || isPastSlot(date, toHour)) return false;
+    // Counted under the plan's lock, so two new browsers at once cannot both take the last ballot.
+    const key = voterKey(id, voter);
+    const ballots = await db.prepare(
+      "SELECT COUNT(*)::int AS n, COALESCE(bool_or(voter_key = ?), false) AS mine FROM group_plan_votes WHERE plan_id = ?"
+    ).get(key, id) as { n: number; mine: boolean };
+    if (!ballots.mine && ballots.n >= MAX_PLAN_BALLOTS) return false;
     await db.prepare(`INSERT INTO group_plan_votes (plan_id, voter_key, option_index) VALUES (?, ?, ?)
-      ON CONFLICT (plan_id, voter_key) DO UPDATE SET option_index = excluded.option_index`).run(id, voterKey(id, voter), option);
+      ON CONFLICT (plan_id, voter_key) DO UPDATE SET option_index = excluded.option_index`).run(id, key, option);
     return true;
   });
 }
@@ -109,14 +140,14 @@ export async function closeGroupPlan(id: string, ownerId: number, option: number
       "SELECT choices, dates, closed_at IS NOT NULL AS closed, selected_option FROM group_plans WHERE id = ? AND owner_id = ? AND expires_at > now() AND recovery_revision = ? FOR UPDATE"
     ).get(id, ownerId, revision) as Pick<PlanRow, "choices" | "dates" | "closed" | "selected_option"> | undefined;
     if (!plan) return false;
-    // A retry is safe, but a closed poll cannot be silently changed.
-    if (plan.closed) return plan.selected_option === option;
+    // A retry is safe, and a poll closed with no date may still be given one; a chosen date is never silently changed.
+    if (plan.closed && (plan.selected_option !== null || option === null)) return plan.selected_option === option;
     if (option !== null) {
       const date = (JSON.parse(plan.dates) as string[])[option];
       const { toHour } = JSON.parse(plan.choices) as SharedChoices;
       if (!date || isPastSlot(date, toHour)) return false;
     }
-    await db.prepare("UPDATE group_plans SET closed_at = now(), selected_option = ? WHERE id = ?").run(option, id);
+    await db.prepare("UPDATE group_plans SET closed_at = COALESCE(closed_at, now()), selected_option = ? WHERE id = ?").run(option, id);
     return true;
   });
 }

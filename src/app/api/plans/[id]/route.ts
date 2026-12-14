@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readJsonObject } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
-import { closeGroupPlan, newPlanToken, PLAN_TTL_DAYS, PLAN_VOTER_COOKIE, validPlanToken, voteOnPlan } from "@/lib/group-plans";
+import { closeGroupPlan, newPlanToken, PLAN_VOTER_COOKIE, PLAN_VOTER_COOKIE_DAYS, validPlanToken, voteOnPlan } from "@/lib/group-plans";
 import { rateLimit, rateLimitSubject } from "@/lib/rate-limit";
 
 type Context = { params: Promise<{ id: string }> };
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: Context) {
     return NextResponse.json({ error: "That option is no longer open." }, { status: 409 });
   const res = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   res.cookies.set(PLAN_VOTER_COOKIE, voter, {
-    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: PLAN_TTL_DAYS * 86400,
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: PLAN_VOTER_COOKIE_DAYS * 86400,
   });
   return res;
 }
