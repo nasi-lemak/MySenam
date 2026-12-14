@@ -58,23 +58,23 @@ row; a row both sides changed would have stopped the merge, and none did.
 | --- | --- | --- | --- | --- | --- | --- |
 | #1 | Reporting accuracy, accessible charts and venue intelligence | `chatgpt/venue-reporting-intelligence` at `35f151ce` | release `1fbc785` | Reporting | Merged | Pending review |
 | #2 | Draft: booking-price consistency, grid accessibility and league email privacy | `chatgpt/product-correctness-round1` at `31c45433` | release `1fbc785` | Booking and money | Merged | Pending review |
-| #3 | Draft: prevent overlapping special hours and new outage gaps (B159/B160) | `chatgpt/hours-safety-round2` at `2bf1442e` | release `1fbc785` | Defects and workflow | Merged | Pending review |
-| #4 | Draft: prevent same-account competition forfeits and conflicted captaincies (B156) | `chatgpt/competition-fairness-round3` at `8488bbf3` | release `1fbc785` | Defects and workflow | Merged | Pending review |
-| #5 | Draft: remove customer phone numbers from staff request URLs (B153) | `chatgpt/staff-phone-privacy-round4` at `a33677d6` | release `1fbc785` | Defects and workflow | Merged | Pending review |
+| #3 | Draft: prevent overlapping special hours and new outage gaps (B159/B160) | `chatgpt/hours-safety-round2` at `2bf1442e` | release `1fbc785` | Defects and workflow | Merged | Corrected: the venue save checked hours on every edit, now only when hours change; late minutes opened on an outage's last day stay closed for the outage instead of refusing the change (owner decision D3) |
+| #4 | Draft: prevent same-account competition forfeits and conflicted captaincies (B156) | `chatgpt/competition-fairness-round3` at `8488bbf3` | release `1fbc785` | Defects and workflow | Merged | Corrected: the ladder still offered challenges the server refuses; now marked as a shared account |
+| #5 | Draft: remove customer phone numbers from staff request URLs (B153) | `chatgpt/staff-phone-privacy-round4` at `a33677d6` | release `1fbc785` | Defects and workflow | Merged | Corrected: booker removal checked the phone before staff access and logged the raw body; seven tests still read the phone from the address |
 | #6 | Draft: prevent expired booking attempts allocating again (B154) | `chatgpt/expired-booking-attempts-b154` at `def0d9b1` | release `1fbc785` | Booking and money | Merged | Pending review |
 | #7 | Draft: venue managers reconcile interrupted booking requests individually (B150) | `chatgpt/interrupted-booking-manager-review-b150` at `8aa11401` | release `1fbc785` | Booking and money | Merged | Pending review |
-| #8 | Draft: explicit friend consent and held invitation expiry (B175/B176) | `chatgpt/pair-invitation-consent-expiry-b175-b176` at `64fdd6d6` | release `1fbc785` | Defects and workflow | Merged | Pending review |
+| #8 | Draft: explicit friend consent and held invitation expiry (B175/B176) | `chatgpt/pair-invitation-consent-expiry-b175-b176` at `64fdd6d6` | release `1fbc785` | Defects and workflow | Merged | Accepted (documentation tidied) |
 | #9 | Draft: preserve the sold lighting threshold on booking receipts (B165) | `chatgpt/booking-lights-receipt-snapshot-b165` at `8c19e97c` | release `1fbc785` | Booking and money | Merged | Pending review |
 | #10 | Draft: historical and immediate counter refund visibility (B158) | `chatgpt/counter-refund-visibility-b158` at `3b18d429` | release `1fbc785` | Booking and money | Merged | Pending review |
 | #11 | Draft: prevent overlapping branch promo names atomically (B163) | `chatgpt/atomic-branch-promo-names-b163` at `54bec358` | release `1fbc785` | Booking and money | Superseded by #24 (trial merge into #24 changed only documentation lines) | Pending review |
 | #12 | Draft: extend weekly price ceilings to concessions and any-court bookings (B163) | `chatgpt/weekly-preview-price-ceilings-b163` at `72163fe2` | release `1fbc785` | Booking and money | Superseded by #24 (trial merge into #24 changed only documentation lines) | Pending review |
 | #13 | Draft: distinguish resumed billing schedules from overdue membership renewals (B168) | `chatgpt/resumed-membership-billing-b168` at `b1182988` | release `1fbc785` | Booking and money | Superseded by #24 (trial merge into #24 changed only documentation lines) | Pending review |
 | #14 | Draft: find the first publicly bookable board start on venue cards (B164) | `chatgpt/next-free-card-accuracy-b164` at `03413df6` | release `1fbc785` | Booking and money | Merged | Pending review |
-| #15 | Draft: keep mobile navigation clear of booking controls on legacy browsers (B167) | `chatgpt/bottom-nav-legacy-b167` at `c5343861` | release `1fbc785` | Defects and workflow | Merged | Pending review |
-| #16 | Draft: invite previous players to the first game of a weekly repeat (B166) | `chatgpt/weekly-organise-again-b166` at `1f60f369` | release `1fbc785` | Defects and workflow | Merged | Pending review |
-| #17 | Draft: match anonymous marketing visits by verified phone (B173) | `chatgpt/b173-verified-phone-segments` at `8bddda29` | release `1fbc785` | Defects and workflow | Merged | Pending review |
-| #18 | Draft: refresh cleared recent searches across tabs and test in a browser (B172) | `chatgpt/b172-recent-search-browser` at `0e1dfc04` | release `1fbc785` | Defects and workflow | Merged | Pending review |
-| #19 | Draft: discover and select the right day pass (B171) | `chatgpt/b171-day-pass-discovery` at `dd6168cf` | release `1fbc785` | Defects and workflow | Merged | Pending review |
+| #15 | Draft: keep mobile navigation clear of booking controls on legacy browsers (B167) | `chatgpt/bottom-nav-legacy-b167` at `c5343861` | release `1fbc785` | Defects and workflow | Merged | Corrected (P2): range media queries hid the bottom bar on Safari 15.4–16.3; rewritten as min-/max- queries |
+| #16 | Draft: invite previous players to the first game of a weekly repeat (B166) | `chatgpt/weekly-organise-again-b166` at `1f60f369` | release `1fbc785` | Defects and workflow | Merged | Accepted |
+| #17 | Draft: match anonymous marketing visits by verified phone (B173) | `chatgpt/b173-verified-phone-segments` at `8bddda29` | release `1fbc785` | Defects and workflow | Merged | Corrected: the verified-number check ran per booking row; now once per consent, within the venue only |
+| #18 | Draft: refresh cleared recent searches across tabs and test in a browser (B172) | `chatgpt/b172-recent-search-browser` at `0e1dfc04` | release `1fbc785` | Defects and workflow | Merged | Accepted |
+| #19 | Draft: discover and select the right day pass (B171) | `chatgpt/b171-day-pass-discovery` at `dd6168cf` | release `1fbc785` | Defects and workflow | Merged | Corrected: the home page featured the cheapest of several day passes; now shows how many and from what price, linking to compare them |
 | #20 | Draft: protect changed automatic-renewal benefits with advance notice (B169) | `chatgpt/b169-renewal-notice-protection` at `50a86b0f` | release `1fbc785` | Booking and money | Superseded by #24 (trial merge into #24 changed only documentation lines) | Pending review |
 | #21 | Draft: checked promo codes for paid drop-in class places (B161) | `chatgpt/b161-class-promotions` at `dbce375b` | release `1fbc785` | Booking and money | Superseded by #24 (trial merge into #24 changed only documentation lines) | Pending review |
 | #22 | Draft: customer-authorized first-time promotions at the counter (B162) | `chatgpt/b162-counter-promo-consent` at `a5f78c6b` | release `1fbc785` | Booking and money | Superseded by #24 (trial merge into #24 changed only documentation lines) | Pending review |
@@ -119,6 +119,13 @@ are the known-limitations numbers where one was given.
 
 | Area | Finding | Severity | Correction | Test |
 | --- | --- | --- | --- | --- |
+| Defects (#15) | The phone bottom bar never showed on Safari 15.4–16.3 (media range syntax) | P2 | `min-`/`max-` media queries | design-system CSS test |
+| Defects (#5) | Removing a company account's booker checked the phone before staff access and logged the request body | P2 | Access checked first; only the account id logged | `tests/booking-phone.test.ts` |
+| Defects (#3) | B160 fix refused any hours change that opened late minutes on an outage's last day | P3 | Those minutes stay closed for the outage; refused only if a booking or claim holds them | `tests/date-hours.test.ts` |
+| Defects (S40) | A guardian holding both sides of a match was told about one side, their other child's name shortened | P3 | Both own players named in full; others shortened | `tests/leagues*.test.ts` |
+| Defects (#4) | The ladder offered same-account challenges the server refuses | P3 | Marked `LD_SHARED_ACCOUNT` | ladder tests |
+| Defects (#17) | Verified-number check ran per booking row (N+1) | P3 | Once per consent | marketing segment tests |
+| Defects (#19) | Home page featured the cheapest day pass, not necessarily the right one | P3 | Count and lowest price, link to compare | day-pass test |
 
 ## Tests executed
 
@@ -130,6 +137,13 @@ are the known-limitations numbers where one was given.
 ## Decisions for the owner
 
 Collected as the review finds them; each says what the default is meanwhile.
+
+| # | Decision | Default meanwhile |
+| --- | --- | --- |
+| D1 | B175: only the friend's own yes adds them to a pair (adults; children only through an agreed group) | As built |
+| D2 | B156: ladder challenges and forfeit reports between two places held by one account are refused, not arranged by the venue | Refused |
+| D3 | B160: late minutes newly opened on an outage's last day stay closed for the outage (the PR refused the hours change instead) | Kept closed; refused only if a booking or claim holds them |
+| D4 | B153: staff send a customer's phone in a request header, not the address | As built |
 
 ## External verification still required
 
