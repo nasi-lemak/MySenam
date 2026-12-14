@@ -106,10 +106,12 @@ export function energyCostReport(raw, observations) {
       }
     }
   }
-  return {schema:1,venueId:raw.venueId,currency:raw.currency,from:raw.from,to:raw.to,
+  const fullyCovered=[...meters.values()].every(m=>m.measuredMs===window.hi-window.lo);
+  const aggregate=b=>({...reportBucket(b),completeCost:fullyCovered&&b.unpricedKWh===0?b.cost:null});
+  return {schema:1,venueId:raw.venueId,currency:raw.currency,from:raw.from,to:raw.to,fullyCovered,
     method:"uniform_within_interval_equal_active_courts",splitIntervals,
-    total:reportBucket(total),attributed:reportBucket(attributed),idle:reportBucket(idle),unallocated:reportBucket(unallocated),
-    meters:[...meters.values()].map(m=>({id:m.id,coverage:m.measuredMs/(window.hi-window.lo),...reportBucket(m.total)})),
+    total:aggregate(total),attributed:aggregate(attributed),idle:aggregate(idle),unallocated:aggregate(unallocated),
+    meters:[...meters.values()].map(m=>({id:m.id,coverage:m.measuredMs/(window.hi-window.lo),...reportBucket(m.total),completeCost:m.measuredMs===window.hi-window.lo&&m.total.unpricedKWh===0?m.total.cost:null})),
     bookings:[...bookings.values()].filter(b=>intersect(b,window)).map(b=>{
       const coverage=b.meterCoverage;
       const complete=coverage.length>0&&coverage.every(c=>c.measuredMs===c.expectedMs)&&b.lo>=window.lo&&b.hi<=window.hi&&b.total.unpricedKWh===0;
