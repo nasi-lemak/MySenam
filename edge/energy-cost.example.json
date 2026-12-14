@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "venueId": 123,
+  "currency": "MYR",
+  "from": "2026-12-14T18:00:00+08:00",
+  "to": "2026-12-14T22:00:00+08:00",
+  "nonOverlappingMetersConfirmed": false,
+  "bookingSnapshotComplete": false,
+  "meters": [
+    {
+      "id": "court-1-lighting",
+      "scope": "court",
+      "courtIds": [
+        101
+      ]
+    },
+    {
+      "id": "shared-cooling",
+      "scope": "shared",
+      "courtIds": [
+        101,
+        102
+      ]
+    }
+  ],
+  "tariffs": [
+    {
+      "from": "2026-12-14T18:00:00+08:00",
+      "to": "2026-12-14T22:00:00+08:00",
+      "ratePerKWh": 0.5
+    }
+  ],
+  "bookings": [
+    {
+      "id": "example-1",
+      "courtId": 101,
+      "from": "2026-12-14T19:00:00+08:00",
+      "to": "2026-12-14T20:00:00+08:00"
+    },
+    {
+      "id": "example-2",
+      "courtId": 102,
+      "from": "2026-12-14T19:30:00+08:00",
+      "to": "2026-12-14T21:00:00+08:00"
+    }
+  ]
+}
