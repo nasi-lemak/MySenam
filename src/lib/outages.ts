@@ -498,16 +498,34 @@ export async function lateOutageGapsBefore(venueIds: number[]): Promise<Map<numb
   return new Map((await outagesMissingLateHours(venueIds)).map(({ outage, gaps }) => [outage.id, gaps]));
 }
 
-/** A new gap must not become bookable. Call after the tentative hours write, in the same
- * serializable transaction; throw to undo the edit, not to cancel any existing commitment.
- * Existing gaps may still be repaired with the established outage repair workflow.
- */
+/** An hours edit that would open time on a court out of service, where something else already holds it: refused. */
 export class NewOutageGap extends Error {}
 
-export async function refuseNewOutageGaps(venueIds: number[], before: Map<number, Span[]>): Promise<void> {
+/**
+ * Late hours an hours edit opens on the last day of an outage (B160): the court is out that day, so the outage takes
+ * them, as `claimOutage` takes that day's late hours when the court is taken out, in the edit's own transaction. Only
+ * the minutes the edit opened: what was missing before stays on the repair worklist (`repairLateHours`), as it was.
+ * Time opened only now holds nothing sold, so nothing is cancelled; anything else holding it refuses the whole edit.
+ */
+export async function claimNewOutageGaps(venueIds: number[], before: Map<number, Span[]>): Promise<void> {
   for (const { outage, gaps } of await outagesMissingLateHours(venueIds)) {
-    if (gaps.some((gap) => freeWithin(gap, before.get(outage.id) ?? []).length > 0))
-      throw new NewOutageGap(`The new hours on ${outage.endsOn} would leave part of the outage on ${outage.courtName} open for booking. Keep the existing hours, or review the outage before changing them.`);
+    const fresh = merge(gaps.flatMap((gap) => freeWithin(gap, before.get(outage.id) ?? [])));
+    if (fresh.length === 0) continue;
+    const court = await getCourt(outage.courtId);
+    if (!court) continue;
+    const refusal = new NewOutageGap(
+      `${outage.courtName} is out of service on ${outage.endsOn}, and something already holds the late hours these hours would open. Keep the existing hours, or change the outage first.`
+    );
+    await lockCourts([court]);
+    const zone = await courtZone(court.id);
+    const held = (await occupantsOn([court], outage.endsOn!, zone)).get(court.id) ?? [];
+    if ((await inTheWay(held, outage.id, fresh)).busy.length > 0) throw refusal;
+    try {
+      for (const span of fresh) await claim({ court, source: { kind: "outage", outageId: outage.id }, date: outage.endsOn!, span, zone, places: court.capacity });
+    } catch (err) {
+      if (isConflict(err)) throw refusal;
+      throw err;
+    }
   }
 }
 
@@ -525,7 +543,7 @@ export async function guardHoursEdit<T extends { ok: boolean }>(venueIds: number
         for (const [key, overlap] of await specialHoursOverlaps(venueIds)) {
           if (overlap.minutes > (boundaries.get(key)?.minutes ?? 0)) throw new NewHoursOverlap(overlap.message);
         }
-        await refuseNewOutageGaps(venueIds, before);
+        await claimNewOutageGaps(venueIds, before);
       }
       return saved;
     });

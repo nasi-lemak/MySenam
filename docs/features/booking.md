@@ -613,11 +613,16 @@ an hour), the whole venue or some courts, and a reason if they like.
 - **Removing** special hours returns the date to its usual hours; it is refused the same way while something booked
   under them would fall outside the usual hours. Changing the usual hours later never changes a date with hours of
   its own, and bookings on such a date are not counted against the change.
-- **Later hours edits** (usual hours, dated hours, court rules, and removal of special hours) also check the effective
-  boundaries of special dates for each court, even if nothing is booked. An edit that introduces or worsens an overlap
-  is refused. An edit that exposes new unclaimed late minutes of an outage is refused in the same transaction, without
-  cancelling bookings or silently changing the outage. Existing gaps remain on the outage repair worklist. The new
-  regression cases in `tests/date-hours.test.ts` await execution before these fixes are considered verified.
+- **Later hours edits** (the usual hours, hours from a date, a court's own hours from a date, a court's booking rules'
+  hours, and saving or removing special hours) are checked, in the edit's own transaction, against every court's
+  special dates from today on, booked or not: an edit that makes an evening run past the next morning's opening on a
+  court, or makes such an overlap longer, is refused with the court named (B159; `guardHoursEdit` and
+  `specialHoursOverlaps`). Saving a venue's details without its hours is not checked.
+- **A court out of service keeps the hours opened on its last day.** Late hours (past midnight) an edit opens on the
+  last day of an outage are taken by the outage in the same transaction, as they are when a court is taken out, so
+  they are never sold (B160; `claimNewOutageGaps`). Nothing is cancelled: time opened only now holds nothing sold;
+  should anything else already hold it, the edit is refused. Late hours an older outage was already missing stay on
+  the outage repair worklist. Tested in `tests/date-hours.test.ts`.
 - Managers only; the front desk sees the list. Each save and removal is in the activity log (`hours.date_set`,
   `hours.date_removed`) with the date, the courts or *the whole venue*, the hours and the reason. Tested in
   `tests/date-hours.test.ts` and `tests/components/date-hours.test.tsx`.

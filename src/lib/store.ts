@@ -5675,8 +5675,10 @@ export async function updateVenue(
   // Read, checked against what is booked, and written in one transaction (ADR 0069, B14): a booking made while the hours are being
   // narrowed either is seen by the check below, or finds the new hours when it asks again in its own transaction
   // (`createBookingSeries`). Serializable, so never neither; one of them is run again.
+  // Only an edit of the hours is checked against special dates and outages (B159, B160): a name or phone edit reads none of it.
   const { guardHoursEdit } = await import("./outages");
-  return guardHoursEdit<Awaited<ReturnType<typeof updateVenue>>>([venueId], async () => {
+  const hoursEdited = ["openMin", "closeMin", "openHour", "closeHour", "weekHours"].some((k) => changes[k as keyof typeof changes] !== undefined);
+  return guardHoursEdit<Awaited<ReturnType<typeof updateVenue>>>(hoursEdited ? [venueId] : [], async () => {
   const row = await db.prepare("SELECT * FROM venues WHERE id = ?").get(venueId) as VenueRow | undefined;
   if (!row) return refuse("VENUE_NOT_FOUND");
   const current = toVenue(row);
