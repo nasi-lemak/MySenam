@@ -987,7 +987,7 @@ describe("venue managers review interrupted requests one at a time (B150)", () =
     const manager = await getAdminById(managerId);
     if (!manager) throw new Error("manager");
     const cases: { key: string; phone: string; bookingId: number }[] = [];
-    for (const start of [7 * 60, 8 * 60]) {
+    for (const start of [8 * 60, 9 * 60]) {
       const attemptKey = key();
       const phone = guestPhone();
       diesAt(AFTER_PAYING);
