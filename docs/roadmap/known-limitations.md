@@ -905,7 +905,13 @@ The public guide, the setup journey, the playbook and the contextual help
   by the data. The capabilities' outcomes (*why it matters*) are written in
   English and machine-assisted in Malay, Chinese and Tamil, awaiting native
   review; they say what a capability is for, never what it will save or earn,
-  and nothing measures whether a venue sees that result. Its separate browser-only interactive sample uses illustrative data and does not exercise the real application. The screenshot walkthrough remains non-operational; an isolated live application sandbox is still deferred ([roadmap](roadmap.md)). It has no dark theme (the application has none). Its ten screens are
+  and nothing measures whether a venue sees that result. Nothing of the application can be clicked through: the
+  [sample venue](../features/venue-guide.md#interactive-sample-venue) is a
+  simulation in the browser with six invented court-hours, which shows what
+  the roles do but exercises no real screen, rule or role, and has not been
+  checked in a browser or with axe; the walkthrough is screenshots of the
+  application at a demo venue, and an isolated live demo stays deferred
+  ([roadmap](roadmap.md)). It has no dark theme (the application has none). Its ten screens are
   retaken by hand (`scripts/for-venues-shots.mjs`) when the screens they show
   change, so a screen can lag the application until then; they are English
   only, under words in the visitor's language. The staff screens are taken as
@@ -1433,6 +1439,49 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
   the routes and the screens are tested on PGlite; the emails' live delivery is
   the email [integration](#integrations-awaiting-live-verification-or-a-partner)
   and paying the half is the payments one.
+
+### Make It Happen and Fill My Empty Courts
+
+([Make It Happen](../features/matchmaking.md#make-it-happen),
+[Fill My Empty Courts](../features/pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour).)
+
+- **S-NEW-play-1: the demand band is suppression, not anonymity.** A venue sees
+  a band only from five distinct consenting accounts for an area, activity and
+  date, and no more than the band. Somebody able to make accounts of their own
+  (each needs a confirmed email and the declaration of being 18 or over, both
+  cheap) can bring a bucket to the threshold with their own and so learn that at
+  least one other person let a request count that day; watching the band appear
+  and disappear shows when somebody joined or left it. Neither names anybody or
+  says when they want to play, but it is not a formal guarantee, and the
+  threshold and bands are constants nobody has reviewed for privacy.
+- **Make It Happen shows a taste, not every option:** up to four games, classes
+  and courts, the courts from one search read in its own limit; areas come
+  from the area list only (no point or distance); passes, day passes and
+  promotions are not part of it. A guest's games are only those anybody may
+  join; a class's own rules (ages, who, level) are checked on enrolling, so a
+  class shown may turn out not to be for the player.
+- **No pairing of players who have no booking:** two people who each want a
+  game find each other only through a hosted game (players suggested to hosts,
+  invitations, open games) or the emails of suggested games; a saved request is
+  never shown to, or matched with, anybody. A proposal engine that paired saved
+  requests was written in December 2026 and not kept: it was a second
+  matchmaking system beside open games, with a consent of its own besides being
+  discoverable ([ADR 0016](../architecture/decisions/0016-matchmaking-on-open-games.md)).
+- **Fill My Empty Courts reads hours on the hour and one-hour bookings only**,
+  for ordinary courts (held whole, staffed, no sign-off, not sold by the game or
+  by lane); a court whose board columns do not make up an hour is counted free
+  but not priced, and an hour with no priced court cannot have a code. Its price
+  is the board's for the hour, without a booking's fixed prices or minimum
+  charge. A code is good for as many bookings as courts were free when approved,
+  not fewer if some are booked at full price since.
+- **What a code did is not measured:** the history shows uses and recorded
+  booking value, not bookings that would not have happened anyway; nothing
+  compares hours with and without a code.
+- **Not checked in a browser or on Postgres:** the libraries are tested on
+  PGlite; the Make It Happen page, the save and demand buttons and the staff
+  panel have no component, browser or acceptance test. Handing a code out goes
+  through the venue's marketing email, whose live delivery is the email
+  [integration](#integrations-awaiting-live-verification-or-a-partner).
 
 ### One login for several branches
 

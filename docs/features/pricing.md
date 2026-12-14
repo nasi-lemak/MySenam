@@ -586,6 +586,54 @@ which staff may change; the server checks it is unique. Nothing is created
 until *Create code*; the activity log says which code it was copied from
 (`promoCopyForm` in `src/lib/promo-math.ts`).
 
+### Fill My Empty Courts: a code for an empty hour
+
+On *Occupancy* a manager (never the desk; on the marketplace only; for a
+branch they may act for, after the dashboard's own two-factor and branch
+checks) chooses a publicly listed venue, an activity and a date in the next
+seven days (`GET /api/admin/court-fill`, `src/lib/court-fill.ts`). What it shows
+is read from the booking board itself (`getAvailability`: opening and special
+hours, outages, linked courts, holds, notice and rosters):
+
+- **Free court-hours.** For each hour on the hour, how many of the venue's
+  ordinary courts for the activity (held whole, staffed, needing no sign-off,
+  not sold by the game or by lane) a one-hour booking could take now, and in
+  all against the hours those courts are open: the day's unused capacity, not a
+  sample. A date further ahead than the venue takes bookings has none, and says
+  so.
+- **The cheapest free court's price for that hour**, as the board prices it
+  (mandatory lights in), and whether the hour is off-peak on every court of the
+  activity by each court's rates on that date.
+- **Consented demand** for the venue's area, activity and date: distinct
+  accounts that let a saved [Make It Happen](matchmaking.md#make-it-happen)
+  request count, declared adults with a confirmed email, shown only as a band
+  (5–9, 10–19, 20–49, 50+) and nothing under five. No name, id, exact count,
+  time, budget or contact reaches the venue, and nothing narrows it beyond
+  area, activity and date. It says some people want to play that day, not at
+  which hour, and not that they will book.
+
+On a free off-peak hour the manager may review and approve one code, ticking
+that they approve it (`POST /api/admin/court-fill`). It is an ordinary
+[promo code](#promo-codes), checked at checkout like any other: 5–30% off, this
+venue and activity, exactly that date and hour, one booking per customer, never
+with another discount, good for as many bookings as courts were free when it
+was approved. Approval checks again, under the venue's lock, that the hour is
+still free, off-peak and at the price shown, allows one code per venue,
+activity, date and hour, and is logged like any code's creation. Base rates do
+not change and nothing is held; a code is withdrawn under promo codes like any
+other.
+
+Giving the code out is the manager's: the panel links to the venue's marketing
+email, which goes only to customers who agreed to hear from that venue, within
+its own limits; demand is not a list of people and nobody in it can be written
+to. The panel can also draft the text of a social session to copy; nothing is
+scheduled or sent.
+
+The history lists the venue's codes for the last 30 days and the next week (100
+at most, one query) with their uses and the confirmed bookings made with them,
+their recorded value and discount: what happened with each code, not bookings
+it caused. Nothing here measures bookings that would not have happened anyway.
+
 ## Discounts together
 
 Which benefits are discounts, which go together, and the one order every path

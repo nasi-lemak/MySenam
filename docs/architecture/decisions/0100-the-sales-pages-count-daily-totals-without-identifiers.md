@@ -25,7 +25,8 @@ none of which the page needs: the question is how many, not who.
 2. **A fixed list of what is counted** (`src/lib/venue-sales-events.ts`), and anything else refused:
    - `view`: `/for-venues`, or the page of one of the thirteen kinds of business (by its slug);
    - `cta`: a call to action clicked, by a fixed id (`hero-setup`, `hero-fit`, `picker-submit`, `industry-guide`,
-     `result-apply`, `result-pricing`, `pricing-full`, `final-setup`, `final-pricing`, `type-combine`, `type-all`);
+     `result-apply`, `result-pricing`, `pricing-full`, `final-setup`, `final-pricing`, `type-combine`, `type-all`, and, since 15 December 2026, the
+     sample venue's `hero-demo` and `demo-setup`);
    - `fit`: a choice's result shown on `/for-venues`, once for each kind chosen, or `activities-only`;
    - `register-start`: the application form opened with a choice carried from the pages (`/list-your-venue?fit=`);
    - `register-done`: a venue application made, `fit` or `plain` by whether it carried a choice.

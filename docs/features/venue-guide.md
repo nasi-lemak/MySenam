@@ -1298,11 +1298,31 @@ people are tabs (arrow keys, Home and End) and each shows one step at a time
 with *Previous*, *Next* and the steps listed beside it; a picture is loaded
 lazily, only when its step is shown, at its own width and height so nothing
 moves. It is captioned as real screens at a demo venue with invented data.
-There is no live application demo to click through: the page points to the draft a venue sets up and tests before going live (an isolated live application sandbox remains on the [roadmap](../roadmap/roadmap.md)).
+Nothing of the application itself can be clicked through: the page points to
+the [sample venue](#interactive-sample-venue) above it and to the draft a venue
+sets up and tests before going live (an isolated live demo stays on the
+[roadmap](../roadmap/roadmap.md)).
 
 ### Interactive sample venue
 
-A separately labelled browser-only simulation at `/for-venues#interactive-demo` supplements the actual screenshots. Six synthetic badminton court-hours support customer booking, front-desk sample payment and check-in, and a manager's 20% morning offer and sample totals. The same local state is shared across the three roles, with reset and reload clearing changes. No API, account, real venue, payment, message, persistence or new telemetry is used by the simulation. Prices are illustrative and use the install currency, not its actual venue rates. This is not a working copy of the application; actual workflows, roles and integration behaviour are not verified by it. The sample is reachable from the main sales hero, tailored choices and industry pages; the screenshot tour remains available without JavaScript.
+Above the walkthrough, *Try a sample venue* (`/for-venues#interactive-demo`,
+linked from the hero, a choice's result and each industry page;
+`src/components/fit/InteractiveVenueDemo.tsx`, `src/lib/venue-demo.ts`) is a
+simulation in the browser, labelled as one: sample data only, no real booking,
+payment, message or device. Six invented badminton court-hours, and three roles
+on one state: the customer books a free hour; the front desk records a counter
+payment and checks the player in as if their QR code were scanned; the manager
+puts 20% on an empty morning hour (the customer then books it at that price) and
+sees booked hours, occupancy, payments recorded and arrivals recomputed. Each
+hour says what the lighting automation would do (on five minutes before a
+booking, off when free); nothing is driven. Prices are illustrative, in the
+install's currency, not any venue's rates. State lives in the tab: *Reset* or a
+reload starts again. It sends no request and stores nothing (a test checks it);
+its *Set up a draft venue* and the hero's link to it are counted as the page's
+other calls to action are ([counting](#counting-the-sales-page)). Its words are
+in the four dictionaries (`fv.demo.*`). It is not a copy of the application, and
+no real screen, rule or role is exercised by it; without script it says so and
+points to the walkthrough.
 
 A journey step of the public guide that one of these screens shows (`real` in
 `STEP_LIST`: choosing a court, the price, the day list, booking at the counter,
@@ -1424,7 +1444,7 @@ subject, each count adding one; the list is fixed
 | Event | Subject | Counted when |
 | ----- | ------- | ------------ |
 | `view` | `for-venues`, or a kind of business's slug | A sales page is shown: `/for-venues` (with or without a choice) or `/for-venues/[type]` |
-| `cta` | `hero-setup`, `hero-fit`, `picker-submit`, `industry-guide`, `result-apply`, `result-pricing`, `pricing-full`, `final-setup`, `final-pricing`, `type-combine`, `type-all` | A call to action marked `data-count="cta:<id>"` is clicked |
+| `cta` | `hero-setup`, `hero-fit`, `picker-submit`, `industry-guide`, `result-apply`, `result-pricing`, `pricing-full`, `final-setup`, `final-pricing`, `type-combine`, `type-all`, `hero-demo`, `demo-setup` | A call to action marked `data-count="cta:<id>"` is clicked |
 | `fit` | Each kind of business chosen, or `activities-only` | `/for-venues` shows a choice's result: once for each kind chosen |
 | `register-start` | `fit` | `/list-your-venue` opens with a choice carried from the pages (`?fit=`) |
 | `register-done` | `fit` or `plain` | A venue application is made (`POST /api/venue-applications`), with or without a choice |
