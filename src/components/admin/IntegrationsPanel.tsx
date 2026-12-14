@@ -1,6 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import EdgeGatewaysPanel from "./EdgeGatewaysPanel";
 import { useInUse } from "./MoreSettings";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AiPersonalData } from "@/lib/ai-personal-data";
@@ -282,6 +283,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         </label>
       </div>
 
+      {venueId > 0 && <EdgeGatewaysPanel key={venueId} venueId={venueId} />}
       <h3 className="mt-4 font-semibold">{t("int.webhooks")}</h3>
       <p className="text-xs text-slate-500">
         {withParts(t("int.webhooksIntro"), {

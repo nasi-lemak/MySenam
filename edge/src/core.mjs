@@ -120,11 +120,13 @@ export function desiredLights(data, config, now) {
     ...o, on: windows.some((w) => o.courtIds.includes(w.courtId) && w.lo <= now && now < w.hi),
   }));
 }
-export function controller({ config, cloud, adapter, dryRun = true, log = console.log, clock = Date.now }) {
+export function controller({ config, cloud, adapter, dryRun = true, log = console.log, clock = Date.now, onHealth = () => {} }) {
   const empty = new Map();
   let offset = 0;
   return async () => {
     let desired;
+    const health = new Map(config.outputs.map(o => [o.entity, "not_checked"]));
+    const emit = (snapshot) => onHealth({ snapshot, circuits: [...health].map(([id, state]) => ({ id, state })) });
     const start = clock();
     const fresh = () => clock() >= start && clock() - start <= 20000;
     try {
@@ -135,6 +137,7 @@ export function controller({ config, cloud, adapter, dryRun = true, log = consol
     } catch {
       empty.clear();
       log("snapshot unavailable; no commands sent");
+      emit("unavailable");
       return false;
     }
     let ok = true;
@@ -145,25 +148,28 @@ export function controller({ config, cloud, adapter, dryRun = true, log = consol
       try {
         assert(fresh(), "stale-snapshot");
         const override = await adapter.read(o.override);
-        if (override) { empty.delete(o.entity); log(o.entity + " manual override"); continue; }
+        if (override) { health.set(o.entity, "override"); empty.delete(o.entity); log(o.entity + " manual override"); continue; }
         const current = await adapter.read(o.entity);
+        health.set(o.entity, "checked");
         const count = o.on ? 0 : (empty.get(o.entity) ?? 0) + 1;
         empty.set(o.entity, count);
         if (current === o.on || (!o.on && (!o.autoOff || count < 2))) continue;
         if (dryRun) { log(o.entity + " dry-run " + (o.on ? "on" : "off")); continue; }
         // Check again immediately before a command. Do not toggle or retry a write blindly.
-        if (await adapter.read(o.override)) { empty.delete(o.entity); continue; }
+        if (await adapter.read(o.override)) { health.set(o.entity, "override"); empty.delete(o.entity); continue; }
         assert(fresh(), "stale-snapshot");
         await adapter.set(o.entity, o.on, fresh);
         const actual = await adapter.read(o.entity);
         assert(actual === o.on, "unconfirmed-device-state");
         log(o.entity + " reported " + (actual ? "on" : "off"));
       } catch {
+        health.set(o.entity, "fault");
         empty.delete(o.entity);
         ok = false;
         log(o.entity + " device state/command unconfirmed; check locally");
       }
     }
+    emit("ok");
     return ok;
   };
 }

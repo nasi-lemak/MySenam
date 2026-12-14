@@ -39,7 +39,7 @@ the same command plus `--apply`. Automatic off remains disabled unless explicitl
 enabled per output and approved on site. Use independent physical override and
 safety lighting. Manual override checks are not an atomic electrical interlock.
 
-For a container, build with `docker build -t mysenam-edge:0.1.0 edge` from the
+For a container, build with `docker build -t mysenam-edge:0.2.0 edge` from the
 repository root. Mount only the private configuration and broker credential files
 read-only, pass environment secrets securely, and use an appropriate local
 network configuration (loopback broker/HA requires host networking on Linux or a
@@ -103,9 +103,7 @@ or share its token with the cloud. See the [existing HA instructions](../docs/in
 
 From this directory run `npm test` (Node's built-in test runner, no booking
 database). Root regression tests still import the compatibility entry point.
-Mocks test contracts, not actual curl/Mosquitto/device behavior. The gateway
-reports local cycle success/degradation to its supervisor logs, not to a cloud
-dashboard. Failed/stale snapshots send no commands; no cached offline schedule
+Mocks test contracts, not actual curl/Mosquitto/device behavior. The gateway reports local cycle success/degradation to its supervisor logs. For optional cloud monitoring, create a distinct venue-owned occupancy key per gateway, register that key under Venue details → API and webhooks → IoT gateway health, and set `reportHealth: true` in its private v2 config. The same key sends a small latest-cycle report; no control commands come back. Use opaque circuit IDs, never names of people, local addresses or secrets. Legacy configs do not report. See [the monitoring contract](../docs/integrations/external-api.md#edge-gateway-monitoring). Failed/stale snapshots send no commands; no cached offline schedule
 or durable command queue. Circuit checks are sequential with a rotating starting
 point and bounded snapshot freshness; large or slow installations need tuning
 and load testing. Automatic off is conservative, not proof nobody is present.

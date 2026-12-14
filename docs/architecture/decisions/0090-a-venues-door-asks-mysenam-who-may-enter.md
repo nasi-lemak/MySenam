@@ -111,3 +111,7 @@ The cloud still sends no hardware commands. A separate, opt-in local process use
 ## Amendment (14 December 2026): independent edge runtime
 
 The edge service is separately packaged within the same repository. Native Shelly Gen2+ RPC and MQTT 5 lighting adapters implement the same read/set interface as optional Home Assistant. No separate cloud runtime or database connection is introduced. Hardware access is only local; MQTT is broker-local with exact ACL topics and fresh non-retained state. Remote fleet administration and access control actuation remain out of scope. See [edge commissioning](../../../edge/README.md).
+
+## Amendment (14 December 2026): latest-cycle monitoring
+
+The gateway may opt into reporting bounded latest-cycle health using a separately registered venue-owned occupancy key. Managers can read or remove monitoring registration; no remote command or configuration channel is added. Key revocation and venue suspension deny reports, and timestamps are server receipt time. See [monitoring](../../integrations/external-api.md#edge-gateway-monitoring).

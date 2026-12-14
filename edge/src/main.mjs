@@ -8,7 +8,9 @@ export async function main(args = process.argv.slice(2)) {
   assert(args[0] && args.slice(1).every((arg) => ["--apply", "--once"].includes(arg)), "usage: node edge/src/main.mjs CONFIG [--apply] [--once]");
   const { config, adapter } = prepare(JSON.parse(await readFile(args[0], "utf8")));
   const dryRun = !args.includes("--apply");
-  const tick = controller({ config, cloud: jsonClient(config.cloud, config.key), adapter, dryRun });
+  const cloud = jsonClient(config.cloud, config.key);
+  let report;
+  const tick = controller({ config, cloud, adapter, dryRun, onHealth: value => { report = value; } });
   let stop = false;
   const halt = () => { stop = true; };
   process.once("SIGTERM", halt);
@@ -18,6 +20,10 @@ export async function main(args = process.argv.slice(2)) {
     do {
       const ok = await tick();
       console.log(ok ? "edge cycle completed" : "edge cycle degraded");
+      if (config.reportHealth && report) {
+        try { await cloud("/api/v1/edge/heartbeat", { version: "0.2.0", mode: dryRun ? "dry_run" : "apply", pollSeconds: config.pollSeconds, ...report }); }
+        catch { console.log("edge health report not accepted; check registration/network"); }
+      }
       if (args.includes("--once")) { if (!ok) process.exitCode = 1; break; }
       if (!stop) await sleep(config.pollSeconds * 1000);
     } while (!stop);

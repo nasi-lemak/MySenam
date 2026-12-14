@@ -68,6 +68,7 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   { path: /^\/api\/admin\/attendance\/(lock|report)$/, methods: "all" },
   { path: /^\/api\/admin\/lesson-settings$/, methods: ["POST"] },
   { path: /^\/api\/admin\/integrations$/, methods: "all" },
+  { path: /^\/api\/admin\/edge-gateways$/, methods: "all" },
   { path: /^\/api\/admin\/(leagues|tournaments)$/, methods: ["POST"] },
   { path: /^\/api\/admin\/competitions(\/\d+)?$/, methods: ["POST", "DELETE"] },
   // Calling one off refunds every entry; drawing and seasons shape what people paid for.

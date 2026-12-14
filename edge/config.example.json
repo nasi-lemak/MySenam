@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "reportHealth": false,
   "venueId": 123,
   "mysenamUrl": "https://mysenam.example",
   "pollSeconds": 30,

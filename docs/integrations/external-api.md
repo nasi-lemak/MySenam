@@ -624,6 +624,14 @@ tests in `tests/iot-bridge.test.ts` cover the polling and adapter rules; full
 suite, runtime and real-hardware commissioning remain outstanding.
 
 
+### Edge gateway monitoring
+
+Managers register a dedicated venue-owned occupancy key per gateway under API and webhooks. A v2 edge configuration with `reportHealth: true` posts its latest cycle to `POST /api/v1/edge/heartbeat`. Only the registered exact occupancy scope is accepted; the key determines the venue and gateway, not the body. Rotation/revocation follow the existing key rules. Suspended venues and personal or revoked keys cannot report. Unregistering deletes the latest report but does not revoke the key or stop local automation.
+
+Body (maximum 8192 bytes): `{ version, mode, pollSeconds, snapshot, circuits }`. Version is numeric semver, mode `dry_run` or `apply`, pollSeconds 15–300, snapshot `ok` or `unavailable`, and 1–64 distinct opaque circuit IDs (lowercase letters, digits, underscore/hyphen, start with letter, up to 48 characters) with states `checked`, `override`, `fault` or `not_checked`. Unavailable snapshots report only not_checked. Extra fields are refused; no addresses, tokens, customer data or arbitrary diagnostics are collected. One latest report per registered key, server receipt time, at most one update every ten seconds (429 otherwise), deleted on unregister or key deletion. Returns only `{ ok: true }`, no instructions or configuration. A missed report does not affect local automation.
+
+The manager sees waiting, reporting, degraded, no recent report (after max(120, three polling intervals plus 60) seconds), or disabled, and the last report's mode/version/circuit checks. Polling the dashboard every 30 seconds refreshes the view. These are self-reported checks, not proof of connectivity to every device, light output or physical safety. No commands, fleet updates, alert delivery, historical telemetry or new cloud service. Registration and removal use existing staff activity logging. Runtime and hardware checks outstanding.
+
 ## Reserve with Google (readiness only)
 
 Google's Reserve with Google puts a *Book* button on a venue's Google listing,

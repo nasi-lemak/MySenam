@@ -17,6 +17,7 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
     const config = configOf(raw, env);
     return { config, adapter: homeAssistant(jsonClient(config.ha, config.token, fetcher)) };
   }
+  assert(raw.reportHealth === undefined || typeof raw.reportHealth === "boolean", "edge-health-opt-in");
   assert(raw.version === 2 && integer(raw.venueId, 1, 2147483647), "edge-config-version-or-venue");
   assert(/^ms_o_[A-Za-z0-9_-]{32}$/.test(env.MYSENAM_IOT_KEY ?? ""), "occupancy-key-required");
   const pollSeconds = raw.pollSeconds ?? 30, leadMinutes = raw.leadMinutes ?? 5, tailMinutes = raw.tailMinutes ?? 10;
@@ -78,7 +79,7 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
     return { entity: o.id, override: o.id + ":override", courtIds: [...new Set(o.courtIds)], autoOff: o.autoOff === true };
   });
   return {
-    config: { venueId: raw.venueId, cloud: origin(raw.mysenamUrl), key: env.MYSENAM_IOT_KEY, pollSeconds, leadMinutes, tailMinutes, outputs },
+    config: { reportHealth: raw.reportHealth === true, venueId: raw.venueId, cloud: origin(raw.mysenamUrl), key: env.MYSENAM_IOT_KEY, pollSeconds, leadMinutes, tailMinutes, outputs },
     adapter: {
       async read(id) {
         const r = routes.get(id); assert(r, "unknown-output"); return r.driver.read(r.target);
