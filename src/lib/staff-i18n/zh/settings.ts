@@ -5,6 +5,10 @@
 import type en from "../settings";
 
 const zh: Record<keyof typeof en, string> = {
+  "edge.setupTitle": "本地网关设置",
+  "edge.setupVenue": "预期场馆 ID：{id}",
+  "edge.setupLocal": "在场馆迷你电脑上安装 MySenam Edge。通过受保护的渠道向安装人员提供专用占用情况密钥，不要在这些提示中输入密钥。在 edge 目录中运行设置和检查命令。",
+  "edge.setupSafety": "检查为只读。硬件凭据保留在网关上；启用自动化前，请在现场核实物理电路和手动覆盖功能。",
   "edge.title": "IoT 网关状态",
   "edge.refresh": "刷新状态",
   "edge.intro": "仅监控。网关报告最近一次运行周期；MySenam 不发送硬件指令。",

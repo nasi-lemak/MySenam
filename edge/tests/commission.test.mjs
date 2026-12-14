@@ -78,6 +78,9 @@ test("check reads both states despite override, rejects incomplete auto-off mapp
   assert.equal(result.readyForDryRun, false);
   const failed = await commission({ ...opts, read: async () => { throw Error("secret"); } });
   assert.ok(!JSON.stringify(failed).includes("secret"));
+  const invalid = await commission({ ...opts, read: async () => "secret" });
+  assert.ok(!JSON.stringify(invalid).includes("secret"));
+  assert.equal(invalid.readyForDryRun, false);
 });
 test("no device calls if cloud is unavailable or the venue key is wrong", async () => {
   let n = 0;

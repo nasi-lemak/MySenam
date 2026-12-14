@@ -51,6 +51,14 @@ export default function EdgeGatewaysPanel({ venueId }: { venueId: number }) {
       <button type="button" className={button} onClick={() => void load()}>{t("edge.refresh")}</button>
     </div>
     <p className="mt-1 text-sm text-slate-600">{t("edge.intro")}</p>
+    <details className="mt-3 rounded-md bg-slate-50 p-3 text-sm">
+      <summary className="cursor-pointer font-medium">{t("edge.setupTitle")}</summary>
+      <p className="mt-2">{t("edge.setupVenue", { id: venueId })}</p>
+      <p className="mt-2">{t("edge.setupLocal")}</p>
+      <code className="mt-2 block break-all text-xs">{"node src/setup.mjs init /path/to/new-config.json"}</code> {/* staff-i18n-ignore */}
+      <code className="mt-1 block break-all text-xs">{"node src/setup.mjs check /path/to/new-config.json"}</code> {/* staff-i18n-ignore */}
+      <p className="mt-2">{t("edge.setupSafety")}</p>
+    </details>
     {error && <p role="alert" className="mt-2 text-sm text-rose-700">{t("edge.error")}</p>}
     {!data && !error && <p className="mt-2 text-sm">{t("edge.loading")}</p>}
     {data && <>

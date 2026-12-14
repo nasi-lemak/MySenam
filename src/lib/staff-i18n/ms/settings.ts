@@ -5,6 +5,10 @@
 import type en from "../settings";
 
 const ms: Record<keyof typeof en, string> = {
+  "edge.setupTitle": "Persediaan gerbang setempat",
+  "edge.setupVenue": "ID pusat yang dijangka: {id}",
+  "edge.setupLocal": "Pasang MySenam Edge pada komputer mini di pusat. Berikan kunci okupansi khusus kepada pemasang melalui saluran terlindung, bukan melalui gesaan ini. Jalankan arahan persediaan dan semakan dari direktori edge.",
+  "edge.setupSafety": "Semakan hanya membaca. Simpan kelayakan perkakasan pada gerbang; sahkan litar fizikal dan kawalan manual di lokasi sebelum mengaktifkan automasi.",
   "edge.title": "Kesihatan gerbang IoT",
   "edge.refresh": "Muat semula status",
   "edge.intro": "Pemantauan sahaja. Gerbang melaporkan kitaran terakhir; MySenam tidak menghantar arahan perkakasan.",

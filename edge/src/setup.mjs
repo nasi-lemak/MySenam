@@ -28,7 +28,10 @@ export async function main(args = process.argv.slice(2)) {
     const { config, adapter } = prepare(raw);
     const cloud = jsonClient(config.cloud, config.key);
     const report = await commission({
-      config, readVenue: () => cloud("/api/v1/venue"), readSnapshot: now => snapshot(cloud, config, now),
+      // The checker reports incomplete linked mappings individually; it cannot actuate.
+      config, readVenue: () => cloud("/api/v1/venue"), readSnapshot: now => snapshot(cloud, {
+        ...config, outputs: config.outputs.map(o => ({ ...o, autoOff: false })),
+      }, now),
       desiredLights, read: id => adapter.read(id),
     });
     // Only bounded fixed state and configured circuit identifiers, no raw exceptions.

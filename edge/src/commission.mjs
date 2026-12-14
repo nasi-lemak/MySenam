@@ -143,9 +143,11 @@ export async function commission({ config, readVenue, readSnapshot, desiredLight
       need(o.courtIds.every(id => venue.courts.some(c => c.id === id && !c.entry)), "court-not-eligible");
       result.missingLinkedCourts = missingLinks(venue, o.courtIds);
       // Read both, even when override is on; do not exercise actuators.
-      result.override = await read(o.override);
-      result.actual = await read(o.entity);
-      need(typeof result.actual === "boolean" && typeof result.override === "boolean", "unknown-state");
+      const override = await read(o.override);
+      const actual = await read(o.entity);
+      need(typeof actual === "boolean" && typeof override === "boolean", "unknown-state");
+      result.override = override;
+      result.actual = actual;
       result.status = o.autoOff && result.missingLinkedCourts.length ? "fault" : "checked";
     } catch { /* Only fixed state is reported; raw exception may contain credentials. */ }
     report.circuits.push(result);

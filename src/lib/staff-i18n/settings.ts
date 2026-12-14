@@ -7,6 +7,10 @@
 // suggestions, never verified: keep that meaning in every language.
 
 const en = {
+  "edge.setupTitle": "Local gateway setup",
+  "edge.setupVenue": "Expected venue ID: {id}",
+  "edge.setupLocal": "Install MySenam Edge on the venue mini PC. Give the local installer a dedicated occupancy key through a protected channel, not through these prompts. Run the setup and check commands from the edge directory.",
+  "edge.setupSafety": "The check is read-only. Keep hardware credentials on the gateway; verify physical circuits and overrides on site before enabling automation.",
   "edge.title": "IoT gateway health",
   "edge.refresh": "Refresh health",
   "edge.intro": "Monitoring only. The gateway reports its last cycle; MySenam sends no hardware commands.",
