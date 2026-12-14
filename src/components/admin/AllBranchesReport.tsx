@@ -11,6 +11,8 @@ import { money, intlTag } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 import { percent } from "./shared";
 import { BookingSources } from "./BookingSources";
+import { ManagementPrint } from "./ManagementPrint";
+import { ReportDisclosure } from "./ReportDisclosure";
 
 const ringgit = (n: number) => {
   const r = Math.round(n * 100) / 100;
@@ -41,7 +43,9 @@ export function AllBranchesReport({
   trend: (months: MonthLine[]) => ReactNode;
 }) {
   const t = useStaffT();
-  const [data, setData] = useState<BusinessReport | null>(null);
+  const [response, setResponse] = useState<{ key: string; report: BusinessReport } | null>(null);
+  const key = `${businessId}:${from}:${to}`;
+  const data = response?.key === key ? response.report : null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -57,16 +61,16 @@ export function AllBranchesReport({
         const body = await readJson(res);
         if (mine !== asked.current) return;
         if (!res.ok) throw new Error(t.err(body, t("rpt.failed")));
-        setData(body.report);
+        setResponse({ key, report: body.report });
       } catch (err) {
         if (mine !== asked.current) return;
         setError(err instanceof Error ? err.message : t("rpt.failed"));
-        setData(null);
+        setResponse(null);
       } finally {
         if (mine === asked.current) setBusy(false);
       }
     })();
-  }, [businessId, from, to, t]);
+  }, [businessId, from, to, t, key]);
 
   const number = (n: number) => (Math.round(n * 100) / 100).toLocaleString(intlTag(t.locale));
   const columns: Column[] = data ? [...data.branches.map((b) => b.report), data.total] : [];
@@ -104,7 +108,7 @@ export function AllBranchesReport({
           [
             row(t("brx.row.bookings"), (c) => number(c.bookings.confirmed)),
             row(t("brx.row.hours"), (c) => number(c.bookings.hours)),
-            row(t("rpt.howFull"), (c) => percent(c.utilisation.courts.percent), { strong: true }),
+            row(t("rpt.howFull"), (c) => c.utilisation.courts.sellableHours > 0 ? percent(c.utilisation.courts.percent) : "—", { strong: true }),
             row(t("brx.row.shared"), (c) => (c.utilisation.shared.sellableHours > 0 ? percent(c.utilisation.shared.percent) : "—")),
             row(t("brx.row.perHour"), (c) => (c.utilisation.courts.sellableHours > 0 ? ringgit(c.utilisation.revenuePerHour) : "—")),
             row(t("brx.row.cancelled"), (c) => number(c.bookings.cancelled)),
@@ -114,7 +118,7 @@ export function AllBranchesReport({
         [
           t("brx.group.owe"),
           [
-            row(t("rpt.passEntries"), (c) => t("rpt.passHours", { n: number(c.liabilities.passEntriesUnspent) })),
+            row(t("rpt.passEntries"), (c) => c.liabilities.passBalances ? [t("rpt.ops.minutes", { n: number(c.liabilities.passBalances.minutes) }), t("rpt.ops.entries", { n: number(c.liabilities.passBalances.entries) })].join(" · ") : "—"),
             row(t("rpt.memberships"), (c) => number(c.liabilities.membershipsActive)),
             row(t("brx.row.lapsing"), (c) => number(c.liabilities.membershipsExpiringSoon)),
             row(t("fx5.rpt.owedVouchers"), (c) => ringgit(c.liabilities.owed.giftVouchers)),
@@ -172,11 +176,17 @@ export function AllBranchesReport({
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">{t("rpt.working")}</div>
       ) : data ? (
         <>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
             <h3 className="text-sm font-semibold">{t("brx.title", { business: data.business.name, from: data.from, to: data.to })}</h3>
             <p className="mt-0.5 text-xs text-slate-500">{t("brx.intro")}</p>
             <p className="mt-0.5 text-xs text-slate-500">{t("brx.currency", { currency: data.currency })}</p>
-            <div className="mt-3 overflow-x-auto">
+            {!busy && <div className="mt-2"><ManagementPrint business={data} /></div>}
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="branch-headlines">
+              {[[t("rpt.collected"),ringgit(data.total.revenue.collected)],[t("rpt.stillOwed"),ringgit(data.total.revenue.outstanding)],[t("rpt.howFull"),data.total.utilisation.courts.sellableHours>0?percent(data.total.utilisation.courts.percent):"—"],[t("rpt.cancelledNoShows"),number(data.total.bookings.cancelled+data.total.bookings.noShows)]].map(([label,value])=><div key={label} className="border-t border-slate-200 pt-2"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{value}</p></div>)}
+            </div>
+          </div>
+          <ReportDisclosure id="report-branch-details" title={t("rpt.layout.branchDetails")} description={t("rpt.layout.branchDetailsNote")}>
+            <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] text-sm" aria-label={t("brx.total")}>
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -220,7 +230,26 @@ export function AllBranchesReport({
                 ))}
               </table>
             </div>
-          </div>
+          </ReportDisclosure>
+
+          {data.branches.length > 1 && (
+            <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="branch-utilisation-comparison">
+              <h3 className="text-sm font-semibold">{t("rpt.viz.branchComparison")}</h3>
+              <p className="mt-1 text-xs text-slate-500">{t("rpt.viz.branchNote")}</p>
+              <div className="mt-3 divide-y divide-slate-100">
+                {data.branches.map(({ report: r }) => {
+                  const floor = r.utilisation.courts;
+                  return <div key={r.venueId} className="space-y-1 py-2">
+                    <div className="flex flex-wrap justify-between gap-2 text-sm"><span className="font-medium">{r.venueName}</span><span className="tabular-nums">{floor.sellableHours > 0 ? percent(floor.percent) : "—"}</span></div>
+                    {floor.sellableHours > 0 ? <>
+                      <div className="h-2 bg-slate-100" aria-hidden="true"><div className="h-full bg-brand-600" style={{ width: Math.max(0, Math.min(100, floor.percent * 100)) + "%" }} /></div>
+                      <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500 tabular-nums"><span>{t("rpt.floor", { sold: number(floor.soldHours), sellable: number(floor.sellableHours) })}</span><span>{t("rpt.viz.bookedPerHour", { amount: ringgit(r.utilisation.revenuePerHour) })}</span></div>
+                    </> : <p className="text-xs text-slate-500">{t("rpt.viz.noFloor")}</p>}
+                  </div>;
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Every branch's months added, month by month (lib/business-reports.ts `addBranches`); a chart once there are two. */}
           {data.total.byMonth.length > 1 && (
@@ -230,6 +259,7 @@ export function AllBranchesReport({
             </div>
           )}
 
+          <ReportDisclosure id="report-branch-analysis" title={t("rpt.layout.branchAnalysis")} description={t("rpt.layout.branchAnalysisNote")}>
           {data.total.byWeekdayHour.length > 0 && (
             <div className="space-y-1">
               {grid(data.total.byWeekdayHour)}
@@ -238,7 +268,7 @@ export function AllBranchesReport({
           )}
 
           {data.total.bySport.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
               <table className="w-full min-w-[520px] text-sm" aria-label={t("brx.bySport")}>
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -267,6 +297,7 @@ export function AllBranchesReport({
           )}
 
           <BookingSources bySource={data.total.bySource ?? []} byTag={data.total.byTag ?? []} all />
+          </ReportDisclosure>
         </>
       ) : null}
       <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">{t("brx.perBranch")}</p>

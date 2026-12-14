@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { logAction } from "@/lib/activity";
 import { bookingsCsv, paymentsCsv } from "@/lib/export";
+import { managementCsv } from "@/lib/management-report-csv";
 import { journalCsv, summaryCsv } from "@/lib/accounting";
 import { isValidDateString } from "@/lib/time";
 
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const MAX_DAYS = 400;
 
-/** `?venueId&from&to&kind=bookings|payments|journal|summary` → a CSV download, for managers. */
+/** `?venueId&from&to&kind=bookings|payments|journal|summary|management` → a CSV download, for managers. */
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
   const venueId = Number(p.get("venueId"));
   const from = p.get("from") ?? "";
   const to = p.get("to") ?? "";
-  const KINDS = ["bookings", "payments", "journal", "summary"] as const;
+  const KINDS = ["bookings", "payments", "journal", "summary", "management"] as const;
   const kind = KINDS.find((k) => k === p.get("kind")) ?? "bookings";
   if (!Number.isInteger(venueId) || venueId <= 0) return NextResponse.json({ error: "venueId is required." }, { status: 400 });
   if (!isValidDateString(from) || !isValidDateString(to) || to < from)
@@ -27,9 +28,10 @@ export async function GET(req: NextRequest) {
   const denied = denyVenue(admin, venueId);
   if (denied) return denied;
 
-  const make = { bookings: bookingsCsv, payments: paymentsCsv, journal: journalCsv, summary: summaryCsv }[kind];
+  const make = { bookings: bookingsCsv, payments: paymentsCsv, journal: journalCsv, summary: summaryCsv, management: managementCsv }[kind];
   const csv = await make(venueId, from, to);
-  // Customers' names and numbers left the building: worth knowing who took them.
+  if (csv === null) return NextResponse.json({ error: "Venue not found." }, { status: 404 });
+  // Audit all downloads, including aggregate-only management exports.
   await logAction(admin, { venueId, action: "export", detail: `${kind}, ${from} to ${to}` });
   return new NextResponse(csv, {
     headers: {

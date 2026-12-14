@@ -12,6 +12,13 @@ import { venueZoneOf } from "./zones";
 import { bookingCredited, bookingGross, bookingSideNet } from "./accounting";
 import { hireDepositsHeld } from "./hire-deposits";
 import { BOOKING_CHANNELS, type BookingChannel } from "./booking-source";
+import { summariseOpportunityDates, type OpportunityDate, type OpportunityEvidence } from "./report-visuals";
+import { resourceActivityUse, hourlyFloorUse, type ActivityUse, type HourlyFloorUse, type ProgrammeActivity } from "./activity-report-math";
+import { programmeActivity } from "./programme-report";
+import { demandReport, type DemandReport } from "./demand-report";
+import { resourceOpportunity, completedCollections, type OperationalOpportunities } from "./operational-opportunities";
+import { competitionAttendanceReport } from "./competition-report";
+import type { CompetitionAttendanceReport } from "./competition-report-math";
 
 /**
  * Reporting for the person who pays for the software.
@@ -203,6 +210,11 @@ export interface VenueReport {
     floorTakings: number;
   };
   bySport: SportLine[];
+  /** Configured primary activity and actual resource model, not a claim of sport-exclusive capacity. */
+  activityUse?: ActivityUse[];
+  hourlyFloorUse?: HourlyFloorUse[];
+  programmes?: ProgrammeActivity[];
+  demand?: DemandReport;
   /** Bookings by where they came from: each channel with any, in the order of `BOOKING_CHANNELS`, then those not recorded. */
   bySource: SourceLine[];
   /** The venue's own link's bookings by campaign tag, most booked first; untagged ones are only in `bySource`. */
@@ -213,9 +225,15 @@ export interface VenueReport {
   byHour: HourLine[];
   /** How full each hour of each weekday was on the courts' floor; only hours some court was open or booked. */
   byWeekdayHour: SlotFullness[];
+  /** Distinct open dates and qualifying dates per weekday/hour; only for completed periods. */
+  opportunityEvidence?: OpportunityEvidence[];
+  operationalOpportunities?: OperationalOpportunities;
+  competitionAttendance?: CompetitionAttendanceReport;
   liabilities: {
-    /** Entries sold and not yet spent on live passes: hours the venue owes. */
+    /** Legacy raw sum of heterogeneous pass units. Do not display as hours. */
     passEntriesUnspent: number;
+    /** Unexpired active pass balances, separated by unit. */
+    passBalances?: { minutes: number; entries: number };
     passesLive: number;
     membershipsActive: number;
     membershipsExpiringSoon: number;
@@ -502,7 +520,7 @@ function intoHours(spans: Span[], into: Map<number, number>): void {
  * the week was: an empty Tuesday afternoon reads as empty, not as missing.
  * Shared facilities are measured in places elsewhere and are not in it.
  */
-export function fullnessByWeekdayHour(records: UseRecords, dates: Iterable<string>): SlotFullness[] {
+export function fullnessByWeekdayHour(records: UseRecords, dates: Iterable<string>, daily?: Map<string, OpportunityDate>): SlotFullness[] {
   const on = new Set(dates);
   const { spacesOf, floor } = floorOf(records.cover);
   const pieces = records.courts.filter((c) => floor.has(c.id)).map((c) => c.id);
@@ -539,6 +557,13 @@ export function fullnessByWeekdayHour(records: UseRecords, dates: Iterable<strin
       intoHours(booked, bookedBy);
       for (const [hour, minutes] of openBy) cell(weekday, hour).openHours += minutes / 60;
       for (const [hour, minutes] of bookedBy) cell(weekday, hour).bookedHours += minutes / 60;
+      if (daily) for (const [hour, minutes] of openBy) {
+        const key = `${date}:${hour}`;
+        const entry = daily.get(key) ?? { date, weekday, hour, bookedHours: 0, openHours: 0 };
+        entry.openHours += minutes / 60;
+        entry.bookedHours += (bookedBy.get(hour) ?? 0) / 60;
+        daily.set(key, entry);
+      }
     }
   }
   return [...cells.values()].sort((a, b) => a.weekday - b.weekday || a.hour - b.hour);
@@ -748,7 +773,7 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
   const rows = (await getDb()
     .prepare(`
       SELECT b.id, b.status, (b.payment_status = 'paid') AS paid, COALESCE(b.paid_via, 'unrecorded') AS via,
-             (COALESCE(b.paid_via, '') = 'pass') AS pass, substr(b.date, 1, 7) AS month, b.sport,
+             (COALESCE(b.paid_via, '') = 'pass') AS pass, b.date, substr(b.date, 1, 7) AS month, b.sport,
              COALESCE(b.came_from, 'unrecorded') AS source, b.campaign_tag AS tag,
              b.total_price::float AS total, GREATEST(0, b.total_price - b.shares_paid)::float AS owing,
              (CASE WHEN b.payment_status = 'paid' AND COALESCE(b.paid_via, '') <> 'pass' THEN GREATEST(0, ${bookingGross("b")}) ELSE 0 END)::float AS own,
@@ -770,6 +795,7 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
     paid: boolean;
     via: string;
     pass: boolean;
+    date: string;
     month: string;
     sport: Sport;
     source: string;
@@ -811,6 +837,7 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
   let confirmedCollected = 0;
   let lateKept = 0;
   let outstanding = 0;
+  const outstandingByDate = new Map<string, { date: string; amount: number; bookings: number }>();
   let adjusted = 0;
   let tax = 0;
   let taxRows = 0;
@@ -840,7 +867,15 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
         line(r.via, ownNet);
         taken += ownNet;
         adjusted += r.credited;
-      } else outstanding += r.owing;
+      } else {
+        outstanding += r.owing;
+        if (r.owing > 0) {
+          const day = outstandingByDate.get(r.date) ?? { date: r.date, amount: 0, bookings: 0 };
+          day.amount += r.owing;
+          day.bookings++;
+          outstandingByDate.set(r.date, day);
+        }
+      }
       if (r.side > 0.004) {
         line("online", r.side);
         taken += r.side;
@@ -872,6 +907,7 @@ export async function bookingMoney(venueId: number, from: string, to: string) {
     collected: round(confirmedCollected + lateKept),
     lateKept: round(lateKept),
     outstanding: round(outstanding),
+    outstandingByDate: [...outstandingByDate.values()],
     adjusted: round(adjusted),
     passPaid: { bookings: passPaid.bookings, value: round(passPaid.value) },
     tax,
@@ -997,7 +1033,8 @@ export async function headlineFigures(venueId: number, from: string, to: string)
  * number rather than folded into revenue, so a month that looks thin can be
  * read as either "we sold less" or "they cancelled".
  */
-export async function venueReport(venueId: number, from: string, to: string): Promise<VenueReport | null> {
+export async function venueReport(venueId: number, from: string, to: string, options: { extended?: boolean } = {}): Promise<VenueReport | null> {
+  const extended = options.extended !== false;
   const db = getDb();
   const read = await readUse(venueId, from, to);
   if (!read) return null;
@@ -1185,11 +1222,13 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
   });
 
   // --- what the venue still owes people -----------------------------------
-  const today = todayISO();
-  const { passEntriesUnspent, passesLive, passesValue } = await db
+  const today = todayISO(zone);
+  const { passEntriesUnspent, passesLive, passesValue, unusedMinutes, unusedEntries } = await db
     .prepare(`
       SELECT
         COALESCE(SUM(p.entries + COALESCE((SELECT SUM(e.delta) FROM pass_entries e WHERE e.pass_id = p.id), 0)), 0) AS "passEntriesUnspent",
+        COALESCE(SUM(GREATEST(0, p.entries + COALESCE((SELECT SUM(e.delta) FROM pass_entries e WHERE e.pass_id = p.id), 0))) FILTER (WHERE p.kind = 'time'), 0)::float AS "unusedMinutes",
+        COALESCE(SUM(GREATEST(0, p.entries + COALESCE((SELECT SUM(e.delta) FROM pass_entries e WHERE e.pass_id = p.id), 0))) FILTER (WHERE p.kind = 'session'), 0)::float AS "unusedEntries",
         COUNT(*) AS "passesLive",
         COALESCE(SUM(CASE WHEN p.entries > 0
                           THEN p.price * GREATEST(0, LEAST(p.entries, p.entries + COALESCE((SELECT SUM(e.delta) FROM pass_entries e WHERE e.pass_id = p.id), 0))) / p.entries
@@ -1197,7 +1236,7 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
       FROM passes p
       WHERE p.venue_id = ? AND p.status = 'active' AND p.expires_on >= ?
     `)
-    .get(venueId, today) as { passEntriesUnspent: number; passesLive: number; passesValue: number };
+    .get(venueId, today) as { passEntriesUnspent: number; passesLive: number; passesValue: number; unusedMinutes: number; unusedEntries: number };
 
   const { membershipsActive } = await db
     .prepare(`
@@ -1219,6 +1258,20 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
 
   const exclusive = courts.filter((c) => c.capacity === 1).map((c) => c.id);
   const floorTakings = byCourt.filter((c) => exclusive.includes(c.courtId)).reduce((n, c) => n + Number(c.expected), 0);
+  const daily = extended && days >= 28 && to < todayISO(zone) ? new Map<string, OpportunityDate>() : undefined;
+  const byWeekdayHour = fullnessByWeekdayHour(records, daysOf(from, to), daily);
+  const { floor } = floorOf(records.cover);
+  const resourceUse = courts.map((c) => ({ id: c.id, name: c.name, sport: c.sport, capacity: c.capacity, ...use.perCourt.get(c.id)! }));
+  const activityUse = resourceActivityUse(resourceUse, floor);
+  const expiringPasses = extended ? await db.prepare(`
+    WITH balances AS (
+      SELECT p.id, p.kind, p.entries + COALESCE((SELECT SUM(e.delta) FROM pass_entries e WHERE e.pass_id = p.id), 0) AS remaining
+        FROM passes p WHERE p.venue_id = ? AND p.status = 'active' AND p.expires_on BETWEEN ? AND ?
+    ) SELECT COUNT(*) FILTER (WHERE remaining > 0)::int AS passes,
+             COALESCE(SUM(remaining) FILTER (WHERE remaining > 0 AND kind = 'time'), 0)::float AS minutes,
+             COALESCE(SUM(remaining) FILTER (WHERE remaining > 0 AND kind = 'session'), 0)::float AS entries
+        FROM balances
+  `).get(venueId, today, addDays(today, EXPIRING_SOON_DAYS)) as { passes: number; minutes: number; entries: number } : null;
 
   return {
     venueId,
@@ -1254,13 +1307,30 @@ export async function venueReport(venueId: number, from: string, to: string): Pr
       floorTakings: Math.round(floorTakings * 100) / 100,
     },
     bySport,
+    ...(extended ? {
+      activityUse,
+      hourlyFloorUse: hourlyFloorUse(byWeekdayHour),
+      programmes: await programmeActivity(venueId, from, to),
+      demand: await demandReport(venueId, from, to),
+      competitionAttendance: await competitionAttendanceReport(venueId, from, to, today),
+      opportunityEvidence: daily ? summariseOpportunityDates([...daily.values()]) : [],
+      operationalOpportunities: {
+        asOf: today,
+        expiryThrough: addDays(today, EXPIRING_SOON_DAYS),
+        collections: completedCollections(money.outstandingByDate, today),
+        membershipsExpiring: Number(membershipsExpiringSoon),
+        passes: expiringPasses!,
+        resource: days >= 28 && to < today ? resourceOpportunity(resourceUse, floor) : null,
+      },
+    } : {}),
     ...(await bookingSources(venueId, from, to, money)),
     byCourt,
     byMonth,
     byHour,
-    byWeekdayHour: fullnessByWeekdayHour(records, daysOf(from, to)),
+    byWeekdayHour,
     liabilities: {
       passEntriesUnspent,
+      passBalances: { minutes: unusedMinutes, entries: unusedEntries },
       passesLive,
       membershipsActive,
       membershipsExpiringSoon,

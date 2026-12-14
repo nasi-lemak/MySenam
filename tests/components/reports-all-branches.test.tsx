@@ -97,6 +97,11 @@ describe("All branches on the Reports tab", () => {
     });
     expect(asked.some((u) => u.startsWith("/api/admin/reports/branches?businessId=7&"))).toBe(true);
 
+    const details = screen.getByTestId("report-branch-details") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(screen.getByTestId("branch-headlines")).toBeTruthy();
+    fireEvent.click(details.querySelector("summary")!);
+    expect(details.open).toBe(true);
     const table = screen.getByRole("table", { name: "All branches" });
     const heads = within(within(table).getAllByRole("rowgroup")[0]).getAllByRole("columnheader").map((h) => h.textContent);
     expect(heads).toEqual(["Figure", "Dewan Badminton Seri", "Futsal Seri", "Gim Seri", "All branches"]);

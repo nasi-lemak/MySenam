@@ -262,7 +262,7 @@ owed to customers; and the four figures at the top for the period before.
 - **The week's grid** is the branches' cells added: every branch's courts
   together, each hour in that branch's own time. **By activity** and **by where
   bookings came from** (each channel, and each tag by its words) are added the
-  same way. **Money by month** (booked, collected and still owed, once the
+  same way. **Money by month** (booked and collected amounts shown separately, once the
   period spans two months or more) is the branches' months added, month by month
   (`MonthTrend` in `src/components/admin/ReportsTab.tsx`, the chart one branch's
   report draws). Each court, the hours of the day, customers, coach pay,
@@ -410,3 +410,56 @@ and one's own password, the platform owner's running of the install itself
 storefronts, venue applications, the platform's invoices), a draft branch
 added, and the set-up checklist. `tests/activity-labels.test.ts` fails for a
 kind of entry without words, including one chosen by `? :`.
+
+
+## Evidence-based venue opportunities
+
+Single-venue reports can identify aggregate underused and highly booked court-floor slots using the existing weekday/hour report. The observation window must contain at least 28 completed calendar days, end before the venue's local today, and each candidate slot must have at least 20 available court-hours. Low utilisation is at most 25% with at least 15 unsold hours; high utilisation is at least 90%. At most one of each is shown. These are aggregate observations, not proof of recurring demand, causation or attendance. No separate data collection, external AI, background job or automatic action is introduced.
+
+The optional scenario calculator multiplies additional hours (bounded by the observed unsold capacity) by an operator-entered price. It is hypothetical booked value, not profit or a forecast, and makes no automatic changes.
+
+The monthly chart presents booked value and collected amounts independently: outstanding cannot be derived by subtraction because adjustments, passes and late cancellation receipts affect the figures. Partial months are marked, negative values are supported and zero has no positive bar height. The weekday/hour grid includes a colour scale and touch/keyboard detail inspection.
+
+### Customer mix and booking source comparisons
+
+Customer mix separates first-ever bookers from customers who booked before the selected period. Repeat customers are those with at least two confirmed bookings during that period, not cross-period cohort retention or actual attendance. Source shares use all confirmed bookings in the reported sources, including unrecorded attribution; they are not conversion rates. Branch comparisons show court-floor utilisation and booked value per sellable floor-hour, retaining the detailed financial table. No shared-resource or cross-sport performance ranking is inferred.
+
+### Cross-period customer retention
+
+The customer report compares distinct identified customers with confirmed bookings in the selected completed dates against the immediately preceding interval of the same length, excluding today's and future booking dates in the venue's time zone. Overlap is the numerator and previous-period customers are the denominator. A missing return is not proof of churn. The six latest first-known-booking calendar-month cohorts with a fully observed following month show next-month booking counts; acquisition months may precede the selected start. Small denominators (fewer than five) show counts but no rate. The existing customer exclusions and venue scoping apply to each query; no additional identifying data leaves the server. Anonymisation can change the earliest known booking date, and these are bookings, not actual attendance.
+
+### Recurrence and opportunity workflows
+
+Completed-period reports also provide distinct-date evidence derived from the same court-floor intervals as the heatmap. At least four eligible dates and at least 75% matching dates are required in addition to the existing aggregate thresholds; an eligible date has at least one available court-hour in the slot. Only aggregate counts are returned, not individual booking or customer records. An older response without this evidence can only support the aggregate observation. Operators may open the relevant venue's schedule or pricing tab, or prepare a promotion with ordinary same-day hours filled in; the existing permissions and create form still control every mutation. Overnight slots are not prefilled into promotion drafts. Suggestions can be snoozed for seven days on the current browser and restored; this is not an account-wide preference and applies to the selected venue, period and slot. No automatic prices, promotions or messages are created.
+
+### Activity-aware reporting
+
+Resource capacity is grouped by configured primary activity and actual capacity model, not by a sport's assumed model. The floor uses the same physical-space set as venue utilisation (combined parent offers do not add capacity), with in-use hours; shared resources use place-hours sold. This is not sport-exclusive capacity for multi-activity resources. Hourly floor utilisation sums booked and available hours across weekday cells before division, retaining overnight operating-day hours. The programme section reports class session counts, class-specific offered places and confirmed non-test enrolments, plus confirmed non-test coached lesson count and booked duration, separate from class enrolments. Future selected sessions are explicitly included; these figures are not attendance, coach availability, profit or labour utilisation. Missing and inconsistent capacity ratios are not displayed as percentages. Competition analytics and register-level attendance comparisons remain separate work.
+
+### Recorded promotion and waitlist demand
+
+Promotion reporting counts standing confirmed non-test booking rows with a recorded code use, scoped by the booking's court venue, including legitimate cross-branch codes. It shows recorded discount and current booked value (not receipts, profit or incremental revenue), with the top 20 codes and total code count. Cancelled uses are released; no historical redemption or cancellation rate is reconstructed. Waitlist counts use requested resource dates or the class's current session date, and retained rows' current status, not as-of-period snapshots or unique customers. No waitlist status proves a payment, attendance or lost revenue. The review suggestion requires at least five expired entries on three distinct requested dates for a resource and queue type. Only aggregates are returned. Waitlist records may include setup activity; no test flag is available on those rows. No marketing is automatically sent and no capacity or prices are changed.
+
+### Management exports and print summaries
+
+The management CSV is an additional aggregate export, separate from the booking, payment, journal and accounting summary downloads. It uses the existing report calculation, permissions, audit log, maximum date range and CSV writer. Each row identifies scope, ID, name, date range, currency, UTC generation time, section, dimension, metric, numeric value, unit and definition. Fraction values are decimal ratios; blank means unavailable or suppressed. Branch exports contain separate venue and business_total scopes; do not sum the total rows with venue rows. No names or contact fields of individual customers are exported; single-venue files include aggregate customer and retention metrics, while branch files do not combine customer counts. Existing transaction exports are unchanged. The print button renders a dedicated aggregate headline summary, not a screenshot of the dashboard or the accounting statement; browser print can save to PDF. It includes selected dates, identity, currency, definitions and per-branch/weighted total figures. Print CSS hides other dashboard content. This is not an exhaustive printable copy of every chart or a statutory report. Browser pagination and print-to-PDF require visual verification.
+
+### Reporting integration review
+
+The all-branches dashboard asks for the compact report variant, avoiding programme, demand and recurrence queries/aggregation that its layout does not render. Single-venue reports and management CSVs retain full detail. The heatmaps distinguish very small positive utilisation and nearly full occupancy from true zero and 100%, and the occupancy week response is keyed to the selected venue and dates. CSV formula-like text with leading whitespace is neutralised by the common writer. Promotion draft links require recurrence evidence. The date-range limit for retention matches the 400-day API limit.
+
+### Operational review opportunities
+
+Completed booking dates in the selected report period are separated from today/future dates using the same unpaid balance calculation as booking money. The largest outstanding day opens the unpaid day-list filter for the authorised venue. Outstanding does not imply overdue; payment terms must be checked. Active-status memberships and active passes with positive balances expiring between venue-local today and 30 days later are current snapshots independent of selected report dates. Pass minutes and session entries are never added together in this review. Review links open the relevant lapsing list; the existing pass filter excludes exhausted balances. A resource comparison requires at least 28 completed days, 20 sellable hours per resource, at least two same-activity/same-capacity peers with comparable available hours (smaller/larger at least 0.75), resource utilisation at most 40%, and a gap of at least 20 percentage points against weighted peers. Combined exclusive offers are excluded; physical floor in-use hours and shared place-hours are separate. These are observations, not causal conclusions. No automatic contact, renewal, extension, payment or price change. Management CSV includes aggregate review evidence.
+
+### Competition and attendance intelligence
+
+Competition comparisons group tournament divisions, box league seasons and team leagues by sport and start date within the selected window; counts describe current records for the entire event, not activity during the window. Current entries are entry records, not people or unique customers. Cancelled tournaments contribute event counts only. Byes and void fixtures are excluded from result resolution; administrative and retired outcomes are distinct from ordinary results, and pending/disputed fixtures remain visible. The separate attendance panels use completed dates through venue-local yesterday. Confirmed non-test booking check-ins indicate at least one recorded arrival, not headcount; explicit no-show flags take precedence and missing/pruned check-ins stay unrecorded. Class/lesson register marks are aggregated for current sessions in the venue, separating staff/coach declarations from customer absence notices. Known linked test bookings are excluded, but retained anonymous or walk-in marks may not be identifiable as test data. Missing marks are not assumed absent, and register coverage is not attendance rate. No customer identity, minors' details, personal notes or event rosters are returned. Management CSV uses the same aggregate figures. No automatic results, payments or attendance changes.
+
+### Reporting hierarchy
+
+The single-venue report begins with a concise period summary and actionable opportunity review. Financial details, capacity, demand, programme/competition/attendance, customers and administration are native expandable sections. Payment methods and adjustments are available within the headline collection card; raw booked-hour volume is secondary to weighted utilisation. A shared-only venue uses shared capacity as its headline instead of implying zero exclusive court occupancy. All-branch views show headline totals, then a detailed comparison on demand; the trend and branch utilisation comparison remain visible. Exports remain directly available, and accounting callback returns open administration automatically. Disclosures keep their children mounted to preserve existing workflows and requests; this improves information hierarchy, not network load. No approved brand colours or business rules are changed. Rendered mobile/desktop, keyboard and print QA remains necessary.
+
+### Final integration fixes
+
+The existing liabilities summary now displays active unexpired time-pass minutes and session-pass entries separately, including in multi-branch totals and aggregate exports. The old heterogeneous `passEntriesUnspent` field remains for compatibility but is no longer shown as hours. Accounting return venue selection is captured before the child panel consumes callback URL parameters, and the initial date preset uses that venue's local time. See `docs/development/reporting-intelligence-handover.md` for remaining release gates and review scope.

@@ -39,6 +39,8 @@ import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter
 import { PassProducts, productTerms } from "./PassProducts";
 import { useStaffRole } from "./useStaffRole";
 import { useAnnounce } from "./useAnnounce";
+import { placeParam, setPlaceParams, useAddressed } from "./place";
+import { opportunityPromoWindow } from "@/lib/report-visuals";
 
 /* ---------------- Credit tab ---------------- */
 
@@ -262,7 +264,10 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useState(() => {
+    const target = Number(placeParam("venue"));
+    return placeParam("review") === "passes" && venues.some((v) => v.id === target) ? target : venues[0]?.id ?? 0;
+  });
   const [passes, setPasses] = useState<Pass[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -303,7 +308,12 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
   const [priceReason, setPriceReason] = useState("");
   const [via, setVia] = useState<CounterMethod | "">("");
   // Found by code, name or number, by status, a page at a time (X1-7).
-  const [query, setQuery] = useState<ListQuery>(FIRST_PAGE);
+  const [query, setQuery] = useState<ListQuery>(() => placeParam("review") === "passes" && Number(placeParam("venue")) === venueId ? { ...FIRST_PAGE, status: "lapsing" } : FIRST_PAGE);
+  useEffect(() => {
+    if (placeParam("review") !== "passes") return;
+    setPlaceParams({ review: null });
+    document.getElementById("venue-passes")?.scrollIntoView?.({ block: "start" });
+  }, []);
   const [more, setMore] = useState(false);
 
   const venue = venues.find((v) => v.id === venueId) ?? null;
@@ -455,7 +465,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
     "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <section className="border-t border-slate-200 pt-6">
+    <section id="venue-passes" className="scroll-mt-4 border-t border-slate-200 pt-6">
       <div className="flex items-center gap-2">
         <h2 className="text-lg font-bold">{t("cr.passesTitle")}</h2>
         <HelpTip place="credit.passes" venueId={venueId} />
@@ -889,7 +899,12 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
   const [confirmDialog, ask] = useConfirm();
   // Making, withdrawing and combining promo codes are a manager's (lib/roles.ts).
   const may = useStaffMay();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useAddressed("venue", venues[0]?.id ?? 0, (id) => venues.some((v) => v.id === id));
+  const [opportunityDraft, setOpportunityDraft] = useState(() => {
+    const day = placeParam("oppDay"), hour = placeParam("oppHour");
+    const target = Number(placeParam("venue"));
+    return may("promos") && day !== null && hour !== null && /^\d+$/.test(day) && /^\d+$/.test(hour) && target === venueId && venues.some((v) => v.id === target) ? opportunityPromoWindow(Number(day), Number(hour)) : null;
+  });
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -913,14 +928,21 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
     // Not with a concession price unless said (lib/discounts.ts).
     combinable: false,
     // An off-peak code: no days ticked is any day; no times is all day (the venue's time).
-    days: [] as number[],
-    fromTime: "",
-    untilTime: "",
+    days: opportunityDraft?.days ?? [],
+    fromTime: opportunityDraft?.fromTime ?? "",
+    untilTime: opportunityDraft?.untilTime ?? "",
     // Only for a customer's first booking here (or at any branch, for a code that covers others).
     firstTime: false,
     // Other branches of the business where it is also good.
     branchIds: [] as number[],
   });
+  // Consume the draft parameters once so visiting Credit later does not resurrect them.
+  useEffect(() => {
+    if (placeParam("oppDay") !== null || placeParam("oppHour") !== null) setPlaceParams({ oppDay: null, oppHour: null });
+    if (opportunityDraft) document.getElementById("venue-promotions")?.scrollIntoView?.({ block: "start" });
+    // The draft is intentionally consumed only on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Whether a concession price and a code go together at this venue: never (one discount at a time), or where the code allows.
   const [stacking, setStacking] = useState<"never" | "promotion">("never");
   // The business's other branches this member of staff manages: a new code may also cover them.
@@ -944,6 +966,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
 
   /** A new code's form filled from this one, for checking before it is created (lib/promo-math.ts `promoCopyForm`). */
   function duplicate(p: PromoCode) {
+    setOpportunityDraft(null);
     setError(null);
     setForm(promoCopyForm(p, todayLocal(), promos.map((c) => c.code), branches.map((b) => b.id)));
     setCopiedFrom(p.code);
@@ -992,6 +1015,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("cr.promoCreateFailed")));
       setNotice(t("cr.promoLive", { code: data.promo.code }));
+      setOpportunityDraft(null);
       setCopiedFrom(null);
       setForm({ ...form, code: "", description: "" });
       await load();
@@ -1037,7 +1061,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
     "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <section className="border-t border-slate-200 pt-6">
+    <section id="venue-promotions" className="scroll-mt-4 border-t border-slate-200 pt-6">
       <div className="flex items-center gap-2">
         <h2 className="text-lg font-bold">{t("cr.promosTitle")}</h2>
         <HelpTip place="credit.promos" venueId={venueId} />
@@ -1058,6 +1082,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
       )}
 
       <ManagerOnly may="promos">
+        {opportunityDraft && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600" data-testid="opportunity-promo-draft"><span>{t("rpt.opp.draftNote")}</span><button type="button" className="text-brand-700 underline" onClick={() => { setOpportunityDraft(null); setForm((old) => ({ ...old, days: [], fromTime: "", untilTime: "" })); }}>{t("rpt.opp.clearDraft")}</button></div>}
       {copiedFrom && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-xs text-brand-900" data-testid="promo-copy-note">
           <span>{t("cr.promoCopyNote", { code: copiedFrom })}</span>
@@ -1072,7 +1097,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             {t("c.venue")}
             <select
               value={venueId}
-              onChange={(e) => setVenueId(Number(e.target.value))}
+              onChange={(e) => { setVenueId(Number(e.target.value)); if (opportunityDraft) { setOpportunityDraft(null); setForm((old) => ({ ...old, days: [], fromTime: "", untilTime: "" })); } }}
               className={`mt-1 w-52 ${inputClass}`}
             >
               {venues.map((v) => (
@@ -1382,7 +1407,10 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
 function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const [askDialog, askText] = useAskText();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useState(() => {
+    const target = Number(placeParam("venue"));
+    return placeParam("review") === "memberships" && venues.some((v) => v.id === target) ? target : venues[0]?.id ?? 0;
+  });
   const [members, setMembers] = useState<Membership[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1417,7 +1445,12 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
   const [priceReason, setPriceReason] = useState("");
   const [via, setVia] = useState<CounterMethod | "">("");
   // Found by code, name or number, by status ("lapsing within 30 days" among them), a page at a time (X1-7).
-  const [query, setQuery] = useState<ListQuery>(FIRST_PAGE);
+  const [query, setQuery] = useState<ListQuery>(() => placeParam("review") === "memberships" && Number(placeParam("venue")) === venueId ? { ...FIRST_PAGE, status: "lapsing" } : FIRST_PAGE);
+  useEffect(() => {
+    if (placeParam("review") !== "memberships") return;
+    setPlaceParams({ review: null });
+    document.getElementById("venue-memberships")?.scrollIntoView?.({ block: "start" });
+  }, []);
   const [more, setMore] = useState(false);
   const plan = tiers.find((p) => String(p.id) === form.tierId) ?? null;
   const ownTerms = !plan || otherTerms;
@@ -1509,7 +1542,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
     "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <section className="border-t border-slate-200 pt-6">
+    <section id="venue-memberships" className="scroll-mt-4 border-t border-slate-200 pt-6">
       <div className="flex items-center gap-2">
         <h2 className="text-lg font-bold">{t("cr.membershipsTitle")}</h2>
         <HelpTip place="credit.memberships" venueId={venueId} />

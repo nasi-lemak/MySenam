@@ -20,6 +20,7 @@ import {
 import { bookingsTable, paymentsTable, tableCsv, type CsvTable } from "./export";
 import { addTotals, journalTable, journalTotals, summaryTable } from "./accounting";
 import { BOOKING_CHANNELS } from "./booking-source";
+import { businessManagementCsv } from "./management-report-csv";
 
 /**
  * Every branch of a business at once (docs/features/reporting.md#all-branches-at-once): the period report of each
@@ -227,6 +228,10 @@ export function addBranches(columns: BranchColumn[]): BranchesTotal {
     ).sort((a, b) => a.weekday - b.weekday || a.hour - b.hour),
     liabilities: {
       passEntriesUnspent: add(of((r) => Number(r.liabilities.passEntriesUnspent))),
+      ...(reports.every(r => r.liabilities.passBalances !== undefined) ? { passBalances: {
+        minutes: add(of(r => r.liabilities.passBalances!.minutes)),
+        entries: add(of(r => r.liabilities.passBalances!.entries)),
+      } } : {}),
       passesLive: add(of((r) => Number(r.liabilities.passesLive))),
       membershipsActive: add(of((r) => Number(r.liabilities.membershipsActive))),
       membershipsExpiringSoon: add(of((r) => Number(r.liabilities.membershipsExpiringSoon))),
@@ -257,12 +262,12 @@ export function addBranches(columns: BranchColumn[]): BranchesTotal {
 }
 
 /** Each branch's period report and the total of them, for a business `branchesToReport` let this member of staff see. */
-export async function businessReport(business: ReportedBusiness, from: string, to: string): Promise<BusinessReport> {
+export async function businessReport(business: ReportedBusiness, from: string, to: string, options: { extended?: boolean } = {}): Promise<BusinessReport> {
   const before = previousPeriod(from, to);
   const branches: BranchColumn[] = [];
   // One branch after another: each report is a few dozen queries of its own, and capped at MAX_BRANCHES.
   for (const b of business.branches) {
-    const report = await venueReport(b.id, from, to);
+    const report = await venueReport(b.id, from, to, options);
     if (!report) continue;
     branches.push({ report, previous: await headlineFigures(b.id, before.from, before.to) });
   }
@@ -277,7 +282,7 @@ export async function businessReport(business: ReportedBusiness, from: string, t
   };
 }
 
-export const BRANCH_EXPORTS = ["bookings", "payments", "journal", "summary"] as const;
+export const BRANCH_EXPORTS = ["bookings", "payments", "journal", "summary", "management"] as const;
 export type BranchExport = (typeof BRANCH_EXPORTS)[number];
 
 /** The name every row of a branch carries in the first column; the summary's added rows carry this instead. */
@@ -292,6 +297,7 @@ export const ALL_BRANCHES = "All branches";
  * so this is the same writer, and the install has no zip library; one file also opens in Excel as it is.
  */
 export async function branchesCsv(kind: BranchExport, business: ReportedBusiness, from: string, to: string): Promise<string> {
+  if (kind === "management") return businessManagementCsv(await businessReport(business, from, to));
   const tables: { branch: string; table: CsvTable }[] = [];
   if (kind === "summary") {
     const each = [];

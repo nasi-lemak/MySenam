@@ -32,5 +32,5 @@ export async function GET(req: NextRequest) {
 
   const reach = await branchesToReport(admin, asked);
   if (!reach.ok) return NextResponse.json({ error: reach.error }, { status: reach.status });
-  return NextResponse.json({ report: await businessReport(reach.business, from, to) });
+  return NextResponse.json({ report: await businessReport(reach.business, from, to, { extended: false }) });
 }
