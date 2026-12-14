@@ -382,15 +382,21 @@ the times, as ever. Nearest first near somewhere, else by name
 item 38). Where the venue sells a [day pass](pricing.md#day-passes) online
 that admits on one of those resources (a product marked *Day pass* and *Also
 sold online*, not retired, for that activity or any, at a venue taking
-payment online and not private), its card also names the cheapest: *Day
+payment online and not private), its search card lists all matching offers, cheapest first: *Day
 pass: Climb day, RM25*, how it is used (*bought online, then in and out all
 day on the day you first use it, within 30 days of buying it*; *on the day
 you buy it* for a one-day pass), how it differs from walking in where a
 walk-in is sold (*A walk-in is one entry, paid at the desk*), and *Buy a day
-pass*, to the passes on the venue's page, whose purchase sells it
+pass*, to the specific product highlighted in the venue's passes section.
+The homepage's *Drop in* card shows the cheapest matching day pass alongside
+the walk-in price, with a separate link to that offer. Sign-in and adding a
+phone number return to the selected pass while it remains on sale. Discovery
+is not a reservation, and no purchase begins until the customer explicitly
+chooses to buy on the venue page, whose purchase sells it
 ([buying a pass online](pricing.md#buying-a-pass-online)). Search prices and
 sells nothing itself (`dayPassOffers` in `src/lib/store.ts`;
-`tests/drop-in-offer.test.ts`, `tests/components/search-shape.test.tsx`).
+`tests/drop-in-offer.test.ts`, `tests/components/search-shape.test.tsx`,
+`tests/components/day-pass-discovery.test.tsx`).
 
 **How many.** Where one booking of the activity counts people (places on a
 resource with them, players on a court priced per player), the form asks

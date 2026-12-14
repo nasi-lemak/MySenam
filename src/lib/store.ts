@@ -2220,6 +2220,8 @@ export interface WalkInResult {
    * passes; absent where it sells none.
    */
   dayPass?: DayPassOffer;
+  /** All matching online day passes, cheapest first; dayPass remains the first for older callers. */
+  dayPasses?: DayPassOffer[];
 }
 
 /** A day pass a venue sells online, as search shows it beside walking in (lib/pass-products.ts; docs/features/pricing.md#day-passes). */
@@ -2232,13 +2234,13 @@ export interface DayPassOffer {
 }
 
 /**
- * Each venue's cheapest day pass that admits on one of these resources and that it sells online now: a product marked
+ * Each venue's day passes that admit on one of these resources and that it sells online now: a product marked
  * a day pass and *Also sold online*, not retired, for the activity of one of the resources or any (as `publicEntries`
  * and the door match a pass), at a venue taking payment online and not private (whose passes are sold only to its list).
  * Only what the venue page's *Passes* already sells: nothing is priced or sold here.
  */
-async function dayPassOffers(courts: Map<number, Court[]>): Promise<Map<number, DayPassOffer>> {
-  const out = new Map<number, DayPassOffer>();
+async function dayPassOffers(courts: Map<number, Court[]>): Promise<Map<number, DayPassOffer[]>> {
+  const out = new Map<number, DayPassOffer[]>();
   const venueIds = [...courts.keys()];
   if (venueIds.length === 0) return out;
   const rows = (await getDb()
@@ -2252,10 +2254,13 @@ async function dayPassOffers(courts: Map<number, Court[]>): Promise<Map<number, 
   const { takesPaymentOnline } = await import("./payments");
   const online = new Map<number, boolean>();
   for (const r of rows) {
-    if (out.has(r.venue_id)) continue;
     if (r.sport && !(courts.get(r.venue_id) ?? []).some((c) => courtOffers(c, r.sport as Sport))) continue;
     if (!online.has(r.venue_id)) online.set(r.venue_id, await takesPaymentOnline(r.venue_id));
-    if (online.get(r.venue_id)) out.set(r.venue_id, { productId: r.id, name: r.name, price: Number(r.price), validDays: r.valid_days });
+    if (online.get(r.venue_id)) {
+      const offers = out.get(r.venue_id) ?? [];
+      offers.push({ productId: r.id, name: r.name, price: Number(r.price), validDays: r.valid_days });
+      out.set(r.venue_id, offers);
+    }
   }
   return out;
 }
@@ -2332,7 +2337,10 @@ export async function searchShape(
   const passes = await dayPassOffers(new Map(walkIns.map((w) => [w.venue.id, entryCourts.get(w.venue.id) ?? []])));
   for (const w of walkIns) {
     const offer = passes.get(w.venue.id);
-    if (offer) w.dayPass = offer;
+    if (offer?.length) {
+      w.dayPass = offer[0];
+      w.dayPasses = offer;
+    }
   }
   return { counted, walkIns, reached, mostPeople };
 }

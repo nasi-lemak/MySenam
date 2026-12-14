@@ -24,6 +24,7 @@ function explain(t: T, body: { error?: string; code?: string; vars?: Record<stri
 
 /** What a pass spends, how long it lasts and what it pays for, in the customer's words. */
 export function passTerms(t: T, p: PassProduct): string[] {
+  if (p.dayPass) return [p.validDays > 1 ? t("walkin.dayPassHow", { n: p.validDays }) : t("walkin.dayPassHowOne"), ...(p.sport ? [t("pso.sport", { sport: sportLabel(t, p.sport) })] : [])];
   const out = [
     p.kind === "time"
       ? t("pso.hours", { hours: Math.round((p.entries / 60) * 100) / 100 })
@@ -51,14 +52,21 @@ export default function BuyPass({
   products,
   standing,
   people = [],
+  featuredId,
+  returnHref,
 }: {
   venueId: number;
   products: PassProduct[];
   standing: PassStanding;
   /** The people this account looks after now. */
   people?: PassPerson[];
+  /** A currently sold day pass selected from discovery, not a purchase instruction. */
+  featuredId?: number;
+  /** The venue-local return path, prepared by the server. */
+  returnHref?: string;
 }) {
   const t = useT();
+  const back = returnHref ?? `/venue/${venueId}#passes`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -93,10 +101,10 @@ export default function BuyPass({
   return (
     <section className="rounded-xl border border-brand-200 bg-white px-4 py-3 text-sm shadow-sm">
       <h2 className="font-semibold text-brand-900">🎫 {t("pso.title")}</h2>
-      <p className="mt-0.5 text-slate-600">{t("pso.intro")}</p>
+      <p className="mt-0.5 text-slate-600">{t(products.some((p) => p.dayPass) ? "pso.introWithDay" : "pso.intro")}</p>
       <ul className="mt-2 space-y-2">
         {products.map((p) => (
-          <li key={p.id}>
+          <li key={p.id} className={p.id === featuredId ? "rounded-lg border border-brand-400 bg-brand-50/40 p-3" : undefined} data-testid={`pass-product-${p.id}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
                 <span className="font-medium">{p.name}</span>
@@ -117,7 +125,7 @@ export default function BuyPass({
             {chosen === p.id && (
               <div className="mt-2 rounded-lg border border-brand-100 bg-brand-50/50 p-3">
                 <fieldset>
-                  <legend className="font-medium text-slate-700">{t("pso.whoFor")}</legend>
+                  <legend className="font-medium text-slate-700">{t(p.dayPass ? "pso.dayWhoFor" : "pso.whoFor")}</legend>
                   <div className="mt-1 flex flex-wrap gap-3">
                     <label className="flex items-center gap-1.5">
                       <input type="radio" name={`pass-for-${p.id}`} checked={forWhom === null} onChange={() => setForWhom(null)} />
@@ -146,16 +154,16 @@ export default function BuyPass({
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-slate-500">{t("pso.rules")}</p>
+      <p className="mt-2 text-xs text-slate-500">{t(products.some((p) => p.dayPass) ? "pso.rulesWithDay" : "pso.rules")}</p>
       {standing === "signIn" && (
-        <Link href={`/login?next=${encodeURIComponent(`/venue/${venueId}`)}`} className="mt-2 inline-block font-semibold text-brand-800 underline">
+        <Link href={`/login?next=${encodeURIComponent(back)}`} className="mt-2 inline-block font-semibold text-brand-800 underline">
           {t("pso.signIn")}
         </Link>
       )}
       {standing === "noPhone" && (
         // Add the number, then back to this venue's passes (app/account/phone, its `next`).
         <Link
-          href={`/account/phone?next=${encodeURIComponent(`/venue/${venueId}`)}`}
+          href={`/account/phone?next=${encodeURIComponent(back)}`}
           className="mt-2 inline-block font-semibold text-brand-800 underline"
         >
           {t("pso.noPhone")}
