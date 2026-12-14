@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { describe, expect, inject, vi } from "vitest";
 import type { Page } from "playwright-core";
 import { OWNER } from "../e2e/server";
-import { bookCourt, dayAhead, fitsScreen, freeSlot, gone, openDashboardTab, openMoreSettings, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor, type Device, type Scenario } from "./harness";
+import { bookCourt, dayAhead, fitsScreen, freeSlot, gone, openDashboardTab, openMoreSettings, openOnMyBooking, openReportSection, scenario, signInOwner, signUp, url, type Actor, type Device, type Scenario } from "./harness";
 import { clockedServer, instantOfDay, rebase, type ClockedServer } from "./day-support";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 import { addCoach } from "./guide-support";
@@ -814,6 +814,7 @@ async function coachPay(s: Scenario, server: ClockedServer): Promise<void> {
     const lastDay = addDaysTo(`${addDaysTo(`${month}-28`, 5).slice(0, 7)}-01`, -1);
     await p.getByLabel("From").fill(`${month}-01`);
     await p.getByLabel("Until").fill(lastDay);
+    await openReportSection(p, "report-administration");
     const report = p.locator("section").filter({ has: p.getByRole("heading", { name: "Coaches: lessons and fees" }) });
     const row = report.locator("tbody tr").filter({ hasText: "Coach Lee" });
     await row.waitFor();

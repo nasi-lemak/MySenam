@@ -17,7 +17,7 @@ describe("recorded demand report UI", () => {
       { courtId: 3, courtName: "Court A", kind: "slot", waiting: 1, offered: 0, claimed: 3, expired: 5, cancelled: 1, expiredDates: 3, lastExpiredDate: "2026-10-15" },
     ] }} />);
     expect(screen.getByText("OFFPEAK")).toBeTruthy();
-    expect(screen.getByText(/No claim of incremental revenue/)).toBeTruthy();
+    expect(screen.getByText(/not whether it brought in new business/)).toBeTruthy();
     expect(screen.getByText(/5 expired entries across 3 requested dates/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Review latest expired request date" }).getAttribute("href")).toBe("/admin?tab=schedule&venue=7&date=2026-10-15");
   });

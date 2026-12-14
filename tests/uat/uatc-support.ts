@@ -81,6 +81,33 @@ export function emailsTo(address: string): { subject: string; text: string }[] {
     });
 }
 
+/**
+ * A booking opened on My Booking from the signed link the app emailed this address for it (`/my-booking?code=…&t=…`,
+ * lib/booking-access.ts), the newest if there are several: since S38 a code and phone typed in only find a booking, so a
+ * customer who is signed out, or whose account the booking is not on, opens it from the link they were sent
+ * (docs/features/booking.md#links-that-open-a-booking).
+ */
+export async function openFromEmailedLink(page: Page, address: string, code: string, timeout = 25_000): Promise<void> {
+  // A venue's messages may carry its storefront's address (lib/notify.ts `venueBaseUrl`): the path and query are the link.
+  const ours = (l: string) => {
+    const u = new URL(l);
+    return u.pathname === "/my-booking" && u.searchParams.get("code")?.toUpperCase() === code.toUpperCase() && !!u.searchParams.get("t");
+  };
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const links = emailsTo(address).flatMap((m) => [...m.text.matchAll(/https?:\/\/[^\s)]+/g)].map((x) => x[0].replace(/[.,]$/, "")));
+    const link = links.filter(ours).at(-1);
+    if (link) {
+      const u = new URL(link);
+      await page.goto(`${url}${u.pathname}${u.search}`);
+      await page.locator(".font-mono").filter({ hasText: code }).first().waitFor();
+      return;
+    }
+    if (Date.now() > deadline) throw new Error(`No email to ${address} carries the link of ${code}; sent: ${emailsTo(address).map((m) => m.subject).join(" | ") || "none"}`);
+    await new Promise((r) => setTimeout(r, 400));
+  }
+}
+
 /** Whether the server's output is there to be read (a deployment's is not the acceptance server's). */
 export const canReadEmails = (): boolean => !!serverLog && fs.existsSync(serverLog);
 

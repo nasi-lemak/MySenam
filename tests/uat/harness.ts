@@ -304,6 +304,28 @@ export async function openDashboardTab(page: Page, tab: string): Promise<void> {
 }
 
 /**
+ * A fold opened as a person opens it, by tapping its summary; one already open is left as it is. Its content is then
+ * visible, so role queries and `innerText` find it (a closed `<details>` keeps its content in the page, out of sight).
+ */
+export async function openFold(fold: import("playwright-core").Locator): Promise<void> {
+  await fold.waitFor({ state: "attached" });
+  if (!(await fold.evaluate((d) => (d as HTMLDetailsElement).open))) await fold.locator(":scope > summary").click();
+  await fold.locator(":scope > summary").waitFor();
+  if (!(await fold.evaluate((d) => (d as HTMLDetailsElement).open))) throw new Error("The fold did not open");
+}
+
+/**
+ * One of the Reports tab's sections opened: past the period at a glance each starts folded
+ * (components/admin/ReportDisclosure.tsx, docs/features/reporting.md). Named by its id, the same in every language:
+ * `report-finance`, `report-capacity`, `report-demand`, `report-programmes`, `report-customers`,
+ * `report-administration` (coach pay, accounting, the staff activity log), and for all branches
+ * `report-branch-details` and `report-branch-analysis`.
+ */
+export async function openReportSection(page: Page, id: string): Promise<void> {
+  await openFold(page.locator(`details#${id}`));
+}
+
+/**
  * The *More settings (n)* fold at the foot of Courts & rates or Venue details, opened: where settings a venue like this
  * one does not usually need are kept (components/admin/MoreSettings.tsx). It opens by itself when a section inside holds
  * something; otherwise it is opened as a person would, by its summary.

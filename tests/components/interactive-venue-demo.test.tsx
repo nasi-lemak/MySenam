@@ -25,7 +25,7 @@ describe("browser-only sample venue", () => {
     expect(screen.getByText("RM120.00")).toBeTruthy();
     // Lighting is described, never driven: on for held time, off for free time.
     expect(card().getByText("Lights stay off")).toBeTruthy();
-    fireEvent.click(card().getByRole("button", { name: /Apply sample/ }));
+    fireEvent.click(card().getByRole("button", { name: /^Apply the sample offer/ }));
     expect(card().getByText("RM32.00")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Customer" }));
     fireEvent.click(card().getByRole("button", { name: /Book sample/ }));

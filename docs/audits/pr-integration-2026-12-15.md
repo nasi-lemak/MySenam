@@ -13,8 +13,8 @@ it stays as the record of what was found; open items are carried to the
 | --- | --- |
 | Integration branch | `claude/integration-dec2026` |
 | Base | release `1fbc785` (the last verified release, `99cf0e2` plus its record) |
-| State | All 48 non-superseded pull requests merged; every pull request reviewed and given a verdict; corrections from seven area reviews, a guardrail fixer, a security sweep and a rendered review of the screens merged; new limitations numbered B178 to B189 and S43 to S48 |
-| Next action | Run the full release check (`node scripts/verify.mjs release --pg docker`) on the integration head, record it |
+| State | All 48 non-superseded pull requests merged; every pull request reviewed and given a verdict; corrections from seven area reviews, a guardrail fixer, a security sweep and a rendered review of the screens merged; new limitations numbered B178 to B190 and S43 to S48. The first full release check (`f33ebec`) failed on tests the integration left behind (below); corrected |
+| Next action | Run the full release check again on the corrected head, record it |
 
 ## What each verification word means here
 
@@ -163,6 +163,8 @@ are the known-limitations numbers where one was given.
 | Screens | ISO dates and audit wording in Reports and the operational review | P3 | Written dates; plain notes | report component tests |
 | Screens | Tap targets under 44 px (Book again, Booking as → Change, My plans' links) | P3 | `min-h-11` | `tests/components/tap-targets.test.tsx` |
 | Screens | Tables that scroll inside a box cannot be reached by keyboard; schedule cells named unlike their count; grey staff labels short of contrast | P3 | Not fixed: shared change across many staff files | B187, B188, B189 |
+| Release check | Eight acceptance scenarios and two component tests were left on what #1 (report folds), #23 (S38 lookup) and the screen review (wording) changed, so the release check could not pass | P2 | Scenarios open the folds and the emailed link; tests assert the current wording; nothing loosened | `tests/uat/*.uat.ts`, `tests/components/demand-report.test.tsx`, `tests/components/interactive-venue-demo.test.tsx` |
+| Release check (#23) | A child booked at the counter on a guardian's number without an email cannot be opened by the guardian: no link, not on the account | P3 | Not changed: the owner's decision (D19) | B190 |
 | Defects (#15) | The phone bottom bar never showed on Safari 15.4–16.3 (media range syntax) | P2 | `min-`/`max-` media queries | design-system CSS test |
 | Defects (#5) | Removing a company account's booker checked the phone before staff access and logged the request body | P2 | Access checked first; only the account id logged | `tests/booking-phone.test.ts` |
 | Defects (#3) | B160 fix refused any hours change that opened late minutes on an outage's last day | P3 | Those minutes stay closed for the outage; refused only if a booking or claim holds them | `tests/date-hours.test.ts` |
@@ -181,6 +183,7 @@ are the known-limitations numbers where one was given.
 | 15 Dec 2026 | after all area, guardrail and security corrections (`81871d9`) | The failing files again, plus each area's own tests | All pass (each reviewer's counts are in its section of the findings); the full suite follows |
 | 15 Dec 2026 | `81871d9` | Full PGlite suite (`npx vitest run`, includes the Edge package through `tests/edge-package.test.ts`) | 9,632 passed, 1 failed, 15 skipped (PostgreSQL-only). The failure: the demo's phrases carried *20%*, which the sales pages' no-figures rule forbids (`tests/guide-public.test.ts`); reworded in four languages, then 70 of 70 in that file and its neighbours |
 | 15 Dec 2026 | integration after merges | Edge package `node --test` (`edge/`, `edge/access/`) | 70 of 70, 5 of 5 (the `edge/access/` package was later folded into `edge/`) |
+| 15 Dec 2026 | `f33ebec` | Full release check, `node scripts/verify.mjs release --pg docker` | Failed. Typecheck, lint, documentation (216 of 216), build and browser tests (21 of 21) passed; PGlite 9,635 passed, 2 failed, 15 skipped; PostgreSQL 19 9,652 passed, 2 failed; acceptance scenarios 105 of 113. None a product defect: two component tests asserted wording the review had changed (the demand note, the demo's offer button); six scenarios read report sections that #1 folds (they now open them, as a manager taps them); two opened a booking by code and phone, which S38 makes a lookup only (they now open it from its emailed link). The second of those found B190 |
 
 ## Decisions for the owner
 
@@ -205,6 +208,7 @@ Collected as the review finds them; each says what the default is meanwhile.
 | D16 | Reports: lapsed unpaid holds counted apart from cancellations; a running hold still counts as booked; opportunity thresholds are starting values | As built |
 | D17 | Customer and staff screens stay light under a dark preference ([design system](../development/design-system.md#dark-mode)); the rendered review found no screen half dark | Light only |
 | D18 | B188: the schedule's shared-court cells keep their deliberate accessible name (OPS-13) rather than the visible count | Unchanged |
+| D19 | B190: whether a counter booking naming a guardian's child, made on their number without an email, counts as on the guardian's account (so they may open it and its door code) | Not on it (S38 as built); the guardian asks the venue |
 | D4 | B153: staff send a customer's phone in a request header, not the address | As built |
 
 ## External verification still required

@@ -2,7 +2,7 @@ import fs from "fs";
 import net from "net";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { answerOnPage, confirmOnPage, freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { answerOnPage, confirmOnPage, freeSlot, gone, haveACode, openAccount, openOnMyBooking, openPromoCode, openReportSection, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { applyFor, archeryRange, confirmedCode, decideApi, family, laneLink, STAFF_PASSWORD, staffApi, staffSignIn, type Child, type Range } from "./families";
 
 /**
@@ -550,6 +550,7 @@ describe.skipIf(scanner === null)("supporting documents a scanner could not pass
         await owner.page.getByRole("button", { name: "Reports", exact: true }).click();
         // Reports are per venue: the range's.
         await owner.page.locator("select").filter({ has: owner.page.locator("option", { hasText: range.name }) }).first().selectOption({ label: range.name });
+        await openReportSection(owner.page, "report-administration");
         const log = owner.page.locator("section").filter({ has: owner.page.getByRole("heading", { name: "Staff activity" }) });
         const rows = log.locator("tbody tr").filter({ hasText: `supporting document ${bilalDoc.id} to be scanned again` });
         await rows.filter({ hasText: "Scanner restarted after an update" }).getByText("Asked for a supporting document to be scanned for malware again").waitFor();
