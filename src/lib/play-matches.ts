@@ -61,7 +61,7 @@ export async function setPlayMatchConsent(userId: number, id: string, on: boolea
     if (!req) return false;
     if (!on) {
       await db.prepare("DELETE FROM play_match_proposals WHERE a_intent = ? OR b_intent = ?").run(id, id);
-      await db.prepare("UPDATE play_intents SET match_opted_at = NULL WHERE id = ?").run(id);
+      await db.prepare("UPDATE play_intents SET match_opted_at = NULL, match_checked_at = NULL WHERE id = ?").run(id);
       return true;
     }
     if (!user.verified || !matchableIntent(requestView(req)) || new Date(req.expires_at).getTime() <= Date.now() ||
@@ -70,7 +70,7 @@ export async function setPlayMatchConsent(userId: number, id: string, on: boolea
     if (req.match_opted_at !== null) return true;
     await db.prepare("DELETE FROM play_intents WHERE user_id = ? AND expires_at <= now()").run(userId);
     if (await db.prepare("SELECT 1 FROM play_intents WHERE user_id = ? AND match_opted_at IS NOT NULL").get(userId)) return false;
-    await db.prepare("UPDATE play_intents SET match_opted_at = now() WHERE id = ?").run(id);
+    await db.prepare("UPDATE play_intents SET match_opted_at = now(), match_checked_at = NULL WHERE id = ?").run(id);
     return true;
   });
 }
@@ -88,19 +88,23 @@ export async function proposePlayMatches(): Promise<number> {
   if (!isMarketplace()) return 0;
   const db = getDb();
   await db.prepare("DELETE FROM play_match_proposals WHERE expires_at <= now()").run();
-  const candidates = await db.prepare(ACTIVE_REQUEST + " AND " + NO_PROPOSAL + " ORDER BY i.match_opted_at, i.id LIMIT " + MAX_CANDIDATES).all() as RequestRow[];
+  const candidates = await db.prepare(ACTIVE_REQUEST + " AND " + NO_PROPOSAL + " ORDER BY i.match_checked_at NULLS FIRST, i.match_opted_at, i.id LIMIT " + MAX_CANDIDATES).all() as RequestRow[];
   let created = 0;
   const used = new Set<string>();
   // A bounded batch; each compatible pair searches at most one area/date and 30 court results.
   let searches = 0;
+  let checked = 0;
   for (const a of candidates) {
-    if (used.has(a.id) || searches >= 8) continue;
+    if (used.has(a.id) || searches >= 8 || checked >= 24) break;
+    await db.prepare("UPDATE play_intents SET match_checked_at = now() WHERE id = ? AND match_opted_at IS NOT NULL").run(a.id);
     const partners = await db.prepare(ACTIVE_REQUEST + " AND " + NO_PROPOSAL +
       " AND i.user_id <> ? AND i.sport = ? AND i.area = ? AND i.play_date = ? AND i.minutes = ? AND i.people = 1 AND i.max_share IS NOT NULL" +
       " AND i.from_hour <= ? AND i.to_hour >= ? ORDER BY i.match_opted_at, i.id LIMIT 12")
       .all(a.user_id, a.sport, a.area, a.play_date, a.minutes, a.to_hour, a.from_hour) as RequestRow[];
     for (const b of partners) {
-      if (used.has(b.id) || searches >= 8) continue;
+      if (searches >= 8 || checked >= 24) break;
+      if (used.has(b.id)) continue;
+      checked++;
       const common = await compatible(a, b);
       if (!common) continue;
       searches++;
@@ -133,12 +137,7 @@ export async function proposePlayMatches(): Promise<number> {
         const id = newPlanToken();
         await db.prepare(`INSERT INTO play_match_proposals (id, a_intent, b_intent, venue_id, court_id, start_min, quoted_total, expires_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, left.id, right.id, slot.venue.id, slot.court.id, slot.startMin, slot.totalPrice, expiry.toISOString());
-        for (const [side, req] of [["a", left], ["b", right]] as const) {
-          const locale = await accountLocale(req.user_id);
-          await enqueue({ venueId: null, kind: "programme", channel: "email", recipient: req.email, locale,
-            subject: "pmatch.mailSubject", body: "pmatch.mailBody", vars: { link: linkIn(baseUrl() + "/make-it-happen#matches", locale) },
-            dedupeKey: PREFIX + id + ":" + side });
-        }
+        for (const [side, req] of [["a", left], ["b", right]] as const) await queueNotice(id, side, req, "proposal");
         return true;
       });
       if (made) { created++; used.add(a.id); used.add(b.id); break; }
@@ -171,7 +170,9 @@ async function suitableGame(live: LiveProposal, gameId: number, requireRoom: boo
     SELECT 1 FROM open_games g JOIN bookings k ON k.id = g.booking_id JOIN courts c ON c.id = k.court_id
       JOIN venues v ON v.id = c.venue_id
     WHERE g.id = ? AND g.host_id = ? AND k.user_id = ? AND k.status = 'confirmed' AND k.test IS NOT TRUE
-      AND (k.payment_status = 'paid' OR k.deposit_paid > 0 OR k.hold_until IS NULL)
+      AND (k.payment_status = 'paid' OR k.deposit_paid > 0 OR (k.hold_until IS NULL AND (k.total_price = 0 OR EXISTS (
+        SELECT 1 FROM booking_attempt_bookings l JOIN booking_attempts t ON t.key = l.attempt_key WHERE l.booking_id = k.id AND t.settled_at IS NOT NULL))))
+      AND NOT EXISTS (SELECT 1 FROM booking_attempt_bookings l JOIN booking_attempts t ON t.key = l.attempt_key WHERE l.booking_id = k.id AND t.settled_at IS NULL)
       AND g.was_date IS NULL AND g.status = 'open' AND g.visibility = 'public'
       AND c.id = ? AND v.id = ? AND ${LISTED_PUBLICLY} AND v.access = 'public'
   `).get(gameId, a.user_id, a.user_id, p.court_id, p.venue_id);
@@ -179,7 +180,7 @@ async function suitableGame(live: LiveProposal, gameId: number, requireRoom: boo
   const g = await gameById(gameId);
   if (!g || g.sport !== common.sport || g.date !== common.date || Math.round(g.startHour * 60) !== p.start_min ||
       Math.round((g.endHour - g.startHour) * 60) !== common.minutes || g.who !== "anyone" || g.level !== null ||
-      (requireRoom && g.spots - g.joined - g.held < 1) || (g.courtPaid ? 0 : g.share) > b.max_share! ||
+      (requireRoom && g.spots - g.joined - g.held < 1) || (g.courtPaid ? 0 : g.share) > Math.min(Number(b.max_share), Number(p.quoted_total) / 2) ||
       await blockedInGame(b.user_id, gameId)) return null;
   return g;
 }
@@ -241,7 +242,14 @@ export async function acceptPlayMatch(userId: number, id: string): Promise<boole
       c.venue.access === "public" && !c.needs && !c.games && !c.laneOnArrival && c.court.capacity === 1 &&
       !c.court.perPlayer && !c.court.unmanned && courtFitsBudget(c.totalPrice, common));
     if (!exact || Math.round(exact.totalPrice * 100) !== Math.round(Number(p.quoted_total) * 100)) return false;
-    await getDb().prepare(`UPDATE play_match_proposals SET ${mine} = true WHERE id = ?`).run(id);
+    const otherAccepted = userId === a.user_id ? p.b_accepted : p.a_accepted;
+    if (otherAccepted) {
+      await getDb().prepare(`UPDATE play_match_proposals SET ${mine} = true, expires_at = ? WHERE id = ?`)
+        .run(slotStartsAt(common.date, p.start_min / 60, exact.venue.timeZone).toISOString(), id);
+      await queueNotice(id, userId === a.user_id ? "b" : "a", userId === a.user_id ? b : a, "accepted");
+    } else {
+      await getDb().prepare(`UPDATE play_match_proposals SET ${mine} = true WHERE id = ?`).run(id);
+    }
     return true;
   });
 }
@@ -255,15 +263,32 @@ export async function linkPlayMatchGame(userId: number, id: string, gameId: numb
     if (live.p.linked_game_id === gameId) return !!await suitableGame(live, gameId, false);
     if (!await suitableGame(live, gameId, true)) return false;
     await getDb().prepare("UPDATE play_match_proposals SET linked_game_id = ? WHERE id = ?").run(gameId, id);
+    await queueNotice(id, "b", live.b, "game");
     return true;
   });
 }
 
+async function queueNotice(id: string, side: "a" | "b", req: RequestRow, stage: "proposal" | "accepted" | "game") {
+  const locale = await accountLocale(req.user_id);
+  await enqueue({ venueId: null, kind: "programme", channel: "email", recipient: req.email, locale,
+    subject: stage === "proposal" ? "pmatch.mailSubject" : "pmatch.updateSubject", body: "pmatch.mailBody",
+    vars: { link: linkIn(baseUrl() + "/make-it-happen#matches", locale) }, dedupeKey: PREFIX + id + ":" + side + ":" + stage });
+}
+
+export async function myMatchConsent(userId: number): Promise<string | null> {
+  const row = await getDb().prepare("SELECT id FROM play_intents WHERE user_id = ? AND match_opted_at IS NOT NULL AND expires_at > now()").get(userId) as { id: string } | undefined;
+  return row?.id ?? null;
+}
+
 export async function playMatchNoticeStillAllowed(key: string, recipient: string): Promise<boolean> {
-  const match = /^play-match:([a-f0-9]{36}):(a|b)$/.exec(key);
+  const match = /^play-match:([a-f0-9]{36}):(a|b):(proposal|accepted|game)$/.exec(key);
   if (!match) return false;
   const live = await liveProposal(match[1]);
   if (!live) return false;
   const req = match[2] === "a" ? live.a : live.b;
-  return req.email.toLowerCase() === recipient.toLowerCase() && !(match[2] === "a" ? live.p.a_accepted : live.p.b_accepted);
+  if (req.email.toLowerCase() !== recipient.toLowerCase()) return false;
+  if (match[3] === "proposal") return !(match[2] === "a" ? live.p.a_accepted : live.p.b_accepted);
+  if (!live.p.a_accepted || !live.p.b_accepted) return false;
+  if (match[3] === "accepted") return live.p.linked_game_id === null;
+  return live.p.linked_game_id !== null && !!await suitableGame(live, live.p.linked_game_id, false);
 }
