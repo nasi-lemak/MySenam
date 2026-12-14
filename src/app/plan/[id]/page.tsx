@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { GroupPlanPanel } from "@/components/GroupPlanPanel";
 import { getUserByToken, SESSION_COOKIE } from "@/lib/auth";
 import { groupPlan, PLAN_VOTER_COOKIE } from "@/lib/group-plans";
+import { groupCourtProposal } from "@/lib/group-plan-court";
+import { currentStorefront } from "@/lib/storefront";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -15,5 +17,6 @@ export default async function GroupPlanPage({ params }: { params: Promise<{ id: 
   const userId = session ? ((await getUserByToken(session))?.id ?? null) : null;
   const plan = await groupPlan(id, userId, jar.get(PLAN_VOTER_COOKIE)?.value);
   if (!plan) notFound();
-  return <GroupPlanPanel plan={plan} />;
+  const proposal = await groupCourtProposal(plan, (await currentStorefront())?.venueIds);
+  return <GroupPlanPanel plan={plan} proposal={proposal} />;
 }
