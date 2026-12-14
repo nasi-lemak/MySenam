@@ -387,12 +387,13 @@ pass: Climb day, RM25*, how it is used (*bought online, then in and out all
 day on the day you first use it, within 30 days of buying it*; *on the day
 you buy it* for a one-day pass), how it differs from walking in where a
 walk-in is sold (*A walk-in is one entry, paid at the desk*), and *Buy a day
-pass*, to the specific product highlighted in the venue's passes section.
-The homepage's *Drop in* card shows the cheapest matching day pass alongside
-the walk-in price, with a separate link to that offer. Sign-in and adding a
-phone number return to the selected pass while it remains on sale. Discovery
-is not a reservation, and no purchase begins until the customer explicitly
-chooses to buy on the venue page, whose purchase sells it
+pass*, to that pass, shown first and marked among the venue page's passes.
+The front page's *Drop in* card names the venue's day pass beside the walk-in
+price, with its own link; where the venue sells several, it says how many and
+the lowest price and links to all of them, choosing none (the cheapest may be a
+child's or a weekend's). Signing in and adding a phone number come back to the
+pass chosen while it is still sold. Nothing is reserved, and nothing is bought
+until *Buy* on the venue's page, whose purchase sells it
 ([buying a pass online](pricing.md#buying-a-pass-online)). Search prices and
 sells nothing itself (`dayPassOffers` in `src/lib/store.ts`;
 `tests/drop-in-offer.test.ts`, `tests/components/search-shape.test.tsx`,
@@ -592,8 +593,8 @@ homepage tabs and pages restored from the browser cache; a line under them says 
 stay on this device. A search for a way in or an activity no longer offered
 here is not shown. Nothing is sent to the server or kept in the account, so
 another device, or a private window, shows none
-(`tests/components/recent-searches.test.tsx`; browser scenario
-`tests/uat/recent-searches.uat.ts`, awaiting execution).
+(`tests/components/recent-searches.test.tsx`; the browser scenario
+`tests/uat/recent-searches.uat.ts`, not yet run).
 
 ## Facilities: what players compare
 

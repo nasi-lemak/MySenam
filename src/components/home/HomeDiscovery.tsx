@@ -190,21 +190,36 @@ export function DropInCards({ t, places, marketplace }: { t: T; places: DropInOf
               )}
             </div>
           </Link>
-          {w.dayPass && (
+          {(w.dayPasses?.length ?? 0) > 1 ? (
+            // Several day passes (B171): the cheapest is not necessarily the one for this person (a child's, a weekend's), so
+            // none is chosen for them here; the venue's page lists them all.
             <div className="mt-3 border-t border-slate-200 pt-3 text-sm" data-testid={`home-day-pass-${w.venue.id}`}>
-              <div className="font-semibold">{t("nbk.dayPass", { name: w.dayPass.name, price: money(w.dayPass.price) })}</div>
-              <p className="mt-1 text-xs text-slate-600">
-                {w.dayPass.validDays > 1 ? t("walkin.dayPassHow", { n: w.dayPass.validDays }) : t("walkin.dayPassHowOne")}
-                {w.price !== null && ` ${t("walkin.vsWalkIn")}`}
-              </p>
+              <div className="font-semibold">{t("walkin.dayPassesFrom", { n: w.dayPasses!.length, price: money(w.dayPasses![0].price) })}</div>
+              {w.price !== null && <p className="mt-1 text-xs text-slate-600">{t("walkin.vsWalkIn")}</p>}
               <Link
-                href={`/venue/${w.venue.id}?pass=${w.dayPass.productId}${marketplace ? `&${sourceQuery("marketplace")}` : ""}#passes`}
-                aria-label={`${t("walkin.dayPassBuy")}: ${w.dayPass.name}`}
+                href={`/venue/${w.venue.id}${marketplace ? `?${sourceQuery("marketplace")}` : ""}#passes`}
                 className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline"
               >
-                {t("walkin.dayPassBuy")}
+                {t("walkin.dayPassesCompare")}
               </Link>
             </div>
+          ) : (
+            w.dayPass && (
+              <div className="mt-3 border-t border-slate-200 pt-3 text-sm" data-testid={`home-day-pass-${w.venue.id}`}>
+                <div className="font-semibold">{t("nbk.dayPass", { name: w.dayPass.name, price: money(w.dayPass.price) })}</div>
+                <p className="mt-1 text-xs text-slate-600">
+                  {w.dayPass.validDays > 1 ? t("walkin.dayPassHow", { n: w.dayPass.validDays }) : t("walkin.dayPassHowOne")}
+                  {w.price !== null && ` ${t("walkin.vsWalkIn")}`}
+                </p>
+                <Link
+                  href={`/venue/${w.venue.id}?pass=${w.dayPass.productId}${marketplace ? `&${sourceQuery("marketplace")}` : ""}#passes`}
+                  aria-label={`${t("walkin.dayPassBuy")}: ${w.dayPass.name}`}
+                  className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline"
+                >
+                  {t("walkin.dayPassBuy")}
+                </Link>
+              </div>
+            )
           )}
         </li>
       ))}

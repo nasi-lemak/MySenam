@@ -5401,6 +5401,8 @@ export const ZH: Record<Phrase, string> = {
   "walkin.dayPassHowOne": "在线购买，购买当天可全天自由进出。",
   "walkin.vsWalkIn": "现场入场为单次入场，在柜台付款。",
   "walkin.dayPassBuy": "购买日票",
+  "walkin.dayPassesFrom": "{n} 种日票，{price} 起",
+  "walkin.dayPassesCompare": "比较日票",
   "walkin.people": "人数",
   "walkin.fewer": "减少一人",
   "walkin.more": "增加一人",
