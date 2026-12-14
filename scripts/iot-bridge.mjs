@@ -99,6 +99,7 @@ export async function snapshot(request, config, now) {
     for (const id of output.courtIds) {
       const court = venue.courts.find((c) => c.id === id);
       assert(court && !court.entry, "unsupported-or-missing-court");
+      if (output.autoOff) assert((court.sharesFloorWith ?? []).every((linked) => output.courtIds.includes(linked)), "linked-floor-mapping-incomplete");
     }
   }
   const day = dayAt(now, venue.timeZone);
@@ -143,11 +144,12 @@ export function controller({ config, cloud, adapter, dryRun = true, log = consol
   const empty = new Map();
   return async () => {
     let desired;
+    const start = clock();
+    const fresh = () => clock() >= start && clock() - start <= 20000;
     try {
-      const start = clock();
       const data = await snapshot(cloud, config, start);
       const now = clock();
-      assert(now >= start && now - start <= 20000, "stale-snapshot");
+      assert(fresh(), "stale-snapshot");
       desired = desiredLights(data, config, now);
     } catch {
       empty.clear();
@@ -157,6 +159,7 @@ export function controller({ config, cloud, adapter, dryRun = true, log = consol
     let ok = true;
     for (const o of desired) {
       try {
+        assert(fresh(), "stale-snapshot");
         const override = await adapter.read(o.override);
         if (override) { empty.delete(o.entity); log(o.entity + " manual override"); continue; }
         const current = await adapter.read(o.entity);
@@ -166,6 +169,7 @@ export function controller({ config, cloud, adapter, dryRun = true, log = consol
         if (dryRun) { log(o.entity + " dry-run " + (o.on ? "on" : "off")); continue; }
         // Check again immediately before a command. Do not toggle or retry a write blindly.
         if (await adapter.read(o.override)) { empty.delete(o.entity); continue; }
+        assert(fresh(), "stale-snapshot");
         await adapter.set(o.entity, o.on);
         const actual = await adapter.read(o.entity);
         assert(actual === o.on, "unconfirmed-device-state");

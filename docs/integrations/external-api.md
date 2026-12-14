@@ -566,7 +566,7 @@ reads state again. A reported state is not proof of actual illumination.
    the actual venue id, HTTPS MySenam origin, local Home Assistant origin
    (HTTP only on loopback, otherwise HTTPS with trusted certificate), and
    map each physical lighting entity to the relevant MySenam court ids.
-   Map every whole/part court that uses the same circuit; do not use a
+   Map every whole/part court that uses the same circuit (automatic off is\n   refused for incomplete linked-floor mappings); do not use a
    booking-controlled output for walk-in facilities. Create a Home Assistant
    input_boolean override for each circuit. Turning it on pauses automation;
    the bridge never changes this override. Do not share a physical output with
@@ -587,7 +587,7 @@ reads state again. A reported state is not proof of actual illumination.
    request light. Holds, cancellations, test bookings, no-shows, ordinary
    blocks and outages do not request light. Overlapping sessions keep a
    shared circuit on. Missing/malformed/stale snapshots send no commands
-   and clear the empty counter. Off requires two consecutive empty
+   and clear the empty counter. Each write also checks snapshot age. Off requires two consecutive empty
    successful polls and explicit per-circuit opt-in. Unknown device state
    or override state means no command. Network failure leaves the current
    light state alone; it does not use a stale schedule to switch off.

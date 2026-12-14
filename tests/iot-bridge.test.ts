@@ -7,7 +7,7 @@ const cfg = configOf({ venueId: 9, mysenamUrl: "https://booking.example", homeAs
 const now = Date.parse("2026-12-14T10:00:00Z");
 const booking = { courtId: 1, status: "confirmed", test: false, noShow: false, holdUntil: null,
   startsAt: "2026-12-14T10:00:00Z", endsAt: "2026-12-14T11:00:00Z" };
-const active = (b = [], occupancy = []) => desiredLights({ bookings: b, occupancy }, cfg, now)[0].on;
+const active = (b: Record<string, unknown>[] = [], occupancy: Record<string, unknown>[] = []) => desiredLights({ bookings: b, occupancy }, cfg, now)[0].on;
 
 describe("venue lighting bridge", () => {
   it("honours firm bookings and excludes test, cancelled, held and no-show bookings", () => {
@@ -27,8 +27,8 @@ describe("venue lighting bridge", () => {
     expect(() => active([], [{ ...claim, spans: [] }])).toThrow();
   });
   it("uses explicit HA service commands and rejects locks and unknown states", async () => {
-    const calls = [];
-    const ha = homeAssistant(async (path, body) => { calls.push([path, body]); return { entity_id: "switch.court", state: "on" }; });
+    const calls: [string, unknown][] = [];
+    const ha = homeAssistant(async (path: string, body: unknown) => { calls.push([path, body]); return { entity_id: "switch.court", state: "on" }; });
     expect(await ha.read("switch.court")).toBe(true);
     await ha.set("switch.court", false);
     expect(calls[1]).toEqual(["/api/services/switch/turn_off", { entity_id: "switch.court" }]);
@@ -36,14 +36,15 @@ describe("venue lighting bridge", () => {
     await expect(homeAssistant(async () => ({ entity_id: "switch.court", state: "unavailable" })).read("switch.court")).rejects.toThrow();
   });
   it("does not follow redirects or send the cloud key to local devices", async () => {
-    const calls = [];
-    const cloud = jsonClient("https://booking.example", "cloud-token", async (url, opts) => {
-      calls.push([url, opts]); return { ok: true, json: async () => ({}) };
-    });
+    const calls: { url: string; opts?: RequestInit }[] = [];
+    const fetcher: typeof fetch = async (url, opts) => {
+      calls.push({ url: String(url), opts }); return Response.json({});
+    };
+    const cloud = jsonClient("https://booking.example", "cloud-token", fetcher);
     await cloud("/api/v1/venue");
-    expect(calls[0][0]).toBe("https://booking.example/api/v1/venue");
-    expect(calls[0][1].redirect).toBe("error");
-    expect(calls[0][1].headers.Authorization).toBe("Bearer cloud-token");
+    expect(calls[0].url).toBe("https://booking.example/api/v1/venue");
+    expect(calls[0].opts?.redirect).toBe("error");
+    expect(new Headers(calls[0].opts?.headers).get("Authorization")).toBe("Bearer cloud-token");
   });
   it("fails on repeated or missing pagination cursors", async () => {
     await expect(readAll(async () => ({ bookings: [], next: "repeat" }), "/api/v1/bookings", "bookings", {})).rejects.toThrow();
@@ -51,14 +52,14 @@ describe("venue lighting bridge", () => {
   });
   it("dry run, manual override, incomplete snapshots and two successful empty reads never blindly switch", async () => {
     let bookings = [booking], fail = false, override = false, on = false, venueId = 9;
-    const commands = [];
-    const cloud = async (path) => {
+    const commands: boolean[] = [];
+    const cloud = async (path: string) => {
       if (path === "/api/v1/venue") return { venue: { id: venueId, timeZone: "Asia/Kuala_Lumpur", courts: [{ id: 1 }, { id: 2 }] } };
       if (fail) throw new Error("offline");
       return path.includes("bookings") ? { bookings, next: null } : { occupancy: [], next: null };
     };
-    const adapter = { read: async (id) => id.startsWith("input_boolean") ? override : on,
-      set: async (_, value) => { commands.push(value); on = value; } };
+    const adapter = { read: async (id: string) => id.startsWith("input_boolean") ? override : on,
+      set: async (_: string, value: boolean) => { commands.push(value); on = value; } };
     const options = { config: cfg, cloud, adapter, log: () => {}, clock: () => now };
     await controller(options)();
     expect(commands).toEqual([]);
