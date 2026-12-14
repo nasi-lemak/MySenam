@@ -51,7 +51,7 @@ export function CourtFillPanel({ venues }: { venues: ManagedVenue[] }) {
     setError(false);
     try {
       const res = await fetch("/api/admin/court-fill", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ venueId, sport, date, startMin: selected.startMin, percent: Number(percent), confirmed: true }) });
+        body: JSON.stringify({ venueId, sport, date, startMin: selected.startMin, percent: Number(percent), expectedTotal: selected.total, confirmed: true }) });
       if (!res.ok) throw new Error();
       const made = await res.json() as { code: string };
       setCreated(made.code);
