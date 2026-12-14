@@ -11,7 +11,7 @@ export async function main(args=process.argv.slice(2)){
   assert(/^ms_o_[A-Za-z0-9_-]{32}$/.test(key??""),"occupancy-key-required");
   const cloud=jsonClient(config.cloud,key);
   const assets=new Map();
-  for(const [route,file,type] of [["/","signage.html","text/html"],["/display.js","display.js","text/javascript"],["/display.css","display.css","text/css"]]){
+  for(const [route,file,type] of [["/","signage.html","text/html"],["/display.js","display.js","text/javascript"],["/display-model.js","display-model.js","text/javascript"],["/display.css","display.css","text/css"]]){
     assets.set(route,{body:await readFile(new URL("../signage/"+file,import.meta.url)),type});
   }
   let current=null, stopping=false, timer, inflight=false;
