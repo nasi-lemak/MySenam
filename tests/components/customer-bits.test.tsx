@@ -290,7 +290,11 @@ describe("where a membership stands on renewing (item 13)", () => {
     const line = screen.getByTestId("membership-renewal-7");
     expect(line.textContent).toContain("Renews by itself on");
     expect(line.textContent).toContain("RM120 by card");
-    expect(line.textContent).toContain("it gives: 20% off courts");
+    // B169: the next term takes the changed plan only after seven days' notice by email before the charge, which the account
+    // cannot know in advance, so it says the plan's terms as proposed and the rule, never that the next term will give them.
+    expect(line.textContent).toMatch(/Proposed terms for [^:]+: 20% off courts\./);
+    expect(line.textContent).toContain("Changed benefits apply only after at least seven days’ advance notice by email; otherwise your current benefits carry into the next term.");
+    expect(line.textContent).not.toContain("it gives: 20% off courts");
     expect(line.textContent).not.toMatch(/Renew on the venue's page|renew online/);
     expect(screen.getByRole("link", { name: "Stop or change it on the venue's page" }).getAttribute("href")).toBe("/venue/3#membership");
   });
