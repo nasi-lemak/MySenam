@@ -1064,6 +1064,7 @@ const EN = {
   "lt.quote.lights": "Includes {amount} for the lights",
   "board.lightsNote": "Grid prices include applicable lighting for one booking (one person if priced per person). Lighting is charged once per booking; the final quote depends on the full selection.",
   "lt.rcpt.lights": "Lights from {time}",
+  "lt.rcpt.lightsOnly": "Lights",
   "quote.billed": "Charged as {len}",
   "form.override": "Book outside this court's rules (managers; recorded in the activity log)",
   "form.passOptionTime": "{name} · {len} left",

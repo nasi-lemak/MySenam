@@ -3059,8 +3059,8 @@ export async function createBookingSeries(
                 .prepare(
                   `INSERT INTO bookings (code, court_id, sport, date, start_min, end_min, starts_at, ends_at, name, phone, email, total_price,
                      fee_amount, user_id, series_code, check_in_token, class_id, players, policy_override, last_minute, made_on, guest_of_entry,
-                     games, lane_on_arrival, cancel_terms, test, lights_fee, came_from, campaign_tag)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) RETURNING id`
+                     games, lane_on_arrival, cancel_terms, test, lights_fee, lights_from_min, came_from, campaign_tag)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?) RETURNING id`
                 )
                 .get(
                   bookingCode, courtId, court.sport, weekDate, span.start, span.end,
@@ -3073,6 +3073,7 @@ export async function createBookingSeries(
                   games, laneOnArrival, termsKept ? JSON.stringify(termsKept) : null, input.test === true,
                   // Its lights (lib/pricing.ts), kept apart inside the price: their own line, never discounted.
                   input.classId ? 0 : quote.lights,
+                  !input.classId && quote.lights > 0 ? (ratesOn(court, weekDate).lights?.fromMin ?? null) : null,
                   // Where it came from (lib/booking-source.ts): the counter's and the API's by who is booking.
                   source.channel, source.tag
                 )) as { id: number };
@@ -4733,7 +4734,7 @@ async function rescheduleBookingOnce(
           if (breaches.length > 0) await db.prepare("UPDATE bookings SET policy_override = true WHERE id = ?").run(booking.id);
           await db.prepare("UPDATE bookings SET total_price = total_price + ? WHERE id = ?").run(priceChange, booking.id);
           // Repriced at the new time (not paid, not on an issued invoice, not a lesson keeping its agreed price): its lights are the new time's.
-          if (!settled && !keepsAgreed) await db.prepare("UPDATE bookings SET lights_fee = ? WHERE id = ? AND class_id IS NULL").run(newQuoted.lights, booking.id);
+          if (!settled && !keepsAgreed) await db.prepare("UPDATE bookings SET lights_fee = ?, lights_from_min = ? WHERE id = ? AND class_id IS NULL").run(newQuoted.lights, newQuoted.lights > 0 ? (ratesOn(court, to.date).lights?.fromMin ?? null) : null, booking.id);
           // On an issued invoice to an account: the cheaper move is a credit note against it, in this transaction (lib/accounts.ts).
           if (accountCredit > 0) await (await import("./accounts")).creditAccountForMove(booking.id, accountCredit, "receipt.why.movedCheaper");
           // Lowered below what a deposit or shares paid on it: that part owed back, or the move refused (lib/paid-within-price.ts).
@@ -5369,7 +5370,15 @@ async function extendBookingOnce(
       else
         // Not paid in full (nothing yet, part-paid, or on an account): the time added on its price, its lights with it
         // (lib/pricing.ts). What was paid towards it, and its receipts, stay as they are.
-        await db.prepare("UPDATE bookings SET total_price = total_price + ?, lights_fee = lights_fee + ? WHERE id = ?").run(priceChange, lightsAdded, booking.id);
+        await db.prepare(
+          `UPDATE bookings SET total_price = total_price + ?,
+             lights_from_min = CASE WHEN ? = 0 THEN lights_from_min
+               WHEN lights_fee = 0 THEN ?
+               WHEN lights_from_min IS NOT DISTINCT FROM ? THEN lights_from_min
+               ELSE NULL END,
+             lights_fee = lights_fee + ? WHERE id = ?`
+        ).run(priceChange, lightsAdded, ratesOn(court, booking.date).lights?.fromMin ?? null,
+          ratesOn(court, booking.date).lights?.fromMin ?? null, lightsAdded, booking.id);
     });
   } catch (err) {
     if (err instanceof ExtendPreview)
@@ -8360,7 +8369,7 @@ async function enrolPeopleOnce(input: {
         }));
       const price = input.makeup || included ? 0 : session.price;
       await getDb()
-        .prepare("UPDATE bookings SET total_price = ?, fee_amount = 0, lights_fee = 0 WHERE id = ?")
+        .prepare("UPDATE bookings SET total_price = ?, fee_amount = 0, lights_fee = 0, lights_from_min = NULL WHERE id = ?")
         .run(price, result.bookings[0].id);
       if (makeups && input.makeup) await makeups.markMakeupUsedTx(input.makeup.id, result.bookings[0].id, session.id, input.makeup.byUserId);
       // How the place met the class's ages, as declared, kept with it.

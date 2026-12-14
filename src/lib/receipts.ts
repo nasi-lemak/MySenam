@@ -90,7 +90,7 @@ export function receiptLineText(t: T, line: Pick<Line, "description" | "concessi
   const words = DICTIONARIES[t.locale];
   if (line.slot && words?.["lo6.rcpt.slot"]) return slotText(t, line.slot);
   // A booking's lights (lib/pricing.ts), from their time, in the reader's language.
-  if (line.lights && words?.["lt.rcpt.lights"]) return t("lt.rcpt.lights", { time: formatHour(line.lights.fromMin / 60, t.locale) });
+  if (line.lights && words?.["lt.rcpt.lights"]) return line.lights.fromMin === null ? t("lt.rcpt.lightsOnly") : t("lt.rcpt.lights", { time: formatHour(line.lights.fromMin / 60, t.locale) });
   // A manager's change to the price (lib/price-adjustments.ts), in the reader's language.
   if (line.adjusted) {
     const key: Phrase = line.adjusted === "complimentary" ? "p8b.rcpt.complimentary" : "p8b.rcpt.adjusted";
