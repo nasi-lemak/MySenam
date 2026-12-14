@@ -10,7 +10,7 @@ import type { FillReport, FillSlot } from "@/lib/court-fill";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
 
-type Offer = { date: string; sport: string; startMin: number; code: string; used: number; limit: number | null; status: string; percent: number };
+type Offer = { date: string; sport: string; startMin: number; code: string; used: number; limit: number | null; status: string; percent: number; confirmedBookings: number; bookingValue: number; discountGiven: number };
 type Data = FillReport & { offers: Offer[] };
 const field = "min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 const button = "min-h-11 rounded-lg border border-brand-600 px-3 font-semibold text-brand-700 disabled:opacity-50";
@@ -139,6 +139,7 @@ export function CourtFillPanel({ venues }: { venues: ManagedVenue[] }) {
         {data.offers.map(o => <li key={o.code} className="space-y-1 py-3">
           <p className="font-semibold">{o.code} · {o.percent}% · {sportLabel(t.customer, o.sport)}</p>
           <p className="text-sm">{shortDate(o.date, t.locale, true)} · {time(o.startMin)} · {t("fill.uses", { n: o.used, max: o.limit ?? 1 })}{o.status === "void" ? " · " + t("fill.withdrawn") : ""}</p>
+          <p className="text-sm text-slate-600">{t("fill.observed", { n: o.confirmedBookings, value: money(o.bookingValue), discount: money(o.discountGiven) })}</p>
         </li>)}
       </ul>}
       <a href={`/admin?tab=venues&venue=${venueId}#venue-marketing`} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("fill.marketing")}</a>
