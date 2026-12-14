@@ -1099,7 +1099,7 @@ const EN = {
   "pmatch.enable": "Find me a player",
   "pmatch.enabled": "Matching enabled for this request",
   "fillDemand.explain": "Optional: let venues see this request only as part of a broad area, sport and date demand band of at least five consenting adults. No names, contact details, individual time windows or budgets are shown. This is not permission to receive offers. Requires declared age 18+ and verified email.",
-  "fillDemand.enable": "Share anonymous demand signal",
+  "fillDemand.enable": "Share aggregate demand signal",
   "fillDemand.stop": "Stop sharing demand",
   "fillDemand.on": "Included in aggregate demand while this request is active.",
   "fillDemand.error": "Could not change this preference. Check your account and try again.",
