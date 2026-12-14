@@ -632,9 +632,11 @@ to. The panel can also draft the text of a social session to copy; nothing is
 scheduled or sent.
 
 The history lists the venue's codes for the last 30 days and the next week (100
-at most, one query) with their uses and the confirmed bookings made with them,
-their recorded value and discount: what happened with each code, not bookings
-it caused. Nothing here measures bookings that would not have happened anyway.
+at most) with their uses and the bookings that stand on each code, their
+recorded discount and booked value (time added included), read by the same rule
+and query as the period report's promotions (`promoOutcomes` in
+`src/lib/demand-report.ts`, [reporting](reporting.md)): what happened with each
+code, not bookings it caused. Nothing here measures bookings that would not have happened anyway.
 
 ## Discounts together
 

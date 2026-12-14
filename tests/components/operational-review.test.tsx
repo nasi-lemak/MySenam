@@ -22,6 +22,14 @@ describe("operational review", () => {
     expect(screen.getByText("3 unused session entries")).toBeTruthy();
     expect(screen.getByText(/not necessarily overdue debt/)).toBeTruthy();
   });
+  it("says how much of the next week's floor is still unbooked, with the emptiest day to act on", () => {
+    const upcoming = { from: "2026-12-14", to: "2026-12-20", soldHours: 6, sellableHours: 98, emptiest: { date: "2026-12-15", freeHours: 14 } };
+    render(<OperationalReview review={{ ...review, collections: null, membershipsExpiring: 0, passes: { passes: 0, minutes: 0, entries: 0 }, resource: null, upcoming }} venueId={17} />);
+    expect(screen.getByTestId("upcoming-floor").textContent).toContain("Next 7 days (2026-12-14 to 2026-12-20): 92 of 98 court-floor hours not booked yet.");
+    expect(screen.getByText("Most free: 2026-12-15, 14 court-floor hours.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open the schedule for 2026-12-15" }).getAttribute("href")).toBe("/admin?tab=schedule&venue=17&date=2026-12-15");
+    expect(screen.getByRole("link", { name: "Open the occupancy grid" }).getAttribute("href")).toBe("/admin?tab=occupancy&venue=17");
+  });
   it("omits pricing actions without permission and hides empty reviews", () => {
     const { rerender } = render(<StaffMayProvider may={{ courtChange: false }}><OperationalReview review={review} venueId={17} /></StaffMayProvider>);
     expect(screen.queryByRole("link", { name: "Review court pricing" })).toBeNull();

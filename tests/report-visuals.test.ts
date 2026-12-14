@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartDomain, monthIsPartial, venueOpportunities, opportunityScenario, summariseOpportunityDates, opportunityPromoWindow, occupancyPercent } from "../src/lib/report-visuals";
+import { chartDomain, monthIsPartial, venueOpportunities, summariseOpportunityDates, opportunityPromoWindow, occupancyPercent } from "../src/lib/report-visuals";
 
 describe("report visualisation accuracy", () => {
   it("retains a zero baseline and supports negative collections", () => {
@@ -37,13 +37,6 @@ describe("venue opportunities", () => {
     expect(venueOpportunities(cells, { ...range, from: "2026-10-15" }, today)).toEqual([]);
     expect(venueOpportunities([cells[1]], range, today)).toEqual([]);
   });
-  it("bounds hypothetical revenue by unsold hours and rejects invalid inputs", () => {
-    expect(opportunityScenario(64, 20, 15)).toBe(300);
-    expect(opportunityScenario(64, 65, 15)).toBe(0);
-    expect(opportunityScenario(64, -1, 15)).toBe(0);
-    expect(opportunityScenario(64, 20, -1)).toBe(0);
-    expect(opportunityScenario(64, 20, Infinity)).toBe(0);
-  });
 });
 
 
@@ -66,9 +59,6 @@ describe("recurring opportunities", () => {
     expect(opportunityPromoWindow(6, 22)?.days).toEqual([0]);
     expect(opportunityPromoWindow(0, 24)).toBeNull();
     expect(opportunityPromoWindow(-1, 14)).toBeNull();
-  });
-  it("does not return infinite hypothetical revenue", () => {
-    expect(opportunityScenario(100, 100, Number.MAX_VALUE)).toBe(0);
   });
 });
 

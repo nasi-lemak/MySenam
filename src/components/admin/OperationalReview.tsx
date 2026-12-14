@@ -11,9 +11,18 @@ export function OperationalReview({ review: r, venueId }: { review: OperationalO
   const pct = (n: number) => n.toLocaleString(intlTag(t.locale), { style: "percent", maximumFractionDigits: 1 });
   const credit = `/admin?tab=credit&venue=${venueId}`;
   const link = "mt-1 inline-block text-xs font-medium text-brand-700 underline";
-  if (!r.collections && !r.membershipsExpiring && !r.passes.passes && !r.resource) return null;
+  const upcoming = r.upcoming ?? null;
+  if (!r.collections && !r.membershipsExpiring && !r.passes.passes && !r.resource && !upcoming) return null;
   return <section className="mt-3 divide-y divide-slate-100 border-b border-slate-200 pb-2" data-testid="operational-review">
     <h4 className="pb-2 text-xs font-semibold text-slate-600">{t("rpt.ops.title")}</h4>
+    {upcoming && <article className="py-2" data-testid="upcoming-floor">
+      <p className="text-sm font-medium tabular-nums">{t("rpt.ops.upcoming", { free: number(Math.max(0, upcoming.sellableHours - upcoming.soldHours)), sellable: number(upcoming.sellableHours), from: upcoming.from, to: upcoming.to })}</p>
+      {upcoming.emptiest.freeHours > 0 && <p className="mt-1 text-xs tabular-nums text-slate-600">{t("rpt.ops.upcomingEmptiest", { date: upcoming.emptiest.date, n: number(upcoming.emptiest.freeHours) })}</p>}
+      <div className="flex flex-wrap gap-x-3">
+        {upcoming.emptiest.freeHours > 0 && <a className={link} href={`/admin?tab=schedule&venue=${venueId}&date=${upcoming.emptiest.date}`}>{t("rpt.ops.upcomingSchedule", { date: upcoming.emptiest.date })}</a>}
+        <a className={link} href={`/admin?tab=occupancy&venue=${venueId}`}>{t("rpt.ops.upcomingOccupancy")}</a>
+      </div>
+    </article>}
     {r.collections && <article className="py-2">
       <p className="text-sm font-medium">{t("rpt.ops.collections", { amount: money(number(r.collections.amount)), n: r.collections.bookings })}</p>
       <p className="mt-1 text-xs text-slate-600">{t("rpt.ops.collectionNote")}</p>

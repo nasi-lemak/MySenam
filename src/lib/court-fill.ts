@@ -10,6 +10,7 @@ import { canAccessVenue, type Admin } from "./admin-auth";
 import { logAction } from "./activity";
 import { isMarketplace } from "./mode";
 import { MAX_ADVANCE_DAYS, MAX_VENUE_AHEAD_DAYS, type CourtAvailability, type PublicPolicy, type Sport, type StartOption } from "./types";
+import { promoOutcomes } from "./demand-report";
 
 /** One hour on the hour: how many of the venue's ordinary courts for the activity are still free, and the cheapest of them. */
 export interface FillSlot {
@@ -126,24 +127,21 @@ export async function courtFillOffers(admin: Admin, venueId: number, sport: stri
   if (!scope) return [];
   const today = todayISO(scope.zone);
   const rows = await getDb().prepare(`
-    SELECT f.sport, f.play_date, f.start_min, p.code, p.value, p.max_uses, p.status,
-           (SELECT COUNT(*) FROM promo_uses u WHERE u.promo_id = p.id)::int AS used,
-           COALESCE(a.n, 0)::int AS n, COALESCE(a.value, 0)::float AS booked_value, COALESCE(a.discount, 0)::float AS discount
+    SELECT f.sport, f.play_date, f.start_min, f.promo_id, p.code, p.value, p.max_uses, p.status,
+           (SELECT COUNT(*) FROM promo_uses u WHERE u.promo_id = p.id)::int AS used
       FROM court_fill_offers f JOIN promo_codes p ON p.id = f.promo_id
-      LEFT JOIN (
-        SELECT u.promo_id, COUNT(*) AS n, SUM(b.total_price) AS value, SUM(u.discount) AS discount
-          FROM promo_uses u JOIN bookings b ON b.id = u.booking_id JOIN courts c ON c.id = b.court_id
-         WHERE c.venue_id = ? AND b.status = 'confirmed' AND b.hold_until IS NULL AND b.test IS NOT TRUE
-         GROUP BY u.promo_id
-      ) a ON a.promo_id = p.id
      WHERE f.venue_id = ? AND f.play_date BETWEEN ? AND ?
      ORDER BY f.play_date DESC, f.start_min LIMIT 100
-  `).all(venueId, venueId, addDays(today, -30), addDays(today, 6)) as {
-    sport: string; play_date: string; start_min: number; code: string; value: number; max_uses: number | null; status: string;
-    used: number; n: number; booked_value: number; discount: number;
+  `).all(venueId, addDays(today, -30), addDays(today, 6)) as {
+    sport: string; play_date: string; start_min: number; promo_id: number; code: string; value: number; max_uses: number | null; status: string; used: number;
   }[];
-  return rows.map((r) => ({ date: r.play_date, sport: r.sport, startMin: r.start_min, code: r.code, percent: Number(r.value), used: Number(r.used),
-    limit: r.max_uses, status: r.status, confirmedBookings: Number(r.n), bookingValue: Number(r.booked_value), discountGiven: Number(r.discount) }));
+  // What each offer's code came to, as the period report's promotions count it (lib/demand-report.ts): one query for all.
+  const outcomes = await promoOutcomes(venueId, rows.map((r) => r.promo_id));
+  return rows.map((r) => {
+    const a = outcomes.get(r.promo_id) ?? { bookings: 0, discount: 0, bookedValue: 0 };
+    return { date: r.play_date, sport: r.sport, startMin: r.start_min, code: r.code, percent: Number(r.value), used: Number(r.used),
+      limit: r.max_uses, status: r.status, confirmedBookings: a.bookings, bookingValue: a.bookedValue, discountGiven: a.discount };
+  });
 }
 
 /**

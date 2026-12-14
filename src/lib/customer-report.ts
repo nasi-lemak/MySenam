@@ -162,7 +162,8 @@ export async function customerReport(venueId: number, from: string, to: string):
   const retention = await retentionReport(venueId, from, to, today);
   const shows = (await db
     .prepare(
-      `SELECT COUNT(*) FILTER (WHERE b.status = 'confirmed' AND b.date < ?)::int AS played,
+      // Played: confirmed and before today, or marked no-show already (today's), so a no-show is always one of those played.
+      `SELECT COUNT(*) FILTER (WHERE b.status = 'confirmed' AND (b.date < ? OR b.no_show = 1))::int AS played,
               COUNT(*) FILTER (WHERE b.status = 'confirmed' AND b.no_show = 1)::int AS no_shows,
               COUNT(*) FILTER (WHERE b.late_cancelled = 1)::int AS late
          FROM bookings b WHERE ${at} AND ${COUNTED} AND b.date BETWEEN ? AND ?`

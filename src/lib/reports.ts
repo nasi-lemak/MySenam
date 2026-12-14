@@ -9,14 +9,14 @@ import { courtHoursOn, policiesFor } from "./booking-policy";
 import { readDateHours } from "./date-hours";
 import type { CourtHoursChange } from "./types";
 import { venueZoneOf } from "./zones";
-import { bookingCredited, bookingGross, bookingSideNet } from "./accounting";
+import { bookedValue, bookingCredited, bookingGross, bookingSideNet } from "./accounting";
 import { hireDepositsHeld } from "./hire-deposits";
 import { BOOKING_CHANNELS, type BookingChannel } from "./booking-source";
 import { summariseOpportunityDates, type OpportunityDate, type OpportunityEvidence } from "./report-visuals";
-import { resourceActivityUse, hourlyFloorUse, type ActivityUse, type HourlyFloorUse, type ProgrammeActivity } from "./activity-report-math";
+import { resourceActivityUse, type ActivityUse, type ProgrammeActivity } from "./activity-report-math";
 import { programmeActivity } from "./programme-report";
 import { demandReport, type DemandReport } from "./demand-report";
-import { resourceOpportunity, completedCollections, type OperationalOpportunities } from "./operational-opportunities";
+import { resourceOpportunity, completedCollections, upcomingCapacity, type OperationalOpportunities } from "./operational-opportunities";
 import { competitionAttendanceReport } from "./competition-report";
 import type { CompetitionAttendanceReport } from "./competition-report-math";
 
@@ -165,7 +165,11 @@ export interface VenueReport {
   days: number;
   /** Days in the period the venue was shut for the whole day. */
   closedDays: number;
-  bookings: { confirmed: number; cancelled: number; noShows: number; hours: number };
+  /**
+   * Bookings played in the period: confirmed, cancelled (not counting `released`), held for an online payment that never
+   * came and let go (`released`, not a cancellation), confirmed and marked no-show, and the place-hours confirmed.
+   */
+  bookings: { confirmed: number; cancelled: number; released: number; noShows: number; hours: number };
   revenue: RevenueLine;
   /** What was collected, by how it was paid; "unrecorded" for counter payments marked before methods were asked. */
   collectedBy: { via: string; amount: number; bookings: number }[];
@@ -212,7 +216,6 @@ export interface VenueReport {
   bySport: SportLine[];
   /** Configured primary activity and actual resource model, not a claim of sport-exclusive capacity. */
   activityUse?: ActivityUse[];
-  hourlyFloorUse?: HourlyFloorUse[];
   programmes?: ProgrammeActivity[];
   demand?: DemandReport;
   /** Bookings by where they came from: each channel with any, in the order of `BOOKING_CHANNELS`, then those not recorded. */
@@ -936,7 +939,7 @@ export async function bookingSources(
   const taken = money ?? (await bookingMoney(venueId, from, to));
   const rows = (await getDb()
     .prepare(`
-      SELECT COALESCE(b.came_from, 'unrecorded') AS source, b.campaign_tag AS tag, COUNT(*)::int AS bookings, COALESCE(SUM(b.total_price), 0)::float AS expected
+      SELECT COALESCE(b.came_from, 'unrecorded') AS source, b.campaign_tag AS tag, COUNT(*)::int AS bookings, COALESCE(SUM(${bookedValue("b")}), 0)::float AS expected
         FROM bookings b
        WHERE b.court_id IN (SELECT id FROM courts WHERE venue_id = ?) AND NOT b.test AND b.date >= ? AND b.date <= ? AND b.status = 'confirmed'
        GROUP BY COALESCE(b.came_from, 'unrecorded'), b.campaign_tag
@@ -970,25 +973,31 @@ export async function bookingSources(
   return { bySource, byTag };
 }
 
-/** Bookings played in the period that are not tests: confirmed, cancelled and no-shows, and what the confirmed came to. */
+/**
+ * Bookings played in the period that are not tests: confirmed, cancelled and no-shows, and what the confirmed came to.
+ * A booking held for an online payment that never came and was let go (`released_unpaid`, lib/holds.ts) is not a
+ * cancellation, as staff see it (*released (unpaid)*): it is counted apart (`released`). A no-show is a confirmed
+ * booking marked so, counted once.
+ */
 async function bookingCounts(venueId: number, from: string, to: string) {
-  return (await getDb()
+  const row = (await getDb()
     .prepare(`
       SELECT
-        SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed,
-        SUM(CASE WHEN b.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled,
-        SUM(CASE WHEN b.no_show = 1 THEN 1 ELSE 0 END) AS "noShows",
-        -- With time added after it was paid, on receipts of its own (lib/booking-extensions.ts).
-        SUM(CASE WHEN b.status = 'confirmed' THEN b.total_price + (SELECT COALESCE(SUM(e.amount), 0) FROM booking_extensions e WHERE e.booking_id = b.id) ELSE 0 END) AS expected
+        COUNT(*) FILTER (WHERE b.status = 'confirmed')::int AS confirmed,
+        COUNT(*) FILTER (WHERE b.status = 'cancelled' AND COALESCE(b.released_unpaid, 0) = 0)::int AS cancelled,
+        COUNT(*) FILTER (WHERE b.status = 'cancelled' AND COALESCE(b.released_unpaid, 0) = 1)::int AS released,
+        COUNT(*) FILTER (WHERE b.status = 'confirmed' AND b.no_show = 1)::int AS "noShows",
+        COALESCE(SUM(${bookedValue("b")}) FILTER (WHERE b.status = 'confirmed'), 0)::float AS expected
       FROM bookings b
-      JOIN courts c ON c.id = b.court_id
       WHERE b.court_id IN (SELECT id FROM courts WHERE venue_id = ?) AND NOT b.test AND b.date >= ? AND b.date <= ?
     `)
-    .get(venueId, from, to)) as {
-    confirmed: number | null;
-    cancelled: number | null;
-    noShows: number | null;
-    expected: number | null;
+    .get(venueId, from, to)) as { confirmed: number; cancelled: number; released: number; noShows: number; expected: number };
+  return {
+    confirmed: Number(row.confirmed),
+    cancelled: Number(row.cancelled),
+    released: Number(row.released),
+    noShows: Number(row.noShows),
+    expected: Math.round(Number(row.expected) * 100) / 100,
   };
 }
 
@@ -1022,7 +1031,7 @@ export async function headlineFigures(venueId: number, from: string, to: string)
     collected: money.collected,
     outstanding: money.outstanding,
     howFull: measureUse(read.records, daysOf(from, to)).courts,
-    cancelledNoShows: (counts.cancelled ?? 0) + (counts.noShows ?? 0),
+    cancelledNoShows: counts.cancelled + counts.noShows,
   };
 }
 
@@ -1063,7 +1072,7 @@ export async function venueReport(venueId: number, from: string, to: string, opt
   // --- bookings and money, one row per booking -----------------------------
   const counts = await bookingCounts(venueId, from, to);
 
-  const expected = counts.expected ?? 0;
+  const expected = counts.expected;
 
   // The money in the booking figures, defined once (docs/features/reporting.md, ADR 0055): what the sales journal holds
   // for each booking played in the period, from the same receipts and credit notes. See `bookingMoney`.
@@ -1132,9 +1141,8 @@ export async function venueReport(venueId: number, from: string, to: string, opt
   const expectedOf = new Map<number, number>();
   for (const row of await db
     .prepare(`
-      SELECT b.court_id AS "courtId", SUM(b.total_price) AS expected
+      SELECT b.court_id AS "courtId", SUM(${bookedValue("b")})::float AS expected
       FROM bookings b
-      JOIN courts c ON c.id = b.court_id
       WHERE b.court_id IN (SELECT id FROM courts WHERE venue_id = ?) AND NOT b.test AND b.date >= ? AND b.date <= ? AND b.status = 'confirmed'
       GROUP BY b.court_id
     `)
@@ -1161,7 +1169,7 @@ export async function venueReport(venueId: number, from: string, to: string, opt
       .prepare(`
         SELECT b.sport AS sport, COUNT(*) AS bookings,
                SUM((b.end_min - b.start_min) * CASE WHEN c.capacity > 1 THEN GREATEST(1, COALESCE(b.players, 1)) ELSE 1 END) / 60.0 AS booked_hours,
-               SUM(b.total_price) AS expected
+               SUM(${bookedValue("b")})::float AS expected
         FROM bookings b
         JOIN courts c ON c.id = b.court_id
         WHERE b.court_id IN (SELECT id FROM courts WHERE venue_id = ?) AND NOT b.test AND b.date >= ? AND b.date <= ? AND b.status = 'confirmed'
@@ -1186,9 +1194,8 @@ export async function venueReport(venueId: number, from: string, to: string, opt
   const monthRows = await db
     .prepare(`
       SELECT substr(b.date, 1, 7) AS month,
-             SUM(b.total_price) AS expected
+             SUM(${bookedValue("b")})::float AS expected
       FROM bookings b
-      JOIN courts c ON c.id = b.court_id
       WHERE b.court_id IN (SELECT id FROM courts WHERE venue_id = ?) AND NOT b.test AND b.date >= ? AND b.date <= ? AND b.status = 'confirmed'
       GROUP BY month
     `)
@@ -1247,10 +1254,11 @@ export async function venueReport(venueId: number, from: string, to: string, opt
 
   const { membershipsExpiringSoon } = await db
     .prepare(`
-      SELECT COUNT(*) AS "membershipsExpiringSoon" FROM memberships
-      WHERE venue_id = ? AND status = 'active' AND expires_on >= ? AND expires_on <= ?
+      SELECT COUNT(*)::int AS "membershipsExpiringSoon" FROM memberships
+      WHERE venue_id = ? AND status = 'active' AND starts_on <= ? AND expires_on >= ? AND expires_on <= ?
     `)
-    .get(venueId, today, addDays(today, EXPIRING_SOON_DAYS)) as {
+    // As the membership list's *lapsing* (lib/store.ts `searchMembershipsForVenue`), which the review links to.
+    .get(venueId, today, today, addDays(today, EXPIRING_SOON_DAYS)) as {
     membershipsExpiringSoon: number;
   };
 
@@ -1281,9 +1289,10 @@ export async function venueReport(venueId: number, from: string, to: string, opt
     days,
     closedDays,
     bookings: {
-      confirmed: counts.confirmed ?? 0,
-      cancelled: counts.cancelled ?? 0,
-      noShows: counts.noShows ?? 0,
+      confirmed: counts.confirmed,
+      cancelled: counts.cancelled,
+      released: counts.released,
+      noShows: counts.noShows,
       hours: soldHours,
     },
     revenue: {
@@ -1309,7 +1318,6 @@ export async function venueReport(venueId: number, from: string, to: string, opt
     bySport,
     ...(extended ? {
       activityUse,
-      hourlyFloorUse: hourlyFloorUse(byWeekdayHour),
       programmes: await programmeActivity(venueId, from, to),
       demand: await demandReport(venueId, from, to),
       competitionAttendance: await competitionAttendanceReport(venueId, from, to, today),
@@ -1321,6 +1329,7 @@ export async function venueReport(venueId: number, from: string, to: string, opt
         membershipsExpiring: Number(membershipsExpiringSoon),
         passes: expiringPasses!,
         resource: days >= 28 && to < today ? resourceOpportunity(resourceUse, floor) : null,
+        upcoming: await upcomingFloor(venueId, today),
       },
     } : {}),
     ...(await bookingSources(venueId, from, to, money)),
@@ -1337,6 +1346,19 @@ export async function venueReport(venueId: number, from: string, to: string, opt
       owed,
     },
   };
+}
+
+/**
+ * The courts' floor over the next seven days from tomorrow, as booked now: measured as the report measures a period
+ * (`readUse`, `measureUse`), day by day, for the operational review (lib/operational-opportunities.ts `upcomingCapacity`).
+ * Today is left out: its hours already gone would read as unsold.
+ */
+async function upcomingFloor(venueId: number, today: string): Promise<OperationalOpportunities["upcoming"]> {
+  const from = addDays(today, 1);
+  const to = addDays(today, 7);
+  const read = await readUse(venueId, from, to);
+  if (!read) return null;
+  return upcomingCapacity(daysOf(from, to).map((date) => ({ date, ...measureUse(read.records, [date]).courts })));
 }
 
 /**

@@ -27,39 +27,35 @@ import { ManagementPrint } from "./ManagementPrint";
 import { ReportDisclosure } from "./ReportDisclosure";
 import { chartDomain, monthIsPartial, occupancyPercent } from "@/lib/report-visuals";
 import type { ManagedVenue } from "./shared";
-import { money, intlTag } from "@/lib/region";
+import { money, intlTag, hourHeading } from "@/lib/region";
+import { STAFF_TAP } from "@/components/ui/Button";
 
 /* ---------------- Reports tab ---------------- */
 
-/** First day of the month `back` months before this one, as YYYY-MM-DD. */
-function monthStart(back: number): string {
-  const now = new Date();
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1));
-  return d.toISOString().slice(0, 10);
-}
-
-/** Today, less `back` days, as YYYY-MM-DD. */
-function daysAgo(back: number): string {
-  const d = new Date(`${todayLocal()}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - back);
-  return d.toISOString().slice(0, 10);
+/** The first day of the month `back` months before the one `today` is in, as YYYY-MM-DD. */
+export function monthStart(today: string, back: number): string {
+  const [y, m] = today.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10);
 }
 
 /**
+ * The quick choices of period, every one counted from the venue's own today (its time zone), never the browser's or
+ * UTC's: at 1 a.m. on the 1st in Kuala Lumpur, UTC is still on the last day of the month before.
+ *
  * The first range is the default, and it is 30 days rather than a calendar
  * quarter on purpose: a quarter that is two-thirds empty averages a good month
  * down to nothing, which reads as "this venue is dead" on the first screen
  * anybody opens.
  */
-const RANGES: [StaffPhrase, (today: string) => { from: string; to: string }][] = [
-  ["rpt.range.last30", () => ({ from: daysAgo(29), to: todayLocal() })],
-  // Weeks start on Monday, counted from the venue's own today (its time zone).
+export const RANGES: [StaffPhrase, (today: string) => { from: string; to: string }][] = [
+  ["rpt.range.last30", (today) => ({ from: addDays(today, -29), to: today })],
+  // Weeks start on Monday.
   ["mgr.rpt.thisWeek", (today) => thisWeek(today)],
   ["mgr.rpt.lastWeek", (today) => lastWeek(today)],
-  ["rpt.range.thisMonth", () => ({ from: monthStart(0), to: todayLocal() })],
+  ["rpt.range.thisMonth", (today) => ({ from: monthStart(today, 0), to: today })],
   // The month the accountant asks for at the start of the next (X1-8): its first day to its last.
-  ["p8b.rpt.lastMonth", () => lastMonth()],
-  ["rpt.range.last3", () => ({ from: monthStart(2), to: todayLocal() })],
+  ["p8b.rpt.lastMonth", (today) => lastMonth(today)],
+  ["rpt.range.last3", (today) => ({ from: monthStart(today, 2), to: today })],
 ];
 
 /** The Monday of the week a date is in, as YYYY-MM-DD. */
@@ -443,6 +439,11 @@ export function ReportsTab({
               <div className="mt-0.5 text-xs text-slate-500">
                 {t("rpt.cancelledBreakdown", { cancelled: report.bookings.cancelled, noShows: report.bookings.noShows })}
               </div>
+              {(report.bookings.released ?? 0) > 0 && (
+                <div className="mt-0.5 text-xs text-slate-500" data-testid="released-holds">
+                  {t.plural("rpt.releasedHolds", report.bookings.released)}
+                </div>
+              )}
               {previous && before(report.bookings.cancelled + report.bookings.noShows, previous.cancelledNoShows, (n) => n.toLocaleString(intlTag(t.locale)), false)}
             </div>
           </div>
@@ -543,7 +544,7 @@ export function ReportsTab({
             </div>
           {/* More than a couple of measures per row: a table, not more colours. */}
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[520px] text-sm">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                   {(["rpt.col.sport", "rpt.col.bookings", "rpt.col.hours", "rpt.col.booked", "rpt.col.collected"] as const).map((h) => (
@@ -582,7 +583,7 @@ export function ReportsTab({
           </ReportDisclosure>
           <ReportDisclosure id="report-capacity" title={t("rpt.layout.capacity")} description={t("rpt.layout.capacityNote")}>
           {report.byWeekdayHour?.length > 0 && <WeekGrid cells={report.byWeekdayHour} />}
-          <ActivityReportPanel activityUse={report.activityUse ?? []} hourly={report.hourlyFloorUse ?? []} programmes={[]} />
+          <ActivityReportPanel activityUse={report.activityUse ?? []} programmes={[]} />
           {/* Per court: a ratio against a limit, so a meter each. */}
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <h3 className="text-sm font-semibold">{t("rpt.courtWork")}</h3>
@@ -684,7 +685,7 @@ export function ReportsTab({
 
           </ReportDisclosure>
           <ReportDisclosure id="report-programmes" title={t("rpt.layout.programmes")} description={t("rpt.layout.programmesNote")}>
-          <ActivityReportPanel activityUse={[]} hourly={[]} programmes={report.programmes ?? []} />
+          <ActivityReportPanel activityUse={[]} programmes={report.programmes ?? []} />
           {report.competitionAttendance && <CompetitionAttendancePanel data={report.competitionAttendance} venueId={report.venueId} />}
           {(!report.programmes?.length && !report.competitionAttendance?.competitions.length && !report.competitionAttendance?.bookings.length && !report.competitionAttendance?.registers.length) && <p className="text-sm text-slate-500">{t("rpt.layout.noProgrammes")}</p>}
           </ReportDisclosure>
@@ -731,44 +732,63 @@ export function ReportsTab({
  * Booked value and money collected are independent measures, not components of
  * a stacked total: passes, adjustments and late cancellation receipts mean
  * expected minus collected is not outstanding (see RevenueLine).
+ *
+ * Bars start at zero (a negative month goes below it), share one axis, and fit the
+ * width they are given: no sideways scroll on a phone. The exact figures are the
+ * table under the chart, which is also what a screen reader reads.
  */
 export function MonthTrend({ months, range }: { months: MonthLine[]; range?: { from: string; to: string } }) {
   const t = useStaffT();
   const { min, max } = chartDomain(months.flatMap((m) => [m.expected, m.collected]));
-  const zero = (0 - min) / (max - min) * 100;
+  const pos = (n: number) => ((n - min) / (max - min)) * 100;
+  const zero = pos(0);
   const ticks = [...new Set([max, 0, min])].sort((a, b) => b - a);
-  const pos = (n: number) => (n - min) / (max - min) * 100;
+  const longMonth = (month: string) => {
+    const [y, m] = month.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(intlTag(t.locale), { month: "long", year: "numeric", timeZone: "UTC" });
+  };
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="month-trend">
       <h3 className="text-sm font-semibold">{t("rpt.takenByMonth")}</h3>
       <p className="mt-1 text-xs text-slate-500">{t("rpt.viz.monthNote")}</p>
-      <div className="mt-2 flex flex-wrap gap-4 text-xs text-slate-600">
-        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-slate-400" aria-hidden="true" />{t("rpt.col.booked")}</span>
-        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-brand-600" aria-hidden="true" />{t("rpt.collected")}</span>
+      <div className="mt-2 flex flex-wrap gap-4 text-xs text-slate-600" aria-hidden="true">
+        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-slate-400" />{t("rpt.col.booked")}</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-brand-600" />{t("rpt.collected")}</span>
       </div>
-      <div className="mt-5 overflow-x-auto pb-2">
-        <div className="flex gap-2" style={{ minWidth: months.length * 108 + 84 }}>
-          <div className="relative mt-2 h-40 w-20 shrink-0 text-right text-[11px] tabular-nums text-slate-500" aria-hidden="true">
+      <div className="mt-4" aria-hidden="true">
+        <div className="flex gap-2">
+          <div className="relative h-40 w-16 shrink-0 text-right text-[11px] tabular-nums text-slate-500">
             {ticks.map((n) => <span key={n} className="absolute right-1 translate-y-1/2" style={{ bottom: pos(n) + "%" }}>{ringgit(n)}</span>)}
           </div>
-          <div className="relative flex flex-1 items-start">
-            {ticks.map((n) => <div key={n} aria-hidden="true" className={"pointer-events-none absolute inset-x-0 border-t " + (n === 0 ? "border-slate-400" : "border-slate-200")} style={{ top: 8 + (1 - pos(n) / 100) * 160 }} />)}
-            {months.map((m, i) => (
-              <div key={m.month} className="min-w-[108px] flex-1 px-1 text-center">
-                <div className="relative mt-2 h-40" aria-hidden="true">
-                  {[m.expected, m.collected].map((v, j) => <div key={j} data-value={v} className={"absolute w-[30%] " + (j === 0 ? "left-[17%] bg-slate-400" : "left-[53%] bg-brand-600")} style={{ bottom: Math.min(zero, pos(v)) + "%", height: Math.abs(pos(v) - zero) + "%" }} />)}
-                </div>
-                <div className="mt-2 text-xs font-medium">{monthLabel(m.month, t.locale, i === 0 || m.month.endsWith("-01"))}</div>
-                {range && monthIsPartial(m.month, range) && <div className="text-[11px] text-slate-500">{t("rpt.viz.partial")}</div>}
-                <dl className="mt-1 space-y-0.5 text-[11px] tabular-nums">
-                  <div><dt className="inline text-slate-500">{t("rpt.col.booked")}: </dt><dd className="inline text-slate-600">{ringgit(m.expected)}</dd></div>
-                  <div><dt className="inline text-slate-500">{t("rpt.collected")}: </dt><dd className="inline font-semibold text-brand-700">{ringgit(m.collected)}</dd></div>
-                </dl>
+          <div className="relative flex h-40 min-w-0 flex-1 gap-1 sm:gap-2">
+            {ticks.map((n) => <div key={n} className={"pointer-events-none absolute inset-x-0 border-t " + (n === 0 ? "border-slate-400" : "border-slate-200")} style={{ bottom: pos(n) + "%" }} />)}
+            {months.map((m) => (
+              <div key={m.month} className="relative h-full min-w-0 flex-1">
+                {[m.expected, m.collected].map((v, j) => <div key={j} data-value={v} className={"absolute w-[38%] " + (j === 0 ? "left-[10%] bg-slate-400" : "left-[52%] bg-brand-600")} style={{ bottom: Math.min(zero, pos(v)) + "%", height: Math.abs(pos(v) - zero) + "%" }} />)}
               </div>
             ))}
           </div>
         </div>
+        <div className="mt-1 flex gap-2">
+          <div className="w-16 shrink-0" />
+          <div className="flex min-w-0 flex-1 gap-1 sm:gap-2">
+            {months.map((m, i) => <div key={m.month} className="min-w-0 flex-1 truncate text-center text-[11px] font-medium text-slate-600">{monthLabel(m.month, t.locale, i === 0 || m.month.endsWith("-01"))}</div>)}
+          </div>
+        </div>
       </div>
+      <table className="mt-3 w-full text-left text-xs tabular-nums">
+        <caption className="sr-only">{t("rpt.takenByMonth")}</caption>
+        <thead><tr className="border-b border-slate-200 text-slate-500">
+          <th scope="col" className="py-1 font-medium">{t("rpt.viz.month")}</th>
+          <th scope="col" className="py-1 text-right font-medium">{t("rpt.col.booked")}</th>
+          <th scope="col" className="py-1 text-right font-medium">{t("rpt.collected")}</th>
+        </tr></thead>
+        <tbody>{months.map((m) => <tr key={m.month} className="border-b border-slate-100 last:border-0">
+          <th scope="row" className="py-1 font-normal">{longMonth(m.month)}{range && monthIsPartial(m.month, range) && <span className="block text-[11px] text-slate-500">{t("rpt.viz.partial")}</span>}</th>
+          <td className="py-1 text-right text-slate-600">{ringgit(m.expected)}</td>
+          <td className="py-1 text-right font-semibold text-brand-700">{ringgit(m.collected)}</td>
+        </tr>)}</tbody>
+      </table>
     </section>
   );
 }
@@ -785,6 +805,7 @@ function shade(fraction: number): string {
 /**
  * How full each hour of each weekday was (lib/reports.ts `fullnessByWeekdayHour`): court-hours booked against
  * court-hours open, Monday first. Each cell carries its percentage as text, so nothing is read by colour alone.
+ * The weekdays are the columns and the hours the rows, so the seven columns fit a phone without scrolling sideways.
  */
 export function WeekGrid({ cells }: { cells: SlotFullness[] }) {
   const t = useStaffT();
@@ -807,49 +828,49 @@ export function WeekGrid({ cells }: { cells: SlotFullness[] }) {
         {[["0%", 0], ["<25%", 0.1], ["25–<50%", 0.3], ["50–<75%", 0.6], ["75–100%", 0.8]].map(([label, value]) => <span key={label} className={"rounded px-2 py-1 " + shade(Number(value))}>{label}</span>)}
         <span className="rounded bg-slate-50 px-2 py-1 text-slate-500">– {t("rpt.viz.closed")}</span>
       </div>
-      <div className="mt-3 overflow-x-auto">
-        <table className="border-separate border-spacing-0.5 text-[11px]" aria-label={t("mgr.rpt.weekGrid")}>
-          <thead>
-            <tr>
-              <th />
-              {hours.map((h) => (
-                <th key={h} scope="col" className="px-0.5 font-medium text-slate-500">
-                  {formatHour(h % 24, t.locale)}{h >= 24 ? " +1" : ""}
+      <table className="mt-3 w-full table-fixed border-separate border-spacing-0.5 text-[11px]" aria-label={t("mgr.rpt.weekGrid")}>
+        <thead>
+          <tr>
+            <th className="w-14" />
+            {days.map((day) => (
+              <th key={day} scope="col" className="font-medium text-slate-500">
+                {day}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {hours.map((h) => {
+            const hour = formatHour(h % 24, t.locale);
+            return (
+              <tr key={h}>
+                <th scope="row" className="whitespace-nowrap pr-1 text-left font-medium text-slate-600">
+                  {hourHeading((h % 24) * 60, t.locale)}{h >= 24 ? " +1" : ""}
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {days.map((day, weekday) => (
-              <tr key={weekday}>
-                <th scope="row" className="pr-1 text-left font-medium text-slate-600">
-                  {day}
-                </th>
-                {hours.map((h) => {
+                {days.map((day, weekday) => {
                   const c = byKey.get(`${weekday}:${h}`);
-                  const hour = formatHour(h % 24, t.locale);
                   if (!c || c.openHours === 0)
                     return (
-                      <td key={h} title={t("mgr.rpt.slotClosed", { day, hour })} className="min-w-[2.25rem] rounded bg-slate-50 py-1 text-center text-slate-300">
+                      <td key={weekday} title={t("mgr.rpt.slotClosed", { day, hour })} className="rounded bg-slate-50 py-1 text-center text-slate-300">
                         –
                       </td>
                     );
                   const fraction = Math.min(1, c.bookedHours / c.openHours);
                   return (
                     <td
-                      key={h}
+                      key={weekday}
                       title={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })}
-                      className={`min-w-[2.25rem] rounded py-1 text-center font-semibold tabular-nums ${shade(fraction)}`}
+                      className={`rounded text-center font-semibold tabular-nums ${shade(fraction)}`}
                     >
-                      <button type="button" className="block min-h-8 w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })} aria-pressed={selected === `${weekday}:${h}`} onClick={() => setSelected(selected === `${weekday}:${h}` ? null : `${weekday}:${h}`)}>{occupancyPercent(fraction, intlTag(t.locale))}</button>
+                      <button type="button" className={`block min-h-8 w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2 ${STAFF_TAP}`} aria-label={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })} aria-pressed={selected === `${weekday}:${h}`} onClick={() => setSelected(selected === `${weekday}:${h}` ? null : `${weekday}:${h}`)}>{occupancyPercent(fraction, intlTag(t.locale))}</button>
                     </td>
                   );
                 })}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            );
+          })}
+        </tbody>
+      </table>
       {chosen && chosen.openHours > 0 && <p className="mt-3 text-sm font-medium text-slate-700" role="status">{t("mgr.rpt.slotTitle", { day: days[chosen.weekday], hour: formatHour(chosen.hour % 24, t.locale), booked: round(chosen.bookedHours), open: round(chosen.openHours) })}</p>}
     </div>
   );

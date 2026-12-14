@@ -90,14 +90,6 @@ export function venueOpportunities(cells: readonly OpportunityCell[], range: { f
   return [...(low ? [{ ...low, kind: "low" as const }] : []), ...(high ? [{ ...high, kind: "high" as const }] : [])];
 }
 
-/** Hypothetical additional booked value, bounded by observed unsold hours. */
-export function opportunityScenario(unsold: number, extra: number, price: number): number {
-  if (![unsold, extra, price].every(Number.isFinite) || unsold < 0 || extra < 0 || price < 0 || extra > unsold) return 0;
-  const cents = extra * price * 100;
-  return Number.isFinite(cents) ? Math.round(cents) / 100 : 0;
-}
-
-
 /** Avoid labelling small positive utilisation as empty or a nearly full slot
  * as completely full. Use a bounded display, not invented bar heights. */
 export function occupancyPercent(fraction: number, locale: string): string {

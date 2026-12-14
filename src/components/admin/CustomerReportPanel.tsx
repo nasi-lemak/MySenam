@@ -56,28 +56,10 @@ export function CustomerReportPanel({ venueId, from, to }: { venueId: number; fr
         </div>
       </div>
 
-      {report.customers > 0 && (
-        <div className="rounded-lg border border-slate-200 bg-white p-3" data-testid="customer-mix">
-          <h4 className="text-sm font-semibold">{t("rpt.viz.customerMix")}</h4>
-          <div className="mt-3 flex h-3 overflow-hidden rounded-sm bg-slate-100" aria-hidden="true">
-            <div className="bg-brand-600" style={{ width: (report.newCustomers / report.customers * 100) + "%" }} />
-            <div className="bg-slate-400" style={{ width: (report.returning / report.customers * 100) + "%" }} />
-          </div>
-          <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs tabular-nums">
-            <span>{t("rpt.viz.newCount", { n: report.newCustomers })}</span>
-            <span>{t("rpt.viz.returnCount", { n: report.returning })}</span>
-          </div>
-          {report.repeatCustomers !== undefined && (
-            <div className="mt-3 border-t border-slate-100 pt-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                <span>{t("rpt.viz.repeatBooking")}</span>
-                <strong className="tabular-nums">{(report.repeatCustomers / report.customers).toLocaleString(intlTag(t.locale), { style: "percent", maximumFractionDigits: 1 })}</strong>
-              </div>
-              <div className="mt-1 h-2 bg-slate-100" aria-hidden="true"><div className="h-full bg-brand-600" style={{ width: (report.repeatCustomers / report.customers * 100) + "%" }} /></div>
-              <p className="mt-1 text-xs text-slate-500">{t("rpt.viz.repeatNote", { n: report.repeatCustomers, total: report.customers })}</p>
-            </div>
-          )}
-        </div>
+      {report.customers > 0 && report.repeatCustomers !== undefined && (
+        <p className="text-sm tabular-nums" data-testid="repeat-customers">
+          {t("rpt.viz.repeatLine", { n: report.repeatCustomers, total: report.customers, pct: (report.repeatCustomers / report.customers).toLocaleString(intlTag(t.locale), { style: "percent", maximumFractionDigits: 0 }) })}
+        </p>
       )}
 
       {report.retention && <CustomerRetentionPanel retention={report.retention} />}

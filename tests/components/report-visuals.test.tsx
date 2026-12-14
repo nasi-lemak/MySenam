@@ -32,18 +32,15 @@ describe("report visuals", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("offers an explicitly hypothetical scenario with a capacity bound", () => {
+  it("states the observation and its evidence, with no invented value or generic advice", () => {
     const report = { from: "2026-10-01", to: "2026-10-31", byWeekdayHour: [
       { weekday: 0, hour: 14, bookedHours: 16, openHours: 80 },
     ] } as VenueReport;
     render(<VenueOpportunities report={report} today="2026-11-01" onHistory={() => {}} />);
     const panel = within(screen.getByTestId("venue-opportunities"));
-    expect(panel.getByText(/20% booked/)).toBeTruthy();
-    fireEvent.change(panel.getByLabelText("Additional hours sold"), { target: { value: "20" } });
-    fireEvent.change(panel.getByLabelText("Price per hour"), { target: { value: "15" } });
-    expect(panel.getByText(/Hypothetical additional booked value: RM300/)).toBeTruthy();
-    fireEvent.change(panel.getByLabelText("Additional hours sold"), { target: { value: "65" } });
-    expect(panel.getByText(/Enter a non-negative price/)).toBeTruthy();
+    expect(panel.getByText("20% booked — 16 of 80 available court-hours across the selected period.")).toBeTruthy();
+    expect(panel.queryByLabelText("Price per hour")).toBeNull();
+    expect(panel.queryByText(/Consider off-peak pricing/)).toBeNull();
   });
 });
 
@@ -52,20 +49,14 @@ describe("opportunity actions", () => {
   const report = { venueId: 57, from: "2026-10-01", to: "2026-10-31", byWeekdayHour: [
     { weekday: 0, hour: 14, bookedHours: 16, openHours: 80 },
   ], opportunityEvidence: [{ weekday: 0, hour: 14, openDates: 4, lowDates: 3, highDates: 0 }] } as VenueReport;
-  it("links to the selected venue and supports snoozing and restoring", () => {
-    window.localStorage.clear();
+  it("links to the next such day at the selected venue", () => {
     render(<VenueOpportunities report={report} today="2026-11-01" onHistory={() => {}} />);
     expect(screen.getByText(/3 of 4 eligible dates/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Review schedule and waitlist" }).getAttribute("href")).toContain("venue=57&date=2026-11-02");
+    // 1 November 2026 is a Sunday: the next Monday is the 2nd.
+    expect(screen.getByRole("link", { name: "Open the schedule for 2026-11-02" }).getAttribute("href")).toBe("/admin?tab=schedule&venue=57&date=2026-11-02");
     expect(screen.getByRole("link", { name: "Prepare promotion" }).getAttribute("href")).toContain("venue=57&oppDay=0&oppHour=14");
-    fireEvent.click(screen.getByRole("button", { name: "Snooze 7 days" }));
-    expect(screen.queryByRole("link", { name: "Prepare promotion" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show again" }));
-    expect(screen.getByRole("link", { name: "Prepare promotion" })).toBeTruthy();
-    window.localStorage.clear();
   });
   it("does not offer pricing or promotion actions without permission", () => {
-    window.localStorage.clear();
     render(<StaffMayProvider may={{ courtChange: false, promos: false }}><VenueOpportunities report={report} today="2026-11-01" onHistory={() => {}} /></StaffMayProvider>);
     expect(screen.queryByRole("link", { name: "Prepare promotion" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Review court pricing" })).toBeNull();

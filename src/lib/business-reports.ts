@@ -163,6 +163,7 @@ export function addBranches(columns: BranchColumn[]): BranchesTotal {
     bookings: {
       confirmed: add(of((r) => r.bookings.confirmed)),
       cancelled: add(of((r) => r.bookings.cancelled)),
+      released: add(of((r) => r.bookings.released ?? 0)),
       noShows: add(of((r) => r.bookings.noShows)),
       hours: hours2(of((r) => r.bookings.hours)),
     },
