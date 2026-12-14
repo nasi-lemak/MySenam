@@ -19,6 +19,7 @@ export interface CourtProposalView {
   endMin: number;
   path: string | null;
   state: "proposed" | "confirmed" | "unavailable";
+  calendarAvailable: boolean;
 }
 
 export function readCourtProposal(body: Record<string, unknown>): CourtProposalInput | null {
@@ -58,15 +59,15 @@ export async function proposeGroupCourt(id: string, ownerId: number, input: Cour
 }
 
 /** Never expose a proposal for a venue that has since stopped being publicly listed. */
-export async function groupCourtProposal(plan: GroupPlanView, scope?: number[]): Promise<CourtProposalView | null> {
+async function readGroupPlanCourt(plan: GroupPlanView, scope?: number[]) {
   if (plan.selected === null) return null;
   const date = plan.options[plan.selected]?.date;
   if (!date) return null;
   const row = await getDb().prepare(`
     SELECT v.id AS venue_id, v.name AS venue_name, c.id AS court_id, c.name AS court_name,
-      v.time_zone, v.lat, v.lng, p.proposed_start_min AS start_min,
+      v.time_zone, v.lat, v.lng, v.address AS venue_address, p.proposed_start_min AS start_min,
       p.booking_linked_at IS NOT NULL AS linked,
-      b.status, b.payment_status, b.deposit_paid, b.hold_until
+      b.status, b.payment_status, b.deposit_paid, b.hold_until, b.code AS booking_code, b.id AS booking_id
     FROM group_plans p JOIN venues v ON v.id = p.proposed_venue_id
       JOIN courts c ON c.id = p.proposed_court_id AND c.venue_id = v.id
     LEFT JOIN bookings b ON b.id = p.linked_booking_id AND b.user_id = p.owner_id AND b.court_id = c.id
@@ -74,19 +75,43 @@ export async function groupCourtProposal(plan: GroupPlanView, scope?: number[]):
       AND b.end_min = p.proposed_start_min + ?
     WHERE p.id = ? AND p.expires_at > now() AND ${LISTED_PUBLICLY} AND v.access = 'public'
   `).get(date, plan.choices.sport, plan.choices.minutes, plan.id) as { venue_id: number; venue_name: string; court_id: number; court_name: string;
-    time_zone: string | null; lat: number | null; lng: number | null; start_min: number;
+    time_zone: string | null; lat: number | null; lng: number | null; start_min: number; venue_address: string; booking_code: string | null; booking_id: number | null;
     linked: boolean; status: string | null; payment_status: string | null; deposit_paid: number | string | null; hold_until: string | null } | undefined;
   if (!row || (scope && !scope.includes(row.venue_id))) return null;
   const state = !row.linked ? "proposed" : row.status !== null && row.payment_status !== null &&
     standingGroupBooking({ status: row.status, payment_status: row.payment_status, deposit_paid: row.deposit_paid ?? 0, hold_until: row.hold_until })
     ? "confirmed" : "unavailable";
-  const past = isPastSlot(date, row.start_min / 60, venueZoneOf(row));
+  const timeZone = venueZoneOf(row);
+  const past = isPastSlot(date, row.start_min / 60, timeZone);
   const query = new URLSearchParams({ date, sport: plan.choices.sport, court: String(row.court_id),
     start: String(row.start_min), minutes: String(plan.choices.minutes) });
   if (plan.choices.people > 1) query.set("places", String(plan.choices.people));
-  return {
+  const view: CourtProposalView = {
     venueName: row.venue_name, courtName: row.court_name, startMin: row.start_min,
     endMin: row.start_min + plan.choices.minutes,
-    state, path: past || state !== "proposed" ? null : withSource(`/venue/${row.venue_id}?${query}`, "shared"),
+    state, calendarAvailable: state === "confirmed" && !past,
+    path: past || state !== "proposed" ? null : withSource(`/venue/${row.venue_id}?${query}`, "shared"),
   };
+  return { view, date, timeZone, venueAddress: row.venue_address, bookingCode: row.booking_code, bookingId: row.booking_id };
+}
+
+export async function groupCourtProposal(plan: GroupPlanView, scope?: number[]): Promise<CourtProposalView | null> {
+  return (await readGroupPlanCourt(plan, scope))?.view ?? null;
+}
+
+/** Calendar data is deliberately independent of the booking code, price and plan link. */
+export async function groupPlanCalendarDetails(plan: GroupPlanView, scope?: number[]) {
+  const found = await readGroupPlanCourt(plan, scope);
+  if (!found?.view.calendarAvailable) return null;
+  return { date: found.date, timeZone: found.timeZone, venueName: found.view.venueName,
+    courtName: found.view.courtName, venueAddress: found.venueAddress,
+    startMin: found.view.startMin, endMin: found.view.endMin };
+}
+
+/** Only an authenticated organiser may obtain these server-only handoff identifiers. */
+export async function groupPlanHostBooking(plan: GroupPlanView, scope?: number[]) {
+  if (!plan.owner) return null;
+  const found = await readGroupPlanCourt(plan, scope);
+  if (!found?.view.calendarAvailable || !found.bookingCode || found.bookingId === null) return null;
+  return { code: found.bookingCode, id: found.bookingId };
 }
