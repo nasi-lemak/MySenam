@@ -163,7 +163,7 @@ describe("group date polls", () => {
     expect(standingGroupBooking({ ...held, status: "cancelled", payment_status: "paid" })).toBe(false);
   });
 
-  it("links only a matching standing booking of the organiser and stops reporting confirmation if it moves or is cancelled", async () => {
+  it("links only a matching standing booking of the organiser and stops reporting confirmation if ownership changes or it is cancelled", async () => {
     const organiser = await user(8);
     const other = await user(9);
     const venue = await createVenue({ name: "Group booking arena", area: "Petaling Jaya", address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
