@@ -37,6 +37,7 @@ const ms: Record<keyof typeof en, string> = {
   "fill.socialText": "Sesi sosial {sport} mesra pemula — {venue}, {date}, {time}. Cadangan sahaja. Sahkan gelanggang, penganjur, kapasiti, keselamatan dan harga sebelum menerbitkan.",
   "fill.socialNote": "Salin dan sesuaikan draf. Tiada jadual atau mesej dibuat. Gunakan aliran tempahan atau program biasa.",
   "fill.history": "Aktiviti tawaran · 30 hari lalu dan akan datang",
+  "fill.observed": "{n} tempahan disahkan tanpa pegangan · nilai tempahan direkodkan {value} · diskaun direkodkan {discount}",
   "fill.historyNote": "Penggunaan kod ialah penebusan diperhatikan, bukan bukti tempahan tambahan atau hasil bersih.",
   "fill.noOffers": "Belum ada tawaran dijejaki.",
   "fill.uses": "{n} daripada {max} penggunaan",
