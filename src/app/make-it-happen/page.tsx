@@ -3,6 +3,8 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { PlayIntentAction } from "@/components/PlayIntentAction";
+import { VenueDemandConsent } from "@/components/VenueDemandConsent";
+import { myVenueDemandConsents } from "@/lib/court-fill-demand";
 import { PlayMatchAction } from "@/components/PlayMatchAction";
 import { PlayMatchPanel } from "@/components/PlayMatchPanel";
 import { myMatchConsent, myPlayMatches } from "@/lib/play-matches";
@@ -34,6 +36,7 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
   const [t, sports, areas, saved] = await Promise.all([serverT(), sportsOfferedAt(undefined, { courtsOnly: true }), listAreas(), user ? myPlayIntents(user.id) : Promise.resolve([])]);
   const [matches, consent] = user ? await Promise.all([myPlayMatches(user.id), myMatchConsent(user.id)]) : [[], null] as [Awaited<ReturnType<typeof myPlayMatches>>, null];
   const consentId = consent?.id ?? null;
+  const demandConsents = new Set(user ? await myVenueDemandConsents(user.id) : []);
   const intent = intentFromQuery(q, sports, areas);
   const run = q.run === "1";
   const result = run && intent ? await makeItHappen(intent, user?.id ?? null) : null;
@@ -142,6 +145,7 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
             <PlayMatchAction key={s.id + ":on"} label="pmatch.enable" command={{ action: "consent", id: s.id, on: true }} />
           </>}
           {consentId === s.id && <p className="text-sm font-semibold">{t("pmatch.enabled")}</p>}
+          <VenueDemandConsent key={s.id + ":" + demandConsents.has(s.id)} id={s.id} on={demandConsents.has(s.id)} />
           <PlayIntentAction removeId={s.id} />
         </li>)}
       </ul>}
