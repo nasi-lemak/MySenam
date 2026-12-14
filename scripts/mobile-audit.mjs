@@ -659,7 +659,7 @@ async function main() {
     await new Promise(() => {});
   }
   const local = "/opt/pw-browsers/chromium";
-  const browser = await chromium.launch({ executablePath: fs.existsSync(local) ? local : undefined, headless: true });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? (fs.existsSync(local) ? local : undefined), headless: true });
   const report = { when: new Date().toISOString(), url: server ? "(started by this script)" : url, profile: { ...PROFILE, lang: LANG || "en", phone: PHONE.viewport, tablet: TABLET.viewport, runs: RUNS }, data: { ...data, desk: undefined, customer: data.customer ? { booking: data.customer.booking } : null }, perf: {}, a11y: null, keyboard: null, lang: null };
   try {
     if (ONLY.has("perf")) {
