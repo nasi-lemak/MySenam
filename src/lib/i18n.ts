@@ -1483,6 +1483,13 @@ const EN = {
   "classes.enrolFailed": "Enrolment failed",
 
   // Looking up a booking
+  "err.BOOKING_MANAGEMENT_REQUIRED": "Open your signed booking link or sign in to manage this booking.",
+  "mine.recoveryTitle": "Booking found — verify access",
+  "mine.recoveryNote": "Open the link from your booking confirmation, sign in to the account that owns the booking, or request a fresh email. If you no longer have access to that email or never provided one, contact the venue.",
+  "mine.recoverySend": "Email my booking link",
+  "mine.recoverySent": "If an email address is recorded on the booking, a recovery link has been requested. Check your inbox and spam folder.",
+  "mine.recoverySubject": "Your MySenam booking recovery link",
+  "mine.recoveryBody": "You requested access to your booking. Open this private link within 30 minutes: {link}. If you did not request this, ignore this email.",
   "mine.title": "My Booking",
   "mine.intro": "Enter your booking code and the phone number you booked with.",
   "mine.code": "Booking code",
