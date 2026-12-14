@@ -152,6 +152,8 @@ log) keep. One small helper does it for every page and route
   query and none of its headers (`src/instrumentation.ts`,
   `src/lib/error-log.ts`), and the deploy kit's proxy keeps no access log.
 
+Staff customer lookup, participant lookup, customer notes, personal data export and entry options now use the same header in the B153 draft; company account booker removal uses a JSON body. Export is fetched with `private, no-store` and downloaded as a local blob, not a navigation link. Staff permissions and rate limits still apply. Review proxy configuration to ensure the custom header is not logged. These new changes await verification.
+
 Checked in `tests/booking-phone.test.ts` (every read: a phone in the address
 not read; the header found, answered privately, a wrong number not found; the
 link and the account still accepted; the limit shared; an error filed without

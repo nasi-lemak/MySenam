@@ -13,6 +13,13 @@ import fs from "fs";
 import path from "path";
 import { NextRequest } from "next/server";
 import { onRequestError } from "../src/instrumentation";
+import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
+import { saveAccount, addBooker, listAccounts } from "../src/lib/accounts";
+import { GET as staffLookup } from "../src/app/api/admin/customer-lookup/route";
+import { GET as staffParticipants } from "../src/app/api/admin/participants/route";
+import { GET as staffNotes } from "../src/app/api/admin/customer-notes/route";
+import { GET as staffExport } from "../src/app/api/admin/data-request/route";
+import { DELETE as staffRemoveBooker } from "../src/app/api/admin/accounts/bookers/route";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { BOOKING_PHONE_HEADER, bookingPhone, withBookingPhone } from "../src/lib/booking-phone";
 import { getDb } from "../src/lib/db";
@@ -38,6 +45,8 @@ import { GET as reschedule } from "../src/app/api/bookings/reschedule/route";
  */
 
 let courtId: number;
+let staffVenue: number;
+let staffCookie: string;
 let n = 0;
 let ip = 0;
 // Each booking its own hour: twelve a day, from three days ahead, well inside the booking window.
@@ -76,6 +85,10 @@ beforeAll(async () => {
   const c = await createCourt({ venueId: v.venue.id, name: "Court 1", sport: "badminton", offPeakRate: 20, peakRate: 30 });
   if (!c.ok) throw new Error(c.error);
   courtId = c.court.id;
+  staffVenue = v.venue.id;
+  const admin = await createAdmin({ name: "Header Manager", email: "header-manager@header.test", password: "manager-password-1", venueId: staffVenue, role: "manager" });
+  if (!admin.ok) throw new Error(admin.error);
+  staffCookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(admin.admin.id)).token}`;
 });
 beforeEach(() => resetRateLimits());
 
@@ -184,8 +197,53 @@ describe("nothing keeps the header", () => {
   });
 });
 
+
+describe("staff customer phone privacy (B153)", () => {
+  it("ignores old URL numbers and accepts a header for customer lookup, participants, notes and export", async () => {
+    const b = await booked();
+    const base = "?venueId=" + staffVenue;
+    const legacy = "&phone=" + b.phone;
+    const auth = { cookie: staffCookie };
+    const privateHeaders = { ...auth, ...header(b.phone) };
+    const none = await staffLookup(get("/api/admin/customer-lookup" + base + legacy, auth));
+    expect(none.status).toBe(200);
+    expect(await none.json()).toEqual({ customers: [] });
+    const known = await staffLookup(get("/api/admin/customer-lookup" + base, privateHeaders));
+    expect(known.status).toBe(200);
+    expect(JSON.stringify(await known.json())).toContain("Nurul");
+    expect(known.headers.get("Cache-Control")).toBe("private, no-store");
+    for (const [route, url] of [
+      [staffParticipants, "/api/admin/participants"],
+      [staffNotes, "/api/admin/customer-notes"],
+      [staffExport, "/api/admin/data-request"],
+    ] as const) {
+      expect((await route(get(url + base + legacy, auth))).status, url).toBe(400);
+      const res = await route(get(url + base, privateHeaders));
+      expect(res.status, url).toBe(200);
+      expect(res.headers.get("Cache-Control"), url).toBe("private, no-store");
+      expect((await route(get(url + base, header(b.phone)))).status, url).toBe(401);
+    }
+  });
+
+  it("does not remove a booker from a URL alone; a JSON body removes the intended booker", async () => {
+    const number = phone();
+    const account = await saveAccount(staffVenue, { name: "Header Company", email: "office@header.test" });
+    if (!account.ok) throw new Error(account.error);
+    const accountId = account.account.id;
+    expect(await addBooker(staffVenue, accountId, { name: "Header Booker", phone: number })).toMatchObject({ ok: true });
+    const url = "/api/admin/accounts/bookers";
+    const remove = (tail: string, body?: unknown) => staffRemoveBooker(new NextRequest("http://localhost" + url + tail, {
+      method: "DELETE", headers: { cookie: staffCookie, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }));
+    expect((await remove("?venueId=" + staffVenue + "&accountId=" + accountId + "&phone=" + number)).status).toBe(400);
+    expect(JSON.stringify(await listAccounts(staffVenue))).toContain(number);
+    expect((await remove("", { venueId: staffVenue, accountId, phone: number })).status).toBe(200);
+    expect(JSON.stringify(await listAccounts(staffVenue))).not.toContain(number);
+  });
+});
+
 describe("no page asks with the phone in the address", () => {
-  it("only staff routes, B153's, still take a customer's number there", () => {
+  it("neither customer nor staff pages put phone numbers in the URL", () => {
     const found: string[] = [];
     const walk = (dir: string) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -195,7 +253,7 @@ describe("no page asks with the phone in the address", () => {
           fs.readFileSync(full, "utf8")
             .split("\n")
             .forEach((line, i) => {
-              if (/[?&]phone=/.test(line) && !line.includes("/api/admin/") && !full.includes(path.join("app", "api", "admin"))) found.push(`${path.relative(process.cwd(), full)}:${i + 1}`);
+              if (/[?&]phone=/.test(line)) found.push(`${path.relative(process.cwd(), full)}:${i + 1}`);
             });
       }
     };

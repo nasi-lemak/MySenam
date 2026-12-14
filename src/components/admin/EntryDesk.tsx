@@ -1,5 +1,6 @@
 "use client";
 
+import { withBookingPhone } from "@/lib/booking-phone";
 import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
 import type { EntryCount, EntryOptions, EntryResource, OpenEntry } from "@/lib/entries";
@@ -68,7 +69,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
     e.preventDefault();
     setError(null);
     setNotice(null);
-    const res = await fetch(`/api/admin/entries?venueId=${venueId}&courtId=${resource.courtId}&phone=${encodeURIComponent(phone.trim())}`, { cache: "no-store" });
+    const res = await fetch(`/api/admin/entries?venueId=${venueId}&courtId=${resource.courtId}`, withBookingPhone(phone.trim()));
     const data = await readJson(res).catch(() => ({}));
     if (!res.ok) return setError(t.err(data, t("nbk.desk.failed")));
     if (!name && data.knownName) setName(data.knownName);

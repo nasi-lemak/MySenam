@@ -1,5 +1,6 @@
 "use client";
 
+import { withBookingPhone } from "@/lib/booking-phone";
 import { readJson } from "@/lib/read-response";
 import { useStaffMay } from "./StaffMay";
 import { ActivityGlyph } from "@/components/Glyph";
@@ -835,7 +836,7 @@ export function BookingsTab({
   /** What the note has said and who changed it, newest first (lib/customer-notes.ts `noteHistory`): the venue's staff's, as the note is. */
   async function showNoteHistory(b: AdminBookingRow) {
     setError(null);
-    const res = await fetch(`/api/admin/customer-notes?venueId=${b.venueId}&phone=${encodeURIComponent(b.phone)}&history=1`, { cache: "no-store" });
+    const res = await fetch(`/api/admin/customer-notes?venueId=${b.venueId}&history=1`, withBookingPhone(b.phone));
     const data = await readJson(res);
     if (!res.ok) return setError(t.err(data, t("bk.noteFailed")));
     const changes = (data.history ?? []) as { action: string; previous: string | null; note: string | null; changedBy: string | null; changedAt: string }[];

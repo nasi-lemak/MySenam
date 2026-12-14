@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { denyVenue, isOwner, requireAdmin } from "@/lib/admin-auth";
 import { logAction } from "@/lib/activity";
 import { contactCodesAvailable, openNoticeTasks, claimsPossible } from "@/lib/contact-guardians";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 /**
  * Participants at the counter (lib/participants.ts; ADR 0023).
  *
- * `?venueId&phone`: the participants this venue knows (added here, or with a
+ * `?venueId&` with `X-Booking-Phone`: the participants this venue knows (added here, or with a
  * booking, application, sign-off, induction, waiver, concession proof,
  * membership or pass here or at another branch of its business) whose guardian is on that number, for staff to
  * choose from: a child to induct or sign off, never a match that decides
@@ -40,17 +41,17 @@ export async function GET(req: NextRequest) {
   if (review && admin.role === "desk")
     return NextResponse.json({ error: "Front-desk accounts cannot change this. Ask a manager.", code: "MANAGER_ONLY" }, { status: 403 });
   if (review &&!req.nextUrl.searchParams.get("venueId") && isOwner(admin))
-    return NextResponse.json({ participants: await withRequests(await reviewQueue({ owner: true }), null), codesPossible: contactCodesAvailable(), claimsPossible: claimsPossible() }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ participants: await withRequests(await reviewQueue({ owner: true }), null), codesPossible: contactCodesAvailable(), claimsPossible: claimsPossible() }, { headers: PRIVATE_ANSWER });
   const venueId = Number(req.nextUrl.searchParams.get("venueId"));
   if (!Number.isInteger(venueId) || venueId <= 0) return NextResponse.json({ error: "venueId is required." }, { status: 400 });
   const denied = denyVenue(admin, venueId);
   if (denied) return denied;
-  if (review) return NextResponse.json({ participants: await withRequests(await reviewQueue({ venueId }), [venueId]), codesPossible: contactCodesAvailable(), claimsPossible: claimsPossible() }, { headers: { "Cache-Control": "no-store" } });
-  const phone = req.nextUrl.searchParams.get("phone") ?? "";
+  if (review) return NextResponse.json({ participants: await withRequests(await reviewQueue({ venueId }), [venueId]), codesPossible: contactCodesAvailable(), claimsPossible: claimsPossible() }, { headers: PRIVATE_ANSWER });
+  const phone = bookingPhone(req) ?? "";
   if (phone.replace(/\D/g, "").length < 7) return NextResponse.json({ error: "phone is required." }, { status: 400 });
   return NextResponse.json(
     { participants: await withRequests(await participantsForVenue(venueId, phone), [venueId]), codesPossible: contactCodesAvailable(), claimsPossible: claimsPossible() },
-    { headers: { "Cache-Control": "no-store" } }
+    { headers: PRIVATE_ANSWER }
   );
 }
 

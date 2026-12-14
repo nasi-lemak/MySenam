@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { withBookingPhone } from "@/lib/booking-phone";
 import { readJson } from "@/lib/read-response";
 import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 import { shortDate } from "@/lib/region";
@@ -119,7 +120,7 @@ export function CounterLookup({
     }
     const timer = window.setTimeout(async () => {
       try {
-        const res = await fetch(`/api/admin/customer-lookup?venueId=${venueId}&phone=${encodeURIComponent(digits)}`, { cache: "no-store" });
+        const res = await fetch(`/api/admin/customer-lookup?venueId=${venueId}`, withBookingPhone(digits));
         const data = res.ok ? await readJson(res) : null;
         if (mine !== asked.current) return;
         setFailed(!res.ok);

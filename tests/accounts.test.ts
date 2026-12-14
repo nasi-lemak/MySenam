@@ -102,7 +102,7 @@ describe("opening an account", () => {
       new NextRequest("http://localhost/api/admin/accounts/bookers", { method: "POST", headers: { cookie }, body: JSON.stringify({ venueId, accountId: "x", name: "A", phone: "0123456789" }) })
     );
     expect(add.status).toBe(400);
-    const remove = await removeBookerRoute(new NextRequest(`http://localhost/api/admin/accounts/bookers?venueId=${venueId}&accountId=abc&phone=0123456789`, { method: "DELETE", headers: { cookie } }));
+    const remove = await removeBookerRoute(new NextRequest("http://localhost/api/admin/accounts/bookers", { method: "DELETE", headers: { cookie }, body: JSON.stringify({ venueId, accountId: "abc", phone: "0123456789" }) }));
     expect(remove.status).toBe(400);
   });
 });

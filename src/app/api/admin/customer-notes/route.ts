@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { logAction } from "@/lib/activity";
 import { customerNote, noteHistory, setCustomerNote } from "@/lib/customer-notes";
@@ -15,16 +16,17 @@ async function staffAt(req: NextRequest, raw: unknown) {
 }
 
 /**
- * `?venueId&phone` → the venue's note on that customer (lib/customer-notes.ts); with `history=1`, the note's changes too, newest first,
+ * `?venueId&` with `X-Booking-Phone` → the venue's note on that customer (lib/customer-notes.ts); with `history=1`, the note's changes too, newest first,
  * each with the text before and after, who and when. The same staff see both: the venue's, checked here for either.
  */
 export async function GET(req: NextRequest) {
   const at = await staffAt(req, req.nextUrl.searchParams.get("venueId"));
   if (at instanceof NextResponse) return at;
-  const phone = req.nextUrl.searchParams.get("phone") ?? "";
+  const phone = bookingPhone(req) ?? "";
+  if (!phone.trim()) return NextResponse.json({ error: "phone is required." }, { status: 400 });
   return NextResponse.json(
     { note: await customerNote(at.venueId, phone), ...(req.nextUrl.searchParams.get("history") === "1" ? { history: await noteHistory(at.venueId, phone) } : {}) },
-    { headers: { "Cache-Control": "no-store" } }
+    { headers: PRIVATE_ANSWER }
   );
 }
 
