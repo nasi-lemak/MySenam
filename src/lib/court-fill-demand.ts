@@ -1,6 +1,11 @@
 import { getDb } from "./db";
 import { validPlanToken } from "./group-plans";
 import { isMarketplace } from "./mode";
+import { instantOf } from "./interval";
+import { installZone, todayISO } from "./time";
+import { demandBand, type DemandBand } from "./court-fill-capacity";
+
+export { demandBand, DEMAND_MIN_COHORT, type DemandBand } from "./court-fill-capacity";
 
 /** Independent consent: a private saved search or player-matching opt-in is never enough. */
 export async function setVenueDemandConsent(userId: number, id: string, on: boolean): Promise<boolean> {
@@ -18,20 +23,23 @@ export async function myVenueDemandConsents(userId: number): Promise<string[]> {
   return rows.map(r => r.id);
 }
 
-/** Fixed sport/area/date buckets only. A band is not a count of people or a forecast of bookings. */
-export type DemandBand = "5–9" | "10–19" | "20–49" | "50+" | null;
-export function demandBand(n: number): DemandBand {
-  return n < 5 ? null : n < 10 ? "5–9" : n < 20 ? "10–19" : n < 50 ? "20–49" : "50+";
-}
-
-export async function venueDemandBand(area: string, sport: string, date: string): Promise<DemandBand> {
+/**
+ * The band of consented demand for one fixed bucket: an area, one activity and one date (ADR 0113, the privacy review in
+ * docs/architecture/privacy.md#make-it-happen-requests). Counted as distinct accounts, declared adults with a confirmed
+ * email, whose request still stands and still counts now, and who let it count before the venue's day began (`zone`):
+ * somebody joining shows from the next day, together with everybody else who joined that day, never on its own; a
+ * request taken out, ended or removed leaves at once. Never a count, a time, a budget or who.
+ */
+export async function venueDemandBand(area: string, sport: string, date: string, zone?: string): Promise<DemandBand> {
   if (!isMarketplace()) return null;
+  const where = zone ?? installZone();
+  const dayBegan = instantOf(todayISO(where), 0, where).toISOString();
   const row = await getDb().prepare(`
     SELECT COUNT(DISTINCT i.user_id)::int AS n
     FROM play_intents i JOIN users u ON u.id = i.user_id JOIN player_profiles p ON p.user_id = i.user_id
     WHERE i.area = ? AND i.sport = ? AND i.play_date = ? AND i.expires_at > now()
-      AND i.venue_demand_opted_at IS NOT NULL
+      AND i.venue_demand_opted_at IS NOT NULL AND i.venue_demand_opted_at < ?::timestamptz
       AND u.email_confirmed_at IS NOT NULL AND p.adult = 1
-  `).get(area, sport, date) as { n: number };
+  `).get(area, sport, date, dayBegan) as { n: number };
   return demandBand(Number(row.n));
 }

@@ -169,6 +169,7 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   // Fill My Empty Courts: a manager scans demand and approves a discount code (lib/court-fill.ts); the route checks the role too.
   "GET /api/admin/court-fill": "manager",
   "POST /api/admin/court-fill": "manager",
+  "PUT /api/admin/court-fill": "manager",
   "GET /api/admin/court-links": "desk",
   "POST /api/admin/court-links": "manager",
   "POST /api/admin/courts": "manager",

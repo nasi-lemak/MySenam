@@ -82,6 +82,14 @@ export const POLICIES = {
   /** A manager approving a Fill My Empty Courts code, per staff account: each makes a promotion. */
   courtFillApprove: { limit: 10, windowMs: 60 * MINUTE },
   /**
+   * Fill My Empty Courts' demand band, per venue whoever reads it (ADR 0113): watching one bucket again and again is how
+   * a single person's leaving would be timed, so a venue reads at most this many bands a day; past it the hours are
+   * still shown, the band is not.
+   */
+  courtFillDemand: { limit: 40, windowMs: 24 * 60 * MINUTE },
+  /** A manager changing the venue's Fill My Empty Courts limits, per staff account. */
+  courtFillSettings: { limit: 20, windowMs: 60 * MINUTE },
+  /**
    * The venue's own staff booking at their venue, per staff account rather than per address (lib/booking-limit.ts, B139):
    * a busy counter's walk-ins, the walk-in sheet's tries and refusals, and a desk login shared through a shift, five a
    * minute held for an hour; not a script. A setting for the owner to confirm.
