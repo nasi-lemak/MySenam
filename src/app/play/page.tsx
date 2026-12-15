@@ -7,7 +7,7 @@ import { minePlaces, PlayGames, PlayLadders, PlayLeagues, PlayTournaments } from
 import { PlayCommunity, PlayHero, PlayModes, YourPlay } from "@/components/play/PlayHub";
 import { PlaySportChips } from "@/components/play/PlaySportChips";
 import { playerPreferences } from "@/lib/player-preferences-read";
-import { defaultPreferences } from "@/lib/player-preferences";
+import { defaultPreferences, wantsActivity } from "@/lib/player-preferences";
 import { compactPlayDashboard } from "@/lib/journey-priority";
 import { PreferenceShortcuts } from "@/components/PreferenceShortcuts";
 import { PlayRecommendations } from "@/components/PlayRecommendations";
@@ -181,7 +181,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
 
       {upcoming?.recent && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
       {signedIn && !venueIds && isMarketplace() && sharedId === null && prefs.enabled && <>
-        <PlayRecommendations />
+        {(wantsActivity(prefs, "court") || wantsActivity(prefs, "social") || wantsActivity(prefs, "learning")) && <PlayRecommendations />}
         <PreferenceShortcuts t={t} preferences={prefs} offered={offered} />
       </>}
       <section className={`${PLAYER_PANEL} px-4 py-3`} aria-label={t("games.code.title")} data-testid="play-invite-code">
