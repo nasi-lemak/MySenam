@@ -37,7 +37,10 @@ export async function findAlternativeSlots(input: SearchInput & { fromMin: numbe
   const slots: AlternativeSlot[] = [];
   for (const window of alternativeWindows(input.date, input.fromMin, input.toMin, today)) {
     const results = await find({ ...input, date: window.date, fromMin: window.fromMin, toMin: window.toMin, sort: "soonest", limit: 20 });
-    const result = results.find((r) => r.startMin >= window.fromMin && r.startMin <= window.toMin);
+    // Prefer the returned start nearest the requested window for an earlier option.
+    // The engine limits results, so this is not a claim to find the global nearest slot.
+    const matches = results.filter((r) => r.startMin >= window.fromMin && r.startMin <= window.toMin);
+    const result = window.kind === "earlier" ? matches.reduce<SearchResult | undefined>((best, r) => !best || r.startMin > best.startMin ? r : best, undefined) : matches[0];
     if (result) slots.push({ window, result });
     if (slots.length >= ALTERNATIVE_RESULT_LIMIT) break;
   }
