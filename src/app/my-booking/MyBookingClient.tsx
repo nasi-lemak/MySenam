@@ -1,5 +1,7 @@
 "use client";
 
+import { PLAYER_PAGE, PLAYER_RECORD, PLAYER_PANEL, PLAYER_LINK } from "@/components/ui/player-surface";
+import { PlayerHeading } from "@/components/ui/PlayerHeading";
 import { readJson } from "@/lib/read-response";
 import { withBookingPhone } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
@@ -318,18 +320,13 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   const b = result?.booking;
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("mine.title")}</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          {signedIn ? t("mine.signedInIntro") : t("mine.intro")}
-        </p>
-      </div>
+    <div className={`mx-auto ${signedIn && !result ? "max-w-3xl" : "max-w-lg"} ${PLAYER_PAGE}`}>
+      <PlayerHeading title={t("mine.title")} description={signedIn ? t("mine.signedInIntro") : t("mine.intro")} />
 
       {confirmDialog}
       {/* Signed in and looking at one booking: the way back to all of them. */}
       {signedIn && result && (
-        <button type="button" onClick={backToList} className="inline-flex min-h-9 items-center text-sm font-medium text-brand-700 hover:underline">
+        <button type="button" onClick={backToList} className={PLAYER_LINK}>
           ← {t("mine.allMine")}
         </button>
       )}
@@ -341,13 +338,13 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       {signedIn && !result && <YourUsual />}
       {signedIn && !result && <PlayerJourneyLinks page="booking" knownSignedIn={signedIn} />}
       {signedIn && !result && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4" data-testid="my-booking-to-account">
+        <div className={`${PLAYER_PANEL} p-4`} data-testid="my-booking-to-account">
           <Link href="/account" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("hub.toAccountGo")} →</Link>
           <div className="text-sm text-fg-muted">{t("hub.paymentsPasses")} · {t("hub.familyGuests")} · {t("hub.settings")}</div>
         </div>
       )}
       {signedIn === false && !result && onDevice.length > 0 && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="device-bookings">
+        <section className={`${PLAYER_PANEL} p-4`} data-testid="device-bookings">
           <h2 className="text-sm font-semibold text-slate-800">{t("mine.onDevice")}</h2>
           <ul className="mt-2 divide-y divide-slate-100 text-sm">
             {onDevice.map((b) => (
@@ -376,12 +373,12 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       {/* The account is known with the page, so the form never flashes up before the list. */}
       {signedIn ? (
         !result && (
-          <details className="rounded-xl border border-slate-200 bg-white px-4 py-2">
+          <details className={`${PLAYER_PANEL} px-4 py-2`}>
             <summary className="min-h-9 cursor-pointer py-1.5 text-sm font-medium text-slate-700" data-testid="my-booking-find">{t("mine.findByCode")}</summary>
             <div className="pb-2 pt-1">
             <form
               onSubmit={lookup}
-              className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+              className={`${PLAYER_RECORD} space-y-4 sm:p-5`}
             >
               <label className="block text-sm font-medium text-slate-700">
                 {t("mine.code")}
@@ -421,7 +418,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
         <>
         <form
           onSubmit={lookup}
-          className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+          className={`${PLAYER_RECORD} space-y-4 sm:p-5`}
         >
           <label className="block text-sm font-medium text-slate-700">
             {t("mine.code")}
@@ -465,7 +462,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       )}
 
       {result && b && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className={`${PLAYER_RECORD} sm:p-5`}>
           <div className="flex items-center justify-between">
             <div className="font-mono text-lg font-bold text-brand-700">{b.code}</div>
             <span
