@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { googleEmbedUrl } from "../src/lib/google-embed";
 import { directionsUrl } from "../src/lib/booking-links";
 import { arrivalVenue } from "../src/lib/venue-arrival";
-import { googleListingPreview } from "../src/lib/google-listing-preview";
+import { googleListingHealth, googleListingPreview } from "../src/lib/google-listing-preview";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 describe("Google-only arrival", () => {
@@ -28,5 +28,55 @@ describe("Google-only arrival", () => {
     expect(JSON.stringify(fetcher.mock.calls[0][1].headers)).not.toContain("location");
     payload.addressComponents[0].shortText = "US";
     expect(await googleListingPreview("ChIJExample", "en")).toBeNull();
+  });
+});
+
+describe("Google listing lifecycle", () => {
+  const id = "ChIJOriginal";
+  const base = { id, addressComponents: [{ types: ["country"], shortText: "MY" }], displayName: { text: "Venue" }, formattedAddress: "Address" };
+  function reply(data: unknown, status = 200) {
+    vi.stubEnv("MYSENAM_GOOGLE_PLACES_API_KEY", "test");
+    const f = vi.fn(async (_url: string, _init: RequestInit) => Response.json(data, { status }));
+    vi.stubGlobal("fetch", f);
+    return f;
+  }
+  it.each([
+    ["OPERATIONAL", "operational"],
+    ["CLOSED_TEMPORARILY", "temporary-closure"],
+    ["CLOSED_PERMANENTLY", "permanent-closure"],
+    [undefined, "unknown"],
+  ])("distinguishes %s from venue booking status", async (businessStatus, status) => {
+    const f = reply({ ...base, businessStatus });
+    expect(await googleListingHealth(id)).toEqual({ status });
+    expect(f.mock.calls[0][1].cache).toBe("no-store");
+    expect(JSON.stringify(f.mock.calls[0][1].headers)).not.toContain("location");
+  });
+  it("suggests a relocated ID without automatically following it", async () => {
+    const f = reply({ ...base, businessStatus: "CLOSED_PERMANENTLY", movedPlaceId: "ChIJNew" });
+    expect(await googleListingHealth(id)).toEqual({ status: "moved", replacementId: "ChIJNew" });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it("distinguishes an ID replacement and a foreign-country response", async () => {
+    reply({ ...base, id: "ChIJReplacement" });
+    expect(await googleListingHealth(id)).toEqual({ status: "moved", replacementId: "ChIJReplacement" });
+    reply({ ...base, id: "ChIJReplacement", addressComponents: [{ types: ["country"], shortText: "US" }] });
+    expect(await googleListingHealth(id)).toEqual({ status: "different-country" });
+  });
+  it.each([[404, "obsolete"], [429, "unavailable"], [503, "unavailable"]])("handles HTTP %s without guessing a closure", async (code, status) => {
+    reply({}, Number(code));
+    expect(await googleListingHealth(id)).toEqual({ status });
+  });
+  it("does not fetch without a configured key", async () => {
+    const f = reply(base);
+    vi.stubEnv("MYSENAM_GOOGLE_PLACES_API_KEY", "");
+    expect(await googleListingHealth(id)).toEqual({ status: "unavailable" });
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("refuses a permanently closed or moved listing during proposal validation", async () => {
+    const f = reply({ ...base, businessStatus: "CLOSED_PERMANENTLY", movedPlaceId: "ChIJNew" });
+    expect(await googleListingPreview(id, "en", true)).toBeNull();
+    expect(f).toHaveBeenCalledTimes(1);
+    reply({ ...base, businessStatus: "OPERATIONAL" });
+    expect(await googleListingPreview(id, "en", true)).toEqual({ name: "Venue", address: "Address" });
   });
 });
