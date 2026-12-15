@@ -263,7 +263,7 @@ export default async function HomePage({
         <UpcomingActivityPreview rows={remainingUpcoming(upcoming.rows, upcoming.next)} />
         <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />
       </>}
-      {usual.length > 0 && <YourUsual reserve />}
+      {usual.length > 0 && <YourUsual reserve continuity={marketplace} />}
       <PlayerJourneyLinks page="home" knownSignedIn={!!user} />
       {user && marketplace && <SavedDiscovery />}
 
