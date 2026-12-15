@@ -9,9 +9,11 @@ import { formatMinute } from "@/lib/interval";
 import { lengthLabel } from "@/lib/length-label";
 import { readJson } from "@/lib/read-response";
 import { intlTag, money, shortDate } from "@/lib/region";
+import type { RoutineGame } from "@/lib/routine-games";
+import { journeyHref } from "@/lib/player-journey";
 import type { Usual, UsualOption } from "@/lib/usual";
 
-type Place = Usual & { options: UsualOption[] };
+type Place = Usual & { options: UsualOption[]; game?: RoutineGame };
 
 /** A weekday's short name (0 Sunday), from a week known to start on a Sunday. */
 function weekdayName(day: number, locale: string): string {
@@ -30,7 +32,7 @@ function weekdayName(day: number, locale: string): string {
  */
 const RESERVED_CARD = "min-h-40 w-72 shrink-0 lg:w-auto";
 
-export function YourUsual({ className = "", reserve = false }: { className?: string; reserve?: boolean }) {
+export function YourUsual({ className = "", reserve = false, continuity = false }: { className?: string; reserve?: boolean; continuity?: boolean }) {
   const t = useT();
   const [places, setPlaces] = useState<Place[] | null>(null);
 
@@ -63,6 +65,7 @@ export function YourUsual({ className = "", reserve = false }: { className?: str
       <h2 id="your-usual-title" className="text-lg font-bold">
         {t("usual.title")}
       </h2>
+      {continuity && <p className="mt-1 text-sm text-fg-muted">{t("routine.reason")}</p>}
       <ul className={list}>
         {places.map((p) => (
           <li key={`${p.venueId}:${p.sport}`} className={`${reserve ? `${RESERVED_CARD} ` : ""}rounded-xl border border-slate-200 bg-white p-4 shadow-sm`} data-testid={`usual-${p.venueId}-${p.sport}`}>
@@ -86,6 +89,14 @@ export function YourUsual({ className = "", reserve = false }: { className?: str
             ) : (
               <p className="mt-3 text-sm text-slate-600">{t("usual.none")}</p>
             )}
+            {continuity && p.game && <div className="mt-3 border-t border-line pt-2">
+              <p className="text-xs font-semibold text-fg-muted">{t("routine.game")}</p>
+              <Link href={`/games?game=${p.game.id}`} prefetch={false} className="inline-flex min-h-11 flex-col justify-center text-sm font-medium text-brand-700 hover:underline">
+                {p.game.title && <span>{p.game.title}</span>}
+                <span>{shortDate(p.game.date, t.locale, true)} · {formatMinute(Math.round(p.game.startHour * 60), t.locale)}</span>
+              </Link>
+            </div>}
+            {continuity && p.times >= 2 && <Link href={journeyHref("/classes", { sport: p.sport, area: p.venueArea })} prefetch={false} className="mr-3 inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline">{t("followup.keepLearning")} →</Link>}
             <Link href={`/venue/${p.venueId}?sport=${p.sport}`} className="mt-2 inline-flex min-h-9 items-center text-sm font-medium text-brand-700 hover:underline">
               {t("usual.otherTimes")} →
             </Link>
