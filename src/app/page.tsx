@@ -265,12 +265,9 @@ export default async function HomePage({
       {user && marketplace && <>
         <PreArrivalCard next={upcoming.next} renderedAt={Date.now()} />
         <UpcomingActivityPreview rows={remainingUpcoming(upcoming.rows, upcoming.next)} />
-        <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />
+        {!upcoming.next && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
       </>}
       {(usual.length > 0 || (user && marketplace && prefs.enabled)) && <YourUsual reserve={usual.length > 0} continuity={marketplace} />}
-      {user && marketplace && <PreferenceShortcuts t={t} preferences={prefs} offered={anyOffered} />}
-      <PlayerJourneyLinks page="home" knownSignedIn={!!user} />
-      {user && marketplace && <SavedDiscovery />}
 
       {favouriteCards.length > 0 && (
         <section aria-labelledby="home-favourites-title" data-testid="home-favourites">
@@ -296,6 +293,9 @@ export default async function HomePage({
         </section>
       )}
 
+      {user && marketplace && upcoming.next && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
+      {user && marketplace && <PreferenceShortcuts t={t} preferences={prefs} offered={anyOffered} />}
+      {user && marketplace && <SavedDiscovery />}
       {ways.length > (scope ? 0 : 1) && (
         <section aria-labelledby="home-sports-title">
           <SectionHead id="home-sports-title" title={t("home.sports.title")} />
@@ -459,6 +459,7 @@ export default async function HomePage({
         )}
       </section>
 
+      <PlayerJourneyLinks page="home" knownSignedIn={!!user} />
       <section aria-labelledby="home-how-title" className={`${PLAYER_PANEL} p-5 sm:p-6`}>
         <h2 id="home-how-title" className="text-xl font-bold">{t("home.how.title")}</h2>
         <ol className="mt-3 grid gap-4 sm:grid-cols-3">
