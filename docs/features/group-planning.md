@@ -10,9 +10,13 @@ the game and the money stay in their own documents, which it links to. Its
 rows in feature status are the *Group plans* rows
 ([feature status](../product/feature-status.md#marketplace-and-discovery)).
 
-Built for a casual WhatsApp group: nobody but the organiser signs in, there is
-one link from first vote to the day played, and the link never books, pays or
-names anybody.
+Built for a casual WhatsApp group: nobody but the organiser need sign in, there
+is one link from first vote to the day played, each stage asks one thing of
+the organiser and tells friends one thing ([below](#what-each-stage-asks)),
+and the link never books, pays or names anybody. How votes are counted, what
+the calendar entry is, how the payment link is consented to and how long a
+plan is kept are decided in
+[ADR 0112](../architecture/decisions/0112-group-plans-voting-modes-calendar-identity-and-retention.md).
 
 ## The journey
 
@@ -24,20 +28,24 @@ names anybody.
    is at `/plan/<token>`; *Share on WhatsApp* and *Copy link*, at the top of the
    plan above its dates, send it.
 2. **Vote.** Anyone with the link votes for one date, without an account, and
-   may change their vote from the same browser. Everybody sees the totals and
+   may change their vote from the same browser; or, where the organiser chose
+   it before anybody voted, one vote per signed-in account with a confirmed
+   email ([voting](#voting)). Everybody sees the totals and
    their own vote (marked *Your vote*), never who voted. *Check current prices* shows, per date,
    the lowest whole-court price search returns now ([prices on a
    card](discovery.md#prices-on-a-card)); *Check live courts* opens the
    ordinary search for that date.
-3. **Pick a date.** The organiser picks one date (*Pick this date*), which
-   closes voting. A chosen date is never changed; a poll closed through the
+3. **Pick a date.** The organiser picks one date (*Pick <date>* for the one
+   with most votes, or *Pick this date* on any), which closes voting. Friends
+   then read that the date is chosen and that the organiser still needs to
+   book a court, so nobody goes to a venue yet. A chosen date is never changed; a poll closed through the
    API with no date can still be given one.
 4. **Suggest a court** (optional). *Find a court for this date* lists up to
    eight of the cheapest public, whole-court, timed results for that date,
    hours and length; *Suggest this to the group* saves one after the server
-   checks it against live search again. Friends see the venue, court and time
-   marked *suggested, not booked*. A suggestion holds nothing and can be
-   replaced.
+   checks it against live search again. Only the organiser sees it, marked
+   *suggested, not booked*: friends go on reading that the court is not
+   booked yet. A suggestion holds nothing and can be replaced.
 5. **Book.** *Book this court* opens the venue's ordinary booking flow with
    the date, court, start, length and headcount filled in (counted as come by a
    shared link, [where each booking came from](reporting.md#where-bookings-came-from)).
@@ -49,14 +57,19 @@ names anybody.
    becomes the plan's court and time. Two such bookings are ambiguous and
    refused. The booking must be the organiser's own account's, confirmed, and
    not an unpaid online hold: paid, a deposit paid, or a counter-pay booking
-   whose booking attempt finished. Friends then see *Booked* with the venue,
-   court and time.
+   whose booking attempt finished. Once such a booking exists, showing it
+   becomes the organiser's next step on the plan (`groupBookingReady`). Friends
+   then see *Booked* with the venue, court, date, time, address and *How to
+   get there* (the venue page's [getting here](discovery.md#getting-here)),
+   and the organiser is offered *Tell the group on WhatsApp*, a message saying
+   what is booked.
 7. **Before the day.** Friends add it to a calendar (an `.ics` file or Google
    Calendar). A signed-in friend who can already see a game on the booking
    opens it (*Open group game*); the organiser can host one (*Organise game or
    invite friends*), which opens the ordinary game form for that booking,
    private and with no share. If the organiser has split the cost on My
-   Booking and chooses to, *Pay your share* appears for everyone with the link.
+   Booking and turns it on after reading what it shows ([below](#what-the-link-shows-and-what-it-never-does)),
+   *Pay your share* appears for everyone with the link.
 8. **If it falls through** (*Save My Game*). When the booking no longer stands
    as the group was told (cancelled, deleted, moved to another court or time,
    another account's, or at a venue no longer public), friends see that it
@@ -64,24 +77,72 @@ names anybody.
    restart the same link on one of the plan's dates (the votes stay, labelled
    *original votes*), or ask the group to vote on two or three new dates. Then
    steps 4 to 7 again, the plan saying a replacement is being arranged until
-   the new booking is shown. Nothing about the old booking, its refund, its
-   game or its payments changes.
+   the new booking is shown, then that its calendar entry replaces the old
+   one. The organiser's way to the old booking and its refund is *My
+   Booking*. Nothing about the old booking, its refund, its game or its
+   payments changes, and none of it is carried to the replacement: the
+   payment link is turned on again for the new booking's own split, if at all.
 
 The organiser's controls sit apart, under *Only you see this*, and are drawn
 only for the organiser's own session; every one of them is also refused by the
 server to anybody else.
 
+## What each stage asks
+
+The page reads where the plan stands from what it already shows
+(`src/lib/group-plan-stage.ts`) and gives one next action. The organiser's is a
+card near the top, its heading *Your next step: …* and one primary button; a
+friend's is the status line, and once booked the session itself.
+
+| Stage | The organiser's next step | A friend reads, and can do |
+| --- | --- | --- |
+| Poll open, no votes | Send the poll (*Share on WhatsApp*); choose casual or verified voting | Vote for the date that suits them; voting books nothing |
+| Poll open, votes in | *Pick <date>*, the date with most votes (any other date on its card) | Their vote, which they can change; *Email me updates* |
+| Verified poll | as above | Signed out: *Sign in to vote*; email not confirmed: how to confirm it |
+| Date picked | *Find a court for this date*; *Show the group my booking* if they booked already | *<date> it is. Not booked yet: the organiser still needs to book a court*; *Email me updates* |
+| Court suggested | *Book this court* | the same (the suggestion is not shown) |
+| Booked elsewhere, matching | *Show the group my booking* | the same |
+| Booked | *Tell the group on WhatsApp*; host a game, manage the booking, the payment link | The booked game first: venue, court, date, time, address, *How to get there*, *Add to calendar*; *Pay your share* and *Open group game* where they apply |
+| Booking changed | *Rearrange this game*: restart on a date (the chosen one first) or a fresh poll | It changed: check with the organiser before travelling |
+| Date passed | nothing | the date has passed |
+
+A friend never sees the organiser's unfinished work: a suggested court, the
+court search and *Check live courts* once a date is chosen, or the payment
+set-up. *Share on WhatsApp* is on every stage but the last, and its message
+says where the plan stands: the poll; the date with *not booked yet*; *Booked:*
+with the activity, date, time, venue and court; or that the booking changed
+and not to travel. None of it names anybody. Laid out for a 390 px phone
+(everything wraps; long venue names break), checked in components, not yet in a
+browser.
+
+## Voting
+
+- **Casual** (the default): anyone with the link, no account; one ballot per
+  browser, changeable from it. The plan says, while the poll is open, that this
+  cannot guarantee one vote per person (B182).
+- **Verified**: the organiser turns it on (*Allow only one vote per signed-in
+  account*) before anybody has voted. One ballot per account whose email is
+  confirmed (by the sign-up link, Google, or a password-reset link; nothing
+  new), the same ballot from any browser or device. The ballot carries the
+  account, nothing more about the person; nobody sees who voted for what.
+- **Changing the mode** is allowed only while the poll is open and the current
+  round has no ballot, so no ballot is ever counted under a mode it was not
+  cast in. A fresh poll deletes the round's ballots, so the mode can be
+  chosen again then. Either way voting reserves and buys nothing, and the
+  organiser picks the date.
+
 ## What the link shows, and what it never does
 
 Anyone with the link sees: the activity, broad area, time window, headcount,
-dates and vote totals; once shown, the venue's public name and address, the
-court and the time, and whether it is booked. Never the organiser's name or
+dates and vote totals; once the booking is shown, the venue's public name and
+address, the court and the time, and whether it is booked. Never the organiser's name or
 contact, a voter, a player, the booking code, its price or payment status, or
 a game's identifier.
 
 - **Votes** are kept as a key derived from a random first-party, HTTP-only
-  browser cookie and the plan, never the cookie itself; the plan shows totals
-  and the browser's own choice only.
+  browser cookie and the plan, never the cookie itself, or on a verified plan
+  from the account and the plan, with the account; the plan shows totals and
+  the viewer's own choice only.
 - **The booking** is linked by its row, not by a code or phone number; the
   plan answers *booked*, *changed* or nothing. Managing it, paying for it and
   its refunds stay on [My Booking](booking.md#my-booking-drawn-on-the-server), reached from
@@ -94,17 +155,24 @@ a game's identifier.
 - **Pay your share** is the booking's existing friends' split
   ([splitting the cost](payments-and-credit.md#splitting-the-cost-with-friends)), never an
   opponent's half or a game's share, and appears only after the organiser
-  turns it on for that split and that round of the plan. Its page shows the
-  organiser's first name, the session and the share, and each friend pays the
+  turns it on for that split and that round of the plan (owner decision D8).
+  Turning it on first shows, in a dialog, who can open it (anyone with the
+  plan's link, including anyone it is forwarded to) and exactly what they see:
+  the organiser's first name; the venue, court, date and time; one share's
+  amount; how many shares are paid. Never a phone number, email, booking code
+  or who paid. Nothing is sent until the organiser agrees. Each friend pays the
   venue directly. Turning it off takes it off the plan; a copy of the split's
   own link already sent keeps working, as it would had the organiser pasted it
   into the chat. The plan never creates, changes or settles a split.
 - **Calendar entries** carry the venue and court, the start and end in UTC
   (written from the venue's own time zone) and the venue's address: no
-  booking code, price, plan link or participant. They are snapshots; one
-  event id per plan with a sequence that rises on each restart, so a calendar
-  that re-imports it replaces the old one, but nothing updates an entry by
-  itself.
+  booking code, price, plan link or participant. They are snapshots. Their
+  identity is the plan's, not the booking's: one event id per plan, a sequence
+  that rises on each restart, so importing a replacement's entry replaces the
+  original's in a calendar that honours event ids, rather than standing beside
+  a cancelled one ([ADR 0112](../architecture/decisions/0112-group-plans-voting-modes-calendar-identity-and-retention.md)).
+  A Google Calendar link carries no id: after a replacement the page asks
+  friends to delete the old entry there. Nothing updates an entry by itself.
 
 ## Following a plan by email
 
@@ -129,15 +197,17 @@ organiser lost) and the ones it follows.
 | Rule | Value |
 | --- | --- |
 | Dates | Two or three different dates, today to 90 days ahead, not already past at the end of the time window; the poll on a search starts with two |
-| How long a plan lasts | A week after it is made, or until the day after its last date if later; a fresh poll extends it the same way from its new dates. Then the plan, its ballots, followers and link to the booking are deleted |
-| Ballots | At most 50 browsers per plan; a browser that voted can always change its vote |
-| Rate limits | Votes 30 per 10 minutes per address; each organiser action and following 10 an hour per account; *Pay your share* follows the split-share limit |
+| How long a plan lasts | Until the end of the day after its last date, in the install's time zone (owner decision D9); a fresh poll extends it to the day after its new last date. Then it stops opening and sending, and the scheduler's retention step deletes it with its ballots, poll history, payment-link consent, followers, the notice emails sent to them, and its link to the booking ([privacy](../architecture/privacy.md#date-polls)) |
+| Ballots | At most 50 per plan (browsers, or accounts on a verified plan); a voter can always change their vote |
+| Voting mode | Casual or verified, changed only while the poll is open and has no ballot |
+| Rate limits | Votes 30 per 10 minutes per address, and on a verified plan per account too; each organiser action and following 10 an hour per account; *Pay your share* follows the split-share limit |
 | Revisions | Every change carries the plan's revision; a page left open across a restart is refused and asked to refresh |
 | Courts suggested or shown | Public, listed venues only; whole courts sold by time (no shared-places resource, game-sold lane or lane given on arrival, nothing needing a sign-off); on a venue's own storefront, only its venues |
 
 ## Code
 
-`src/lib/group-plans.ts` (the plan, ballots, the date, expiry),
+`src/lib/group-plans.ts` (the plan, ballots and voting modes, the date, expiry and retention),
+`src/lib/group-plan-stage.ts` (the stage and each side's next action),
 `src/lib/group-plan-court.ts` (suggestion and what the plan shows),
 `src/lib/group-plan-booking.ts` (showing a booking; when it still stands),
 `src/lib/group-plan-calendar.ts`, `src/lib/group-plan-recovery.ts`,
@@ -146,22 +216,30 @@ organiser lost) and the ones it follows.
 `src/app/my-plans/page.tsx`, `src/components/CreateGroupPlan.tsx`,
 `src/components/PlanFollow.tsx`; routes under `/api/plans` ([HTTP
 API](../architecture/http-api.md)). Data: `group_plans` and its ballots,
-poll history, payment-share consent and followers (migrations 0416 to 0423);
+poll history, payment-share consent and followers (migrations 0416 to 0423),
+and the voting mode with verified ballots' accounts (migration 0495);
 what is kept and for how long is in [privacy](../architecture/privacy.md#date-polls).
 
 ## Tests
 
 `tests/group-plans.test.ts` (the whole journey through the routes on the
-database: polls, dates, suggestions, showing a booking with and without a
-suggestion, calendar, game and payment handoffs, payment sharing, restarts and
-fresh polls, expiry and ballots, following and its emails);
-`tests/components/group-plan-panel.test.tsx` (what a friend and the organiser
-see in each state). Not run in a real browser.
+database: polls, casual and verified voting and the mode's rule, dates,
+suggestions, showing a booking with and without a suggestion and knowing it is
+ready, calendar, game and payment handoffs, payment sharing, restarts and fresh
+polls with a replacement's calendar identity and payments kept apart, expiry,
+retention and ballots, following and its emails);
+`tests/components/group-plan-panel.test.tsx` (each stage's next action for a
+friend and for the organiser, the WhatsApp text, the payment link's
+disclosure); `tests/group-plan-voting-migration.test.ts` (migration 0495 on
+existing plans); `tests/uat/group-plans.uat.ts` (the poll and the date on a
+phone; not run in this change). The layout at 390 px is not yet checked in a
+real browser.
 
 ## Known limitations
 
-Ballots are per browser, so one person can vote from several browsers; the
-totals are a show of hands, and the organiser decides
+On a casual plan ballots are per browser, so one person can vote from several
+browsers; the plan says so, the organiser decides, and an organiser who needs
+one vote per person chooses verified voting
 ([known limitations](../roadmap/known-limitations.md#booking-and-availability-b),
 `B182`). A booking moved by the venue to a court or time that the
 plan cannot suggest (the slot is taken by that very booking) is shown again

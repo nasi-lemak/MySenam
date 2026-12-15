@@ -23,6 +23,9 @@ export interface CourtProposalView {
   state: "proposed" | "confirmed" | "unavailable";
   calendarAvailable: boolean;
   gameAvailable: boolean;
+  /** Only once booked and standing: the venue's public address and its *Getting here* section (arrival details). */
+  venueAddress: string | null;
+  arrivalPath: string | null;
 }
 
 export function readCourtProposal(body: Record<string, unknown>): CourtProposalInput | null {
@@ -94,6 +97,8 @@ async function readGroupPlanCourt(plan: GroupPlanView, scope?: number[]) {
     endMin: row.start_min + plan.choices.minutes,
     state, calendarAvailable: state === "confirmed" && !past, gameAvailable: false,
     path: past || state !== "proposed" ? null : withSource(`/venue/${row.venue_id}?${query}`, "shared"),
+    venueAddress: state === "confirmed" && row.venue_address ? row.venue_address : null,
+    arrivalPath: state === "confirmed" ? `/venue/${row.venue_id}#getting-here` : null,
   };
   return { view, date, timeZone, venueAddress: row.venue_address, bookingCode: row.booking_code, bookingId: row.booking_id };
 }
