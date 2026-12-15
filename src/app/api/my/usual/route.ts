@@ -28,7 +28,8 @@ export async function GET(req: NextRequest) {
   const marketplace = isMarketplace() && !venueIds;
   const prefs = marketplace ? await playerPreferences(user.id).catch(() => ({ ...defaultPreferences(), enabled: false })) : defaultPreferences();
   if (!prefs.enabled) return NextResponse.json({ usual: [] }, { headers });
-  const starterRequested = marketplace && req.nextUrl.searchParams.get("opportunities") === "1";
+  const starterRequested = marketplace && req.nextUrl.searchParams.get("opportunities") === "1" && (wantsActivity(prefs, "court") || wantsActivity(prefs, "social") || wantsActivity(prefs, "learning"));
+  if (!wantsActivity(prefs, "court") && !wantsActivity(prefs, "social") && !wantsActivity(prefs, "learning")) return NextResponse.json({ usual: [] }, { headers });
   const favourites = prefs.favouriteOnly || starterRequested ? await favouriteIds(user.id) : [];
   const places = applyRoutinePreferences(await usualFor(user.id, { venueIds, limit: marketplace ? 100 : 3 }), prefs, favourites).slice(0, 3);
   if (places.length === 0 && !starterRequested) return NextResponse.json({ usual: [] }, { headers });
