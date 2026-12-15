@@ -1,3 +1,4 @@
+import { PLAYER_PAGE, PLAYER_PANEL, PLAYER_SECTION_TITLE } from "@/components/ui/player-surface";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
@@ -133,7 +134,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   const finder = <OpponentFinder sharedId={sharedId} sports={offered} />;
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className={PLAYER_PAGE}>
       <PlayHero t={t} signedIn={signedIn} findHref={findHref} />
       {/* A shared request for an opposing team is what its link was opened for: first. */}
       {sharedId !== null && (
@@ -143,8 +144,8 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
       )}
       {dashboard && <YourPlay t={t} dashboard={dashboard} today={today} />}
       {dashboard && sharedId === null && !dashboard.items.length && !dashboard.waiting.length && !dashboard.competitions.length && !dashboard.lastHosted && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="your-play-empty">
-          <h2 className="text-lg font-bold">{t("play.yours.title")}</h2>
+        <section className={`${PLAYER_PANEL} p-4`} data-testid="your-play-empty">
+          <h2 className={PLAYER_SECTION_TITLE}>{t("play.yours.title")}</h2>
           <p className="mt-1 text-sm text-fg-muted">{t("journey.playEmpty")}</p>
           <Link href={findHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("games.title")} →</Link>
         </section>
@@ -164,7 +165,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         )}
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white px-4 py-3" aria-label={t("games.code.title")} data-testid="play-invite-code">
+      <section className={`${PLAYER_PANEL} px-4 py-3`} aria-label={t("games.code.title")} data-testid="play-invite-code">
         <InviteCodeEntry />
       </section>
 
