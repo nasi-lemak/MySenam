@@ -42,7 +42,9 @@ import { agesWords, ClassFacts } from "@/components/ClassFacts";
 import { CLASS_AGE_MAX, hasAgeRange } from "@/lib/class-details-shared";
 import type { Level } from "@/lib/games";
 import { DateWords } from "@/components/DateWords";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { PLAYER_PAGE, PLAYER_RECORD, PLAYER_PANEL, PLAYER_SECTION_TITLE, PLAYER_LINK, playerChip } from "@/components/ui/player-surface";
+import { PlayerHeading } from "@/components/ui/PlayerHeading";
 import { announce } from "@/components/ui/Announcer";
 import { sourceQuery } from "@/lib/booking-source";
 import type { PublicCoach } from "@/lib/coach-finder";
@@ -264,10 +266,7 @@ export default function ClassesPage() {
   const levelChips = level && !levels.some((l) => l.level === level) ? [...levels, { level, count: 0 }] : levels;
   // The sport chosen stays on offer to be let go of, even where it has none now.
   const sportChips = sport && !allSports.some((s) => s.sport === sport) ? [...allSports, { sport, count: 0 }] : allSports;
-  const chip = (on: boolean) =>
-    `shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition ${
-      on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
-    }`;
+  const chip = playerChip;
 
   useEffect(() => {
     if (ready) loadCoaches();
@@ -285,26 +284,23 @@ export default function ClassesPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("classes.title")}</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          {t("classes.intro")}
-        </p>
+    <div className={PLAYER_PAGE}>
+      <PlayerHeading title={t("classes.title")} description={t("classes.intro")}>
+        <a href="#class-discovery" className={`${PLAYER_LINK} mr-4`}>{t("journey.browseClasses")} <span aria-hidden="true">↓</span></a>
         {/* Coaching is below the classes: one tap to it, saying how many. */}
         {coaches.length > 0 && (
           <a href="#coaching" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-2" data-testid="coaching-jump">
             🎓 {t.plural("classes.coachesJump", Math.max(coachTotal, coaches.length))}
           </a>
         )}
-      </div>
+      </PlayerHeading>
 
       <UpcomingLearning enrolling={enrolling !== null} />
       <SavedCoaches favourites={favourites} />
       {ready && <LearningSuggestions facets={!sport && !error && classes !== null ? sports : []} onPick={setSport} />}
       {ready && <PlayerJourneyLinks page="classes" choice={{ sport, date, near, area }} />}
       {ready && <SavedDiscovery choice={{ sport, area, near }} onApply={(saved) => { setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div id="class-discovery" className={`${PLAYER_RECORD} scroll-mt-20 space-y-3`}>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("quick.sport")}>
           <button onClick={() => setSport("")} aria-pressed={sport === ""} className={chip(sport === "")}>
             {t("classes.all")}
@@ -367,7 +363,7 @@ export default function ClassesPage() {
       )}
 
       {classes === null ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
+        <div className={`${PLAYER_PANEL} p-8 text-center text-fg-muted`}>
           {t("classes.loading")}
         </div>
       ) : classes.length === 0 && coaches.length > 0 ? (
@@ -388,7 +384,7 @@ export default function ClassesPage() {
           title={sport ? t("classes.noneFor", { sport: sportLabel(t, sport).toLowerCase() }) : t("classes.none")}
           sport={sport || undefined}
           glyph="category/studio"
-          body={!filtered && listYourClasses ? t("classes.hostBody") : undefined}
+          body={!filtered && listYourClasses && favourites.confirmedGuest ? t("classes.hostBody") : undefined}
           actions={
             filtered
               ? [
@@ -399,7 +395,7 @@ export default function ClassesPage() {
               : [
                   { label: t("acct.bookOne"), href: "/search" },
                   { label: t("games.title"), href: "/games" },
-                  ...(listYourClasses && !marketplaceJourney ? [{ label: t("classes.hostAction"), href: "/list-your-venue" }] : []),
+                  ...(listYourClasses && favourites.confirmedGuest ? [{ label: t("classes.hostAction"), href: "/list-your-venue" }] : []),
                 ]
           }
         />
@@ -416,7 +412,7 @@ export default function ClassesPage() {
                   return (
                     <li
                       key={session.id}
-                      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex sm:items-center sm:gap-3"
+                      className={`${PLAYER_RECORD} sm:flex sm:items-center sm:gap-3`}
                       data-testid="class-card"
                     >
                       {/* On a phone the time sits in a narrow column beside the class, and the price and Enrol share the
@@ -428,8 +424,8 @@ export default function ClassesPage() {
                           {t("classes.to", { time: formatHour(session.endHour, t.locale) })}
                         </div>
                       </div>
-                      <div className="min-w-0 flex-1 sm:min-w-[12rem]">
-                        <div className="font-medium">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-fg break-words">
                           <ActivityGlyph sport={session.sport} /> {session.name}
                           {session.who !== "anyone" && (
                             <span className="ml-2 rounded-full bg-fuchsia-50 px-2 py-0.5 text-xs font-medium text-fuchsia-800">
@@ -437,7 +433,7 @@ export default function ClassesPage() {
                             </span>
                           )}
                         </div>
-                        <div className="text-sm text-slate-500">
+                        <div className="text-sm text-fg-muted">
                           {/* What it is, by the activity's own name, then who leads it and where. */}
                           {sportLabel(t, session.sport)} · {t("classes.with", {
                             instructor: session.instructor,
@@ -449,7 +445,7 @@ export default function ClassesPage() {
                         <ClassFacts t={t} session={session} today={today} />
                       </div>
                       </div>
-                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 sm:mt-0 sm:justify-end sm:border-0 sm:pt-0">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 sm:mt-0 sm:justify-end sm:border-0 sm:pt-0">
                       <div className="text-sm sm:text-right">
                         {/* Its price in its own unit: a place for one person at one session. */}
                         <div className="font-bold" data-testid="class-price">{session.price === 0 ? t("price.free") : t("classes.perPerson", { price: money(session.price) })}</div>
@@ -459,16 +455,9 @@ export default function ClassesPage() {
                             : t("classes.left", { left, capacity: session.capacity })}
                         </div>
                       </div>
-                      <button
-                        onClick={() => setEnrolling(session)}
-                        className={`min-h-11 rounded-lg px-5 py-2 text-sm font-semibold transition sm:min-h-0 sm:px-4 ${
-                          left === 0
-                            ? "border border-brand-600 text-brand-700 hover:bg-brand-50"
-                            : "bg-brand-600 text-white hover:bg-brand-700"
-                        }`}
-                      >
+                      <Button onClick={() => setEnrolling(session)} variant={left === 0 ? "secondary" : "primary"} size="lg">
                         {left === 0 ? t("classes.joinWaitlist") : t("classes.enrol")}
-                      </button>
+                      </Button>
                       </div>
                     </li>
                   );
@@ -556,7 +545,7 @@ function CoachList({
   return (
     <section id="coaching" aria-labelledby="coaching-title" className="scroll-mt-20 space-y-3">
       <div>
-        <h2 id="coaching-title" className="text-xl font-bold">
+        <h2 id="coaching-title" className={PLAYER_SECTION_TITLE}>
           🎓 {t("coach.title")}
         </h2>
         <p className="mt-1 text-sm text-slate-600">{t("coach.intro")}</p>
@@ -573,7 +562,7 @@ function CoachList({
       )}
       <ul className="grid gap-3 sm:grid-cols-2" data-testid="coach-cards">
         {coaches.map((c) => (
-          <li key={c.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="coach-card">
+          <li key={c.id} className={`${PLAYER_RECORD} flex flex-col`} data-testid="coach-card">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{c.name}</h3><CoachSaveButton coach={c} favourites={favourites} /></div>
             <p className="text-sm text-slate-700">
               {c.sports.map((s, i) => (
@@ -687,7 +676,7 @@ function CoachFilters({ t, filters }: { t: T; filters: CoachFilterChoices }) {
       </div>
     );
   return (
-    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="coach-filters">
+    <div className={`${PLAYER_RECORD} space-y-2`} data-testid="coach-filters">
       {row("language", t("coach.f.languages"), filters.language, filters.setLanguage, languages.map((r) => ({ value: r.language, text: teachingLanguageName(r.language, t.locale), count: r.count })))}
       {row("level", t("coach.f.levels"), filters.level, filters.setLevel, levels.map((r) => ({ value: r.level, text: t(`games.level.${r.level}`), count: r.count })))}
       {row("ages", t("coach.f.ages"), filters.ages, filters.setAges, ageGroups.map((r) => ({ value: r.ages, text: t(`coach.f.age.${r.ages}`), count: r.count })))}
