@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { ActivityGlyph } from "@/components/Glyph";
 import { StatusPill } from "@/components/StatusPill";
 import { useT } from "@/components/Language";
@@ -12,6 +13,8 @@ import { arrivalPhase, type PreArrival } from "@/lib/pre-arrival";
 
 export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; renderedAt: number }) {
   const t = useT();
+  const router = useRouter();
+  const refreshed = useRef<string | null>(null);
   const [now, setNow] = useState(renderedAt);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -19,6 +22,12 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
     const timer = window.setInterval(tick, 60_000);
     return () => window.clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (next && now >= next.endsAt && refreshed.current !== next.row.key) {
+      refreshed.current = next.row.key;
+      router.refresh();
+    }
+  }, [next, now, router]);
   if (!next) return null;
   const phase = arrivalPhase(next, now);
   if (!phase) return null;
@@ -48,7 +57,7 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
       {next.entryHref && <Link href={next.entryHref} prefetch={false} className={PLAYER_LINK + " inline-flex min-h-11 items-center px-2"}>{t("arrival.entry")}</Link>}
     </div>
     {venue && <details className="rounded-xl border border-line px-3 py-2">
-      <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-fg">{t("arrival.title")}</summary>
+      <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-fg">{t("arrival.parkingEntrance")}</summary>
       <div className="space-y-3 pb-2">
         {venue.address && <p className="text-sm text-fg-muted">{venue.address}</p>}
         {venue.amenities.length > 0 && <div>
