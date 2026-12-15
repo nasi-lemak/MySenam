@@ -9,7 +9,7 @@ import { sportLabel } from "@/lib/i18n";
 import { journeyHref, type JourneyChoice } from "@/lib/player-journey";
 import { discoveryStorageKey, readSavedDiscovery, type SavedDiscovery as Shortcut } from "@/lib/saved-discovery";
 
-export function SavedDiscovery({ choice, onApply }: { choice?: JourneyChoice; onApply?: (saved: Shortcut) => void }) {
+export function SavedDiscovery({ choice, onApply, allowedSports }: { choice?: JourneyChoice; onApply?: (saved: Shortcut) => void; allowedSports?: readonly string[] }) {
   const enabled = useMarketplaceJourney();
   const path = usePathname() ?? "";
   const t = useT();
@@ -51,7 +51,7 @@ export function SavedDiscovery({ choice, onApply }: { choice?: JourneyChoice; on
         <div className="mt-2 space-y-1">
           <p className="text-sm font-semibold text-fg">{sportLabel(t, saved.sport)}{saved.area ? " · " + saved.area : ""}</p>
           <div className="flex flex-wrap gap-x-3">
-            {onApply && <button type="button" className="min-h-11 font-semibold text-brand-700 text-sm hover:underline" onClick={() => onApply(saved)}>{t("journey.applyDiscovery")}</button>}
+            {onApply && (!allowedSports || allowedSports.includes(saved.sport)) && <button type="button" className="min-h-11 font-semibold text-brand-700 text-sm hover:underline" onClick={() => onApply(saved)}>{t("journey.applyDiscovery")}</button>}
             {path !== "/search" && <Link prefetch={false} href={journeyHref("/search", saved)} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("home.mode.venue")}</Link>}
             {path !== "/classes" && <Link prefetch={false} href={journeyHref("/classes", saved)} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("home.mode.class")}</Link>}
             {!saved.area && <Link prefetch={false} href={journeyHref("/games", saved)} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("home.mode.game")}</Link>}
