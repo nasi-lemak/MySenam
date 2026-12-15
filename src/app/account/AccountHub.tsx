@@ -21,6 +21,7 @@ import MyReceipts from "@/components/MyReceipts";
 import MyAttendance from "@/components/MyAttendance";
 import { ChangePassword } from "@/components/ChangePassword";
 import { BookAgain } from "@/components/BookAgain";
+import { PlayerPreferences } from "@/components/PlayerPreferences";
 import { YourUsual } from "@/components/YourUsual";
 import { MyMatches } from "@/components/MyMatches";
 import { PastCompetitions } from "@/components/PastCompetitions";
@@ -459,7 +460,7 @@ export default function AccountHub({ initial = null, listVenue = false, staffWor
       </LazySection>
 
       {/* Their details, password, approvals, news and data: kept apart from what they came to do. */}
-      <LazySection id="settings" active={activeSection === "settings"} title={t("hub.settings")} anchors={["profile"]} reserve={520}>
+      <LazySection id="settings" active={activeSection === "settings"} title={t("hub.settings")} anchors={["profile", "sporting-preferences"]} reserve={520}>
         <div className="space-y-6">
           <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
             <Profile t={t} user={user} phone={phone} gender={gender} />
@@ -467,6 +468,7 @@ export default function AccountHub({ initial = null, listVenue = false, staffWor
           <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
             <ChangePassword endpoint="/api/my/password" />
           </div>
+          {listVenue && <PlayerPreferences />}
           <Link href="/account/approvals" className={`${buttonClass({ variant: "secondary", size: "lg" })} w-full justify-between`}>
             {t("apr.accountLink")} <span aria-hidden>→</span>
           </Link>
