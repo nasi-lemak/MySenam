@@ -134,6 +134,10 @@ own, or renders a component of ours that does; the few exceptions (a write that 
 are listed with why in `tests/announced-results-customer.test.ts`. `tests/components/announced-results.test.tsx`
 checks what is said on booking, cancelling, joining a game, claiming a waiting-list place and account changes.
 
+## Business links in customer navigation
+
+On the marketplace site (not a storefront), the header and its mobile menu offer *For venues* and *List your venue* only after the shared customer-session lookup confirms a guest. Pending or failed lookups keep them hidden; a route change discards the previous answer. Both links remain in the marketplace footer, with no change to discovery, the bottom bar or the staff dashboard. The staff sign-in remains in the footer; customer and staff sessions are separate.
+
 ## The bottom bar on a phone
 
 Below 1,024 px a customer has the header's four destinations at the foot of the screen as well: *Book*, *Classes*
