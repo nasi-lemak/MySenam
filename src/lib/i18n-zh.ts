@@ -58,6 +58,7 @@ export const ZH: Record<Phrase, string> = {
   "journey.altCaveat": "名额和价格可能变化。预约前场馆将重新确认，入场要求仍然适用。",
   "journey.altRefresh": "重新查询",
   "journey.altCheck": "查找可用替代时段",
+  "journey.browseClasses": "浏览课程",
   "journey.homeTitle": "今天想做什么运动？",
   "journey.playTitle": "你的运动生活",
   "journey.playBody": "寻找下一场球局、管理邀请并跟进你的比赛。",
