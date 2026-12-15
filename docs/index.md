@@ -51,7 +51,7 @@ where something new belongs, is in [documentation](development/documentation.md)
 | Search, favourite venues, next free times on cards, near me, facilities, getting here (arrival details and directions), sharing a search, photos, reviews, notices, SEO, installing as an app | [Discovery](features/discovery.md) |
 | Group plans: one link for a group's game, from a date poll to the booked court, calendar entries, the game and paying shares, and restarting on the same link (Save My Game) | [Group planning](features/group-planning.md) |
 | Reports, exports, sales journal, activity log | [Reporting](features/reporting.md) |
-| The marketplace: sign-up, going live, venue billing, suspension, storefronts | [Marketplace](product/marketplace.md) |
+| The marketplace: sign-up, going live, venue billing, suspension, storefronts, the map and its tiles | [Marketplace](product/marketplace.md) |
 | Countries, languages, SST/GST | [Regions and tax](product/regions-and-tax.md) |
 | Venue pricing tiers and cost assumptions | [Business: pricing](business/pricing.md); research in [go-to-market research](research/go-to-market/index.md) |
 
@@ -176,7 +176,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0101 A thin component layer of our own, and written rules for using the brand](architecture/decisions/0101-a-thin-component-layer-and-design-rules.md) ·
 [0102 A child's place on a team is the child's; authority is whoever acts for them now](architecture/decisions/0102-a-childs-team-place-is-the-childs.md)
 [0103 A booking attempt's bookings are linked to it as they are made, and a retry reads what became of it from them](architecture/decisions/0103-booking-attempts-linked-to-their-bookings.md) ·
-[0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md)
+[0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md) ·
+[0114 The map's tiles come from one configuration, each with an origin-only referrer, and no test asks the provider for one](architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md)
 
 ## Integrations
 

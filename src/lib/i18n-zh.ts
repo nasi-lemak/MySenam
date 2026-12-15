@@ -892,6 +892,8 @@ export const ZH: Record<Phrase, string> = {
   "arrival.add": "添加地点",
   "arrival.invalid": "请为每个地点填写名称，并提供有效坐标或指引。",
   "arrival.saved": "已保存到达信息。",
+  "map.unavailable": "地图暂时无法加载。本页的地址和路线仍可使用。",
+  "map.unavailablePin": "地图暂时无法加载。查找地址仍会把图钉放到那里；请稍后再试地图。",
   "plan.replacement": "寻找替代球场",
   "plan.replacementTerms": "退款或取消条款保持不变。是否重新预订由你决定。",
   "poll.title": "和朋友约打{sport}",

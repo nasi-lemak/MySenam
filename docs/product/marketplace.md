@@ -307,6 +307,49 @@ one a second as its usage policy asks, cached, and rate limited per visitor.
 A busy install should run its own Nominatim and set `MYSENAM_GEOCODER` to its
 address; `MYSENAM_GEOCODER=off` looks nothing up, and the panel says so.
 
+## The map
+
+The pin is shown on one map, the same everywhere it appears: *List your
+venue*, a venue's page, a venue's and a branch's details on the dashboard,
+and the owner's applications panel ([ADR 0114](../architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md)).
+
+- **Its tiles are OpenStreetMap's** (`tile.openstreetmap.org`, zoom 0 to 19),
+  named once in `src/lib/map-config.ts`, from which the content security
+  policy allows them. OpenStreetMap's server is run by volunteers for light
+  use and may block without notice; a provider under contract before a wide
+  launch is the owner's decision D-10, with the alternatives compared in the
+  ADR (S60).
+- **It loads only when near the screen**, about a phone's screen away, so a
+  venue page far above it fetches nothing for it; one tile per tile, never
+  the doubled requests of high-DPI tiles.
+- **What the tile server learns:** each tile's address holds only the tile's
+  numbers, and each tile is sent with the site's origin as its referrer and
+  nothing else (`strict-origin`), never the page's path or query. This holds
+  after arriving on a page that sends no referrer and moving on within the
+  site (B221). No page drawn for one person or whose address is a link's
+  secret (My Booking, a group plan, an invitation) shows the map.
+- **The credit**, *© OpenStreetMap contributors*, is a link under the map's
+  bottom-right corner, tall enough to tap (B97).
+- **If it cannot load**, its script or every tile failing, a quiet line under
+  it says so (on *List your venue*: finding the address still places the
+  pin); the address, *Getting here* and the links to Google Maps, Apple Maps
+  and Waze keep working. A warning image the tile server sends instead of a
+  tile looks like any tile, so the line does not show for it.
+- **No test or script fetches a tile:** the browser suites and the audit
+  scripts answer tile requests themselves with a grey tile
+  (`scripts/lib/local-tiles.mjs`, B222).
+
+If OpenStreetMap's usage-policy warning appears on the map, note the page
+visited just before, and whether the warning tile's request carried a
+`Referer` (the browser's network panel); a reload sends the origin again. The
+warning seen on staging on 15 December 2026 was not reproduced; its likely
+causes are in the ADR.
+
+Tested: `tests/map-config.test.ts`, `tests/components/pin-map.test.tsx`, and
+in Chromium `tests/e2e/map-tiles.e2e.ts` (Leaflet's tiles with tiles answered
+locally; its production-build part runs with the end-to-end suite). Not
+checked against OpenStreetMap's own server.
+
 ## Storefront domains
 
 A marketplace venue can have its own website on the same server: `abc.com`

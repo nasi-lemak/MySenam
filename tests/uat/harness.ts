@@ -4,6 +4,7 @@ import { afterAll, beforeAll, inject, it } from "vitest";
 import { chromium, type APIResponse, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { OWNER } from "../e2e/server";
 import { BOOKING_PHONE_HEADER } from "../../src/lib/booking-phone";
+import { serveTilesLocally } from "../../scripts/lib/local-tiles.mjs";
 
 /**
  * The visual acceptance harness. A scenario is several people, each an
@@ -21,6 +22,9 @@ import { BOOKING_PHONE_HEADER } from "../../src/lib/booking-phone";
  * settings, a tournament's draw) goes through the app's own API from the
  * actor's context, so it carries their session; what the scenario is about
  * goes through the pages.
+ *
+ * The map's tiles are answered inside each actor's browser, never asked of
+ * OpenStreetMap (scripts/lib/local-tiles.mjs, ADR 0114).
  */
 
 export const url = inject("e2eUrl");
@@ -132,6 +136,7 @@ export class Scenario {
       extraHTTPHeaders: { "x-forwarded-for": ip },
       recordVideo: { dir: path.join(this.dir, "video", name.toLowerCase()), size: DEVICES[device].viewport },
     });
+    await serveTilesLocally(context);
     await context.tracing.start({ screenshots: true, snapshots: true, title: `${this.title}: ${name}` });
     const page = sighted(await context.newPage());
     emailCounter++;

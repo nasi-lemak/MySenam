@@ -26,6 +26,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright-core";
+import { withLocalTiles } from "./lib/local-tiles.mjs";
 import sharp from "sharp";
 
 const args = process.argv.slice(2);
@@ -72,7 +73,8 @@ const call = (page, method, address, body) =>
 
 // The browser the project's own browser tests use, else Playwright's default (scripts/mobile-audit.mjs does the same).
 const local = process.env.CHROMIUM_PATH || "/opt/pw-browsers/chromium";
-const browser = await chromium.launch({ executablePath: fs.existsSync(local) ? local : undefined, headless: true });
+// The map's tiles are answered locally, never asked of OpenStreetMap (lib/local-tiles.mjs).
+const browser = withLocalTiles(await chromium.launch({ executablePath: fs.existsSync(local) ? local : undefined, headless: true }));
 try {
   const staff = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
   await staff.goto(`${url}/admin`, LOAD);

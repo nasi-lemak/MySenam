@@ -59,7 +59,10 @@ an in-memory database with the starter venues, `MYSENAM_SEND=log`) and drives
 a headless Chromium through it with `playwright-core`
 (`vitest.e2e.config.mts`, `tests/e2e/server.ts`). The browser is this
 container's `/opt/pw-browsers/chromium`, `CHROMIUM_PATH`, or Playwright's own
-download (`npx playwright-core install chromium`).
+download (`npx playwright-core install chromium`). Every browser the suites,
+the acceptance scenarios and the audit scripts open answers the map's tile
+requests with a local grey tile and lets none reach OpenStreetMap
+(`scripts/lib/local-tiles.mjs`, [ADR 0114](../architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md)).
 
 What they cover, and nothing more: the security headers and that pages load
 under the content security policy; a customer booking a court from the venue
@@ -71,7 +74,9 @@ sold for one activity at a time (`activities.e2e.ts`); the marketplace's pages
 for venues with no serious or critical axe-core violation on a phone and a
 laptop, and their walkthrough worked by keyboard (`for-venues.e2e.ts`, which
 starts its own copy of the build as a marketplace, `startApp` in
-`tests/e2e/server.ts`, since the shared server is not one). Each
+`tests/e2e/server.ts`, since the shared server is not one); the map's tiles
+carrying the site's origin as referrer, after a page that sends none and on a
+venue page's map, with nothing of the page's address (`map-tiles.e2e.ts`). Each
 roadmap batch adds the journeys it changes (see the
 [roadmap](../roadmap/roadmap.md#delivered)).
 

@@ -65,6 +65,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { chromium } from "playwright-core";
+import { withLocalTiles } from "./lib/local-tiles.mjs";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const args = process.argv.slice(2);
@@ -659,7 +660,8 @@ async function main() {
     await new Promise(() => {});
   }
   const local = "/opt/pw-browsers/chromium";
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? (fs.existsSync(local) ? local : undefined), headless: true });
+  // The map's tiles are answered locally, never asked of OpenStreetMap (lib/local-tiles.mjs): not measured, and not its load.
+  const browser = withLocalTiles(await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? (fs.existsSync(local) ? local : undefined), headless: true }));
   const report = { when: new Date().toISOString(), url: server ? "(started by this script)" : url, profile: { ...PROFILE, lang: LANG || "en", phone: PHONE.viewport, tablet: TABLET.viewport, runs: RUNS }, data: { ...data, desk: undefined, customer: data.customer ? { booking: data.customer.booking } : null }, perf: {}, a11y: null, keyboard: null, lang: null };
   try {
     if (ONLY.has("perf")) {
