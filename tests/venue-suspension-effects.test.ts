@@ -238,6 +238,114 @@ describe("A4: customers of a suspended venue are told, once", () => {
   });
 });
 
+describe("B192: the notice says what the suspension's kind does at the door", () => {
+  async function holdForInvoice(venueId: number) {
+    process.env.MYSENAM_VENUE_FEE = "99";
+    await getDb().prepare("UPDATE venues SET billing_starts_on = '2020-01-01' WHERE id = ?").run(venueId);
+    await issueDueInvoices();
+    const invoice = (await listInvoices(venueId)).find((i) => i.status === "due")!;
+    await getDb().prepare("UPDATE venue_invoices SET due_on = ? WHERE id = ?").run(addDays(todayISO(), -(GRACE_DAYS + 1)), invoice.id);
+    await applyPaymentHolds();
+    expect(await venueIsOpen(venueId)).toBe(false);
+  }
+
+  async function passHolders(venueId: number, managerId: number) {
+    const holders = { en: await customer(), ms: await customer("ms"), ta: await customer("ta"), zh: await customer("zh") };
+    for (const [i, holder] of Object.values(holders).entries()) {
+      const pass = await issuePass({ venueId, name: "10 visits", entries: 10, price: 100, holderName: `Holder ${i}`, holderPhone: `012340000${i}`, expiresOn: addDays(todayISO(), 60), adminId: managerId, userId: holder.id });
+      expect(pass.ok, JSON.stringify(pass)).toBe(true);
+    }
+    return holders;
+  }
+
+  // What each language says when what customers hold still lets them in, and when nobody is let in.
+  const LETS_IN = { en: "still let you in", ms: "masih membolehkan anda masuk", ta: "இல் நுழையலாம்", zh: "仍可像往常一样在" };
+  const NOBODY_IN = { en: "nobody can be let in", ms: "tiada sesiapa boleh dibenarkan masuk", ta: "யாரும் உள்ளே அனுமதிக்கப்பட மாட்டார்கள்", zh: "任何人都无法凭预订" };
+  const PASSES_WAIT = { en: "Passes, memberships and stored credit cannot be used", ms: "Pas, keahlian dan kredit simpanan tidak boleh digunakan", ta: "பாஸ்கள், உறுப்பினர் சேர்க்கைகள், சேமித்த கிரெடிட் ஆகியவற்றைப் பயன்படுத்த முடியாது", zh: "套票、会员资格和储值无法使用" };
+  const CREDIT_WAITS = { en: "Stored credit cannot be spent", ms: "Kredit simpanan tidak boleh dibelanjakan", ta: "சேமித்த கிரெடிட்டைச் செலவிட முடியாது", zh: "储值无法使用，但不会丢失" };
+
+  for (const kind of ["commercial", "administrative", "security"] as const) {
+    it(`under a ${kind} suspension, says in all four languages what still lets people in and what waits`, async () => {
+      const live = await liveBusiness();
+      const holders = await passHolders(live.venueId, live.manager.id);
+      if (kind === "commercial") await holdForInvoice(live.venueId);
+      else expect(await suspendVenue(live.venueId, "a reason", kind)).toMatchObject({ ok: true });
+      for (const [locale, holder] of Object.entries(holders) as [keyof typeof LETS_IN, { email: string }][]) {
+        const told = await notices(holder.email);
+        expect(told, locale).toHaveLength(1);
+        expect(told[0].locale).toBe(locale);
+        const body = told[0].body;
+        if (kind === "security") {
+          expect(body, locale).toContain(NOBODY_IN[locale]);
+          expect(body, locale).toContain(PASSES_WAIT[locale]);
+          expect(body, locale).not.toContain(LETS_IN[locale]);
+        } else {
+          expect(body, locale).toContain(LETS_IN[locale]);
+          expect(body, locale).toContain(CREDIT_WAITS[locale]);
+          expect(body, locale).not.toContain(PASSES_WAIT[locale]);
+          expect(body, locale).not.toContain(NOBODY_IN[locale]);
+        }
+        // What stands in every kind: nothing booked is cancelled, and a booking can be cancelled and refunded.
+        if (locale === "en") {
+          expect(body).toMatch(/[Nn]othing you have booked has been cancelled/);
+          expect(body).toContain("refunded as usual");
+          expect(body).toContain("This is not something you did");
+        }
+      }
+      expect((await getDb().prepare("SELECT suspension_told_kind AS k FROM venues WHERE id = ?").get(live.venueId)) as { k: string }).toEqual({ k: kind });
+    });
+  }
+
+  it("is told again, once, when a suspension its customers were told about is made security; not when it is eased", async () => {
+    const live = await liveBusiness();
+    const holder = await customer();
+    expect((await issuePass({ venueId: live.venueId, name: "10 visits", entries: 10, price: 100, holderName: "Hal Holder", holderPhone: "0123400100", expiresOn: addDays(todayISO(), 60), adminId: live.manager.id, userId: holder.id })).ok).toBe(true);
+    await suspendVenue(live.venueId, "checking a complaint");
+    expect((await notices(holder.email)).map((m) => m.body.includes("still let you in"))).toEqual([true]);
+    // Made security: the doors stop, so the customer who was told they still get in is told otherwise.
+    await suspendVenue(live.venueId, "keys leaked", "security");
+    let told = await notices(holder.email);
+    expect(told).toHaveLength(2);
+    expect(told[1].body).toContain("nobody can be let in");
+    await tellSuspendedVenues();
+    await applyPaymentHolds();
+    // Eased back to administrative, and made security again: nothing more (a lift is not told either).
+    await suspendVenue(live.venueId, "keys replaced", "administrative");
+    await suspendVenue(live.venueId, "keys leaked again", "security");
+    told = await notices(holder.email);
+    expect(told).toHaveLength(2);
+  });
+
+  it("is told again when a venue held for an invoice is suspended for security, and when its business is", async () => {
+    const held = await liveBusiness();
+    const a = await customer();
+    expect((await issuePass({ venueId: held.venueId, name: "10 visits", entries: 10, price: 100, holderName: "Ann Holder", holderPhone: "0123400200", expiresOn: addDays(todayISO(), 60), adminId: held.manager.id, userId: a.id })).ok).toBe(true);
+    await holdForInvoice(held.venueId);
+    expect(await notices(a.email)).toHaveLength(1);
+    await suspendVenue(held.venueId, "a gateway was taken", "security");
+    expect((await notices(a.email)).map((m) => m.body.includes("nobody can be let in"))).toEqual([false, true]);
+    delete process.env.MYSENAM_VENUE_FEE;
+
+    const branch = await liveBusiness();
+    const b = await customer();
+    expect((await issuePass({ venueId: branch.venueId, name: "10 visits", entries: 10, price: 100, holderName: "Ben Holder", holderPhone: "0123400300", expiresOn: addDays(todayISO(), 60), adminId: branch.manager.id, userId: b.id })).ok).toBe(true);
+    await suspendVenue(branch.venueId, "a dispute");
+    await suspendBusiness(branch.businessId, "the business's keys leaked", "security");
+    expect((await notices(b.email)).map((m) => m.body.includes("nobody can be let in"))).toEqual([false, true]);
+  });
+
+  it("does not tell again a suspension told before kinds were told: that notice said what a security one does", async () => {
+    const live = await liveBusiness();
+    const holder = await customer();
+    expect((await issuePass({ venueId: live.venueId, name: "10 visits", entries: 10, price: 100, holderName: "Old Holder", holderPhone: "0123400400", expiresOn: addDays(todayISO(), 60), adminId: live.manager.id, userId: holder.id })).ok).toBe(true);
+    await suspendVenue(live.venueId, "a complaint");
+    // As migration 0515 leaves a suspension told before it.
+    await getDb().prepare("UPDATE venues SET suspension_told_kind = NULL WHERE id = ?").run(live.venueId);
+    await suspendVenue(live.venueId, "keys leaked", "security");
+    expect(await notices(holder.email)).toHaveLength(1);
+  });
+});
+
 describe("A4: nothing new is sold at a suspended venue", () => {
   const post = async (path: "passes" | "wallet" | "memberships" | "vouchers", adminId: number, body: object) => {
     const route = await import(`../src/app/api/admin/${path}/route`);

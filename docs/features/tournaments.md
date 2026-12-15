@@ -1560,8 +1560,15 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
   out, used, the team archived or its captain changed) is not listed, and one
   shared as a link is never listed, since nobody but its holder knows where it
   went (`pendingInvitationsFor`, `GET /api/team-invitations`; staging walk of
-  15 December 2026, B231). There is no *Decline*: an invitation left alone runs
-  out.
+  15 December 2026, B231). An invitation by email can be **declined** there or on
+  its invitation page, by the account it was sent to only (found as accepting
+  finds it, but being a declared adult, a block or the team's state are no bar:
+  saying no is always theirs), never rate-limited; it closes as a withdrawn one
+  does and is recorded as declined, by whom and when (`declineInvitation`,
+  `DELETE /api/team-invitations`, migration 0516). The captain sees it no longer
+  waiting, is told nothing more, and may invite again. A shared link names
+  nobody and may be meant for others too, so it is not declined: it runs out, or
+  the captain withdraws it.
 - **Children** never have an account here and are never invited. A child is a
   [participant](../architecture/decisions/0023-participants-apart-from-accounts.md)
   their guardian manages ([ADR 0022](../architecture/decisions/0022-children-managed-from-an-adults-account.md)):

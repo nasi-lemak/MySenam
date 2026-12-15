@@ -3005,12 +3005,18 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
 
 /**
  * Each person a booking names (lib/participant-bookings.ts), and whether they
- * came: arrived, a no-show, or not yet said. Pressing moves one person on;
- * the booking counts as a no-show only when nobody it names came.
+ * came: arrived, a no-show, or not yet said. Pressing a person marks them
+ * arrived, or clears what was recorded; *no-show?* beside somebody not yet
+ * said is offered from the booking's start, as the booking's own is and as the
+ * server holds to (lib/store.ts `markPlace`), and never for somebody who
+ * arrived (the server refuses that too: clear it first). The booking counts as
+ * a no-show only when nobody it names came.
  */
 function PeopleChips({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
+  const clock = useStaffClock();
   if (b.status !== "confirmed") return null;
+  const started = isPastSlot(b.date, b.startHour, clock.zone(b.venueId));
   // Places nobody is named on, one of which a group can give up (lib/place-withdrawals.ts); a court hired whole has none.
   const unnamed = b.classId === null ? Math.max(0, (b.players ?? 1) - Math.max(1, b.people.length)) : 0;
   const concessions = b.placeConcessions ?? [];
@@ -3022,19 +3028,30 @@ function PeopleChips({ b, act }: { b: AdminBookingRow; act: Act }) {
           {b.people.length > 0 && <span className="text-xs text-slate-500">{t("pbk.att.title")}</span>}
           {b.people.map((p) => {
             const name = p.name ?? t("pbk.att.someone");
-            const next = p.arrivedAt ? "no_show" : p.noShow ? "clear" : "arrived";
+            const next = p.arrivedAt || p.noShow ? "clear" : "arrived";
             return (
               <span key={p.placeId} className="inline-flex items-center">
                 <button
                   type="button"
                   onClick={() => act.markPerson(b.code, p.placeId, next)}
-                  title={t(next === "arrived" ? "pbk.att.markArrived" : next === "no_show" ? "pbk.att.markNoShow" : "pbk.att.clear", { name })}
+                  title={t(next === "arrived" ? "pbk.att.markArrived" : "pbk.att.clear", { name })}
                   className={`${CHIP} ${
                     p.arrivedAt ? "bg-emerald-100 text-emerald-700" : p.noShow ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
                   {t(p.arrivedAt ? "pbk.att.in" : p.noShow ? "pbk.att.noShow" : "pbk.att.unknown", { name })}
                 </button>
+                {started && !p.arrivedAt && !p.noShow && (
+                  <button
+                    type="button"
+                    onClick={() => act.markPerson(b.code, p.placeId, "no_show")}
+                    title={t("pbk.att.markNoShow", { name })}
+                    aria-label={t("pbk.att.noShowQ", { name })}
+                    className={`ml-0.5 ${CHIP} bg-slate-50 text-slate-500 hover:bg-red-50 hover:text-red-700`}
+                  >
+                    {t("bk.noShowQ")}
+                  </button>
+                )}
                 {!p.arrivedAt && !p.noShow && b.people.length > 1 && (
                   <button
                     type="button"

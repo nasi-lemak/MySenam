@@ -739,11 +739,16 @@ against the venue's ten keys (20 gateways at most).
 working and are marked *broad* on the key list, the gateways list and the health list,
 with a note to replace them with a gateway's own keys (known limitation B193).
 
+**MySenam Edge** uses a gateway's keys one per job: the occupancy key for its reads,
+the health key for its heartbeat and the entry key in its separate door client, and
+still accepts a single venue-wide occupancy key for reads and health
+([Edge's keys](../../edge/README.md#mysenam-keys)).
+
 ### Edge gateway monitoring
 
 A gateway made with *Report health* has its own health key, listed from the start as
 waiting for its first report. A venue-wide occupancy key made before can still be
-registered for monitoring under API and webhooks (listed as broad). A v2 edge configuration with `reportHealth: true` posts its latest cycle to `POST /api/v1/edge/heartbeat`. Only a gateway's health key or a registered venue-wide occupancy key is accepted (a gateway's occupancy key is not); the key determines the venue and gateway, not the body. Rotation/revocation follow the existing key rules. Suspended venues and personal or revoked keys cannot report. Unregistering deletes the latest report but does not revoke the key or stop local automation.
+registered for monitoring under API and webhooks (listed as broad). A v2 edge configuration with `reportHealth: true` posts its latest cycle to `POST /api/v1/edge/heartbeat`, with the gateway's health key (`MYSENAM_HEALTH_KEY`, required when its configuration says `credentials: "gateway"`) or else its occupancy key, and reads occupancy with its occupancy key only ([Edge's keys](../../edge/README.md#mysenam-keys)). Only a gateway's health key or a registered venue-wide occupancy key is accepted (a gateway's occupancy key is not); the key determines the venue and gateway, not the body. Rotation/revocation follow the existing key rules. Suspended venues and personal or revoked keys cannot report. Unregistering deletes the latest report but does not revoke the key or stop local automation.
 
 Body (maximum 8192 bytes): `{ version, mode, pollSeconds, snapshot, circuits }`. Version is numeric semver, mode `dry_run` or `apply`, pollSeconds 15–300, snapshot `ok` or `unavailable`, and 1–64 distinct opaque circuit IDs (lowercase letters, digits, underscore/hyphen, start with letter, up to 48 characters) with states `checked`, `override`, `fault` or `not_checked`. Unavailable snapshots report only not_checked. Extra fields are refused; no addresses, tokens, customer data or arbitrary diagnostics are collected. One latest report per registered key, server receipt time, at most one update every ten seconds (429 otherwise), deleted on unregister or key deletion. Returns only `{ ok: true }`, no instructions or configuration. A missed report does not affect local automation.
 

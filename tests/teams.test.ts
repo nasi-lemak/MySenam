@@ -21,6 +21,7 @@ import {
   archiveTeam,
   createInviteLink,
   createTeam,
+  declineInvitation,
   inviteByEmail,
   leaveTeam,
   myTeams,
@@ -293,6 +294,51 @@ describe("a team's life", () => {
     expect((await withdrawInvitation(cap.id, t.id, out.id)).ok).toBe(true);
     expect(await pendingInvitationsFor(later)).toEqual([]);
     expect(await acceptInvitation(later, { invitationId: out.id })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+  });
+
+  it("by email is declined by the invitee alone, recorded, closed for good; a shared link is not declined", async () => {
+    const cap = await adult({ name: "Hafiz" });
+    const t = await team(cap);
+    const invitee = await adult({ name: "Zara" });
+    await getDb().prepare("UPDATE users SET email_confirmed_at = datetime('now') WHERE id = ?").run(invitee.id);
+    expect((await inviteByEmail(cap.id, t.id, invitee.email)).ok).toBe(true);
+    const [waiting] = await pendingInvitationsFor(invitee);
+    expect(await previewInvitation(invitee, { invitationId: waiting.id })).toMatchObject({ ok: true, value: { byEmail: true } });
+    // Nobody else can decline it: another account, proved or not, nor the captain.
+    const other = await adult();
+    await getDb().prepare("UPDATE users SET email_confirmed_at = datetime('now') WHERE id = ?").run(other.id);
+    for (const who of [other, cap]) expect(await declineInvitation(who, { invitationId: waiting.id })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+    for (const bad of ["1", -1, 1.5, null, undefined]) expect(await declineInvitation(invitee, { invitationId: bad })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+    expect(await pendingInvitationsFor(invitee)).toHaveLength(1);
+
+    expect(await declineInvitation(invitee, { invitationId: waiting.id })).toEqual({ ok: true, value: { declined: true } });
+    const row = (await getDb().prepare("SELECT declined_by, declined_at, cancelled_at, used_at FROM team_invitations WHERE id = ?").get(waiting.id)) as Record<string, unknown>;
+    expect(row).toMatchObject({ declined_by: invitee.id, used_at: null });
+    expect(row.declined_at).toBeTruthy();
+    expect(row.cancelled_at).toBe(row.declined_at);
+    // Closed: no longer waiting, not accepted, not declined twice, gone from the captain's open invitations.
+    expect(await pendingInvitationsFor(invitee)).toEqual([]);
+    expect(await acceptInvitation(invitee, { invitationId: waiting.id })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+    expect(await declineInvitation(invitee, { invitationId: waiting.id })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+    expect((await teamView(t.id, cap.id))!.invitations ?? []).toEqual([]);
+    // The captain may invite again.
+    expect((await inviteByEmail(cap.id, t.id, invitee.email)).ok).toBe(true);
+    expect(await pendingInvitationsFor(invitee)).toHaveLength(1);
+
+    // An account that has not said it is an adult cannot accept, but may still say no to an invitation sent to it.
+    const unsaid = await adult({ adult: null });
+    await getDb().prepare("UPDATE users SET email_confirmed_at = datetime('now') WHERE id = ?").run(unsaid.id);
+    await inviteByEmail(cap.id, t.id, unsaid.email);
+    const unsaidId = ((await getDb().prepare("SELECT id FROM team_invitations WHERE team_id = ? AND kind = 'email' ORDER BY id DESC LIMIT 1").get(t.id)) as { id: number }).id;
+    expect(await acceptInvitation(unsaid, { invitationId: unsaidId })).toMatchObject({ ok: false });
+    expect(await declineInvitation(unsaid, { invitationId: unsaidId })).toMatchObject({ ok: true });
+
+    // A shared link names nobody and may be meant for others too: it is not declined by whoever opens it.
+    const link = await createInviteLink(cap.id, t.id);
+    if (!link.ok) throw new Error(link.error);
+    expect(await previewInvitation(other, tokenOf(link.value.link))).toMatchObject({ ok: true, value: { byEmail: false } });
+    expect(await declineInvitation(other, tokenOf(link.value.link))).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+    expect(await acceptInvitation(other, tokenOf(link.value.link))).toMatchObject({ ok: true });
   });
 
   it("by email, opened from the guardian's own page, puts their child on the team through the guardian's account only", async () => {
@@ -868,6 +914,30 @@ describe("the routes", () => {
     expect(((await list.json()) as { teams: Team[] }).teams.map((x) => x.id)).toEqual([team.id]);
     // Bad action.
     expect((await call(teamRoute.POST as never, `/api/teams/${team.id}`, "POST", { action: "nonsense" }, cookie, { id: String(team.id) })).status).toBe(400);
+  });
+
+  // Last in the file: it uses up this client's allowance of social requests.
+  it("declines an invitation by email through the route, signed in as the invitee, even once the social limit is reached", async () => {
+    const cap = await adult({ name: "Hafiz" });
+    const t = await team(cap);
+    const lina = await adult({ name: "Lina" });
+    await getDb().prepare("UPDATE users SET email_confirmed_at = datetime('now') WHERE id = ?").run(lina.id);
+    expect((await inviteByEmail(cap.id, t.id, lina.email)).ok).toBe(true);
+    const [waiting] = await pendingInvitationsFor(lina);
+    const cookie = await as(lina);
+    expect((await call(invitationRoute.DELETE as never, "/api/team-invitations", "DELETE", { invitationId: waiting.id })).status).toBe(401);
+    const stranger = await call(invitationRoute.DELETE as never, "/api/team-invitations", "DELETE", { invitationId: waiting.id }, await as(cap));
+    expect(stranger.status).toBe(404);
+    expect(await stranger.json()).toMatchObject({ code: "TM_INVITE_INVALID" });
+    // Reading and accepting are limited; saying no is not.
+    let limited = false;
+    for (let i = 0; i < 40 && !limited; i++) limited = (await call(invitationRoute.GET as never, "/api/team-invitations", "GET", undefined, cookie)).status === 429;
+    expect(limited).toBe(true);
+    expect((await call(invitationRoute.POST as never, "/api/team-invitations", "POST", { invitationId: waiting.id }, cookie)).status).toBe(429);
+    const declined = await call(invitationRoute.DELETE as never, "/api/team-invitations", "DELETE", { invitationId: waiting.id }, cookie);
+    expect(declined.status).toBe(200);
+    expect(await declined.json()).toEqual({ declined: true });
+    expect(await pendingInvitationsFor(lina)).toEqual([]);
   });
 });
 

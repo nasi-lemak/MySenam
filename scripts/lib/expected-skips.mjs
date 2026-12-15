@@ -18,6 +18,7 @@ export const PGLITE_EXPECTED_SKIPS = {
   "tests/postgres-pool.test.ts": 1,
   "tests/refund-crash.test.ts": 1,
   "tests/separation.test.ts": 1,
+  "tests/session-proposals.test.ts": 3,
   "tests/shared-turnover.test.ts": 1,
 };
 

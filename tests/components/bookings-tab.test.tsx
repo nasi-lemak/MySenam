@@ -177,6 +177,49 @@ describe("a booking at the counter", () => {
   });
 });
 
+describe("who came, person by person (workstream M's follow-up)", () => {
+  const withPeople = (date: string) => ({
+    ...booking,
+    date,
+    players: 2,
+    people: [
+      { placeId: 11, participantId: 5, name: "Amani", arrivedAt: null, noShow: false },
+      { placeId: 12, participantId: 6, name: "Bella", arrivedAt: "2026-10-02T12:01:00Z", noShow: false },
+    ],
+  });
+  const marks = () =>
+    fetchMock.mock.calls.filter((c) => String(c[0]) === "/api/admin/check-in" && c[1]?.method === "POST").map((c) => JSON.parse(c[1].body));
+
+  it("offers a person's no-show only from the booking's start, as the server holds to", async () => {
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ bookings: [withPeople(addDays(todayISO(), 1))], revenue: 25, collected: 25, outstanding: 0 }) }));
+    await show();
+    for (const where of [screen.getByRole("list").querySelector("li")!, screen.getByRole("table").querySelector("tbody tr")!] as HTMLElement[]) {
+      expect(within(where).getByText("Amani?")).toBeTruthy();
+      expect(within(where).queryByRole("button", { name: "Amani: no-show?" })).toBeNull();
+      expect(within(where).queryByRole("button", { name: "Bella: no-show?" })).toBeNull();
+    }
+    const row = screen.getByRole("table").querySelector("tbody tr")! as HTMLElement;
+    // Pressing a person not yet said marks them arrived; pressing one who arrived clears it (never a no-show: they checked in).
+    await act(async () => within(row).getByText("Amani?").click());
+    await act(async () => within(row).getByText("Bella: in").click());
+    expect(marks()).toEqual([
+      { code: "MS-59FNSZ", placeId: 11, mark: "arrived" },
+      { code: "MS-59FNSZ", placeId: 12, mark: "clear" },
+    ]);
+  });
+
+  it("once the booking has started, marks somebody not yet said a no-show, and nobody who arrived", async () => {
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ bookings: [withPeople(addDays(todayISO(), -1))], revenue: 25, collected: 25, outstanding: 0 }) }));
+    await show();
+    const row = screen.getByRole("table").querySelector("tbody tr")! as HTMLElement;
+    const card = screen.getByRole("list").querySelector("li")! as HTMLElement;
+    expect(within(card).getByRole("button", { name: "Amani: no-show?" }).textContent).toBe("no-show?");
+    expect(within(row).queryByRole("button", { name: "Bella: no-show?" })).toBeNull();
+    await act(async () => within(row).getByRole("button", { name: "Amani: no-show?" }).click());
+    expect(marks()).toEqual([{ code: "MS-59FNSZ", placeId: 11, mark: "no_show" }]);
+  });
+});
+
 describe("one person's concession at the counter", () => {
   // Found by acceptance scenario L (tests/uat/round4.uat.ts): a person's proof could be seen but never
   // remembered from the dashboard, though a booking's own could be (docs/features/pricing.md#concession-prices).

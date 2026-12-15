@@ -717,6 +717,8 @@ export interface InvitationPreview {
   by: string;
   /** The people this account manages, who could be put on the team instead of the account holder. */
   canActFor: { participantId: number; name: string }[];
+  /** Sent to this account's address, so it can be declined (`declineInvitation`); a shared link cannot be. */
+  byEmail: boolean;
 }
 
 /**
@@ -732,7 +734,27 @@ export async function previewInvitation(user: { id: number; email: string }, tok
   const by = (await getDb().prepare("SELECT name FROM users WHERE id = ?").get(inv.invited_by!)) as { name: string };
   const { guardianshipsOf } = await import("./participants");
   const kids = await guardianshipsOf(user.id);
-  return { ok: true, value: { team: team.name, sport: team.sport, by: firstName(by.name), canActFor: kids.map((k) => ({ participantId: k.participant.id, name: k.participant.displayName })) } };
+  return { ok: true, value: { team: team.name, sport: team.sport, by: firstName(by.name), canActFor: kids.map((k) => ({ participantId: k.participant.id, name: k.participant.displayName })), byEmail: inv.kind === "email" } };
+}
+
+/**
+ * Decline an invitation by email, signed in with the account it is for: the invitee alone, by its number on their teams page
+ * or the token its email carries, found as accepting finds it (`usableInvitation`). Being an adult, a block or the team's state
+ * are no bar: saying no is always theirs. It is closed as a withdrawn one is, and recorded as declined, by whom and when
+ * (migration 0516). A link shared by other means names nobody and may be meant for others too, so it is not declined: it runs
+ * out, or the captain withdraws it. The captain may invite again; nothing else is said to them.
+ */
+export async function declineInvitation(user: { id: number; email: string }, ref: InvitationRef): Promise<TeamResult<{ declined: true }>> {
+  const inv = await usableInvitation(user, ref);
+  if (!inv || inv.kind !== "email") return invitationInvalid();
+  const done = await getDb()
+    .prepare(
+      `UPDATE team_invitations SET cancelled_at = datetime('now'), declined_at = datetime('now'), declined_by = ?
+        WHERE id = ? AND kind = 'email' AND used_at IS NULL AND cancelled_at IS NULL`
+    )
+    .run(user.id, inv.id);
+  if (done.changes !== 1) return invitationInvalid();
+  return { ok: true, value: { declined: true } };
 }
 
 /** What a member says about themselves, only so an event's age range and category can be checked: their word. */

@@ -225,6 +225,40 @@ describe("the teams page", () => {
     expect(screen.getByText("You are not on a team yet.")).toBeTruthy();
   });
 
+  it("declines an invitation waiting for the account, once asked, and lists what is left", async () => {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    let waiting = [{ id: 41, team: "Shuttle Squad", sport: "badminton", by: "Hafiz", expiresAt: "2026-12-29 03:00:00" }];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, method: init?.method ?? "GET", body: init?.body as string | undefined });
+        if (url.startsWith("/api/team-invitations") && init?.method === "DELETE") waiting = [];
+        const body =
+          url.startsWith("/api/team-invitations") && init?.method === "DELETE"
+            ? { declined: true }
+            : url.startsWith("/api/team-invitations")
+              ? { invitations: waiting }
+              : url.startsWith("/api/teams")
+                ? { teams: [] }
+                : { sports: ["badminton"] };
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+    render(<TeamsPage />);
+    await screen.findByTestId("team-invitations");
+    // Asked first; keeping it sends nothing.
+    await act(async () => screen.getByRole("button", { name: "Decline" }).click());
+    expect(screen.getByRole("dialog").textContent).toContain("Decline the invitation to Shuttle Squad?");
+    await act(async () => screen.getByRole("button", { name: "Keep it" }).click());
+    expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(0);
+    await act(async () => screen.getByRole("button", { name: "Decline" }).click());
+    const dialog = screen.getByRole("dialog");
+    await act(async () => (dialog.querySelectorAll("button")[1] as HTMLButtonElement).click());
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => [c.url, JSON.parse(c.body!)])).toEqual([["/api/team-invitations", { invitationId: 41 }]]);
+    expect(screen.getByRole("status").textContent).toBe("You declined the invitation to Shuttle Squad.");
+    expect(screen.queryByTestId("team-invitations")).toBeNull();
+  });
+
   it("signed out, asks for no invitations", async () => {
     const asked: string[] = [];
     vi.stubGlobal(

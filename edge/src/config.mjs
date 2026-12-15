@@ -27,6 +27,25 @@ function secret(env, key) {
   assert(typeof value === "string" && value.length > 0 && !/[\x00-\x1f\x7f]/.test(value), "edge-secret-required");
   return value;
 }
+// Which MySenam keys the service uses (ADR 0106, docs/integrations/external-api.md#gateway-credentials). Both
+// forms read occupancy with MYSENAM_IOT_KEY (an ms_o_ key: the gateway's own, for its courts only, or the venue's
+// venue-wide one). Health goes with the gateway's own health key (MYSENAM_HEALTH_KEY, ms_h_), which reads nothing;
+// without one, with the occupancy key, which MySenam accepts only from a venue-wide key registered for monitoring.
+// A gateway's own occupancy key is refused for health, so "gateway" credentials that report health need the
+// health key. Each key is sent for its one job only; the entry key is the door client's (access.mjs).
+export const CREDENTIALS = ["venue-wide", "gateway"];
+export function cloudKeys(raw, env) {
+  assert(raw.credentials === undefined || CREDENTIALS.includes(raw.credentials), "edge-credentials");
+  const credentials = raw.credentials ?? "venue-wide";
+  const occupancy = env.MYSENAM_IOT_KEY ?? "";
+  assert(/^ms_o_[A-Za-z0-9_-]{32}$/.test(occupancy), "occupancy-key-required");
+  const health = env.MYSENAM_HEALTH_KEY;
+  assert(health === undefined || /^ms_h_[A-Za-z0-9_-]{32}$/.test(health), "health-key-format");
+  // A health key set where nothing reports would look like monitoring that is not happening.
+  assert(health === undefined || raw.reportHealth === true, "health-key-without-report");
+  assert(!(credentials === "gateway" && raw.reportHealth === true) || health !== undefined, "health-key-required");
+  return { credentials, key: occupancy, healthKey: raw.reportHealth === true ? (health ?? occupancy) : undefined };
+}
 export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool, modbusConnect } = {}) {
   // Preserve the earlier HA-only config and command during migration.
   if (raw?.version === undefined) {
@@ -37,7 +56,7 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
   }
   assert(raw.reportHealth === undefined || typeof raw.reportHealth === "boolean", "edge-health-opt-in");
   assert(raw.version === 2 && integer(raw.venueId, 1, 2147483647), "edge-config-version-or-venue");
-  assert(/^ms_o_[A-Za-z0-9_-]{32}$/.test(env.MYSENAM_IOT_KEY ?? ""), "occupancy-key-required");
+  const keys = cloudKeys(raw, env);
   const pollSeconds = raw.pollSeconds ?? 30, leadMinutes = raw.leadMinutes ?? 5, tailMinutes = raw.tailMinutes ?? 10;
   assert(integer(pollSeconds, 15, 300) && integer(leadMinutes, 0, 30) && integer(tailMinutes, 0, 60), "edge-timing");
   assert(Array.isArray(raw.adapters) && raw.adapters.length > 0 && raw.adapters.length <= 32, "edge-adapters-required");
@@ -148,7 +167,8 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
   });
   const offlineSchedule = offlineScheduleConfig(raw.offlineSchedule, outputs);
   return {
-    config: { reportHealth: raw.reportHealth === true, venueId: raw.venueId, cloud: origin(raw.mysenamUrl), key: env.MYSENAM_IOT_KEY,
+    // The offline schedule is sealed with `key`, the occupancy key, whichever credentials these are (ADR 0107).
+    config: { reportHealth: raw.reportHealth === true, venueId: raw.venueId, cloud: origin(raw.mysenamUrl), ...keys,
       pollSeconds, leadMinutes, tailMinutes, outputs, stateDir: stateDirOf(raw, env), ...(offlineSchedule ? { offlineSchedule } : {}) },
     adapter: {
       readBack(id) {

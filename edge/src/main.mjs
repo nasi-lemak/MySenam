@@ -32,6 +32,14 @@ export async function localState(config, { apply, uid = process.getuid?.() } = {
   return { holds, offline };
 }
 
+// One client per key and job (ADR 0106): occupancy reads with the occupancy key; the heartbeat with the health key
+// (the gateway's own, or a registered venue-wide occupancy key: config.mjs cloudKeys). No client sends another's key.
+export function cloudClients(config, fetcher = fetch) {
+  const cloud = jsonClient(config.cloud, config.key, fetcher, { maxClockSkewMs: CLOUD_CLOCK_SKEW_MS });
+  const health = config.healthKey ? jsonClient(config.cloud, config.healthKey, fetcher, { maxClockSkewMs: CLOUD_CLOCK_SKEW_MS }) : null;
+  return { cloud, health };
+}
+
 export async function main(args = process.argv.slice(2)) {
   assert(args[0] && args.slice(1).every((arg) => ["--apply", "--hvac-apply", "--once"].includes(arg)), "usage: node edge/src/main.mjs CONFIG [--apply [--hvac-apply]] [--once]");
   const dryRun = !args.includes("--apply");
@@ -39,7 +47,7 @@ export async function main(args = process.argv.slice(2)) {
   assert(!hvacApply || !dryRun, "hvac-requires-apply");
   await checkConfigFile(args[0], { apply: !dryRun });
   const { config, adapter } = prepare(JSON.parse(await readFile(args[0], "utf8")));
-  const cloud = jsonClient(config.cloud, config.key, fetch, { maxClockSkewMs: CLOUD_CLOCK_SKEW_MS });
+  const { cloud, health } = cloudClients(config);
   const { holds, offline } = await localState(config, { apply: !dryRun });
   let report;
   const tick = controller({ config, cloud, adapter, dryRun, hvacApply, holds, offline, onHealth: value => { report = value; } });
@@ -54,8 +62,8 @@ export async function main(args = process.argv.slice(2)) {
     do {
       const ok = await tick();
       console.log(ok ? "edge cycle completed" : "edge cycle degraded");
-      if (config.reportHealth && report) {
-        try { await cloud("/api/v1/edge/heartbeat", { version: VERSION, mode: dryRun ? "dry_run" : "apply", pollSeconds: config.pollSeconds, ...report }); }
+      if (health && report) {
+        try { await health("/api/v1/edge/heartbeat", { version: VERSION, mode: dryRun ? "dry_run" : "apply", pollSeconds: config.pollSeconds, ...report }); }
         catch { console.log("edge health report not accepted; check registration/network"); }
       }
       if (args.includes("--once")) { if (!ok) process.exitCode = 1; break; }

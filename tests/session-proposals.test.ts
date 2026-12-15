@@ -8,6 +8,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import pg from "pg";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
 import { POST as proposalsRoute } from "../src/app/api/my/session-proposals/route";
 import { POST as intentsRoute } from "../src/app/api/my/play-intents/route";
@@ -423,6 +424,117 @@ describe("proposing, answering and withdrawing", () => {
     expect((await eraseCustomer(d.id)).ok).toBe(true);
     expect((await messagesTo(e)).map((m) => m.dedupe_key)).toContain(`session-proposal:${toE.id}:off`);
     expect(await getDb().prepare("SELECT 1 FROM session_proposals WHERE id = ?").get(toE.id)).toBeUndefined();
+  });
+});
+
+describe("at the same moment (B212)", () => {
+  /** One person with as many proposals waiting as may be open, but one, and two more people who suit. */
+  async function nearTheLimit(day: Parameters<typeof request>[0]) {
+    const a = await player();
+    const ai = await wants(a, day);
+    const others: User[] = [];
+    for (let i = 0; i < OPEN_PROPOSALS + 1; i++) {
+      const o = await player();
+      await wants(o, day);
+      others.push(o);
+    }
+    for (let i = 0; i < OPEN_PROPOSALS - 1; i++) {
+      const r = await proposeSession(a.id, ai, others[i].id);
+      if (!r.ok) throw new Error(r.code);
+    }
+    return { a, ai, last: others.slice(OPEN_PROPOSALS - 1) };
+  }
+  const open = async (u: User) =>
+    ((await getDb().prepare("SELECT COUNT(*)::int AS n FROM session_proposals WHERE proposer_id = ? AND status = 'proposed'").get(u.id)) as { n: number }).n;
+
+  it("lets one person's two proposals at once past the open limit only once", async () => {
+    const { a, ai, last } = await nearTheLimit({ date: addDays(date, 8), fromHour: 8, toHour: 10 });
+    const results = await Promise.all(last.map((o) => proposeSession(a.id, ai, o.id)));
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok)).toEqual([expect.objectContaining({ code: "PROPOSAL_OPEN_LIMIT", status: 429 })]);
+    expect(await open(a)).toBe(OPEN_PROPOSALS);
+  });
+
+  /**
+   * On PostgreSQL every transaction has a connection of its own, so the calls really overlap: a separate connection holds
+   * the row lock they need until every one of them is waiting on it, then lets go, so all of them meet at the lock at once
+   * (PGlite runs one transaction at a time, so the races above interleave without this).
+   */
+  const onPostgres = it.skipIf(!process.env.TEST_DATABASE_URL);
+  async function allAtTheLock<T>(lock: { sql: string; params: unknown[] }, calls: (() => Promise<T>)[]): Promise<T[]> {
+    const holder = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    await holder.connect();
+    try {
+      await holder.query("BEGIN");
+      expect((await holder.query(lock.sql, lock.params)).rowCount).toBeGreaterThan(0);
+      const running = calls.map((c) => c());
+      const deadline = Date.now() + 20_000;
+      let waiting = 0;
+      while (waiting < calls.length) {
+        if (Date.now() > deadline) throw new Error(`only ${waiting} of ${calls.length} reached the lock`);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        waiting = Number((await holder.query(
+          "SELECT COUNT(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()"
+        )).rows[0].n);
+      }
+      await holder.query("COMMIT");
+      return await Promise.all(running);
+    } finally {
+      await holder.end();
+    }
+  }
+
+  onPostgres("on PostgreSQL, two proposing to each other at once on separate connections make one agreed proposal", async () => {
+    // Three rounds on one day, in windows that do not meet (nor the evening the other tests use), so no round's players are another's candidates.
+    for (const [fromHour, toHour] of [[8, 10], [11, 13], [14, 16]]) {
+      const day = { date: addDays(date, 6), fromHour, toHour };
+      const a = await player();
+      const b = await player();
+      const ai = await wants(a, day);
+      const bi = await wants(b, day);
+      const [x, y] = await allAtTheLock({ sql: "SELECT id FROM play_intents WHERE id IN ($1, $2) ORDER BY id FOR UPDATE", params: [ai, bi] }, [
+        () => proposeSession(a.id, ai, b.id),
+        () => proposeSession(b.id, bi, a.id),
+      ]);
+      // One proposal between them: the call that made it answers "proposed" if the other's yes came after, the other "agreed".
+      expect(x.ok && y.ok && x.id === y.id).toBe(true);
+      expect([x, y].map((r) => (r.ok ? r.status : r.code))).toContain("agreed");
+      const rows = await getDb().prepare("SELECT status FROM session_proposals WHERE pair_low = ? AND pair_high = ?").all(Math.min(a.id, b.id), Math.max(a.id, b.id));
+      expect(rows).toEqual([{ status: "agreed" }]);
+    }
+  });
+
+  onPostgres("on PostgreSQL, answers at once on separate connections: every yes is one yes, told once; a yes and a no, one of them", async () => {
+    const day = { date: addDays(date, 9), fromHour: 8, toHour: 10 };
+    const c = await player();
+    const d = await player();
+    const ci = await wants(c, day);
+    await wants(d, day);
+    const made = await proposeSession(c.id, ci, d.id);
+    if (!made.ok) throw new Error(made.code);
+    const lock = { sql: "SELECT id FROM session_proposals WHERE id = $1 FOR UPDATE", params: [made.id] };
+    const answers = await allAtTheLock(lock, Array.from({ length: 6 }, () => () => answerProposal(d.id, made.id, "accept")));
+    expect(answers).toEqual(Array.from({ length: 6 }, () => ({ ok: true, id: made.id, status: "agreed" })));
+    expect((await messagesTo(c)).filter((m) => m.dedupe_key?.endsWith(":agreed"))).toHaveLength(1);
+
+    const e = await player();
+    const f = await player();
+    const ei = await wants(e, day);
+    await wants(f, day);
+    const other = await proposeSession(e.id, ei, f.id);
+    if (!other.ok) throw new Error(other.code);
+    const [yes, no] = await allAtTheLock({ ...lock, params: [other.id] }, [() => answerProposal(f.id, other.id, "accept"), () => answerProposal(f.id, other.id, "decline")]);
+    const status = ((await getDb().prepare("SELECT status FROM session_proposals WHERE id = ?").get(other.id)) as { status: string }).status;
+    expect([yes, no].filter((r) => r.ok)).toEqual([{ ok: true, id: other.id, status }]);
+    expect([yes, no].filter((r) => !r.ok)).toEqual([expect.objectContaining({ code: "PROPOSAL_GONE" })]);
+  });
+
+  onPostgres("on PostgreSQL, one person's two proposals at once on separate connections pass the open limit only once", async () => {
+    const { a, ai, last } = await nearTheLimit({ date: addDays(date, 10), fromHour: 8, toHour: 10 });
+    const results = await allAtTheLock({ sql: "SELECT id FROM play_intents WHERE id = $1 FOR UPDATE", params: [ai] }, last.map((o) => () => proposeSession(a.id, ai, o.id)));
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok)).toEqual([expect.objectContaining({ code: "PROPOSAL_OPEN_LIMIT" })]);
+    expect(await open(a)).toBe(OPEN_PROPOSALS);
   });
 });
 

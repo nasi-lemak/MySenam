@@ -6088,6 +6088,11 @@ export const MS: Record<Phrase, string> = {
   "tm.inv.waitingIntro": "Dihantar ke alamat e-mel anda oleh kapten pasukan. Bukanya untuk menyertai, atau untuk meletakkan orang di bawah jagaan anda dalam pasukan.",
   "tm.inv.waitingLine": "{by} menjemput anda ke {team} ({sport}) · hingga {date}",
   "tm.inv.see": "Lihat jemputan",
+  "tm.inv.decline": "Tolak",
+  "tm.inv.declineTitle": "Tolak jemputan ke {team}?",
+  "tm.inv.declineBody": "Jemputan ini ditutup dan anda tidak dimasukkan ke dalam {team}. {by} akan melihat jemputan itu tidak lagi menunggu, dan boleh menjemput anda semula jika anda berubah fikiran.",
+  "tm.inv.keep": "Simpan",
+  "tm.inv.declined": "Anda telah menolak jemputan ke {team}.",
   "tml.title": "Liga pasukan",
   "tml.intro": "Pasukan bermain perlawanan pada malam perlawanan sepanjang musim, di gelanggang venue, di laman sendiri dan lawan; jadual menunjukkan kedudukan mereka.",
   "tml.none": "Tiada liga pasukan buat masa ini.",
@@ -7515,8 +7520,10 @@ export const MS: Record<Phrase, string> = {
   "msg.accountOverdue": "Salam,\n\nInvois {number} daripada {venue} untuk {account} perlu dibayar pada {due} dan telah tertunggak {days} hari: {total} masih belum dibayar.\n\nLihat, cetak atau simpan sebagai PDF: {link}\n\nJika anda sudah membayarnya, terima kasih, dan sila abaikan mesej ini.\n\n{site}",
   "receipt.why.movedCheaper": "Tempahan dipindahkan ke gelanggang atau masa yang lebih murah, dan bezanya dikreditkan kepada akaun.",
   "fx11.mail.subject": "{venue} tidak tersedia di {site} buat sementara waktu",
-  "fx11.mail.body":
-    "Helo,\n\n{venue} telah dikeluarkan daripada {site} buat sementara waktu, jadi ia tidak boleh ditempah atau dibayar dalam talian dan tiada apa-apa yang baharu boleh dibeli di sana. Ini bukan sesuatu yang anda lakukan.\n\nAnda ada ini di {venue}: {what}.\n\nApa yang kekal: tiada tempahan anda yang dibatalkan. Jika anda tidak mahu menunggu, anda boleh membatalkan tempahan dan menerima bayaran balik seperti biasa di sini: {link}\n\nPas, keahlian dan kredit simpanan tidak boleh digunakan sehingga {venue} kembali. Semuanya tidak hilang. Untuk bertanya apa yang boleh dilakukan, hubungi {venue} di {phone}.",
+  "fx11.mail.bodyOpen":
+    "Helo,\n\n{venue} telah dikeluarkan daripada {site} buat sementara waktu, jadi ia tidak boleh ditempah atau dibayar dalam talian dan tiada apa-apa yang baharu boleh dibeli di sana. Ini bukan sesuatu yang anda lakukan.\n\nAnda ada ini di {venue}: {what}.\n\nApa yang kekal: tiada tempahan anda yang dibatalkan, dan tempahan, pas serta keahlian anda masih membolehkan anda masuk ke {venue} seperti biasa. Jika anda tidak mahu pergi, anda boleh membatalkan tempahan dan menerima bayaran balik seperti biasa di sini: {link}\n\nKredit simpanan tidak boleh dibelanjakan sehingga {venue} kembali. Ia tidak hilang. Untuk bertanya apa-apa, hubungi {venue} di {phone}.",
+  "fx11.mail.bodySecurity":
+    "Helo,\n\n{venue} telah dikeluarkan daripada {site} buat sementara waktu, jadi ia tidak boleh ditempah atau dibayar dalam talian dan tiada apa-apa yang baharu boleh dibeli di sana. Ini bukan sesuatu yang anda lakukan.\n\nAnda ada ini di {venue}: {what}.\n\nSemasa ia dikeluarkan, tiada sesiapa boleh dibenarkan masuk di pintu atau kaunter {venue} dengan tempahan, pas atau keahlian. Tiada tempahan anda yang dibatalkan: jika anda tidak mahu menunggu, anda boleh membatalkan tempahan dan menerima bayaran balik seperti biasa di sini: {link}\n\nPas, keahlian dan kredit simpanan tidak boleh digunakan sehingga {venue} kembali. Semuanya tidak hilang. Untuk bertanya apa yang boleh dilakukan, hubungi {venue} di {phone}.",
   "fx11.has.bookings": "tempahan akan datang",
   "fx11.has.pass": "pas",
   "fx11.has.membership": "keahlian",

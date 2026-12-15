@@ -4,6 +4,7 @@ import { isLocale, translator, type Locale, type Phrase } from "./i18n";
 import { linkIn } from "./link-locale";
 import { accountLocale, baseUrl, enqueue } from "./outbox";
 import { siteName } from "./site";
+import { venueSuspension, type SuspensionKind } from "./suspensions";
 import { todayISO } from "./time";
 
 /**
@@ -12,7 +13,13 @@ import { todayISO } from "./time";
  * A venue suspended by the owner, or held for an invoice that is long overdue, is out of customers' sight (lib/listing.ts). Until now
  * only its staff were told. A customer who has an upcoming booking, class or lesson there, a pass or membership, or stored credit
  * hears once, by email, in their own language: what has happened, that it was not their doing, that bookings stand and can be
- * cancelled and refunded as usual, that passes, memberships and credit wait, and whom to ask.
+ * cancelled and refunded as usual, what still lets them in, what waits, and whom to ask.
+ *
+ * - **By kind** (ADR 0105, B192). Under a hold for an unpaid invoice (*commercial*) or the owner's *administrative* suspension, what
+ *   they hold keeps letting them in and only credit waits (nothing new is sold to spend it on); under a *security* suspension nobody is
+ *   let in by a door, the self check-in or the desk, so bookings, passes and memberships wait too. A suspension made security after its
+ *   customers were told under another kind is told again, once (`venues.suspension_told_kind`, migration 0515); one told before kinds
+ *   were told (NULL) was told what a security suspension does, and a suspension eased from security is not told again (as a lift is not).
  *
  * - **Once per suspension.** Each email is queued under a key of the venue, the stamp of the suspension (`suspended_at`) and the address,
  *   so telling again queues nothing more; the venue then records the stamp it has told for (`venues.suspension_told_for`), and the
@@ -71,13 +78,22 @@ const EXPIRES_MINUTES = 30 * 24 * 60;
 export async function tellSuspendedVenues(venueIds?: number[]): Promise<number> {
   if (venueIds && venueIds.length === 0) return 0;
   const db = getDb();
-  const venues = (await db
+  const candidates = (await db
     .prepare(
-      `SELECT id, name, phone, suspended_at AS "suspendedAt" FROM venues
-        WHERE suspended_at IS NOT NULL AND suspension_told_for IS DISTINCT FROM suspended_at${venueIds ? ` AND id IN (${venueIds.map(() => "?").join(",")})` : ""}
+      `SELECT id, name, phone, suspended_at AS "suspendedAt", suspension_told_for AS "toldFor" FROM venues
+        WHERE suspended_at IS NOT NULL
+          AND (suspension_told_for IS DISTINCT FROM suspended_at OR suspension_told_kind IN ('commercial', 'administrative'))${venueIds ? ` AND id IN (${venueIds.map(() => "?").join(",")})` : ""}
         ORDER BY id`
     )
-    .all(...(venueIds ?? []))) as { id: number; name: string; phone: string; suspendedAt: string }[];
+    .all(...(venueIds ?? []))) as { id: number; name: string; phone: string; suspendedAt: string; toldFor: string | null }[];
+  // A suspension not yet told is told by its kind; one told under a kind that lets people in is told again only if it is now security.
+  const venues: { id: number; name: string; phone: string; suspendedAt: string; kind: SuspensionKind; again: boolean }[] = [];
+  for (const v of candidates) {
+    const kind = (await venueSuspension(v.id))?.kind ?? "administrative";
+    const again = v.toldFor === v.suspendedAt;
+    if (again && kind !== "security") continue;
+    venues.push({ ...v, kind, again });
+  }
   let people = 0;
   for (const venue of venues) {
     const stakes = await stakesAt(venue.id);
@@ -110,7 +126,8 @@ export async function tellSuspendedVenues(venueIds?: number[]): Promise<number> 
         .map((k) => t(`fx11.has.${k}` as Phrase))
         .join(separator);
       const link = linkIn(`${baseUrl()}${reader.account ? "/account" : "/my-booking"}`, reader.locale);
-      const text = `${t("fx11.mail.body", { venue: venue.name, what, phone: venue.phone, link })}\n\n${siteName()}`;
+      const body = venue.kind === "security" ? "fx11.mail.bodySecurity" : "fx11.mail.bodyOpen";
+      const text = `${t(body, { venue: venue.name, what, phone: venue.phone, link })}\n\n${siteName()}`;
       await enqueue({
         venueId: venue.id,
         kind: "venue_suspension_notice",
@@ -120,12 +137,15 @@ export async function tellSuspendedVenues(venueIds?: number[]): Promise<number> 
         subject: "msg.programmeSubject",
         body: "msg.programmeBody",
         vars: { subject: t("fx11.mail.subject", { venue: venue.name }), text },
-        dedupeKey: `venue-suspended:${venue.id}:${venue.suspendedAt}:${key}`,
+        // Told again when made security: a key of its own, once per suspension.
+        dedupeKey: `venue-suspended:${venue.id}:${venue.suspendedAt}:${venue.again ? "security:" : ""}${key}`,
         expiresMinutes: EXPIRES_MINUTES,
       });
       people++;
     }
-    await db.prepare("UPDATE venues SET suspension_told_for = suspended_at WHERE id = ? AND suspended_at = ?").run(venue.id, venue.suspendedAt);
+    await db
+      .prepare("UPDATE venues SET suspension_told_for = suspended_at, suspension_told_kind = ? WHERE id = ? AND suspended_at = ?")
+      .run(venue.kind, venue.id, venue.suspendedAt);
   }
   return people;
 }
