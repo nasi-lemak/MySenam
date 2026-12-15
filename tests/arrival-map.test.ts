@@ -18,3 +18,14 @@ describe("shared arrival maps", () => {
     expect(Object.fromEntries(new URL(links[2].href).searchParams)).toEqual({ ll: "3.1,101.1", navigate: "yes" });
   });
 });
+
+it("maps independently named destinations of the same kind and skips unpinned instructions", () => {
+  const points = arrivalMapDestinations({ lat: 3, lng: 101, arrivalDetails: { points: [
+    { kind: "parking", name: "P1", note: "", lat: 3.1, lng: 101.1 },
+    { kind: "parking", name: "P2", note: "", lat: 3.2, lng: 101.2 },
+    { kind: "dropoff", name: "Gate B", note: "", lat: 3.3, lng: 101.3 },
+    { kind: "entrance", name: "Door", note: "Follow signs", lat: null, lng: null },
+  ] } });
+  expect(points.map(p => p.kind)).toEqual(["venue", "parking", "parking", "dropoff"]);
+  expect(points.map(p => p.name)).toEqual([undefined, "P1", "P2", "Gate B"]);
+});
