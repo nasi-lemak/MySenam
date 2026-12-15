@@ -40,7 +40,10 @@ export default function GatewaysPanel({ venueId }: { venueId: number }) {
     const res = await fetch(`/api/admin/gateways?venueId=${venueId}`, { cache: "no-store" });
     const d = await readJson(res).catch(() => ({}));
     if (!res.ok) return setError(t.err(d, t("gw.failed")));
-    setData(d as Data);
+    const got = d as Partial<Data>;
+    // An answer without the lists (an older server, a proxy's page) shows nothing rather than breaking the screen it sits in.
+    if (!Array.isArray(got.gateways)) return;
+    setData({ gateways: got.gateways, courts: got.courts ?? [], broad: got.broad ?? [], max: got.max ?? 0 });
   }, [venueId, t]);
   useEffect(() => {
     void load();
