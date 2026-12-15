@@ -94,6 +94,8 @@ const EN = {
   "nav.play": "Play",
   "play.title": "Play with others",
   "play.metaDescription": "Join a game near you, meet new players, or enter a tournament, league or ladder run by a venue.",
+  "journey.nextActivities": "Your next activities",
+  "journey.nextClasses": "Your upcoming classes and lessons",
   "journey.homeTitle": "What would you like to do today?",
   "journey.playTitle": "Your sporting life",
   "journey.playBody": "Find your next game, manage invitations and keep up with your competitions.",
