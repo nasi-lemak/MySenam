@@ -34,21 +34,23 @@ function weekdayName(day: number, locale: string): string {
  */
 const RESERVED_CARD = "min-h-40 w-72 shrink-0 lg:w-auto";
 
-export function YourUsual({ className = "", reserve = false, continuity = false }: { className?: string; reserve?: boolean; continuity?: boolean }) {
+export function YourUsual({ className = "", reserve = false, continuity = false, showStatus = false }: { className?: string; reserve?: boolean; continuity?: boolean; showStatus?: boolean }) {
   const t = useT();
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [starter, setStarter] = useState<StarterResult | null>(null);
 
   useEffect(() => {
     let live = true;
+    const controller = new AbortController();
     setStarter(null);
     setPlaces(null);
-    fetch(continuity ? "/api/my/usual?opportunities=1" : "/api/my/usual", { cache: "no-store" })
-      .then((res) => (res.ok ? readJson(res) : null))
+    fetch(continuity ? "/api/my/usual?opportunities=1" : "/api/my/usual", { cache: "no-store", signal: controller.signal })
+      .then((res) => { if (!res.ok) throw Error("Routine read failed"); return readJson(res); })
       .then((data) => { if (live) { setPlaces(Array.isArray(data?.usual) ? data.usual : []); setStarter(data?.starter ?? null); } })
-      .catch(() => live && setPlaces([]));
+      .catch(() => { if (live) { setPlaces([]); if (continuity) setStarter({ status: "unavailable", rows: [], sports: [] }); } });
     return () => {
       live = false;
+      controller.abort();
     };
   }, [continuity]);
 
@@ -64,8 +66,9 @@ export function YourUsual({ className = "", reserve = false, continuity = false 
         </ul>
       </section>
     );
+  if (showStatus && places === null) return <p role="status" className="text-sm text-fg-muted">{t("classes.loading")}</p>;
   const visible = places?.filter(p => continuity || p.showCourts !== false) ?? [];
-  if (visible.length === 0) return continuity && starter ? <StarterOpportunities result={starter} /> : null;
+  if (visible.length === 0) return continuity && starter ? <StarterOpportunities result={starter} /> : showStatus ? <p className="text-sm text-fg-muted">{t("starter.none")}</p> : null;
   return (<>
     <section className={className} data-testid="your-usual" aria-labelledby="your-usual-title">
       <h2 id="your-usual-title" className="text-lg font-bold">
