@@ -402,6 +402,7 @@ functions, never a second set of rules:
 | `unpaid` | no | A booking past the counter's hours not paid: the door is the till |
 | `too_early`, `over` | no | Outside the booking's check-in window |
 | `cancelled`, `blocked`, `flagged`, `membership_lapsed`, `not_member` | no | The booking was cancelled; the number is refused; staff must look first; a place's membership ended; the venue is for members or a list |
+| `suspended` | no | The venue (or its business) is suspended for security: nobody is let in by a door, whatever they hold ([ADR 0105](../architecture/decisions/0105-door-admission-reversal-and-suspension-kinds.md)). A hold for an unpaid invoice or an administrative suspension keeps letting in what people hold |
 | `desk_only`, `venue_closed`, `refused` | no | Somebody at the desk lets them in (self check-in off, a child, staff-supervised, a resource not unmanned at an unstaffed time); the venue is not open; anything else |
 
 `POST /api/v1/entry/exit` with `{ credential, door? }`: the person went out. Their
@@ -426,9 +427,10 @@ work without the internet needs per-person lock credentials, which are
 (a pass's entry spent, a booking's arrival) *before* anybody goes through: a door that
 then does not open, a person who turns back, or an answer lost on the way leaves an
 entry nobody used. MySenam has no call for a door to say the person did or did not
-pass. Staff see a door's entries in *Here now* marked *came in by the door* and *Check out* one
-that is not there; a pass's entry spent that way is not given back by that (known
-limitation B178). One scan per person: a second scan while in answers
+pass. Staff see a door's entries in *Here now* marked *came in by the door*, and reverse
+one the person could not use within 15 minutes from the desk's door events, which gives
+back what it spent once ([reversing a door's admission](../features/venue-operations.md#reversing-a-doors-admission));
+later, they *Check out* one that is not there. One scan per person: a second scan while in answers
 `already_in` with `recorded: false`, never a second entry, and stopping one code from
 letting two people in (tailgating, passback) is the hardware's.
 
@@ -702,9 +704,40 @@ and override states, but never writes a relay or enables automation. Automatic
 off is disabled in generated configurations. No subnet discovery, pairing token,
 remote provisioning, device credentials stored in cloud, or certification.
 
+### Gateway credentials
+
+A manager adds a gateway under *Venues & staff → API and webhooks → Gateways*
+([ADR 0106](../architecture/decisions/0106-gateway-scoped-credentials.md);
+`src/lib/venue-gateways.ts`, `POST /api/admin/gateways`): a name (where it is) and only
+what it needs, each its own key shown once:
+
+| Capability | Key | Reaches |
+|---|---|---|
+| Read occupancy | `ms_o_…`, for the courts ticked | `GET /venue`, `/bookings`, `/occupancy`, `/changes`, each with those courts only (another court is `404`); not `/availability`, MCP or anything else |
+| Report health | `ms_h_…` (scope `health`) | `POST /edge/heartbeat` only; reads nothing |
+| Let people in | `ms_e_…`, bound to one door | `POST /entry/check` and `/entry/exit` for that door |
+
+**The contract a gateway follows.** It calls out over HTTPS with
+`Authorization: Bearer <key>`, one key per job: never one key for two jobs, and no
+port is opened on the venue's network; MySenam sends no command, only answers. A key
+answers `401` once revoked or its gateway decommissioned, and `403` when used for
+something it is not for: either means stop and ask for a new key, never retry with
+another. Keys are rotated one at a time (the old one works for 24 hours, or stops at
+once when asked) with *Rotate* on the gateway; *Revoke* stops one key; *Decommission*
+stops every key the gateway holds, at once, and removes its health. Each key is listed
+by prefix, capability, courts or door and last use; every change is in the activity
+log. A gateway's key is the venue's, never reassigned to a person, and does not count
+against the venue's ten keys (20 gateways at most).
+
+**Venue-wide keys made before** (an occupancy key, or an entry key for any door) keep
+working and are marked *broad* on the key list, the gateways list and the health list,
+with a note to replace them with a gateway's own keys (known limitation B193).
+
 ### Edge gateway monitoring
 
-Managers register a dedicated venue-owned occupancy key per gateway under API and webhooks. A v2 edge configuration with `reportHealth: true` posts its latest cycle to `POST /api/v1/edge/heartbeat`. Only the registered exact occupancy scope is accepted; the key determines the venue and gateway, not the body. Rotation/revocation follow the existing key rules. Suspended venues and personal or revoked keys cannot report. Unregistering deletes the latest report but does not revoke the key or stop local automation.
+A gateway made with *Report health* has its own health key, listed from the start as
+waiting for its first report. A venue-wide occupancy key made before can still be
+registered for monitoring under API and webhooks (listed as broad). A v2 edge configuration with `reportHealth: true` posts its latest cycle to `POST /api/v1/edge/heartbeat`. Only a gateway's health key or a registered venue-wide occupancy key is accepted (a gateway's occupancy key is not); the key determines the venue and gateway, not the body. Rotation/revocation follow the existing key rules. Suspended venues and personal or revoked keys cannot report. Unregistering deletes the latest report but does not revoke the key or stop local automation.
 
 Body (maximum 8192 bytes): `{ version, mode, pollSeconds, snapshot, circuits }`. Version is numeric semver, mode `dry_run` or `apply`, pollSeconds 15–300, snapshot `ok` or `unavailable`, and 1–64 distinct opaque circuit IDs (lowercase letters, digits, underscore/hyphen, start with letter, up to 48 characters) with states `checked`, `override`, `fault` or `not_checked`. Unavailable snapshots report only not_checked. Extra fields are refused; no addresses, tokens, customer data or arbitrary diagnostics are collected. One latest report per registered key, server receipt time, at most one update every ten seconds (429 otherwise), deleted on unregister or key deletion. Returns only `{ ok: true }`, no instructions or configuration. A missed report does not affect local automation.
 

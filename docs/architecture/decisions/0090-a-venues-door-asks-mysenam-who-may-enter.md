@@ -145,8 +145,8 @@ A BMS engineer may expose a dedicated non-commandable Binary Value for ordinary 
   rather than the person's entries everywhere; a booking's QR closes its arrival only at the booking's own court. The person
   is let out regardless: egress is the venue's hardware's and never waits on MySenam.
 - **Recorded is not passed.** An admission is recorded before the person goes through; there is no call to say they did
-  not. Staff check out an unused entry in *Here now*; a pass's entry spent that way is not given back (known limitation
-  B178). Smart locks, PINs, turnstiles and commercial access-control systems still need what
+  not. Staff check out an unused entry in *Here now*; since [ADR 0105](0105-door-admission-reversal-and-suspension-kinds.md)
+  they reverse one within 15 minutes, giving back what it spent once (B178, fixed). Smart locks, PINs, turnstiles and commercial access-control systems still need what
   [the edge guide lists](../../../edge/README.md#before-a-real-lock-turnstile-or-access-control-system); the tests check
   authorisation decisions, not that any door is safe.
 
