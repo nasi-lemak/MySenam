@@ -417,8 +417,10 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       expect(text).toMatch(new RegExp(`COLLECTED\\s+RM${online + cash}\\s`, "i"));
       expect(text).toMatch(new RegExp(`Online\\s+RM${online}\\s`));
       expect(text).toMatch(new RegExp(`Cash\\s+RM${cash}\\s`));
-      // Two bookings, each paid: nothing still owed, and one booking is said as one (round 11, this scenario).
-      expect(text).toMatch(/STILL OWED\s+RM0\s+across 2 bookings/i);
+      // Two bookings, each paid: nothing still owed, and no count of bookings owing, since none does (only a balance above
+      // zero is counted: docs/features/reporting.md#definitions).
+      expect(text).toMatch(/STILL OWED\s+RM0\s/i);
+      expect(text).not.toMatch(/STILL OWED\s+RM0\s+across/i);
       expect(text).toContain("Customer BC Tester");
       expect(await fitsScreen(page)).toBeLessThanOrEqual(1);
     });

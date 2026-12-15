@@ -13,6 +13,8 @@ import { percent } from "./shared";
 import { BookingSources } from "./BookingSources";
 import { ManagementPrint } from "./ManagementPrint";
 import { ReportDisclosure } from "./ReportDisclosure";
+import { ReportAnswer } from "./ReportAnswer";
+import { branchAnswer, financeAnswer } from "@/lib/report-answers";
 
 const ringgit = (n: number) => {
   const r = Math.round(n * 100) / 100;
@@ -185,7 +187,7 @@ export function AllBranchesReport({
               {[[t("rpt.collected"),ringgit(data.total.revenue.collected)],[t("rpt.stillOwed"),ringgit(data.total.revenue.outstanding)],[t("rpt.howFull"),data.total.utilisation.courts.sellableHours>0?percent(data.total.utilisation.courts.percent):"—"],[t("rpt.cancelledNoShows"),number(data.total.bookings.cancelled+data.total.bookings.noShows)]].map(([label,value])=><div key={label} className="border-t border-slate-200 pt-2"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{value}</p></div>)}
             </div>
           </div>
-          <ReportDisclosure id="report-branch-details" title={t("rpt.layout.branchDetails")} description={t("rpt.layout.branchDetailsNote")}>
+          <ReportDisclosure id="report-branch-details" title={t("rpt.layout.branchDetails")} description={t("rpt.layout.branchDetailsNote")} answer={<ReportAnswer answer={financeAnswer({ from: data.from, to: data.to, bookings: data.total.bookings, revenue: data.total.revenue }, data.total.previous)} />}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] text-sm" aria-label={t("brx.total")}>
                 <thead>
@@ -259,7 +261,7 @@ export function AllBranchesReport({
             </div>
           )}
 
-          <ReportDisclosure id="report-branch-analysis" title={t("rpt.layout.branchAnalysis")} description={t("rpt.layout.branchAnalysisNote")}>
+          <ReportDisclosure id="report-branch-analysis" title={t("rpt.layout.branchAnalysis")} description={t("rpt.layout.branchAnalysisNote")} answer={<ReportAnswer answer={branchAnswer(data.branches.map((b) => ({ venueName: b.report.venueName, bookings: b.report.bookings.confirmed })))} />}>
           {data.total.byWeekdayHour.length > 0 && (
             <div className="space-y-1">
               {grid(data.total.byWeekdayHour)}

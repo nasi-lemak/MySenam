@@ -4,6 +4,7 @@ import type { CustomerReport } from "./customer-report";
 import { retentionRate } from "./customer-retention";
 import { monthIsPartial } from "./report-visuals";
 import { capacityFraction } from "./activity-report-math";
+import { REPORT_DEFINITIONS } from "./report-definitions";
 
 type Metric = { key: string; value: number | null; unit: string };
 type Summary = Pick<VenueReport, "bookings" | "revenue" | "utilisation" | "counterSales" | "testTakings">;
@@ -11,16 +12,34 @@ export function managementSummary(r: Summary): Metric[] {
   const metric = (key: string, value: number | null, unit: string): Metric => ({ key, value, unit });
   const floor = r.utilisation.courts;
   const shared = r.utilisation.shared;
+  const cap = r.utilisation.capacity;
   return [
     metric("booked", r.revenue.expected, "currency"),
     metric("collected", r.revenue.collected, "currency"),
     metric("outstanding", r.revenue.outstanding, "currency"),
     metric("confirmed", r.bookings.confirmed, "bookings"),
     metric("cancelled", r.bookings.cancelled, "bookings"),
+    ...(r.bookings.cancelledBy
+      ? [metric("staffCancellations", r.bookings.cancelledBy.staff, "bookings"), metric("customerCancellations", r.bookings.cancelledBy.customer, "bookings")]
+      : []),
     metric("noShows", r.bookings.noShows, "bookings"),
+    metric("expiredHolds", r.bookings.released ?? 0, "bookings"),
+    ...(r.bookings.held ? [metric("activeHolds", r.bookings.held.bookings, "bookings"), metric("activeHoldsValue", r.bookings.held.value, "currency")] : []),
     metric("floorUsed", floor.soldHours, "court_floor_hours"),
     metric("floorAvailable", floor.sellableHours, "court_floor_hours"),
     metric("floorRate", capacityFraction(floor.soldHours, floor.sellableHours), "fraction"),
+    ...(cap
+      ? [
+          metric("floorOpen", cap.openHours, "court_floor_hours"),
+          metric("unavailableCapacity", cap.unavailableHours, "court_floor_hours"),
+          metric("programmeCapacity", cap.programmeHours, "court_floor_hours"),
+          metric("sellableHours", cap.sellableHours, "court_floor_hours"),
+          metric("reservedCapacity", cap.reservedHours, "court_floor_hours"),
+          metric("revenueUtilisation", capacityFraction(cap.revenueHours, cap.sellableHours), "fraction"),
+          metric("floorOutsideHours", cap.outsideHours, "court_floor_hours"),
+          metric("physicalOccupancy", capacityFraction(cap.physical.checkedInHours, cap.physical.sellableHours), "fraction"),
+        ]
+      : []),
     metric("sharedUsed", shared.soldHours, "place_hours"),
     metric("sharedAvailable", shared.sellableHours, "place_hours"),
     metric("sharedRate", capacityFraction(shared.soldHours, shared.sellableHours), "fraction"),
@@ -38,11 +57,16 @@ export function managementRows(r: Data, c: Context, customer?: CustomerReport): 
   const add = (section: string, dimension: string, metric: string, value: number | null, unit: string, definition: string) => {
     rows.push([c.scope, c.id, c.name, c.from, c.to, c.currency, c.generated, section, dimension, metric, value, unit, definition]);
   };
+  // The report's own terms carry their one definition (lib/report-definitions.ts, docs/features/reporting.md#definitions).
   const definitions: Record<string, string> = {
-    booked: "Confirmed booking value at the booked price.",
-    collected: "Booking receipts less credit notes, including retained late cancellations; excludes pass redemption value.",
-    outstanding: "Outstanding confirmed booking balance, not booked minus collected.",
-    floorRate: "Floor hours in use divided by sellable floor hours; blank if unavailable or inconsistent.",
+    ...REPORT_DEFINITIONS,
+    confirmed: "Standing bookings: confirmed, not a test, not an unpaid hold.",
+    activeHoldsValue: "The price of the active unpaid holds: not booked, owed or collected.",
+    floorOpen: "Open court-floor hours, each piece of floor once.",
+    floorUsed: REPORT_DEFINITIONS.reservedCapacity,
+    floorAvailable: REPORT_DEFINITIONS.sellableHours,
+    floorOutsideHours: "Court-floor hours of standing bookings outside the courts' open hours; in no other figure.",
+    floorRate: "Reserved court-floor hours divided by sellable court-floor hours; blank if unavailable or inconsistent.",
     sharedRate: "Place-hours sold divided by available place-hours; blank if unavailable or inconsistent.",
     floorValuePerHour: "Booked value on exclusive resources per sellable physical floor-hour.",
     counterSales: "Counter sales outside booking revenue.",

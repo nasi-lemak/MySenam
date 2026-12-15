@@ -25,9 +25,13 @@ import { DemandReportPanel } from "./DemandReportPanel";
 import { CompetitionAttendancePanel } from "./CompetitionAttendancePanel";
 import { ManagementPrint } from "./ManagementPrint";
 import { ReportDisclosure } from "./ReportDisclosure";
-import { chartDomain, monthIsPartial, occupancyPercent } from "@/lib/report-visuals";
+import { chartDomain, monthIsPartial, occupancyPercent, overnightMark } from "@/lib/report-visuals";
+import { capacityAnswer, customersAnswer, demandAnswer, financeAnswer, programmesAnswer, type Answer } from "@/lib/report-answers";
+import { ReportAnswer } from "./ReportAnswer";
+import { OutstandingPayments } from "./OutstandingPayments";
+import { CapacityAccount } from "./CapacityAccount";
 import type { ManagedVenue } from "./shared";
-import { money, intlTag, hourHeading, shortDate } from "@/lib/region";
+import { money, intlTag, hourHeading, longDate, shortDate } from "@/lib/region";
 import { STAFF_TAP } from "@/components/ui/Button";
 
 /* ---------------- Reports tab ---------------- */
@@ -183,6 +187,8 @@ export function ReportsTab({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The customers section's answer, from the figures its panel reads (lib/report-answers.ts `customersAnswer`), for the period it was read for.
+  const [customers, setCustomers] = useState<{ key: string; answer: Answer } | null>(null);
 
   // Back from Xero's consent screen for a venue: the report opens on that venue (lib/accounting-push.ts).
   useEffect(() => {
@@ -242,6 +248,8 @@ export function ReportsTab({
       </div>
     ) : null;
   const showSharedHeadline = !!report && report.utilisation.courts.sellableHours <= 0 && report.utilisation.shared.sellableHours > 0;
+  // An hour of the report's day, with *+1* past midnight (B186), as the week grid writes it.
+  const hourName = (hour: number) => `${formatHour(hour % 24, t.locale)}${overnightMark(hour)}`;
   const points = (n: number) => t("mgr.rpt.points", { n: (Math.round(n * 1000) / 10).toLocaleString(intlTag(t.locale)) });
 
   return (
@@ -393,10 +401,20 @@ export function ReportsTab({
               >
                 {ringgit(report.revenue.outstanding)}
               </div>
-              <div className="mt-0.5 text-xs text-slate-500">
-                {t.plural("rpt.acrossBookings", report.bookings.confirmed)}
-              </div>
+              {/* Only the bookings with a balance above zero make up what is owed: free or paid-down ones are not counted, and with
+                  nothing owed there is no count to give. */}
+              {(report.revenue.owingBookings ?? 0) > 0 && (
+                <div className="mt-0.5 text-xs text-slate-500" data-testid="owing-bookings">
+                  {t.plural("rpt.acrossBookings", report.revenue.owingBookings!)}
+                </div>
+              )}
               {previous && before(report.revenue.outstanding, previous.outstanding, ringgit)}
+              {/* A hold still running takes its slot now and is no money: said apart from every figure (B183). */}
+              {(report.bookings.held?.bookings ?? 0) > 0 && (
+                <div className="mt-1 text-xs text-slate-500" data-testid="held-now">
+                  {t.plural("rpt.heldNow", report.bookings.held!.bookings, { amount: ringgit(report.bookings.held!.value), hours: report.bookings.held!.hours.toLocaleString(intlTag(t.locale)) })}
+                </div>
+              )}
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="text-xs font-medium text-slate-500">
@@ -439,6 +457,11 @@ export function ReportsTab({
               <div className="mt-0.5 text-xs text-slate-500">
                 {t("rpt.cancelledBreakdown", { cancelled: report.bookings.cancelled, noShows: report.bookings.noShows })}
               </div>
+              {report.bookings.cancelledBy && report.bookings.cancelled > 0 && (
+                <div className="mt-0.5 text-xs text-slate-500" data-testid="cancelled-by">
+                  {t("rpt.cancelledBy", { staff: report.bookings.cancelledBy.staff, customer: report.bookings.cancelledBy.customer })}
+                </div>
+              )}
               {(report.bookings.released ?? 0) > 0 && (
                 <div className="mt-0.5 text-xs text-slate-500" data-testid="released-holds">
                   {t.plural("rpt.releasedHolds", report.bookings.released)}
@@ -456,9 +479,11 @@ export function ReportsTab({
             }} />
           )}
 
-          <ReportDisclosure id="report-finance" title={t("rpt.layout.finance")} description={t("rpt.layout.financeNote")}>
+          <ReportDisclosure id="report-finance" title={t("rpt.layout.finance")} description={t("rpt.layout.financeNote")} answer={<ReportAnswer answer={financeAnswer(report, previous)} />}>
           {/* Money by month. Only earns a chart once there is more than one. */}
           {report.byMonth.length > 1 && <MonthTrend months={report.byMonth} range={{ from: report.from, to: report.to }} />}
+          {/* The bookings behind *still owed*, each with what it owes and its day's unpaid list. */}
+          <OutstandingPayments bookings={report.outstandingBookings ?? []} venueId={report.venueId} today={venueToday(venues, venueId)} />
 
             {/* What the venue still owes people. Numbers, not a chart. */}
             <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -581,8 +606,9 @@ export function ReportsTab({
 
 
           </ReportDisclosure>
-          <ReportDisclosure id="report-capacity" title={t("rpt.layout.capacity")} description={t("rpt.layout.capacityNote")}>
+          <ReportDisclosure id="report-capacity" title={t("rpt.layout.capacity")} description={t("rpt.layout.capacityNote")} answer={<ReportAnswer answer={capacityAnswer(report.byWeekdayHour ?? [], report.utilisation.courts.sellableHours)} />}>
           {report.byWeekdayHour?.length > 0 && <WeekGrid cells={report.byWeekdayHour} />}
+          {report.utilisation.capacity && report.utilisation.capacity.openHours > 0 && <CapacityAccount capacity={report.utilisation.capacity} />}
           <ActivityReportPanel activityUse={report.activityUse ?? []} programmes={[]} />
           {/* Per court: a ratio against a limit, so a meter each. */}
           <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -608,6 +634,11 @@ export function ReportsTab({
                   <div className="w-14 shrink-0 text-right font-semibold tabular-nums">
                     {c.sellableHours > 0 ? percent(c.utilisation) : "—"}
                   </div>
+                  {(c.outsideHours ?? 0) > 0.004 && (
+                    <div className="w-28 shrink-0 text-right text-xs text-slate-500 tabular-nums" data-testid="court-outside">
+                      {t("rpt.courtOutside", { n: (Math.round((c.outsideHours ?? 0) * 10) / 10).toLocaleString(intlTag(t.locale)) })}
+                    </div>
+                  )}
                   {c.inUseHours > c.hours && c.sellableHours > 0 && (
                     <div
                       className="w-24 shrink-0 text-right text-xs text-slate-500 tabular-nums"
@@ -640,7 +671,7 @@ export function ReportsTab({
                     key={h.hour}
                     className="group relative flex flex-1 flex-col justify-end"
                     style={{ height: "100%" }}
-                    title={t("rpt.hourTitle", { hour: formatHour(h.hour, t.locale), n: h.hours })}
+                    title={t("rpt.hourTitle", { hour: hourName(h.hour), n: h.hours })}
                   >
                     <div
                       className={`w-full rounded-t ${
@@ -659,32 +690,33 @@ export function ReportsTab({
                 ))}
               </div>
               <div className="mt-1.5 flex justify-between text-xs text-slate-500">
-                <span>{formatHour(report.byHour[0]?.hour ?? 0, t.locale)}</span>
+                <span>{hourName(report.byHour[0]?.hour ?? 0)}</span>
                 {peakHour && peakHour.hours > 0 && (
                   <span className="font-medium text-brand-700">
-                    {t("rpt.busiest", { hour: formatHour(peakHour.hour, t.locale), n: peakHour.hours })}
+                    {t("rpt.busiest", { hour: hourName(peakHour.hour), n: peakHour.hours })}
                   </span>
                 )}
-                <span>{formatHour(report.byHour[report.byHour.length - 1]?.hour ?? 0, t.locale)}</span>
+                <span>{hourName(report.byHour[report.byHour.length - 1]?.hour ?? 0)}</span>
               </div>
+              {report.byHour.some((h) => h.hour >= 24) && <p className="mt-1 text-xs text-slate-500" data-testid="plus-one-note">{t("rpt.viz.plusOne")}</p>}
               <details className="mt-3 text-xs text-slate-600">
                 <summary className="cursor-pointer font-medium text-brand-700">{t("rpt.viz.values")}</summary>
                 <table className="mt-2 w-full text-left tabular-nums">
                   <thead><tr><th scope="col">{t("rpt.viz.hour")}</th><th scope="col" className="text-right">{t("rpt.col.hours")}</th></tr></thead>
-                  <tbody>{report.byHour.map((h) => <tr key={h.hour}><th scope="row" className="py-1 font-normal">{formatHour(h.hour, t.locale)}</th><td className="text-right">{h.hours.toLocaleString(intlTag(t.locale))}</td></tr>)}</tbody>
+                  <tbody>{report.byHour.map((h) => <tr key={h.hour}><th scope="row" className="py-1 font-normal">{hourName(h.hour)}</th><td className="text-right">{h.hours.toLocaleString(intlTag(t.locale))}</td></tr>)}</tbody>
                 </table>
               </details>
             </div>
 
           </details>
           </ReportDisclosure>
-          <ReportDisclosure id="report-demand" title={t("rpt.layout.demand")} description={t("rpt.layout.demandNote")}>
+          <ReportDisclosure id="report-demand" title={t("rpt.layout.demand")} description={t("rpt.layout.demandNote")} answer={<ReportAnswer answer={demandAnswer(report.bySource ?? [])} />}>
           {/* Where the period's bookings came from, and the venue's own link's by tag (lib/booking-source.ts). */}
           <BookingSources bySource={report.bySource ?? []} byTag={report.byTag ?? []} />
           {report.demand && <DemandReportPanel demand={report.demand} venueId={report.venueId} />}
 
           </ReportDisclosure>
-          <ReportDisclosure id="report-programmes" title={t("rpt.layout.programmes")} description={t("rpt.layout.programmesNote")}>
+          <ReportDisclosure id="report-programmes" title={t("rpt.layout.programmes")} description={t("rpt.layout.programmesNote")} answer={<ReportAnswer answer={programmesAnswer(report.programmes ?? [], report.competitionAttendance)} />}>
           <ActivityReportPanel activityUse={[]} programmes={report.programmes ?? []} />
           {report.competitionAttendance && <CompetitionAttendancePanel data={report.competitionAttendance} venueId={report.venueId} />}
           {(!report.programmes?.length && !report.competitionAttendance?.competitions.length && !report.competitionAttendance?.bookings.length && !report.competitionAttendance?.registers.length) && <p className="text-sm text-slate-500">{t("rpt.layout.noProgrammes")}</p>}
@@ -694,7 +726,8 @@ export function ReportsTab({
       {/* For the accountant: every booking, and every payment taken online, as a spreadsheet; for all branches, one file of each with a Branch column. */}
       <div id="report-downloads" className="scroll-mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
         <span className="font-semibold">
-          {allOf !== null ? t("brx.download", { from: range.from, to: range.to }) : t("rpt.download", { from: range.from, to: range.to })}
+          {/* The period in words, as the rest of the page writes dates (the files' own columns stay ISO for spreadsheets). */}
+          {t(allOf !== null ? "brx.download" : "rpt.download", { from: longDate(range.from, t.locale, false), to: longDate(range.to, t.locale, false) })}
         </span>
         {(["bookings", "payments", "journal", "summary", "management"] as const).map((kind) => (
           <a
@@ -714,8 +747,8 @@ export function ReportsTab({
       {/* Customers, coach pay, accounting and the activity log stay per branch (AllBranchesReport says so). */}
       {allOf === null && (
         <>
-          <ReportDisclosure id="report-customers" title={t("rpt.layout.customers")} description={t("rpt.layout.customersNote")}>
-            <CustomerReportPanel venueId={venueId} from={range.from} to={range.to} />
+          <ReportDisclosure id="report-customers" title={t("rpt.layout.customers")} description={t("rpt.layout.customersNote")} answer={customers?.key === requestKey ? <ReportAnswer answer={customers.answer} /> : undefined}>
+            <CustomerReportPanel venueId={venueId} from={range.from} to={range.to} onReport={(r) => setCustomers({ key: `${venueId}:${r.from}:${r.to}`, answer: customersAnswer(r.retention) })} />
           </ReportDisclosure>
           <ReportDisclosure id="report-administration" title={t("rpt.layout.administration")} description={t("rpt.layout.administrationNote")} initiallyOpen={accountingReturn}>
             <CoachPayoutsPanel venueId={venueId} from={range.from} to={range.to} />
@@ -841,11 +874,11 @@ export function WeekGrid({ cells }: { cells: SlotFullness[] }) {
         </thead>
         <tbody>
           {hours.map((h) => {
-            const hour = formatHour(h % 24, t.locale);
+            const hour = `${formatHour(h % 24, t.locale)}${overnightMark(h)}`;
             return (
               <tr key={h}>
                 <th scope="row" className="whitespace-nowrap pr-1 text-left font-medium text-slate-600">
-                  {hourHeading((h % 24) * 60, t.locale)}{h >= 24 ? " +1" : ""}
+                  {hourHeading((h % 24) * 60, t.locale)}{overnightMark(h)}
                 </th>
                 {days.map((day, weekday) => {
                   const c = byKey.get(`${weekday}:${h}`);
@@ -871,7 +904,8 @@ export function WeekGrid({ cells }: { cells: SlotFullness[] }) {
           })}
         </tbody>
       </table>
-      {chosen && chosen.openHours > 0 && <p className="mt-3 text-sm font-medium text-slate-700" role="status">{t("mgr.rpt.slotTitle", { day: days[chosen.weekday], hour: formatHour(chosen.hour % 24, t.locale), booked: round(chosen.bookedHours), open: round(chosen.openHours) })}</p>}
+      {hours.some((h) => h >= 24) && <p className="mt-2 text-xs text-slate-500">{t("rpt.viz.plusOne")}</p>}
+      {chosen && chosen.openHours > 0 && <p className="mt-3 text-sm font-medium text-slate-700" role="status">{t("mgr.rpt.slotTitle", { day: days[chosen.weekday], hour: `${formatHour(chosen.hour % 24, t.locale)}${overnightMark(chosen.hour)}`, booked: round(chosen.bookedHours), open: round(chosen.openHours) })}</p>}
     </div>
   );
 }
