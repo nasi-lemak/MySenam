@@ -13,8 +13,8 @@ it stays as the record of what was found; open items are carried to the
 | --- | --- |
 | Integration branch | `claude/integration-dec2026` |
 | Base | release `1fbc785` (the last verified release, `99cf0e2` plus its record) |
-| State | All 48 non-superseded pull requests merged; every pull request reviewed and given a verdict; corrections from seven area reviews, a guardrail fixer, a security sweep and a rendered review of the screens merged; new limitations numbered B178 to B190 and S43 to S48. The first full release check (`f33ebec`) failed on tests the integration left behind (below); corrected |
-| Next action | Run the full release check again on the corrected head, record it |
+| State | All 48 non-superseded pull requests merged; every pull request reviewed and given a verdict; corrections from seven area reviews, a guardrail fixer, a security sweep and a rendered review of the screens merged; new limitations numbered B178 to B190 and S43 to S48. The first full release check (`f33ebec`) failed on tests the integration left behind; corrected, and the second (`52e3308`) passed, recorded in `3cafbeb` and published as a build for staging |
+| Next action | Deploy `3cafbeb` to staging (`mysenam-deploy 3cafbeb82ab7b30e0bb1f9103c953df1d4c444ae`, by the owner), walk the staging and pilot checklist, and take the owner decisions below; production is not authorised |
 
 ## What each verification word means here
 
@@ -184,6 +184,7 @@ are the known-limitations numbers where one was given.
 | 15 Dec 2026 | `81871d9` | Full PGlite suite (`npx vitest run`, includes the Edge package through `tests/edge-package.test.ts`) | 9,632 passed, 1 failed, 15 skipped (PostgreSQL-only). The failure: the demo's phrases carried *20%*, which the sales pages' no-figures rule forbids (`tests/guide-public.test.ts`); reworded in four languages, then 70 of 70 in that file and its neighbours |
 | 15 Dec 2026 | integration after merges | Edge package `node --test` (`edge/`, `edge/access/`) | 70 of 70, 5 of 5 (the `edge/access/` package was later folded into `edge/`) |
 | 15 Dec 2026 | `f33ebec` | Full release check, `node scripts/verify.mjs release --pg docker` | Failed. Typecheck, lint, documentation (216 of 216), build and browser tests (21 of 21) passed; PGlite 9,635 passed, 2 failed, 15 skipped; PostgreSQL 19 9,652 passed, 2 failed; acceptance scenarios 105 of 113. None a product defect: two component tests asserted wording the review had changed (the demand note, the demo's offer button); six scenarios read report sections that #1 folds (they now open them, as a manager taps them); two opened a booking by code and phone, which S38 makes a lookup only (they now open it from its emailed link). The second of those found B190 |
+| 15 Dec 2026 | `52e3308` | Full release check, `node scripts/verify.mjs release --pg docker`, on the AI VM with PostgreSQL 19 in a throwaway container | Passed, 6,452 seconds: typecheck, lint, documentation (216 of 216), PGlite 9,637 passed and 15 skipped (PostgreSQL-only), PostgreSQL 19 9,654 of 9,654, build, browser tests 21 of 21, acceptance scenarios 113 of 113. Recorded in [testing](../development/testing.md) (`3cafbeb`); build SHA-256 `22708aaf…f2ec`. Not CI, not a staging or production deployment, and no provider exercised |
 
 ## Decisions for the owner
 
