@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isManager, requireAdmin } from "@/lib/admin-auth";
 import { readJsonObject } from "@/lib/api";
 import { logAction } from "@/lib/activity";
+import { googleDiscoveryEnabled } from "@/lib/google-venue-discovery";
 import { addBranch, listBranchRequests } from "@/lib/applications";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
   if (!isManager(admin)) return NextResponse.json({ requests: [] });
-  return NextResponse.json({ requests: await listBranchRequests(admin.businessId!) });
+  return NextResponse.json({ requests: await listBranchRequests(admin.businessId!), googleDiscovery: googleDiscoveryEnabled() });
 }
 
 /**
