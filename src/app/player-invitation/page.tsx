@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
+import "@/lib/phrases/games";
 
 type Accepted = { kind: "game"; gameId: number; status: string } | { kind: "group"; groupId: number; name: string };
 

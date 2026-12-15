@@ -5,6 +5,7 @@ import { announce } from "@/components/ui/Announcer";
 import { readJson } from "@/lib/read-response";
 import type { Mark, Register, RegisterLine } from "@/lib/attendance";
 import type { RefusalBody } from "@/lib/i18n";
+import "@/lib/phrases/errors";
 
 /** The words a register says: each caller reads them from its own dictionary (the staff's, or the customer's for a coach's page). */
 export type RegisterKey =

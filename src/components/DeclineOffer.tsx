@@ -5,6 +5,7 @@ import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
 import { readJson } from "@/lib/read-response";
+import "@/lib/phrases/booking";
 
 /**
  * "No thanks, offer it to the next person" on a waiting-list offer (audit R8

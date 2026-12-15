@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { announce } from "@/components/ui/Announcer";
 import { useT } from "@/components/Language";
+import "@/lib/phrases/booking";
 
 /** Stop a venue's news; or, with `confirm`, say yes to it from the email that asked, with a way to say no. */
 export function UnsubscribeButton({

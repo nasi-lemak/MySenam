@@ -30,6 +30,7 @@ import { tournamentFormatLabel } from "@/components/competitions/labels";
 import { cardDate, statusLabel, tournamentShareText, tournamentWhen } from "@/components/competitions/shared";
 import { takesEntries, tournamentStatus, venueToday } from "@/lib/competition-status";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import "@/lib/phrases/competitions";
 
 const EMPTY_TEAM: TeamForm = { name: "", roster: "", mark: "", birth: "", partnerBirth: "", rosterOk: false, guardian: "", guardianOk: false };
 

@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import type { BookingTerms, YourStanding } from "@/lib/booking-terms";
+import "@/lib/phrases/venue";
 
 const KEY = (venueId: number) => `ms-terms-${venueId}`;
 

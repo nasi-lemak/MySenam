@@ -38,6 +38,7 @@ import { gameFiltersSearch, moreFiltersOn, narrowed, narrowingParams, PLACES_STE
 import { PLAY_SPORT_ALL } from "@/lib/play-sport-cookie";
 import { buttonClass, ButtonLink } from "@/components/ui/Button";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import "@/lib/phrases/games";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 /** How near a weekly game's date is when its roll call goes (lib/roll-call.ts ROLL_CALL_DAYS). */

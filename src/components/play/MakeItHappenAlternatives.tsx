@@ -10,6 +10,7 @@ import type { Alternative } from "@/lib/make-it-happen-alternatives";
 import type { PlayIntent } from "@/lib/play-intent";
 import { ProposeButton } from "./ProposeButton";
 import { changeText } from "./session-text";
+import "@/lib/phrases/games";
 
 /**
  * When a request finds nothing as asked: one honest sentence, then at most four alternatives from real availability and

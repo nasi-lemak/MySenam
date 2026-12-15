@@ -16,6 +16,7 @@ import { sportLabel, type T } from "@/lib/i18n";
 import { formatHour } from "@/lib/time";
 import { shortDate } from "@/lib/region";
 import { gamePlaces, PlacesLine } from "./GameCard";
+import "@/lib/phrases/games";
 
 /** How joining this game works, as a phrase: straight in, the host decides, the waiting list, or full with none. */
 export function joinRuleKey(g: Pick<OpenGame, "spots" | "joined" | "held" | "waiting" | "autoAccept" | "waitlist">) {

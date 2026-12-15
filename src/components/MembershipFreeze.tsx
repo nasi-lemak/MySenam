@@ -7,6 +7,7 @@ import { translateError } from "@/lib/i18n";
 import { useT } from "@/components/Language";
 import { addDays, todayISO } from "@/lib/time";
 import { DateWords } from "@/components/DateWords";
+import "@/lib/phrases/account";
 
 interface Request {
   id: number;

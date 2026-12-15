@@ -11,6 +11,7 @@ import { formatMinute } from "@/lib/interval";
 import { shortDate } from "@/lib/region";
 import { downloadMatchIcs, matchCalendarInfo } from "@/lib/match-calendar";
 import type { MatchFeedStatus } from "@/lib/match-feed";
+import "@/lib/phrases/account";
 
 /** A due date ("2026-12-01") or a due moment (ISO), as the reader writes it. */
 function dueText(t: T, by: string): string {

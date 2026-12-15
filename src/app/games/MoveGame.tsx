@@ -8,6 +8,7 @@ import { formatMinute } from "@/lib/interval";
 import { ChangeTime } from "@/components/ChangeTime";
 import { Button } from "@/components/ui/Button";
 import { shortDate } from "@/lib/region";
+import "@/lib/phrases/games";
 
 type Act = (url: string, body: object, done?: string) => Promise<void>;
 const span = (x: { date: string; startMin: number; endMin: number }, locale: string) =>

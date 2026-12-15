@@ -22,6 +22,8 @@ import { challengeBookingHref } from "@/lib/booking-address";
 import { PartnerInvite, partnerEndWords } from "@/components/PartnerInvite";
 import { DateWords } from "@/components/DateWords";
 import { shortDate } from "@/lib/region";
+import "@/lib/phrases/errors";
+import "@/lib/phrases/competitions";
 
 const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40";
 const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500";

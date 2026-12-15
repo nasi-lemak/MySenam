@@ -14,6 +14,7 @@ import type { OfficialPerformanceView } from "@/lib/official-performances";
 import type { Match, TournamentDetail } from "@/lib/tournaments";
 import { CountedGridCore, type GridKey } from "@/components/admin/CountedGrid";
 import type { DayBoard, DayFixture } from "@/lib/tournament-day";
+import "@/lib/phrases/competitions";
 
 /**
  * An official's page: the link the venue gave them is the key, no account

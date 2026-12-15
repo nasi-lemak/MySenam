@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { T } from "@/lib/i18n";
+import "@/lib/phrases/competitions";
 
 /**
  * A match's result as the people on court give it: who won (or a draw,

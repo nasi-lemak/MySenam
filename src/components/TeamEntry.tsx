@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import type { T } from "@/lib/i18n";
+import "@/lib/phrases/competitions";
 
 type Captained = { id: number; name: string; members: number };
 type Member = { id: number; name: string | null; junior: boolean };

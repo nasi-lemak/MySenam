@@ -11,6 +11,7 @@ import type { T } from "@/lib/i18n";
 import { formatMinute } from "@/lib/interval";
 import { shortDate } from "@/lib/region";
 import { addDays, todayISO } from "@/lib/time";
+import "@/lib/phrases/account";
 
 /** How many items show before *Show all*: about a week for most people, on one phone screen or two. */
 export const AGENDA_SHOWN = 8;

@@ -20,6 +20,7 @@ import { scoreExample } from "@/lib/result-text";
 import { useScrollToHash } from "@/components/useScrollToHash";
 import { PartnerInvite, PartneredPlaces } from "@/components/PartnerInvite";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import "@/lib/phrases/competitions";
 
 /**
  * One league, for anybody: what it is, the boxes and tables of a season, and

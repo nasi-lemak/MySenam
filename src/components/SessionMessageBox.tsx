@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { readJson } from "@/lib/read-response";
 import type { NotReached, SessionMessages } from "@/lib/session-messages";
 import type { RefusalBody } from "@/lib/i18n";
+import "@/lib/phrases/errors";
 
 /** The words the send box says: each caller reads them from its own dictionary (the staff's, or the customer's for a coach's page). */
 export type SessionMessageKey =

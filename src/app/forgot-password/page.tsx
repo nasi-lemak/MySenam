@@ -7,6 +7,7 @@ import { translateError } from "@/lib/i18n";
 import { safePath } from "@/lib/safe-path";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { Button } from "@/components/ui/Button";
+import "@/lib/phrases/auth";
 
 /** Ask for a link to set a new password. `?kind=admin` is for venue staff. */
 export default function ForgotPasswordPage() {

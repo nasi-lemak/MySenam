@@ -11,6 +11,7 @@ import { DateWords } from "@/components/DateWords";
 import { Button } from "@/components/ui/Button";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { announce } from "@/components/ui/Announcer";
+import "@/lib/phrases/classes";
 
 interface Stretch {
   weekday: number;

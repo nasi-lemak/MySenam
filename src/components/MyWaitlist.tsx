@@ -7,6 +7,7 @@ import { WaitlistEntry } from "@/lib/types";
 import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import "@/lib/phrases/account";
 
 /** Classes this customer is queuing for, and any live offer. */
 export default function MyWaitlist({ phone }: { phone: string }) {

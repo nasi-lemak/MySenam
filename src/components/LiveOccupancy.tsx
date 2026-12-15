@@ -7,6 +7,7 @@ import { Busyness, LiveOccupancy as Live } from "@/lib/types";
 import { useT } from "@/components/Language";
 import type { Phrase } from "@/lib/i18n";
 import { intlTag, region } from "@/lib/region";
+import "@/lib/phrases/venue";
 
 const REFRESH_MS = 30_000;
 

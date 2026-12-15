@@ -32,6 +32,7 @@ import { ShareSearch } from "@/components/ShareSearch";
 import { DURATIONS, MOST_PEOPLE, groupSearchPath, searchQuery, widerKm, type Way } from "./search-address";
 import { sourceQuery } from "@/lib/booking-source";
 import { DateWords } from "@/components/DateWords";
+import "@/lib/phrases/venue";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.

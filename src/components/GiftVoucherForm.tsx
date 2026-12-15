@@ -7,6 +7,7 @@ import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { money, region } from "@/lib/region";
 import { knownContact } from "@/lib/known-contact";
+import "@/lib/phrases/venue";
 
 /** Who is buying a gift voucher, for whom, and how much: then off to pay. */
 export default function GiftVoucherForm({ venueId, venueName, min, max }: { venueId: number; venueName: string; min: number; max: number }) {

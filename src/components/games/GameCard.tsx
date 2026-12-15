@@ -17,6 +17,7 @@ import type { OpenGame } from "@/lib/games";
 import { sportLabel, type Phrase, type T } from "@/lib/i18n";
 import { addDays, formatHour, todayISO } from "@/lib/time";
 import { shortDate } from "@/lib/region";
+import "@/lib/phrases/games";
 
 /** How many play and how many places are left, counted as the game's own rows count them. */
 export interface GamePlaces {

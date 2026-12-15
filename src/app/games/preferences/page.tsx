@@ -8,6 +8,7 @@ import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import type { DayPart, Intensity, MatchNotice, PlayerProfile } from "@/lib/player-profiles";
+import "@/lib/phrases/games";
 
 const PARTS: DayPart[] = ["morning", "afternoon", "evening"];
 const INTENSITIES: Intensity[] = ["casual", "competitive", "any"];

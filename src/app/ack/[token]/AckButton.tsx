@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useT } from "@/components/Language";
 import { announce } from "@/components/ui/Announcer";
+import "@/lib/phrases/booking";
 
 export default function AckButton({ token, done }: { token: string; done: boolean }) {
   const t = useT();

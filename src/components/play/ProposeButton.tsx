@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useT } from "@/components/Language";
 import { proposalAction } from "./session-actions";
+import "@/lib/phrases/games";
 
 /** "Suggest this session to Aina L.": proposes the session shown, found again on the server by the same rules. */
 export function ProposeButton({ intentId, userId, name }: { intentId: string; userId: number; name: string }) {

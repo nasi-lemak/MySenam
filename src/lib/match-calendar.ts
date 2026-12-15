@@ -6,6 +6,7 @@ import { addDays } from "./time";
 import { fold, icsText, toUtcStamp } from "./booking-links";
 import type { T } from "./i18n";
 import type { MyMatch } from "./my-matches";
+import "./phrases/account";
 
 export interface MatchCalendarInfo {
   /** Unique per match ("tournament-12"): the event's UID, so a second download updates the same entry. */

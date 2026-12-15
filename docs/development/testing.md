@@ -748,13 +748,23 @@ axe-core's ARIA rules in jsdom on the box; rules that need layout or colour
 need a browser, so `tests/components/schedule-cell-names.test.tsx` checks the
 cells' names with the word test the label-in-name rule uses.
 `tests/page-weight.test.ts` also holds each main route to a script budget:
-it follows the route's static imports from its layouts and page, keeps the
-modules at or below a `"use client"` boundary, points the dictionaries where
-`next.config.ts` points them in the browser, and adds up their source. That
-is the application's own source before minifying and compressing, without
-React, Next or other packages, so it catches a page that starts carrying
-more, not what a phone downloads; a route over its budget loads something
-with `import()`, or its budget is raised in `ROUTES` with the reason.
+it follows the route's static imports from its layouts and page (a part of
+the English phrases imported for itself, `import "@/lib/phrases/venue";`,
+among them), keeps the modules at or below a `"use client"` boundary, points
+the dictionaries where `next.config.ts` points them in the browser, and adds
+up their source. That is the application's own source before minifying and
+compressing, without React, Next or other packages, so it catches a page
+that starts carrying more, not what a phone downloads; a route over its
+budget loads something with `import()`, or its budget is raised in `ROUTES`
+with the reason. `tests/phrase-parts.test.ts` holds the English phrases'
+split by page ([ADR 0116](../architecture/decisions/0116-english-phrases-in-parts-imported-by-the-modules-that-say-them.md)):
+every module the browser can load (by static imports and `import()`) names
+only phrases of `src/lib/phrases/common.ts` and of the parts it imports, and
+none of what only the server says. To confirm the split in a build, the
+built size of each page's first-load JavaScript (`scripts/mobile-audit.mjs`,
+*JavaScript sent and decoded*) falls by roughly what the source budget did,
+and no chunk of the build's `.next/static/chunks/` but a language's own
+holds a phrase of `src/lib/phrases/server.ts` (an email's subject, say).
 
 ```bash
 printf %s "$PASSWORD" | node scripts/measure-staff-targets.mjs --url http://127.0.0.1:3000 --email owner@… --password-stdin

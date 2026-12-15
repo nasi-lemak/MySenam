@@ -3,6 +3,7 @@ import { formatHour } from "@/lib/time";
 import { money, shortDate } from "@/lib/region";
 import type { ShownReason } from "@/lib/session-proposals";
 import type { Change } from "@/lib/make-it-happen-alternatives";
+import "@/lib/phrases/games";
 
 /** A level's or an intensity's name, lower-case where the language has case ("Both intermediate"). */
 const named = (t: T, key: string) => t(key as Phrase).toLocaleLowerCase(t.locale);

@@ -6,6 +6,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { readJson } from "@/lib/read-response";
 import { translateError } from "@/lib/i18n";
+import "@/lib/phrases/booking";
 
 /**
  * One moved place's button: cancel it for everything back, once the customer has confirmed. The window and the money are

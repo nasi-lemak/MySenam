@@ -17,7 +17,8 @@ const nextConfig: NextConfig = {
       ...PRIVATE_PAGE_SOURCES.map((source) => ({ source, headers: privatePageHeaders() })),
     ];
   },
-  // Every dictionary but English leaves the browser's shared bundle, fetched by the page that needs one (lib/dictionary-split.ts).
+  // A page carries only the English parts its client components import, and every other language is fetched by the page
+  // that needs one (lib/dictionary-split.ts).
   webpack(config, { isServer, webpack }) {
     if (!isServer) config.plugins.push(new webpack.NormalModuleReplacementPlugin(DEFERRED_DICTIONARY, deferDictionaries));
     return config;

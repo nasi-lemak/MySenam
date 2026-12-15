@@ -187,7 +187,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0112 A group plan's voting modes, its calendar identity, its payment link's consent and its retention](architecture/decisions/0112-group-plans-voting-modes-calendar-identity-and-retention.md) ·
 [0113 Fill My Empty Courts by unused court-hours, rechecked when approved and when used, with a reviewed demand band](architecture/decisions/0113-fill-my-empty-courts-by-unused-court-hours.md) ·
 [0114 The map's tiles come from one configuration, each with an origin-only referrer, and no test asks the provider for one](architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md) ·
-[0115 Changed benefits apply to an automatic renewal only after seven days' notice, and what decided each renewal is kept](architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md)
+[0115 Changed benefits apply to an automatic renewal only after seven days' notice, and what decided each renewal is kept](architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md) ·
+[0116 The English customer phrases are in parts, each imported by the client modules that say it](architecture/decisions/0116-english-phrases-in-parts-imported-by-the-modules-that-say-them.md)
 
 ## Integrations
 

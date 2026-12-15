@@ -1,5 +1,6 @@
 import type { T } from "./i18n";
 import type { CompetitionRules } from "./tournament-rules";
+import "./phrases/competitions";
 
 /** A result as a sentence: "Aina won 21-15, 21-18", a walkover, a draw. */
 export function resultSentence(t: T, r: { winner: number | null; score: string | null; walkover: boolean }, names: Map<number, string>): string {

@@ -47,19 +47,48 @@ table in `src/lib/region.ts`:
   numbers in its country's shape.
 - **Languages** are English, Bahasa Malaysia (`ms`), Simplified Chinese
   (`zh`) and Tamil (`ta`), each country offering its own; the switch in the
-  header sets a cookie. The Malay, Chinese and Tamil dictionaries
-  (`src/lib/i18n-ms.ts`, `src/lib/i18n-zh.ts`, `src/lib/i18n-ta.ts`) are typed
-  against the English (`src/lib/i18n.ts`), so a phrase missing from any does
-  not compile, and the tests check each fills the same placeholders. Dates are
-  formatted for `zh-Hans`; WhatsApp templates go to Meta as `zh_CN` and `ta`.
-  In the browser a page carries English, and the Malay, Chinese or Tamil
-  dictionary only when it is in that language: `next.config.ts` points
-  `src/lib/i18n.ts`'s imports of them at `src/lib/i18n-deferred.ts` in the
-  browser's bundle (`src/lib/dictionary-split.ts`), which fetches the one a
-  page needs, and the page waits for it before it hydrates (the server's HTML,
-  rendered in the visitor's language, shown meanwhile); on the server and in
-  the tests they are imported as written (`tests/page-weight.test.ts`,
-  `tests/components/deferred-language.test.tsx`).
+  header sets a cookie. The customer phrases are in parts by page area
+  ([ADR 0116](../architecture/decisions/0116-english-phrases-in-parts-imported-by-the-modules-that-say-them.md)):
+  the English in `src/lib/phrases/<part>.ts`, and the same keys in
+  `src/lib/phrases/ms/<part>.ts`, `zh/` and `ta/`, each typed against its
+  English part, so a phrase missing from any language does not compile, and
+  the tests check each fills the same placeholders. `src/lib/i18n.ts` holds
+  them all for the server, the emails and the tests (`DICTIONARIES`, `t`,
+  `Phrase`), and `src/lib/i18n-ms.ts`, `i18n-zh.ts` and `i18n-ta.ts` each
+  language whole. Dates are formatted for `zh-Hans`; WhatsApp templates go to
+  Meta as `zh_CN` and `ta`.
+- **Which part a phrase goes in** is where it is said. Only by the server
+  (an email, a notice, page metadata, a page the server draws): `server.ts`,
+  which is in no browser bundle. A refusal by its code (`err.CODE`):
+  `errors.ts`. By the client components of one area: that area's part, as each
+  part's file names its routes (`home`, `venue`, `booking`, `account`,
+  `classes`, `games`, `competitions`, `auth`, `for-venues`, and `dashboard`
+  for the customer's words on the staff dashboard). By the shell, or by
+  client components of more than one area: `common.ts`. Add the key to the
+  English part and to the same file in `ms/`, `zh/` and `ta/`, and, in each
+  client module that says a phrase of a part other than `common`, import the
+  part beside its other imports (`import "@/lib/phrases/venue";`; one that
+  writes a refusal from its code with `errorText` imports `errors`).
+  `tests/phrase-parts.test.ts` refuses a phrase named by a client module that
+  does not import its part, and a server phrase said in the browser. It
+  cannot see a phrase's name that reaches a component as data (a server's
+  answer, a prop) unless the component names its family
+  (`` t(`games.level.${level}`) ``); in development the browser's console
+  reports a phrase said that the page's English lacks (B225).
+- **In the browser** a page carries `common.ts` and the English parts its
+  client modules import, never `server.ts`: `next.config.ts` points
+  `src/lib/i18n.ts`'s imports of the other parts at an empty stand-in in the
+  browser's bundle (`src/lib/dictionary-split.ts`), and each part adds its
+  phrases to the English as it is loaded (`src/lib/phrases/english.ts`), so
+  it is there before any of them is said and nothing waits for English.
+  Malay, Chinese or Tamil comes only when the page is in that language:
+  `src/lib/i18n.ts`'s imports of them point at `src/lib/i18n-deferred.ts`,
+  which fetches the language's chunk, every part but the server's
+  (`src/lib/phrases/ms/index.ts` and the others), once for every page (B226),
+  and the page waits for it before it hydrates (the server's HTML, rendered in
+  the visitor's language, shown meanwhile); on the server and in the tests
+  they are imported as written (`tests/page-weight.test.ts`,
+  `tests/phrase-parts.test.ts`, `tests/components/deferred-language.test.tsx`).
 - **A link in a message opens in the message's language.** The language is
   a cookie, set only by the switch, so a link opened in a browser that has
   never been to the site would open in the install's first language. Every

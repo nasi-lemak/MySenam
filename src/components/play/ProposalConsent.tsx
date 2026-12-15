@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useT } from "@/components/Language";
+import "@/lib/phrases/games";
 
 /**
  * On one saved request: let compatible players propose a session (lib/session-proposals.ts). Its own yes, apart from

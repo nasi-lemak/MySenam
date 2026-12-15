@@ -10,6 +10,7 @@ import { formatHour } from "@/lib/time";
 import type { ProposalView } from "@/lib/session-proposals";
 import { proposalAction } from "./session-actions";
 import { reasonText, whenText } from "./session-text";
+import "@/lib/phrases/games";
 
 /** What a proposal can be reported for: they have not played, so not a missed game. */
 const REPORT_REASONS = ["safety", "abuse", "spam", "other"] as const;

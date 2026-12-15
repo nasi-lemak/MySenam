@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useT } from "@/components/Language";
 import type { MemberLapse } from "@/lib/entitlements";
+import "@/lib/phrases/venue";
 
 /** One person taking a place on a members' session, as the quote says (app/api/quote). */
 export interface MemberLine {

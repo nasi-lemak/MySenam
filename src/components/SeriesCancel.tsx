@@ -7,6 +7,7 @@ import { translateError, type T } from "@/lib/i18n";
 import { money } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 import type { SeriesWeek } from "@/lib/store";
+import "@/lib/phrases/account";
 
 /**
  * Cancelling weeks of a weekly series: each upcoming week with what

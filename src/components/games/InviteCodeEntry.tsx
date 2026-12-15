@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { readJson } from "@/lib/read-response";
+import "@/lib/phrases/games";
 
 /**
  * "Have an invitation code?": a private game's short code typed in (ADR 0080), which then stands where the game's link

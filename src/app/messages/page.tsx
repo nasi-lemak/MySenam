@@ -10,6 +10,7 @@ import { contextTitle } from "@/lib/message-titles";
 import type { MessageSettings, ThreadSummary } from "@/lib/messages";
 import { Thread } from "./Thread";
 import { YouthFirstUse } from "./YouthFirstUse";
+import "@/lib/phrases/account";
 
 const FAMILIES = [
   ["game", ["game"]],

@@ -11,6 +11,7 @@ import { sportLabel, translateError } from "@/lib/i18n";
 import { longDate, momentDay, region } from "@/lib/region";
 import type { PendingTeamInvitation, Team } from "@/lib/teams";
 import { EnterTeam } from "./EnterTeam";
+import "@/lib/phrases/competitions";
 
 /**
  * The teams you are on, or look after a child on, where a team you captain can be entered, and starting one

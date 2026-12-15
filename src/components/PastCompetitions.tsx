@@ -8,6 +8,7 @@ import { sportLabel, type T } from "@/lib/i18n";
 import type { PastCompetition, PastOutcome } from "@/lib/past-competitions";
 import { isTitle, recordBySport, type SportRecord } from "@/lib/past-record";
 import { shortDate } from "@/lib/region";
+import "@/lib/phrases/account";
 
 /** How many are shown before *Show all*. */
 export const PAST_SHOWN = 5;

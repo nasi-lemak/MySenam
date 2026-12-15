@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useT } from "@/components/Language";
 import { hasPhrase, sportLabel, translateError, type Phrase, type T } from "@/lib/i18n";
 import type { PassProduct } from "@/lib/pass-products";
+import "@/lib/phrases/venue";
 
 /** Where this visitor stands for buying online, worked out on the server. */
 export type PassStanding = "signIn" | "noPhone" | "ok";

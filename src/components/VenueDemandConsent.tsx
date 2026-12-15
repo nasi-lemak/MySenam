@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useT } from "@/components/Language";
+import "@/lib/phrases/games";
 
 export function VenueDemandConsent({ id, on }: { id: string; on: boolean }) {
   const router = useRouter();

@@ -6,6 +6,7 @@ import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { readJson } from "@/lib/read-response";
 import { clockRange, shortDate } from "@/lib/region";
+import "@/lib/phrases/booking";
 
 interface Entry {
   what: string;

@@ -5,6 +5,7 @@ import { sportLabel, type Phrase } from "@/lib/i18n";
 import { useT } from "@/components/Language";
 import { ApprovalReview, customerKey, type Say } from "@/components/ApprovalReview";
 import { explainApproval } from "@/components/ApprovalForm";
+import "@/lib/phrases/account";
 
 /**
  * A coach's review, signed in to their own account: applications to be

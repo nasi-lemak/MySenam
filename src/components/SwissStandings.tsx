@@ -3,6 +3,7 @@ import { formatMinute } from "@/lib/interval";
 import { bakuNote, showPoints, showValue, tiebreakValue } from "@/lib/swiss-columns";
 import type { Match, TournamentDetail } from "@/lib/tournaments";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import "@/lib/phrases/competitions";
 
 /**
  * A Swiss event for anybody (docs/features/tournaments.md#swiss-tournaments): the table after the rounds played, ranked by points and

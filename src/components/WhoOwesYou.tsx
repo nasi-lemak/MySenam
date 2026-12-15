@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { announce } from "@/components/ui/Announcer";
+import "@/lib/phrases/account";
 
 /** A line being edited: the amount as typed, so "12." can be on its way to "12.50". */
 type Draft = { id?: number; name: string; amount: string; received: boolean };
