@@ -9959,7 +9959,7 @@ async function firstTimeScope(promo: PromoCode, userId: number): Promise<{ venue
  * discount there already (one, whichever code). Checked before booking and again in the claim's transaction, where the
  * unique `first_key` decides between two requests at once.
  */
-async function firstTimeRefusal(promo: PromoCode, customer: PromoCustomer | null): Promise<Refusal | null> {
+export async function firstTimeRefusal(promo: PromoCode, customer: PromoCustomer | null): Promise<Refusal | null> {
   if (!promo.firstTime) return null;
   if (!customer || customer.userId === null) return refuse("PROMO_FIRST_TIME_SIGN_IN");
   const scope = await firstTimeScope(promo, customer.userId);
@@ -10098,6 +10098,12 @@ export async function quotePromoWeeks(input: {
   return out;
 }
 
+/** The counter's use of a customer's permission (lib/counter-promo.ts): which, and the member of staff who looked it up. */
+export interface CounterPromoAsk {
+  permissionId: number;
+  adminId: number;
+}
+
 export type PromoApplyResult =
   | { ok: true; discount: number; newTotal: number; promo: PromoCode }
   | Refusal;
@@ -10111,7 +10117,7 @@ export type PromoApplyResult =
  * or a pass, and the day's takings — sees the discounted figure without
  * knowing promo codes exist.
  */
-export async function applyPromo(bookingId: number, code: string, counterProof?: string): Promise<PromoApplyResult> {
+export async function applyPromo(bookingId: number, code: string, counter?: CounterPromoAsk): Promise<PromoApplyResult> {
   const db = getDb();
   const row = await db
     .prepare(
@@ -10129,11 +10135,18 @@ export async function applyPromo(bookingId: number, code: string, counterProof?:
   const court = await getCourt(booking.courtId);
   if (!court) return refuse("COURT_NOT_FOUND");
   const asked = await getPromoCode(court.venueId, code);
-  const counterIdentity = async () => counterProof && row.made_on === "staff" && asked?.firstTime && !booking.seriesCode && !booking.groupCode
-    ? (await import("./counter-promo-proof")).counterPromoUser(counterProof, court.venueId, code, booking.phone)
-    : null;
-  const proved = await counterIdentity();
-  if (counterProof && proved === null) return refuse("PROMO_COUNTER_PROOF");
+  // The customer's permission at the counter (lib/counter-promo.ts): for the first-time check only, on the desk's own
+  // booking of one court and date; it never makes the booking the account's.
+  const counterUse = async (): Promise<{ ok: true; userId: number } | Refusal> =>
+    counter && row.made_on === "staff" && asked?.firstTime && !booking.seriesCode && !booking.groupCode
+      ? (await import("./counter-promo")).counterPromoUse({ permissionId: counter.permissionId, adminId: counter.adminId, venueId: court.venueId, promoCode: code, phone: booking.phone })
+      : refuse("PROMO_COUNTER_PROOF");
+  let proved: number | null = null;
+  if (counter) {
+    const used = await counterUse();
+    if (!used.ok) return used;
+    proved = used.userId;
+  }
   const customer: PromoCustomer = { userId: row.made_on === "staff" || row.made_on === "api" ? proved : row.user_id ?? null, phone: booking.phone, bookingId: booking.id, seriesCode: booking.seriesCode ?? null, groupCode: booking.groupCode ?? null };
   // One discount at a time, unless the venue and the code both allow a concession with it (lib/discounts.ts).
   // (A code that is not there at all: where no code could go with what is on the booking, that is the reason.)
@@ -10173,9 +10186,16 @@ export async function applyPromo(bookingId: number, code: string, counterProof?:
       // One customer cannot take a code's every use: counted by phone, however it is typed.
       if (fresh.maxPerCustomer !== null && (await promoUsesByPhone(fresh.id, booking.phone)) >= fresh.maxPerCustomer) throw new Error("LIMIT");
       // A first-time code: asked again here; between two requests at once, the unique key on the use decides (migration 0400).
-      if (counterProof && (!fresh.firstTime || await counterIdentity() !== customer.userId)) throw new PromoRefused(refuse("PROMO_COUNTER_PROOF"));
+      if (counter) {
+        const again = await counterUse();
+        if (!again.ok) throw new PromoRefused(again);
+        if (!fresh.firstTime || again.userId !== customer.userId) throw new PromoRefused(refuse("PROMO_COUNTER_PROOF"));
+      }
       const notFirst = await firstTimeRefusal(fresh, customer);
       if (notFirst) throw new PromoRefused(notFirst);
+      // Used up here, with the code's use, by a conditional update of its row: of two desks at once, one books with it.
+      if (counter && !(await (await import("./counter-promo")).consumeCounterPromo(counter.permissionId, booking.id)))
+        throw new PromoRefused(refuse("PROMO_COUNTER_USED"));
       const firstKey = fresh.firstTime && customer.userId !== null ? (await firstTimeScope(fresh, customer.userId)).key : null;
       // The use counts itself on the code's row, where the database refuses one past its limit (migration 0165).
       await db.prepare(

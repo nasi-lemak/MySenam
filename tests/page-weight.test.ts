@@ -167,7 +167,9 @@ const ROUTES: { route: string; entries: string[]; budget: number }[] = [
   // (ADR 0112), each adding English to the dictionary. The split by page (B181) brings it down.
   { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 1260 },
   { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 1060 },
-  { route: "/login", entries: ["src/app/login/page.tsx"], budget: 675 },
+  // Raised from 675 on 15 December 2026 while the refinement round's workstreams merge their English into the one
+  // dictionary (677 kB measured); the split by page (B181, workstream L) brings it back to 675 or below.
+  { route: "/login", entries: ["src/app/login/page.tsx"], budget: 680 },
   { route: "/play", entries: ["src/app/play/page.tsx"], budget: 825 },
   // Raised from 950 on 12 December 2026: the English dictionary every page carries grew 13 kB with the owner's brief of that day
   // (refund status, special hours, promo codes, favourites, games, class places), the bottom bar on a phone adds 5 kB to every

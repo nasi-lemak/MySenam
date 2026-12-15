@@ -853,7 +853,8 @@ camera, or it is not allowed, the booking code is typed instead; that is the
 same check-in. The camera works on a secure page only (HTTPS) and is allowed
 on the staff dashboard alone ([security](../architecture/security.md#response-headers)).
 The code is read by the browser's own detector where it has one, else by
-jsQR, loaded only once the camera starts.
+jsQR, loaded only once the camera starts (`src/lib/qr-detect.ts`, which the
+counter form's *Scan QR code* for a counter code uses too).
 
 It is one request, `POST /api/admin/check-in` with the code's `token` (or a
 typed `code`) and `via` (`scan` or `code`), and the same rules as *check in*
@@ -870,7 +871,9 @@ is still to pay is shown, and taken there by the method staff press (as
   changes, however many times it is scanned;
 - **Not checked in**, in red, with why (too early, cancelled, another
   venue's booking, a code that is not a booking's, the venue's
-  [poster](#the-self-check-in-poster) in place of the customer's code).
+  [poster](#the-self-check-in-poster) in place of the customer's code, or a
+  customer's [counter code](pricing.md#a-first-time-code-at-the-counter) for a
+  first-time offer, which goes on the booking form instead).
 
 The same code is read again only once it has been out of view for four
 seconds (until then it is the same customer still holding up their phone),

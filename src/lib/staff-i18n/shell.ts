@@ -253,6 +253,8 @@ const en = {
   "act.a.integrationChanged": "Changed API keys or webhooks",
   "act.a.promoCreated": "Made a promo code",
   "act.a.promoVoided": "Voided a promo code",
+  "act.a.promoCounterLookup": "Looked up a customer's counter code for a first-time offer",
+  "act.a.promoCounterRedeemed": "Gave a first-time offer at the counter on the customer's counter code",
   "act.a.staffAdded": "Added staff",
   "act.a.staffRemoved": "Removed staff",
   "act.a.staffRole": "Changed a role",

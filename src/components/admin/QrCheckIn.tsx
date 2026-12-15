@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readJson } from "@/lib/read-response";
+import { makeDetector, type Detect } from "@/lib/qr-detect";
 import { readScannedCode } from "@/lib/scan-code";
 import { formatMinute } from "@/lib/interval";
 import { money } from "@/lib/region";
@@ -17,8 +18,8 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
  * changes nothing. The camera stays on for the next customer; the same code is read again only once it has been out of
  * view for a few seconds.
  *
- * Decoding: the browser's own `BarcodeDetector` where it has one (Chrome on Android), else jsQR, loaded only when the
- * camera starts (iOS Safari and the rest). Nothing is sent but what was read.
+ * Decoding (lib/qr-detect.ts): the browser's own `BarcodeDetector` where it has one (Chrome on Android), else jsQR,
+ * loaded only when the camera starts (iOS Safari and the rest). Nothing is sent but what was read.
  */
 
 /** What a booking looks like on the scanner (the route's `scannedBooking`). */
@@ -70,32 +71,6 @@ export function memberWarningLines(
           ? t("ms7.bk.warnSuspended", { name: w.name, date: w.date })
           : t("mv6.bk.warnNone", { name: w.name, date: w.date })
   );
-}
-
-type Detect = (video: HTMLVideoElement, canvas: HTMLCanvasElement) => Promise<string | null>;
-
-/** The browser's own detector where it reads QR codes; jsQR, loaded now, everywhere else. */
-async function makeDetector(): Promise<Detect> {
-  const BD = (globalThis as unknown as { BarcodeDetector?: { new (o: { formats: string[] }): { detect(s: CanvasImageSource): Promise<{ rawValue: string }[]> }; getSupportedFormats?: () => Promise<string[]> } }).BarcodeDetector;
-  if (BD && (await BD.getSupportedFormats?.().catch((): string[] => []))?.includes("qr_code")) {
-    const detector = new BD({ formats: ["qr_code"] });
-    return async (video) => (await detector.detect(video).catch(() => []))[0]?.rawValue ?? null;
-  }
-  const jsQR = (await import("jsqr")).default;
-  return async (video, canvas) => {
-    const w = video.videoWidth;
-    const h = video.videoHeight;
-    if (!w || !h) return null;
-    // A smaller frame reads as well and keeps an older phone responsive.
-    const scale = Math.min(1, 640 / Math.max(w, h));
-    canvas.width = Math.round(w * scale);
-    canvas.height = Math.round(h * scale);
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    return jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data ?? null;
-  };
 }
 
 export function QrCheckIn({ onClose, onCheckedIn }: { onClose: () => void; onCheckedIn?: () => void }) {
@@ -187,7 +162,7 @@ export function QrCheckIn({ onClose, onCheckedIn }: { onClose: () => void; onChe
       const scanned = readScannedCode(text);
       if (scanned.kind === "token") return void send({ token: scanned.token }, "scan");
       if (scanned.kind === "code") return void send({ code: scanned.code }, "scan");
-      setOutcome({ kind: "refused", message: t(scanned.kind === "poster" ? "qr.poster" : "qr.notBooking") });
+      setOutcome({ kind: "refused", message: t(scanned.kind === "poster" ? "qr.poster" : scanned.kind === "counterPromo" ? "qr.counterPromo" : "qr.notBooking") });
       navigator.vibrate?.(300);
     },
     [send, t]
@@ -246,8 +221,8 @@ export function QrCheckIn({ onClose, onCheckedIn }: { onClose: () => void; onChe
   function submitTyped(e: React.FormEvent) {
     e.preventDefault();
     const scanned = readScannedCode(typed);
-    if (scanned.kind === "other" || scanned.kind === "poster") {
-      setOutcome({ kind: "refused", message: t(scanned.kind === "poster" ? "qr.poster" : "qr.notBooking") });
+    if (scanned.kind === "other" || scanned.kind === "poster" || scanned.kind === "counterPromo") {
+      setOutcome({ kind: "refused", message: t(scanned.kind === "poster" ? "qr.poster" : scanned.kind === "counterPromo" ? "qr.counterPromo" : "qr.notBooking") });
       return;
     }
     if (busy.current) return;

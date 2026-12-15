@@ -253,6 +253,8 @@ const ms: Record<keyof typeof en, string> = {
   "act.a.integrationChanged": "Mengubah kunci API atau webhook",
   "act.a.promoCreated": "Membuat kod promo",
   "act.a.promoVoided": "Membatalkan kod promo",
+  "act.a.promoCounterLookup": "Menyemak kod kaunter pelanggan untuk tawaran kali pertama",
+  "act.a.promoCounterRedeemed": "Memberi tawaran kali pertama di kaunter dengan kod kaunter pelanggan",
   "act.a.staffAdded": "Menambah kakitangan",
   "act.a.staffRemoved": "Membuang kakitangan",
   "act.a.staffRole": "Mengubah peranan",

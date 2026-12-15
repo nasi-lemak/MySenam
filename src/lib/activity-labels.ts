@@ -172,6 +172,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "oauth.revoked": "Disconnected an AI assistant",
   "promo.created": "Made a promo code",
   "promo.voided": "Voided a promo code",
+  "promo.counter_lookup": "Looked up a customer's counter code for a first-time offer",
+  "promo.counter_redeemed": "Gave a first-time offer at the counter on the customer's counter code",
   "staff.added": "Added staff",
   "staff.removed": "Removed staff",
   "staff.role": "Changed a role",

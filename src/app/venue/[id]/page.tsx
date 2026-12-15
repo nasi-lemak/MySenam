@@ -11,8 +11,8 @@ import { distanceM } from "@/lib/geo";
 import { todayISO, addDays } from "@/lib/time";
 import { MAX_SERIES_WEEKS, Sport } from "@/lib/types";
 import BookingBoard from "@/components/BookingBoard";
-import CounterPromoProof from "@/components/CounterPromoProof";
-import { offersCounterPromoProof } from "@/lib/counter-promo-proof";
+import CounterPromoCodeLater from "@/components/CounterPromoCodeLater";
+import { offersCounterPromo } from "@/lib/counter-promo";
 import LiveOccupancy from "@/components/LiveOccupancy";
 import { serverT } from "@/lib/locale";
 import { currentStorefront, shows } from "@/lib/storefront";
@@ -564,9 +564,9 @@ export default async function VenuePage({
       <div id="book" className="scroll-mt-20">
         <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} source={linkSource} />
       </div>
-      {/* Booking at the counter with a first-time code instead (docs/features/pricing.md, B162): under the board, not above
-          it, a permission for staff at the counter, which nobody booking online needs. */}
-      {viewer.userId !== null && viewer.admin === null && (await offersCounterPromoProof(venue.id)) && <div className="mt-4"><CounterPromoProof venueId={venue.id} /></div>}
+      {/* Booking at the counter with a first-time code instead (docs/features/pricing.md#first-time-codes, ADR 0110): under
+          the board, not above it, a six-digit counter code for staff, which nobody booking online needs. */}
+      {viewer.userId !== null && viewer.admin === null && (await offersCounterPromo(venue.id)) && <div className="mt-4"><CounterPromoCodeLater venueId={venue.id} /></div>}
       <LiveOccupancy venueId={venue.id} />
       {/* After booking: what else the venue sells, who teaches there, and what it looks like. */}
       {plans.length > 0 && access.access !== "private" && (

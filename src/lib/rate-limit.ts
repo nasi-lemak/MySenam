@@ -146,6 +146,17 @@ export const POLICIES = {
   staffLookupAddress: { limit: 120, windowMs: 60 * MINUTE },
   /** The counter form's lookup of the venue's own customers by number as it is typed (lib/counter-lookup.ts), per staff account: a busy evening's walk-ins, not a walk through the numbers. */
   counterLookup: { limit: 240, windowMs: 60 * MINUTE },
+  /** A customer asking for a counter code for a first-time offer (lib/counter-promo.ts), per account: a few a visit, not a script cycling codes. Cancelling is never counted. */
+  counterPromoIssue: { limit: 30, windowMs: 60 * MINUTE },
+  /** Staff looking a customer's counter code up (lib/counter-promo.ts), per staff account, right or wrong: a busy evening's first-timers. */
+  counterPromoLookup: { limit: 120, windowMs: 60 * MINUTE },
+  /**
+   * Wrong counter codes (six digits no permission at the venue holds), per staff account: a few mistypes, then locked out
+   * for the window. Only wrong codes count. ADR 0110.
+   */
+  counterPromoFailures: { limit: 5, windowMs: 15 * MINUTE },
+  /** The same, all the venue's staff together, so several accounts do not each get the allowance. */
+  counterPromoVenueFailures: { limit: 20, windowMs: 15 * MINUTE },
   /** A manager bringing customers across (lib/customer-import.ts), per staff account: each preview runs the whole import, so a list fixed and previewed again, not a script. */
   staffImport: { limit: 60, windowMs: 60 * MINUTE },
   /** An AI assistant on the MCP server without a key, per address: a conversation's worth of searches, not a scrape (a key counts as `api`). */

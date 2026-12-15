@@ -33,6 +33,7 @@ import type { Phrase, T } from "@/lib/i18n";
 import { directionsUrl, downloadIcs, googleCalendarUrl, icsCalendar, whatsappShareUrl, type BookingShareInfo } from "@/lib/booking-links";
 import { choiceSearch } from "@/lib/booking-address";
 import CheckInQr from "@/components/CheckInQr";
+import type { AppliedCounterPromo } from "@/components/CounterPromoEntry";
 import PayOnline from "@/components/PayOnline";
 
 /** The venue's own staff at the counter are given the explanation beside a refusal (contextual help); loaded only then, so a customer's page does not carry it. */
@@ -41,6 +42,8 @@ const CounterHelpTip = lazy(() => import("@/components/admin/guide/HelpTip").the
  * Who a booking at the counter is for: staff only, so loaded only then. Statically it brought the staff dashboard's
  * dictionaries in every language (over 600 kB compressed) into every customer's venue page (mobile audit, 25 November 2026).
  */
+/** A customer's counter code for a first-time offer (ADR 0110), with its camera reader: staff only, so loaded only then. */
+const CounterPromoEntry = lazy(() => import("@/components/CounterPromoEntry"));
 const ParticipantPicker = lazy(() => import("@/components/admin/ParticipantPicker").then((m) => ({ default: m.ParticipantPicker })));
 import { SplitCost } from "@/components/SplitCost";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
@@ -1248,9 +1251,12 @@ function BookingForm({
     !atCounter && !split && named.length > 0 ? `&participantIds=${named.join(",")}${customerTakesPart ? "&customerTakesPart=1" : ""}` : "";
   // A promo code, checked with the price before booking (app/api/quote), so nobody is booked at full price by surprise.
   const [promoCode, setPromoCode] = useState("");
-  const [counterPromoProof, setCounterPromoProof] = useState("");
+  // A customer's counter code for a first-time offer, as staff looked it up (components/CounterPromoEntry.tsx, ADR 0110):
+  // the permission's id, which only this member of staff may quote and book with.
+  const [counterPromo, setCounterPromo] = useState<AppliedCounterPromo | null>(null);
+  const clearCounterPromo = useCallback(() => setCounterPromo(null), []);
   const proofAllowed = Boolean(atCounter && weeks === 1 && !groupIds && named.length === 0 && court.id !== ANY_COURT && !concession && !asGuest);
-  const proofAsked = proofAllowed ? counterPromoProof.trim() : "";
+  const proofAsked = proofAllowed && counterPromo ? String(counterPromo.permissionId) : "";
   const proofPhone = proofAsked ? phone.trim() : "";
   const promoAsked = !concession || codeWithConcession ? promoCode.trim() : "";
   // The price, as the server will charge it: worked out there, shown before booking.
@@ -1270,7 +1276,7 @@ function BookingForm({
           // Who takes part, so each person's own membership prices their place as the booking will (lib/entitlements.ts).
           peopleKey ? peopleKey : forOthers ? "&forOthers=1" : ""
         }${promoAsked ? `&promoCode=${encodeURIComponent(promoAsked)}` : ""}`,
-        { cache: "no-store", ...(proofAsked && promoAsked && /^[+0-9 -]{7,20}$/.test(proofPhone) ? { headers: { "x-counter-promo-proof": proofAsked, "x-counter-promo-phone": proofPhone } } : {}) }
+        { cache: "no-store", ...(proofAsked && promoAsked && /^[+0-9 -]{7,20}$/.test(proofPhone) ? { headers: { "x-counter-promo-permission": proofAsked, "x-counter-promo-phone": proofPhone } } : {}) }
       )
         .then((res) => readJson(res))
         .then((data) => live && typeof data.total === "number" && setQuote({ others: [], ...data }))
@@ -1547,7 +1553,7 @@ function BookingForm({
     setCounterOffer(null);
     setCounterExtra({});
     setAcceptedTotal(null);
-  }, [court.id, start, length, date, phone, weeks, asGuest, hostPhone, promoCode, counterPromoProof, concession?.id, withExtras, seriesPriceKey, skipConflicts, peopleKey, concessionPerson, players]);
+  }, [court.id, start, length, date, phone, weeks, asGuest, hostPhone, promoCode, counterPromo, concession?.id, withExtras, seriesPriceKey, skipConflicts, peopleKey, concessionPerson, players]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -1584,7 +1590,7 @@ function BookingForm({
       onError(t("pbk.nobody"));
       return;
     }
-    if (counterPromoProof.trim() && (!proofAllowed || !promoAsked || !codeOk?.firstTime || withExtras === null)) {
+    if (counterPromo && (!proofAllowed || !promoAsked || !codeOk?.firstTime || withExtras === null)) {
       onError(t("err.PROMO_COUNTER_PROOF"));
       return;
     }
@@ -1650,7 +1656,7 @@ function BookingForm({
               : {}),
           // Not sent where it would be refused at once: a concession chosen where the venue gives one discount at a time.
           promoCode: ((!concession || codeWithConcession) && promoCode.trim()) || undefined,
-          ...(proofAsked && promoAsked ? { counterPromoProof: proofAsked } : {}),
+          ...(proofAsked && promoAsked ? { counterPromoPermission: counterPromo!.permissionId } : {}),
           addons: pickedList(picked),
           marketing: email.trim() !== "" && marketing,
           ...(concession
@@ -2250,17 +2256,23 @@ function BookingForm({
           id="promo-code"
           ref={promoField}
           value={promoCode}
-          onChange={(e) => { setPromoCode(e.target.value.toUpperCase()); setCounterPromoProof(""); }}
+          onChange={(e) => { setPromoCode(e.target.value.toUpperCase()); setCounterPromo(null); }}
           placeholder="RAYA20"
           className={`w-32 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-brand-500 focus:outline-none ${TAP}`}
         />
-        {atCounter && promoCode.trim() && (proofAllowed || counterPromoProof) && (
-          <label className="basis-full space-y-1">
-            <span>{t("cpromo.proof")}</span>
-            <input value={counterPromoProof} maxLength={1024} onChange={(e) => setCounterPromoProof(e.target.value.trim())} autoComplete="off" spellCheck={false} className="block min-h-11 w-full rounded-md border border-slate-300 px-2" />
-            <span className="block text-xs text-slate-600">{t(proofAllowed ? "cpromo.deskHint" : "cpromo.singleOnly")}</span>
-          </label>
-        )}
+        {/* A first-time offer on the customer's counter code: one court, one date, their own place (ADR 0110). */}
+        {atCounter && (proofAllowed ? (
+          <Suspense fallback={null}>
+            <CounterPromoEntry
+              venueId={court.venueId}
+              applied={counterPromo}
+              onApplied={(applied) => { setPromoCode(applied.promo.code); setCounterPromo(applied); }}
+              onCleared={clearCounterPromo}
+            />
+          </Suspense>
+        ) : counterPromo ? (
+          <span className="basis-full text-xs text-slate-600">{t("cpromo.singleOnly")}</span>
+        ) : null)}
         {promoAsked !== "" &&
           (codeRefusal !== null ? (
             <span role="alert" className="basis-full text-red-700" data-testid="promo-refused">

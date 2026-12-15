@@ -1248,6 +1248,7 @@ const zh: Record<keyof typeof en, string> = {
   "qr.how.someone": "员工",
   "qr.notBooking": "该二维码不是预订的签到码。",
   "qr.poster": "这是场馆的自助签到海报，不是预订。请扫描客户预订上的二维码。",
+  "qr.counterPromo": "这是顾客的首次优惠柜台码，不是预订。请在预订表单的优惠码下方输入。",
   "qr.paid": "已付款",
   "qr.toPay": "尚需支付 {amount}",
   "qr.takeBy": "收款方式：",

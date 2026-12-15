@@ -301,6 +301,7 @@ decided by the team on 23 November 2026, the owner having delegated it).
 | Arrivals at the desk | 365 days | deleted |
 | Entries with no set time: who came in, where, on what and when ([entry](../features/venue-operations.md#entry-with-no-set-time)) | 365 days | deleted (a pass's ledger line, a counter sale and its receipt kept) |
 | Phone check codes and links | 1 day | deleted |
+| A customer's counter code for a first-time offer: the venue, the account, the offer, the number's key, the keyed hash of the six digits, the booking it was used on, and who at the venue looked it up ([a first-time code at the counter](../features/pricing.md#a-first-time-code-at-the-counter)) | 1 day after it was made, used or not | deleted (the booking and the code's use stay) |
 | Sign-up requests, and the addresses sign-up emails went to (with each link's keyed hash) | until worked through (a request), 1 day (what was sent) | deleted ([signing up](authentication.md#signing-up)) |
 | Settled waiting-list entries | 90 days | deleted |
 | A saved Make It Happen request ([above](#make-it-happen-requests)) | until its latest start, or removed sooner | deleted |

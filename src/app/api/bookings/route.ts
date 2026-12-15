@@ -3,7 +3,7 @@ import { isActivity } from "@/lib/activities";
 import { NextRequest, NextResponse } from "next/server";
 import { concessionById } from "@/lib/concessions";
 import { applyAskedDiscounts, priceRefusal, readExpectedTotal, readExpectedWeeks } from "@/lib/booking-discounts";
-import { counterPromoUser } from "@/lib/counter-promo-proof";
+import { counterPromoUse } from "@/lib/counter-promo";
 import { readPlaceConcessions, refuse } from "@/lib/entitlements";
 import { bookingLinkPath, phoneForLink } from "@/lib/booking-access";
 import { mayManageBooking } from "@/lib/booking-management";
@@ -324,17 +324,19 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
       assign[c.courtId] = resolved;
     }
   }
-  const proofRaw = (body as Record<string, unknown> | null)?.counterPromoProof;
-  let counterPromoProof: string | undefined;
-  if (proofRaw !== undefined && proofRaw !== null && proofRaw !== "") {
-    if (!byStaff || venueBooked === undefined || anyCourt || group || (weeks !== undefined && weeks !== 1) || renewsSeries !== null ||
+  // The customer's permission for a first-time code at the counter, as this member of staff looked it up by its six digits
+  // (lib/counter-promo.ts, ADR 0110): checked here, again at the claim, and used up only there, with the code's use.
+  const permissionRaw = (body as Record<string, unknown> | null)?.counterPromoPermission;
+  let counterPromo: { permissionId: number; adminId: number } | undefined;
+  if (permissionRaw !== undefined && permissionRaw !== null && permissionRaw !== "") {
+    if (!byStaff || !desk || venueBooked === undefined || anyCourt || group || (weeks !== undefined && weeks !== 1) || renewsSeries !== null ||
         selection || hostPhone !== null || (concessionId !== undefined && concessionId !== null) || perPlace.length > 0 ||
         (chargeTo !== undefined && chargeTo !== null) || payFromWallet === true || passCodes.length > 0 ||
-        typeof promoCode !== "string" || typeof proofRaw !== "string" || expectedTotal === null)
+        typeof promoCode !== "string" || typeof phone !== "string" || expectedTotal === null)
       return refusal(refuse("PROMO_COUNTER_PROOF"), 403);
-    if (await counterPromoUser(proofRaw, venueBooked, promoCode, phone) === null)
-      return refusal(refuse("PROMO_COUNTER_PROOF"), 403);
-    counterPromoProof = proofRaw;
+    const use = await counterPromoUse({ permissionId: permissionRaw, adminId: desk.id, venueId: venueBooked, promoCode, phone });
+    if (!use.ok) return refusal(use, use.code === "PROMO_COUNTER_PROOF" ? 403 : 409);
+    counterPromo = { permissionId: use.permissionId, adminId: desk.id };
   }
   const named: Named[] = group ? Object.values(assign).flatMap((a) => a.participants) : (selection?.participants ?? []);
   // Does the customer take a place anywhere: alone, alongside the people named, or as a court of the group nobody is named on.
@@ -477,7 +479,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
     name: name.trim(),
     phone: phone.trim(),
     email: typeof email === "string" && email !== "" ? email.trim() : undefined,
-    userId: counterPromoProof ? undefined : (deskRenewsFor ?? user?.id),
+    userId: counterPromo ? undefined : (deskRenewsFor ?? user?.id),
     skipConflicts: skipConflicts === true,
     // How many play, where the court is priced per player, or how many places on a shared one (checked there).
     ...(players !== undefined ? { players: Number(players) } : {}),
@@ -629,7 +631,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
 
   // The discounts asked for, in the one order (a concession, each person's own, then a code),
   // best-effort, as every path puts them on (lib/booking-discounts.ts).
-  const { concessionError, promoError, promoErrorCode, discount } = await attemptStep(() => applyAskedDiscounts(result.bookings, { concessionId, placeConcessions: perPlace, promoCode, counterPromoProof }));
+  const { concessionError, promoError, promoErrorCode, discount } = await attemptStep(() => applyAskedDiscounts(result.bookings, { concessionId, placeConcessions: perPlace, promoCode, counterPromo }));
 
   // Extras go on after the code, which is for the court, and before paying,
   // so credit and the counter charge them with it. A week of a series whose
@@ -651,7 +653,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   // Nothing is charged at a price the customer did not accept: a discount refused, where the request settles the
   // booking at once, or a total other than the one shown, ends the request with nothing kept (lib/booking-discounts.ts).
   {
-    const settlesNow = !!counterPromoProof || !!account || passCodes.length > 0 || (payFromWallet === true && !!user) || (payNow !== null && !!desk);
+    const settlesNow = !!counterPromo || !!account || passCodes.length > 0 || (payFromWallet === true && !!user) || (payNow !== null && !!desk);
     const wrongPrice = priceRefusal(result.bookings, expectedTotal, { concessionError, promoError, promoErrorCode }, settlesNow, expectedWeeks);
     if (wrongPrice) {
       for (const b of result.bookings) await attemptStep(() => discardBooking(b.id));
@@ -672,6 +674,15 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   // The bookings' terms are settled (coach, extras, discounts, price, account): a request that stops from here on is
   // finished by the app where it safely can (lib/attempt-fence.ts, B150).
   await attemptPriced();
+
+  // A first-time code given at the counter on the customer's permission: who and which code, never the six digits.
+  if (counterPromo && desk && discount > 0)
+    await logAction(desk, {
+      venueId: venueBooked ?? null,
+      action: "promo.counter_redeemed",
+      bookingCode: result.bookings[0].code,
+      detail: `${(promoCode as string).trim().toUpperCase()} as a first booking, on the customer's counter code`,
+    });
 
   // A member's or resident's guest registered at the counter: in the activity log against the first booking.
   if (guestReg && host && desk)
