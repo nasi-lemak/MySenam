@@ -6,6 +6,8 @@ import { OpponentFinder } from "@/components/Opponents";
 import { minePlaces, PlayGames, PlayLadders, PlayLeagues, PlayTournaments } from "@/components/play/PlayDiscovery";
 import { PlayCommunity, PlayHero, PlayModes, YourPlay } from "@/components/play/PlayHub";
 import { PlaySportChips } from "@/components/play/PlaySportChips";
+import { YourUsual } from "@/components/YourUsual";
+import { isMarketplace } from "@/lib/mode";
 import { PostSessionCard } from "@/components/PostSessionCard";
 import { PreArrivalCard } from "@/components/PreArrivalCard";
 import { readUpcomingHome } from "@/lib/upcoming-preview-read";
@@ -149,6 +151,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
       {upcoming?.next && <PreArrivalCard next={upcoming.next} renderedAt={Date.now()} />}
       {dashboard && <YourPlay t={t} dashboard={dashboard} today={today} />}
       {upcoming?.recent && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
+      {signedIn && !venueIds && isMarketplace() && sharedId === null && <YourUsual continuity />}
       {dashboard && sharedId === null && !upcoming?.next && !upcoming?.recent && !dashboard.items.length && !dashboard.waiting.length && !dashboard.competitions.length && !dashboard.lastHosted && (
         <section className={`${PLAYER_PANEL} p-4`} data-testid="your-play-empty">
           <h2 className={PLAYER_SECTION_TITLE}>{t("play.yours.title")}</h2>
