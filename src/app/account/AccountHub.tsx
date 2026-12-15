@@ -84,7 +84,7 @@ function lateNow(b: UserBookingRow): { late: boolean; keep: number | null; giveB
  * Without `initial` (a test, or a client-side navigation that did not draw it) the summary is read once from
  * `GET /api/my/summary`.
  */
-export default function AccountHub({ initial = null }: { initial?: AccountSummary | null }) {
+export default function AccountHub({ initial = null, listVenue = false, staffWorkspace = false }: { initial?: AccountSummary | null; listVenue?: boolean; staffWorkspace?: boolean }) {
   const router = useRouter();
   const t = useT();
   const [summary, setSummary] = useState<AccountSummary | null>(initial);
@@ -476,6 +476,15 @@ export default function AccountHub({ initial = null }: { initial?: AccountSummar
           <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
             <YourData t={t} />
           </div>
+          {(staffWorkspace || listVenue) && (
+            <div className="rounded-xl border border-line bg-surface p-4 sm:p-5" data-testid="account-venue-entry">
+              <h3 className="font-semibold text-fg">{t(staffWorkspace ? "hub.venueWorkspace" : "hub.venueOwner")}</h3>
+              <p className="mt-1 text-sm text-fg-muted">{t(staffWorkspace ? "hub.venueWorkspaceHint" : "hub.venueOwnerHint")}</p>
+              <Link href={staffWorkspace ? "/admin" : "/list-your-venue"} className={`${buttonClass({ variant: "secondary", size: "lg" })} mt-3`}>
+                {t(staffWorkspace ? "hub.openVenueWorkspace" : "nav.listVenue")}
+              </Link>
+            </div>
+          )}
           <Button variant="secondary" size="lg" onClick={logout}>{t("acct.signOut")}</Button>
         </div>
       </LazySection>
