@@ -162,6 +162,8 @@ Collected as the workstreams report.
 | --- | --- | --- | --- |
 | 15 Dec 2026 | each merge | `tsc --noEmit`, the documentation checks, and the merged workstream's own and neighbouring tests | All pass after each merge. The first-load budgets of `/venue/[id]`, `/login` and `/tournaments/[id]` are held 10 to 20 kB higher while the workstreams add English to the one dictionary; the split by page (L) restores them. The translation copy check now counts words, not placeholders |
 | 15 Dec 2026 | `293e1b8` (A to G, J, K, M merged) | The full suite on PGlite (906 files) | 9,869 passed, 15 skipped, 6 failed: five rules the separate workstreams broke between them (a staff write that announced nothing, a booking reference not checked at commit, a date field without words, the site's name in a phrase, an OpenAPI check that misread a route's options and an operation's alternative keys) and one backup test timing out with two suites sharing the machine, which passes alone. The five fixed in `8bfdb40` and the six files then pass |
+| 15 Dec 2026 | `b7f6042` (H, I and N merged too) | The full suite on PGlite (908 files) | 9,931 passed, 18 skipped, 1 failed: the customer announce check still listed `/teams` as a silent writer after N gave it a status line for *Decline*; the entry removed in `3af07f0`, and the check and the teams component test then pass |
+| 15 Dec 2026 | `63b9cbc` (L merged) | `next build`; `npm run lint` on the whole repository; the built chunks searched for the server-only English part | Build passed; lint clean; none of the 1,013 server-only phrases of 40 characters or more that no other part contains is in a browser chunk |
 
 ## Limitation classification
 
