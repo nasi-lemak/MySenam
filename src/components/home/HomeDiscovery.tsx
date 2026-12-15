@@ -3,6 +3,7 @@
  * to drop in that are really there, each card with what matters for joining it. Server components: plain links,
  * no script. Nothing here is made up: a section with nothing in it is not drawn (the page leaves it out).
  */
+import { PLAYER_RECORD, PLAYER_CLICKABLE, PLAYER_PANEL } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { ActivityGlyph, ActivityTile } from "@/components/Glyph";
 import type { DropInOffer } from "@/lib/store";
@@ -15,7 +16,7 @@ import { money, shortDate } from "@/lib/region";
 import { sourceQuery } from "@/lib/booking-source";
 import { GameCard } from "@/components/games/GameCard";
 import { StatusPill, type StatusTone } from "@/components/StatusPill";
-import { TAP } from "@/components/ui/Button";
+import { PlayerSectionHeading } from "@/components/ui/PlayerHeading";
 
 /** "Today", "Tomorrow" or the day itself. */
 export function dayWord(t: T, date: string): string {
@@ -27,21 +28,10 @@ export function dayWord(t: T, date: string): string {
 
 /** A section's heading, with a way to all of its kind. */
 export function SectionHead({ id, title, all }: { id: string; title: string; all?: { href: string; label: string } }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <h2 id={id} className="text-xl font-bold">
-        {title}
-      </h2>
-      {all && (
-        <Link href={all.href} className={`inline-flex shrink-0 items-center text-sm font-semibold text-brand-700 hover:underline ${TAP}`}>
-          {all.label} →
-        </Link>
-      )}
-    </div>
-  );
+  return <PlayerSectionHeading id={id} title={title} all={all} />;
 }
 
-const card = "flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-brand-500 motion-reduce:transition-none";
+const card = `${PLAYER_RECORD} ${PLAYER_CLICKABLE} flex flex-col`;
 
 /** The ways somebody can take part in one activity here, as links: no activity is assumed to mean a court. */
 export interface SportWays {
@@ -63,7 +53,7 @@ export function SportExplorer({ t, sports, source }: { t: T; sports: SportWays[]
           s.dropIn && { href: `/search?sport=${s.sport}&way=walkIn${source}`, label: t("home.sports.dropIn") },
         ].filter((w): w is { href: string; label: string } => Boolean(w));
         return (
-          <li key={s.sport} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
+          <li key={s.sport} className={`${PLAYER_PANEL} flex items-center gap-3 p-3`}>
             <ActivityTile sport={s.sport} size={40} />
             <div className="min-w-0">
               <div className="text-sm font-bold">{sportLabel(t, s.sport)}</div>
@@ -72,7 +62,7 @@ export function SportExplorer({ t, sports, source }: { t: T; sports: SportWays[]
                   <Link
                     key={w.href}
                     href={w.href}
-                    className="inline-flex min-h-11 items-center rounded-full bg-brand-50 px-3 text-xs sm:min-h-8 sm:px-2.5 font-semibold text-brand-800 hover:bg-brand-100"
+                    className="inline-flex min-h-11 items-center rounded-full bg-primary-soft px-3 text-sm font-semibold text-primary hover:underline"
                   >
                     {w.label}
                   </Link>
@@ -138,7 +128,7 @@ export function ClassCards({ t, classes }: { t: T; classes: ClassSession[] }) {
           <li key={c.id}>
             <Link href={`/classes?class=${c.id}`} className={`${card} h-full`}>
               <div className="flex items-center gap-2 text-sm font-bold">
-                <ActivityGlyph sport={c.sport} /> <span className="truncate">{c.name}</span>
+                <ActivityGlyph sport={c.sport} /> <span className="min-w-0 break-words">{c.name}</span>
               </div>
               <div className="mt-2 text-sm font-semibold text-slate-900">
                 {dayWord(t, c.date)} · {formatMinute(c.startMin, t.locale)}–{formatMinute(c.endMin, t.locale)}
@@ -148,7 +138,7 @@ export function ClassCards({ t, classes }: { t: T; classes: ClassSession[] }) {
                 {c.distanceKm !== undefined && ` · ${t("near.away", { km: c.distanceKm })}`}
               </div>
               {c.level && <div className="mt-1 text-xs font-semibold text-tile-studio-ink">{c.level === "all" ? t("cdt.level.all") : t(`games.level.${c.level}`)}</div>}
-              <div className="mt-auto flex items-center justify-between pt-3 text-sm">
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3 text-sm">
                 <span className="font-medium text-slate-700">{left > 0 ? t.plural("home.left", left) : t("home.classes.full")}</span>
                 {/* The class's own fee, a place for one person at one session: never a court's rate (B141). */}
                 <span className="font-bold text-brand-700" data-testid="class-price">
