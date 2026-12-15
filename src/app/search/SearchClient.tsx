@@ -248,7 +248,7 @@ export default function SearchClient({
         ]),
     ...(recovery.location && near && wider !== null ? [{ label: t("cfx.wider", { km: wider }), onClick: () => setNear({ ...near, km: wider }) }] : []),
     ...(recovery.location && !near && area ? [{ label: t("search.anywhere"), onClick: () => setArea("") }] : []),
-    ...(why?.cause === "party" && !taking && counted ? [{ label: t("journey.adjustParty"), onClick: () => setMoreOpen(true) }] : []),
+
     ...(!host && recovery.otherActivities ? [
       { label: t("games.title"), href: journeyHref("/games", { sport, date, near, area }) },
       ...(marketplaceJourney ? [{ label: t("home.mode.class"), href: journeyHref("/classes", { sport, date, near, area }) }] : []),
@@ -455,7 +455,7 @@ export default function SearchClient({
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
           {t("search.working")}
         </div>
-      ) : needsArea ? (
+      ) : error ? null : needsArea ? (
         <div className="rounded-xl border border-brand-200 bg-brand-50 p-6 text-center text-brand-800">
           {near ? t("near.tooMany") : t("search.needsArea")}
         </div>
@@ -466,7 +466,7 @@ export default function SearchClient({
           <SortBar t={t} sort={sort} onSort={setSort} near={near !== null} />
           <VenueResults t={t} sport={sport} date={date} duration={duration} results={results} covers={covers} bookHref={bookHref} kindHref={kindHref} people={people} signedIn={signedIn} />
         </div>
-      ) : error ? null : (
+      ) : (
         <EmptyState
           title={
             // The real cause first, where the search knows it (DSC-16): more people than one booking of it takes
@@ -483,7 +483,7 @@ export default function SearchClient({
                     t(date === today && wholeDay ? "search.noneToday" : "search.none", { sport: sportLabel(t, sport).toLowerCase() })
           }
           sport={sport}
-          body={!host && marketplaceJourney && recovery.otherActivities ? t("journey.alternativeNote") : undefined}
+          body={why?.cause === "party" ? t("journey.adjustParty") : !host && marketplaceJourney && recovery.otherActivities ? t("journey.alternativeNote") : undefined}
           actions={emptyActions}
         />
       )}
