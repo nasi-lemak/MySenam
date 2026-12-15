@@ -37,6 +37,7 @@ export function mqttAdapter({ port = 1883, configDir }, run = runTool) {
       assert(fresh(), "stale-snapshot");
       await run("mosquitto_pub", [...args, "-t", topicOf(target.commandTopic), "-m", payload,
         "-D", "publish", "message-expiry-interval", "3"], { configDir, timeout: 3500, fresh });
+      return "acknowledged"; // by the broker (QoS 1), not by the device
     },
   };
 }

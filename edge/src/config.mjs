@@ -1,4 +1,5 @@
-import { assert, integer, origin, configOf, jsonClient, entityPattern, overridePattern, hvacPolicy } from "./core.mjs";
+import { assert, integer, origin, configOf, jsonClient, entityPattern, overridePattern, hvacPolicy, readBackDelays } from "./core.mjs";
+import { offlineScheduleConfig } from "./local-state.mjs";
 import { homeAssistant } from "./adapters/home-assistant.mjs";
 import { shelly, shellyOrigin, shellyRequest } from "./adapters/shelly.mjs";
 import { mqttAdapter, mqttOutput, topicOf } from "./adapters/mqtt.mjs";
@@ -8,6 +9,18 @@ import { bacnetAdapter, bacnetOutput } from "./adapters/bacnet.mjs";
 import { runTool } from "./run-tool.mjs";
 
 const name = /^[a-z][a-z0-9_-]{0,47}$/;
+// Read-back settling by adapter (B179). Home Assistant and MQTT report a device's new state a moment
+// after the command, so by default they are read again after 1 s and 2 s more; the others answer
+// from the device or its independent feedback at once, and settle only if their configuration asks.
+const SLOW_READ_BACK = [1000, 2000];
+const defaultDelays = kind => (["home-assistant", "mqtt"].includes(kind) ? SLOW_READ_BACK : []);
+const confirmationOf = kind => (["modbus-tcp", "bacnet-ip"].includes(kind) ? "independent_feedback" : "device_state");
+function stateDirOf(raw, env) {
+  const dir = raw?.stateDir ?? env.STATE_DIRECTORY;
+  if (dir === undefined) return undefined;
+  assert(typeof dir === "string" && /^\/[A-Za-z0-9_./-]{1,200}$/.test(dir) && !dir.split("/").includes(".."), "edge-state-dir");
+  return dir;
+}
 function secret(env, key) {
   assert(typeof key === "string" && /^MYSENAM_EDGE_[A-Z0-9_]+$/.test(key), "edge-secret-env-name");
   const value = env[key];
@@ -18,7 +31,9 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
   // Preserve the earlier HA-only config and command during migration.
   if (raw?.version === undefined) {
     const config = configOf(raw, env);
-    return { config, adapter: homeAssistant(jsonClient(config.ha, config.token, fetcher)) };
+    const ha = homeAssistant(jsonClient(config.ha, config.token, fetcher));
+    return { config: { ...config, stateDir: stateDirOf(raw, env) },
+      adapter: { ...ha, readBack: () => ({ delaysMs: [...SLOW_READ_BACK], confirmation: "device_state" }) } };
   }
   assert(raw.reportHealth === undefined || typeof raw.reportHealth === "boolean", "edge-health-opt-in");
   assert(raw.version === 2 && integer(raw.venueId, 1, 2147483647), "edge-config-version-or-venue");
@@ -59,7 +74,8 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
     } else throw new Error("unsupported-adapter");
     assert(!identities.has(identity), "duplicate-adapter-endpoint");
     identities.add(identity);
-    drivers.set(a.id, { driver, kind: a.kind, identity });
+    const readBack = { delaysMs: readBackDelays(a.readBackDelaysMs, defaultDelays(a.kind)), confirmation: confirmationOf(a.kind) };
+    drivers.set(a.id, { driver, kind: a.kind, identity, readBack });
   }
   const outputs = raw.outputs.map((o) => {
     assert(typeof o.id === "string" && name.test(o.id) && !routes.has(o.id), "duplicate-or-invalid-output-id");
@@ -126,13 +142,19 @@ export function prepare(raw, env = process.env, { fetcher = fetch, run = runTool
     assert(!endpoints.has(endpoint), "duplicate-physical-output");
     endpoints.add(endpoint);
     // ':' cannot occur in configured IDs, preventing output/override aliasing.
-    routes.set(o.id, { driver: a.driver, target, writable: true });
+    routes.set(o.id, { driver: a.driver, target, writable: true, readBack: a.readBack });
     routes.set(o.id + ":override", { driver: a.driver, target: override, writable: false });
     return { entity: o.id, override: o.id + ":override", courtIds: [...new Set(o.courtIds)], autoOff: o.autoOff === true, ...(hvac ? { hvac } : {}) };
   });
+  const offlineSchedule = offlineScheduleConfig(raw.offlineSchedule, outputs);
   return {
-    config: { reportHealth: raw.reportHealth === true, venueId: raw.venueId, cloud: origin(raw.mysenamUrl), key: env.MYSENAM_IOT_KEY, pollSeconds, leadMinutes, tailMinutes, outputs },
+    config: { reportHealth: raw.reportHealth === true, venueId: raw.venueId, cloud: origin(raw.mysenamUrl), key: env.MYSENAM_IOT_KEY,
+      pollSeconds, leadMinutes, tailMinutes, outputs, stateDir: stateDirOf(raw, env), ...(offlineSchedule ? { offlineSchedule } : {}) },
     adapter: {
+      readBack(id) {
+        const r = routes.get(id); assert(r?.writable, "not-a-light-output");
+        return { delaysMs: [...r.readBack.delaysMs], confirmation: r.readBack.confirmation };
+      },
       async read(id) {
         const r = routes.get(id); assert(r, "unknown-output"); return r.driver.read(r.target);
       },

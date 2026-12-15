@@ -573,7 +573,8 @@ The optional standalone Node 22 process in `edge/src/main.mjs` polls the
 venue's existing read-only occupancy API over outbound HTTPS. A local Home
 Assistant adapter maps physical lighting circuits to approved `light.*` and
 `switch.*` entities; it reads state, sends explicit on/off (never toggle), and
-reads state again. A reported state is not proof of actual illumination.
+reads state back, waiting a bounded moment for a device that reports late, never
+sending the command again. A reported state is not proof of actual illumination.
 
 **Setup (no inbound internet port):**
 
@@ -612,11 +613,16 @@ reads state again. A reported state is not proof of actual illumination.
    and clear the empty counter. Each write also checks snapshot age. Off requires two consecutive empty
    successful polls and explicit per-circuit opt-in. Unknown device state
    or override state means no command. Network failure leaves the current
-   light state alone; it does not use a stale schedule to switch off. A
+   light state alone; nothing is switched off from a cached schedule, and
+   nothing switched on unless a venue commissions the optional on-only
+   offline schedule for approved lighting circuits
+   ([offline behaviour](../../edge/README.md#loss-of-supervision-and-offline-behaviour),
+   [ADR 0107](../architecture/decisions/0107-edge-offline-holds-and-an-on-only-schedule.md)). A
    cloud reply whose HTTP `Date` is more than two minutes from the gateway's
    clock is refused as a clock fault. A session seen in progress keeps its
    circuit from automatic off until its end as seen, even if it is then
-   cancelled, marked a no-show or moved.
+   cancelled, marked a no-show or moved, and the gateway remembers it across
+   a restart.
    There is no guarantee a cloud booking snapshot and local manual control
    cannot race; physical override, independent safety lighting, staff and
    on-site verification remain necessary.

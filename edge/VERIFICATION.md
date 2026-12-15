@@ -43,8 +43,10 @@ apply mode; any non-applicable row needs a reason. Test each physical mapping in
 | CTL-02 | Demand | Confirm lead/tail boundaries, overlapping bookings and shared circuits; exclude cancelled/test/no-show/payment holds |
 | CTL-03 | Override | Both positions of maintained manual override, including change during command preparation |
 | CTL-04 | Auto-off | Disabled until approved; two fresh consecutive empty observations after fault/restart/long gap; a booking cancelled during play keeps its lights until its original end |
-| CTL-05 | Feedback | Simulate unconfirmed state with test equipment; report fault and do not blindly retry |
+| CTL-05 | Feedback | Simulate unconfirmed state with test equipment; report fault and do not blindly retry; with read-back settling, a device answering within its delays is `checked`, a later one a fault, and one command only |
 | CTL-06 | Mixed devices | Run concurrent configured brands; one fault must not cause an unrelated output to receive a wrong command |
+| CTL-07 | Restart | During a booked session, cancel the booking, then restart the service and reboot the gateway: the lights stay on until the session's original end; corrupt `holds.json` by hand: automatic off is suspended (logged) and the file kept aside |
+| CTL-08 | Offline schedule | Only where commissioned: unplug the WAN before a booked session on an approved circuit; it switches on at the session's start (lead included), never off; an unapproved circuit and every HVAC zone hold; override on keeps it off; past the maximum age, after a reboot offline, or with the clock moved, nothing comes on; reconnected, the ordinary rules resume |
 | HA-01 | Home Assistant | Verify exact entity, dedicated credential permissions, unknown/unavailable state and actual physical feedback |
 | SH-01 | Shelly | Verify model, generation, firmware, switch mode, digest auth, identity and maintained input behavior |
 | MQ-01 | MQTT | Exact topics and broker ACL; old retained state ignored, no retained commands, live feedback and expiry |
@@ -57,7 +59,7 @@ apply mode; any non-applicable row needs a reason. Test each physical mapping in
 | EN-02 | Costs | Compare known tariffs and manual calculations; missing data remains incomplete, no overlapping meters or billing |
 | DS-01 | Signage | Actual display legibility, privacy, local language review, kiosk disconnect and expiry; no promise of availability |
 | UP-01 | Updates | Authentic test bundle, wrong key/tamper/replay/expiry rejection; no service config changes |
-| UP-02 | Recovery | Lab-only interrupted install, storage full, service restart and explicit rollback; high-water preserved |
+| UP-02 | Recovery | Lab-only install interrupted by power loss at staging, after staging and after recording; `recover --no-installer-running` then the same install: adopted only if it matches the signed manifest, a tampered staged directory refused by name; storage full, service restart and explicit rollback (refused to a changed release); high-water preserved |
 | OPS-01 | Operations | Venue-approved maintenance window, independent fallback, written escalation and rollback owner |
 
 ## Evidence record template
@@ -77,3 +79,47 @@ combination, not per brand. Recommission after device firmware, network, physica
 policy or relevant software changes. A single lab mock cannot certify every compatible device.
 Physical hardware and power-loss tests are currently outstanding. No unattended fleet update or
 automatic rollout is authorized by this document.
+
+## Physical commissioning gates
+
+A checklist per capability, on site, before it leaves dry-run. Nothing below has been done at any
+venue yet: every box is open. Each needs its matrix rows passed and both sign-offs recorded.
+
+**Lighting**
+
+- [ ] Each mapped circuit is ordinary court lighting, never emergency or exit lighting (CFG-01, CFG-02)
+- [ ] Every linked whole/part court mapped to the same circuit; one controller per circuit
+- [ ] Local switch or contactor override works with the gateway off; staff shown where
+- [ ] A full dry-run booking cycle observed, then apply on one circuit at a time (CTL-01 to CTL-03)
+- [ ] Read-back confirmed against the physical state, settling delays set for slow devices (CTL-05)
+- [ ] Automatic off approved per circuit, only after CTL-04 and the restart row CTL-07
+- [ ] The offline schedule only if the venue asks for it, per circuit, after CTL-08
+
+**HVAC demand**
+
+- [ ] A BMS engineer exposes the non-commandable demand point, accepted-demand feedback and override (BA-01)
+- [ ] Compressor protection, ventilation, thermostat and loss-of-supervision stay in the BMS and are tested with the gateway off (HV-01)
+- [ ] Pre- and post-cooling, dwell and withdrawal checked in dry-run, then `--hvac-apply` approved separately
+
+**Access**
+
+- [ ] A qualified installer's door design: fail-secure entry, fail-safe egress, fire release and power loss independent of the gateway and MySenam (AC-01)
+- [ ] A door-bound entry key; observe mode first with synthetic credentials; lost answers never open
+- [ ] Door-position feedback, and staff reconciliation of an admission that did not pass
+
+**Electricity monitoring**
+
+- [ ] Each meter's counter and units compared with a reference meter; import-only confirmed (EN-01)
+- [ ] The topology drawn: which meters include which, declared in `includes`, no overlapping meters in one report (EN-02)
+- [ ] Tariff periods checked against the venue's actual tariff; reports used for operations only, never to charge customers
+
+**Signage**
+
+- [ ] Each display court has a fixed assignment and approved public labels; no personal data shown (DS-01)
+- [ ] Disconnection and expiry hide the schedule; the kiosk recovers after sleep and power loss
+
+**Edge updates**
+
+- [ ] Public key and policy installed from a trusted record; a test bundle verified, tampered and replayed bundles refused (UP-01)
+- [ ] An interrupted install recovered with `recover`, a rollback performed, the high-water mark preserved (UP-02)
+- [ ] A maintenance window, an independent fallback and a rollback owner agreed (OPS-01); no unattended upgrades

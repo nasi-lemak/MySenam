@@ -118,6 +118,7 @@ export function restAdapter(raw, token, fetcher = fetch) {
       assert(!(await readState(target.override)), "rest-manual-override");
       const c = target.command;
       await request(c.path, c.method, { [c.field]: on ? c.on : c.off }, fresh);
+      return "acknowledged"; // a 2xx reply
     },
   };
 }

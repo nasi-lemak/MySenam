@@ -12,6 +12,7 @@ export function homeAssistant(request) {
       assert(entityPattern.test(entity) && typeof on === "boolean", "invalid-light-command");
       assert(fresh(), "stale-snapshot");
       await request("/api/services/" + entity.split(".")[0] + "/turn_" + (on ? "on" : "off"), { entity_id: entity });
+      return "acknowledged"; // Home Assistant accepted the service call; the scheduler reads state back
     },
   };
 }

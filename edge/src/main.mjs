@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { assert, controller, jsonClient, CLOUD_CLOCK_SKEW_MS } from "./core.mjs";
 import { prepare } from "./config.mjs";
+import { checkStateDir, holdStore, offlineSchedule } from "./local-state.mjs";
 
 const VERSION = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).version;
 
@@ -17,6 +18,20 @@ export async function checkConfigFile(path, { apply, uid = process.getuid?.() } 
   assert(info.uid !== uid, "config-writable-by-service");
 }
 
+// Local state (ADR 0107): where sessions in progress are remembered across a restart, and the
+// optional on-only offline schedule is cached. Apply mode with any automatic off needs it.
+export async function localState(config, { apply, uid = process.getuid?.() } = {}) {
+  const dir = config.stateDir;
+  const needs = apply && config.outputs.some(o => o.autoOff);
+  assert(dir !== undefined || (!needs && !config.offlineSchedule), "edge-state-dir-required");
+  if (dir === undefined) return { holds: null, offline: null };
+  await checkStateDir(dir, uid);
+  const holds = holdStore({ dir, venueId: config.venueId, outputs: config.outputs.map(o => o.entity) });
+  const offline = config.offlineSchedule ? offlineSchedule({ dir, venueId: config.venueId, outputs: config.outputs,
+    settings: config.offlineSchedule, key: config.key, leadMs: () => config.leadMinutes * 60000 }) : null;
+  return { holds, offline };
+}
+
 export async function main(args = process.argv.slice(2)) {
   assert(args[0] && args.slice(1).every((arg) => ["--apply", "--hvac-apply", "--once"].includes(arg)), "usage: node edge/src/main.mjs CONFIG [--apply [--hvac-apply]] [--once]");
   const dryRun = !args.includes("--apply");
@@ -25,13 +40,16 @@ export async function main(args = process.argv.slice(2)) {
   await checkConfigFile(args[0], { apply: !dryRun });
   const { config, adapter } = prepare(JSON.parse(await readFile(args[0], "utf8")));
   const cloud = jsonClient(config.cloud, config.key, fetch, { maxClockSkewMs: CLOUD_CLOCK_SKEW_MS });
+  const { holds, offline } = await localState(config, { apply: !dryRun });
   let report;
-  const tick = controller({ config, cloud, adapter, dryRun, hvacApply, onHealth: value => { report = value; } });
+  const tick = controller({ config, cloud, adapter, dryRun, hvacApply, holds, offline, onHealth: value => { report = value; } });
   let stop = false;
   const halt = () => { stop = true; };
   process.once("SIGTERM", halt);
   process.once("SIGINT", halt);
   console.log(dryRun ? "MySenam Edge: dry-run (no commands)" : hvacApply ? "MySenam Edge: apply (lights and approved HVAC demand)" : "MySenam Edge: apply (lights; HVAC dry-run)");
+  console.log(holds ? "Sessions in progress are remembered across restarts" : "Sessions in progress are remembered in memory only (no state directory)");
+  if (offline) console.log("Offline on-only schedule: " + config.offlineSchedule.outputs.length + " approved lighting output(s), cached sessions used for at most " + config.offlineSchedule.maxAgeMs / 60000 + " minutes; never switches off");
   try {
     do {
       const ok = await tick();
