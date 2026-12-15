@@ -8,6 +8,7 @@ import { signedInUser } from "@/components/signed-in";
 import { useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
 import { readJson } from "@/lib/read-response";
 import { sportLabel } from "@/lib/i18n";
+import { withSource } from "@/lib/booking-source";
 import type { PublicCoach } from "@/lib/coach-finder";
 import type { CoachBookmark } from "@/lib/favourite-coaches";
 
@@ -46,6 +47,7 @@ export function useFavouriteCoaches() {
       const res = await fetch(`/api/my/favourite-coaches/${id}`, { method: saved ? "DELETE" : "PUT" });
       if (!res.ok) throw new Error("Failed");
       if (v !== version.current) return;
+      setBookmarks((old) => old ? (saved ? old.filter((b) => b.id !== id) : [{ id, coach: coach ?? null }, ...old]) : old);
       // Revalidate visibility and ordering using the authoritative list.
       const list = await fetch("/api/my/favourite-coaches", { cache: "no-store" });
       if (!list.ok) throw new Error("Failed");
@@ -72,7 +74,7 @@ export function CoachSaveButton({ coach, favourites }: { coach: PublicCoach; fav
 
 export function SavedCoaches({ favourites }: { favourites: CoachFavourites }) {
   const t = useT();
-  if (!favourites.bookmarks) return null;
+  if (!favourites.bookmarks || (!favourites.bookmarks.length && !favourites.failed)) return null;
   return <section id="saved-coaches" className="scroll-mt-20 space-y-2" aria-labelledby="saved-coaches-title" data-testid="saved-coaches">
     <h2 id="saved-coaches-title" className="text-lg font-bold">{t("journey.savedCoaches")}</h2>
     {favourites.failed && <p role="alert" className="text-sm text-red-700">{t("journey.coachSaveFailed")}</p>}
@@ -82,7 +84,7 @@ export function SavedCoaches({ favourites }: { favourites: CoachFavourites }) {
           <p className="font-semibold">{coach?.name ?? t("journey.coachUnavailable")}</p>
           {coach && <p className="text-sm text-fg-muted">{coach.venueName} · {coach.sports.map((s) => sportLabel(t, s)).join(", ")}</p>}
         </div>
-        {coach && <Link href={`/venue/${coach.venueId}/coach/${coach.id}?source=marketplace`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("coach.book")}</Link>}
+        {coach && <Link href={withSource(`/venue/${coach.venueId}/coach/${coach.id}`, "marketplace")} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("coach.book")}</Link>}
         <button type="button" aria-label={coach ? t("journey.removeCoach", { name: coach.name }) : t("journey.removeUnavailableCoach")} disabled={favourites.busy} onClick={() => void favourites.toggle(id)} className="min-h-11 px-2 text-sm text-fg-muted hover:underline disabled:opacity-50">{t("journey.removeCoachShort")}</button>
       </li>)}
     </ul>}
