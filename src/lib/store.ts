@@ -5843,7 +5843,7 @@ export async function accountHasBooking(userId: number, bookingId: number): Prom
   return !!(await getDb().prepare(`SELECT 1 FROM bookings b WHERE b.id = ? AND ${ACCOUNT_BOOKING("b")}`).get(bookingId, userId, userId));
 }
 
-export async function listUserBookings(userId: number): Promise<UserBookingRow[]> {
+export async function listUserBookings(userId: number, options: { confirmedSince?: string } = {}): Promise<UserBookingRow[]> {
   const db = getDb();
   const rows = await db
     .prepare(`
@@ -5871,10 +5871,10 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
       LEFT JOIN check_ins ci ON ci.booking_id = b.id
       LEFT JOIN classes cl ON cl.id = b.class_id
       LEFT JOIN coaches k ON k.id = b.coach_id
-      WHERE ${ACCOUNT_BOOKING("b")}
+      WHERE ${ACCOUNT_BOOKING("b")}${options.confirmedSince ? " AND b.status = 'confirmed' AND b.date >= ?" : ""}
       ORDER BY b.date DESC, b.start_min DESC
     `)
-    .all(userId, userId) as (BookingRow & {
+    .all(userId, userId, ...(options.confirmedSince ? [options.confirmedSince] : [])) as (BookingRow & {
     court_name: string;
     court_sport: Sport;
     court_capacity: number;
