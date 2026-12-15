@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readJsonObject } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
-import { closeGroupPlan, newPlanToken, PLAN_VOTER_COOKIE, PLAN_VOTER_COOKIE_DAYS, validPlanToken, voteOnPlan } from "@/lib/group-plans";
+import { closeGroupPlan, newPlanToken, PLAN_VOTER_COOKIE, PLAN_VOTER_COOKIE_DAYS, planVoting, validPlanToken, voteOnPlan } from "@/lib/group-plans";
 import { rateLimit, rateLimitSubject } from "@/lib/rate-limit";
 
 type Context = { params: Promise<{ id: string }> };
@@ -20,12 +20,23 @@ export async function POST(req: NextRequest, { params }: Context) {
     return NextResponse.json({ error: "Invalid revision." }, { status: 400 });
   if (typeof option !== "number" || !Number.isInteger(option) || option < 0 || option > 2)
     return NextResponse.json({ error: "Choose an option." }, { status: 400 });
+  // A verified poll counts the signed-in account, on any browser; a casual one this browser, by its cookie.
+  const verified = (await planVoting(id)) === "verified";
+  const user = verified ? await getSessionUser(req) : null;
+  if (verified && !user) return NextResponse.json({ error: "Sign in to vote on this plan." }, { status: 401 });
+  if (user) {
+    const limit = await rateLimitSubject("planVote", `account:${user.id}`);
+    if (limit) return limit;
+  }
   const existing = req.cookies.get(PLAN_VOTER_COOKIE)?.value;
   const voter = validPlanToken(existing) ? existing : newPlanToken();
-  if (!(await voteOnPlan(id, voter, option, revision)))
-    return NextResponse.json({ error: "That option is no longer open." }, { status: 409 });
+  const result = await voteOnPlan(id, voter, option, revision, user?.id ?? null);
+  if (result === "signIn") return NextResponse.json({ error: "Sign in to vote on this plan." }, { status: 401 });
+  if (result === "confirmEmail") return NextResponse.json({ error: "Confirm your account's email to vote on this plan." }, { status: 403 });
+  if (result !== "ok") return NextResponse.json({ error: "That option is no longer open." }, { status: 409 });
   const res = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-  res.cookies.set(PLAN_VOTER_COOKIE, voter, {
+  // Only a casual ballot needs the browser's id; a verified one is the account's.
+  if (!user) res.cookies.set(PLAN_VOTER_COOKIE, voter, {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: PLAN_VOTER_COOKIE_DAYS * 86400,
   });
   return res;

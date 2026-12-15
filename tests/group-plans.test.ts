@@ -19,13 +19,14 @@ import { GET as game } from "../src/app/api/plans/[id]/game/route";
 import { GET as payment } from "../src/app/api/plans/[id]/payment/route";
 import { GET as payShare, POST as togglePayShare } from "../src/app/api/plans/[id]/payment-share/route";
 import { POST as follow } from "../src/app/api/plans/[id]/follow/route";
+import { POST as setVoting } from "../src/app/api/plans/[id]/voting/route";
 import { followedPlans, groupPlanNoticeStillAllowed, planFollowStatus, queueGroupPlanNotices, setPlanFollow } from "../src/lib/group-plan-notices";
 import { groupPlanPaymentShare, groupPlanPaymentSharePath, setGroupPlanPaymentShare } from "../src/lib/group-plan-payment-share";
-import { splitBooking, closeSplit } from "../src/lib/splits";
+import { splitBooking, closeSplit, splitFor } from "../src/lib/splits";
 import { savePaymentSettings } from "../src/lib/payments";
 import { openGame } from "../src/lib/games";
 import { groupPlanGoogleCalendar, groupPlanIcs } from "../src/lib/group-plan-calendar";
-import { linkGroupBooking, standingGroupBooking } from "../src/lib/group-plan-booking";
+import { groupBookingReady, linkGroupBooking, standingGroupBooking } from "../src/lib/group-plan-booking";
 import { groupCourtProposal, proposeGroupCourt, readCourtProposal } from "../src/lib/group-plan-court";
 import { createBooking, createCourt, createVenue } from "../src/lib/store";
 import { PATCH as close, POST as vote } from "../src/app/api/plans/[id]/route";
@@ -33,7 +34,7 @@ import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { eraseCustomer, exportCustomerData } from "../src/lib/privacy";
 import { savePlayIntent } from "../src/lib/play-intents";
-import { groupPlan, MAX_PLAN_BALLOTS, ownedPlans, planExpiry, PLAN_VOTER_COOKIE, pruneGroupPlans, readPlanInput } from "../src/lib/group-plans";
+import { groupPlan, MAX_PLAN_BALLOTS, ownedPlans, planExpiry, PLAN_VOTER_COOKIE, pruneGroupPlans, readPlanInput, setPlanVoting } from "../src/lib/group-plans";
 import { addDays, todayISO } from "../src/lib/time";
 
 function input() {
@@ -227,7 +228,8 @@ describe("group date polls", () => {
     expect(publicPlan.linked).toBe(true);
     expect(publicPlan).not.toHaveProperty("linked_booking_id");
     const shared = await groupCourtProposal(publicPlan);
-    expect(shared).toEqual({ venueName: "Group booking arena", courtName: "Court B", startMin: 1080, endMin: 1140, state: "confirmed", calendarAvailable: true, gameAvailable: false, path: null });
+    expect(shared).toEqual({ venueName: "Group booking arena", courtName: "Court B", startMin: 1080, endMin: 1140, state: "confirmed", calendarAvailable: true, gameAvailable: false, path: null,
+      venueAddress: "Test", arrivalPath: `/venue/${venue.venue.id}#getting-here` });
     expect(JSON.stringify(shared)).not.toContain(booking.code);
     expect(JSON.stringify(shared)).not.toContain(booking.phone);
     const calendarPath = `/api/plans/${id}/calendar`;
@@ -327,7 +329,7 @@ describe("group date polls", () => {
     expect((await groupPlan(id, null, originalVoter.value))?.voted).toBeNull();
     expect(await getDb().prepare("SELECT dates, vote_totals FROM group_plan_poll_history WHERE plan_id = ? AND poll_revision = 0").get(id))
       .toEqual({ dates: JSON.stringify(values.dates), vote_totals: JSON.stringify(publicPlan.options.map(o => o.votes)) });
-    // A fresh poll keeps the plan at least a week from the restart, and until the day after its new last date.
+    // A fresh poll keeps the plan until the end of the day after its new last date, never shorter than it was.
     const { expires_at: renewed } = await getDb().prepare("SELECT expires_at FROM group_plans WHERE id = ?").get(id) as { expires_at: string | Date };
     expect(new Date(renewed).getTime()).toBeGreaterThanOrEqual(new Date((expiry as { expires_at: string | Date }).expires_at).getTime());
     const pollPath = `/api/plans/${id}`;
@@ -499,11 +501,10 @@ describe("group date polls", () => {
     expect(url.searchParams.has("details")).toBe(false);
   });
 
-  it("keeps a plan until the day after its last date, and at least a week", async () => {
-    const now = new Date("2027-01-01T04:00:00Z");
-    expect(planExpiry(["2027-01-02", "2027-01-03"], now).toISOString()).toBe("2027-01-08T04:00:00.000Z");
-    // A month ahead: the link still works on the day played and the morning after (the install's time).
-    expect(planExpiry(["2027-02-01", "2027-02-05"], now).getTime()).toBeGreaterThan(new Date("2027-02-06T15:59:00Z").getTime());
+  it("keeps a plan until the end of the day after its last date (D9), and no longer", async () => {
+    // The install's day (Kuala Lumpur, UTC+8): the link works on the day played and all the next day, then ends.
+    expect(planExpiry(["2027-01-02", "2027-01-03"]).toISOString()).toBe("2027-01-04T16:00:00.000Z");
+    expect(planExpiry(["2027-02-05", "2027-02-01"]).toISOString()).toBe("2027-02-06T16:00:00.000Z");
     const organiser = await user(12);
     const later = [addDays(todayISO(), 30), addDays(todayISO(), 31)];
     const created = await create(request("/api/plans", "POST", { ...input(), dates: later }, organiser.cookie));
@@ -662,5 +663,211 @@ describe("group date polls", () => {
     // The organiser's plan stands; only the follower left it.
     expect(await groupPlan(id, organiser.id)).not.toBeNull();
   });
-});
 
+  it("verified voting: one ballot per account with a confirmed email, the same on every session, refused to others", async () => {
+    const organiser = await user(22);
+    const friend = await user(23);
+    const db = getDb();
+    await db.prepare("UPDATE users SET email_confirmed_at = NULL WHERE id = ?").run(friend.id);
+    const id = (await (await create(request("/api/plans", "POST", input(), organiser.cookie))).json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    const votingPath = `/api/plans/${id}/voting`;
+    expect((await groupPlan(id, null))?.voting).toBe("casual");
+    expect((await setVoting(request(votingPath, "POST", { mode: "verified", revision: 0 }), context)).status).toBe(401);
+    expect((await setVoting(request(votingPath, "POST", { mode: "everyone", revision: 0 }, organiser.cookie), context)).status).toBe(400);
+    expect((await setVoting(request(votingPath, "POST", { mode: "verified", revision: 0 }, friend.cookie), context)).status).toBe(409);
+    expect((await setVoting(request(votingPath, "POST", { mode: "verified", revision: 1 }, organiser.cookie), context)).status).toBe(409);
+    expect((await setVoting(request(votingPath, "POST", { mode: "verified", revision: 0 }, organiser.cookie), context)).status).toBe(200);
+    expect(await groupPlan(id, null)).toMatchObject({ voting: "verified", canVote: "signIn" });
+    expect((await groupPlan(id, friend.id))?.canVote).toBe("confirmEmail");
+
+    const path = `/api/plans/${id}`;
+    // Signed out, even with a browser that voted elsewhere: refused, and no ballot.
+    expect((await vote(request(path, "POST", { option: 0 }, `${PLAN_VOTER_COOKIE}=${"b".repeat(36)}`), context)).status).toBe(401);
+    expect((await vote(request(path, "POST", { option: 0 }, friend.cookie), context)).status).toBe(403);
+    expect((await groupPlan(id, null))?.options.map(o => o.votes)).toEqual([0, 0]);
+
+    await db.prepare("UPDATE users SET email_confirmed_at = now() WHERE id = ?").run(friend.id);
+    expect((await groupPlan(id, friend.id))?.canVote).toBe("yes");
+    const first = await vote(request(path, "POST", { option: 0 }, friend.cookie), context);
+    expect(first.status).toBe(200);
+    expect(first.cookies.get(PLAN_VOTER_COOKIE)).toBeUndefined();
+    // The same account on another device (a second session, another browser): the same ballot, changed, not a second one.
+    const other = await createSession(friend.id);
+    const otherDevice = `${SESSION_COOKIE}=${other.token}; ${PLAN_VOTER_COOKIE}=${"c".repeat(36)}`;
+    expect((await vote(request(path, "POST", { option: 1 }, otherDevice), context)).status).toBe(200);
+    expect((await groupPlan(id, null))?.options.map(o => o.votes)).toEqual([0, 1]);
+    expect((await groupPlan(id, friend.id))?.voted).toBe(1);
+    expect((await groupPlan(id, friend.id, "c".repeat(36)))?.voted).toBe(1);
+    expect((await groupPlan(id, organiser.id))?.voted).toBeNull();
+    expect(await db.prepare("SELECT user_id FROM group_plan_votes WHERE plan_id = ?").all(id)).toEqual([{ user_id: friend.id }]);
+
+    // Once anybody has voted, the mode stays: nothing cast under one mode is counted under the other.
+    expect(await setPlanVoting(id, organiser.id, "casual", 0)).toBe(false);
+    expect((await setVoting(request(votingPath, "POST", { mode: "casual", revision: 0 }, organiser.cookie), context)).status).toBe(409);
+    expect(await setPlanVoting(id, organiser.id, "verified", 0)).toBe(true);
+    expect((await groupPlan(id, null))?.voting).toBe("verified");
+
+    // The account's export has its ballot without the plan's link; closing the account takes the ballot away.
+    const out = (await exportCustomerData(friend.id))!;
+    expect(out.groupPlanBallots).toHaveLength(1);
+    expect(JSON.stringify(out)).not.toContain(id);
+    expect((await eraseCustomer(friend.id)).ok).toBe(true);
+    expect((await groupPlan(id, null))?.options.map(o => o.votes)).toEqual([0, 0]);
+  });
+
+  it("casual voting is unchanged: a browser's ballot, even from a signed-in account, and the mode stays once it has one", async () => {
+    const organiser = await user(24);
+    const id = (await (await create(request("/api/plans", "POST", input(), organiser.cookie))).json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    // With no ballot yet the organiser may go back and forth.
+    expect(await setPlanVoting(id, organiser.id, "verified", 0)).toBe(true);
+    expect(await setPlanVoting(id, organiser.id, "casual", 0)).toBe(true);
+    const voted = await vote(request(`/api/plans/${id}`, "POST", { option: 0 }, organiser.cookie), context);
+    expect(voted.status).toBe(200);
+    const browser = voted.cookies.get(PLAN_VOTER_COOKIE)!;
+    expect(browser.httpOnly).toBe(true);
+    expect(await getDb().prepare("SELECT user_id FROM group_plan_votes WHERE plan_id = ?").all(id)).toEqual([{ user_id: null }]);
+    expect((await groupPlan(id, organiser.id, browser.value))?.voted).toBe(0);
+    expect((await groupPlan(id, organiser.id))?.voted).toBeNull();
+    expect((await groupPlan(id, null))?.canVote).toBe("yes");
+    expect(await setPlanVoting(id, organiser.id, "verified", 0)).toBe(false);
+    expect((await groupPlan(id, null))?.options.map(o => o.votes)).toEqual([1, 0]);
+    // A closed poll's mode is settled too.
+    expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(200);
+    expect(await setPlanVoting(id, organiser.id, "casual", 0)).toBe(false);
+  });
+
+  it("tells the organiser when their booking is ready to show, and only them", async () => {
+    const organiser = await user(25);
+    const venue = await createVenue({ name: "Ready arena", area: "Petaling Jaya", address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
+    if (!venue.ok) throw new Error("venue");
+    const court = await createCourt({ venueId: venue.venue.id, name: "Court R", sport: "badminton", offPeakRate: 30, peakRate: 40 });
+    if (!court.ok) throw new Error("court");
+    const values = input();
+    const id = (await (await create(request("/api/plans", "POST", values, organiser.cookie))).json()).path.split("/").at(-1) as string;
+    expect(await groupBookingReady((await groupPlan(id, organiser.id))!, organiser.id)).toBe(false);
+    expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), { params: Promise.resolve({ id }) })).status).toBe(200);
+    expect(await groupBookingReady((await groupPlan(id, organiser.id))!, organiser.id)).toBe(false);
+    const made = await createBooking({ courtId: court.court.id, date: values.dates[0], start: 1080, minutes: 60,
+      name: "Organiser 25", phone: "0175550025", email: "group-planner-25@example.my", userId: organiser.id });
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    await getDb().prepare("UPDATE bookings SET payment_status = 'paid' WHERE id = ?").run(made.booking.id);
+    expect(await groupBookingReady((await groupPlan(id, organiser.id))!, organiser.id)).toBe(true);
+    expect(await groupBookingReady((await groupPlan(id, null))!, organiser.id)).toBe(false);
+    expect(await groupBookingReady((await groupPlan(id, organiser.id))!, organiser.id, [])).toBe(false);
+    expect(await linkGroupBooking(id, organiser.id)).toBe(true);
+    expect(await groupBookingReady((await groupPlan(id, organiser.id))!, organiser.id)).toBe(false);
+  });
+
+  it("D9 retention: once a plan ends it stops opening, and the next pass deletes it with its ballots, followers and their notice emails", async () => {
+    const organiser = await user(26);
+    const friend = await user(27);
+    const db = getDb();
+    await db.prepare("UPDATE users SET email_confirmed_at = now() WHERE id = ?").run(friend.id);
+    const id = (await (await create(request("/api/plans", "POST", input(), organiser.cookie))).json()).path.split("/").at(-1) as string;
+    const keep = (await (await create(request("/api/plans", "POST", input(), organiser.cookie))).json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    expect((await vote(request(`/api/plans/${id}`, "POST", { option: 1 }), context)).status).toBe(200);
+    expect((await vote(request(`/api/plans/${keep}`, "POST", { option: 1 }), { params: Promise.resolve({ id: keep }) })).status).toBe(200);
+    expect(await setPlanFollow(id, friend.id, true)).toBe(true);
+    expect(await setPlanFollow(keep, friend.id, true)).toBe(true);
+    expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 1 }, organiser.cookie), context)).status).toBe(200);
+    expect((await close(request(`/api/plans/${keep}`, "PATCH", { option: 1 }, organiser.cookie), { params: Promise.resolve({ id: keep }) })).status).toBe(200);
+    expect(await queueGroupPlanNotices()).toBe(2);
+    const notices = async () => (await db.prepare("SELECT f.plan_id FROM messages m JOIN group_plan_followers f ON m.dedupe_key LIKE 'groupplan-notice:' || f.id || ':%' WHERE f.user_id = ?").all(friend.id) as { plan_id: string }[]).map(r => r.plan_id).sort();
+    expect(await notices()).toEqual([id, keep].sort());
+    const allNotices = async () => (await db.prepare("SELECT dedupe_key FROM messages WHERE recipient = 'group-planner-27@example.my'").all() as { dedupe_key: string }[]).length;
+    expect(await allNotices()).toBe(2);
+    const ended = await db.prepare("SELECT dedupe_key FROM messages m JOIN group_plan_followers f ON m.dedupe_key LIKE 'groupplan-notice:' || f.id || ':%' WHERE f.plan_id = ?").get(id) as { dedupe_key: string };
+
+    await db.prepare("UPDATE group_plans SET expires_at = now() - INTERVAL '1 minute' WHERE id = ?").run(id);
+    expect(await groupPlan(id, null)).toBeNull();
+    expect(await groupPlanNoticeStillAllowed(ended.dedupe_key, "group-planner-27@example.my")).toBe(false);
+    expect((await followedPlans(friend.id)).map(p => p.id)).toEqual([keep]);
+    await pruneGroupPlans();
+    for (const table of ["group_plans WHERE id", "group_plan_votes WHERE plan_id", "group_plan_followers WHERE plan_id", "group_plan_poll_history WHERE plan_id", "group_plan_payment_shares WHERE plan_id"])
+      expect(await db.prepare(`SELECT 1 FROM ${table} = ?`).get(id)).toBeUndefined();
+    expect(await db.prepare("SELECT 1 FROM messages WHERE dedupe_key = ?").get(ended.dedupe_key)).toBeUndefined();
+    // The plan still running, its ballot, follower and email are untouched.
+    expect(await allNotices()).toBe(1);
+    expect(await notices()).toEqual([keep]);
+    expect((await groupPlan(keep, null))?.options.map(o => o.votes)).toEqual([0, 1]);
+  });
+
+  it("Save My Game: a replacement booking keeps the plan's calendar identity and never mixes its payments with the original's", async () => {
+    const organiser = await user(28);
+    const venue = await createVenue({ name: "Replacement arena", area: "Petaling Jaya", address: "Test", phone: "0312345678", openHour: 8, closeHour: 23 });
+    if (!venue.ok) throw new Error("venue");
+    const court = await createCourt({ venueId: venue.venue.id, name: "Court S", sport: "badminton", offPeakRate: 40, peakRate: 40 });
+    if (!court.ok) throw new Error("court");
+    const settings = await savePaymentSettings(venue.venue.id, {
+      provider: "billplz", apiKey: "api-key-1234", collectionId: "col123", xSignatureKey: "signature-key-123456789", sandbox: true, enabled: true,
+    });
+    if (!settings.ok) throw new Error(settings.error);
+    const db = getDb();
+    const values = input();
+    const id = (await (await create(request("/api/plans", "POST", values, organiser.cookie))).json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    const book = async (date: string) => {
+      const made = await createBooking({ courtId: court.court.id, date, start: 1080, minutes: 60,
+        name: "Group organiser", phone: "0175550028", email: "group-planner-28@example.my", userId: organiser.id });
+      if (!made.ok) throw new Error(JSON.stringify(made));
+      await db.prepare("UPDATE bookings SET payment_status = 'paid', hold_until = NULL WHERE id = ?").run(made.booking.id);
+      return made.booking;
+    };
+    const ics = async () => {
+      const res = await calendar(request(`/api/plans/${id}/calendar`, "GET"), context);
+      return res.status === 200 ? await res.text() : null;
+    };
+    const line = (file: string, name: string) => file.split("\r\n").find(l => l.startsWith(name + ":"));
+
+    expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(200);
+    const original = await book(values.dates[0]);
+    expect(await linkGroupBooking(id, organiser.id)).toBe(true);
+    // Unpaid without a hold (paid at the venue), so its cost can be split.
+    await db.prepare("UPDATE bookings SET payment_status = 'unpaid' WHERE id = ?").run(original.id);
+    const originalSplit = await splitBooking(original.code, original.phone, 4);
+    if (!originalSplit.ok) throw new Error(originalSplit.error);
+    expect(await setGroupPlanPaymentShare(id, organiser.id, 0, true)).toBe(true);
+    expect((await payShare(request(`/api/plans/${id}/payment-share`, "GET"), context)).headers.get("location")).toBe(`/split/${originalSplit.split.token}`);
+    const first = (await ics())!;
+    expect(line(first, "SEQUENCE")).toBe("SEQUENCE:0");
+    expect(line(first, "STATUS")).toBe("STATUS:CONFIRMED");
+    expect(line(first, "DTSTART")).toBe(`DTSTART:${values.dates[0].replace(/-/g, "")}T100000Z`);
+
+    // The venue cancels: nothing about the old session is offered any more.
+    await db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = ?").run(original.id);
+    expect(await ics()).toBeNull();
+    expect((await payShare(request(`/api/plans/${id}/payment-share`, "GET"), context)).status).toBe(404);
+    expect(await recoverGroupPlan(id, organiser.id, 1, 0)).toBe(true);
+
+    const replacement = await book(values.dates[1]);
+    expect(await linkGroupBooking(id, organiser.id, undefined, 1)).toBe(true);
+    await db.prepare("UPDATE bookings SET payment_status = 'unpaid' WHERE id = ?").run(replacement.id);
+    // Same plan, same calendar identity, a higher sequence and the new time: a re-import replaces the old entry.
+    const second = (await ics())!;
+    expect(line(second, "UID")).toBe(line(first, "UID"));
+    expect(line(second, "SEQUENCE")).toBe("SEQUENCE:1");
+    expect(line(second, "DTSTART")).toBe(`DTSTART:${values.dates[1].replace(/-/g, "")}T100000Z`);
+    for (const secret of [original.code, replacement.code, id]) expect(second).not.toContain(secret);
+
+    // Payments: the original's consent did not carry over, and its split is never what the plan links to.
+    const ownerView = (await groupPlan(id, organiser.id))!;
+    expect((await payShare(request(`/api/plans/${id}/payment-share`, "GET"), context)).status).toBe(404);
+    expect(await groupPlanPaymentShare(ownerView)).toEqual({ published: false, canEnable: false, canDisable: false });
+    const replacementSplit = await splitBooking(replacement.code, replacement.phone, 3);
+    if (!replacementSplit.ok) throw new Error(replacementSplit.error);
+    expect(await groupPlanPaymentShare(ownerView)).toEqual({ published: false, canEnable: true, canDisable: false });
+    expect(await setGroupPlanPaymentShare(id, organiser.id, 0, true)).toBe(false);
+    expect(await setGroupPlanPaymentShare(id, organiser.id, 1, true)).toBe(true);
+    const link = (await payShare(request(`/api/plans/${id}/payment-share`, "GET"), context)).headers.get("location");
+    expect(link).toBe(`/split/${replacementSplit.split.token}`);
+    expect(link).not.toContain(originalSplit.split.token);
+    // The organiser's booking handoff is the replacement; the original, its split and its refund stay its own.
+    expect((await payment(request(`/api/plans/${id}/payment`, "GET", undefined, organiser.cookie), context)).headers.get("location"))
+      .toBe(`/my-booking?code=${encodeURIComponent(replacement.code)}`);
+    expect(await db.prepare("SELECT status FROM bookings WHERE id = ?").get(original.id)).toEqual({ status: "cancelled" });
+    expect((await splitFor(original.id))?.token).toBe(originalSplit.split.token);
+  });
+});

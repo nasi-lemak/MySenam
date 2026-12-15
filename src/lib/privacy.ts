@@ -716,6 +716,8 @@ export interface CustomerExport {
   groupPlanFollows: unknown[];
   /** Group plans this account organises: what was asked and decided, without link tokens or anybody's ballot. */
   groupPlans: unknown[];
+  /** The account's own ballots on plans that count one vote per account (verified voting), without link tokens. */
+  groupPlanBallots: unknown[];
   /** The account’s saved play requests, without internal identifiers. */
   playIntents: unknown[];
   /** Ratings earned from results at rated events: where it stands at each venue, sport and format, and each result that moved it (lib/ratings.ts). */
@@ -998,6 +1000,8 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     playerMessages: await (await import("./message-privacy")).messagesExport(userId),
     groupPlanFollows: await all("SELECT f.followed_at, p.choices, p.dates, p.expires_at FROM group_plan_followers f JOIN group_plans p ON p.id = f.plan_id WHERE f.user_id = ?", userId),
     groupPlans: await all("SELECT choices, dates, closed_at, selected_option, booking_linked_at, expires_at FROM group_plans WHERE owner_id = ? ORDER BY expires_at", userId),
+    // The account's own ballots on plans that count one vote per account: the dates and the one chosen, not the link.
+    groupPlanBallots: await all("SELECT p.dates, v.option_index, p.expires_at FROM group_plan_votes v JOIN group_plans p ON p.id = v.plan_id WHERE v.user_id = ? ORDER BY p.expires_at", userId),
     playIntents: await all("SELECT sport, area, play_date, from_hour, to_hour, minutes, people, max_share, expires_at, created_at, venue_demand_opted_at FROM play_intents WHERE user_id = ?", userId),
     ratings: await (await import("./ratings")).ratingsExport(userId),
     receipts: await all(

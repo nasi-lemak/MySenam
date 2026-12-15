@@ -304,7 +304,7 @@ decided by the team on 23 November 2026, the owner having delegated it).
 | Sign-up requests, and the addresses sign-up emails went to (with each link's keyed hash) | until worked through (a request), 1 day (what was sent) | deleted ([signing up](authentication.md#signing-up)) |
 | Settled waiting-list entries | 90 days | deleted |
 | A saved Make It Happen request ([above](#make-it-happen-requests)) | until its latest start, or removed sooner | deleted |
-| A group plan, with its ballots (a key derived from a browser's cookie, never a person), fresh-poll totals, followers and its link to a booking ([below](#date-polls)) | a week after it is made, or until the day after its last date if later | deleted, with everything hanging off it |
+| A group plan, with its ballots (a key derived from a browser's cookie, or on a verified plan the voting account), fresh-poll totals, payment-link consent, followers, the change notices emailed to them, and its link to a booking ([below](#date-polls)) | until the end of the day after its last date (D9) | deleted, with everything hanging off it, at the scheduler's next retention pass |
 | A conversation between players, with its messages and read marks | 90 days after its game, team, group or fixture ended (`MESSAGE_RETENTION_DAYS`) | deleted ([below](#messages-between-players)) |
 | A report of a message between players in an ordinary (adults') conversation, with the copy of the conversation frozen with it | 365 days after it was dealt with (`MESSAGE_REPORT_RETENTION_DAYS`); open ones until dealt with | deleted |
 | A report in a **youth thread**, its case actions, and the safeguarding event store | **no period**: kept unless the install sets `SAFEGUARDING_EVIDENCE_RETENTION_DAYS` (closed cases only); the owner is prompted to decide about what is kept long ([below](#youth-messaging-evidence)) | not deleted by default |
@@ -1646,16 +1646,25 @@ it is booked: never the organiser's or anybody's name or contact, the booking
 code, price or payment status, or a game's identifier. Plan pages and their
 redirects are private, no-store, no-referrer and not indexed.
 
-- **Voters** give no account or contact details. A random first-party,
-  HTTP-only cookie identifies the browser for about 99 days (longer than any
-  plan lasts); the plan stores only a key derived from it and the plan, so
-  ballots cannot be linked across plans. A fresh poll deletes the previous
-  round's ballots and keeps only its totals.
-- **How long:** a plan lasts a week after it is made, or until the day after
-  its last date if later (a fresh poll extends it the same way); it then stops
-  opening at once, and the scheduler's next pass deletes it with its ballots,
-  poll history, followers and its link to the booking. Deleting the organiser's account deletes their plans.
-  The link to a booking never extends how long the booking is kept.
+- **Voters** on a casual plan (the default) give no account or contact
+  details. A random first-party, HTTP-only cookie identifies the browser for
+  about 99 days (longer than any plan lasts); the plan stores only a key
+  derived from it and the plan, so ballots cannot be linked across plans. On a
+  plan the organiser made verified, a ballot is the signed-in account's: it
+  holds the account and the date chosen, nothing else about the person; nobody
+  but the server knows whose it is; it is in that account's export (without
+  the link) and deleted when the account is closed. A fresh poll deletes the
+  previous round's ballots and keeps only its totals.
+- **How long** (owner decision D9): a plan lasts until the end of the day
+  after its last date, in the install's time zone (a fresh poll extends it to
+  the day after its new last date). At that moment it stops opening and no
+  notice about it is sent; the scheduler's retention step, which runs on every
+  pass (`pruneGroupPlans`), then deletes the plan with its ballots, poll
+  history, payment-link consent, followers and its link to the booking, and
+  the change notices its followers were emailed (found by their exact outbox
+  keys; otherwise kept the outbox's 90 days). Deleting the organiser's account
+  deletes their plans. The link to a booking never extends how long the
+  booking is kept, and the booking is kept by its own rules.
 - **Calendar files** carry the venue, court, address and time and an event id
   hashed from the plan: not the plan's link or the booking code, so neither
   reaches a calendar provider.
@@ -1663,11 +1672,14 @@ redirects are private, no-store, no-referrer and not indexed.
   state seen; the emails carry no plan link, venue or person and are kept as
   any outbox message is.
 - **Pay your share** sends people with the link to the booking's split page
-  (the organiser's first name, the session, the share) only after the
-  organiser turns it on.
-- **The organiser's export** has the plans they organise and the plans they
-  follow, without link tokens or anybody's ballot; closing the account deletes
-  the plans it organises and its follows (`tests/group-plans.test.ts`).
+  only after the organiser turns it on, having been shown at that moment who
+  can open it and what it shows (their first name; the venue, court, date and
+  time; one share's amount; how many are paid) and what it never shows
+  (owner decision D8, [group planning](../features/group-planning.md#what-the-link-shows-and-what-it-never-does)).
+- **The account's export** has the plans it organises, the plans it follows
+  and its own verified ballots, without link tokens or anybody else's ballot;
+  closing the account deletes the plans it organises, its follows and its
+  ballots (`tests/group-plans.test.ts`).
 - **Stopping** the emails, or taking the pay link off the plan, is never
   refused by a rate limit; only turning them on is counted
   ([rate limiting](security.md#rate-limiting)).

@@ -162,7 +162,9 @@ const ROUTES: { route: string; entries: string[]; budget: number }[] = [
   // (lib/venue-arrival.ts). Measured: / 819 kB, /my-booking 1035 kB (also guest recovery and the replacement search), /classes
   // 1010 kB (also a paid class's promo code). Splitting the English dictionary by page is the way to bring these down again.
   { route: "/", entries: ["src/app/page.tsx"], budget: 845 },
-  { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 1250 },
+  // Raised from 1250 later on 15 December 2026: the group plan's next step at each stage, its voting modes and the payment link's
+  // disclosure (ADR 0112) added 3.9 kB to the English dictionary; 1252 kB measured. The split by page (B181) brings it down.
+  { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 1260 },
   { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 1060 },
   { route: "/login", entries: ["src/app/login/page.tsx"], budget: 675 },
   { route: "/play", entries: ["src/app/play/page.tsx"], budget: 825 },
