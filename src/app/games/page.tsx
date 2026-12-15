@@ -2,6 +2,9 @@ import { cookies } from "next/headers";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { PLAY_SPORT_COOKIE, playSportDefault } from "@/lib/sport-preference";
 import { sportsOfferedAt } from "@/lib/store";
+import { playerPreferences } from "@/lib/player-preferences-read";
+import { defaultPreferences } from "@/lib/player-preferences";
+import { isMarketplace } from "@/lib/mode";
 import { currentStorefront } from "@/lib/storefront";
 import GamesClient from "./GamesClient";
 
@@ -20,12 +23,14 @@ export default async function GamesPage({ searchParams }: { searchParams: Promis
   if (asked === undefined) {
     const jar = await cookies();
     const token = jar.get(SESSION_COOKIE)?.value;
+    const storefront = await currentStorefront();
     const [user, offered] = await Promise.all([
       token ? getUserByToken(token).catch(() => null) : Promise.resolve(null),
-      sportsOfferedAt((await currentStorefront())?.venueIds),
+      sportsOfferedAt(storefront?.venueIds),
     ]);
+    const preferences = user && isMarketplace() && !storefront ? await playerPreferences(user.id).catch(() => ({ ...defaultPreferences(), enabled: false })) : defaultPreferences();
     defaultSport =
-      (await playSportDefault({ viewerId: user?.id ?? null, cookie: jar.get(PLAY_SPORT_COOKIE)?.value ?? null, offered, kind: "games" }).catch(() => null))?.sport ?? "";
+      (await playSportDefault({ viewerId: user?.id ?? null, cookie: jar.get(PLAY_SPORT_COOKIE)?.value ?? null, offered, kind: "games", preferences }).catch(() => null))?.sport ?? "";
   }
   return <GamesClient defaultSport={defaultSport} />;
 }
