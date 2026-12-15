@@ -1443,6 +1443,8 @@ export const ZH: Record<Phrase, string> = {
   "arrival.longitude": "经度",
   "arrival.invalid": "请同时填写有效经纬度，或同时留空。",
   "arrival.saved": "到场指南已保存。",
+  "routine.reason": "根据您以往的预订推荐。建议时段避开 MySenam 日程中的活动；余位及参加条件可能变化。",
+  "routine.game": "接近您惯常时段的公开球局",
   "followup.title": "活动结束后",
   "followup.dismiss": "关闭",
   "followup.keepLearning": "继续学习",
