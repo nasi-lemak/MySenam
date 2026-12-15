@@ -1,4 +1,5 @@
 import type { T } from "@/lib/i18n";
+import "@/lib/phrases/games";
 /**
  * What opening the game means for the host's money, worked out from the form as it stands (docs/features/matchmaking.md
  * #hosting-and-joining): the court is the host's booking; each player pays their share to the venue towards it; what

@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
+import "@/lib/phrases/account";
 
 /**
  * The private and members-only venues this customer is on the list of. A

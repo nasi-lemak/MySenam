@@ -1191,8 +1191,8 @@ or dragging.
 
 English is written first and is authoritative. **Malay, Chinese (Simplified)
 and Tamil are machine-assisted and await native review**, as the rest of the
-app's do: the `fit.` phrases (about 560, in `src/lib/i18n.ts`, `i18n-ms.ts`,
-`i18n-zh.ts`, `i18n-ta.ts`), `gcap.day-list.*`, the outcomes (`gcap.<id>.outcome`) and the
+app's do: the `fit.` phrases (about 560, most in `src/lib/phrases/server.ts`
+and the same file in `ms/`, `zh/` and `ta/`), `gcap.day-list.*`, the outcomes (`gcap.<id>.outcome`) and the
 sales page's `fv.why.*` and `fv.suits*`; in particular the wording of what
 MySenam checks (money, approvals, guardians). The catalogue's own `supportNote` for
 partly supported activities is English only.
@@ -1510,8 +1510,8 @@ Add a row to `AVAILABLE` or `UNSUPPORTED` in `capabilities.ts` (use the
 `available(...)` and `unsupported(...)` helpers), with the exact `featureRow`;
 add `gcap.<id>.title` and `.blurb` (and `.outcome` with a `theme` for an
 available one, `.alt` for an unsupported one) to the
-four customer dictionaries (`src/lib/i18n.ts`, `i18n-ms.ts`, `i18n-zh.ts`,
-`i18n-ta.ts`); run `tests/guide-capabilities.test.ts`, which names what is
+customer dictionaries' dashboard part (`src/lib/phrases/dashboard.ts` and the
+same file in `ms/`, `zh/` and `ta/`); run `tests/guide-capabilities.test.ts`, which names what is
 missing. If there is no row in feature status, it is not available.
 
 ### Adding a step

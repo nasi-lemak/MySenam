@@ -5,6 +5,7 @@ import type { T } from "@/lib/i18n";
 import type { StoppedLine } from "@/lib/booking-attempts";
 import { localTimeOf, shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
+import "@/lib/phrases/venue";
 
 /** What `POST /api/bookings` answers with `409` when a request with this key stopped after booking (lib/booking-attempts.ts). */
 export interface StoppedAnswer {

@@ -50,7 +50,7 @@ These hold for every route below unless its row says otherwise.
   it reaches the route ([security](security.md#requests-from-another-site)).
 - **Answers** are JSON. A refusal is `{ error, code?, vars? }`: `error` in
   English for logs and staff, `code` a stable name the customer pages
-  translate (the `err.*` phrases in `src/lib/i18n.ts`), `vars` what the
+  translate (the `err.*` phrases, most in `src/lib/phrases/errors.ts`), `vars` what the
   message quotes. A name quoted by its key as well (`nameKey`, such as
   `pre.con.student` for a built-in concession) is said in the reader's
   language; `name` is its English.

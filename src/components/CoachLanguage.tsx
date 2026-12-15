@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useT } from "@/components/Language";
 import { LOCALE_NAMES, offeredLocales, translateError, type Locale } from "@/lib/i18n";
 import { staffLocales } from "@/lib/staff-locales";
+import "@/lib/phrases/classes";
 
 /**
  * A coach's own language, at their private link (lib/coach-schedule.ts

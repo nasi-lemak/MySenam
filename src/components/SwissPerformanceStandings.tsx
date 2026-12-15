@@ -1,6 +1,7 @@
 import type { T } from "@/lib/i18n";
 import type { TournamentDetail } from "@/lib/tournaments";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import "@/lib/phrases/competitions";
 
 /**
  * A counted event played in Swiss rounds, for anybody (docs/features/tournaments.md#swiss-for-performance-events): the standing across the

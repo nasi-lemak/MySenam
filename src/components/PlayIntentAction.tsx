@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useT } from "@/components/Language";
 import type { PlayIntent } from "@/lib/play-intent";
+import "@/lib/phrases/games";
 
 export function PlayIntentAction({ intent, removeId }: { intent?: PlayIntent; removeId?: string }) {
   const router = useRouter();

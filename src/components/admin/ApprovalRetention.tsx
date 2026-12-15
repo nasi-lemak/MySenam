@@ -12,6 +12,7 @@ import { StaffDateWords } from "./StaffDateWords";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import "@/lib/phrases/dashboard";
 
 /**
  * What a venue says about the documents it asks for and how long its

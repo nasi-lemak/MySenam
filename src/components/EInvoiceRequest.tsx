@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { STATE_CODES } from "@/lib/myinvois/states";
+import "@/lib/phrases/booking";
 
 const ID_TYPES = ["NRIC", "BRN", "PASSPORT"] as const;
 type IdType = (typeof ID_TYPES)[number];

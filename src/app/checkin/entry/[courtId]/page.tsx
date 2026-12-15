@@ -8,6 +8,7 @@ import { translateError, type Phrase } from "@/lib/i18n";
 import type { EntryOptions } from "@/lib/entries";
 import type { Busyness } from "@/lib/types";
 import { intlTag, region } from "@/lib/region";
+import "@/lib/phrases/venue";
 
 interface Info {
   resource: { courtId: number; name: string; selfCheckIn: boolean };

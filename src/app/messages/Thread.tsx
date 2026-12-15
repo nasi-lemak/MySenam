@@ -9,6 +9,8 @@ import { errorText, translateError, type ErrorCode } from "@/lib/i18n";
 import { LIMITS } from "@/lib/message-limits";
 import { contextTitle, senderText } from "@/lib/message-titles";
 import type { MessageOut, ThreadView } from "@/lib/messages";
+import "@/lib/phrases/errors";
+import "@/lib/phrases/account";
 
 const REASONS = ["abuse", "spam", "contact", "safety", "other"] as const;
 /** How often an open conversation asks for what is new, while the tab is visible: polling, no sockets. */

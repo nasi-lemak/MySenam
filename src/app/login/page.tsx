@@ -9,6 +9,7 @@ import { REGISTRATION_MINUTES, SIGN_UP_NEXT } from "@/lib/registration-shared";
 import { safePath, signInError } from "@/lib/safe-path";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { Button } from "@/components/ui/Button";
+import "@/lib/phrases/auth";
 
 /** The id of the sign-in form's error, which its fields point to while there is one. */
 const ERROR_ID = "sign-in-error";

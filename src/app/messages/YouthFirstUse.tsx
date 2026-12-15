@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import type { MyYouthGroup } from "@/lib/youth-messages";
+import "@/lib/phrases/account";
 
 /**
  * The first screen for an account that has not said it is 18 or over, and is in a supervised youth group (docs/features/player-messages.md

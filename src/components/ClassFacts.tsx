@@ -1,6 +1,7 @@
 import type { T } from "@/lib/i18n";
 import type { ClassSession } from "@/lib/types";
 import { shortDate } from "@/lib/region";
+import "@/lib/phrases/classes";
 
 type Facts = Pick<ClassSession, "level" | "ageMin" | "ageMax" | "description" | "equipment" | "equipmentNote" | "priorityEndsOn">;
 

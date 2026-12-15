@@ -2,6 +2,7 @@ import type { ResourceModel } from "../activity-catalogue";
 import type { Phrase } from "../i18n";
 import type { StaffActionName } from "../roles";
 import type { ConfigureTarget } from "./shell";
+import "../phrases/dashboard";
 
 /**
  * The capability registry: the one list of what the guide may say MySenam

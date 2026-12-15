@@ -6,6 +6,7 @@ import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { readJson } from "@/lib/read-response";
 import { announce } from "@/components/ui/Announcer";
+import "@/lib/phrases/venue";
 
 /**
  * The customer's counter code for a first-time offer (lib/counter-promo.ts, ADR 0110; docs/features/pricing.md#first-time-codes):

@@ -8,6 +8,7 @@ import { translateError } from "@/lib/i18n";
 import { senderText } from "@/lib/message-titles";
 import type { GuardianChildView } from "@/lib/youth-messages";
 import type { ReadOnlyMessage } from "@/lib/youth-safeguarding";
+import "@/lib/phrases/account";
 
 type Reading = { participantId: number; groupId: number; group: string; child: string; messages: ReadOnlyMessage[] };
 

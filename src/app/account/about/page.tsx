@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { GENDERS, type Gender } from "@/lib/who-shared";
 import { translateError } from "@/lib/i18n";
+import "@/lib/phrases/account";
 
 /**
  * Which games the player plays in, for women-only and men-only games,

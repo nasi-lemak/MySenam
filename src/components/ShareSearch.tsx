@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { T } from "@/lib/i18n";
+import "@/lib/phrases/venue";
 
 export function ShareSearch({ t, path }: { t: T; path: string }) {
   const field = useRef<HTMLInputElement>(null);

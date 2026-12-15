@@ -19,6 +19,7 @@ import { MessagesLink } from "@/components/MessagesLink";
 import { scoreExample } from "@/lib/result-text";
 import { useScrollToHash } from "@/components/useScrollToHash";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import "@/lib/phrases/competitions";
 
 type Captained = { id: number; name: string; sport: string; members: number };
 type RosterMember = { id: number; name: string | null; junior: boolean; role: string };

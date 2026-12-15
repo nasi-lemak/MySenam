@@ -58,6 +58,7 @@ import { announce } from "@/components/ui/Announcer";
 import { LazySection, SectionNav, useHashTarget, type HubSection } from "./sections";
 import { Agenda } from "./Agenda";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import "@/lib/phrases/account";
 
 /** Past the free-cancellation cutoff, and what cancelling online does then: the share kept, all of it (giving the court back), or nothing to do online. */
 function lateNow(b: UserBookingRow): { late: boolean; keep: number | null; giveBack: boolean } {

@@ -9,6 +9,7 @@ import { hasPhrase, translateError, type Phrase, type T } from "@/lib/i18n";
 import type { MembershipPlan, OfferedFor } from "@/lib/membership-plans";
 import type { Renewal } from "@/lib/payments";
 import { money } from "@/lib/region";
+import "@/lib/phrases/venue";
 
 /** Where this visitor stands, worked out on the server. */
 export type JoinStanding =

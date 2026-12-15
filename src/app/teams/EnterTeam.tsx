@@ -6,6 +6,7 @@ import { readJson } from "@/lib/read-response";
 import { sportLabel, type T } from "@/lib/i18n";
 import { todayISO } from "@/lib/time";
 import type { Team } from "@/lib/teams";
+import "@/lib/phrases/competitions";
 
 /** What is taking teams for one sport: team leagues still forming and team tournaments open, before entries close. */
 type Open = { leagues: { id: number; name: string }[]; tournaments: { id: number; name: string }[] };

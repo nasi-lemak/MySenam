@@ -52,6 +52,7 @@ import {
 } from "@/lib/coach-teaching-shared";
 import { CoachTeachingFacts } from "@/components/CoachTeachingFacts";
 import { startingPriceText } from "@/lib/activity-prices";
+import "@/lib/phrases/classes";
 
 function dateLabel(t: T, date: string): string {
   return shortDate(date, t.locale, true);

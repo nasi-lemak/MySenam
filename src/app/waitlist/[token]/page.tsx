@@ -15,6 +15,7 @@ import type { OfferView } from "@/lib/waitlist-offer";
 import DeclineOffer from "@/components/DeclineOffer";
 import BookingShareActions from "@/components/BookingShareActions";
 import { directionsUrl } from "@/lib/booking-links";
+import "@/lib/phrases/booking";
 
 interface Claimed {
   booking: Booking;

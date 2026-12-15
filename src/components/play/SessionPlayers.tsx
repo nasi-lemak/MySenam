@@ -5,6 +5,7 @@ import { money } from "@/lib/region";
 import type { SessionCandidate } from "@/lib/session-proposals";
 import { ProposeButton } from "./ProposeButton";
 import { reasonText, whenText } from "./session-text";
+import "@/lib/phrases/games";
 
 /**
  * Players with a compatible saved request who also asked for proposals, for one of the person's own requests: a first

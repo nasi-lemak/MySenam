@@ -1,6 +1,7 @@
 import { sportLabel, type T } from "./i18n";
 import { shortDate } from "./region";
 import type { ContextInfo, SeatLabel } from "./message-contexts";
+import "./phrases/account";
 
 /**
  * How a context and a sender are written in a reader's language (docs/features/player-messages.md). Shared by the page and the one

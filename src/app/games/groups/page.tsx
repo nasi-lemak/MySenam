@@ -9,6 +9,7 @@ import { ActivityGlyph } from "@/components/Glyph";
 import { sportLabel } from "@/lib/i18n";
 import type { Group } from "@/lib/groups";
 import type { Sport } from "@/lib/types";
+import "@/lib/phrases/games";
 
 type Filter = { sport: string; area: string };
 

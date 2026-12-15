@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import type { T } from "@/lib/i18n";
+import "@/lib/phrases/classes";
 
 /** One person's place as a membership that includes the class stands for it (lib/class-allowances.ts `includedPreview`). */
 export interface IncludedLine {

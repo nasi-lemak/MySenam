@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useT } from "@/components/Language";
 import { RegisterPanel, type RegisterKey } from "@/components/RegisterPanel";
 import { translateError } from "@/lib/i18n";
+import "@/lib/phrases/classes";
 
 /**
  * A coach's roll call for one of their own lessons, or a class they are the instructor of (`classes.coach_id`), at their private link

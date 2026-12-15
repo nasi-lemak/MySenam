@@ -8,6 +8,7 @@ import type { Jurisdiction, RetentionPolicy, ScopeKey } from "@/lib/retention-po
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAnnounce } from "./useAnnounce";
+import "@/lib/phrases/dashboard";
 
 // The same lists as lib/retention-policy.ts, which a client component does not import (it reads the database).
 const JURISDICTIONS: Jurisdiction[] = ["MY", "SG"];

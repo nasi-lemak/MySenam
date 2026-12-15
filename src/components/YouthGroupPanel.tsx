@@ -6,6 +6,7 @@ import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { translateError } from "@/lib/i18n";
 import type { YouthGroupState } from "@/lib/youth-messages";
+import "@/lib/phrases/games";
 
 const DECLARED = ["coach", "venue_staff", "volunteer", "parent", "other"] as const;
 

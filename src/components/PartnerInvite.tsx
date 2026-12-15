@@ -5,6 +5,7 @@ import type { T } from "@/lib/i18n";
 import type { PartnerState } from "@/lib/entry-partners";
 import { shortDate } from "@/lib/region";
 import { useConfirm, type ConfirmOptions } from "@/components/ui/ConfirmDialog";
+import "@/lib/phrases/competitions";
 
 /** Ending a partnership, asked in the page's own dialog: what stops, what stays, and that the other side is told (lib/entry-partners.ts, lib/place-partners.ts). */
 export function partnerEndWords(t: T, title: "ptn.ui.removeTitle" | "ptn.ui.leaveTitle", body: "ptn.ui.removeConfirm" | "ptp.ui.removeConfirm" | "ptn.ui.leaveConfirm" | "ptp.ui.leaveConfirm", label: "ptn.ui.remove" | "ptn.ui.leave"): ConfirmOptions {

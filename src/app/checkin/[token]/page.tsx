@@ -8,6 +8,7 @@ import { Booking, Sport } from "@/lib/types";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { announce } from "@/components/ui/Announcer";
+import "@/lib/phrases/venue";
 
 interface Success {
   /** Only what this page shows (api/checkin): never the booking's number, email or price. */

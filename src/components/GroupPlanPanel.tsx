@@ -15,6 +15,7 @@ import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
 import { sportLabel, type Phrase } from "@/lib/i18n";
 import { money, shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
+import "@/lib/phrases/account";
 
 const linkClass = "inline-flex min-h-11 items-center font-medium text-brand-700 underline disabled:opacity-60";
 const cardClass = "space-y-3 rounded-xl border border-slate-200 bg-white p-4";

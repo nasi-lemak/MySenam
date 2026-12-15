@@ -6,6 +6,7 @@ import { useT } from "@/components/Language";
 import { sportLabel, translateError } from "@/lib/i18n";
 import { DateWords } from "@/components/DateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import "@/lib/phrases/competitions";
 
 type Preview = { team: string; sport: string; by: string; canActFor: { participantId: number; name: string }[]; byEmail?: boolean };
 

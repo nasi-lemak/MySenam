@@ -5,6 +5,7 @@ import type { T } from "@/lib/i18n";
 import { tournamentStatus, type CompetitionState, type CompetitionStatus, type TournamentStatusInput } from "@/lib/competition-status";
 import { formatMinute } from "@/lib/interval";
 import { longDate, shortDate } from "@/lib/region";
+import "@/lib/phrases/competitions";
 
 /**
  * What every competition card shares (docs/features/tournaments.md#finding-competitions): one frame, one status badge and one

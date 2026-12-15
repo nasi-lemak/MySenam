@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useT } from "./Language";
+import "@/lib/phrases/venue";
 
 /**
  * What a customer sees of a venue closing for good (ADR 0093; lib/venue-closedown.ts): while it is closing, a notice above

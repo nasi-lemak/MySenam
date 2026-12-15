@@ -26,6 +26,7 @@ import { intlTag } from "@/lib/region";
 import { addDays, todayISO } from "@/lib/time";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import "@/lib/phrases/home";
 
 /** Days offered, today first: the classes and games pages look two weeks ahead, and so does this. */
 const DAYS = 14;

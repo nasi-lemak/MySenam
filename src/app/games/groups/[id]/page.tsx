@@ -12,6 +12,7 @@ import { MessagesLink } from "@/components/MessagesLink";
 import { YouthGroupPanel } from "@/components/YouthGroupPanel";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import "@/lib/phrases/games";
 
 /** One community group: asking to join or answering an invitation; for its organiser, who is in and who is asking. */
 export default function GroupPage({ params }: { params: Promise<{ id: string }> }) {

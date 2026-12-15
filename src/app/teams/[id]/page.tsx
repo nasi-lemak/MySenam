@@ -13,6 +13,7 @@ import { MessagesLink } from "@/components/MessagesLink";
 import { DateWords } from "@/components/DateWords";
 import { longDate, momentDay, region } from "@/lib/region";
 import { EnterTeam } from "../EnterTeam";
+import "@/lib/phrases/competitions";
 
 type Person = { id: number; displayName: string };
 

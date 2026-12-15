@@ -11,10 +11,13 @@ import { DICTIONARIES } from "./i18n";
  * `lib/i18n.ts` imports `./i18n-ms`, `./i18n-zh` and `./i18n-ta` as written;
  * in the browser bundle only, `next.config.ts` points those imports at this
  * module instead (lib/dictionary-split.ts), and `loadDictionary` fetches the
- * real one as a chunk of its own, cached like any other. The language
+ * real one as a chunk of its own, cached like any other: every phrase a page
+ * can say in that language (lib/phrases/ms/index.ts and the others), one
+ * chunk for every page, without what only the server says. The language
  * provider waits for it before the page in that language hydrates
  * (components/Language.tsx), so what the browser renders is what the server
- * rendered. English is the only one every page carries.
+ * rendered. English is the only one a page carries, and only the parts its
+ * client components import (lib/phrases/english.ts, ADR 0116).
  */
 
 /** Stand-ins for `MS`, `ZH` and `TA` (lib/i18n-ms.ts, lib/i18n-zh.ts, lib/i18n-ta.ts), filled in place, so `DICTIONARIES` holds them already. */
@@ -25,8 +28,8 @@ export const CUSTOMER_ERRORS_MS: Record<string, string> = {};
 export const CUSTOMER_ERRORS_ZH: Record<string, string> = {};
 export const CUSTOMER_ERRORS_TA: Record<string, string> = {};
 
-/** A phrase every dictionary has: present once a language's dictionary is filled. */
-const PROBE: Phrase = "meta.title";
+/** A phrase of lib/phrases/common.ts, which every page's chunk of a language holds: present once that dictionary is filled. */
+export const PROBE: Phrase = "nav.signIn";
 
 /** Whether this language's phrases are here (English always is; every language on the server always is). */
 export function dictionaryLoaded(locale: Locale): boolean {
@@ -52,11 +55,11 @@ export function installDictionary(
 const pending = new Map<Locale, Promise<void>>();
 const done = Promise.resolve();
 
-/** The real dictionary's own chunk: each `import()` is a chunk of its own in the browser's build. */
+/** The language's own chunk, what pages say in it: each `import()` is a chunk of its own in the browser's build. */
 function fetchDictionary(locale: Exclude<Locale, "en">): Promise<void> {
-  if (locale === "ta") return import("./i18n-ta").then((m) => installDictionary("ta", m.TA, m.CUSTOMER_ERRORS_TA));
-  if (locale === "zh") return import("./i18n-zh").then((m) => installDictionary("zh", m.ZH, m.CUSTOMER_ERRORS_ZH));
-  return import("./i18n-ms").then((m) => installDictionary("ms", m.MS, m.CUSTOMER_ERRORS_MS));
+  if (locale === "ta") return import("./phrases/ta").then((m) => installDictionary("ta", m.TA_PAGES, m.CUSTOMER_ERRORS_TA));
+  if (locale === "zh") return import("./phrases/zh").then((m) => installDictionary("zh", m.ZH_PAGES, m.CUSTOMER_ERRORS_ZH));
+  return import("./phrases/ms").then((m) => installDictionary("ms", m.MS_PAGES, m.CUSTOMER_ERRORS_MS));
 }
 
 /**

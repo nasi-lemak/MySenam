@@ -1,5 +1,6 @@
 import type { T } from "@/lib/i18n";
 import type { Tournament } from "@/lib/tournaments";
+import "@/lib/phrases/competitions";
 
 /** A tournament's format in words, said once for its card and its page (client-safe). */
 

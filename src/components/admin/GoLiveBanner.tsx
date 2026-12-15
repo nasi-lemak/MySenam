@@ -14,6 +14,7 @@ import { money } from "@/lib/region";
 import type { VenueOffer } from "@/lib/venue-offer";
 import { bookingsChanged } from "./place";
 import { useAnnounce } from "./useAnnounce";
+import "@/lib/phrases/dashboard";
 
 interface GoLiveStatus {
   state: "draft" | "live" | "unlisted";

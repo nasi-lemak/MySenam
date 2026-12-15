@@ -8,6 +8,7 @@ import { addDays } from "@/lib/time";
 import { shortDate } from "@/lib/region";
 import type { T } from "@/lib/i18n";
 import type { SearchChoices } from "@/app/search/search-address";
+import "@/lib/phrases/venue";
 
 export function CreateGroupPlan({ t, choices, returnPath }: { t: T; choices: SearchChoices; returnPath: string }) {
   const [open, setOpen] = useState(false);

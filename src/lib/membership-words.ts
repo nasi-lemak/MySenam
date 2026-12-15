@@ -1,5 +1,6 @@
 import type { T } from "./i18n";
 import type { Membership } from "./types";
+import "./phrases/account";
 
 /**
  * What a membership gives, in words (FAM-12): from the benefits its term carries, else its plan's; the venue's member

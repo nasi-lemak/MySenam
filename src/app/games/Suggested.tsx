@@ -8,6 +8,7 @@ import { sportLabel, type T } from "@/lib/i18n";
 import { formatHour } from "@/lib/time";
 import { shortDate } from "@/lib/region";
 import type { ExclusionCode, GameMatch, GameRecommendations, Reason } from "@/lib/matchmaking";
+import "@/lib/phrases/games";
 
 /** One reason a game was suggested, in the reader's language. */
 export function reasonText(t: T, r: Reason): string {

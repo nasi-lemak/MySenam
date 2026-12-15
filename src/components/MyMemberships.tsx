@@ -10,6 +10,7 @@ import { longDate, money } from "@/lib/region";
 import type { T } from "@/lib/i18n";
 import type { RenewalState } from "@/lib/membership-renewals";
 import { benefitWords } from "@/lib/membership-words";
+import "@/lib/phrases/account";
 
 export { benefitWords };
 

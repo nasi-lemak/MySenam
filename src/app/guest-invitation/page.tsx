@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
+import "@/lib/phrases/competitions";
 
 /**
  * Where a resident's emailed guest invitation lands. Accepting needs an

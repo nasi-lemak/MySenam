@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useT } from "@/components/Language";
 import { announce } from "@/components/ui/Announcer";
 import type { PlanFollowStatus } from "@/lib/group-plan-notices";
+import "@/lib/phrases/account";
 
 /** `compact`: the switch alone, for a row of the account's plans (one tap to stop, as the notice email promises). */
 export function PlanFollow({ id, status, compact = false }: { id: string; status: PlanFollowStatus; compact?: boolean }) {

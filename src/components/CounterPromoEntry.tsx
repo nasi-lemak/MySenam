@@ -9,6 +9,7 @@ import { readJson } from "@/lib/read-response";
 import { readCounterCode } from "@/lib/scan-code";
 import { money } from "@/lib/region";
 import { announce } from "@/components/ui/Announcer";
+import "@/lib/phrases/venue";
 
 /**
  * The counter's side of a customer's counter code (lib/counter-promo.ts, ADR 0110; docs/features/pricing.md#first-time-codes):

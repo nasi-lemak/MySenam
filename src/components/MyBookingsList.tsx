@@ -9,6 +9,7 @@ import { stillToCome } from "@/lib/booking-order";
 import type { UserBookingRow } from "@/lib/store";
 import { bookingPaidWords, bookingWhat, bookingWho } from "@/lib/booking-words";
 import { StatusPill } from "@/components/StatusPill";
+import "@/lib/phrases/booking";
 
 /**
  * A signed-in customer's bookings on My Booking: the ones still to come,

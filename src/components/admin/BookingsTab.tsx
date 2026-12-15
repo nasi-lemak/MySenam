@@ -55,6 +55,7 @@ import { Button, STAFF_TAP, STAFF_TAP_ICON } from "@/components/ui/Button";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { useAnnounce } from "./useAnnounce";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import "@/lib/phrases/errors";
 
 /* ---------------- Bookings tab ---------------- */
 

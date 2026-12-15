@@ -9,6 +9,7 @@ import { sportLabel } from "@/lib/i18n";
 import { lengthLabel } from "@/lib/length-label";
 import { longDate } from "@/lib/region";
 import Link from "next/link";
+import "@/lib/phrases/account";
 
 /**
  * The signed-in customer's multi-visit passes. Each says whose place it pays (FAM-11): a pass for one person's place pays

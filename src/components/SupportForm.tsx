@@ -6,6 +6,7 @@ import { translateError } from "@/lib/i18n";
 import { knownContact } from "@/lib/known-contact";
 import { MAX_SUPPORT_MESSAGE, MIN_SUPPORT_MESSAGE, SUPPORT_TOPICS, type SupportTopic } from "@/lib/support-shared";
 import { useT } from "@/components/Language";
+import "@/lib/phrases/for-venues";
 
 /**
  * *Report a problem* to the platform's operator (lib/support.ts), signed in or not: what it is about, an optional booking

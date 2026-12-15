@@ -9,6 +9,7 @@ import { sportLabel } from "@/lib/i18n";
 import type { RatingFormat } from "@/lib/rating-math";
 import type { Board } from "@/lib/ratings";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import "@/lib/phrases/venue";
 
 interface Choices {
   pools: { sport: string; format: RatingFormat }[];

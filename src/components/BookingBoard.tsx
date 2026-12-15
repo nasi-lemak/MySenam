@@ -65,6 +65,8 @@ import { longDate, money, region, plainAmount, localTimeOf, shortDate } from "@/
 import { DateStrip } from "@/components/DateStrip";
 import { Button, TAP } from "@/components/ui/Button";
 import type { LinkChannel } from "@/lib/booking-source";
+import "@/lib/phrases/errors";
+import "@/lib/phrases/venue";
 
 interface Props {
   venueId: number;

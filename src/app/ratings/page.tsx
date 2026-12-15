@@ -7,6 +7,7 @@ import { useT } from "@/components/Language";
 import { sportLabel, type T } from "@/lib/i18n";
 import { shortDate } from "@/lib/region";
 import type { HistoryLine, MyPool, MyRatings } from "@/lib/ratings";
+import "@/lib/phrases/competitions";
 
 type Rules = { start: number; provisionalGames: number };
 type Who = { key: string; query: string };

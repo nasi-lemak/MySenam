@@ -46,6 +46,7 @@ import type { MyBookingStart } from "@/lib/my-booking-view";
 import { GettingHere } from "@/components/GettingHere";
 import type { VenueArrival } from "@/lib/venue-arrival";
 import { replacementSearchPath } from "@/app/search/search-address";
+import "@/lib/phrases/booking";
 
 interface Result {
   booking: Booking;

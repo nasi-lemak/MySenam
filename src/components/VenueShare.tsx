@@ -5,6 +5,7 @@ import { useT } from "@/components/Language";
 import { WhatsAppShare } from "@/components/WhatsAppShare";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { announce } from "@/components/ui/Announcer";
+import "@/lib/phrases/venue";
 
 /**
  * Sharing a venue's page (COM-08 of the product redesign audit, 10 December 2026): *Share on WhatsApp*, the same way

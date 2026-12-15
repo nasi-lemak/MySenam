@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useT } from "@/components/Language";
 import { SessionMessageBox, type SessionMessageKey } from "@/components/SessionMessageBox";
 import { translateError } from "@/lib/i18n";
+import "@/lib/phrases/classes";
 
 /**
  * A coach's message to everyone booked on a session of theirs, at their private link (lib/session-messages.ts): a lesson of
