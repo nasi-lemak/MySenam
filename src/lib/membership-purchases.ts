@@ -5,7 +5,7 @@ import { addMonths, joinTerms, planById, type JoinTerms, type MembershipPlan } f
 import { guardianshipOf, isRefusal, participantEvent, refused, type ParticipantRefusal } from "./participants";
 import { selectionAtVenue, type Named } from "./participant-bookings";
 import { membershipById, sellMembership } from "./store";
-import { benefitsForRenewal } from "./membership-renewal-notice";
+import { benefitsForRenewal, recordRenewalTerms } from "./membership-renewal-notice";
 import { addDays, todayISO } from "./time";
 import { MAX_MEMBERSHIP_COVERS, type Membership } from "./types";
 
@@ -429,7 +429,7 @@ export async function membershipForPayment(
   const { plan, phone, startsOn, expiresOn, holder, covers } = bought.terms;
   const user = (await db.prepare("SELECT name FROM users WHERE id = ?").get(userId)) as { name: string } | undefined;
   if (!user) return owed("MBO_GONE");
-  const renewalBenefits = !purchase && payment.subscription_id ? await benefitsForRenewal(payment.subscription_id, userId, plan, renewalPaidAt) : undefined;
+  const renewalBenefits = !purchase && payment.subscription_id ? await benefitsForRenewal(payment.subscription_id, userId, plan, renewalPaidAt, startsOn) : undefined;
   const sold = await sellMembership({
     venueId: plan.venueId,
     holderName: user.name,
@@ -447,6 +447,8 @@ export async function membershipForPayment(
   });
   if (!sold.ok) return owed(sold.code ?? sold.error.slice(0, 200));
   const membership = sold.membership;
+  // Which terms the renewal gave and why, kept with the term (ADR 0115, migration 0505).
+  if (renewalBenefits) await recordRenewalTerms(membership.id, plan.venueId, payment.subscription_id!, renewalPaidAt, renewalBenefits);
   // A family membership keeps its plan's limit and replacements as sold, for the term it paid for.
   if (plan.offeredFor === "family" && plan.familyLimit !== null)
     await db.prepare("UPDATE memberships SET cover_limit = ?, cover_swaps = ? WHERE id = ?").run(plan.familyLimit, plan.coverSwaps, membership.id);

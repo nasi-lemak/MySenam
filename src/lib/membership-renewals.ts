@@ -1,6 +1,7 @@
 import { getDb } from "./db";
 import { renewPath } from "./entitlements";
 import { benefitsOf, planById, RENEW_WINDOW_DAYS } from "./membership-plans";
+import { changeOutlook } from "./membership-renewal-notice";
 import { suspendedOn } from "./membership-suspensions";
 import type { MembershipBenefits } from "./types";
 import { addDays, localDateOf, todayISO } from "./time";
@@ -15,7 +16,9 @@ import { venueZoneOf } from "./zones";
  *
  * - `scheduled`: it renews by itself; the gateway charges `amount` (the plan's price: a plan's price cannot be edited)
  *   for a term from `on`, the day after it ends. `next` is what that term gives where the plan has changed since this
- *   term was sold (ADR 0071: a renewal takes the plan as it is then); null where it has not.
+ *   term was sold; null where it has not. Changed benefits apply only after seven days' notice (ADR 0115), so with
+ *   `next` comes `change`: `applies` (a notice of exactly these was sent in time, on `sentOn`), `pending` (there is still
+ *   time to send one) or `kept` (the next term keeps this term's benefits: no notice in time).
  * - `paused`: it renews by itself, but the venue is suspended, so its renewal is paused at the gateway (ADR 0063).
  * - `due`: it renews by itself, it ended RENEWAL_LATE_DAYS or more ago, and no charge has made the next term. The gateway
  *   may still be trying the card; the member is not a member meanwhile.
@@ -35,7 +38,7 @@ export const RENEWAL_LATE_DAYS = 2;
 export const RENEWAL_LOOKBACK_DAYS = 30;
 
 export type RenewalState =
-  | { kind: "scheduled"; on: string; amount: number; next: MembershipBenefits | null }
+  | { kind: "scheduled"; on: string; amount: number; next: MembershipBenefits | null; change?: { outlook: "applies" | "pending" | "kept"; sentOn: string | null } }
   | { kind: "paused" }
   | { kind: "billing_wait"; on: string | null }
   | { kind: "due"; endedOn: string }
@@ -48,6 +51,8 @@ export interface RenewalStanding {
   membershipId: number;
   venueId: number;
   venueName: string;
+  /** The venue's public phone, for the reminders' *ask the venue*. */
+  venuePhone: string | null;
   userId: number;
   expiresOn: string;
   /** A participant's own membership: their name; null for the account holder's (or their family's). */
@@ -58,12 +63,16 @@ export interface RenewalStanding {
   suspended: boolean;
   subscriptionId: number | null;
   stoppedRecently: boolean;
+  /** The plan its subscription renews on, and the venue's time zone, for the record of a notice (migration 0505). */
+  planId: number | null;
+  zone: string;
 }
 
 interface Row {
   id: number;
   venue_id: number;
   venue: string;
+  venue_phone: string | null;
   user_id: number;
   expires_on: string;
   price: number | string;
@@ -92,7 +101,7 @@ interface Row {
 async function standings(where: string, args: unknown[], today: string): Promise<RenewalStanding[]> {
   const rows = (await getDb()
     .prepare(
-      `SELECT m.id, m.venue_id, v.name AS venue, m.user_id, m.expires_on, m.price, m.tier_id, m.benefits, m.benefits_version,
+      `SELECT m.id, m.venue_id, v.name AS venue, v.phone AS venue_phone, m.user_id, m.expires_on, m.price, m.tier_id, m.benefits, m.benefits_version,
               m.holder_participant_id, hp.display_name AS holder_name,
               s.id AS sub_id, s.status AS sub_status, s.plan_id AS sub_plan_id, s.paused_at, s.stopped_why, s.resumed_at, s.next_billing_at, v.time_zone, v.lat, v.lng,
               -- A later term for the same holder, here or at a branch of the same business: already renewed.
@@ -119,6 +128,7 @@ async function standings(where: string, args: unknown[], today: string): Promise
       membershipId: r.id,
       venueId: r.venue_id,
       venueName: r.venue,
+      venuePhone: r.venue_phone || null,
       userId: r.user_id,
       expiresOn: r.expires_on,
       holderName: r.holder_participant_id !== null ? r.holder_name : null,
@@ -127,6 +137,8 @@ async function standings(where: string, args: unknown[], today: string): Promise
       suspended: Boolean(r.suspended),
       subscriptionId: r.sub_id,
       stoppedRecently: Boolean(r.stopped_recently),
+      planId: r.sub_plan_id,
+      zone: venueZoneOf(r),
     });
   }
   return out;
@@ -152,7 +164,11 @@ async function stateOf(r: Row, today: string): Promise<RenewalState | null> {
     const plan = r.sub_plan_id !== null ? await planById(r.sub_plan_id, { retired: true }) : null;
     const next = plan ? benefitsOf(plan) : null;
     const changed = plan !== null && next !== null && (r.tier_id !== plan.id || (r.benefits_version !== null && plan.version > r.benefits_version && !sameBenefits(r.benefits, next)));
-    return { kind: "scheduled", on: nextBilling && nextBilling > normalOn ? nextBilling : normalOn, amount: plan ? plan.price : Number(r.price), next: changed ? next : null };
+    const on = nextBilling && nextBilling > normalOn ? nextBilling : normalOn;
+    const amount = plan ? plan.price : Number(r.price);
+    if (!changed) return { kind: "scheduled", on, amount, next: null };
+    // Whether the change applies at this renewal: seven days' notice of exactly these benefits (ADR 0115).
+    return { kind: "scheduled", on, amount, next, change: await changeOutlook(r.venue_id, r.id, r.expires_on, r.user_id, next, on, venueZoneOf(r)) };
   }
   const renew = await renewPath(r.venue_id, r.holder_participant_id !== null);
   if (r.sub_id !== null && r.stopped_why === "payment_failed") return { kind: "failed", renew };

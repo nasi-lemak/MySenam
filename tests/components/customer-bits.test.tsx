@@ -290,13 +290,32 @@ describe("where a membership stands on renewing (item 13)", () => {
     const line = screen.getByTestId("membership-renewal-7");
     expect(line.textContent).toContain("Renews by itself on");
     expect(line.textContent).toContain("RM120 by card");
-    // B169: the next term takes the changed plan only after seven days' notice by email before the charge, which the account
-    // cannot know in advance, so it says the plan's terms as proposed and the rule, never that the next term will give them.
-    expect(line.textContent).toMatch(/Proposed terms for [^:]+: 20% off courts\./);
-    expect(line.textContent).toContain("Changed benefits apply only after at least seven days’ advance notice by email; otherwise your current benefits carry into the next term.");
-    expect(line.textContent).not.toContain("it gives: 20% off courts");
+    // B169, ADR 0115: the next term takes the changed plan only after seven days' notice by email. Before any is sent it
+    // says both outcomes, never that the next term will give them.
+    expect(screen.getByTestId("membership-renewal-change").textContent).toMatch(
+      /^The venue has changed this plan\. Your next term from [^ ]+ [^ ]+ [^ ]+ gives 20% off courts if we email you about it at least seven days before then; otherwise it keeps the benefits you have now\.$/
+    );
     expect(line.textContent).not.toMatch(/Renew on the venue's page|renew online/);
     expect(screen.getByRole("link", { name: "Stop or change it on the venue's page" }).getAttribute("href")).toBe("/venue/3#membership");
+  });
+
+  it("says the changed benefits apply once the notice went in time, and that the next term keeps the old ones when it did not (ADR 0115)", async () => {
+    const until = addDays(todayISO(), 10);
+    const next = { ratePercent: 80, aheadDays: null, scope: "booking", admitsEntry: false, admitsEntrySport: null, extendOnSuspension: false, classesIncluded: { kind: "none", perMonth: null, activities: null } };
+    fetchMock.mockImplementation(async () =>
+      json({
+        memberships: [{ ...base, id: 7, code: "MB-0007", expiresOn: until }, { ...base, id: 8, code: "MB-0008", expiresOn: until }],
+        renewals: [
+          { membershipId: 7, state: { kind: "scheduled", on: addDays(until, 1), amount: 120, next, change: { outlook: "applies", sentOn: todayISO() } } },
+          { membershipId: 8, state: { kind: "scheduled", on: addDays(until, 1), amount: 120, next, change: { outlook: "kept", sentOn: null } } },
+        ],
+      })
+    );
+    show(<MyMemberships />);
+    await act(async () => {});
+    const [applies, kept] = screen.getAllByTestId("membership-renewal-change").map((n) => n.textContent ?? "");
+    expect(applies).toMatch(/^The venue has changed this plan\. From [^:]+, your next term gives: 20% off courts\. We emailed you about it on .+, seven days or more before\.$/);
+    expect(kept).toMatch(/^The venue has changed this plan \(20% off courts\), too close to your renewal to apply to it: your next term from .+ keeps the benefits you have now\.$/);
   });
 
   it("shows an ended term whose renewal was not paid, and offers renewing by hand where it does not renew by itself", async () => {
