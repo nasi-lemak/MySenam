@@ -41,5 +41,8 @@
 - Managers onboard and decommission gateways under *Venues & staff → API and webhooks*
   (manager-only, `MANAGER_ONLY`).
 - Nothing forces the replacement of broad keys (B193).
-- The edge package's own configuration is unchanged here; it uses whichever key it is
-  given (the edge workstream documents its side).
+- MySenam Edge uses a gateway's keys one per job: `MYSENAM_IOT_KEY` (occupancy) for its
+  reads, `MYSENAM_HEALTH_KEY` (health) for its heartbeat, required when its configuration
+  says `credentials: "gateway"`, and `MYSENAM_ENTRY_KEY` in its separate door client; a
+  single venue-wide occupancy key still works for reads and health
+  ([Edge's keys](../../../edge/README.md#mysenam-keys); what it cannot check is B236).

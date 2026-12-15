@@ -25,9 +25,14 @@ with any automatic off refuses to start without it. Do not put keys in Git.
 
 ### Guided local setup
 
-In the manager dashboard, create a venue-owned occupancy key dedicated to this
-gateway. Store it as `MYSENAM_IOT_KEY` in the local protected environment;
-register it for monitoring only if desired. Obtain the venue ID from the
+In the manager dashboard, make a gateway for this controller under *Venues &
+staff → API and webhooks → Gateways*, with *Read occupancy* for the courts its
+circuits serve (every linked whole/part court included) and, for monitoring,
+*Report health* ([gateway credentials](#mysenam-keys)). Store its occupancy key
+(`ms_o_`) as `MYSENAM_IOT_KEY` and its health key (`ms_h_`) as
+`MYSENAM_HEALTH_KEY` in the local protected environment. A venue-wide occupancy
+key made before gateways had keys of their own still works in `MYSENAM_IOT_KEY`
+(register it for monitoring only if desired). Obtain the venue ID from the
 manager and verify the trusted HTTPS origin before any credential is sent.
 Use the local interactive setup (under the intended service environment, with
 adapter secrets already supplied as protected environment variables):
@@ -62,9 +67,28 @@ The check does not prove MQTT command ACL/write delivery or actual illumination.
 
 Copy `config.example.json` and remove unused adapters/outputs; it deliberately
 illustrates six different drivers, not a default installation. Set the actual
-venue ID and court IDs, occupancy key `MYSENAM_IOT_KEY`, and the specified
+venue ID and court IDs, `credentials` and the keys below, and the specified
 adapter-specific environment variables. A v2 secret reference must start
-`MYSENAM_EDGE_`. Do not use read/write or entry keys. Map only ordinary court
+`MYSENAM_EDGE_`. Do not use read/write or entry keys.
+
+#### MySenam keys
+
+One key per job ([ADR 0106](../docs/architecture/decisions/0106-gateway-scoped-credentials.md),
+[the server's contract](../docs/integrations/external-api.md#gateway-credentials)); the
+lighting service never sends one key for another's job:
+
+| Job | Environment variable | `credentials: "gateway"` (the default the wizard writes) | `credentials: "venue-wide"` (the default when absent) |
+|---|---|---|---|
+| Occupancy reads (`/venue`, `/bookings`, `/occupancy`) | `MYSENAM_IOT_KEY` (`ms_o_`), always | The gateway's occupancy key: it reads only the courts ticked for it, so a configured court it was not given stops the cycle (`unsupported-or-missing-court`) | The venue's venue-wide occupancy key, as before |
+| Heartbeat (`reportHealth: true` only) | `MYSENAM_HEALTH_KEY` (`ms_h_`) | Required: MySenam refuses a gateway's occupancy key for health, so starting without it fails (`health-key-required`) | Used when set; otherwise the occupancy key, which must be registered for monitoring |
+| Entry | `MYSENAM_ENTRY_KEY` (`ms_e_`), the [door client's](#local-entry-client) own process | The gateway's entry key, bound to its door | An entry key for that door or any door |
+
+A health key set without `reportHealth: true` is refused (`health-key-without-report`),
+so monitoring cannot look switched on when it is not; a key in the wrong variable is
+refused by its prefix before anything is asked. A rotated key is picked up when the
+service is restarted with the new value (the old one works for 24 hours). Edge cannot
+tell a gateway's occupancy key from a venue-wide one (both are `ms_o_`): `credentials`
+says which it was given. Map only ordinary court
 lighting circuits, including every linked whole/part court. Never map emergency
 lighting, doors, gates, alarms or equipment requiring a safety controller.
 
@@ -330,7 +354,8 @@ network and MySenam all down, by the venue's own certified equipment.
   Home Assistant token, MQTT ACL account) is its own, least-privileged where the
   device allows, kept in the protected service environment or the MQTT client
   files, never in the configuration, Git or the cloud. MySenam's occupancy key
-  reads schedules only and sends no commands.
+  reads schedules only, a gateway's health key only reports, and neither sends
+  commands ([MySenam keys](#mysenam-keys)).
 - **Manual control.** Every circuit keeps a physical switch or contactor override
   that works without the gateway; the maintained override Edge reads only pauses
   automation and is not an electrical interlock. Staff know where the switches are.
@@ -379,7 +404,9 @@ come on for bookings while the internet is down commissions it per output:
 - **What it is.** The last successful snapshot's sessions on those outputs (with
   the lead time), cached in `offline-schedule.json`: bound to the venue, the
   approved outputs and their courts, the moment it was read, and this boot;
-  sealed with an HMAC keyed from the gateway's occupancy key; replaced only by a
+  sealed with an HMAC keyed from the occupancy key in `MYSENAM_IOT_KEY` (the
+  gateway's own or the venue-wide one; the health key plays no part, and a new
+  occupancy key leaves the old file unusable until the next snapshot); replaced only by a
   newer snapshot; deleted at once when MySenam refuses the key.
 - **When it is used.** Only while MySenam is unreachable (a network failure,
   timeout or server error), within `maxAgeMinutes` of the snapshot (15 to 720,
@@ -447,8 +474,9 @@ MySenam's [entry endpoints](../docs/integrations/external-api.md#letting-people-
 (ADR 0090). They are not a lighting adapter and not a door controller: they operate
 no lock, relay or interlock, keep no credentials or decisions, and never retry.
 
-**Key and configuration.** Make a key *For a door or turnstile* bound to the reader's
-door (*Which door it is for*); the server then answers for that door only, whatever a
+**Key and configuration.** Use the gateway's *Let people in* key, bound to the reader's
+door (or a key *For a door or turnstile* bound to it, made before gateways had keys of
+their own); the server then answers for that door only, whatever a
 request names. Put it in `MYSENAM_ENTRY_KEY` in the access service's own protected
 environment, never in a file, argument or Git; an occupancy (lighting) key or any
 other key is refused before anything is asked. Copy `access.example.json` to a
@@ -523,7 +551,7 @@ ready for physical access. Before a pilot venue relies on it:
 From this directory run `npm test` (Node's built-in test runner, no booking
 database). From the repository root, `npm test` runs this package's tests too
 (`tests/edge-package.test.ts`), so the release check covers them; root `tests/iot-bridge.test.ts` imports the compatibility entry point.
-Mocks test contracts, not actual curl/Mosquitto/device behavior. The gateway reports local cycle success/degradation to its supervisor logs. For optional cloud monitoring, create a distinct venue-owned occupancy key per gateway, register that key under Venue details → API and webhooks → IoT gateway health, and set `reportHealth: true` in its private v2 config. The same key sends a small latest-cycle report; no control commands come back. Use opaque circuit IDs, never names of people, local addresses or secrets. Legacy configs do not report. See [the monitoring contract](../docs/integrations/external-api.md#edge-gateway-monitoring). Failed/stale snapshots send no commands, so every output holds its current
+Mocks test contracts, not actual curl/Mosquitto/device behavior. The gateway reports local cycle success/degradation to its supervisor logs. For optional cloud monitoring, give the gateway *Report health* and put its health key in `MYSENAM_HEALTH_KEY` (or, with a venue-wide occupancy key made before, register that key under API and webhooks → IoT gateway health), and set `reportHealth: true` in its private v2 config ([MySenam keys](#mysenam-keys)). The health key sends a small latest-cycle report; no control commands come back. Use opaque circuit IDs, never names of people, local addresses or secrets. Legacy configs do not report. See [the monitoring contract](../docs/integrations/external-api.md#edge-gateway-monitoring). Failed/stale snapshots send no commands, so every output holds its current
 state (lights left on stay on); there is no durable command queue, and the cached
 schedule is used only if commissioned, to switch lighting on
 ([offline behaviour](#loss-of-supervision-and-offline-behaviour)). Each cloud reply must carry an HTTP `Date` within two minutes of

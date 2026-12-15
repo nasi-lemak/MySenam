@@ -20,7 +20,7 @@ test("wizard confirms origin and creates a conservative multi-circuit config wit
   const answers = [
     "https://book.example", "yes", "9", "shelly", "", "http://192.168.1.2", "shellypro4pm-abc", "",
     "", "1,2", "0", "0", "yes",
-    "", "2,1", "1", "1", "no", "no", "no", "yes",
+    "", "2,1", "1", "1", "no", "no", "", "no", "yes",
   ];
   let validated = false, contacted = false;
   const config = await wizard({
@@ -32,6 +32,7 @@ test("wizard confirms origin and creates a conservative multi-circuit config wit
   assert.ok(contacted && validated);
   assert.equal(answers.length, 0);
   assert.equal(config.reportHealth, false);
+  assert.equal(config.credentials, "gateway");
   assert.equal(config.adapters[0].passwordEnv, "MYSENAM_EDGE_SHELLY_1");
   assert.equal(config.outputs.length, 2);
   assert.ok(config.outputs.every(o => o.autoOff === false));

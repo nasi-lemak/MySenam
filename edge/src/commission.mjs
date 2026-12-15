@@ -166,8 +166,14 @@ export async function wizard({ ask, show, getVenue, normalizeOrigin, validate })
       outputs.push({ id: outputId, adapter: id, output, override, courtIds, autoOff: false, ...(hvac ? { hvac } : {}) });
     } while (outputs.length < 64 && await choice("Add another circuit on this adapter (yes/no)", ["yes", "no"], "no") === "yes");
   } while (adapters.length < 32 && outputs.length < 64 && await choice("Add another adapter (yes/no)", ["yes", "no"], "no") === "yes");
-  const reportHealth = await choice("Enable optional monitoring (key must be registered in MySenam) (yes/no)", ["yes", "no"], "no") === "yes";
-  const config = { version: 2, venueId, mysenamUrl, reportHealth, pollSeconds: 30, leadMinutes: 5, tailMinutes: 10, adapters, outputs };
+  // ADR 0106: a gateway made under Gateways has a key per job; a venue-wide occupancy key is the older, broad form.
+  const credentials = await choice("MySenam keys: this gateway's own, made under Gateways, or the venue's venue-wide occupancy key (gateway/venue-wide)",
+    ["gateway", "venue-wide"], "gateway");
+  const reportHealth = await choice(credentials === "gateway"
+    ? "Enable optional monitoring (needs the gateway's health key in MYSENAM_HEALTH_KEY) (yes/no)"
+    : "Enable optional monitoring (the occupancy key must be registered in MySenam, or a gateway's health key in MYSENAM_HEALTH_KEY) (yes/no)",
+  ["yes", "no"], "no") === "yes";
+  const config = { version: 2, venueId, mysenamUrl, credentials, reportHealth, pollSeconds: 30, leadMinutes: 5, tailMinutes: 10, adapters, outputs };
   validate(config); // Same validation as the service; no hardware writes.
   show("All automatic-off flags are disabled. No service will be started.");
   need(await choice("Save approved lighting/HVAC demand configuration (yes/no)", ["yes", "no"], "no") === "yes", "cancelled");
