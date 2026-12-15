@@ -30,7 +30,9 @@ import { DateStrip } from "@/components/DateStrip";
 import { DURATIONS, MOST_PEOPLE, searchQuery, widerKm, type Way } from "./search-address";
 import { sourceQuery } from "@/lib/booking-source";
 import { DateWords } from "@/components/DateWords";
-import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import { PlayerJourneyLinks, useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
+import { journeyHref } from "@/lib/player-journey";
+import { recoveryChoices } from "@/lib/discovery-guidance";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
@@ -86,6 +88,7 @@ export default function SearchClient({
   classes?: Sport[];
 }) {
   const t = useT();
+  const marketplaceJourney = useMarketplaceJourney();
   const today = todayISO();
   const dates = Array.from({ length: MAX_ADVANCE_DAYS + 1 }, (_, i) => addDays(today, i));
 
@@ -157,7 +160,9 @@ export default function SearchClient({
   const host = start.host === true;
   const way: Way = walkIns.length > 0 ? (wayChoice ?? (sport && activity(sport).entrySuited ? "walkIn" : "times")) : "times";
 
+  const searchVersion = useRef(0);
   const search = useCallback(async () => {
+    const version = ++searchVersion.current;
     setError(null);
     // Nothing to search until an activity is chosen.
     if (!sport) {
@@ -187,6 +192,7 @@ export default function SearchClient({
       const res = await fetch(`/api/search?${params}`, { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("search.failed"));
+      if (version !== searchVersion.current) return;
       setResults(data.results);
       setWalkIns(data.walkIns ?? []);
       setCounted(data.counted === true);
@@ -195,16 +201,18 @@ export default function SearchClient({
       setNeedsArea(Boolean(data.needsArea));
       setWhy(data.why === "noVenue" ? { cause: "noVenue" } : data.why === "party" && Number.isInteger(data.most) ? { cause: "party", most: data.most } : null);
     } catch (err) {
+      if (version !== searchVersion.current) return;
       setError(err instanceof Error ? err.message : t("search.failed"));
       setResults(null);
       setWhy(null);
     } finally {
-      setLoading(false);
+      if (version === searchVersion.current) setLoading(false);
     }
   }, [sport, date, fromHour, toHour, duration, area, near, has, sort, taking, howMany, t]);
 
   useEffect(() => {
     search();
+    return () => { searchVersion.current++; };
   }, [search]);
 
   // Every choice into the address as it is made, so Back from a venue, a
@@ -223,9 +231,10 @@ export default function SearchClient({
   const nextDay = addDays(date, 1);
   const wider = near ? widerKm(near.km) : null;
   const wholeDay = fromHour === DAY_PARTS.any[0] && toHour === DAY_PARTS.any[1];
+  const recovery = recoveryChoices(why?.cause ?? null, Boolean(near || area));
   const emptyActions = [
-    ...(nextDay <= lastDay ? [{ label: t("cfx.nextDay"), onClick: () => setDate(nextDay) }] : []),
-    ...(wholeDay
+    ...(recovery.time && nextDay <= lastDay ? [{ label: t("cfx.nextDay"), onClick: () => setDate(nextDay) }] : []),
+    ...(!recovery.time || wholeDay
       ? []
       : [
           {
@@ -237,9 +246,13 @@ export default function SearchClient({
             },
           },
         ]),
-    ...(near && wider !== null ? [{ label: t("cfx.wider", { km: wider }), onClick: () => setNear({ ...near, km: wider }) }] : []),
-    ...(!near && area ? [{ label: t("search.anywhere"), onClick: () => setArea("") }] : []),
-    { label: t("games.title"), href: "/games" },
+    ...(recovery.location && near && wider !== null ? [{ label: t("cfx.wider", { km: wider }), onClick: () => setNear({ ...near, km: wider }) }] : []),
+    ...(recovery.location && !near && area ? [{ label: t("search.anywhere"), onClick: () => setArea("") }] : []),
+    ...(why?.cause === "party" && !taking && counted ? [{ label: t("journey.adjustParty"), onClick: () => setMoreOpen(true) }] : []),
+    ...(!host && recovery.otherActivities ? [
+      { label: t("games.title"), href: journeyHref("/games", { sport, date, near, area }) },
+      ...(marketplaceJourney ? [{ label: t("home.mode.class"), href: journeyHref("/classes", { sport, date, near, area }) }] : []),
+    ] : []),
   ];
 
   // The venue page says how far it is, from wherever the search was near.
@@ -453,7 +466,7 @@ export default function SearchClient({
           <SortBar t={t} sort={sort} onSort={setSort} near={near !== null} />
           <VenueResults t={t} sport={sport} date={date} duration={duration} results={results} covers={covers} bookHref={bookHref} kindHref={kindHref} people={people} signedIn={signedIn} />
         </div>
-      ) : (
+      ) : error ? null : (
         <EmptyState
           title={
             // The real cause first, where the search knows it (DSC-16): more people than one booking of it takes
@@ -470,6 +483,7 @@ export default function SearchClient({
                     t(date === today && wholeDay ? "search.noneToday" : "search.none", { sport: sportLabel(t, sport).toLowerCase() })
           }
           sport={sport}
+          body={!host && marketplaceJourney && recovery.otherActivities ? t("journey.alternativeNote") : undefined}
           actions={emptyActions}
         />
       )}
