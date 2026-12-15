@@ -31,6 +31,7 @@ import { DURATIONS, MOST_PEOPLE, searchQuery, widerKm, type Way } from "./search
 import { sourceQuery } from "@/lib/booking-source";
 import { DateWords } from "@/components/DateWords";
 import { PlayerJourneyLinks, useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
+import { SavedDiscovery } from "@/components/SavedDiscovery";
 import { journeyHref } from "@/lib/player-journey";
 import { recoveryChoices } from "@/lib/discovery-guidance";
 
@@ -279,6 +280,7 @@ export default function SearchClient({
       </div>
 
       {!host && <PlayerJourneyLinks page="search" choice={{ sport, date, near, area }} />}
+      {!host && <SavedDiscovery choice={{ sport, area, near }} allowedSports={offered} onApply={(saved) => { setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <ActivityChooser t={t} offered={offered} classes={classes} sport={sport} onPick={setSport} />
 
