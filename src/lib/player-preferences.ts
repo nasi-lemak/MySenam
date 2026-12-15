@@ -17,7 +17,7 @@ export function defaultPreferences(): PlayerPreferences {
 export function parsePreferences(raw: unknown): PlayerPreferences | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const p = raw as Record<string, unknown>;
-  if (Object.keys(p).length !== 8 || Object.keys(p).some(k => !(k in defaultPreferences()))) return null;
+  if (Object.keys(p).length !== 8 || Object.keys(p).some(k => !Object.prototype.hasOwnProperty.call(defaultPreferences(), k))) return null;
   const integer = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
   if (typeof p.enabled !== "boolean" || typeof p.favouriteOnly !== "boolean" ||
       !Array.isArray(p.sports) || p.sports.length > 10 || !p.sports.every(s => typeof s === "string" && /^[a-z0-9_-]{1,40}$/.test(s)) ||
