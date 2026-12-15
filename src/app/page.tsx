@@ -5,6 +5,7 @@ import { listAreaCounts, listVenuePage, listVenuesByIds, readNear, activitiesByP
 import { findGames, type OpenGame } from "@/lib/games";
 import { HomeNear } from "./HomeNear";
 import { HomeSearch } from "./HomeSearch";
+import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
 import { ClassCards, DropInCards, GameCards, SectionHead, SportExplorer, type SportWays } from "@/components/home/HomeDiscovery";
 import { HomeLink } from "@/components/home/HomeLink";
 import { VenueCard } from "@/components/home/VenueCard";
@@ -227,7 +228,7 @@ export default async function HomePage({
       <section className="rounded-2xl bg-field px-3 pb-3 pt-5 text-on-field sm:bg-court-lines sm:px-5 sm:pb-5 sm:pt-6">
         <div className="flex items-start justify-between gap-4 px-1">
           <div>
-            <h1 className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">{storefront?.name ?? t("home.hero.title")}</h1>
+            <h1 className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">{storefront?.name ?? t(user && marketplace ? "journey.homeTitle" : "home.hero.title")}</h1>
             <p className="mt-1 max-w-xl text-sm font-medium sm:text-base">{storefront ? (storefront.tagline ?? t("home.hero.body")) : t("home.hero.body")}</p>
           </div>
           {heroSports.length > 0 && (
@@ -250,6 +251,7 @@ export default async function HomePage({
 
       {/* After the search, never above it: its space is kept from the first paint, so the search never moves (DSC-06). */}
       {usual.length > 0 && <YourUsual reserve />}
+      <PlayerJourneyLinks page="home" knownSignedIn={!!user} />
 
       {favouriteCards.length > 0 && (
         <section aria-labelledby="home-favourites-title" data-testid="home-favourites">
@@ -455,7 +457,7 @@ export default async function HomePage({
         </ol>
       </section>
 
-      {marketplace && (
+      {marketplace && !user && (
         <section className="flex flex-col items-start gap-3 rounded-xl bg-brand-50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <h2 className="text-lg font-bold">{t("home.list.title")}</h2>
