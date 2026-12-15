@@ -21,8 +21,15 @@ export function signedInUser(path?: string | null): Promise<User | null> {
     return page.answer;
   }
   const answer = fetch("/api/auth/me", { cache: "no-store" })
-    .then((res) => readJson(res))
-    .then((data) => (data?.user ?? null) as User | null);
+    .then(async (res) => {
+      const data = await readJson(res);
+      // A refusal or an incomplete response does not establish a guest session.
+      if (res.ok === false || !data || !Object.prototype.hasOwnProperty.call(data, "user") ||
+          (data.user !== null && (typeof data.user !== "object" || typeof data.user.name !== "string"))) {
+        throw new Error("Unable to determine customer session");
+      }
+      return data.user as User | null;
+    });
   // A failed ask is not kept: the next one to want it asks again.
   answer.catch(() => {
     if (page?.answer === answer) page = null;
