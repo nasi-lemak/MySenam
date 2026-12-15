@@ -26,6 +26,7 @@ import { ClassSession, Sport } from "@/lib/types";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { signedInUser } from "@/components/signed-in";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import { UpcomingLearning } from "@/components/UpcomingActivityPreview";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
@@ -287,6 +288,7 @@ export default function ClassesPage() {
         )}
       </div>
 
+      <UpcomingLearning enrolling={enrolling !== null} />
       {ready && <PlayerJourneyLinks page="classes" choice={{ sport, date, near, area }} />}
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("quick.sport")}>
