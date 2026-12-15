@@ -25,6 +25,8 @@ export const ZH: Record<Phrase, string> = {
   "nav.play": "约球",
   "play.title": "和别人一起打球",
   "play.metaDescription": "加入附近的球局，认识新球友，或报名场馆举办的比赛、联赛或天梯。",
+  "journey.nextActivities": "你的下一项活动",
+  "journey.nextClasses": "你即将参加的课程和教练课",
   "journey.homeTitle": "今天想做什么运动？",
   "journey.playTitle": "你的运动生活",
   "journey.playBody": "寻找下一场球局、管理邀请并跟进你的比赛。",
