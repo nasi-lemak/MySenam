@@ -10,11 +10,10 @@ export function PreferenceShortcuts({ t, preferences: p, offered }: { t: T; pref
   if (!p.enabled || !p.sports.length) return null;
   const sports = p.sports.filter(s => offered.includes(s)).slice(0, 3);
   if (!sports.length) return null;
-  return <section className={PLAYER_PANEL + " p-4 space-y-2"} data-testid="preference-shortcuts">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="font-semibold text-fg">{t("sportPrefs.title")}</h2>
+  return <details className={PLAYER_PANEL + " px-4 py-2"} data-testid="preference-shortcuts">
+    <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-fg">{t("sportPrefs.title")} · {sports.map(s => sportLabel(t, s)).join(", ")}</summary>
+    <div className="space-y-2 pb-2">
       <Link href="/account#sporting-preferences" className={PLAYER_LINK}>{t("sportPrefs.edit")}</Link>
-    </div>
     {sports.map(s => <div key={s} className="flex flex-wrap items-center gap-x-3">
       <span className="font-medium text-sm">{sportLabel(t, s)}</span>
       {wantsActivity(p, "court") && <Link href={journeyHref("/search", { sport: s })} className={PLAYER_LINK}>{t("home.mode.venue")}</Link>}
@@ -22,5 +21,6 @@ export function PreferenceShortcuts({ t, preferences: p, offered }: { t: T; pref
       {wantsActivity(p, "learning") && <Link href={journeyHref("/classes", { sport: s })} className={PLAYER_LINK}>{t("home.mode.class")}</Link>}
       {wantsActivity(p, "competitive") && <Link href={`/play?mode=tournaments&sport=${encodeURIComponent(s)}`} className={PLAYER_LINK}>{t("nav.tournaments")}</Link>}
     </div>)}
-  </section>;
+    </div>
+  </details>;
 }
