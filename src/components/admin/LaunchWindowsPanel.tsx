@@ -298,7 +298,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
       {form && (
         <div className="mt-3 space-y-3 rounded-lg border border-slate-200 p-3">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-fg-muted">
               {t("wtrs.f.court")}
               <select value={form.courtId} disabled={form.id !== undefined} onChange={(e) => set({ courtId: e.target.value, sport: "" })} className={`block ${input}`}>
                 {courts.map((c) => (
@@ -308,7 +308,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
                 ))}
               </select>
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-fg-muted">
               {t("wtrs.f.activity")}
               <select value={form.sport} disabled={form.id !== undefined} onChange={(e) => set({ sport: e.target.value })} className={`block ${input}`}>
                 <option value="">{t("wtrs.allActivities")}</option>
@@ -320,7 +320,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
                   ))}
               </select>
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-fg-muted">
               {t("wtrs.f.source")}
               <select value={form.source} onChange={(e) => set({ source: e.target.value as Form["source"] })} className={`block ${input}`}>
                 {(["weekly", "tide", "both"] as const).map((s) => (
@@ -381,7 +381,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
 
           {form.source !== "weekly" && (
             <div className="space-y-2">
-              <label className="block text-xs text-slate-500">
+              <label className="block text-xs text-fg-muted">
                 {t("wtrs.f.station")}
                 <input list="wtrs-stations" value={form.station} maxLength={60} onChange={(e) => set({ station: e.target.value })} className={`block ${input}`} />
                 <datalist id="wtrs-stations">
@@ -392,7 +392,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
                 <span className="block text-xs text-slate-500">{t("wtrs.f.stationHint")}</span>
               </label>
               <div className="flex flex-wrap items-end gap-3">
-                <label className="text-xs text-slate-500">
+                <label className="text-xs text-fg-muted">
                   {t("wtrs.f.rule")}
                   <select value={form.tideRule} onChange={(e) => set({ tideRule: e.target.value as Form["tideRule"] })} className={`block ${input}`}>
                     <option value="height">{t("wtrs.f.ruleHeight")}</option>
@@ -400,20 +400,20 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
                   </select>
                 </label>
                 {form.tideRule === "height" ? (
-                  <label className="text-xs text-slate-500">
+                  <label className="text-xs text-fg-muted">
                     {t("wtrs.f.minHeight")}
                     <input type="number" step="0.05" value={form.minHeight} onChange={(e) => set({ minHeight: e.target.value })} className={`block w-28 ${input}`} />
                   </label>
                 ) : (
                   <>
-                    <label className="text-xs text-slate-500">
+                    <label className="text-xs text-fg-muted">
                       {t("wtrs.f.eventKind")}
                       <select value={form.eventKind} onChange={(e) => set({ eventKind: e.target.value as Form["eventKind"] })} className={`block ${input}`}>
                         <option value="high">{t("wtrs.kind.high")}</option>
                         <option value="low">{t("wtrs.kind.low")}</option>
                       </select>
                     </label>
-                    <label className="text-xs text-slate-500">
+                    <label className="text-xs text-fg-muted">
                       {t("wtrs.f.eventMinutes")}
                       <input type="number" min={0} max={720} value={form.eventMinutes} onChange={(e) => set({ eventMinutes: e.target.value })} className={`block w-24 ${input}`} />
                     </label>
@@ -424,17 +424,17 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
           )}
 
           <div className="flex flex-wrap items-start gap-3">
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-fg-muted">
               {t("wtrs.f.minWindow")}
               <input type="number" min={0} max={1440} value={form.minWindow} onChange={(e) => set({ minWindow: e.target.value })} className={`block w-28 ${input}`} />
               <span className="block max-w-56 text-xs text-slate-500">{t("wtrs.f.minWindowHint")}</span>
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-fg-muted">
               {t("wtrs.f.back")}
               <input type="number" min={0} max={240} value={form.back} onChange={(e) => set({ back: e.target.value })} className={`block w-28 ${input}`} />
               <span className="block max-w-64 text-xs text-slate-500">{t("wtrs.f.backHint")}</span>
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-fg-muted">
               {t("safe1.strength.label")}
               <select value={form.strength} onChange={(e) => set({ strength: e.target.value as Form["strength"] })} className={`block ${input}`}>
                 <option value="advisory">{t("safe1.strength.advisory")}</option>
@@ -553,7 +553,7 @@ function Preview({
     <div className="mt-4 border-t border-slate-100 pt-3">
       <h4 className="font-semibold">{t("wtrs.pv.title")}</h4>
       <div className="mt-2 flex flex-wrap items-end gap-2">
-        <label className="text-xs text-slate-500">
+        <label className="text-xs text-fg-muted">
           {t("wtrs.pv.rule")}
           <select value={id} onChange={(e) => setRuleId(e.target.value)} className={`block ${input}`}>
             {rules.map((r) => (
@@ -563,7 +563,7 @@ function Preview({
             ))}
           </select>
         </label>
-        <label className="text-xs text-slate-500">
+        <label className="text-xs text-fg-muted">
           {t("wtrs.pv.month")}
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={`block ${input}`} />
         </label>
@@ -719,7 +719,7 @@ function TideTable({
         <h5 className="text-sm font-medium">{t("wtrs.tt.import")}</h5>
         <p className="text-xs text-slate-500">{t("wtrs.tt.format")}</p>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs text-slate-500">
+          <label className="text-xs text-fg-muted">
             {t("wtrs.f.station")}
             <input list="wtrs-stations-tt" value={station} placeholder={shown} maxLength={60} onChange={(e) => setStation(e.target.value)} className={`block ${input}`} />
             <datalist id="wtrs-stations-tt">
@@ -728,14 +728,14 @@ function TideTable({
               ))}
             </datalist>
           </label>
-          <label className="text-xs text-slate-500">
+          <label className="text-xs text-fg-muted">
             {t("wtrs.tt.times")}
             <select value={times} onChange={(e) => setTimes(e.target.value as "venue" | "utc")} className={`block ${input}`}>
               <option value="venue">{t("wtrs.tt.timesVenue")}</option>
               <option value="utc">{t("wtrs.tt.timesUtc")}</option>
             </select>
           </label>
-          <label className="min-w-0 max-w-full text-xs text-slate-500">
+          <label className="min-w-0 max-w-full text-xs text-fg-muted">
             {t("wtrs.tt.file")}
             <input
               type="file"
@@ -782,23 +782,23 @@ function TideTable({
       <div className="mt-4 space-y-2">
         <h5 className="text-sm font-medium">{t("wtrs.tt.add")}</h5>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs text-slate-500">
+          <label className="text-xs text-fg-muted">
             {t("wtrs.tt.date")}
             <input type="date" value={one.date} onChange={(e) => setOne({ ...one, date: e.target.value })} className={`block ${input}`} />
             <StaffDateWords value={one.date} />
           </label>
-          <label className="text-xs text-slate-500">
+          <label className="text-xs text-fg-muted">
             {t("wtrs.tt.time")}
             <input type="time" value={one.time} onChange={(e) => setOne({ ...one, time: e.target.value })} className={`block ${input}`} />
           </label>
-          <label className="text-xs text-slate-500">
+          <label className="text-xs text-fg-muted">
             {t("wtrs.tt.type")}
             <select value={one.kind} onChange={(e) => setOne({ ...one, kind: e.target.value })} className={`block ${input}`}>
               <option value="high">{t("wtrs.kind.high")}</option>
               <option value="low">{t("wtrs.kind.low")}</option>
             </select>
           </label>
-          <label className="text-xs text-slate-500">
+          <label className="text-xs text-fg-muted">
             {t("wtrs.tt.height")}
             <input type="number" step="0.01" value={one.heightM} onChange={(e) => setOne({ ...one, heightM: e.target.value })} className={`block w-28 ${input}`} />
           </label>
@@ -812,7 +812,7 @@ function TideTable({
         <div className="mt-4">
           <div className="flex flex-wrap items-end gap-3">
             <h5 className="text-sm font-medium">{t("wtrs.tt.entries", { station: shown })}</h5>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-fg-muted">
               {t("wtrs.tt.entriesFrom")}
               <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`block ${input}`} />
               <StaffDateWords value={from} />
@@ -833,12 +833,12 @@ function TideTable({
           </ul>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <span className="text-sm font-medium">{t("wtrs.tt.removeRange")}</span>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-fg-muted">
               {t("wtrs.tt.rangeFrom")}
               <input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} className={`block ${input}`} />
               <StaffDateWords value={range.from} />
             </label>
-            <label className="text-xs text-slate-500">
+            <label className="text-xs text-fg-muted">
               {t("wtrs.tt.rangeUntil")}
               <input type="date" value={range.until} onChange={(e) => setRange({ ...range, until: e.target.value })} className={`block ${input}`} />
               <StaffDateWords value={range.until} />

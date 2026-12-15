@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Court } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /**
  * Kinds of the same thing under one heading (lib/resources.ts
@@ -37,7 +38,7 @@ export function ResourceHeadings({ courts, onSaved }: { courts: Court[]; onSaved
 
   if (courts.length < 2) return null;
   return (
-    <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <h3 className="font-semibold">{t("res.headingsTitle")}</h3>
       <p className="mt-1 text-sm text-slate-500">{t("res.headingsIntro")}</p>
       <datalist id="resource-headings">
@@ -45,7 +46,7 @@ export function ResourceHeadings({ courts, onSaved }: { courts: Court[]; onSaved
           <option key={h} value={h} />
         ))}
       </datalist>
-      <table className="mt-2 w-full min-w-[360px] text-sm">
+      <ScrollRegion label={t("res.headingsTitle")}><table className="mt-2 w-full min-w-[360px] text-sm">
         <tbody>
           {courts.map((court) => (
             <tr key={court.id} className="border-t border-slate-100">
@@ -65,7 +66,7 @@ export function ResourceHeadings({ courts, onSaved }: { courts: Court[]; onSaved
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></ScrollRegion>
       {error && <p className="mt-2 text-sm font-medium text-red-700">{error}</p>}
       {notice && <p className="mt-2 text-sm font-medium text-emerald-700">{notice}</p>}
     </section>

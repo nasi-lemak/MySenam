@@ -3,6 +3,7 @@
 import type { SourceLine, TagLine } from "@/lib/reports";
 import { money, intlTag } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const ringgit = (n: number) => {
   const r = Math.round(n * 100) / 100;
@@ -42,7 +43,7 @@ export function BookingSources({ bySource, byTag, all = false }: { bySource: Sou
   return (
     <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="booking-sources">
       <h3 className="font-semibold">{all ? t("bsrc.allTitle") : t("bsrc.title")}</h3>
-      <div className="overflow-x-auto">
+      <ScrollRegion label={all ? t("bsrc.allTitle") : t("bsrc.title")}>
         <table className="w-full text-sm" aria-label={all ? t("bsrc.allTitle") : t("bsrc.title")}>
           {head(["bsrc.col.channel", "rpt.col.bookings", "rpt.col.booked", "rpt.col.collected"])}
           <tbody>
@@ -54,12 +55,12 @@ export function BookingSources({ bySource, byTag, all = false }: { bySource: Sou
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       <h4 className="pt-2 text-sm font-semibold">{t("bsrc.tagTitle")}</h4>
       {byTag.length === 0 ? (
         <p className="text-sm text-slate-500">{t("bsrc.tagNone")}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <ScrollRegion label={t("bsrc.tagTitle")}>
           <table className="w-full text-sm" aria-label={t("bsrc.tagTitle")}>
             {head(["bsrc.col.tag", "rpt.col.bookings", "rpt.col.booked", "rpt.col.collected"])}
             <tbody>
@@ -71,7 +72,7 @@ export function BookingSources({ bySource, byTag, all = false }: { bySource: Sou
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
       <p className="text-xs text-slate-500">{t("bsrc.note")}</p>
     </section>

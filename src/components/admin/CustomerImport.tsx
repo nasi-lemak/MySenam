@@ -7,6 +7,7 @@ import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import { useStaffMay } from "./StaffMay";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const KINDS: ImportKind[] = ["customers", "members", "balances", "weekly"];
 
@@ -153,7 +154,7 @@ export function CustomerImport({ venueId }: { venueId: number }) {
                   {t("imp.counts", { create: current.result.counts.create, skip: current.result.counts.skip, error: current.result.counts.error })}
                 </p>
                 {current.result.counts.error > 0 && <p className="text-xs font-medium text-red-700">{t("imp.fixFirst")}</p>}
-                <div className="max-h-96 overflow-auto rounded-md border border-slate-200">
+                <ScrollRegion label={t("imp.preview")} className="max-h-96 overflow-auto rounded-md border border-slate-200">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 text-slate-500">
                       <tr>
@@ -174,7 +175,7 @@ export function CustomerImport({ venueId }: { venueId: number }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </ScrollRegion>
               </div>
             )}
           </div>

@@ -161,6 +161,7 @@ const zh: Record<keyof typeof en, string> = {
   "rpt.layout.paymentDetails": "付款方式与调整",
   "rpt.layout.sharedHeadline": "共享容量使用率",
   "rpt.layout.finance": "财务与余额",
+  "rpt.bySportTable": "按活动的预订",
   "rpt.layout.financeNote": "月度趋势、代客户持有的金额和各运动预订金额。",
   "rpt.layout.capacity": "容量与资源",
   "rpt.layout.capacityNote": "使用率、时段规律与各资源比较。",

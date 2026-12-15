@@ -9,6 +9,7 @@ import { LanguageChoice } from "./LanguageChoice";
 import { staffLocales } from "@/lib/staff-locales";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 type Account = Admin & { manageable?: boolean };
 interface Invitation {
@@ -122,7 +123,7 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
         {isOwner ? t("vn.staffIntroOwner") : isManager ? t("vn.staffIntroManager") : t("r9a.staffIntroBranch")}
       </p>
       {admins && (
-        <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <ScrollRegion label={t("vn.staffAccounts")} className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full min-w-[520px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -339,7 +340,7 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
 
       {invitations.length > 0 && (

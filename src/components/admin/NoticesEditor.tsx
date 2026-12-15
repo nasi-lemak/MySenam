@@ -90,20 +90,20 @@ export function NoticesEditor({ venueId, intro }: { venueId: number | "site"; in
             }}
             className="flex flex-wrap items-end gap-2"
           >
-            <label className="flex min-w-[16rem] flex-1 flex-col text-xs font-medium text-slate-500">
+            <label className="flex min-w-[16rem] flex-1 flex-col text-xs font-medium text-fg-muted">
               {t("ntc.field", { n: 160 - f.text.length })}
               <input required minLength={3} maxLength={160} value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} className={input} placeholder={t("ntc.placeholder")} />
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-fg-muted">
               {t("ntc.link")}
               <input value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} className={`w-48 ${input}`} placeholder="/tournaments/12" />
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-fg-muted">
               {t("c.from")}
               <input type="date" value={f.startsOn} onChange={(e) => setF({ ...f, startsOn: e.target.value })} className={input} />
               <StaffDateWords value={f.startsOn} />
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-fg-muted">
               {t("c.until")}
               <input type="date" value={f.endsOn} min={f.startsOn} onChange={(e) => setF({ ...f, endsOn: e.target.value })} className={input} />
               <StaffDateWords value={f.endsOn} />

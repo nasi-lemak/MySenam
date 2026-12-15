@@ -215,12 +215,12 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
             {t("out.allSport", { n: sameSport.length, sport: sportLabel(t.customer, chosen.sport) })}
           </label>
         )}
-        <label className="text-xs text-slate-500">
+        <label className="text-xs text-fg-muted">
           {t("c.from")}
           <input type="date" value={form.startsOn} onChange={(e) => setForm({ ...form, startsOn: e.target.value })} className={`block ${input}`} />
           <StaffDateWords value={form.startsOn} />
         </label>
-        <label className="text-xs text-slate-500">
+        <label className="text-xs text-fg-muted">
           {t("out.to")}
           <input
             type="date"

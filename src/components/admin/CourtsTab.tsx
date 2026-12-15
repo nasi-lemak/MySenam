@@ -35,6 +35,7 @@ import { PriceGridPanel } from "./PriceGrid";
 import { batchRefusal } from "./batch-refusal";
 import { MoreSettings, offeringFacts, useInUse } from "./MoreSettings";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /** A surface's name as customers read it, in the same language. */
 const surfaceLabel = (t: T, x: string) => {
@@ -359,7 +360,7 @@ export function CourtsTab({
       {head}
 
       {venue && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <ScrollRegion label={t("sh.tab.courts")} className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full min-w-[620px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -387,7 +388,7 @@ export function CourtsTab({
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
 
       {venue && venue.courts.length > 0 && <PriceGridPanel key={`grid-${venue.id}`} courts={venue.courts} />}
@@ -440,16 +441,16 @@ export function CourtsTab({
 
       {venue && venue.courts.length > 0 && (
         <ManagerOnly may="courtChange" note={false}>
-        <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h3 className="font-semibold">{t("ct.featuresTitle")}</h3>
           <p className="mt-1 text-sm text-slate-500">{t("ct.featuresIntro")}</p>
-          <table className="mt-2 w-full min-w-[560px] text-sm">
+          <ScrollRegion label={t("ct.featuresTitle")}><table className="mt-2 w-full min-w-[560px] text-sm">
             <tbody>
               {venue.courts.map((court) => (
                 <CourtFeaturesRow key={court.id} court={court} onFeatures={(change) => saveFeatures(court, change)} />
               ))}
             </tbody>
-          </table>
+          </table></ScrollRegion>
         </section>
         </ManagerOnly>
       )}
@@ -471,10 +472,10 @@ export function CourtsTab({
 
       {venue && venue.courts.length > 0 && (
         <ManagerOnly may="courtChange" note={false}>
-        <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h3 className="font-semibold">{t("ct.pricingTitle")}</h3>
           <p className="mt-1 text-sm text-slate-500">{t("ct.pricingIntro")}</p>
-          <table className="mt-2 w-full min-w-[480px] text-sm">
+          <ScrollRegion label={t("ct.pricingTitle")}><table className="mt-2 w-full min-w-[480px] text-sm">
             <tbody>
               {venue.courts.map((court) => (
                 <tr key={court.id} className="border-t border-slate-100">
@@ -538,7 +539,7 @@ export function CourtsTab({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></ScrollRegion>
         </section>
         </ManagerOnly>
       )}
@@ -644,7 +645,7 @@ export function CourtsTab({
           (reveals.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">{t("ct.logEmpty")}</p>
           ) : (
-            <div className="mt-3 overflow-x-auto">
+            <ScrollRegion label={t("ct.logTitle")} className="mt-3">
               <table className="w-full min-w-[460px] text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -667,7 +668,7 @@ export function CourtsTab({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
           ))}
       </div>
 
@@ -1061,7 +1062,7 @@ function InductionsPanel({ venueId }: { venueId: number }) {
         (inductions.length === 0 ? (
           <p className="mt-3 text-sm text-slate-500">{t("ct.inductEmpty")}</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <ScrollRegion label={t("ct.inductTitle")} className="mt-3">
             <table className="w-full min-w-[520px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -1129,7 +1130,7 @@ function InductionsPanel({ venueId }: { venueId: number }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         ))}
       {confirmDialog}
     </div>

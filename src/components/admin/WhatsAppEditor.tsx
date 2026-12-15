@@ -161,7 +161,7 @@ export function WhatsAppEditor({ venueId, isOwner }: { venueId: number; isOwner:
                 >
                   {t("wa.buy", { n: s.pack.messages, price: money(s.pack.price) })}
                 </button>
-                <label className="flex items-center gap-1 text-xs text-slate-500">
+                <label className="flex items-center gap-1 text-xs text-fg-muted">
                   {t("wa.bookingsAMonth")}
                   <input
                     value={bookings}

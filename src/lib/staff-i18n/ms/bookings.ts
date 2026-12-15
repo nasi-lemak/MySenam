@@ -267,6 +267,7 @@ const ms: Record<keyof typeof en, string> = {
   "sch.wayOutage": "gelanggang yang tidak beroperasi",
   "sch.wayOutageWhy": "gelanggang yang tidak beroperasi ({reason})",
   "sch.cell": "{court}, {time}, {state}",
+  "sch.cellShown": "{shown} — {court}, {time}, {state}",
   "sch.cell.free": "kosong",
   "sch.cell.blocked": "disekat",
   "sch.cell.past": "sudah lepas",

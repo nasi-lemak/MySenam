@@ -8,6 +8,7 @@ import type { StaffText } from "@/lib/staff-text";
 import { useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { STAFF_TAP, STAFF_TAP_ICON } from "@/components/ui/Button";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /**
  * A counted event's group or final, entered the way a judge stands at a wall (lib/counted-performances.ts): a row for each
@@ -151,7 +152,7 @@ export function CountedGridCore({
       {rules.kind === "boulders" && <p className="mt-1 text-xs text-slate-500">{t("legend")}</p>}
       {/* Positioned, so the visually hidden column heading (sr-only, absolutely placed) scrolls inside it rather than
           widening the page on a phone (B105). */}
-      <div className="relative mt-2 overflow-x-auto" data-testid="counted-scroller">
+      <ScrollRegion label={unitName} className="relative mt-2" data-testid="counted-scroller">
         <table className="w-full">
           <thead>
             <tr>
@@ -286,7 +287,7 @@ export function CountedGridCore({
               })}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       <button type="button" disabled={busy} onClick={() => void save()} className={`mt-2 min-h-9 ${STAFF_TAP} rounded-md bg-brand-600 px-4 py-1 text-xs font-semibold text-white disabled:opacity-60`}>
         {saveLabel ?? t("save")}
       </button>

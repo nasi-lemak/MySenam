@@ -3,6 +3,7 @@
 import { retentionRate, MIN_RETENTION_SAMPLE, type CustomerRetention } from "@/lib/customer-retention";
 import { intlTag } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 export function CustomerRetentionPanel({ retention: r }: { retention: CustomerRetention }) {
   const t = useStaffT();
@@ -30,7 +31,7 @@ export function CustomerRetentionPanel({ retention: r }: { retention: CustomerRe
       <div className="border-t border-slate-200 pt-3">
         <h4 className="text-sm font-semibold">{t("rpt.retention.cohorts")}</h4>
         <p className="mt-1 text-xs text-slate-500">{t("rpt.retention.cohortNote")}</p>
-        <div className="mt-2 overflow-x-auto">
+        <ScrollRegion label={t("rpt.retention.cohorts")} className="mt-2">
           <table className="w-full min-w-[420px] text-sm tabular-nums">
             <caption className="sr-only">{t("rpt.retention.cohorts")}</caption>
             <thead><tr className="border-b border-slate-200 text-xs text-slate-500">
@@ -54,7 +55,7 @@ export function CustomerRetentionPanel({ retention: r }: { retention: CustomerRe
               </tr>;
             })}</tbody>
           </table>
-        </div>
+        </ScrollRegion>
         <p className="mt-2 text-xs text-slate-500">{t("rpt.retention.small", { n: MIN_RETENTION_SAMPLE })}</p>
       </div>
     </section>

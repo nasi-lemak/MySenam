@@ -21,6 +21,7 @@ styles in use).
 | `AskTextDialog`, `useAskText` | `ui/ConfirmDialog.tsx` | In place of the browser's `prompt()`: a labelled field, an answer required where it must be, `null` when closed |
 | `FormError`, `invalidProps` | `ui/FormError.tsx` | A form's error as an alert, with the fields it concerns marked invalid |
 | `Announcer`, `announce` | `ui/Announcer.tsx` | The one live region: what an action did, said to a screen reader |
+| `ScrollRegion` | `ui/ScrollRegion.tsx` | A wide table or code sample that scrolls in its box: reached by the keyboard and named while it overflows ([below](#tables-that-scroll)) |
 | `Dialog` | `components/Dialog.tsx` | Every overlay: focus moved in, kept in, Escape, given back |
 | `StatusPill` | `components/StatusPill.tsx` | Every status: an icon and a word in one of five tones, never colour alone |
 | `EmptyState` | `components/EmptyState.tsx` | An empty list that says which kind of empty it is and what to do |
@@ -97,9 +98,41 @@ The staff dashboard keeps its density with a mouse (28 to 40 px) and is 44 px to
 
 ## Forms
 
-Labels are visible and stay visible. An error is a `FormError` (an alert), and the fields it concerns carry
+Labels are visible and stay visible. A field's label (`label`, a fieldset's `legend`) is in the muted ink,
+`text-fg-muted`, never `text-slate-500` or `fg-subtle`: small labels sit on white, on the greys and on the brand and
+status tints, and `slate-500` falls under 4.5:1 on the grey and blue ones where `fg-muted` is at least 6:1 on every one
+(B189). `tests/accessibility-rules.test.ts` works out every pale ground the staff screens draw from the stylesheet and
+Tailwind's palette, checks the muted ink on each, and scans the staff source for a fainter label. An error is a `FormError` (an alert), and the fields it concerns carry
 `aria-invalid` and point to it. A date a person picks is written out beside the field in the site's language
 (`DateWords`), on staff screens as on customers'.
+
+## Tables that scroll
+
+A table wider than a phone (a report, the schedule, a list of passes) or a code sample scrolls sideways in its own
+box, and the page does not. That box is a `ScrollRegion`, never a `div` with `overflow-x-auto` (B187):
+
+- **Reached and named while it overflows.** Whenever what it holds is wider than the box (or, with `max-h-*
+  overflow-auto`, taller), the box takes the keyboard's focus (`tabIndex` 0, in the page's order), the arrow keys scroll
+  it, and it is a region named by what it holds: `label` is the table's caption or the heading above it, in the
+  reader's language. Its focus ring is the controls' own (2 px in the focus colour, offset 2 px).
+- **Nothing extra while it fits.** On a wide screen, where the table fits, the box is no stop and no landmark. Whether
+  it overflows is measured on the box and on what it holds each time either changes size (`ResizeObserver`), so a
+  table loaded, filtered or turned to another language is measured again; never guessed from the window's width.
+- **The table is left as it is.** The box wraps it; its caption, headings, scope and cells are the table's own. A
+  section with a heading keeps the heading outside the box, so only the table moves. Touch scrolling is the browser's.
+
+`tests/components/scroll-region.test.tsx` checks the stop, the name, the focus ring and valid ARIA on the box
+(axe's *scrollable-region-focusable* needs a browser); `tests/accessibility-rules.test.ts` refuses a scrolling box on a staff screen
+that is not a `ScrollRegion`, a table on any page in one that is not, and a `ScrollRegion` without a `label`. A row of
+chips or photos that scrolls (the date strip, a venue's photos), and the booking grid, whose every cell is a button,
+hold controls a keyboard reaches already, and stay as they are.
+
+## A name says what is shown
+
+Where a control's name is longer than its visible words, so a screen reader hears its context, the name starts with
+the words or number drawn, so a voice-control user saying what they see reaches it (WCAG 2.5.3): a schedule cell
+showing *0/25* is *0/25 — Court 1, 3:00 PM, 0 of 25 places taken* (B188). A sign drawn alone (·, ½, ⛔) is not said:
+the name says it in words.
 
 ## Confirming
 

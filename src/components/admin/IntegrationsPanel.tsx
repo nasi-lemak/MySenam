@@ -14,6 +14,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
 import { STAFF_TAP } from "@/components/ui/Button";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /** A phrase with `{name}` places filled by elements (code samples), in the phrase's own word order. */
 function withParts(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -565,7 +566,7 @@ function McpSection({ origin }: { origin: string }) {
       {examples.map((e) => (
         <div key={e.label} className="mt-2">
           <p className="m-0 text-xs font-medium text-slate-700">{e.label}</p>
-          <pre className="mt-1 overflow-x-auto rounded bg-slate-100 p-2 text-xs">{e.code}</pre>
+          <ScrollRegion label={e.label} as="pre" className="mt-1 rounded bg-slate-100 p-2 text-xs">{e.code}</ScrollRegion>
         </div>
       ))}
       <p className="mt-1 text-xs text-slate-500">{t("int.mcpUntested")}</p>

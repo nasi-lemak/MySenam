@@ -15,6 +15,7 @@ import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import type { StaffT } from "@/lib/staff-i18n";
 import { announce } from "@/components/ui/Announcer";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const label = "flex flex-col text-xs font-medium text-slate-500";
@@ -274,7 +275,7 @@ function Create({ t, venue, templates, courts, send }: { t: StaffT; venue: Manag
         </p>
       )}
       <fieldset>
-        <legend className="text-xs font-medium text-slate-500">{t("tl.courts")}</legend>
+        <legend className="text-xs font-medium text-fg-muted">{t("tl.courts")}</legend>
         <div className="mt-1 flex flex-wrap gap-3 text-sm">
           {here.map((c) => (
             <label key={c.id} className="flex items-center gap-1.5">
@@ -413,9 +414,9 @@ function Manage({ t, l, courts, send, close }: { t: StaffT; l: TeamLeagueDetail;
       {disputed.length > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{t("tl.disputed", { n: disputed.length })}</p>}
 
       {l.standings.length > 0 && (
-        <section className="overflow-x-auto">
+        <section>
           <h4 className="text-sm font-semibold">{t("tl.table")}</h4>
-          <table className="mt-1 w-full text-sm">
+          <ScrollRegion label={t("tl.table")}><table className="mt-1 w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-slate-500">
                 <th scope="col">#</th>
@@ -440,7 +441,7 @@ function Manage({ t, l, courts, send, close }: { t: StaffT; l: TeamLeagueDetail;
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></ScrollRegion>
         </section>
       )}
 

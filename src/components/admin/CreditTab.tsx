@@ -42,6 +42,7 @@ import { useStaffRole } from "./useStaffRole";
 import { useAnnounce } from "./useAnnounce";
 import { placeParam, setPlaceParams, useAddressed } from "./place";
 import { opportunityPromoWindow } from "@/lib/report-visuals";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /* ---------------- Credit tab ---------------- */
 
@@ -757,7 +758,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
         ]}
       />
 
-      <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <ScrollRegion label={t("cr.passesTitle")} className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full min-w-[760px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -844,7 +845,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       {confirmDialog}
       {askDialog}
     </section>
@@ -1256,7 +1257,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
           {t("cr.promoHoursUntil")}
           <input type="time" step={60} value={form.untilTime} onChange={(e) => setForm({ ...form, untilTime: e.target.value })} className={`mt-1 ${inputClass}`} />
         </label>
-        <label className="flex items-center gap-1.5 self-center text-xs font-medium text-slate-500" title={t("stk.combinableHint")}>
+        <label className="flex items-center gap-1.5 self-center text-xs font-medium text-fg-muted" title={t("stk.combinableHint")}>
           <input
             type="checkbox"
             checked={form.combinable}
@@ -1265,7 +1266,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
           />
           {t("stk.combinable")}
         </label>
-        <label className="flex items-center gap-1.5 self-center text-xs font-medium text-slate-500" title={t("cr.firstTimeHint")}>
+        <label className="flex items-center gap-1.5 self-center text-xs font-medium text-fg-muted" title={t("cr.firstTimeHint")}>
           <input
             type="checkbox"
             checked={form.firstTime}
@@ -1320,7 +1321,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
       </div>
       </ManagerOnly>
 
-      <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <ScrollRegion label={t("cr.promosTitle")} className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full min-w-[720px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -1409,7 +1410,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       {confirmDialog}
     </section>
   );
@@ -1774,7 +1775,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
         ]}
       />
 
-      <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <ScrollRegion label={t("cr.membershipsTitle")} className="mt-5 rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full min-w-[700px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -1879,7 +1880,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       {askDialog}
     </section>
   );

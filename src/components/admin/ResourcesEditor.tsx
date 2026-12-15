@@ -186,17 +186,17 @@ export function AddResourcesForm({ venueId, onAdded }: { venueId: number; onAdde
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
       <form onSubmit={add} className="flex flex-wrap items-end gap-2">
         <ActivityPicker activities={activities} value={sport} onChange={setSport} />
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("res.howMany")}
           <input type="number" min={1} max={20} value={form.count} onChange={(e) => edit({ count: e.target.value })} className={`mt-1 w-20 ${input}`} />
         </label>
         {form.count === "1" && (
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-fg-muted">
             {t("res.nameOptional")}
             <input value={form.name} onChange={(e) => edit({ name: e.target.value })} placeholder={t("res.nameExample")} className={`mt-1 w-36 ${input}`} />
           </label>
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("res.eachIsA")}
           <select value={form.noun} onChange={(e) => edit({ noun: e.target.value })} className={`mt-1 ${input}`}>
             {RESOURCE_NOUNS.map((n) => (
@@ -206,29 +206,29 @@ export function AddResourcesForm({ venueId, onAdded }: { venueId: number; onAdde
             ))}
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("res.offPeakRate")}
           <input required type="number" step={0.01} min={0} value={form.offPeak} onChange={(e) => edit({ offPeak: e.target.value })} className={`mt-1 w-24 ${input}`} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("res.peakRate")}
           <input required type="number" step={0.01} min={0} value={form.peak} onChange={(e) => edit({ peak: e.target.value })} className={`mt-1 w-24 ${input}`} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500" title={t("res.placesTitle")}>
+        <label className="flex flex-col text-xs font-medium text-fg-muted" title={t("res.placesTitle")}>
           {t("res.places")}
           <input type="number" min={1} max={MAX_CAPACITY} value={form.capacity} onChange={(e) => edit({ capacity: e.target.value })} className={`mt-1 w-20 ${input}`} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500" title={t("res.depositTitle")}>
+        <label className="flex flex-col text-xs font-medium text-fg-muted" title={t("res.depositTitle")}>
           {t("res.deposit")}
           <input type="number" step={0.01} min={0} max={MAX_DEPOSIT} value={form.deposit} onChange={(e) => edit({ deposit: e.target.value })} className={`mt-1 w-20 ${input}`} />
         </label>
         {form.capacity === "1" && (
-          <label className="flex items-center gap-1 text-xs font-medium text-slate-500">
+          <label className="flex items-center gap-1 text-xs font-medium text-fg-muted">
             <input type="checkbox" checked={form.perPlayer} onChange={(e) => edit({ perPlayer: e.target.checked })} />
             {t("res.perPerson")}
           </label>
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500" title={t("res.settingTitle")}>
+        <label className="flex flex-col text-xs font-medium text-fg-muted" title={t("res.settingTitle")}>
           {t("res.setting")}
           <select value={form.setting} onChange={(e) => edit({ setting: e.target.value })} className={`mt-1 ${input}`}>
             <option value="">{t("res.notSaid")}</option>
@@ -236,7 +236,7 @@ export function AddResourcesForm({ venueId, onAdded }: { venueId: number; onAdde
             <option value="outdoor">{t("res.outdoor")}</option>
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("res.mostInBooking")}
           <input type="number" min={1} max={mostPerBookingAllowed(Number(form.capacity) || 1)} placeholder={t("res.any")} value={form.maxPlayers} onChange={(e) => edit({ maxPlayers: e.target.value })} className={`mt-1 w-20 ${input}`} />
         </label>
@@ -323,14 +323,14 @@ function OwnActivityForm({ venueId, onAdded }: { venueId: number; onAdded: (key:
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
       <div className="flex flex-wrap items-end gap-2">
         {(["en", "ms", "zh", "ta"] as const).map((l) => (
-          <label key={l} className="flex flex-col text-xs font-medium text-slate-500">
+          <label key={l} className="flex flex-col text-xs font-medium text-fg-muted">
             {t("res.nameIn", { language: t(`res.lang.${l}`) })}
             <input required={l === "en"} maxLength={40} value={form[l]} onChange={(e) => setForm({ ...form, [l]: e.target.value })} className={`mt-1 w-36 ${input}`} />
           </label>
         ))}
       </div>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("res.category")}
           <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={`mt-1 ${input}`}>
             {ACTIVITY_CATEGORIES.map((c) => (
@@ -340,7 +340,7 @@ function OwnActivityForm({ venueId, onAdded }: { venueId: number; onAdded: (key:
             ))}
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("res.howBooked")}
           <select value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} className={`mt-1 ${input}`}>
             {RESOURCE_MODELS.map((m) => (
@@ -350,7 +350,7 @@ function OwnActivityForm({ venueId, onAdded }: { venueId: number; onAdded: (key:
             ))}
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("res.eachIsA")}
           <select value={form.noun} onChange={(e) => setForm({ ...form, noun: e.target.value })} className={`mt-1 ${input}`}>
             {RESOURCE_NOUNS.map((n) => (
@@ -360,7 +360,7 @@ function OwnActivityForm({ venueId, onAdded }: { venueId: number; onAdded: (key:
             ))}
           </select>
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("res.aliases")}
           <input value={form.aliases} onChange={(e) => setForm({ ...form, aliases: e.target.value })} className={`mt-1 w-48 ${input}`} />
         </label>
@@ -440,7 +440,7 @@ export function GlyphPicker({ value, category, legacy, onChange }: { value: stri
   );
   return (
     <fieldset className="min-w-0 space-y-2">
-      <legend className="text-xs font-medium text-slate-500">{t("gly.picture")}</legend>
+      <legend className="text-xs font-medium text-fg-muted">{t("gly.picture")}</legend>
       <p className="text-xs text-slate-500">{t("gly.pictureHelp")}</p>
       <div className="flex flex-wrap gap-1.5">
         {legacy !== undefined && option(legacy, t("gly.keep"), <GlyphTile name={legacy} tone={category} size={32} />)}
@@ -516,7 +516,7 @@ export function CourtActivitiesEditor({ venueId, courts, onSaved }: { venueId: n
       <p className="text-sm text-slate-500">{t("res.multiIntro")}</p>
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("res.court")}
           <select value={court.id} onChange={(e) => setCourtId(Number(e.target.value))} className={`mt-1 ${input}`}>
             {courts.map((c) => (
@@ -729,7 +729,7 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
             className={`w-52 ${input}`}
           />
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {certification ? t("res.runsOut") : t("res.untilOptional")}
           <input
             type="date"

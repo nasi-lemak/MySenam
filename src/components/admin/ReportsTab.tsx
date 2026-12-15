@@ -33,6 +33,7 @@ import { CapacityAccount } from "./CapacityAccount";
 import type { ManagedVenue } from "./shared";
 import { money, intlTag, hourHeading, longDate, shortDate } from "@/lib/region";
 import { STAFF_TAP } from "@/components/ui/Button";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /* ---------------- Reports tab ---------------- */
 
@@ -568,7 +569,7 @@ export function ReportsTab({
               )}
             </div>
           {/* More than a couple of measures per row: a table, not more colours. */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <ScrollRegion label={t("rpt.bySportTable")} className="rounded-xl border border-slate-200 bg-white">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -602,7 +603,7 @@ export function ReportsTab({
                 )}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
 
 
           </ReportDisclosure>

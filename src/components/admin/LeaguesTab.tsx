@@ -531,7 +531,7 @@ function Manage({
                   {p.atCounter && <span className="block text-xs text-slate-500">{t("lg5.atCounter", { by: p.atCounter.by })}</span>}
                   {!p.atCounter && p.participantId && <span className="block text-xs text-slate-500">{t("lg5.forParticipant")}</span>}
                 </span>
-                <label className="flex items-center gap-1 text-xs text-slate-500">
+                <label className="flex items-center gap-1 text-xs text-fg-muted">
                   {t("lg.startInBox")}
                   <input
                     type="number"

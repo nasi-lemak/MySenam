@@ -8,6 +8,7 @@ import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /** A length of time since, as a staff member reads it: the largest whole unit. */
 function ago(t: StaffT, seconds: number): string {
@@ -199,9 +200,9 @@ export function SystemHealth() {
             {refused?.key === a.key && <p className="mt-1 text-xs font-semibold text-red-800">{refused.message}</p>}
             {/* An error's own text stays as it came; what MySenam wrote, in the staff language. */}
             {a.lastDetail && (
-              <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-xs text-red-800">
+              <ScrollRegion label={t.say(a.subjectPhrase, a.subject)} as="pre" className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-xs text-red-800">
                 {a.detailPhrases ? a.detailPhrases.map((p) => t.say(p)).join("\n") : a.lastDetail}
-              </pre>
+              </ScrollRegion>
             )}
           </li>
         ))}

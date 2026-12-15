@@ -129,7 +129,7 @@ export function CorrectionRequests({
                         announce(t("c.saved"));
                       }}
                     >
-                      <label className="flex flex-col text-xs font-medium text-slate-500">
+                      <label className="flex flex-col text-xs font-medium text-fg-muted">
                         {t("ofs1.cr.declineWhy")}
                         <input required minLength={3} maxLength={300} value={why} onChange={(e) => setWhy(e.target.value)} className={`w-64 ${input}`} />
                       </label>

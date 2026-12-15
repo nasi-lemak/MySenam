@@ -60,6 +60,7 @@ import DocumentPolicy from "./DocumentPolicy";
 import { StaffAccounts } from "./StaffAccounts";
 import { ManagerChangesNote, ManagerOnly, useStaffMay } from "./StaffMay";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /* ---------------- Venues & staff tab ---------------- */
 
@@ -380,7 +381,7 @@ function ClosuresRow({
         ))}
       </div>
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("c.date")}
           <input
             type="date"
@@ -391,7 +392,7 @@ function ClosuresRow({
           />
           <StaffDateWords value={date} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("vn.reasonOptional")}
           <input
             value={reason}
@@ -487,7 +488,7 @@ function VenueRow({
       {/* Front desk sees the venue's details and settings, and a manager changes them (lib/roles.ts). */}
       <ManagerChangesNote may="venueDetails" />
       <ManagerOnly may="venueDetails" note={false} className="flex flex-wrap items-end gap-2">
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("c.name")}
         <input
           value={fields.name}
@@ -495,7 +496,7 @@ function VenueRow({
           className={`mt-1 w-52 ${inputClass}`}
         />
       </label>
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("vn.area")}
         <input
           value={fields.area}
@@ -503,7 +504,7 @@ function VenueRow({
           className={`mt-1 w-36 ${inputClass}`}
         />
       </label>
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("vn.address")}
         <input
           value={fields.address}
@@ -511,7 +512,7 @@ function VenueRow({
           className={`mt-1 w-72 ${inputClass}`}
         />
       </label>
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("c.phone")}
         <input
           value={fields.phone}
@@ -529,7 +530,7 @@ function VenueRow({
         {t("q8b.vn.phoneWhatsapp")}
       </label>
       {/* Where the set-up checklist's hours step lands (SetupChecklist.tsx). */}
-      <label id={`venue-hours-${venue.id}`} className="flex flex-col text-xs font-medium text-slate-500">
+      <label id={`venue-hours-${venue.id}`} className="flex flex-col text-xs font-medium text-fg-muted">
         {t("vn.opens")}
         <ClockField
           label={t("vn.opens")}
@@ -538,7 +539,7 @@ function VenueRow({
           className={`mt-1 w-28 ${inputClass}`}
         />
       </label>
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("vn.closes")}
         <ClockField
           label={t("vn.closes")}
@@ -599,7 +600,7 @@ function VenueRow({
       </details>
       <p className="w-full text-xs text-slate-500">{t("r9b.todayNote")}</p>
       <HoursFromDate venueId={venue.id} current={{ openMin: venue.openMin, closeMin: venue.closeMin, weekHours: venue.weekHours ?? null }} />
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("vn.cutoff")}
         <input
           type="number"
@@ -641,7 +642,7 @@ function VenueRow({
 
         {!alwaysStaffed && (
           <div className="mt-3 flex flex-wrap items-end gap-2">
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-fg-muted">
               {t("vn.emergencyPhone")}
               <input
                 value={fields.emergencyPhone}
@@ -651,7 +652,7 @@ function VenueRow({
                 className={`mt-1 w-40 ${inputClass}`}
               />
             </label>
-            <label className="flex flex-1 flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-1 flex-col text-xs font-medium text-fg-muted">
               {t("vn.emergencyInfo")}
               <input
                 value={fields.emergencyInfo}
@@ -1057,7 +1058,7 @@ function BackupsPanel() {
                 {t("vn.scheduleAfter")}
               </p>
             ) : (
-              <div className="mt-3 overflow-x-auto">
+              <ScrollRegion label={t("vn.backups")} className="mt-3">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -1083,7 +1084,7 @@ function BackupsPanel() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollRegion>
             )}
           </>
         )}
@@ -1184,7 +1185,7 @@ function RetentionPanel() {
         </div>
 
         {state !== null && (
-          <div className="mt-3 overflow-x-auto">
+          <ScrollRegion label={t("vn.retention")} className="mt-3">
             <table className="w-full min-w-[440px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -1210,7 +1211,7 @@ function RetentionPanel() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         )}
 
         <p className="mt-3 text-xs text-slate-500">{t("vn.neverDeleted")}</p>

@@ -277,6 +277,7 @@ const en = {
   "sch.wayOutage": "the court out of service",
   "sch.wayOutageWhy": "the court out of service ({reason})",
   "sch.cell": "{court}, {time}, {state}",
+  "sch.cellShown": "{shown} — {court}, {time}, {state}",
   "sch.cell.free": "free",
   "sch.cell.blocked": "blocked",
   "sch.cell.past": "past",

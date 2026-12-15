@@ -120,29 +120,29 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
             }}
             className="flex flex-wrap items-end gap-2"
           >
-            <label className="flex min-w-[10rem] flex-1 flex-col text-xs font-medium text-slate-500">
+            <label className="flex min-w-[10rem] flex-1 flex-col text-xs font-medium text-fg-muted">
               {t("c.name")}
               <input required minLength={2} maxLength={60} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={input} placeholder={t("add.nameExample")} />
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-fg-muted">
               {t("add.kind")}
               <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as "rental" | "sale" })} className={input}>
                 <option value="rental">{t("add.optHire")}</option>
                 <option value="sale">{t("add.optBuy")}</option>
               </select>
             </label>
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-fg-muted">
               {t("add.price")}
               <input required type="number" min={0} max={1000} step={0.01} value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} className={`w-24 ${input}`} />
             </label>
             {f.kind === "rental" && (
-              <label className="flex flex-col text-xs font-medium text-slate-500">
+              <label className="flex flex-col text-xs font-medium text-fg-muted">
                 {t("add.stock")}
                 <input type="number" min={1} max={500} value={f.stock} onChange={(e) => setF({ ...f, stock: e.target.value })} className={`w-28 ${input}`} placeholder={t("add.noLimit")} />
               </label>
             )}
             {sports.length > 1 && (
-              <label className="flex flex-col text-xs font-medium text-slate-500">
+              <label className="flex flex-col text-xs font-medium text-fg-muted">
                 {t("add.with")}
                 <select value={f.sport} onChange={(e) => setF({ ...f, sport: e.target.value })} className={input}>
                   <option value="">{t("add.anySport")}</option>

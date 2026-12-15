@@ -261,7 +261,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
         </div>
         {form.reviewLevel === "safety" && desk.length > 0 && (
           <fieldset className="text-sm">
-            <legend className="text-xs font-medium text-slate-500">{t("apr.set.delegates")}</legend>
+            <legend className="text-xs font-medium text-fg-muted">{t("apr.set.delegates")}</legend>
             <div className="mt-1 flex flex-wrap gap-3">
               {desk.map((d) => (
                 <label key={d.id} className="flex items-center gap-1">
@@ -318,7 +318,7 @@ export function ApprovalSettings({ venueId, courts }: { venueId: number; courts:
         </label>
         {coaches.length > 0 && (
           <fieldset className="text-sm">
-            <legend className="text-xs font-medium text-slate-500">{t("apr.set.coaches")}</legend>
+            <legend className="text-xs font-medium text-fg-muted">{t("apr.set.coaches")}</legend>
             <ul className="mt-1 space-y-1">
               {coaches.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-2">
@@ -523,11 +523,11 @@ export function SupervisedAttendance({ venueId }: { venueId: number }) {
       <h3 className="font-semibold">{t("apr.sup.title")}</h3>
       <p className="text-xs text-slate-500">{t("apr.sup.intro")}</p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("apr.sup.code")}
           <input value={code} onChange={(e) => setCode(e.target.value)} className={`mt-1 w-32 ${input}`} />
         </label>
-        <label className="flex flex-1 flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-1 flex-col text-xs font-medium text-fg-muted">
           {t("apr.sup.note")}
           <input value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1 ${input}`} />
         </label>

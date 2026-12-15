@@ -6,6 +6,7 @@ import { owedAnswer } from "@/lib/report-answers";
 import { intlTag, minuteClock, money, shortDate } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 import { sayAnswer } from "./ReportAnswer";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /** At most this many rows on screen; the rest are a link away, in the bookings list for their day. */
 export const OWED_ROWS = 50;
@@ -33,7 +34,7 @@ export function OutstandingPayments({ bookings, venueId, today }: { bookings: Ou
       <h3 className="text-sm font-semibold">{t("rpt.owed.title")}</h3>
       <p className="mt-1 text-sm text-slate-700" data-testid="outstanding-answer">{sayAnswer(t, owedAnswer(bookings, today))}</p>
       {rows.length > 0 && (
-        <div className="mt-3 overflow-x-auto">
+        <ScrollRegion label={t("rpt.owed.title")} className="mt-3">
           <table className="w-full text-left text-sm tabular-nums">
             <thead>
               <tr className="border-b border-slate-200 text-xs text-slate-500">
@@ -62,7 +63,7 @@ export function OutstandingPayments({ bookings, venueId, today }: { bookings: Ou
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
       {shown.length > rows.length && <p className="mt-2 text-xs text-slate-500">{t.plural("rpt.owed.more", shown.length - rows.length)}</p>}
       {zero > 0 && (

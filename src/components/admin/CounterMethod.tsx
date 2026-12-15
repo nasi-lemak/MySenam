@@ -78,7 +78,7 @@ export function MethodSelect({
 }) {
   const t = useStaffT();
   return (
-    <label className="flex flex-col text-xs font-medium text-slate-500">
+    <label className="flex flex-col text-xs font-medium text-fg-muted">
       {t("p8b.via.field")}
       <select
         required={required}

@@ -10,6 +10,7 @@ import type { ManagedVenue } from "./shared";
 import { useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
@@ -113,7 +114,7 @@ function RatingsBody({ venue }: { venue: ManagedVenue }) {
   const kindLabel = (k: SourceKind) => t(`rts.kind.${k}`);
   const reasonForm = (label: string, confirm: string, onConfirm: () => void) => (
     <div className="mt-1 flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-2">
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {label}
         <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} className={`w-72 max-w-full ${input}`} name="ratingReason" />
       </label>
@@ -164,7 +165,7 @@ function RatingsBody({ venue }: { venue: ManagedVenue }) {
           </label>
           <p className="text-xs text-slate-500">{t("rts.pol.provisionalNote")}</p>
           <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-fg-muted">
               {t("rts.pol.rankAfter")}
               <input type="number" name="rankAfter" min={RANK_AFTER_MIN} max={RANK_AFTER_MAX} step={1} value={rankAfter} onChange={(e) => setRankAfter(e.target.value)} className={`w-24 ${input}`} />
             </label>
@@ -274,7 +275,7 @@ function RatingsBody({ venue }: { venue: ManagedVenue }) {
         <h3 className="font-semibold">{t("rts.pools")}</h3>
         {data.pools.length === 0 && <p className="text-slate-500">{t("rts.noPools")}</p>}
         {data.pools.map((p) => (
-          <div key={`${p.sport}${p.format}`} className="overflow-x-auto">
+          <ScrollRegion label={`${sportName(p.sport)}, ${t(`rts.format.${p.format}`)}`} key={`${p.sport}${p.format}`}>
             <h4 className="mb-1 font-medium text-slate-700">
               {sportName(p.sport)}, {t(`rts.format.${p.format}`)}
             </h4>
@@ -319,7 +320,7 @@ function RatingsBody({ venue }: { venue: ManagedVenue }) {
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         ))}
       </section>
 

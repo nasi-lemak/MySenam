@@ -7,6 +7,7 @@ import { money } from "@/lib/region";
 import type { Court } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const clock = (m: number | undefined | null) => (m === undefined || m === null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
 
@@ -35,10 +36,10 @@ const draftOf = (c: Court): Draft => ({
 export function CourtPeakLights({ courts, onSaved }: { courts: Court[]; onSaved: (notice: string) => void }) {
   const t = useStaffT();
   return (
-    <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="court-peak-lights">
+    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="court-peak-lights">
       <h3 className="font-semibold">{t("lt.ct.title")}</h3>
       <p className="mt-1 text-sm text-slate-500">{t("lt.ct.intro")}</p>
-      <table className="mt-2 w-full min-w-[640px] text-sm">
+      <ScrollRegion label={t("lt.ct.title")}><table className="mt-2 w-full min-w-[640px] text-sm">
         <thead>
           <tr className="text-left text-xs text-slate-500">
             <th className="py-1 pr-2 font-medium">{t("lt.ct.court")}</th>
@@ -53,7 +54,7 @@ export function CourtPeakLights({ courts, onSaved }: { courts: Court[]; onSaved:
             <CourtPeakLightsRow key={`${c.id}-${JSON.stringify(c.ownPeak ?? null)}-${JSON.stringify(c.lights ?? null)}`} court={c} onSaved={onSaved} />
           ))}
         </tbody>
-      </table>
+      </table></ScrollRegion>
     </section>
   );
 }

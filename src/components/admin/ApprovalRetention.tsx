@@ -74,7 +74,7 @@ export function RetentionFields({ value, onChange }: { value: RetentionForm; onC
   );
   return (
     <fieldset className="space-y-1">
-      <legend className="text-xs font-medium text-slate-500">{t("apr.ret.title")}</legend>
+      <legend className="text-xs font-medium text-fg-muted">{t("apr.ret.title")}</legend>
       <div className="flex flex-wrap items-end gap-2">
         {field("reviewDays", "apr.ret.reviewDays")}
         {field("documentDays", "apr.ret.documentDays")}

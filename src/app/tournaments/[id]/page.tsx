@@ -29,6 +29,7 @@ import { DateWords } from "@/components/DateWords";
 import { tournamentFormatLabel } from "@/components/competitions/labels";
 import { cardDate, statusLabel, tournamentShareText, tournamentWhen } from "@/components/competitions/shared";
 import { takesEntries, tournamentStatus, venueToday } from "@/lib/competition-status";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const EMPTY_TEAM: TeamForm = { name: "", roster: "", mark: "", birth: "", partnerBirth: "", rosterOk: false, guardian: "", guardianOk: false };
 
@@ -551,7 +552,7 @@ function CountedPerformances({
       {!p.swiss && p.ranking.some((r) => r.rank !== null) && (
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="font-semibold">{t("tour.results")}</h2>
-          <div className="overflow-x-auto">
+          <ScrollRegion label={t("tour.results")}>
             <table className="mt-2 w-full text-sm">
               {head(t("tour.rank"))}
               <tbody>
@@ -564,22 +565,24 @@ function CountedPerformances({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
           {c.countback && <p className="mt-2 text-xs text-slate-500">{t("ctp.countback")}</p>}
         </div>
       )}
       {c.kind === "boulders" && field("heat")}
       {c.kind === "boulders" && field("final")}
       <div className="grid gap-3 sm:grid-cols-2">
-        {units.map((m) => (
+        {units.map((m) => {
+          const title = m.stage === "final" ? t("tour.final") : p.swiss ? t("swpf.ui.group", { round: m.round, n: m.position }) : t("ctp.group", { n: m.position });
+          return (
           <div key={m.id} className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
             <h3 className="font-semibold">
-              {m.stage === "final" ? t("tour.final") : p.swiss ? t("swpf.ui.group", { round: m.round, n: m.position }) : t("ctp.group", { n: m.position })}
+              {title}
               <span className="ml-2 text-xs font-normal text-slate-500">
                 {m.date && cardDate(t, m.date, venueToday(x), true)} {m.minute !== null && formatMinute(m.minute, t.locale)}, {m.courtName}
               </span>
             </h3>
-            <div className="overflow-x-auto">
+            <ScrollRegion label={title}>
               <table className="mt-1 w-full">
                 {head(t("ctp.start"))}
                 <tbody>
@@ -598,9 +601,10 @@ function CountedPerformances({
                     ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
           </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
@@ -654,7 +658,7 @@ function Bracket({ t, kind, matches, names, grandFinalDecided, feedIn = false }:
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <h2 className="font-semibold">{t(BRACKET_TITLES[kind])}</h2>
       {kind === "consolation" && <p className="mt-1 text-xs text-slate-500">{t(feedIn ? "fi1.consolationNote" : "fm1.consolationNote")}</p>}
-      <div className="mt-3 flex gap-4 overflow-x-auto pb-2">
+      <ScrollRegion label={t(BRACKET_TITLES[kind])} className="mt-3 flex gap-4 pb-2">
         {rounded.map((round) => (
           <div key={round} className="flex min-w-[11rem] flex-col justify-around gap-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -688,7 +692,7 @@ function Bracket({ t, kind, matches, names, grandFinalDecided, feedIn = false }:
               ))}
           </div>
         ))}
-      </div>
+      </ScrollRegion>
     </section>
   );
 }

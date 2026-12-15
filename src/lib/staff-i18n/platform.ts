@@ -55,6 +55,7 @@ const en = {
   "bill.countedNote": "Counted when each month is invoiced; a court out of service all month is not counted.",
   "bill.thenEach": "then {amount} each",
   "bill.colFee": "Monthly fee · tier · courts",
+  "bill.plansTable": "Each venue's plan",
   "bill.colFrom": "Billed from",
   "bill.bySize": "by size",
   "bill.amountBySize": "{amount} by size",

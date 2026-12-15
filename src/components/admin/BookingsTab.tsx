@@ -54,6 +54,7 @@ import { announce } from "@/components/ui/Announcer";
 import { Button, STAFF_TAP, STAFF_TAP_ICON } from "@/components/ui/Button";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /* ---------------- Bookings tab ---------------- */
 
@@ -1980,7 +1981,7 @@ export function BookingsTab({
             ))}
           </ul>
 
-          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm min-[1100px]:block print:block print:overflow-visible print:shadow-none">
+          <ScrollRegion label={t("p8a.day.sheet", { date })} className="hidden rounded-xl border border-slate-200 bg-white shadow-sm min-[1100px]:block print:block print:overflow-visible print:shadow-none">
             <table className="w-full min-w-[860px] text-sm print:min-w-0">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -2060,7 +2061,7 @@ export function BookingsTab({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         </div>
       ) : null}
       {confirmDialog}

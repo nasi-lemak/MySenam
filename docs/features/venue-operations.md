@@ -149,8 +149,14 @@ time) are gone around without being named. The activity log has `block.added`
 only when something was blocked, and `block.removed` only when something was
 released (`POST`/`DELETE /api/admin/blocks`, [HTTP routes](../architecture/http-api.md)).
 Each cell is named for a screen reader by court, time and state (*Court 2,
-3:00 PM, free*), not by the mark drawn in it. Tests:
-`tests/block-over-booking.test.ts`, `tests/components/schedule-block-refusal.test.tsx`.
+3:00 PM, free*: OPS-13). Where the cell draws something a person can say, a
+shared court's count or a booking's code, the name starts with it and the court,
+time and state follow (*0/25 — Court 1, 3:00 PM, 0 of 25 places taken*), so a
+voice-control user saying what they see reaches the cell (WCAG 2.5.3; the
+owner's decision D18, B188); a sign (·, ½, ⛔, —) is not said, the state says it
+in words. Tests: `tests/block-over-booking.test.ts`,
+`tests/components/schedule-block-refusal.test.tsx`,
+`tests/components/schedule-cell-names.test.tsx`.
 
 ### A walk-in at the counter
 

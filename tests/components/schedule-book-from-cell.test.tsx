@@ -88,7 +88,8 @@ afterEach(() => {
 const sheet = () => screen.getByTestId("walk-in-sheet");
 const priced = () => act(async () => void (await new Promise((r) => setTimeout(r, 260))));
 const bookingPosts = () => calls.filter((c) => c.url === "/api/bookings" && c.method === "POST").map((c) => c.body!);
-const squashAt6 = () => within(screen.getByRole("table")).getByRole("button", { name: /^Squash 8, 6:00 PM/ });
+// By court and time wherever they fall in the name: a booked cell's name starts with the code it shows (B188).
+const squashAt6 = () => within(screen.getByRole("table")).getByRole("button", { name: /(^| — )Squash 8, 6:00 PM/ });
 
 async function showSchedule() {
   render(
@@ -168,12 +169,12 @@ describe("Book this on a free cell of the court schedule", () => {
     expect((screen.getByLabelText("Block reason (optional)") as HTMLInputElement).value).toBe("Coaching");
     // The new booking's cell picked out, brought into view and given the focus back.
     const booked = squashAt6();
-    expect(booked.getAttribute("aria-label")).toBe("Squash 8, 6:00 PM, Booked: MS-SCHED1");
+    expect(booked.getAttribute("aria-label")).toBe("SCHED1 — Squash 8, 6:00 PM, Booked: MS-SCHED1");
     expect(booked.getAttribute("data-fresh")).toBe("true");
     const scrolled = vi.mocked(Element.prototype.scrollIntoView).mock;
     expect(scrolled.contexts.some((el, i) => el === booked && JSON.stringify(scrolled.calls[i][0]) === JSON.stringify({ block: "nearest", inline: "nearest" }))).toBe(true);
     expect(document.activeElement).toBe(booked);
-    expect(within(screen.getByRole("table")).getByRole("button", { name: /^Court 7, 7:00 PM/ }).getAttribute("data-fresh")).toBeNull();
+    expect(within(screen.getByRole("table")).getByRole("button", { name: /(^| — )Court 7, 7:00 PM/ }).getAttribute("data-fresh")).toBeNull();
   });
 
   it("books unpaid, checked in where asked", async () => {
