@@ -35,7 +35,7 @@ export function LearningSuggestions({ facets, onPick }: { facets: { sport: Sport
   return (
     <section className="space-y-1" data-testid="learning-suggestions">
       <h2 className={PLAYER_SECTION_TITLE}>{t("journey.learningSuggestions")}</h2>
-      <p className="mt-1 text-sm text-fg-muted">{t("journey.learningReason")}</p>
+      <p className="mt-1 text-sm text-fg-muted">{t("sportPrefs.learningReason")}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {suggested.map((sport) => (
           <button key={sport} type="button" onClick={() => onPick(sport as Sport)} className={playerChip(false)}>
