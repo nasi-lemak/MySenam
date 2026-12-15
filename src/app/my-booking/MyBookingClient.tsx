@@ -10,6 +10,8 @@ import { Booking, Court } from "@/lib/types";
 import { formatHour, hoursUntilSlot, todayISO } from "@/lib/time";
 import { downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-links";
 import CheckInQr from "@/components/CheckInQr";
+import { VenueArrival } from "@/components/VenueArrival";
+import type { ArrivalVenue } from "@/lib/venue-arrival";
 import { ChangeTime } from "@/components/ChangeTime";
 import { BookAgain } from "@/components/BookAgain";
 import { SeriesRenew } from "@/components/SeriesRenew";
@@ -49,7 +51,7 @@ import type { MyBookingStart } from "@/lib/my-booking-view";
 interface Result {
   booking: Booking;
   court: Court;
-  venue: { name: string; area: string; address: string; cancelCutoffHours: number; timeZone?: string; lateCancelKeep?: number | null; lateGiveBack?: boolean; strikeLimit?: number | null; lastDate?: string; contact?: VenueContactInfo | null };
+  venue: { name: string; area: string; address: string; arrival?: ArrivalVenue; cancelCutoffHours: number; timeZone?: string; lateCancelKeep?: number | null; lateGiveBack?: boolean; strikeLimit?: number | null; lastDate?: string; contact?: VenueContactInfo | null };
   payOnline?: boolean;
   /** On an unmanned resource: the door code or the counter, for the booking's whole time. */
   door?: { by: "code" | "counter"; partly: boolean } | null;
@@ -571,6 +573,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               </div>
             ))}
           </dl>
+          <VenueArrival booking={b} venue={result.venue.arrival} timeZone={result.venue.timeZone}
+            entryAvailable={result.court.unmanned || !!b.checkInToken || !!b.checkedInAt} />
           {/* Need help? The venue first: its number, for whatever here says to call it (audit R8 X2-10), and its cancellation terms;
               then reporting a problem to the platform's operator (components/BookingHelp.tsx, lib/support.ts). */}
           <BookingHelp
@@ -660,6 +664,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   })}
                 </p>
               )}
+              <div id="booking-entry" className="scroll-mt-24">
               {result.court.unmanned && result.door?.by === "counter" ? (
                 <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700" data-testid="door-counter">
                   {t(result.door.partly ? "door.counterStays" : "door.counter")}
@@ -739,6 +744,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               ) : (
                 b.checkInToken && <CheckInQr token={b.checkInToken} />
               )}
+              </div>
               <div className="mt-5 grid grid-cols-3 gap-2 text-xs font-medium">
                 {(() => {
                   const shareInfo = {

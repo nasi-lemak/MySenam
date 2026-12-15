@@ -24,6 +24,7 @@ import { ACCOUNT_BOOKING, findBooking, gameUnder, getClass, getCourt, getVenue, 
 import { addDays, todayISO } from "./time";
 import { doorFor, type Booking } from "./types";
 import { venueContact } from "./venue-contact";
+import { arrivalVenue } from "./venue-arrival";
 
 /**
  * My Booking drawn on the server (`/my-booking`, B98; docs/features/booking.md#finding-your-booking).
@@ -57,6 +58,7 @@ export async function myBookingView(booking: Booking) {
       name: venue.name,
       area: venue.area,
       address: venue.address,
+      arrival: arrivalVenue(venue),
       // This sport's own, where the venue gave it rules of its own (lib/sport-rules.ts).
       cancelCutoffHours: terms.cutoffHours,
       timeZone: venue.timeZone,
