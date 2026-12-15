@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import AuthNav from "@/components/AuthNav";
+import { signedInUser } from "@/components/signed-in";
 import { LanguageToggle, useT } from "@/components/Language";
 import { TAP_NAV } from "@/components/ui/Button";
 import type { T } from "@/lib/i18n";
@@ -65,6 +66,21 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
   const pathname = usePathname() ?? "";
   const onDashboard = pathname.startsWith("/admin");
   const [open, setOpen] = useState(false);
+  // Only a confirmed signed-out customer sees business acquisition in the header. A pending or failed
+  // lookup hides it, and an old route\'s answer cannot flash the links after sign-in.
+  const [guestPath, setGuestPath] = useState<string | null>(null);
+  useEffect(() => {
+    if (!listVenue || onDashboard) return;
+    let active = true;
+    setGuestPath(null);
+    signedInUser(pathname).then((user) => {
+      if (active) setGuestPath(user === null ? pathname : null);
+    }).catch(() => {
+      if (active) setGuestPath(null);
+    });
+    return () => { active = false; };
+  }, [listVenue, onDashboard, pathname]);
+  const showVenueLinks = listVenue && guestPath === pathname;
 
   // A tap on a link in the menu goes somewhere; the menu should not follow.
   useEffect(() => setOpen(false), [pathname]);
@@ -91,12 +107,12 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
             {l.label}
           </Link>
         ))}
-        {listVenue && (
+        {showVenueLinks && (
           <Link href="/for-venues" className={ITEM}>
             {t("fit.nav")}
           </Link>
         )}
-        {listVenue && (
+        {showVenueLinks && (
           <Link
             href="/list-your-venue"
             className={`ml-1 inline-flex ${TAP_NAV} items-center rounded-full border border-slate-300 px-3 transition hover:border-brand-600 hover:text-brand-700`}
@@ -133,12 +149,12 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
               {l.label}
             </Link>
           ))}
-          {listVenue && (
+          {showVenueLinks && (
             <Link href="/for-venues" className={`${ITEM} w-full`}>
               {t("fit.nav")}
             </Link>
           )}
-          {listVenue && (
+          {showVenueLinks && (
             <Link href="/list-your-venue" className={`${ITEM} w-full`}>
               {t("nav.listVenue")}
             </Link>
