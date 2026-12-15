@@ -7,6 +7,13 @@ describe("explicit sporting preferences", () => {
     expect(parsePreferences({ ...defaultPreferences(), sports: ["badminton?"] })).toBeNull();
     expect(parsePreferences({ ...defaultPreferences(), extra: true })).toBeNull();
   });
+  it("rejects non-finite prices, invalid duration and too many selections", () => {
+    expect(parsePreferences({ ...defaultPreferences(), maxCourtPrice: Infinity })).toBeNull();
+    expect(parsePreferences({ ...defaultPreferences(), maxCourtPrice: 10.001 })).toBeNull();
+    expect(parsePreferences({ ...defaultPreferences(), minutes: 61 })).toBeNull();
+    expect(parsePreferences({ ...defaultPreferences(), weekdays: [7] })).toBeNull();
+    expect(parsePreferences({ ...defaultPreferences(), sports: Array.from({ length: 11 }, (_, i) => "sport" + i) })).toBeNull();
+  });
   it("honours opt out without deleting saved choices", () => {
     const p = { ...defaultPreferences(), enabled: false, sports: ["badminton"] };
     expect(preferredSport(p, ["badminton"])).toBeUndefined();
