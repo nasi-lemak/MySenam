@@ -5,6 +5,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { logFromRequest } from "@/lib/activity";
 import { tellOwnersEach } from "@/lib/owner-alerts";
 import { changeVenueGoogleLocation, venueGoogleLocation } from "@/lib/venue-google-location";
+import { googleListingHealth } from "@/lib/google-listing-preview";
 import { googleDiscoveryEnabled } from "@/lib/google-venue-discovery";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
@@ -32,6 +33,12 @@ export async function POST(req: NextRequest, ctx: Context) {
   if (body instanceof NextResponse) return body;
   const limited = await rateLimit(req, "geocode");
   if (limited) return limited;
+  if (body.action === "check") {
+    const current = await venueGoogleLocation(auth.venueId);
+    if (!current?.placeId || current.placeId !== body.placeId)
+      return NextResponse.json({ error: "The listing changed. Refresh and check again." }, { status: 409, headers });
+    return NextResponse.json({ placeId: current.placeId, health: await googleListingHealth(current.placeId) }, { headers });
+  }
   const result = await changeVenueGoogleLocation(auth.venueId, body.action, body.placeId, isOwner(auth.admin));
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400, headers });
   if (result.changed) {
