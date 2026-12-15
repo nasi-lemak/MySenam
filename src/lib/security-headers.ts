@@ -16,7 +16,10 @@
  * and `'strict-dynamic'`, which ignore them otherwise. Inline styles are still
  * allowed: a style cannot run code.
  */
+import { VECTOR_MAP_ENABLED, vectorMapPolicy } from "./vector-map-config";
+
 export function contentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV !== "production"): string {
+  const vector = vectorMapPolicy(VECTOR_MAP_ENABLED);
   return [
     "default-src 'self'",
     // React in development evaluates code; production does not.
@@ -24,7 +27,8 @@ export function contentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV 
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+    `connect-src 'self'${vector.connect}${dev ? " ws: wss:" : ""}`,
+    ...(vector.worker ? [vector.worker] : []),
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
