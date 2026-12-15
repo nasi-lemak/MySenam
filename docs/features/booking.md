@@ -2653,33 +2653,33 @@ first booking.
 
 ### Bookings on the account
 
-The account page (`/account`) is the customer's hub, in four parts with a menu of them at the top (*Coming up*, *Money*,
-*Family*, *Settings & data*; plain links to each, `src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
+The account page (`/account`) is the customer's hub, in five focused views with responsive navigation (a sidebar on desktop, compact links on mobile). *My activities* is the default; the active view follows the URL fragment and browser history. Legacy deep links select their containing view (`src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
 
-- **Coming up**: first [*Your agenda*](#your-agenda), everything with a time in one list; then the bookings, classes and
+- **My activities**: first [*Your agenda*](#your-agenda), everything with a time in one list; then the bookings, classes and
   lessons of everybody on the account, soonest first, each saying who it is for
   (*For Arjun*, the account's own saying nothing), what it is (*Junior swim · Pool 1*, *Lesson with Ravi · Court 2*, or the
   court) and how it is paid (*Paid with credit*, *Paid with a pass*, *Paid online*, *Paid at the counter*, *RM15 to pay at the
   counter*, held until paid online, free, or on a company or school account; `src/lib/booking-words.ts`), and whether it
   carries an open game; then *Book again* for the latest of what they played (one per venue and activity, three at most),
-  *Your usual* and their venues, the family's sessions, make-ups, matches, waiting lists and the entry code. Past and cancelled
-  bookings are folded below.
-- **Money**: a headline of credit by venue (*Arena credit RM35*), passes and memberships, or that there is none; then the
+  the family's sessions, make-ups, matches, waiting lists and the entry code. Past and cancelled
+  bookings are folded below. When nothing is coming up, discovery actions point to courts, games and classes.
+- **Saved venues**: favourites, *Your usual* and venues previously used, in their own view.
+- **Payments & passes**: a headline of credit by venue (*Arena credit RM35*), passes and memberships, or that there is none; then the
   credit, passes (each saying whose place it pays: *Pays Arjun's place only*, *Pays your own place only*, *Pays for a whole
   booking*), memberships (each saying what it gives, from the benefits it was sold with: *10% off courts · book 14 days ahead*,
   entry, classes included, or that none are recorded), freezes, receipts and refunds. Read again after a cancellation, so the
   credit given back shows at once.
-- **Family**: one card per person the account manages, with their details, links and the contact for emergencies; *Edit* and
+- **Family & guests**: one card per person the account manages, with their details, links and the contact for emergencies; *Edit* and
   *More for Arjun*, a sheet holding inviting another guardian, the link and claim codes, *Stop managing* and *Stop being their
   guardian*, each asked in a dialog. Adding a person and *Have a code?* are folded until asked for. Then guardian messaging,
   guests and attendance.
 - **Settings & data**: the account's details and phone check, the password, approvals, news from venues, a copy of their data
-  and closing the account.
+  and closing the account. Sign out is here rather than the page header.
 
 The top is drawn on the server from one summary (`GET /api/my/summary`, `src/lib/account-summary.ts`): the account, its
 bookings, its agenda, and the money and family headlines, so nothing on the page waits for "who is signed in" or another request first.
-Money, Family and Settings fetch their own detail only when they come within a screen of being seen, or a link asks for them
-(`/account#money`, `#people`, `#attendance-12`), in space kept for them so what follows does not jump as they fill: kept
+Saved venues, Payments & passes, Family & guests and Settings fetch detail when opened (including
+`/account#money`, `#favourites`, `#people`, `#attendance-12`), keeping loaded detail and reserving space as it fills: kept
 after the detail is drawn, while its parts ask for what they show, until it reaches the space or has stayed still for 1.5
 seconds (B137); a link to a
 place inside one lands on it once it is drawn (`tests/components/account-hub.test.tsx`,
