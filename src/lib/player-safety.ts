@@ -15,9 +15,11 @@ import { getDb, withTransaction } from "./db";
  *
  * Somebody can block or report only a person they have come across here:
  * a host and a player in their game, two players in the same game, an
- * invitation either way, the same community group, or a captain who asked to
- * play a booker's booking (lib/opponents.ts). Nobody can walk account numbers
- * to learn names.
+ * invitation either way, the same community group, a captain who asked to
+ * play a booker's booking (lib/opponents.ts), or two players who both said yes
+ * to a session proposed between them (lib/session-proposals.ts; a proposal not
+ * yet agreed is blocked or reported from the proposal itself). Nobody can walk
+ * account numbers to learn names.
  */
 
 export const REASONS = ["no_show", "abuse", "spam", "safety", "other"] as const;
@@ -69,9 +71,12 @@ export async function related(a: number, b: number): Promise<boolean> {
          UNION ALL
          SELECT 1 FROM opponent_requests q JOIN opponent_listings l ON l.id = q.listing_id
           WHERE (l.booker_id = ? AND q.requester_id = ?) OR (l.booker_id = ? AND q.requester_id = ?)
+         UNION ALL
+         SELECT 1 FROM session_proposals s
+          WHERE s.pair_low = LEAST(?::int, ?::int) AND s.pair_high = GREATEST(?::int, ?::int) AND s.status IN ('agreed', 'arranged')
           LIMIT 1`
       )
-      .get(a, b, b, a, a, b, b, a, a, b, a, b, a, b, b, a)
+      .get(a, b, b, a, a, b, b, a, a, b, a, b, a, b, b, a, a, b, a, b)
   );
 }
 
@@ -119,6 +124,14 @@ export async function blockPlayer(blockerId: number, blockedId: number, opts: { 
             AND listing_id IN (SELECT id FROM opponent_listings WHERE booker_id = ?)`
       )
       .run(blockerId, blockedId);
+    // Sessions proposed between them, still waiting or agreed, end, quietly (lib/session-proposals.ts); one already a game is
+    // the game's, whose invitation is withdrawn above.
+    await db
+      .prepare(
+        `UPDATE session_proposals SET status = 'ended', ended_by = ?, ended_at = now()
+          WHERE pair_low = LEAST(?::int, ?::int) AND pair_high = GREATEST(?::int, ?::int) AND status IN ('proposed', 'agreed')`
+      )
+      .run(blockerId, blockerId, blockedId, blockerId, blockedId);
     // A doubles partnership between them ends, quietly, and partner invitations between them are withdrawn; entries stay, and
     // what was played together stays each side's history (ADR 0098).
     await (await import("./entry-partners")).endPartnershipsAcrossBlock(blockerId, blockedId);
@@ -138,12 +151,14 @@ export async function myBlocks(userId: number): Promise<{ userId: number; name: 
   return rows.map((r) => ({ userId: r.blocked_id, name: r.name.trim().split(/\s+/)[0], since: r.created_at }));
 }
 
+/** `opts.related`: the caller has already shown the two share a context (a session proposed between them, lib/session-proposals.ts). */
 export async function reportPlayer(
   reporterId: number,
-  input: { userId: number; gameId?: number | null; reason: unknown; note?: unknown }
+  input: { userId: number; gameId?: number | null; reason: unknown; note?: unknown },
+  opts: { related?: boolean } = {}
 ): Promise<SafetyResult> {
   if (!(REASONS as readonly unknown[]).includes(input.reason)) return { ok: false, error: "What is the report about?" };
-  if (!(await related(reporterId, input.userId))) return { ok: false, error: "You can report only somebody you have played with or been invited by.", status: 404 };
+  if (reporterId === input.userId || (!opts.related && !(await related(reporterId, input.userId)))) return { ok: false, error: "You can report only somebody you have played with or been invited by.", status: 404 };
   const db = getDb();
   const today = (await db
     .prepare("SELECT COUNT(*)::int AS n FROM player_reports WHERE reporter_id = ? AND created_at >= datetime('now', '-1 day')")

@@ -403,14 +403,16 @@ per client IP (`src/lib/rate-limit.ts`), returning `429` with `Retry-After`:
 | Registering an AI assistant's connector (`/api/oauth/register`) | 30 per hour (a provider registers for all its users from few addresses) |
 | Exchanging or revoking an assistant's tokens (`/api/oauth/token`, `/api/oauth/revoke`) | 600 per 10 min (every connection of a provider refreshes from few addresses; the tokens cannot be guessed) |
 | A [group plan](../features/group-planning.md) (`/api/plans`, `/api/plans/<link>/…`) | Making one, and each kind of change by its organiser (closing, a court, the booking, a restart, the pay link) or a follower's following, 10 per hour per account each (`planCreate`); votes 30 per 10 min per address (`planVote`); the pay link's redirect counts with the split reads above. The plan's own link is 144 random bits, so its other reads (the calendar, the game) are not limited |
-| Saving a [Make It Happen](../features/matchmaking.md#make-it-happen) request, or letting it count in venues' demand (`/api/my/play-intents`) | 10 per hour per account (`playIntent`) |
+| Saving a [Make It Happen](../features/matchmaking.md#make-it-happen) request, letting it count in venues' demand or letting players propose a session with it (`/api/my/play-intents`), and proposing or accepting a [session between two players](../features/matchmaking.md#sessions-proposed-between-two-players) (`/api/my/session-proposals`) | 10 per hour per account (`playIntent`); proposals are also held to 5 a day and 3 waiting at once per account (`PROPOSALS_PER_DAY`, `OPEN_PROPOSALS`) |
 | A manager's [Fill My Empty Courts](../features/pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour) (`/api/admin/court-fill`) | Reading a day's empty hours 30 per 10 min, approving a code 10 per hour, per staff account (`courtFillRead`, `courtFillApprove`) |
 | An Edge gateway's health report (`/api/v1/edge/heartbeat`) | One accepted every 10 seconds per gateway (`429` with `Retry-After` sooner), within the key's 120 per minute ([Edge gateway monitoring](../integrations/external-api.md#edge-gateway-monitoring)) |
 | Asking for a booking's recovery link (`/api/bookings/recover`), checking a class's promo code (`/api/classes/promo`), and a customer's first-time-code consent for the counter (`/api/me/counter-promo`) | The booking lookup's 20 per 10 min (recovery: also one email per booking per 15 minutes); the other two count in booking creation's 20 per hour per address, the consent also 240 an hour per account |
 
 **Turning something off is never refused by a limit.** Stopping a plan's emails, taking a plan's pay link off,
-removing a saved Make It Happen request or withdrawing it from venues' demand is not counted; only turning each on
-is, so a person can always withdraw what they agreed to (`tests/group-plans.test.ts`, `tests/play-intents.test.ts`).
+removing a saved Make It Happen request or withdrawing it from venues' demand or from proposals, and declining,
+withdrawing, blocking or reporting from a proposed session is not counted; only turning each on
+is, so a person can always withdraw what they agreed to (`tests/group-plans.test.ts`, `tests/play-intents.test.ts`,
+`tests/session-proposals.test.ts`).
 
 **Many customers behind one network** (a venue's own Wi-Fi, a mobile carrier's shared
 address) count together against every per-address number above (a venue's staff making

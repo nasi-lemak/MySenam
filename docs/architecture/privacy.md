@@ -1057,6 +1057,27 @@ migrations 0424 and 0426).
   request or withdrawing it from venues' demand is never refused by a rate
   limit; only saving and agreeing are counted
   ([rate limiting](security.md#rate-limiting); `tests/play-intents.test.ts`).
+- **Sessions proposed between two players** (`session_proposals`, and the
+  request's separate yes `proposals_opted_at`; migration 0485;
+  [the rules](../features/matchmaking.md#sessions-proposed-between-two-players)):
+  - *What is held:* the two accounts and their requests, the activity, area,
+    date, the hours both are free, the suggested venue, court, start, length,
+    price and half share, the published reasons, the state, who ended it, the
+    game once arranged, and when it expires. No message or free text.
+  - *Who sees what:* only the two players, and only each other's first name
+    and initial and level; the area or a distance band, never a point. Only
+    declared adults with a confirmed email who said yes on that request are
+    shown or proposed, never a blocked person either way. The reason *both
+    free* tells the other player the hours the two requests overlap (S55 in
+    [known limitations](../roadmap/known-limitations.md#make-it-happen-and-fill-my-empty-courts)).
+    No venue sees a proposal; it sees the booking and the game as usual.
+  - *Export:* in *Download my data* (`sessionProposals`, and the yes in
+    `playIntents`).
+  - *Erasure and retention:* ended when either player withdraws, declines,
+    blocks, removes the request or turns its yes off, and when it expires;
+    deleted 30 days after its date (the outbox tick) and with either account.
+    Withdrawing, declining, blocking and reporting are never refused by a rate
+    limit (`tests/session-proposals.test.ts`).
 
 ### Ratings
 

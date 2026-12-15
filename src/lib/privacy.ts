@@ -718,6 +718,8 @@ export interface CustomerExport {
   groupPlans: unknown[];
   /** The account’s saved play requests, without internal identifiers. */
   playIntents: unknown[];
+  /** Sessions it proposed or was proposed (lib/session-proposals.ts): what, where, when and how it stands, never the other person. */
+  sessionProposals: unknown[];
   /** Ratings earned from results at rated events: where it stands at each venue, sport and format, and each result that moved it (lib/ratings.ts). */
   ratings: unknown;
   /** Receipts and credit notes issued to this account. */
@@ -998,7 +1000,8 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     playerMessages: await (await import("./message-privacy")).messagesExport(userId),
     groupPlanFollows: await all("SELECT f.followed_at, p.choices, p.dates, p.expires_at FROM group_plan_followers f JOIN group_plans p ON p.id = f.plan_id WHERE f.user_id = ?", userId),
     groupPlans: await all("SELECT choices, dates, closed_at, selected_option, booking_linked_at, expires_at FROM group_plans WHERE owner_id = ? ORDER BY expires_at", userId),
-    playIntents: await all("SELECT sport, area, play_date, from_hour, to_hour, minutes, people, max_share, expires_at, created_at, venue_demand_opted_at FROM play_intents WHERE user_id = ?", userId),
+    playIntents: await all("SELECT sport, area, play_date, from_hour, to_hour, minutes, people, max_share, expires_at, created_at, venue_demand_opted_at, proposals_opted_at FROM play_intents WHERE user_id = ?", userId),
+    sessionProposals: await (await import("./session-proposals")).proposalsExport(userId),
     ratings: await (await import("./ratings")).ratingsExport(userId),
     receipts: await all(
       `SELECT r.kind, r.number, r.issued_at, r.total, r.lines, r.paid_via, r.customer_name, r.customer_phone, v.name AS venue
@@ -1469,6 +1472,8 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await forgetPlayer(userId);
     // Requests to play another team's booking withdrawn (a match ended, its booker told, a half paid owed back), listings ended (lib/opponents.ts).
     await (await import("./opponents")).forgetOpponentsOfUser(userId);
+    // Sessions proposed with them, still waiting or agreed, withdrawn, the other told where they had said yes (lib/session-proposals.ts).
+    await (await import("./session-proposals")).forgetProposalsOfUser(userId);
     // What they wrote to people they play with becomes "message removed"; the other side's stays for them (lib/message-privacy.ts).
     await (await import("./message-privacy")).forgetMessagesOfUser(userId);
     // Off every waiting list. A place they were waiting for, or were offered,

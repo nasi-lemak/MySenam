@@ -43,7 +43,7 @@ where something new belongs, is in [documentation](development/documentation.md)
 | Paying online, holds and deposits, stored credit and its ownership, gift vouchers, split costs, extras, counter sales, company accounts | [Payments and credit](features/payments-and-credit.md) |
 | Classes and terms, one-to-one coaching, women-only and men-only (for every programme) | [Programmes](features/programmes.md) |
 | Tournaments, competitions with divisions, competition rules and templates, results, corrections, box leagues, teams that persist across events, leagues of teams and fixture lists | [Tournaments and leagues](features/tournaments.md) |
-| Open games, suggested games and players, invitations, private games, weekly games, community groups, blocking and reporting | [Open games and matchmaking](features/matchmaking.md) |
+| Open games, suggested games and players, invitations, private games, weekly games, community groups, Make It Happen and sessions proposed between two players, blocking and reporting | [Open games and matchmaking](features/matchmaking.md) |
 | Messages between players: the contexts a conversation can be in, adults who opted in, text with no contact details, limits, a digest of notices that never carry the message, blocking, reports, moderation by the venue that owns the context; supervised youth groups (minors, with a guardian's consent, supervisors, never private; guardians who disagree; a reported adult is not told; the interim safeguards pending legal review: the launch switch, recorded custody decisions, restrictions and reviews, evidence and legal holds) | [Messages between players](features/player-messages.md) |
 | Check-in, unstaffed hours, equipment hire, notes, waivers, hire enquiries, booking alerts | [Venue operations](features/venue-operations.md) |
 | Check-in, unstaffed hours, who supervises a session (rosters, qualifications), equipment hire, notes, waivers, hire enquiries, booking alerts | [Venue operations](features/venue-operations.md) |
@@ -176,7 +176,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0101 A thin component layer of our own, and written rules for using the brand](architecture/decisions/0101-a-thin-component-layer-and-design-rules.md) ·
 [0102 A child's place on a team is the child's; authority is whoever acts for them now](architecture/decisions/0102-a-childs-team-place-is-the-childs.md)
 [0103 A booking attempt's bookings are linked to it as they are made, and a retry reads what became of it from them](architecture/decisions/0103-booking-attempts-linked-to-their-bookings.md) ·
-[0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md)
+[0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md) ·
+[0111 Sessions proposed between two players feed open games, by published rules](architecture/decisions/0111-sessions-proposed-between-two-players.md)
 
 ## Integrations
 

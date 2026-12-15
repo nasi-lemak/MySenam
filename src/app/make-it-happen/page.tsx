@@ -16,6 +16,11 @@ import { listAreas, sportsOfferedAt } from "@/lib/store";
 import { INTENT_DAYS, INTENT_LENGTHS, intentFromQuery, intentQuery } from "@/lib/play-intent";
 import { makeItHappen } from "@/lib/make-it-happen";
 import { myPlayIntents } from "@/lib/play-intents";
+import { myProposalConsents, myProposals, sessionCandidates, type CandidatesResult } from "@/lib/session-proposals";
+import { ProposalConsent } from "@/components/play/ProposalConsent";
+import { SessionPlayers } from "@/components/play/SessionPlayers";
+import { SessionProposals } from "@/components/play/SessionProposals";
+import { MakeItHappenAlternatives } from "@/components/play/MakeItHappenAlternatives";
 import { addDays, formatHour, todayISO } from "@/lib/time";
 import { currencySymbol, money, shortDate } from "@/lib/region";
 
@@ -33,6 +38,11 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
   const user = token ? await getUserByToken(token).catch(() => null) : null;
   const [t, sports, areas, saved] = await Promise.all([serverT(), sportsOfferedAt(undefined, { courtsOnly: true }), listAreas(), user ? myPlayIntents(user.id) : Promise.resolve([])]);
   const demandConsents = new Set(user ? await myVenueDemandConsents(user.id) : []);
+  const pairing = new Set(user ? await myProposalConsents(user.id) : []);
+  const proposals = user ? await myProposals(user.id) : [];
+  // Players for the person's own requests they let compatible players propose on: the three soonest, each a court search.
+  const candidates = new Map<string, CandidatesResult>();
+  if (user) for (const s of saved.filter(s => pairing.has(s.id) && s.people === 1).slice(0, 3)) candidates.set(s.id, await sessionCandidates(user.id, s.id));
   const intent = intentFromQuery(q, sports, areas);
   const run = q.run === "1";
   const result = run && intent ? await makeItHappen(intent, user?.id ?? null) : null;
@@ -98,8 +108,10 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
       <div className="pt-3">{form}</div>
     </details> : <div className={card}>{form}</div>}
     {result && intent && <>
+      {result.nothing && <MakeItHappenAlternatives intent={intent} alternatives={result.alternatives} />}
       <p className="text-sm text-slate-600">{t("intent.liveExplain")}</p>
-      <section className={card}>
+      {/* With nothing found as asked, the empty lists are left out: the sentence and the alternatives above say it. */}
+      {!result.nothing && <><section className={card}>
         <h2 className="text-xl font-bold">{t("intent.joinTitle")}</h2>
         <p className="text-sm text-slate-600">{t("intent.joinExplain")}</p>
         {result.games.length === 0 ? <p>{t("intent.noGames")}</p> : <ul className="divide-y divide-slate-200">
@@ -134,7 +146,7 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
         <div className="flex flex-wrap gap-4">
           <Link href={result.courtSearch} className={action}>{t("intent.allCourts")}</Link>
         </div>
-      </section>
+      </section></>}
       {result.venues.length > 0 && <section className={card}>
         <h2 className="font-semibold">{t("intent.venues")}</h2>
         <p className="text-sm text-slate-600">{t("intent.venuesExplain")}</p>
@@ -142,8 +154,9 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
       </section>}
       <section className={card}>
         <h2 className="font-semibold">{t("intent.notFound")}</h2>
-        {/* Other players are found only by the ways that already exist (ADR 0016): a game hosted and opened to them,
-            the suggested-game emails a player turns on, and being suggested to hosts, which is opt-in for adults. */}
+        {/* Other players are found by the ways that feed the one game system (ADR 0016, 0111): a game hosted and opened to
+            them, the suggested-game emails a player turns on, being suggested to hosts, and a saved request's own yes to
+            sessions proposed by compatible players; each opt-in, for declared adults. */}
         <p className="text-sm">{t("intent.hostExplain")}</p>
         <ButtonLink href={result.hostSearch} variant="secondary">{t("intent.host")}</ButtonLink>
         {user ? <>
@@ -156,14 +169,20 @@ export default async function MakeItHappenPage({ searchParams }: { searchParams:
         </>}
       </section>
     </>}
+    {user && proposals.length > 0 && <SessionProposals proposals={proposals} />}
     {user && <section id="saved" className={card}>
       <h2 className="text-xl font-bold">{t("intent.savedTitle")}</h2>
       {saved.length === 0 ? <p className="text-sm">{t("intent.savedEmpty")}</p> : <ul className="divide-y divide-slate-200">
-        {saved.map(s => <li key={s.id} className="space-y-2 py-3">
+        {saved.map(s => <li key={s.id} className="min-w-0 space-y-2 py-3">
           <p className="font-semibold">{sportLabel(t, s.sport)} · {s.area}</p>
           <p className="text-sm">{shortDate(s.date, t.locale, true)} · {time(s.fromHour, s.toHour)} · {t("intent.people")}: {s.people}</p>
           <Link href={"/make-it-happen?run=1&" + intentQuery(s)} className={action}>{t("intent.searchAgain")}</Link>
           <VenueDemandConsent key={s.id + ":" + demandConsents.has(s.id)} id={s.id} on={demandConsents.has(s.id)} />
+          <ProposalConsent key={s.id + ":pair:" + pairing.has(s.id)} id={s.id} on={pairing.has(s.id)} people={s.people} />
+          {(() => {
+            const found = candidates.get(s.id);
+            return found?.ok ? <SessionPlayers intentId={s.id} date={s.date} players={found.players} gameFirst={found.gameFirst} /> : null;
+          })()}
           <PlayIntentAction removeId={s.id} />
         </li>)}
       </ul>}
