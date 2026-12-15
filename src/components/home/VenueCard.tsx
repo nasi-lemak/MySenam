@@ -11,6 +11,7 @@
  * the next free time for the page's activity, else the first activity the card prices, a tap to the booking form with
  * it picked (components/home/NextFreeLine.tsx).
  */
+import { PLAYER_CARD, PLAYER_CLICKABLE } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { ActivityGlyph } from "@/components/Glyph";
 import { FavouriteButton } from "@/components/home/FavouriteButton";
@@ -60,10 +61,10 @@ export function VenueCard({
   const nextSport = sport ? (rows[0]?.price ? sport : "") : (rows.find((r) => r.price)?.sport ?? "");
   return (
     <div
-      className="relative flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-brand-500 motion-reduce:transition-none"
+      className={`${PLAYER_CARD} ${PLAYER_CLICKABLE} relative flex flex-col overflow-hidden`}
       data-testid={`venue-card-box-${venue.id}`}
     >
-      <Link href={href} className="group flex flex-1 flex-col" data-testid={`venue-card-${venue.id}`}>
+      <Link href={href} className="group flex flex-1 flex-col focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus" data-testid={`venue-card-${venue.id}`}>
         {/* The same height with a photo or without, so no card looks lesser for having none. */}
         <div className="flex aspect-[16/9] items-center justify-center bg-brand-50 text-4xl" style={cover ? { backgroundColor: cover.color } : undefined}>
           {cover ? (
@@ -85,7 +86,7 @@ export function VenueCard({
             </span>
           )}
         </div>
-        <div className="flex flex-1 flex-col p-5">
+        <div className="flex flex-1 flex-col p-4 sm:p-5">
           <div className="text-lg font-semibold group-hover:text-brand-700">
             {venue.name}
             {venue.access === "members" && (
@@ -99,12 +100,12 @@ export function VenueCard({
           <ul className="mt-3 space-y-1 text-sm" data-testid="venue-card-prices">
             {rows.slice(0, SHOWN).map(({ sport: s, price: p }) =>
               p ? (
-                <li key={s} className="flex items-baseline justify-between gap-x-3">
+                <li key={s} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="min-w-0 font-medium text-slate-800">
                     <ActivityGlyph sport={s} /> {sportLabel(t, s)}
                     {sport && <span className="font-normal text-slate-600"> · {nounCount(t, p.noun, p.count)}</span>}
                   </span>
-                  <span className="shrink-0 text-right font-semibold text-brand-700">{startingPriceText(t, p, true)}</span>
+                  <span className="max-w-full text-right font-semibold text-primary">{startingPriceText(t, p, true)}</span>
                 </li>
               ) : (
                 // Sold here only as classes: no hourly price to give.
