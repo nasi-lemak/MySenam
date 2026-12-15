@@ -1117,6 +1117,32 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 15 December 2026, commit `ae39fda` (the post-integration refinement on `claude/refinement-dec2026`: owner decisions D1 to D19, map tiles, the counter code, matchmaking and group plans, filling empty courts, doors and suspensions, recovery and renewals, report definitions, accessibility, the dictionary split, the Edge package, and the security and rendered reviews; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`ae39fda04c46c2f596f555c201bd61620911c0ed`, tree clean, source digest `96f80710ca4608b8dfbf308b144449bd0110e743aa96a146fe3f3ded245222bb` (the same before
+and after the run). Started 11:51 UTC on 15 December (19:51, Malaysian time), 6357 seconds; the disk was 74.2% used at the start. Report:
+`artifacts/verify/ae39fda04c46-1797335491384.json` (not committed). Typecheck, lint, documentation (229 of 229), PGlite (9,950 passed, 18 skipped, the
+PostgreSQL-only tests), PostgreSQL 19 (9,972 of 9,972), build, browser tests (24 of 24) and acceptance scenarios (113 of 113) passed. It verifies
+everything since `3cafbeb`, the refinement recorded in [the refinement tracker](../audits/refinement-2026-12-15.md), with twelve new migrations,
+`0461_entry_reversals.sql` to `0516_team_invitation_declined.sql`. Among the new tests: map tiles from one configuration with an origin-only referrer
+(`tests/map-config.test.ts`, `tests/components/pin-map.test.tsx`, `tests/e2e/map-tiles.e2e.ts`, against a local tile fixture), the six-digit counter code
+(`tests/counter-promo.test.ts`, `tests/components/counter-promo-code.test.tsx`), sessions proposed between two players
+(`tests/session-proposals.test.ts`, `tests/components/session-proposals.test.tsx`), group-plan voting (`tests/group-plan-voting-migration.test.ts`), a
+failed door admission reversed and suspension kinds kept apart (`tests/entry-reversals.test.ts`, `tests/suspension-kinds.test.ts`), scoped gateway
+credentials (`tests/gateway-credentials.test.ts`, `tests/components/gateways-panel.test.tsx`), booking recovery and guardian access without S38 reopened
+(`tests/booking-recovery.test.ts`, `tests/booking-access-migration.test.ts`), one definition per report term (`tests/report-definitions.test.ts`,
+`tests/report-answers.test.ts`), accessible names (`tests/label-in-name.test.ts`) and the dictionary in parts (`tests/phrase-parts.test.ts`). New open
+limitations: B191 to B254 and S49 to S64, less those fixed in this round. One full run failed before it: `a10b2cf` (one component test expecting the
+Malay favourite label changed for B245, three acceptance scenarios expecting dates as numbers where the coach page, the staff competitions list and team
+invitations now write them in words, and one not scrolling to the Family section, which is drawn as it nears the screen; the PostgreSQL stage was blocked
+because the Docker daemon had stopped when the container restarted), fixed in the tests in `ae39fda` with no assertion loosened.
+Its build: `mysenam-build.tar.gz`, 33,210,411 bytes, SHA-256 `d8977f89d59413ae72539777f5a8303f298c8cb24b9d4d8d3dfdf1ec67ce07e6`, build digest
+`20f0629c5b74326db4225ef723174501c2c09cf5466e7ade4e00a1594d05a95c`.
+**This is not CI** (no GitHub Actions job was started), **not production readiness, and not a run of `mysenam-deploy` on a real Droplet**; no payment,
+messaging, storage, sign-in, map-tile or venue-equipment integration was checked against a real service.
+
 #### 15 December 2026, commit `52e3308` (the integration of draft pull requests #1 to #54 on `claude/integration-dec2026`, reviewed, corrected and consolidated; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
