@@ -62,6 +62,8 @@ export interface PublicCoach {
 }
 
 export interface CoachFilter {
+  /** Internal lookup of a bounded set of coaches; never bypasses public listing rules. */
+  coachIds?: number[];
   /** A storefront's own venues. */
   venueIds?: number[];
   near?: { lat: number; lng: number; km: number };
@@ -136,6 +138,10 @@ function distanceKmSql(near: { lat: number; lng: number }): { sql: string; param
 function reachSql(filter: CoachFilter): { sql: string; params: unknown[] } {
   const clauses = ["co.active = 1", listRule(filter.venueIds)];
   const where: unknown[] = [];
+  if (filter.coachIds) {
+    clauses.push("co.id = ANY(?::int[])");
+    where.push(filter.coachIds);
+  }
   if (filter.venueIds) {
     clauses.push(`v.id IN (${filter.venueIds.map(() => "?").join(",")})`);
     where.push(...filter.venueIds);
