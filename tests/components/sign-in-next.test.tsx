@@ -99,8 +99,8 @@ describe("a forgotten password", () => {
     route = (u) => (u === "/api/auth/reset" ? json({ ok: true }) : undefined);
     for (const [next, to] of [
       ["%2Fvenue%2F4%3Fdate%3D2030-05-01", "/venue/4?date=2030-05-01"],
-      ["%2F%2Fevil.example", "/account"],
-      ["", "/account"],
+      ["%2F%2Fevil.example", "/"],
+      ["", "/"],
     ]) {
       at(`/reset-password?kind=user&token=abc${next ? `&next=${next}` : ""}`);
       await show(<ResetPasswordPage />);

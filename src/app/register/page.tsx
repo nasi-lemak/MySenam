@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { SIGN_UP_NEXT } from "@/lib/registration-shared";
-import { safePath } from "@/lib/safe-path";
+import { customerNext } from "@/lib/safe-path";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { Button } from "@/components/ui/Button";
 
@@ -113,15 +113,15 @@ export default function RegisterPage() {
   );
 }
 
-/** Where the sign-up started from, if it was in this browser (src/app/login/page.tsx); else the account page. Used once. */
+/** Where the sign-up started from, if it was in this browser (src/app/login/page.tsx); else the homepage. Used once. */
 function takeNext(): string {
   try {
     const next = window.localStorage.getItem(SIGN_UP_NEXT);
     window.localStorage.removeItem(SIGN_UP_NEXT);
     // Only a page on this site (lib/safe-path.ts): storage is the browser's, not ours.
-    return safePath(next);
+    return customerNext(next);
   } catch {
-    // No storage: the account page.
+    // No storage: the homepage.
   }
-  return "/account";
+  return customerNext(null);
 }

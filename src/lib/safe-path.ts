@@ -49,6 +49,11 @@ export function safePath(next: string | null | undefined, fallback = "/account")
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+/** Customer authentication defaults to discovery; profile/phone flows keep their own fallback. */
+export function customerNext(next: string | null | undefined): string {
+  return safePath(next, "/");
+}
+
 /**
  * Why a sign-in came back refused, as the sign-in page may say it: one of
  * these codes, each a phrase of its own (`auth.err.<code>`); anything else in

@@ -135,7 +135,7 @@ describe("signing in with Google", () => {
     expect(started.pending.next).toBe("/venue/1?date=2026-11-01");
     expect(decodePending(encodePending(started.pending))).toEqual(started.pending);
     expect(decodePending("not-json")).toBeNull();
-    for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example", null, ""]) expect(safeNext(bad)).toBe("/account");
+    for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example", null, ""]) expect(safeNext(bad)).toBe("/");
   });
 
   it("makes an account the first time, with no password and no phone, and finds it after", async () => {

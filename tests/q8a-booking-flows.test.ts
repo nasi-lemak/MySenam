@@ -135,7 +135,7 @@ describe("where signing in sends the browser next (X2-1)", () => {
     ];
     for (const next of bad) {
       expect(safePath(next), String(next)).toBe("/account");
-      expect(safeNext(next), String(next)).toBe("/account");
+      expect(safeNext(next), String(next)).toBe("/");
     }
     expect(safePath("//evil.example", "/")).toBe("/");
   });
@@ -146,9 +146,9 @@ describe("where signing in sends the browser next (X2-1)", () => {
     vi.stubEnv("MYSENAM_URL", "https://mysenam.my");
     const start = await import("../src/app/api/auth/google/route");
     for (const [asked, kept] of [
-      ["/%09/evil.example", "/account"],
-      ["/%5Cevil.example", "/account"],
-      ["%2F%2Fevil.example", "/account"],
+      ["/%09/evil.example", "/"],
+      ["/%5Cevil.example", "/"],
+      ["%2F%2Fevil.example", "/"],
       ["/games", "/games"],
     ]) {
       resetRateLimits();
