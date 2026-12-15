@@ -2593,7 +2593,12 @@ word, their activity's where they have none (*Lane* and *Any lane* at a pool,
 (`GET /api/availability` answers `nouns`). A failed read of the times says
 so with *Try again*. Booked, the
 confirmation links to the booking's own My Booking link (*View my booking*;
-`POST /api/bookings` answers `link`), and a weekly booking's calendar file
+`POST /api/bookings` answers `link`) and says to keep that link: it, the link in
+the confirmation message, or the account the booking is on opens it later, and
+the code and phone number alone only find it ([S38](../roadmap/known-limitations.md#operations-and-security-s)).
+The confirmation's email and text message say the same (`msg.confirmedLink`,
+`msg.seriesLink`); WhatsApp keeps the template Meta approved
+([templates](../integrations/whatsapp-templates.md)). A weekly booking's calendar file
 holds every session, each with its code. Joined to a waiting list, a signed-in
 customer is shown the way to their lists on the account page.
 
@@ -2609,9 +2614,14 @@ same page, by its own code and the number it was booked with, with everything
 the page offers, and *All my bookings* goes back to the list. *Find a booking by
 its code* stays, folded, for one the account does not hold (made at the counter
 under another number, or under another address). Signed out, the page asks for
-the code and phone and shows the venue contact and an option to email a recovery link. The link lasts 30 minutes and goes to the address already on the booking. If no email is available, the customer can use the original signed link or contact the venue. Signing in lists the bookings made
-with the account or with the email address it confirmed (a booking by phone
-alone is never tied to an account). The account's list comes with the page
+the code and phone and shows the venue contact and the ways to
+[get the booking's link again](#getting-a-bookings-link-again): by email to the
+address on the booking, from the venue's counter, or, signed in with a checked
+number, *Add it to my account*. Signing in lists the bookings made
+with the account, under the email address it confirmed, claimed by its checked
+number, or made by the venue for its children through its own relationship to
+them ([below](#bookings-on-the-account); a number that merely matches never ties a
+booking to an account). The account's list comes with the page
 ([drawn on the server](#my-booking-drawn-on-the-server)), so the page asks
 nothing of its own as it opens (`src/components/MyBookingsList.tsx`;
 `tests/components/q8a-customer-flows.test.tsx`,
@@ -2643,8 +2653,9 @@ that is not the booking's own (forged, or another booking's with this code put
 in it) opens nothing, even for the account whose booking the code is: a link
 never shows more than the booking it was made for. A guardian of a child on somebody
 else's booking is not its booker, and is shown none of it here ([a family's
-sessions](#a-familys-sessions)); nor is an account that merely holds the same
-phone number. Anybody else, signed in or not, gets the lookup by code and
+sessions](#a-familys-sessions)), unless the venue booked the child through that
+guardian's own relationship ([who may do what](#who-may-do-what-with-a-booking));
+nor is an account that merely holds the same phone number. Anybody else, signed in or not, gets the lookup by code and
 phone as before, the code from the address filled in, drawn the same for a
 booking that exists as for one that does not: nothing of the booking (its
 booker, number, venue, court or price) is in the page or in what it hands the
@@ -2695,7 +2706,7 @@ nor in the address of any request the page makes: a read by code sends it in
 a header, a change in its body
 ([security](../architecture/security.md#a-bookings-phone-never-in-an-address)).
 The link runs out 30 days after the booking's day (`Q8A_LINK_EXPIRED`: type
-the code and phone to request recovery). A series' and a group's messages link to their
+the code and phone to [get it again](#getting-a-bookings-link-again)). A series' and a group's messages link to their
 first booking.
 
 ### Bookings on the account
@@ -2751,7 +2762,12 @@ reminder does. A claimed waiting-list offer
 can be shared, added to a calendar and, where the venue's address is known,
 found on a map.
 That is where every message about them already went. An address only typed
-in, never proved, shows nothing; a phone number never does. Nothing moves:
+in, never proved, shows nothing; a phone number alone never does. Two more
+kinds made without an account are on it too (ADR 0109, migration 0475): one the
+account [claimed](#getting-a-bookings-link-again) by its code with the number it
+has checked (`claimed_by_user_id`), and one the venue made for the account's
+children through its own live relationship to each of them (`via_guardian_id`;
+[who may do what](#who-may-do-what-with-a-booking)). Nothing moves:
 the booking keeps no account, so the venue's records, limits and any
 participant on it are as they were; the account may cancel it, take somebody
 off it, and do what My Booking does with it.
@@ -2832,9 +2848,11 @@ or the court), the venue, when, and whether this account booked it.
 - **A lesson names its coach** by the name the venue shows them by (the owner's
   decision on B144), to every guardian who acts for the child now, whichever of them
   booked it; never the coach's email, link or anything else the venue keeps of them.
-- **Acting on it.** A booking the account made is acted on from its own card above. On a
-  class place somebody else booked, a guardian may say the child
-  [can't come](programmes.md#cant-come-to-a-class); only whoever booked it may cancel it.
+- **Acting on it.** A booking the account made is acted on from its own card above, and so
+  is one the venue's counter made for the child through this guardian's own relationship
+  ([who may do what](#who-may-do-what-with-a-booking)). On a class place somebody else
+  booked, a guardian may say the child [can't come](programmes.md#cant-come-to-a-class);
+  only whoever booked it may cancel it.
 - **Each child's row** among the people the account manages links to the child's
   ratings (`/ratings?for=<id>`, that child's alone) and attendance (the account page's
   *Attendance*, that child's alone), each read through the guardian's live
@@ -2862,6 +2880,65 @@ gone while the guardianship is paused or revoked and back once confirmed, with n
 field in the answer) and `tests/components/family-and-cant-come.test.tsx`
 (the account page's order and class name, the family's sessions, each child's links and
 the copy's tick box, one child's attendance and ratings).
+
+### Getting a booking's link again
+
+A booking's code and phone only find it (S38): *Booking found — verify access*, its code
+and the venue's contact, never the booking. Whoever has lost its signed link gets it back
+one of three ways, none of which needs an SMS or WhatsApp to be set up
+(`src/lib/booking-recovery.ts`; [ADR 0109](../architecture/decisions/0109-booking-recovery-and-guardian-access.md)):
+
+- **By email, to the address on the booking.** *Email me my booking link again* sends the
+  booking's own link (lasting as its confirmation's does: to 30 days after its day, 14 days
+  from now at least) to the address already on the booking, never to one typed in
+  (`POST /api/bookings/recover`). The page says the same whatever was typed: whether the
+  code and phone match, the booking has an email, or nothing more may be sent. One booking
+  is sent at most one in 15 minutes and three a day; each address may ask six times an
+  hour, within the lookup's limit ([security](../architecture/security.md#rate-limiting)).
+- **At the counter.** *Customer's link* on a booking's row in the staff bookings list: the
+  member of staff checks it is the person whose booking it is, says how in a few words
+  (an identity number is refused), and shows the link as a QR code for the customer to
+  scan (the link below it) or emails it to the address on the booking
+  (`POST /api/admin/bookings/link`). Front desk and managers of the booking's venue only;
+  the staff activity log keeps who, which booking, how and why (*Gave a customer their
+  booking's link again, at the counter*).
+- **By the account's checked number.** Signed in, *Add it to my account* puts a booking
+  made without an account on the account where the phone number the account has checked
+  (`src/lib/phone-check.ts`: a code sent to it, or a WhatsApp message from it) is the
+  booking's, unchanged since (`POST /api/bookings/claim`), with the rest of its weekly
+  series on that number. Never a booking naming a child, one made with an account or one
+  under another account's proved address: each of those, and a code that does not exist,
+  gets the same answer. Without a checked number it says to check it first; an install
+  that cannot check numbers offers nobody this.
+
+Email delivery is the [email integration](../integrations/messaging.md), not yet verified
+against the live provider. Tests: `tests/booking-recovery.test.ts`,
+`tests/booking-phone.test.ts`.
+
+### Who may do what with a booking
+
+Decided by the owner (S38, D14, D19; [ADR 0109](../architecture/decisions/0109-booking-recovery-and-guardian-access.md))
+and enforced by the routes, never by what a page hides: every customer route that shows a
+booking whole or changes it asks `mayManageBooking` (`src/lib/booking-management.ts`: its
+signed link, or the signed-in account it is on, `ACCOUNT_BOOKING` in `src/lib/store.ts`),
+and every staff route asks the member of staff's venue.
+
+| | See the session (child, place, time) | See the booking whole (code, price, payment, who is on it) | Door code | Change, cancel | Refund | Pay, split the cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| **The booker**: the account it was made with, under its proved address or claimed by its checked number; or whoever holds its signed link | Yes | Yes | Yes | Yes | Back the way it was paid | Yes |
+| **The guardian the venue booked the child through** (the child's live guardian on the booking's number, kept on the child's place; every child on it booked through their own) | Yes | Yes | Yes | Yes | Back the way it was paid, never to the guardian | Yes |
+| **The child's other guardians** (live) | Yes, under *Your family's sessions*, naming their own children only | No | No | *Can't come* for a class place; no cancel | No | No |
+| **The child** (a participant, with a login of their own or not) | No | No | No | No | No | No |
+| **The code and phone alone**, or an adult on the same number | No: *Booking found — verify access*, its code and the venue's contact | No | No | No | No | Pay only (`POST /api/payments`) |
+| **The venue's staff** (its front desk and managers; never another venue's) | Yes | Yes | Let in at the counter | Yes, on the record | As the booking's terms and the staff roles (`src/lib/roles.ts`) allow; back the way it was paid | Take payment at the counter |
+
+A guardian's access goes at the next read when the relationship is revoked, paused for a
+manager's review or archived, and comes back when a pause is lifted. A child's place
+booked before migration 0475, or on a number two of the child's guardians share, keeps no
+relationship: the guardian gets the link at the counter (B203). Tests:
+`tests/booking-recovery.test.ts` (each row, action by action),
+`tests/booking-access-migration.test.ts`, `tests/booking-phone.test.ts`,
+`tests/family-bookings.test.ts`.
 
 ## Your booking link and QR poster
 

@@ -190,6 +190,7 @@ const zh: Record<keyof typeof en, string> = {
   "act.nothingInPeriod": "此期间没有记录。",
   "act.a.bookingCreated": "预订",
   "act.a.bookingOverride": "在场地预订规则之外预订或调整",
+  "act.a.linkReissued": "在柜台再次给顾客其预订链接",
   "act.a.signoffAdded": "确认某人可参加某项活动",
   "act.a.signoffRevoked": "撤销一项资格确认",
   "act.a.activityCreated": "添加场馆自有活动",

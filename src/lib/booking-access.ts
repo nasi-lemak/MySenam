@@ -12,8 +12,10 @@ import { keyedHash } from "./secrets";
  * key (lib/secrets.ts `keyedHash`), so it cannot be made up from a booking
  * code; unlike it, it runs out: 30 days after the booking's day, and never
  * sooner than 14 days after it was made. The phone number is never in it.
- * Whoever holds the link may do what the code and phone allow, as the
- * person the message was sent to.
+ * Whoever holds the link may see the booking whole and manage it, as the
+ * person the message was sent to; the code and phone alone only find it
+ * (S38). Sent again on request only to the address on the booking, or given
+ * at the counter by staff who checked who asks (lib/booking-recovery.ts).
  */
 
 /** Days after the booking's day the link keeps working. */
@@ -39,12 +41,6 @@ export function bookingLinkToken(code: string, date: string, now = Date.now()): 
 /** The path that opens the booking on My Booking, to put after the site's (or the venue's storefront's) address. */
 export function bookingLinkPath(code: string, date: string, now = Date.now()): string {
   return `/my-booking?code=${encodeURIComponent(code.trim().toUpperCase())}&t=${bookingLinkToken(code, date, now)}`;
-}
-
-/** Recovery links sent to the booking's existing email, not returned by the lookup. */
-export function bookingRecoveryPath(code: string, now = Date.now()): string {
-  const expires = Math.floor((now + 30 * 60_000) / 1000);
-  return `/my-booking?code=${encodeURIComponent(code.trim().toUpperCase())}&t=${expires.toString(36)}.${sign(code, expires)}`;
 }
 
 export type LinkCheck = "ok" | "expired" | "invalid";

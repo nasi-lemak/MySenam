@@ -53,6 +53,11 @@ export const POLICIES = {
   /** Booking codes are short, so lookup/cancel are guessable without this. */
   bookingLookup: { limit: 20, windowMs: 10 * MINUTE },
   /**
+   * Asking for a booking's link by email again (`/api/bookings/recover`, lib/booking-recovery.ts), per address, on top of
+   * the lookup's: each sends mail, so fewer than a lookup. Each booking is held to its own allowance besides, silently.
+   */
+  bookingRecovery: { limit: 6, windowMs: 60 * MINUTE },
+  /**
    * The booker's split read (who has paid each share), asked by every unpaid booking on the account page and My
    * Booking as they open, so apart from lookups. Its answer is the same for a wrong code or number as for a booking
    * not split, so it tells a guesser nothing a lookup would not, unless both are right and the booking is split.

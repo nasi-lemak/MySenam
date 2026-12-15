@@ -35,6 +35,7 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "tournament.no_show_decided": "dy1.act.noShow",
   "tournament.day_settings": "dy1.act.settings",
   "booking.override": "act.a.bookingOverride",
+  "booking.link_reissued": "act.a.linkReissued",
   "booking.policy_overridden": "r9.act.policyOverridden",
   "booking.window_overridden": "safe1.act.windowOverridden",
   "phone.blocked": "r9.act.phoneBlocked",

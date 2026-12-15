@@ -3,7 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { holdBookingLink, withBookingPhone, withBookingManagement, bookingJsonHeaders } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Booking, Court } from "@/lib/types";
 import { formatHour, hoursUntilSlot, todayISO } from "@/lib/time";
 import { downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-links";
@@ -99,14 +99,18 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   const [phone, setPhone] = useState(start.found?.booking.phone ?? "");
   const [result, setResult] = useState<Result | null>(start.found);
   const [managementToken, setManagementToken] = useState<string | null>(null);
-  // The link the page was opened by goes with every request about this booking, from each part of the page (S38).
-  useEffect(() => {
+  // The link the page was opened by goes with every request about this booking, from each part of the page (S38). Held in
+  // a layout effect, as the address's link is read below: both run before any part of the page asks for its own state on
+  // being drawn (the extras, a class place's make-ups), so none asks without it.
+  useLayoutEffect(() => {
     holdBookingLink(managementToken);
     return () => holdBookingLink(null);
   }, [managementToken]);
   const [recovery, setRecovery] = useState<{ code: string; phone: string; venue: { name: string; contact: VenueContactInfo | null } | null } | null>(null);
   const [recoverySent, setRecoverySent] = useState(false);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
+  // Signed in: asking for it on the account by the number the account has checked (lib/booking-recovery.ts), and why not.
+  const [claimRefused, setClaimRefused] = useState<string | null>(null);
   // Signed in: the account's bookings, listed so nobody types a code (null signed out), read with the page.
   const mine: UserBookingRow[] | null = start.mine;
   const signedIn = start.signedIn;
@@ -159,6 +163,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       holdBookingLink(null);
       setRecovery(null);
       setRecoverySent(false);
+      setClaimRefused(null);
       setKept(null);
       setRefunded([]);
       setJustCancelled([]);
@@ -203,11 +208,12 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   }, [signedIn]);
 
   // Opened by its own link: kept on this device by that link, as a lookup keeps it, so it is offered here again. The link
-  // is the address's own: the page was sent none.
-  useEffect(() => {
+  // is the address's own: the page was sent none. Held at once, before the parts of the page ask for their own state.
+  useLayoutEffect(() => {
     const found = start.found;
     if (start.via !== "link" || !found) return;
     const token = new URLSearchParams(window.location.search).get("t");
+    if (token) holdBookingLink(token);
     if (token) setManagementToken(token);
     if (token)
       rememberBooking({
@@ -255,6 +261,27 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       setRecoverySent(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("mine.lookupFailed"));
+    } finally { setRecoveryBusy(false); }
+  }
+
+  /** Signed in: put the booking on the account by the number it has checked, then open it as the account's. */
+  async function claimRecovered() {
+    if (!recovery) return;
+    setRecoveryBusy(true);
+    setClaimRefused(null);
+    try {
+      const res = await fetch("/api/bookings/claim", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: recovery.code }),
+      });
+      const data = await readJson(res);
+      if (!res.ok) {
+        setClaimRefused(translateError(t, data) || t("mine.claimRefused"));
+        return;
+      }
+      await open({ code: recovery.code, phone: recovery.phone });
+    } catch {
+      setClaimRefused(t("mine.claimRefused"));
     } finally { setRecoveryBusy(false); }
   }
 
@@ -520,6 +547,13 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           <p className="text-sm text-slate-700">{t("mine.recoveryNote")}</p>
           {recoverySent ? <p role="status" className="text-sm text-slate-700">{t("mine.recoverySent")}</p> :
             <button type="button" disabled={recoveryBusy} onClick={() => void requestRecovery()} className="min-h-11 rounded-lg bg-brand-600 px-4 font-semibold text-white disabled:opacity-50">{t("mine.recoverySend")}</button>}
+          {signedIn && (
+            <div className="space-y-1">
+              <button type="button" disabled={recoveryBusy} onClick={() => void claimRecovered()} className="min-h-11 rounded-lg border border-brand-600 px-4 font-semibold text-brand-700 disabled:opacity-50">{t("mine.claimButton")}</button>
+              <p className="text-xs text-slate-600">{t("mine.claimNote")}</p>
+              {claimRefused && <p role="alert" className="text-sm text-red-700">{claimRefused}</p>}
+            </div>
+          )}
           {recovery.venue && <VenueContact t={t} venue={recovery.venue.name} contact={recovery.venue.contact} code={recovery.code} className="text-sm" />}
         </section>
       )}

@@ -111,11 +111,21 @@ names one booking only, and runs out 30 days after the booking's day (never
 sooner than 14 days after it was made); the phone number is never in it. Whoever
 holds it can open the full booking and authorise its individual cancellation.
 `POST /api/payments` also takes it in place of the phone. A guest lookup with
-the booking code and phone shows only the code and venue contact. It can
-request a 30-minute recovery link to the existing email address on the booking,
-subject to the lookup rate limit and per-booking mail deduplication. The
-response gives the same acknowledgement regardless of email availability. It goes where the
-booking's messages already go, so it gives nobody more than the inbox did.
+the booking code and phone shows only the code and venue contact. It can ask
+for the booking's own link again by email, sent only to the address already on
+the booking, never to one in the request; the answer is the same `{ok: true}`
+whether or not the code and phone match, the booking has an email, or its
+allowance (one in 15 minutes and three a day per booking, counted in the
+outbox) is spent, and each address is held to the lookup's limit and six an
+hour of its own ([rate limiting](#rate-limiting)). It goes where the booking's
+messages already go, so it gives nobody more than the inbox did. The venue's
+counter can give the link again, as a QR code on the staff screen or by email to
+that address, to somebody its staff have checked, with who, how and why in the
+staff activity log; and a signed-in account whose checked number is the
+booking's can claim a booking made without an account, never one naming a
+child ([ADR 0109](decisions/0109-booking-recovery-and-guardian-access.md),
+`src/lib/booking-recovery.ts`; [getting a booking's link
+again](../features/booking.md#getting-a-bookings-link-again)).
 My Booking, which it opens, sends no referrer at all and is never cached
 ([response headers](#response-headers)); other pages keep it out of other
 sites' logs by the referrer policy (`strict-origin-when-cross-origin`), and
@@ -154,8 +164,9 @@ log) keep. One small helper does it for every page and route
   every other change by code and its door code need its signed link (in
   `X-Booking-Link`, or `token` in a change's body) or the signed-in account it
   is on (`mayManageBooking`, `mayManageSeries` in
-  `src/lib/booking-management.ts`), and otherwise answer
-  `BOOKING_MANAGEMENT_REQUIRED`. My Booking, opened by the link, holds it and
+  `src/lib/booking-management.ts`; which accounts a booking is on, and so who
+  may do what, is [one table](../features/booking.md#who-may-do-what-with-a-booking)),
+  and otherwise answer `BOOKING_MANAGEMENT_REQUIRED`. My Booking, opened by the link, holds it and
   sends it with each request its panels make (`holdBookingLink`).
 - What they answer with a booking is `Cache-Control: private, no-store`, since
   a cache keyed by address alone would not see the phone that proved it.
@@ -406,7 +417,7 @@ per client IP (`src/lib/rate-limit.ts`), returning `429` with `Retry-After`:
 | Saving a [Make It Happen](../features/matchmaking.md#make-it-happen) request, or letting it count in venues' demand (`/api/my/play-intents`) | 10 per hour per account (`playIntent`) |
 | A manager's [Fill My Empty Courts](../features/pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour) (`/api/admin/court-fill`) | Reading a day's empty hours 30 per 10 min, approving a code 10 per hour, per staff account (`courtFillRead`, `courtFillApprove`) |
 | An Edge gateway's health report (`/api/v1/edge/heartbeat`) | One accepted every 10 seconds per gateway (`429` with `Retry-After` sooner), within the key's 120 per minute ([Edge gateway monitoring](../integrations/external-api.md#edge-gateway-monitoring)) |
-| Asking for a booking's recovery link (`/api/bookings/recover`), checking a class's promo code (`/api/classes/promo`), and a customer's first-time-code consent for the counter (`/api/me/counter-promo`) | The booking lookup's 20 per 10 min (recovery: also one email per booking per 15 minutes); the other two count in booking creation's 20 per hour per address, the consent also 240 an hour per account |
+| Asking for a booking's link again (`/api/bookings/recover`), claiming one by the account's checked number (`/api/bookings/claim`), checking a class's promo code (`/api/classes/promo`), and a customer's first-time-code consent for the counter (`/api/me/counter-promo`) | The booking lookup's 20 per 10 min (the link again: also six an hour per address, and one email per booking per 15 minutes and three a day, past which nothing is sent and the answer is the same); the claim counts in the lookup's; the last two count in booking creation's 20 per hour per address, the consent also 240 an hour per account |
 
 **Turning something off is never refused by a limit.** Stopping a plan's emails, taking a plan's pay link off,
 removing a saved Make It Happen request or withdrawing it from venues' demand is not counted; only turning each on
