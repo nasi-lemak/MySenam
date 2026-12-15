@@ -6,6 +6,8 @@ import { findGames, type OpenGame } from "@/lib/games";
 import { HomeNear } from "./HomeNear";
 import { HomeSearch } from "./HomeSearch";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import { UpcomingActivityPreview } from "@/components/UpcomingActivityPreview";
+import { readUpcomingPreview } from "@/lib/upcoming-preview-read";
 import { ClassCards, DropInCards, GameCards, SectionHead, SportExplorer, type SportWays } from "@/components/home/HomeDiscovery";
 import { HomeLink } from "@/components/home/HomeLink";
 import { VenueCard } from "@/components/home/VenueCard";
@@ -66,12 +68,13 @@ export default async function HomePage({
   const today = todayISO();
   // Most booked first, for the few buttons; the rest stay one pick away. The venues in view (a storefront's), not the chosen
   // area's: the buttons keep their order while someone picks an area, rather than shuffling under their finger.
-  const [sportsOffered, anyOffered, listed, found, dropIn] = await Promise.all([
+  const [sportsOffered, anyOffered, listed, found, dropIn, upcoming] = await Promise.all([
     activitiesByPopularity({ venueIds }),
     sportsOfferedAt(venueIds),
     listClasses({ openOnly: true, venueIds, from: today, to: addDays(today, 13) }).catch(() => []),
     findGames({ venueIds, limit: 60 }).catch((): OpenGame[] => []),
     dropInOffer({ venueIds }).catch((): DropInOffer => ({ sports: [], places: [] })),
+    user && marketplace ? readUpcomingPreview(user.id, t, "all").catch(() => []) : Promise.resolve([]),
   ]);
 
   // The activity the whole page is about (decision D-2, option B; ADR 0096 as amended on 10 December 2026): the
@@ -250,6 +253,7 @@ export default async function HomePage({
       </section>
 
       {/* After the search, never above it: its space is kept from the first paint, so the search never moves (DSC-06). */}
+      {user && marketplace && <UpcomingActivityPreview rows={upcoming} />}
       {usual.length > 0 && <YourUsual reserve />}
       <PlayerJourneyLinks page="home" knownSignedIn={!!user} />
 
