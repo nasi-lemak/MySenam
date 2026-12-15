@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrivalPoints, hasParkingGuidance, parseArrivalDetails, storedArrivalDetails } from "@/lib/arrival-details";
+import { arrivalPoints, arrivalWithProvenance, hasParkingGuidance, parseArrivalDetails, storedArrivalDetails } from "@/lib/arrival-details";
 import { arrivalPinDirections, arrivalVenue } from "@/lib/venue-arrival";
 
 describe("venue-authored arrival details", () => {
@@ -47,5 +47,29 @@ describe("canonical arrival destinations", () => {
       { points: Array.from({ length: 7 }, (_, i) => ({ ...point, name: String(i) })) },
     ]) expect(parseArrivalDetails(bad)).toBeUndefined();
     expect(parseArrivalDetails({ points: [] })).toBeNull();
+  });
+});
+
+
+describe("arrival coordinate submission provenance", () => {
+  const point = { kind: "parking", name: "P1", note: "", lat: 3, lng: 101 } as const;
+  it("does not upgrade a legacy pin when it is merely renamed", () => {
+    const result = arrivalWithProvenance({ points: [{ ...point, name: "Renamed", coordinateOrigin: { source: "venue-submitted", reportedMethod: "map" } }] }, { parkingPin: { lat: 3, lng: 101 } });
+    expect(result?.points?.[0].coordinateOrigin).toEqual({ source: "unknown" });
+  });
+  it("assigns the server submission channel to a changed pin, preserving the reported editing method only", () => {
+    const result = arrivalWithProvenance({ points: [{ ...point, lat: 3.1, coordinateOrigin: { source: "unknown", reportedMethod: "manual" } }] }, { points: [point] });
+    expect(result?.points?.[0].coordinateOrigin).toEqual({ source: "venue-submitted", reportedMethod: "manual" });
+    expect(storedArrivalDetails(JSON.stringify(result))).toEqual(result);
+  });
+  it("preserves saved provenance across destination reordering and note edits", () => {
+    const saved = { ...point, coordinateOrigin: { source: "venue-submitted", reportedMethod: "map" } } as const;
+    const result = arrivalWithProvenance({ points: [{ ...point, lat: 3.2 }, { ...point, note: "Different note" }] }, { points: [saved] });
+    expect(result?.points?.[1].coordinateOrigin).toEqual(saved.coordinateOrigin);
+  });
+  it("removes provenance with coordinates and rejects unsupported provider claims and duplicate pins with changed origin", () => {
+    expect(arrivalWithProvenance({ points: [{ ...point, lat: null, lng: null, coordinateOrigin: { source: "venue-submitted" } }] })?.points?.[0].coordinateOrigin).toBeUndefined();
+    expect(parseArrivalDetails({ points: [{ ...point, coordinateOrigin: { source: "google" } }] })).toBeUndefined();
+    expect(parseArrivalDetails({ points: [point, { ...point, coordinateOrigin: { source: "venue-submitted" } }] })).toBeUndefined();
   });
 });
