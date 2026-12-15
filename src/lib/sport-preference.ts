@@ -1,3 +1,4 @@
+import { preferredSport, type PlayerPreferences } from "./player-preferences";
 import { getDb } from "./db";
 import { PLAY_SPORT_ALL, readPlaySportCookie } from "./play-sport-cookie";
 import { addDays, todayISO } from "./time";
@@ -28,7 +29,7 @@ export { PLAY_SPORT_ALL, PLAY_SPORT_COOKIE, PLAY_SPORT_COOKIE_DAYS, playSportCoo
  * offered.
  */
 
-export type PlaySportSource = "url" | "activity" | "history" | "chosen" | "all";
+export type PlaySportSource = "url" | "activity" | "history" | "chosen" | "preferred" | "all";
 /** `sport` null: all sports. */
 export interface PlaySportDefault {
   sport: Sport | null;
@@ -159,6 +160,7 @@ export async function playSportDefault(input: {
   cookie?: string | null;
   offered: readonly Sport[];
   kind?: PlayKind;
+  preferences?: PlayerPreferences;
 }): Promise<PlaySportDefault> {
   const offered = new Set(input.offered);
   if (input.url !== undefined && input.url !== null) {
@@ -166,7 +168,9 @@ export async function playSportDefault(input: {
     const asked = readPlaySportCookie(input.url);
     if (asked && offered.has(asked)) return { sport: asked, source: "url" };
   }
-  if (input.viewerId !== undefined && input.viewerId !== null && offered.size > 0) {
+  const preferred = input.preferences && preferredSport(input.preferences, input.offered);
+  if (preferred) return { sport: preferred, source: "preferred" };
+  if (input.preferences?.enabled !== false && input.viewerId !== undefined && input.viewerId !== null && offered.size > 0) {
     const played = await recentPlay(input.viewerId);
     const own = input.kind && PLAY_KINDS.includes(input.kind) ? firstOffered(played.byKind[input.kind], offered, PLAY_KIND_MIN[input.kind]) : null;
     if (own) return { sport: own, source: "activity" };
