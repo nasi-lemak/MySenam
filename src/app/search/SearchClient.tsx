@@ -280,7 +280,7 @@ export default function SearchClient({
       </div>
 
       {!host && <PlayerJourneyLinks page="search" choice={{ sport, date, near, area }} />}
-      {!host && <SavedDiscovery choice={{ sport, area, near }} allowedSports={offered} onApply={(saved) => { setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
+      {!host && <SavedDiscovery choice={{ sport, area, near }} allowedSports={offered} onApply={(saved) => { if (sport !== saved.sport) setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <ActivityChooser t={t} offered={offered} classes={classes} sport={sport} onPick={setSport} />
 
