@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     const showLearning = wantsActivity(prefs, "learning");
     const options = busy && showCourts ? await usualOptions(u, 3, busy, prefs.maxCourtPrice) : [];
     const game = busy && marketplace && wantsActivity(prefs, "social") ? await routineGame(user, u, busy, prefs.minutes).catch(() => null) : null;
-    if (!showCourts && !showLearning && !game) continue;
+    if (!showCourts && !(showLearning && u.times >= 2) && !game) continue;
     const preferred = prefs.startMin !== null || prefs.minutes !== null || prefs.weekdays.length > 0;
     usual.push({ ...u, options, showCourts, showLearning, preferred, ...(game ? { game } : {}) });
   }
