@@ -59,7 +59,7 @@ export function SavedDiscovery({ choice, onApply, allowedSports }: { choice?: Jo
           </div>
         </div>
       )}
-      {current && !same && <button type="button" onClick={() => write(current)} className="min-h-11 text-sm font-semibold text-brand-700 hover:underline">{t(saved ? "journey.replaceDiscovery" : "journey.saveDiscovery")}</button>}
+      {current && !same && <div className="mt-2"><p className="text-sm text-fg-muted">{sportLabel(t, current.sport)} · {current.area || t("home.allAreas")}</p><button type="button" onClick={() => write(current)} className="min-h-11 text-sm font-semibold text-brand-700 hover:underline">{t(saved ? "journey.replaceDiscovery" : "journey.saveDiscovery")}</button></div>}
       {same && <p role="status" className="py-2 text-sm text-fg-muted">{t("journey.discoverySaved")}</p>}
       {failed && <p role="alert" className="text-sm text-red-700">{t("fav.failed")}</p>}
     </details>
