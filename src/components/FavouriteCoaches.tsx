@@ -17,17 +17,20 @@ export function useFavouriteCoaches() {
   const path = usePathname() ?? "";
   const [bookmarks, setBookmarks] = useState<CoachBookmark[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [guestPath, setGuestPath] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const version = useRef(0);
   const pending = useRef(false);
   useEffect(() => {
     const v = ++version.current;
     setBookmarks(null);
+    setGuestPath(null);
     setFailed(false);
     setBusy(false);
     pending.current = false;
     if (enabled) void signedInUser(path).then(async (user) => {
-      if (!user || version.current !== v) return;
+      if (version.current !== v) return;
+      if (!user) { setGuestPath(path); return; }
       const res = await fetch("/api/my/favourite-coaches", { cache: "no-store" });
       if (!res.ok) return;
       const data = await readJson(res);
@@ -60,7 +63,7 @@ export function useFavouriteCoaches() {
       if (v === version.current) { pending.current = false; setBusy(false); }
     }
   }
-  return { bookmarks: enabled ? bookmarks : null, busy, failed, toggle };
+  return { bookmarks: enabled ? bookmarks : null, confirmedGuest: enabled && guestPath === path, busy, failed, toggle };
 }
 
 export type CoachFavourites = ReturnType<typeof useFavouriteCoaches>;
