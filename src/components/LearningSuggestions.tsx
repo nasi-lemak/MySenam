@@ -1,4 +1,5 @@
 "use client";
+import { PLAYER_SECTION_TITLE, playerChip } from "@/components/ui/player-surface";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
@@ -32,12 +33,12 @@ export function LearningSuggestions({ facets, onPick }: { facets: { sport: Sport
   const suggested = suggestedLearningSports(history, facets);
   if (!enabled || !suggested.length) return null;
   return (
-    <section className="rounded-xl border border-line bg-surface p-4" data-testid="learning-suggestions">
-      <h2 className="font-semibold text-fg">{t("journey.learningSuggestions")}</h2>
+    <section className="space-y-1" data-testid="learning-suggestions">
+      <h2 className={PLAYER_SECTION_TITLE}>{t("journey.learningSuggestions")}</h2>
       <p className="mt-1 text-sm text-fg-muted">{t("journey.learningReason")}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {suggested.map((sport) => (
-          <button key={sport} type="button" onClick={() => onPick(sport as Sport)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand-200 px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+          <button key={sport} type="button" onClick={() => onPick(sport as Sport)} className={playerChip(false)}>
             <ActivityGlyph sport={sport} /> {sportLabel(t, sport)} <span aria-hidden="true">›</span>
           </button>
         ))}
