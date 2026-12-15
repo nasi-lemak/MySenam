@@ -38,6 +38,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
   const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
   const discoveryText = discoveryCopy(t.locale);
   const [quickQuery, setQuickQuery] = useState("");
+  const [quickAttempt, setQuickAttempt] = useState(0);
   const [quickMatch, setQuickMatch] = useState<{ location: IndependentLocation; token: string } | null>(null);
   const [quickBusy, setQuickBusy] = useState(false);
   // The search term comes only from the manager's input, never the Google prediction.
@@ -54,7 +55,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
         if (!stale && data.match?.location && typeof data.match.token === "string") setQuickMatch(data.match);
       }).catch(() => undefined).finally(() => { if (!stale) setQuickBusy(false); });
     return () => { stale = true; controller.abort(); };
-  }, [quickQuery, discovering]);
+  }, [quickQuery, quickAttempt, discovering]);
   const [pin, setPin] = useState<MapPoint | null>(null);
   const [appliedQuickMatch, setAppliedQuickMatch] = useState<typeof quickMatch>(null);
   function applyQuickMatch() {
@@ -204,7 +205,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
         </div>
         {field("address", t("apply.address"), { maxLength: 200 })}
         <button type="button" disabled={quickBusy || form.address.trim().length < 3} className="min-h-11 text-sm text-brand-700 underline disabled:opacity-50"
-          onClick={() => { setQuickMatch(null); setQuickQuery([form.address, form.area].filter(Boolean).join(", ")); }}>{quickText.find}</button>
+          onClick={() => { setQuickMatch(null); setQuickQuery([form.address, form.area].filter(Boolean).join(", ")); setQuickAttempt(n => n + 1); }}>{quickText.find}</button>
         {quickBusy && <p aria-live="polite" className="text-sm text-slate-600">{quickText.finding}</p>}
         {quickMatch && <section className="space-y-2 rounded-lg border border-slate-200 p-3">
           <p className="font-semibold">{quickText.found}</p>
