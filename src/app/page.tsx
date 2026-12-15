@@ -31,6 +31,9 @@ import { coversFor } from "@/lib/photos";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { usualFor } from "@/lib/usual";
+import { playerPreferences } from "@/lib/player-preferences-read";
+import { defaultPreferences, preferredSport } from "@/lib/player-preferences";
+import { PreferenceShortcuts } from "@/components/PreferenceShortcuts";
 import { YourUsual } from "@/components/YourUsual";
 import { favouriteIds } from "@/lib/favourites";
 import { courtSports } from "@/lib/court-activities";
@@ -62,7 +65,8 @@ export default async function HomePage({
   // they play most here (the page's default), and where they stand in the games shown.
   const sessionToken = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = sessionToken ? await getUserByToken(sessionToken).catch(() => null) : null;
-  const usual = user ? await usualFor(user.id, { venueIds, limit: 1 }).catch(() => []) : [];
+  const prefs = user && isMarketplace() && !storefront ? await playerPreferences(user.id).catch(() => ({ ...defaultPreferences(), enabled: false })) : defaultPreferences();
+  const usual = user && prefs.enabled ? await usualFor(user.id, { venueIds, limit: 1 }).catch(() => []) : [];
   // Their favourite venues (lib/favourites.ts): only those they may still see; the hearts on the cards say which.
   const favourites = user ? await favouriteIds(user.id, { venueIds }).catch(() => []) : [];
 
@@ -79,12 +83,12 @@ export default async function HomePage({
     listClasses({ openOnly: true, venueIds, from: today, to: addDays(today, 13) }).catch(() => []),
     findGames({ venueIds, limit: 60 }).catch((): OpenGame[] => []),
     dropInOffer({ venueIds }).catch((): DropInOffer => ({ sports: [], places: [] })),
-    user && marketplace ? readUpcomingHome(user.id, t).catch(() => ({ rows: [], next: null, recent: null })) : Promise.resolve({ rows: [], next: null, recent: null }),
+    user && marketplace ? readUpcomingHome(user.id, t, prefs.enabled).catch(() => ({ rows: [], next: null, recent: null })) : Promise.resolve({ rows: [], next: null, recent: null }),
   ]);
 
   // The activity the whole page is about (decision D-2, option B; ADR 0096 as amended on 10 December 2026): the
   // address's, else a signed-in customer's usual one, else all activities. A guest is never put on one silently.
-  const usualSport = usual[0] && anyOffered.includes(usual[0].sport) ? usual[0].sport : "";
+  const usualSport = preferredSport(prefs, anyOffered) ?? (usual[0] && anyOffered.includes(usual[0].sport) ? usual[0].sport : "");
   const scope = homeScope(query.sport, anyOffered, usualSport);
   const sport = scope || undefined;
 
@@ -264,6 +268,7 @@ export default async function HomePage({
         <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />
       </>}
       {usual.length > 0 && <YourUsual reserve continuity={marketplace} />}
+      {user && marketplace && <PreferenceShortcuts t={t} preferences={prefs} offered={anyOffered} />}
       <PlayerJourneyLinks page="home" knownSignedIn={!!user} />
       {user && marketplace && <SavedDiscovery />}
 
