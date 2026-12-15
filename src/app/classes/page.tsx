@@ -27,6 +27,8 @@ import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { signedInUser } from "@/components/signed-in";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
 import { UpcomingLearning } from "@/components/UpcomingActivityPreview";
+import { LearningSuggestions } from "@/components/LearningSuggestions";
+import { journeyHref } from "@/lib/player-journey";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
@@ -184,8 +186,11 @@ export default function ClassesPage() {
       });
   }, [placeParams, coachLanguage, coachLevel, coachAges, coachFormat]);
 
+  const classVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++classVersion.current;
     setError(null);
+    setClasses(null);
     const params = placeParams();
     if (level) params.set("level", level);
     const ageN = age.trim() === "" ? null : Number(age);
@@ -196,6 +201,7 @@ export default function ClassesPage() {
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("classes.loadFailed"));
+      if (version !== classVersion.current) return;
       setClasses(data.classes);
       setSports(data.sports ?? []);
       setAreas(data.areas ?? []);
@@ -204,6 +210,7 @@ export default function ClassesPage() {
       setLevels(data.levels ?? []);
       setAgeRanged(data.ageRanged === true);
     } catch (err) {
+      if (version !== classVersion.current) return;
       setError(err instanceof Error ? err.message : t("classes.loadFailed"));
       setClasses(null);
     }
@@ -264,6 +271,7 @@ export default function ClassesPage() {
   }, [loadCoaches, ready]);
   useEffect(() => {
     if (ready) load();
+    return () => { classVersion.current++; };
   }, [load, ready]);
   const coachFiltered = coachLanguage !== "" || coachLevel !== "" || coachAges !== "" || coachFormat !== "";
 
@@ -289,6 +297,7 @@ export default function ClassesPage() {
       </div>
 
       <UpcomingLearning enrolling={enrolling !== null} />
+      {ready && <LearningSuggestions facets={!sport && !error && classes !== null ? sports : []} onPick={setSport} />}
       {ready && <PlayerJourneyLinks page="classes" choice={{ sport, date, near, area }} />}
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("quick.sport")}>
@@ -379,12 +388,13 @@ export default function ClassesPage() {
             filtered
               ? [
                   { label: t("classes.seeAll"), onClick: showEverything },
-                  { label: t("acct.bookOne"), href: sport ? `/search?sport=${encodeURIComponent(sport)}` : "/search" },
+                  { label: t("acct.bookOne"), href: journeyHref("/search", { sport, date, near, area }) },
+                  { label: t("games.title"), href: journeyHref("/games", { sport, date, near, area }) },
                 ]
               : [
                   { label: t("acct.bookOne"), href: "/search" },
                   { label: t("games.title"), href: "/games" },
-                  ...(listYourClasses ? [{ label: t("classes.hostAction"), href: "/list-your-venue" }] : []),
+                  ...(listYourClasses && !marketplaceJourney ? [{ label: t("classes.hostAction"), href: "/list-your-venue" }] : []),
                 ]
           }
         />
