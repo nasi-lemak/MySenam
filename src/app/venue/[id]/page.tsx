@@ -697,7 +697,7 @@ export default async function VenuePage({
       {/* What it has, and where it is, side by side on a wide screen. */}
       <div className="grid gap-4 md:grid-cols-2">
         <VenueFacilities t={t} venue={venue} />
-        <ArrivalMap venue={venue} initiallyOpen />
+        <ArrivalMap venue={{ lat: venue.lat, lng: venue.lng, arrivalDetails: venue.arrivalDetails }} initiallyOpen />
       </div>
       {venue.arrivalDetails && <section className="rounded-xl border border-line p-4 space-y-3" aria-labelledby="venue-arrival-heading">
         <h2 id="venue-arrival-heading" className="font-bold">{t("arrival.title")}</h2>
