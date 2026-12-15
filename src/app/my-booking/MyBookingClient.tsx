@@ -43,7 +43,7 @@ import { MyBookingsList } from "@/components/MyBookingsList";
 import { OpponentPanel } from "@/components/Opponents";
 import type { UserBookingRow } from "@/lib/store";
 import Link from "next/link";
-import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import { PlayerJourneyLinks, useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
 import { deviceBookings, rememberBooking, type DeviceBooking } from "@/lib/device-bookings";
 import { rememberedGuest } from "@/lib/guest-memory";
 import type { MyBookingStart } from "@/lib/my-booking-view";
@@ -320,6 +320,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   }
 
   const b = result?.booking;
+  const marketplaceJourney = useMarketplaceJourney();
 
   return (
     <div className={`mx-auto ${signedIn && !result ? "max-w-3xl" : "max-w-lg"} ${PLAYER_PAGE}`}>
@@ -337,8 +338,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       {/* The account's personal entry code for a venue's door or turnstile, where one takes it (ADR 0090). */}
       {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
       {signedIn && !result && <EntryPass />}
-      {signedIn && !result && <YourUsual />}
-      {signedIn && !result && <PlayerJourneyLinks page="booking" knownSignedIn={signedIn} />}
+      {signedIn && !result && !marketplaceJourney && <YourUsual />}
       {signedIn && !result && (
         <div className={`${PLAYER_PANEL} p-4`} data-testid="my-booking-to-account">
           <Link href="/account" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("hub.toAccountGo")} →</Link>
@@ -456,6 +456,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
         </>
       )}
 
+      {signedIn && !result && <PlayerJourneyLinks page="booking" knownSignedIn={signedIn} />}
       {error && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
