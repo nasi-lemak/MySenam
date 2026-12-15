@@ -286,3 +286,27 @@ describe("Google-first branch and venue location", () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe("Google listing health is diagnostic only", () => {
+  it("reports a moved listing without changing the live destination or independent pin", async () => {
+    vi.stubEnv("MYSENAM_GOOGLE_PLACES_API_KEY", "test");
+    const fetcher = vi.fn(async () => Response.json({ id: "ChIJHealthOld", businessStatus: "CLOSED_PERMANENTLY", movedPlaceId: "ChIJHealthNew",
+      addressComponents: [{ types: ["country"], shortText: "MY" }] }));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      await getDb().prepare("UPDATE venues SET google_place_id = ?, pending_google_place_id = NULL WHERE id = ?").run("ChIJHealthOld", source);
+      const before = await venueGoogleLocation(source);
+      const post = (cookie: string, placeId: string) => googleLocationPost(new NextRequest("http://localhost/api/admin/venues/" + source + "/google-location", {
+        method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ action: "check", placeId }),
+      }), { params: Promise.resolve({ id: String(source) }) });
+      expect((await post(asDesk, "ChIJHealthOld")).status).toBe(403);
+      expect((await post(asManager, "ChIJStale")).status).toBe(409);
+      expect(fetcher).not.toHaveBeenCalled();
+      const res = await post(asManager, "ChIJHealthOld");
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ placeId: "ChIJHealthOld", health: { status: "moved", replacementId: "ChIJHealthNew" } });
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+      expect(await venueGoogleLocation(source)).toEqual(before);
+    } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
+  });
+});
