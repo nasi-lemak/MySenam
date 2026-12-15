@@ -1488,6 +1488,8 @@ export const MS: Record<Phrase, string> = {
   "arrival.longitude": "Longitud",
   "arrival.invalid": "Masukkan latitud dan longitud yang sah bersama-sama atau kosongkan kedua-duanya.",
   "arrival.saved": "Panduan ketibaan disimpan.",
+  "routine.reason": "Berdasarkan tempahan terdahulu anda. Masa yang dicadangkan tidak bertindih dengan aktiviti dalam agenda MySenam anda; ketersediaan dan syarat penyertaan boleh berubah.",
+  "routine.game": "Permainan terbuka hampir dengan masa kebiasaan anda",
   "followup.title": "Selepas sesi anda",
   "followup.dismiss": "Tutup",
   "followup.keepLearning": "Teruskan belajar",
