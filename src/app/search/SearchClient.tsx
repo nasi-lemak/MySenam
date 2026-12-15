@@ -486,7 +486,7 @@ export default function SearchClient({
           href={(slot: AlternativeSlot) => kindHref(slot.result, slot.result.court.id, slot.result.court.heading ?? null, slot.window.date)}
         />
       )}
-      {!host && <PlayerJourneyLinks page="search" choice={{ sport, date, near, area }} />}
+      {!host && <PlayerJourneyLinks page="search" choice={{ sport, date, near, area }} alreadyOffered={sport && !loading && !error && !needsArea && way === "times" && results?.length === 0 ? emptyActions.flatMap(a => "href" in a && typeof a.href === "string" ? [a.href] : []) : []} />}
       {!host && <SavedDiscovery choice={{ sport, area, near }} allowedSports={offered} onApply={(saved) => { if (sport !== saved.sport) setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
     </div>
   );
