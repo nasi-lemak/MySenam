@@ -34,6 +34,8 @@ import { PlayerJourneyLinks, useMarketplaceJourney } from "@/components/PlayerJo
 import { SavedDiscovery } from "@/components/SavedDiscovery";
 import { journeyHref } from "@/lib/player-journey";
 import { recoveryChoices } from "@/lib/discovery-guidance";
+import type { AlternativeSlot } from "@/lib/alternative-slots";
+import { AlternativeCourtSlots } from "@/components/AlternativeCourtSlots";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
@@ -162,6 +164,16 @@ export default function SearchClient({
   const way: Way = walkIns.length > 0 ? (wayChoice ?? (sport && activity(sport).entrySuited ? "walkIn" : "times")) : "times";
 
   const searchVersion = useRef(0);
+  const searchParams = useCallback(() => {
+    const params = new URLSearchParams({ sport, date, from: String(fromHour), to: String(toHour), minutes: String(duration) });
+    if (near) { params.set("near", `${near.lat.toFixed(5)},${near.lng.toFixed(5)}`); params.set("km", String(near.km)); }
+    else if (area) params.set("area", area);
+    if (has.length > 0) params.set("has", has.join(","));
+    if (sort !== "soonest") params.set("sort", sort);
+    if (taking) params.set("taking", taking);
+    if (howMany > 1) params.set("people", String(howMany));
+    return params;
+  }, [sport, date, fromHour, toHour, duration, area, near, has, sort, taking, howMany]);
   const search = useCallback(async () => {
     const version = ++searchVersion.current;
     setError(null);
@@ -174,22 +186,7 @@ export default function SearchClient({
     }
     setLoading(true);
     try {
-      const params = new URLSearchParams({
-        sport,
-        date,
-        from: String(fromHour),
-        to: String(toHour),
-        minutes: String(duration),
-      });
-      // Near somewhere is where; an area on top of it would only narrow it oddly.
-      if (near) {
-        params.set("near", `${near.lat.toFixed(5)},${near.lng.toFixed(5)}`);
-        params.set("km", String(near.km));
-      } else if (area) params.set("area", area);
-      if (has.length > 0) params.set("has", has.join(","));
-      if (sort !== "soonest") params.set("sort", sort);
-      if (taking) params.set("taking", taking);
-      if (howMany > 1) params.set("people", String(howMany));
+      const params = searchParams();
       const res = await fetch(`/api/search?${params}`, { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("search.failed"));
@@ -209,7 +206,7 @@ export default function SearchClient({
     } finally {
       if (version === searchVersion.current) setLoading(false);
     }
-  }, [sport, date, fromHour, toHour, duration, area, near, has, sort, taking, howMany, t]);
+  }, [sport, searchParams, t]);
 
   useEffect(() => {
     search();
@@ -262,8 +259,8 @@ export default function SearchClient({
     : "";
   const bookHref = (r: SearchResult) => kindHref(r, r.court.id, r.court.heading ?? null);
   // To the venue's grid at that time, with the heading shown: one kind picked to book, or none to look at them all.
-  const kindHref = (r: SearchResult, courtId: number | null, heading: string | null) =>
-    `/venue/${r.venue.id}?date=${date}&sport=${r.court.sport}${courtId === null ? "" : `&court=${courtId}`}&start=${r.startMin}&minutes=${r.endMin - r.startMin}${
+  const kindHref = (r: SearchResult, courtId: number | null, heading: string | null, onDate = date) =>
+    `/venue/${r.venue.id}?date=${onDate}&sport=${r.court.sport}${courtId === null ? "" : `&court=${courtId}`}&start=${r.startMin}&minutes=${r.endMin - r.startMin}${
       heading ? `&heading=${encodeURIComponent(heading)}` : ""
     }${howMany > 1 ? `&places=${howMany}` : ""}${nearQuery}${host ? "&host=1" : ""}&${sourceQuery("marketplace")}`;
 
@@ -487,6 +484,14 @@ export default function SearchClient({
           sport={sport}
           body={why?.cause === "party" ? t("journey.adjustParty") : !host && marketplaceJourney && recovery.otherActivities ? t("journey.alternativeNote") : undefined}
           actions={emptyActions}
+        />
+      )}
+      {marketplaceJourney && !host && sport && !loading && !error && !needsArea && way === "times" && wayChoice !== "walkIn" && results !== null && results.length === 0 && why === null && (
+        <AlternativeCourtSlots
+          key={searchParams().toString()}
+          query={searchParams().toString()}
+          people={people}
+          href={(slot: AlternativeSlot) => kindHref(slot.result, slot.result.court.id, slot.result.court.heading ?? null, slot.window.date)}
         />
       )}
     </div>
