@@ -30,6 +30,7 @@ import { DateStrip } from "@/components/DateStrip";
 import { DURATIONS, MOST_PEOPLE, searchQuery, widerKm, type Way } from "./search-address";
 import { sourceQuery } from "@/lib/booking-source";
 import { DateWords } from "@/components/DateWords";
+import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
@@ -264,6 +265,7 @@ export default function SearchClient({
         </p>
       </div>
 
+      {!host && <PlayerJourneyLinks page="search" choice={{ sport, date, near, area }} />}
       <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <ActivityChooser t={t} offered={offered} classes={classes} sport={sport} onPick={setSport} />
 
