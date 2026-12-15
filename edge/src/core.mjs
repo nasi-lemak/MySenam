@@ -169,42 +169,159 @@ export function hvacDwell({ maxGapMs }) {
     },
   };
 }
-export function controller({ config, cloud, adapter, dryRun = true, hvacApply = false, log = console.log, clock = Date.now, monotonic = () => performance.now(), onHealth = () => {} }) {
+// Why a snapshot failed decides what an offline schedule may do: only an unreachable MySenam (a
+// network failure, a timeout, a server error) lets cached sessions switch lighting on. A refused
+// key withdraws the cache; a clock fault or a malformed or wrong-venue reply uses nothing.
+export function snapshotFailure(error) {
+  const message = String(error?.message ?? "");
+  if (/^http-(401|403)$/.test(message)) return "refused";
+  if (/^http-5\d\d$/.test(message) || ["TypeError", "AbortError", "TimeoutError"].includes(error?.name)) return "unreachable";
+  return "invalid";
+}
+// The largest read-back settling an adapter may configure (B179): at most three waits, each 100 ms
+// to 5 s, 8 s in all. A late read-back is waited for, never answered with another command.
+export function readBackDelays(raw, fallback = []) {
+  if (raw === undefined) return [...fallback];
+  assert(Array.isArray(raw) && raw.length <= 3 && raw.every(ms => integer(ms, 100, 5000)) && raw.reduce((a, b) => a + b, 0) <= 8000, "read-back-delays");
+  return [...raw];
+}
+const defaultSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+export function controller({ config, cloud, adapter, dryRun = true, hvacApply = false, log = console.log, clock = Date.now,
+  monotonic = () => performance.now(), sleep = defaultSleep, holds = null, offline = null, onHealth = () => {} }) {
   const empty = new Map();
   // A session seen in progress keeps its output from being switched off automatically until the end
   // it had when seen (plus the tail), even if it then disappears from the snapshot: a booking
   // cancelled, marked a no-show or moved while people are on court must not cut their lights.
-  // In memory only: a restart forgets it, and then two empty observations are needed as before.
+  // With a hold store it is kept on disk too, so a restart remembers it (ADR 0107).
   const inProgress = new Map();
+  let holdsLoaded = holds === null;
   const dwell = hvacDwell({ maxGapMs: config.pollSeconds * 1000 + 40000 });
   let offset = 0;
   const maxObservationGap = config.pollSeconds * 1000 + 40000;
+  const loadHolds = async () => {
+    if (holdsLoaded) return true;
+    holdsLoaded = true;
+    const now = clock();
+    const { status, holds: kept } = await holds.load(now);
+    for (const [id, until] of kept) inProgress.set(id, until);
+    if (status === "untrusted") {
+      // Not known whether a session was in progress: nothing is switched off automatically for a while.
+      const holdMs = holds.untrustedHoldMs ?? 4 * 3600000;
+      for (const o of config.outputs) inProgress.set(o.entity, now + holdMs);
+      log("hold state unreadable or corrupt; automatic off suspended until " + new Date(now + holdMs).toISOString());
+      await holds.save(inProgress, now, { keepAside: true }).catch(() => log("hold state not saved; a restart would forget sessions in progress"));
+    } else if (status === "loaded" && kept.size) log("sessions in progress remembered from before the restart: " + [...kept.keys()].join(", "));
+    return true;
+  };
+  const saveHolds = async () => {
+    if (holds === null) return true;
+    const now = clock();
+    for (const [id, until] of inProgress) if (until <= now) inProgress.delete(id);
+    try { await holds.save(inProgress, now); return true; }
+    catch { log("hold state not saved; a restart would forget sessions in progress"); return false; }
+  };
+  // Switch one output and confirm it: the override is read again just before the command, the command
+  // is sent once, and the state is read back, waiting the adapter's bounded settling delays for a slow
+  // device. A read-back that stays wrong is a fault; it is never answered by sending the command again.
+  const actuate = async (o, on, commandFresh, detail) => {
+    const finalOverride = await adapter.read(o.override);
+    assert(typeof finalOverride === "boolean", "unknown-override");
+    if (finalOverride) return "override";
+    assert(commandFresh(), "stale-or-changed-demand");
+    const { delaysMs = [], confirmation = "device_state" } = adapter.readBack?.(o.entity) ?? {};
+    try {
+      const ack = await adapter.set(o.entity, on, commandFresh);
+      detail.command = ack === "acknowledged" ? "acknowledged" : "submitted";
+    } catch (e) { detail.command = "failed"; throw e; }
+    for (let attempt = 0; ; attempt++) {
+      if (attempt > 0) {
+        await sleep(delaysMs[attempt - 1]);
+        // Before concluding after a wait: the cycle is still within its bound and nobody took over.
+        if (!commandFresh.inTime()) { detail.confirmation = "unconfirmed"; throw Error("read-back-out-of-time"); }
+        const override = await adapter.read(o.override).catch(() => undefined);
+        if (override === true) { detail.confirmation = "unconfirmed"; return "override"; }
+      }
+      let actual;
+      try { actual = await adapter.read(o.entity); } catch { actual = undefined; }
+      detail.readBacks = attempt + 1;
+      if (actual === on) { detail.confirmation = confirmation; return "confirmed"; }
+      if (attempt >= delaysMs.length) { detail.confirmation = actual === undefined ? "unknown" : "unconfirmed"; throw Error("unconfirmed-device-state"); }
+    }
+  };
+  const describe = d => d.id + " " + (d.on ? "on" : "off") + ": command " + (d.command === "failed" ? "not acknowledged (it may still have reached the device)" : d.command) +
+    (d.confirmation === "none" ? "" : "; " + ({ device_state: "confirmed by the device's reported state",
+      independent_feedback: "confirmed by independent feedback", unconfirmed: "not confirmed", unknown: "state unknown" })[d.confirmation]) +
+    (d.readBacks ? " after " + d.readBacks + " read" + (d.readBacks === 1 ? "" : "s") : "");
+  // MySenam unreachable: approved lighting with a cached session now may be switched on; nothing is
+  // switched off; overrides and read-back keep authority; everything else holds as it is.
+  const offlineCycle = async (health, details, started) => {
+    const plan = await offline.plan(clock());
+    if (!plan.ok) { log("snapshot unavailable; offline schedule not used (" + plan.reason + "); no commands sent"); return; }
+    const inTime = () => { const e = monotonic() - started; return e >= 0 && e <= 20000; };
+    for (const o of config.outputs) {
+      if (!offline.approved.has(o.entity) || !plan.on(o.entity, clock())) continue;
+      const detail = { id: o.entity, on: true, source: "offline_schedule", command: "none", confirmation: "none", readBacks: 0 };
+      details.push(detail);
+      try {
+        assert(inTime(), "stale-cycle");
+        const override = await adapter.read(o.override);
+        assert(typeof override === "boolean", "unknown-override");
+        if (override) { health.set(o.entity, "override"); log(o.entity + " manual override"); continue; }
+        const current = await adapter.read(o.entity);
+        assert(typeof current === "boolean", "unknown-device-state");
+        health.set(o.entity, "checked");
+        if (current) continue;
+        if (dryRun) { detail.command = "dry_run"; log(o.entity + " dry-run on (offline schedule)"); continue; }
+        const stillOn = () => inTime() && plan.on(o.entity, clock());
+        stillOn.inTime = inTime;
+        const outcome = await actuate(o, true, stillOn, detail);
+        if (outcome === "override") { health.set(o.entity, "override"); log(o.entity + " manual override during the command; nothing more sent"); continue; }
+        log(describe(detail) + " (offline schedule, cached at " + new Date(plan.issuedAt).toISOString() + ")");
+      } catch {
+        health.set(o.entity, "fault");
+        log((detail.command === "none" ? o.entity + " device state unknown" : describe(detail)) + "; check locally (offline schedule)");
+      }
+    }
+  };
   return async () => {
     let desired, windows;
     const health = new Map(config.outputs.map(o => [o.entity, "not_checked"]));
-    const emit = (snapshot) => onHealth({ snapshot, circuits: [...health].map(([id, state]) => ({ id, state })) });
+    const details = [];
+    // The report sent to MySenam keeps its fixed shape; the local detail goes to the log and onHealth's second argument.
+    const emit = (snapshot) => onHealth({ snapshot, circuits: snapshot === "ok" ? [...health].map(([id, state]) => ({ id, state })) :
+      config.outputs.map(o => ({ id: o.entity, state: "not_checked" })) }, { circuits: [...health].map(([id, state]) => ({ id, state })), details });
     const start = clock(), startedMono = monotonic();
     const fresh = () => {
       const elapsed = monotonic() - startedMono, wall = clock() - start;
       return elapsed >= 0 && elapsed <= 20000 && wall >= 0 && wall <= 20000 && Math.abs(wall - elapsed) <= 2000;
     };
+    let ok = true;
     try {
       const data = await snapshot(cloud, config, start);
       const now = clock();
       assert(fresh(), "stale-snapshot");
       windows = spansOf(data);
       desired = config.outputs.map(o => ({ ...o, on: demandAt(windows, config, o, now) }));
-    } catch {
+    } catch (error) {
       empty.clear(); dwell.clear();
-      log("snapshot unavailable; no commands sent");
+      const why = snapshotFailure(error);
+      if (offline && why === "refused") await offline.forget().catch(() => {});
+      if (offline && why === "unreachable") await offlineCycle(health, details, startedMono);
+      else log("snapshot unavailable; no commands sent");
       emit("unavailable");
       return false;
     }
-    let ok = true;
+    // Read only once a snapshot has passed the clock check, so a gateway whose clock is still wrong
+    // after a reboot does not judge the file by it.
+    try { await loadHolds(); } catch { ok = false; log("hold state could not be read"); }
+    if (offline) {
+      try { await offline.remember(windows, start); } catch { ok = false; log("offline schedule not cached"); }
+    }
     // Rotate the starting circuit so a slow device cannot always starve the last ones.
     const ordered = [...desired.slice(offset), ...desired.slice(0, offset)];
     offset = (offset + 1) % desired.length;
     for (const o of ordered) {
+      let detail = null;
       try {
         assert(fresh(), "stale-snapshot");
         const override = await adapter.read(o.override);
@@ -225,28 +342,26 @@ export function controller({ config, cloud, adapter, dryRun = true, hvacApply = 
         if (current === on || (!on && (!o.autoOff || count < 2))) continue;
         if (held) { log(o.entity + " kept on until the end of the session seen in progress"); continue; }
         if (o.hvac && !dwell.ready(o.entity, current, o.hvac, monotonic())) { log(o.entity + " HVAC demand dwell"); continue; }
-        if (dryRun || (o.hvac && !hvacApply)) { log(o.entity + " dry-run " + (on ? "on" : "off")); continue; }
+        if (dryRun || (o.hvac && !hvacApply)) { details.push({ id: o.entity, on, source: "snapshot", command: "dry_run", confirmation: "none", readBacks: 0 }); log(o.entity + " dry-run " + (on ? "on" : "off")); continue; }
+        detail = { id: o.entity, on, source: "snapshot", command: "none", confirmation: "none", readBacks: 0 };
+        details.push(detail);
         // Check again immediately before a command. Do not toggle or retry a write blindly.
-        const finalOverride = await adapter.read(o.override);
-        assert(typeof finalOverride === "boolean", "unknown-override");
-        if (finalOverride) { health.set(o.entity, "override"); empty.delete(o.entity); dwell.forget(o.entity); continue; }
         const commandFresh = () => fresh() && demandAt(windows, config, o, clock()) === on &&
           (!o.hvac || dwell.ready(o.entity, current, o.hvac, monotonic()));
-        assert(commandFresh(), "stale-or-changed-demand");
-        await adapter.set(o.entity, on, commandFresh);
-        const actual = await adapter.read(o.entity);
-        assert(actual === on, "unconfirmed-device-state");
-        if (o.hvac) dwell.observe(o.entity, actual, monotonic());
-        log(o.entity + " reported " + (actual ? "on" : "off"));
+        commandFresh.inTime = fresh;
+        const outcome = await actuate(o, on, commandFresh, detail);
+        if (outcome === "override") { health.set(o.entity, "override"); empty.delete(o.entity); dwell.forget(o.entity); if (detail.command !== "none") log(o.entity + " manual override during read-back; nothing more sent"); continue; }
+        if (o.hvac) dwell.observe(o.entity, on, monotonic());
+        log(describe(detail));
       } catch {
         health.set(o.entity, "fault");
         empty.delete(o.entity); dwell.forget(o.entity);
         ok = false;
-        log(o.entity + " device state/command unconfirmed; check locally");
+        log(detail && detail.command !== "none" ? describe(detail) + "; fault, check locally" : o.entity + " device state/command unconfirmed; check locally");
       }
     }
+    if (!(await saveHolds())) ok = false;
     emit("ok");
     return ok;
   };
 }
-

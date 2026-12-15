@@ -47,6 +47,7 @@ export function shelly(request, deviceId) {
       assert(fresh(), "stale-snapshot");
       const result = await request("Switch.Set", { id: target.channel, on });
       assert(typeof result.was_on === "boolean", "shelly-unconfirmed-command");
+      return "acknowledged";
     },
   };
 }

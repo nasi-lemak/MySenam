@@ -144,6 +144,7 @@ export function bacnetAdapter(raw, { exchange, invoke = () => randomInt(256) } =
       assert(!(await readBit(BI, target.override.instance)), "bacnet-manual-override");
       assert(fresh(), "stale-snapshot");
       await call(BV, target.demand, PRESENT, on, fresh);
+      return "acknowledged"; // SimpleACK, not proof of switching
       // Readback of demand and independent feedback is performed by the scheduler.
     },
   };

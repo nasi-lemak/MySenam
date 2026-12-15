@@ -117,6 +117,7 @@ export function modbusAdapter(raw, { connect, transaction = () => randomInt(6553
         integer(target.feedbackInput, 0, 65535) && typeof on === "boolean", "modbus-coil-write-only");
       assert(fresh(), "stale-snapshot");
       await call(5, target.address, on ? 0xff00 : 0, fresh);
+      return "acknowledged"; // the write echo, not proof the contactor moved
       // Controller reads coil and independent feedback separately after the command.
     },
   };

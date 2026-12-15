@@ -37,8 +37,14 @@ export function energyCostReport(raw, observations) {
     assert(identifier(m.id)&&!meters.has(m.id)&&["venue","court","shared","equipment"].includes(m.scope),"cost-meter");
     assert(Array.isArray(m.courtIds)&&m.courtIds.length<=64&&m.courtIds.every(n=>integer(n,1,2147483647))&&new Set(m.courtIds).size===m.courtIds.length,"cost-courts");
     assert(m.scope==="venue"?m.courtIds.length===0:m.scope==="court"?m.courtIds.length===1:m.scope==="shared"?m.courtIds.length>=2:true,"cost-scope");
+    assert(m.includes===undefined||(Array.isArray(m.includes)&&m.includes.length<=64&&m.includes.every(identifier)&&!m.includes.includes(m.id)),"cost-meter-includes");
     meters.set(m.id,{...m,intervals:[],measuredMs:0,total:bucket()});
   }
+  // A meter that measures others too (a main meter and its sub-meters, a distribution board and a
+  // circuit on it) would count the same energy twice: a report may hold one or the others, never both.
+  const within=new Map([...meters.values()].map(m=>[m.id,new Set(m.includes??[])]));
+  for(let grew=true;grew;){grew=false;for(const set of within.values())for(const id of [...set])for(const inner of within.get(id)??[])if(!set.has(inner)){set.add(inner);grew=true;}}
+  for(const [id,set] of within)assert(!set.has(id)&&![...set].some(inner=>meters.has(inner)),"cost-overlapping-meters");
   assert(Array.isArray(raw.tariffs)&&raw.tariffs.length<=3000,"cost-tariffs");
   const tariffs=noOverlap(raw.tariffs.map(t=>{
     assert(finite(t.ratePerKWh,0,10000),"cost-tariff");
@@ -48,7 +54,7 @@ export function energyCostReport(raw, observations) {
   const bookings=new Map(),byCourt=new Map();
   for(const b of raw.bookings){
     assert(identifier(b.id)&&!bookings.has(b.id)&&integer(b.courtId,1,2147483647),"cost-booking");
-    const v={id:b.id,courtId:b.courtId,...span(b.from,b.to),total:bucket(),meterCoverage:[]};
+    const v={id:b.id,courtId:b.courtId,...span(b.from,b.to),total:bucket(),byScope:{court:bucket(),shared:bucket(),equipment:bucket()},meterCoverage:[]};
     bookings.set(b.id,v);
     if(!byCourt.has(b.courtId))byCourt.set(b.courtId,[]);
     byCourt.get(b.courtId).push(v);
@@ -71,6 +77,7 @@ export function energyCostReport(raw, observations) {
     m.intervals.push({...s,kWh:o.interval.kWh});
   }
   const total=bucket(),idle=bucket(),unallocated=bucket(),attributed=bucket();
+  const byScope={court:bucket(),shared:bucket(),equipment:bucket(),venue:bucket()};
   let splitIntervals=0;
   // Sweep sorted intervals; only intersecting tariffs/bookings contribute boundaries.
   const candidates=(rows,lo,hi)=>{
@@ -95,27 +102,33 @@ export function energyCostReport(raw, observations) {
       for(let i=1;i<cuts.length;i++){
         const a=cuts[i-1],z=cuts[i],kWh=s.kWh*(z-a)/(s.hi-s.lo);
         const rate=rates.find(t=>t.lo<=a&&t.hi>=z)?.rate;
-        add(total,kWh,rate);add(m.total,kWh,rate);
+        add(total,kWh,rate);add(m.total,kWh,rate);add(byScope[m.scope],kWh,rate);
         const occupants=active.filter(b=>b.lo<=a&&b.hi>=z);
         if(m.courtIds.length===0)add(unallocated,kWh,rate);
         else if(!occupants.length)add(idle,kWh,rate);
         else {
           add(attributed,kWh,rate);
-          for(const b of occupants)add(b.total,kWh/occupants.length,rate);
+          for(const b of occupants){add(b.total,kWh/occupants.length,rate);add(b.byScope[m.scope],kWh/occupants.length,rate);}
         }
       }
     }
   }
   const fullyCovered=[...meters.values()].every(m=>m.measuredMs===window.hi-window.lo);
   const aggregate=b=>({...reportBucket(b),completeCost:fullyCovered&&b.unpricedKWh===0?b.cost:null});
+  const scopeCovered=scope=>[...meters.values()].filter(m=>m.scope===scope).every(m=>m.measuredMs===window.hi-window.lo);
   return {schema:1,venueId:raw.venueId,currency:raw.currency,from:raw.from,to:raw.to,fullyCovered,
     method:"uniform_within_interval_equal_active_courts",splitIntervals,
+    // What each figure is: meters' energy is measured; a booking's share is an estimate; no figure is a charge.
+    basis:{meters:"measured",total:"measured_commissioned_meters_only",bookings:"estimated_allocation",
+      idle:"no_booking_active_not_waste",unallocated:"venue_overhead_not_distributed",cost:"estimate_not_a_charge"},
     total:aggregate(total),attributed:aggregate(attributed),idle:aggregate(idle),unallocated:aggregate(unallocated),
+    byScope:Object.fromEntries(Object.entries(byScope).map(([scope,b])=>[scope,{...reportBucket(b),completeCost:scopeCovered(scope)&&b.unpricedKWh===0?b.cost:null}])),
     meters:[...meters.values()].map(m=>({id:m.id,coverage:m.measuredMs/(window.hi-window.lo),...reportBucket(m.total),completeCost:m.measuredMs===window.hi-window.lo&&m.total.unpricedKWh===0?m.total.cost:null})),
     bookings:[...bookings.values()].filter(b=>intersect(b,window)).map(b=>{
       const coverage=b.meterCoverage;
       const complete=coverage.length>0&&coverage.every(c=>c.measuredMs===c.expectedMs)&&b.lo>=window.lo&&b.hi<=window.hi&&b.total.unpricedKWh===0;
       return {id:b.id,courtId:b.courtId,...reportBucket(b.total),completeCost:complete?b.total.cost:null,
+        byScope:Object.fromEntries(Object.entries(b.byScope).map(([scope,v])=>[scope,{kWh:v.kWh,cost:v.cost,unpricedKWh:v.unpricedKWh}])),
         confidence:!coverage.length?"unmetered":complete?"allocated_estimate":"partial",meterCoverage:coverage};
     })};
 }

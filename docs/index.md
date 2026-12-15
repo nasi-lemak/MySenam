@@ -176,7 +176,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0101 A thin component layer of our own, and written rules for using the brand](architecture/decisions/0101-a-thin-component-layer-and-design-rules.md) ·
 [0102 A child's place on a team is the child's; authority is whoever acts for them now](architecture/decisions/0102-a-childs-team-place-is-the-childs.md)
 [0103 A booking attempt's bookings are linked to it as they are made, and a retry reads what became of it from them](architecture/decisions/0103-booking-attempts-linked-to-their-bookings.md) ·
-[0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md)
+[0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md) ·
+[0107 Edge remembers sessions in progress across restarts, and may switch lighting on offline only from a commissioned schedule](architecture/decisions/0107-edge-offline-holds-and-an-on-only-schedule.md)
 
 ## Integrations
 

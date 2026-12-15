@@ -6,6 +6,10 @@ WORKDIR /opt/mysenam-edge
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
 COPY src/ ./src/
+# Sessions in progress (and an optional offline schedule) survive a restart here (ADR 0107);
+# mount a volume at this path to keep them when the container is recreated.
+RUN install -d -o node -g node -m 0700 /var/lib/mysenam-edge
+ENV STATE_DIRECTORY=/var/lib/mysenam-edge
 USER node
 ENTRYPOINT ["node", "/opt/mysenam-edge/src/main.mjs"]
 CMD ["/etc/mysenam-edge/config.json"]

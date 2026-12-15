@@ -17,7 +17,11 @@ copy only this directory to `/opt/mysenam-edge`, and install the provided unit a
 reviewing it. Put the config in `/etc/mysenam-edge/config.json`, and secrets in
 `/etc/mysenam-edge/secrets.env` (root-owned, mode 0600; systemd reads it). Protect
 the config and installation against writes by the service user. It needs only read
-access to configuration and the local device network. Do not put keys in Git.
+access to configuration and the local device network, and write access to its own
+state directory (`/var/lib/mysenam-edge`, made by the unit's `StateDirectory=`; or
+`stateDir` in the configuration), where it remembers sessions in progress across a
+restart ([offline behaviour](#loss-of-supervision-and-offline-behaviour)). Apply mode
+with any automatic off refuses to start without it. Do not put keys in Git.
 
 ### Guided local setup
 
@@ -79,9 +83,10 @@ the same command plus `--apply`. Automatic off remains disabled unless explicitl
 enabled per output and approved on site. Use independent physical override and
 safety lighting. Manual override checks are not an atomic electrical interlock.
 
-For a container, build with `docker build -t mysenam-edge:0.8.0 edge` from the
+For a container, build with `docker build -t mysenam-edge:0.9.0 edge` from the
 repository root. Mount only the private configuration and broker credential files
-read-only, pass environment secrets securely, and use an appropriate local
+read-only, a writable volume owned by the image's `node` user at
+`/var/lib/mysenam-edge` (the state directory), pass environment secrets securely, and use an appropriate local
 network configuration (loopback broker/HA requires host networking on Linux or a
 suitable locally configured alternative; host networking reduces isolation).
 The image defaults to dry-run, runs as an unprivileged user and does not publish
@@ -94,6 +99,25 @@ Each adapter translates the same read/set contract. Multiple adapters can be
 configured in one venue; output IDs are distinct, duplicates of the same configured
 physical endpoint are refused. The installer must prevent cross-protocol aliases
 to the same physical circuit and multiple processes controlling it.
+
+**Read-back.** After a command the scheduler reads the circuit back. A device that
+reports its new state a moment late is read again after the adapter's settling
+delays, `readBackDelaysMs` on the adapter: at most three waits of 100 ms to 5 s,
+8 s in all. Home Assistant and MQTT default to 1 s and then 2 s more; Shelly,
+Modbus TCP, local REST and BACnet/IP default to none, since they answer from the
+relay or its independent feedback at once (set delays for a contactor whose
+auxiliary contact, or a BMS whose accepted-demand feedback, lags). Before each
+later read the cycle's 20-second bound and the manual override are checked again:
+an override switched on meanwhile ends it as `override`, and nothing more is sent.
+A command is never repeated because its read-back is late; a circuit still not
+confirmed after the last wait is a `fault` until a later poll reads it right. The
+log line for each command says what is known: `submitted` (sent, no protocol
+answer) or `acknowledged` (Home Assistant's service reply, the broker's QoS 1
+acknowledgement, Shelly's `was_on`, the Modbus echo, a REST 2xx or a BACnet
+SimpleACK, none of which is proof the circuit moved), then confirmed *by the
+device's reported state* (Home Assistant, MQTT, Shelly, REST) or *by independent
+feedback* (the Modbus feedback input, the BACnet feedback point), or *not
+confirmed* or *state unknown*. The health report to MySenam keeps its four states.
 
 | Adapter | Interface | Setup |
 | --- | --- | --- |
@@ -115,44 +139,46 @@ mode, unsupported profiles and unknown state are not supported.
 ### Hardware compatibility
 
 This is the one list of what Edge can drive and how. It is not a certification
-or a promise that a given model works: no physical device of any brand has been
-tested with Edge yet, and approval is per site, output and firmware
-([verification gate](VERIFICATION.md)). Classes:
+or a promise that a given model works: **no physical device of any brand has been
+tested with Edge, and none has been commissioned at a venue**. Approval is per
+site, output and firmware ([verification gate](VERIFICATION.md)). Columns:
 
-- **Implemented, tested against stand-ins**: a native adapter in this package,
-  covered by its automated tests against simulated device replies or wire
-  vectors, not against hardware.
-- **Protocol-level**: should work through a native adapter if the device follows
-  that adapter's contract exactly (often needing a local translator); untested.
-- **Via an external gateway**: through Home Assistant (or a BMS) exposing an
-  ordinary `light.*`/`switch.*` entity or demand point; Edge tests only its side.
-- **Theoretical**: the protocol could carry it, but nothing here maps it.
-- **Needs development**: a new adapter would be required.
-- **Unsupported**: refused by design or not possible without a vendor cloud.
+- **Software in Edge**: a native adapter in this package; *through a gateway*
+  (Home Assistant or a BMS exposing an ordinary `light.*`/`switch.*` entity or a
+  demand point, Edge testing only its own side); *needs development* (a new
+  adapter); *unsupported* (refused by design, or impossible without a vendor cloud).
+- **Protocol-level verification**: encoding checked against the published
+  specification's frames (wire vectors). No conformance test has been run.
+- **Simulated tests**: automated tests against stand-ins for the device, its
+  replies or its client tools.
+- **Real hardware verified** and **physically commissioned**: none, for every row.
 
-| Equipment | Class | Path and conditions |
-| --- | --- | --- |
-| Shelly Gen2, Gen3, Gen4 relays (switch mode) | Implemented, tested against stand-ins | Native RPC with Digest auth, device ID check and a maintained input as override; energy from `aenergy.total` on metered switch channels |
-| Shelly Gen1, cover/roller mode, Shelly EM/3EM meters | Via an external gateway | Home Assistant's Shelly integration; native: needs development |
-| TP-Link Kasa / Tapo | Via an external gateway | Home Assistant's TP-Link integration (local); native: needs development |
-| Tuya / Smart Life | Via an external gateway | Home Assistant's Tuya integration depends on the Tuya cloud; native local protocol: needs development; cloud-only control: unsupported |
-| SONOFF (eWeLink) | Via an external gateway | A Home Assistant integration; reflashed with Tasmota or ESPHome: protocol-level over MQTT with a translator; eWeLink cloud: unsupported; DIY LAN API does not fit the REST contract |
-| ESPHome | Via an external gateway | Home Assistant's ESPHome integration (recommended); its MQTT component: protocol-level, needs a once-a-second live state feed |
-| Zigbee (any brand) | Via an external gateway | Home Assistant ZHA or Zigbee2MQTT exposed to Home Assistant; Zigbee2MQTT straight to Edge's MQTT adapter: protocol-level only with a translator, since it does not publish live state every second |
-| Matter | Via an external gateway | Home Assistant's Matter integration; native: needs development |
-| MQTT (Mosquitto 2.x broker on the gateway) | Implemented, tested against stand-ins | MQTT 5 through Mosquitto clients; exact topics, ACL credentials, a live non-retained state and override feed at least once a second; devices on it: protocol-level |
-| Modbus TCP relay I/O | Implemented, tested against stand-ins | Function codes 01, 02, 05 only; a coil, an independent feedback input and an override input; isolated network |
-| Modbus RTU behind a TCP gateway | Protocol-level | Through a protocol-converting TCP-to-RTU gateway with the serial unit ID; raw RTU over TCP and direct RS-485: needs development |
-| BACnet/IP | Implemented, tested against stand-ins | A BMS-owned non-commandable Binary Value as lighting or cooling demand, Binary Inputs for feedback and override; no discovery, routing or priority writes |
-| BACnet MS/TP, BACnet/SC | Needs development | — |
-| KNX | Via an external gateway | Home Assistant's KNX integration (KNXnet/IP); native: needs development |
-| Commercial BMS (other than the BACnet/IP demand contract) | Via an external gateway | The BMS itself exposes a demand point (BACnet/IP above) or an engineer-approved Home Assistant entity; direct plant control: unsupported |
-| Vendor local HTTP/REST lighting APIs | Protocol-level | The constrained REST adapter (fixed paths, JSON state, one-field PUT/POST command) is implemented and tested against stand-ins; whether a given vendor API fits is decided at commissioning |
-| Home Assistant | Implemented, tested against stand-ins | REST API with a dedicated token, `light.*`/`switch.*` entities and an `input_boolean` override |
-| Philips Hue and other bridges | Via an external gateway | Home Assistant's integration for the bridge |
-| Energy meters: Home Assistant energy sensors | Implemented, tested against stand-ins | Cumulative Wh/kWh/MWh sensors with source timestamps (pilot collector); Modbus or BACnet meters: needs development |
-| Emergency lighting, fire, alarms, safety PLCs, compressors, setpoints | Unsupported | Never mapped; independent local controls stay in charge |
-| Door locks, turnstiles, access-control panels | Unsupported as outputs | Never driven by a lighting adapter; the [local entry client](#local-entry-client) only asks MySenam whether to admit and operates no lock ([what a real door needs](#before-a-real-lock-turnstile-or-access-control-system)) |
+| Equipment | Software in Edge | Protocol-level verification | Simulated tests | Real hardware / commissioned |
+| --- | --- | --- | --- | --- |
+| Shelly Gen2, Gen3, Gen4 relays (switch mode) | Native RPC: Digest auth, device ID, generation and auth checked before every read and write, a maintained input as override; energy from `aenergy.total` on metered switch channels | None (JSON shapes from Shelly's documentation) | Mocked curl replies | None / none |
+| Shelly Gen1, cover/roller mode, Shelly EM/3EM meters | Through a gateway (Home Assistant's Shelly integration); native: needs development | — | — | None / none |
+| TP-Link Kasa / Tapo | Through a gateway (Home Assistant's local TP-Link integration); native: needs development | — | — | None / none |
+| Tuya / Smart Life | Through a gateway (Home Assistant's Tuya integration, which depends on the Tuya cloud); native local protocol: needs development; cloud-only control: unsupported | — | — | None / none |
+| SONOFF (eWeLink) | Through a gateway (a Home Assistant integration); reflashed with Tasmota or ESPHome: MQTT with a translator; eWeLink cloud: unsupported; the DIY LAN API does not fit the REST contract | — | — | None / none |
+| ESPHome | Through a gateway (Home Assistant's ESPHome integration, recommended); its MQTT component with a once-a-second live state feed | — | — | None / none |
+| Zigbee (any brand) | Through a gateway (Home Assistant ZHA, or Zigbee2MQTT exposed to Home Assistant); Zigbee2MQTT straight to Edge's MQTT adapter only with a translator publishing live state every second | — | — | None / none |
+| Matter | Through a gateway (Home Assistant's Matter integration); native: needs development | — | — | None / none |
+| MQTT (Mosquitto 2.x broker on the gateway) | Native MQTT 5 through Mosquitto clients: exact topics, ACL credentials, a live non-retained state and override feed at least once a second, read-back settling | None | Mocked Mosquitto clients, including state published late | None / none |
+| Modbus TCP relay I/O | Native: function codes 01, 02, 05 only; a coil, an independent feedback input and an override input; isolated network | MBAP framing and function codes against the specification's frames | A TCP stand-in | None / none |
+| Modbus RTU behind a TCP gateway | Native adapter through a protocol-converting TCP-to-RTU gateway with the serial unit ID; raw RTU over TCP and direct RS-485: needs development | As Modbus TCP | — | None / none |
+| BACnet/IP | Native: a BMS-owned non-commandable Binary Value as lighting or cooling demand, Binary Inputs for feedback and override; no discovery, routing or priority writes | ReadProperty/WriteProperty frames against the specification's encoding | A loopback UDP stand-in | None / none |
+| BACnet MS/TP, BACnet/SC | Needs development | — | — | None / none |
+| KNX | Through a gateway (Home Assistant's KNX integration, KNXnet/IP); native: needs development | — | — | None / none |
+| Commercial BMS (other than the BACnet/IP demand contract) | Through a gateway: the BMS exposes a demand point (BACnet/IP above) or an engineer-approved Home Assistant entity; direct plant control: unsupported | — | — | None / none |
+| Vendor local HTTP/REST lighting APIs | Native constrained REST adapter (fixed paths, JSON state, one-field PUT/POST command); whether a vendor API fits is decided at commissioning | None | Mocked fetch | None / none |
+| Home Assistant (optional) | Native REST client: a dedicated token, `light.*`/`switch.*` entities, an `input_boolean` override, read-back settling | None | Mocked Home Assistant replies | None / none |
+| Philips Hue and other bridges | Through a gateway (Home Assistant's integration for the bridge) | — | — | None / none |
+| Energy meters | Home Assistant cumulative Wh/kWh/MWh sensors with source timestamps and Shelly metered switch channels (pilot collector, read only); Modbus or BACnet meters: needs development | None | Mocked replies | None / none |
+| Emergency lighting, fire, alarms, safety PLCs, compressors, setpoints | Unsupported: never mapped; independent local controls stay in charge | — | — | — |
+| Door locks, turnstiles, access-control panels | Unsupported as outputs: never driven by a lighting adapter; the [local entry client](#local-entry-client) only asks MySenam whether to admit and operates no lock ([what a real door needs](#before-a-real-lock-turnstile-or-access-control-system)) | — | Mocked HTTP (the entry client) | None / none |
+
+Home Assistant is optional: every native adapter works without it, and it is one
+gateway among others for equipment Edge does not drive natively.
 
 ### BACnet/IP lighting demand
 
@@ -286,6 +312,97 @@ Home Assistant is optional; legacy config without a version still works through
 `node scripts/iot-bridge.mjs` from the repository root. Do not expose it publicly
 or share its token with the cloud. See the [existing HA instructions](../docs/integrations/external-api.md#venue-side-multi-brand-lighting-bridge).
 
+## Site requirements: network, credentials, manual control and failure
+
+Edge switches ordinary court lighting and asks a BMS for cooling. It is never part
+of life safety, egress or fire: emergency lighting, exit routes, fire alarms and
+their releases, smoke control and door egress must work with the gateway, the
+network and MySenam all down, by the venue's own certified equipment.
+
+- **Network.** Put the gateway and every device it talks to on a dedicated IoT
+  VLAN with firewall rules allowing only the gateway's own connections: out to
+  MySenam over HTTPS, and to each configured device address and port. No inbound
+  internet port, no customer or office Wi-Fi on the segment. Modbus TCP and
+  BACnet/IP are unauthenticated, Shelly's Digest does not encrypt and plain HTTP
+  REST is unauthenticated: their `isolatedNetwork` acknowledgements cannot verify
+  any of this.
+- **Local credentials.** Each device credential (Shelly password, REST token,
+  Home Assistant token, MQTT ACL account) is its own, least-privileged where the
+  device allows, kept in the protected service environment or the MQTT client
+  files, never in the configuration, Git or the cloud. MySenam's occupancy key
+  reads schedules only and sends no commands.
+- **Manual control.** Every circuit keeps a physical switch or contactor override
+  that works without the gateway; the maintained override Edge reads only pauses
+  automation and is not an electrical interlock. Staff know where the switches are.
+- **Gateway failure.** If the gateway stops, every output stays as it was: relays
+  hold, a BACnet demand persists until the BMS's own loss-of-supervision policy
+  acts, and nothing comes on for the next session (unless the optional
+  [offline schedule](#loss-of-supervision-and-offline-behaviour) is commissioned and
+  the gateway itself is running). A written procedure says who switches lights on
+  and off by hand, and who restores the gateway.
+- **Independent equipment protection.** Contactors, breakers and thermal
+  protection are sized and installed by a qualified electrician; compressor
+  minimum run and off times, freeze and high-pressure protection, ventilation and
+  thermostat control stay with the BMS and the equipment. Edge's dwell periods are
+  demand timing, not protection.
+
+## Loss of supervision and offline behaviour
+
+The decision is [ADR 0107](../docs/architecture/decisions/0107-edge-offline-holds-and-an-on-only-schedule.md).
+
+**The default holds.** Without a fresh snapshot from MySenam (an outage, a
+timeout, a malformed or wrong-venue reply, a clock more than two minutes from
+MySenam's, a refused key) the scheduler sends nothing: lights on stay on, lights
+off stay off until staff use the local control, a BACnet demand stays as it is.
+Nothing is ever switched on from a cache unless the schedule below is commissioned.
+
+**Sessions in progress survive a restart.** A session seen in progress keeps its
+output from automatic off until the end it had when seen (plus the tail), even if
+it is then cancelled, marked a no-show or moved. The end is kept in `holds.json` in
+the state directory (written as a new file, synced and renamed over the old, with
+a version and SHA-256 checksum), so a restart of the process, a reboot or a lost
+connection does not cut the lights of people still playing. A file older than a
+day is ignored as stale. The file is read at the first snapshot whose clock agrees
+with MySenam's, never by a clock still wrong after a reboot. A file that is unreadable, fails its checksum, is dated
+ahead of the clock or holds an implausible end is not trusted: automatic off is
+suspended on every output for four hours (logged, the file kept aside as
+`holds.untrusted.json`), then the ordinary rule resumes. A hold never switches
+anything on.
+
+**Optional on-only offline schedule.** Off by default. A venue that wants lights to
+come on for bookings while the internet is down commissions it per output:
+
+```json
+"offlineSchedule": { "enabled": true, "ordinaryLightingOnly": true, "maxAgeMinutes": 240, "outputs": ["court1", "court2"] }
+```
+
+- **What it is.** The last successful snapshot's sessions on those outputs (with
+  the lead time), cached in `offline-schedule.json`: bound to the venue, the
+  approved outputs and their courts, the moment it was read, and this boot;
+  sealed with an HMAC keyed from the gateway's occupancy key; replaced only by a
+  newer snapshot; deleted at once when MySenam refuses the key.
+- **When it is used.** Only while MySenam is unreachable (a network failure,
+  timeout or server error), within `maxAgeMinutes` of the snapshot (15 to 720,
+  240 by default), in the same boot, with the clock having moved as boot time did
+  since (within a minute). After a reboot it waits until MySenam answers again.
+- **What it does.** An approved output whose cached session is under way is
+  switched on through the ordinary path (override read twice, one command, read
+  back). It never switches anything off, however long the outage. An HVAC zone
+  is refused in its list, and outputs are ordinary lighting only (never doors,
+  emergency lighting or other equipment).
+  Local manual overrides and feedback keep authority. The health report says
+  `unavailable` meanwhile; the local log names each command and its cache time.
+- **A schedule is a snapshot.** A booking cancelled or moved after the snapshot
+  can still light its court while offline; one made or moved after it does not
+  light. When MySenam answers again its snapshot rules: a light left on with
+  nothing booked goes off after two empty observations where automatic off is
+  enabled, otherwise it stays on for staff.
+- **Long outages.** Past its maximum age the cache is not used: every output holds.
+- **Commissioning.** Before enabling it, check each approved circuit is ordinary
+  court lighting, run the [offline rows](VERIFICATION.md#lab-and-venue-commissioning-matrix)
+  (CTL-07, CTL-08) on site with the WAN unplugged, confirm NTP is running, and
+  record who switches lights off by hand during an outage.
+
 ## Booking-driven HVAC demand
 
 Optional HVAC zones use the narrow BACnet/IP non-commandable Binary Value
@@ -407,14 +524,17 @@ From this directory run `npm test` (Node's built-in test runner, no booking
 database). From the repository root, `npm test` runs this package's tests too
 (`tests/edge-package.test.ts`), so the release check covers them; root `tests/iot-bridge.test.ts` imports the compatibility entry point.
 Mocks test contracts, not actual curl/Mosquitto/device behavior. The gateway reports local cycle success/degradation to its supervisor logs. For optional cloud monitoring, create a distinct venue-owned occupancy key per gateway, register that key under Venue details → API and webhooks → IoT gateway health, and set `reportHealth: true` in its private v2 config. The same key sends a small latest-cycle report; no control commands come back. Use opaque circuit IDs, never names of people, local addresses or secrets. Legacy configs do not report. See [the monitoring contract](../docs/integrations/external-api.md#edge-gateway-monitoring). Failed/stale snapshots send no commands, so every output holds its current
-state (lights left on stay on); there is no cached offline schedule or durable
-command queue. Each cloud reply must carry an HTTP `Date` within two minutes of
+state (lights left on stay on); there is no durable command queue, and the cached
+schedule is used only if commissioned, to switch lighting on
+([offline behaviour](#loss-of-supervision-and-offline-behaviour)). Each cloud reply must carry an HTTP `Date` within two minutes of
 the gateway's clock, or the cycle is refused as a clock fault (keep NTP running).
 A session seen in progress keeps its outputs from automatic off until the end it
 had when seen, so a booking cancelled, marked a no-show or moved during play does
-not cut the lights; this is held in memory and a restart forgets it. After an
-unconfirmed command the output is reported as a fault; no retry happens within
+not cut the lights; it is kept in the state directory and survives a restart. After an
+unconfirmed command (once the adapter's read-back settling is spent) the output is reported as a fault; no retry happens within
 the cycle, and the next cycle rereads its override and state before any new command.
+Read-back settling makes a cycle longer: with many slow circuits the 20-second bound is
+reached and the remaining circuits wait for the next poll (the rotation moves the start).
 In apply mode the service refuses to start as root or with a configuration file
 it owns, and in any mode with one writable by group or others. Circuit checks are sequential with a rotating starting
 point and bounded snapshot freshness; large or slow installations need tuning
@@ -460,6 +580,20 @@ See `edge/energy-cost.example.json`. The report requires an explicitly approved 
 Provide explicit non-overlapping timestamped tariff periods with offsets, one currency and actual energy-only rates per kWh. Time-of-use and effective-date changes can be represented by consecutive periods; no assumed national tariff, tax, demand charge, fixed fee, utility bill, or currency conversion. The example rate is invented. Reports cover at most 31 days; for larger exports partition by date and preserve complete crossing observations, or use smaller windows to stay within the CLI input limits.
 
 Measured energy increments are divided proportionally by time at booking, tariff and report boundaries, assuming uniform draw inside each meter interval. For shared circuits, divide each segment equally across concurrently active mapped courts. Dedicated circuits with one active booking assign the segment to it. No active mapped court means idle/unattributed-to-booking energy (including pre/post cooling); unmapped venue/equipment meters are overhead, not distributed. Never interpret idle as proven waste. All allocated booking values are estimates, not individually metered loads. Reported total consumption is only for the commissioned subset, not necessarily the whole venue. The sum of booking allocations, idle and unallocated overhead conserves input energy within the reporting window, subject to floating point precision. Monetary values are unrounded analysis quantities, not payable currency minor units.
+
+The report also shows energy by meter scope (`byScope`: court circuits, shared
+lighting or cooling zones, equipment and venue overhead), each booking's share by
+the same scopes, and what each figure is (`basis`): meters' energy is measured, a
+booking's share is an estimated allocation, idle means no booking was active (not
+waste: pre- and post-cooling is idle by design), venue overhead is not distributed,
+and no cost is a charge. A meter that measures others too (a main meter and its
+sub-meters, a board and a circuit on it) lists them in `includes`; a report holding
+a meter and one it includes, directly or through another, is refused, so the same
+energy is never counted twice. Overlaps not declared this way are the operator's,
+under `nonOverlappingMetersConfirmed`. Not built: the remainder of a main meter
+after its sub-meters (it needs the main meter's intervals aligned with each
+sub-meter's and a tolerance for meter accuracy), demand charges, fixed fees and a
+utility-bill reconciliation.
 
 Missing meter intervals are not synthesized, duplicate intervals are deduplicated, conflicting or overlapping intervals fail closed, and missing tariffs produce unpriced energy. Each booking reports per-meter coverage of its in-window duration. A completeCost is null when coverage is missing, the booking crosses report boundaries, no meter is mapped, or allocated positive energy is unpriced. Aggregate completeCost additionally requires full report-window coverage for all selected meters. Even full coverage does not establish that all venue loads or actual attendance are measured. The cost field always denotes the known priced portion; never use a partial cost as a full amount. Zero consumption with valid measurement is meaningful. No margin, revenue, pricing recommendation, invoice, savings claim or automated customer charge is generated. Local report only; dashboard and physical validation remain pending.
 
@@ -560,16 +694,42 @@ release. State is replaced atomically after staging and syncing the release,
 using a same-filesystem rename; the old release is retained. This is not
 automatic service rollback or a guarantee against filesystem failure.
 
-An interrupted operation may leave a root-only update lock or unreferenced
-staging/release directory. Do not remove the lock while an installer is running.
-A trusted operator must inspect state, verify no writer is running and remove
-only confirmed orphan files before retrying; never delete active/previous
-directories or reset sequence state. If state is missing or corrupt, stop
-and recover using a trusted sequence record, not automatic initialization.
-Plan disk-space management and preserve active and previous releases.
-No cloud download, fleet orchestration, health-gated activation, automatic
-maintenance scheduling, container updates, or on-device deployment testing
-is included in this pilot.
+Each release directory keeps the exact signed manifest and signature it was
+installed from (`release-manifest.json`). `active-path` and `rollback` check the
+directory against it first (every file's size and SHA-256, root ownership, no
+links or extra files) and refuse a release that has changed on disk. Releases
+installed before this check read as `unrecorded` and are checked for their
+structure only.
+
+**After an interrupted install.** The update lock records the installer's process
+and boot, and stays behind when an install is cut off (power loss, a killed
+process), so a retry is refused with `update-locked`. Then:
+
+1. Check that no installer is running, and run
+   `sudo node /usr/local/lib/mysenam-edge-update/install.mjs recover --no-installer-running`.
+   It refuses while the lock's installer is still alive in this boot; otherwise it
+   clears the lock and removes only temporary staging directories (`.stage-*`) and
+   state files (`.state-*`), and prints the release directories the state does not
+   name. It never deletes a release directory or changes the state.
+2. Run the same `install` again. If the release was already recorded, it says so
+   and changes nothing. If it was staged but not recorded, its directory is reused
+   only if it matches the signed manifest exactly; otherwise the install is refused
+   naming that directory, which (not active or previous, see `status`) the
+   operator inspects, removes and installs again. A partly written directory is
+   never trusted.
+
+If state is missing or corrupt, stop and recover using a trusted sequence record,
+not automatic initialization; never delete active/previous directories or reset
+sequence state. Plan disk-space management and preserve active and previous
+releases.
+
+**Activation is the operator's.** Installing changes the pointer only; no service
+is restarted. Health gating is manual: run the read-only check
+(`setup.mjs check`) and a dry-run cycle from the new path before restoring apply
+mode, and roll back if either fails. No cloud download, fleet orchestration,
+automatic health-gated activation, automatic maintenance scheduling, container
+updates, unattended upgrades or on-device deployment testing is included in this
+pilot.
 
 
 ## Verification and release gate
@@ -578,7 +738,10 @@ See [verification and physical commissioning](VERIFICATION.md) for the
 per-site acceptance matrix and evidence template. Run `npm run check` from
 `edge/` before release. The added resilience and mixed-brand tests exercise
 the scheduler and HA/Shelly/MQTT adapter routing with simulated time and
-injected transports; physical device compatibility is not established.
+injected transports; the read-back, local-state and interrupted-install tests
+do the same for settling, restart persistence, the offline schedule and the
+installer's file steps (against temporary directories and killed processes, not
+a gateway or a power cut); physical device compatibility is not established.
 Automatic off requires consecutive empty observations within a bounded
 monotonic observation gap; clock discontinuities invalidate a snapshot.
 Do not enable apply mode based on simulated results alone.

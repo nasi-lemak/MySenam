@@ -28,6 +28,9 @@ RestrictNamespaces=true
 ProtectClock=true
 ProtectHostname=true
 UMask=0077
+# Sessions in progress (and an optional offline schedule) are kept here across restarts (ADR 0107).
+StateDirectory=mysenam-edge
+StateDirectoryMode=0700
 
 [Install]
 WantedBy=multi-user.target
