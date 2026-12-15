@@ -1,4 +1,4 @@
-import { arrivalPoints, parseArrivalDetails } from "@/lib/arrival-details";
+import { arrivalPoints, arrivalWithProvenance, parseArrivalDetails } from "@/lib/arrival-details";
 import { NextRequest, NextResponse } from "next/server";
 import { changedVenueFields, venueChangeDetail } from "@/lib/venue-changes";
 import { readMinute } from "@/lib/api";
@@ -49,8 +49,9 @@ export async function PATCH(
       return NextResponse.json({ error: "Invalid arrival details or pin outside the country." }, { status: 400 });
     const before = await getVenue(venueId);
     if (!before) return NextResponse.json({ error: "Venue not found." }, { status: 404 });
-    if (JSON.stringify(before.arrivalDetails ?? null) !== JSON.stringify(details)) {
-      await setVenueArrivalDetails(venueId, details);
+    const recorded = arrivalWithProvenance(details, before.arrivalDetails);
+    if (JSON.stringify(before.arrivalDetails ?? null) !== JSON.stringify(recorded)) {
+      await setVenueArrivalDetails(venueId, recorded);
       await logFromRequest(req, { venueId, action: "settings.changed", detail: "Public arrival guidance changed" });
     }
     return NextResponse.json({ venue: await getVenue(venueId) });

@@ -14,6 +14,7 @@ import { region } from "./region.ts";
 export type Sport = string;
 
 import type { ArrivalDetails } from "./arrival-details";
+import type { VenuePinSource } from "./coordinate-provenance";
 
 export interface Venue {
   id: number;
@@ -72,6 +73,8 @@ export interface Venue {
   /** Where it is on the map; null for venues never pinned. */
   lat: number | null;
   lng: number | null;
+  /** Submission channel, not proof that a coordinate was independently sourced. */
+  pinSource?: VenuePinSource;
   /** What it offers besides its courts, from a fixed list (lib/facilities.ts). */
   amenities: Amenity[];
   /** Optional public parking and entrance guidance, authored by the venue. */

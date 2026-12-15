@@ -1,3 +1,5 @@
+import { readArrivalCoordinateOrigin, type ArrivalCoordinateOrigin } from "./coordinate-provenance";
+
 /** Public, venue-authored arrival guidance. Never put access codes or personal information here. */
 export const ARRIVAL_TEXT_FIELDS = ["parkingName", "parkingCharges", "parkingInstructions", "entranceName", "floor", "landmarks", "accessibility"] as const;
 export const ARRIVAL_PIN_FIELDS = ["parkingPin", "entrancePin"] as const;
@@ -6,7 +8,7 @@ export type ArrivalPinField = (typeof ARRIVAL_PIN_FIELDS)[number];
 export type ArrivalPin = { lat: number; lng: number };
 export const ARRIVAL_KINDS = ["parking", "entrance", "dropoff"] as const;
 export type ArrivalKind = (typeof ARRIVAL_KINDS)[number];
-export type ArrivalPoint = { kind: ArrivalKind; name: string; note: string; lat: number | null; lng: number | null };
+export type ArrivalPoint = { kind: ArrivalKind; name: string; note: string; lat: number | null; lng: number | null; coordinateOrigin?: ArrivalCoordinateOrigin };
 export const MAX_ARRIVAL_POINTS = 6;
 export type ArrivalDetails = Partial<Record<ArrivalTextField, string> & Record<ArrivalPinField, ArrivalPin>> & {
   note?: string;
@@ -49,7 +51,7 @@ export function parseArrivalDetails(input: unknown): ArrivalDetails | null | und
     for (const item of raw.points) {
       if (!item || typeof item !== "object" || Array.isArray(item)) return undefined;
       const p = item as Record<string, unknown>;
-      if (Object.keys(p).some(k => !["kind", "name", "note", "lat", "lng"].includes(k))) return undefined;
+      if (Object.keys(p).some(k => !["kind", "name", "note", "lat", "lng", "coordinateOrigin"].includes(k))) return undefined;
       const kind = ARRIVAL_KINDS.find(k => k === p.kind);
       if (!kind || typeof p.name !== "string" || p.name.length > ARRIVAL_TEXT_LIMIT ||
           typeof p.note !== "string" || p.note.length > ARRIVAL_TEXT_LIMIT) return undefined;
@@ -65,7 +67,9 @@ export function parseArrivalDetails(input: unknown): ArrivalDetails | null | und
       const key = JSON.stringify(point);
       if (seen.has(key)) return undefined;
       seen.add(key);
-      points.push(point);
+      const origin = readArrivalCoordinateOrigin(p.coordinateOrigin);
+      if (p.coordinateOrigin !== undefined && !origin) return undefined;
+      points.push({ ...point, ...(lat !== null && origin ? { coordinateOrigin: origin } : {}) });
     }
     if (points.length) result.points = points;
   }
@@ -92,4 +96,31 @@ export function arrivalPoints(details?: ArrivalDetails | null): ArrivalPoint[] {
 
 export function hasParkingGuidance(details?: ArrivalDetails | null): boolean {
   return !!(details?.parkingCharges || details?.parkingInstructions || arrivalPoints(details).some(p => p.kind === "parking"));
+}
+
+
+/** Record submission channel, not a verified upstream data source.
+ * Match by coordinates so name, note, kind and ordering edits preserve provenance.
+ */
+export function arrivalWithProvenance(next: ArrivalDetails | null, previous?: ArrivalDetails | null): ArrivalDetails | null {
+  if (!next) return null;
+  const before = arrivalPoints(previous);
+  const result = { ...next };
+  delete result.parkingName;
+  delete result.entranceName;
+  delete result.parkingPin;
+  delete result.entrancePin;
+  const points = arrivalPoints(next).map(p => {
+    const point = { ...p };
+    delete point.coordinateOrigin;
+    if (p.lat === null || p.lng === null) return point;
+    const existing = before.find(b => b.lat === p.lat && b.lng === p.lng);
+    const coordinateOrigin: ArrivalCoordinateOrigin = existing
+      ? existing.coordinateOrigin ?? { source: "unknown" }
+      : { source: "venue-submitted", ...(p.coordinateOrigin?.reportedMethod ? { reportedMethod: p.coordinateOrigin.reportedMethod } : {}) };
+    return { ...point, coordinateOrigin };
+  });
+  if (points.length) result.points = points;
+  else delete result.points;
+  return Object.keys(result).length ? result : null;
 }

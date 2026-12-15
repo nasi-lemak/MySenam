@@ -416,7 +416,7 @@ async function openAccount(id: number): Promise<{ ok: true; venueId: number } | 
       const business = await db.prepare("INSERT INTO businesses (name) VALUES (?)").run(row.business_name);
       const businessId = business.lastInsertRowid as number;
       await db
-        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ? WHERE id = ?")
+        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ?, pin_source = 'application-submitted' WHERE id = ?")
         .run(businessId, row.lat, row.lng, venueId);
       await db
         .prepare("INSERT INTO admins (name, email, password_hash, business_id) VALUES (?, ?, ?, ?)")
@@ -860,7 +860,7 @@ async function approveFromBefore(row: Row, deciderId: number, checks: readonly s
       });
       if (!venue.ok) throw new Error(venue.error);
       venueId = venue.venue.id;
-      await db.prepare("UPDATE venues SET lat = ?, lng = ? WHERE id = ?").run(row.lat, row.lng, venueId);
+      await db.prepare("UPDATE venues SET lat = ?, lng = ?, pin_source = ? WHERE id = ?").run(row.lat, row.lng, row.lat == null || row.lng == null ? null : "application-submitted", venueId);
       if (branch) {
         await db.prepare("UPDATE venues SET business_id = ? WHERE id = ?").run(row.business_id, venueId);
       } else {

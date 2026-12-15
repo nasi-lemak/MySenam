@@ -1,3 +1,4 @@
+import { readVenuePinSource } from "./coordinate-provenance";
 import { storedArrivalDetails, type ArrivalDetails } from "./arrival-details";
 import { activity, activityName, activityKeys } from "./activity-registry";
 import { normaliseBookingCode } from "./booking-code";
@@ -261,6 +262,7 @@ interface VenueRow {
   lng: number | null;
   amenities: string[] | null;
   arrival_details?: string | null;
+  pin_source?: string | null;
   access?: "public" | "members" | "private";
 }
 
@@ -298,6 +300,7 @@ function toVenue(r: VenueRow): Venue {
     lng: r.lng,
     amenities: cleanAmenities(r.amenities),
     arrivalDetails: storedArrivalDetails(r.arrival_details),
+    ...(r.lat != null && r.lng != null ? { pinSource: readVenuePinSource(r.pin_source) } : {}),
     access: r.access ?? "public",
   };
 }
@@ -5585,7 +5588,9 @@ export async function setVenuePin(venueId: number, pin: { lat: number; lng: numb
   const old = (await db.prepare("SELECT lat, lng FROM venues WHERE id = ?").get(venueId)) as
     | { lat: number | null; lng: number | null }
     | undefined;
-  await db.prepare("UPDATE venues SET lat = ?, lng = ? WHERE id = ?").run(pin.lat, pin.lng, venueId);
+  await db.prepare(`UPDATE venues SET
+    pin_source = CASE WHEN lat IS DISTINCT FROM ? OR lng IS DISTINCT FROM ? THEN 'venue-submitted' ELSE pin_source END,
+    lat = ?, lng = ? WHERE id = ?`).run(pin.lat, pin.lng, pin.lat, pin.lng, venueId);
   return old && old.lat !== null && old.lng !== null ? distanceM({ lat: old.lat, lng: old.lng }, pin) : null;
 }
 

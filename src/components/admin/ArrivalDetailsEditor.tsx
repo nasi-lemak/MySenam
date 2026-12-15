@@ -77,12 +77,12 @@ export function ArrivalDetailsEditor({ venue, onSave }: {
               <button type="button" aria-expanded={mapIndex === i} onClick={() => setMapIndex(old => old === i ? null : i)} className="min-h-11 text-brand-700 underline">{c("arrival.pickMap")}</button>
               {mapIndex === i && <>
                 <p className="text-xs text-slate-600">{c("arrival.pickHint")}</p>
-                <PinMap pin={pin} focus={venue.lat !== null && venue.lng !== null && !pin ? { lat: venue.lat, lng: venue.lng } : null} onPin={v => update(i, { lat: v.lat.toFixed(6), lng: v.lng.toFixed(6) })} />
+                <PinMap pin={pin} focus={venue.lat !== null && venue.lng !== null && !pin ? { lat: venue.lat, lng: venue.lng } : null} onPin={v => update(i, { lat: v.lat.toFixed(6), lng: v.lng.toFixed(6), coordinateOrigin: { source: "venue-submitted", reportedMethod: "map" } })} />
               </>}
-              <button type="button" className="ml-3 min-h-11 text-brand-700 underline" onClick={() => update(i, { lat: "", lng: "" })}>{c("arrival.clearPin")}</button>
+              <button type="button" className="ml-3 min-h-11 text-brand-700 underline" onClick={() => update(i, { lat: "", lng: "", coordinateOrigin: undefined })}>{c("arrival.clearPin")}</button>
             </div>
             {(["lat", "lng"] as const).map(axis => <label key={axis} className="text-xs">{c(axis === "lat" ? "arrival.latitude" : "arrival.longitude")}
-              <input inputMode="decimal" value={p[axis]} onChange={e => update(i, { [axis]: e.target.value })} className={FIELD} />
+              <input inputMode="decimal" value={p[axis]} onChange={e => update(i, { [axis]: e.target.value, coordinateOrigin: { source: "venue-submitted", reportedMethod: "manual" } })} className={FIELD} />
             </label>)}
             <button type="button" className="col-span-2 min-h-11 justify-self-start text-brand-700 underline" onClick={() => { setMapIndex(null); setPoints(old => old.filter((_, j) => i !== j)); }}>{c("arrival.remove")}</button>
           </fieldset>;
