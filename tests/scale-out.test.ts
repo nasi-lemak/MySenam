@@ -4,7 +4,7 @@ process.env.MYSENAM_DB = ":memory:";
 
 import { NextRequest } from "next/server";
 import { getDb } from "../src/lib/db";
-import { checkSharedRateLimit, POLICIES, rateLimit, resetRateLimits } from "../src/lib/rate-limit";
+import { checkSharedRateLimit, forgiveFor, POLICIES, rateLimit, rateLimitSubject, resetRateLimits } from "../src/lib/rate-limit";
 import { holdSchedulerLease, LEASE_MS, withSchedulerLease } from "../src/lib/scheduler";
 
 /**
@@ -42,6 +42,21 @@ describe("shared rate limits", () => {
     expect(refused?.status).toBe(429);
     await resetRateLimits();
     expect(await rateLimit(req(), "accessCode")).toBeNull();
+  });
+
+  it("give back a use counted before an attempt that was not a failure, never below nothing (S63)", async () => {
+    process.env.MYSENAM_RATE_LIMITS = "shared";
+    const { limit } = POLICIES.counterPromoFailures;
+    await forgiveFor("counterPromoFailures", "admin:1"); // nothing counted yet: nothing to give back
+    for (let i = 0; i < limit; i++) expect(await rateLimitSubject("counterPromoFailures", "admin:1")).toBeNull();
+    expect((await rateLimitSubject("counterPromoFailures", "admin:1"))?.status).toBe(429);
+    await forgiveFor("counterPromoFailures", "admin:1");
+    await forgiveFor("counterPromoFailures", "admin:1");
+    expect(await rateLimitSubject("counterPromoFailures", "admin:1")).toBeNull();
+    expect((await rateLimitSubject("counterPromoFailures", "admin:1"))?.status).toBe(429);
+    for (let i = 0; i < limit + 5; i++) await forgiveFor("counterPromoFailures", "admin:2");
+    const row = (await getDb().prepare("SELECT count FROM rate_limits WHERE key = 'counterPromoFailures:admin:2'").get()) as { count: number } | undefined;
+    expect(row).toBeUndefined();
   });
 });
 

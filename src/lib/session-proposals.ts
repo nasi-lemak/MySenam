@@ -55,6 +55,17 @@ export interface PairReason {
   vars?: Record<string, string | number>;
 }
 
+/**
+ * A reason as a person is shown it: the rule met and what it names, never its points (B241). The distance's points are
+ * worked from the exact distance between the two points (up to 20, fewer the further apart), so anybody handed them
+ * could move their own point and read how far away the other is to a hundred metres or so; the ranking keeps them on
+ * the server, and the page, the stored proposal and its view carry only the band.
+ */
+export type ShownReason = Pick<PairReason, "code" | "vars">;
+
+export const shownReasons = (reasons: readonly ShownReason[]): ShownReason[] =>
+  reasons.map((r) => (r.vars ? { code: r.code, vars: r.vars } : { code: r.code }));
+
 /** One side of a possible pairing: their request and what their playing profile says, as matching needs it. */
 export interface PairSide {
   userId: number;
@@ -200,8 +211,8 @@ export interface SessionCandidate {
   level: Level;
   /** A band of how far apart the two are, where both gave a point; otherwise the area both named. */
   distance: { km: number } | { area: string };
-  score: number;
-  reasons: PairReason[];
+  /** The rules met, in the order they were weighed; never their points (B241). Best first is the order of the list. */
+  reasons: ShownReason[];
   session: SuggestedSession;
   /** The hours both are free to start in. */
   fromHour: number;
@@ -279,7 +290,7 @@ export async function sessionCandidates(userId: number, intentId: string, opts: 
     players.push({
       userId: side.userId, name: shortAdultName(names.get(side.userId) ?? ""), level: side.level!,
       distance: fit.km !== null ? { km: distanceBand(fit.km) } : { area: own.area },
-      score: reasons.reduce((s, r) => s + r.points, 0), reasons, session, fromHour: fit.fromHour, toHour: fit.toHour,
+      reasons: shownReasons(reasons), session, fromHour: fit.fromHour, toHour: fit.toHour,
     });
   }
   return { ok: true, players, gameFirst: false };
@@ -322,7 +333,7 @@ export async function myProposalConsents(userId: number): Promise<string[]> {
 interface ProposalRow {
   id: string; proposer_id: number; invitee_id: number; proposer_intent: string | null; invitee_intent: string | null;
   sport: string; area: string; play_date: string; from_hour: number; to_hour: number; venue_id: number; court_id: number;
-  start_min: number; minutes: number; price: number | string; share: number | string; reasons: PairReason[] | string;
+  start_min: number; minutes: number; price: number | string; share: number | string; reasons: ShownReason[] | string;
   status: ProposalStatus; ended_by: number | null; game_id: number | null; expires_at: string | Date; created_at: string | Date;
 }
 
@@ -584,7 +595,7 @@ export interface ProposalView {
   other: { name: string; level: Level | null };
   sport: string; area: string; date: string; fromHour: number; toHour: number;
   session: SuggestedSession;
-  reasons: PairReason[];
+  reasons: ShownReason[];
   expiresAt: string;
   /** The same, on the install's clock: the day and minute an answer is waited for until. */
   expires: { date: string; minute: number };
@@ -627,7 +638,7 @@ export async function myProposals(userId: number): Promise<ProposalView[]> {
       id: r.id, role: proposer ? "proposer" : "invitee", status,
       other: { name: shortAdultName(r.other_name), level: r.other_level },
       sport: r.sport, area: r.area, date: r.play_date, fromHour: r.from_hour, toHour: r.to_hour, session,
-      reasons: typeof r.reasons === "string" ? JSON.parse(r.reasons) as PairReason[] : r.reasons,
+      reasons: shownReasons(typeof r.reasons === "string" ? JSON.parse(r.reasons) as ShownReason[] : r.reasons),
       expiresAt: new Date(r.expires_at).toISOString(),
       expires: clockOf(new Date(r.expires_at)),
     };

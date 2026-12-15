@@ -140,14 +140,14 @@ describe("the rules that pair two requests", () => {
 
   it("says each reason in words that claim no more than the rule", () => {
     const t = translator("en");
-    expect(reasonText(t, { code: "BOTH_FREE", points: 0, vars: { date, from: 19, to: 21 } }))
+    expect(reasonText(t, { code: "BOTH_FREE", vars: { date, from: 19, to: 21 } }))
       .toBe(`Both free to start ${shortDate(date, "en", true)}, ${formatHour(19, "en")}–${formatHour(21, "en")}`);
-    expect(reasonText(t, { code: "NEAR_EACH_OTHER", points: 12, vars: { km: 5 } })).toBe("Within 5 km of each other");
-    expect(reasonText(t, { code: "SAME_AREA", points: 12, vars: { area } })).toBe("Both looking in Pairville");
-    expect(reasonText(t, { code: "LEVEL_SAME", points: 25, vars: { level: "intermediate" } })).toBe("Both intermediate");
-    expect(reasonText(t, { code: "LEVEL_NEXT", points: 10, vars: { mine: "intermediate", theirs: "advanced" } })).toBe("Intermediate and advanced: one level apart");
-    expect(reasonText(t, { code: "INTENSITY_SAME", points: 10, vars: { intensity: "casual" } })).toBe("Both want a casual game");
-    expect(reasonText(t, { code: "SHARE_FITS", points: 5, vars: { share: 20 } })).toBe(`About ${money(20)} each, within your budgets`);
+    expect(reasonText(t, { code: "NEAR_EACH_OTHER", vars: { km: 5 } })).toBe("Within 5 km of each other");
+    expect(reasonText(t, { code: "SAME_AREA", vars: { area } })).toBe("Both looking in Pairville");
+    expect(reasonText(t, { code: "LEVEL_SAME", vars: { level: "intermediate" } })).toBe("Both intermediate");
+    expect(reasonText(t, { code: "LEVEL_NEXT", vars: { mine: "intermediate", theirs: "advanced" } })).toBe("Intermediate and advanced: one level apart");
+    expect(reasonText(t, { code: "INTENSITY_SAME", vars: { intensity: "casual" } })).toBe("Both want a casual game");
+    expect(reasonText(t, { code: "SHARE_FITS", vars: { share: 20 } })).toBe(`About ${money(20)} each, within your budgets`);
   });
 });
 
@@ -173,6 +173,37 @@ describe("who can be proposed to", () => {
     for (const secret of [b.email, b.phone, "Lim", '"toHour":21']) expect(said).not.toContain(secret);
     // Proposals on, then off, as the request's own choice.
     expect(await myProposalConsents(a.id)).toEqual([mine]);
+  });
+
+  it("says how far apart only as a band: no points or score that would give the distance to a stranger who moves their own point (B241)", async () => {
+    // Both gave a point, 3.1 km apart; the one asking sets the shortest travel distance there is, as a prober would.
+    // Morning, so that nobody another test asks for on this day is found as well.
+    const day = { date: addDays(date, 9), fromHour: 8, toHour: 10 };
+    const a = await player({ near: { lat: 3.1, lng: 101.6 } });
+    const b = await player({ near: { lat: 3.1, lng: 101.63 } });
+    const saved = await saveProfile(a.id, { maxKm: 5 });
+    if (!saved.ok) throw new Error(saved.error);
+    const mine = await wants(a, day);
+    await wants(b, day);
+    const found = await sessionCandidates(a.id, mine);
+    if (!found.ok) throw new Error(found.code);
+    expect(found.players).toHaveLength(1);
+    const p = found.players[0];
+    // What the page is handed for the player (the whole of it goes to the browser): the band and the rule, nothing finer.
+    expect(p.distance).toEqual({ km: 5 });
+    expect(p.reasons.find((r) => r.code === "NEAR_EACH_OTHER")).toEqual({ code: "NEAR_EACH_OTHER", vars: { km: 5 } });
+    for (const r of p.reasons) expect(r).not.toHaveProperty("points");
+    expect(p).not.toHaveProperty("score");
+    // The same for the proposal both of them see afterwards, as stored and as read.
+    const made = await proposeSession(a.id, mine, b.id);
+    if (!made.ok) throw new Error(made.code);
+    const stored = (await getDb().prepare("SELECT reasons FROM session_proposals WHERE id = ?").get(made.id)) as { reasons: unknown };
+    expect(JSON.stringify(stored.reasons)).not.toContain("points");
+    for (const u of [a, b]) {
+      const view = (await myProposals(u.id)).find((v) => v.id === made.id)!;
+      expect(view.reasons.find((r) => r.code === "NEAR_EACH_OTHER")).toEqual({ code: "NEAR_EACH_OTHER", vars: { km: 5 } });
+      expect(JSON.stringify(view)).not.toContain("points");
+    }
   });
 
   it("never pairs a declared minor, somebody who has not said, an unconfirmed email, a request without the yes, or a party of two", async () => {

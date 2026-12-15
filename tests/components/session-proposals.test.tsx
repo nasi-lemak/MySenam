@@ -42,7 +42,7 @@ const session = { venueId: 1, venue: "Arena Damansara", courtId: 2, court: "Cour
 const proposal = (over: Partial<ProposalView> = {}): ProposalView => ({
   id: "a".repeat(36), role: "invitee", status: "proposed", other: { name: "Aina R.", level: "intermediate" },
   sport: "badminton", area: "Petaling Jaya", date: "2026-12-22", fromHour: 19, toHour: 20, session,
-  reasons: [{ code: "BOTH_FREE", points: 0, vars: { date: "2026-12-22", from: 19, to: 20 } }, { code: "LEVEL_SAME", points: 25, vars: { level: "intermediate" } }],
+  reasons: [{ code: "BOTH_FREE", vars: { date: "2026-12-22", from: 19, to: 20 } }, { code: "LEVEL_SAME", vars: { level: "intermediate" } }],
   expiresAt: "2026-12-21T11:00:00.000Z", expires: { date: "2026-12-21", minute: 19 * 60 }, ...over,
 });
 
@@ -66,8 +66,8 @@ describe("the request's own yes to proposals", () => {
 
 describe("players who want the same session", () => {
   it("shows a first name and initial, the reasons and the court, and proposes that session", async () => {
-    const players: SessionCandidate[] = [{ userId: 7, name: "Bee L.", level: "intermediate", distance: { km: 5 }, score: 45, fromHour: 19, toHour: 20, session,
-      reasons: [{ code: "NEAR_EACH_OTHER", points: 8, vars: { km: 5 } }, { code: "LEVEL_SAME", points: 25, vars: { level: "intermediate" } }] }];
+    const players: SessionCandidate[] = [{ userId: 7, name: "Bee L.", level: "intermediate", distance: { km: 5 }, fromHour: 19, toHour: 20, session,
+      reasons: [{ code: "NEAR_EACH_OTHER", vars: { km: 5 } }, { code: "LEVEL_SAME", vars: { level: "intermediate" } }] }];
     render(<SessionPlayers intentId="i" date="2026-12-22" players={players} gameFirst={false} />);
     expect(screen.getByText("Bee L.")).toBeTruthy();
     expect(screen.getByText("Within 5 km of each other")).toBeTruthy();

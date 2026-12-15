@@ -4,7 +4,7 @@ import { denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { readJsonObject, refusal } from "@/lib/api";
 import { lookUpCounterPromo, readCounterCode } from "@/lib/counter-promo";
 import { refuse } from "@/lib/entitlements";
-import { failedFor, rateLimitSubject, refusedFor } from "@/lib/rate-limit";
+import { forgiveFor, rateLimitSubject } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,9 @@ export const dynamic = "force-dynamic";
  * staff together, for the rest of the window. Every lookup counts against the account's hourly allowance. A code found
  * gives the customer's first name and initial and the offer, and lets this member of staff quote and book with it; it
  * is not used until the booking claims it. A lookup found is in the activity log, without the digits.
+ *
+ * Each lookup is counted as a wrong one before it is made and given back once it is not (S63): lookups sent at once are
+ * each counted before any is answered, so a burst gets no more than the five and the twenty.
  */
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin(req);
@@ -26,20 +29,34 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Choose a venue." }, { status: 400 });
   const denied = denyVenue(admin, venueId);
   if (denied) return denied;
-  const locked = (await refusedFor("counterPromoFailures", `admin:${admin.id}`)) ?? (await refusedFor("counterPromoVenueFailures", `venue:${venueId}`));
-  if (locked)
-    return NextResponse.json({ ...refuse("PROMO_COUNTER_LOCKED") }, { status: 429, headers: { "Retry-After": locked.headers.get("Retry-After") ?? "900", "Cache-Control": "no-store" } });
-  const limited = await rateLimitSubject("counterPromoLookup", `admin:${admin.id}`);
-  if (limited) return limited;
+  const account = `admin:${admin.id}`;
+  const venue = `venue:${venueId}`;
+  const lockedOut = (by: NextResponse) =>
+    NextResponse.json({ ...refuse("PROMO_COUNTER_LOCKED") }, { status: 429, headers: { "Retry-After": by.headers.get("Retry-After") ?? "900", "Cache-Control": "no-store" } });
+  const accountLocked = await rateLimitSubject("counterPromoFailures", account);
+  if (accountLocked) return lockedOut(accountLocked);
+  const venueLocked = await rateLimitSubject("counterPromoVenueFailures", venue);
+  if (venueLocked) {
+    await forgiveFor("counterPromoFailures", account);
+    return lockedOut(venueLocked);
+  }
+  // Not a wrong code after all (none looked up, or one found): the two counts are given back.
+  const notWrong = async () => {
+    await forgiveFor("counterPromoFailures", account);
+    await forgiveFor("counterPromoVenueFailures", venue);
+  };
+  const limited = await rateLimitSubject("counterPromoLookup", account);
+  if (limited) {
+    await notWrong();
+    return limited;
+  }
   const digits = readCounterCode(body.code);
   const found = digits === null ? refuse("PROMO_COUNTER_INVALID") : await lookUpCounterPromo(admin.id, venueId, digits);
   if (!found.ok) {
-    if (found.code === "PROMO_COUNTER_INVALID") {
-      await failedFor("counterPromoFailures", `admin:${admin.id}`);
-      await failedFor("counterPromoVenueFailures", `venue:${venueId}`);
-    }
+    if (found.code !== "PROMO_COUNTER_INVALID") await notWrong();
     return refusal(found, found.code === "PROMO_COUNTER_INVALID" ? 404 : 409);
   }
+  await notWrong();
   await logAction(admin, {
     venueId,
     action: "promo.counter_lookup",
