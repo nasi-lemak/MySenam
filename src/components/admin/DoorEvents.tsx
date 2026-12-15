@@ -8,6 +8,7 @@ import { StatusPill, type StatusTone } from "@/components/StatusPill";
 import { announce } from "@/components/ui/Announcer";
 import { STAFF_TAP } from "@/components/ui/Button";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
 
 /**
  * The front desk's recent door events (lib/door-events.ts; docs/features/venue-operations.md#recent-door-events): what the
@@ -187,6 +188,7 @@ export function DoorEvents({ venues }: { venues: { id: number; name: string }[] 
         <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("door.filter.date")}
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`mt-1 ${field}`} />
+          <StaffDateWords value={date} />
         </label>
         <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("door.filter.from")}

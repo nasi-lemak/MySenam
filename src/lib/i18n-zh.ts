@@ -1084,7 +1084,7 @@ export const ZH: Record<Phrase, string> = {
   "intent.pairParty": "只会为一人的请求建议场次。",
   "intent.pairError": "无法更改。建议仅适用于声明已满 18 岁并已确认电子邮箱的用户，且请求为一人、尚未开始。",
   "session.playersTitle": "想打同一场的球友",
-  "session.playersExplain": "他们也选择了接受建议。按公开的规则挑选，并显示原因。MySenam 只提供建议：在你们其中一人预订之前，不会预订任何场地。",
+  "session.playersExplain": "他们也选择了接受建议。按公开的规则挑选，并显示原因。{site} 只提供建议：在你们其中一人预订之前，不会预订任何场地。",
   "session.gameFirst": "已有一场公开球局适合此请求，因此不推荐球友：重新搜索即可在“加入球局”中看到。",
   "session.noPlayers": "暂时还没有请求相符的球友选择接受建议。",
   "session.reason.BOTH_FREE": "双方都可在 {day} {from}–{to} 开始",

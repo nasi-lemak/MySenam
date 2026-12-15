@@ -1096,7 +1096,7 @@ export const MS: Record<Phrase, string> = {
   "intent.pairParty": "Sesi dicadangkan hanya untuk permintaan seorang.",
   "intent.pairError": "Tidak dapat menukar ini. Cadangan adalah untuk orang dewasa yang mengisytiharkannya dengan e-mel yang disahkan, pada permintaan seorang yang belum berlalu.",
   "session.playersTitle": "Pemain yang mahukan sesi yang sama",
-  "session.playersExplain": "Mereka juga meminta cadangan. Dipilih mengikut peraturan yang diterbitkan, dengan sebabnya ditunjukkan. MySenam hanya mencadangkan: tiada apa-apa ditempah sehingga salah seorang daripada anda menempah.",
+  "session.playersExplain": "Mereka juga meminta cadangan. Dipilih mengikut peraturan yang diterbitkan, dengan sebabnya ditunjukkan. {site} hanya mencadangkan: tiada apa-apa ditempah sehingga salah seorang daripada anda menempah.",
   "session.gameFirst": "Permainan terbuka sudah sesuai dengan permintaan ini, jadi tiada sesiapa dicadangkan: cari semula untuk melihatnya di bawah Sertai permainan.",
   "session.noPlayers": "Belum ada sesiapa dengan permintaan yang serasi meminta cadangan.",
   "session.reason.BOTH_FREE": "Kedua-duanya boleh mula {day}, {from}–{to}",

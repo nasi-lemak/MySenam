@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS counter_promo_permissions (
   ended_at TIMESTAMPTZ,
   ended_reason TEXT CHECK (ended_reason IS NULL OR ended_reason IN ('cancelled', 'replaced', 'expired')),
   used_at TIMESTAMPTZ,
-  booking_id INTEGER REFERENCES bookings(id) ON DELETE SET NULL,
+  booking_id INTEGER REFERENCES bookings(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED,
   CHECK ((ended_at IS NULL) = (ended_reason IS NULL))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS counter_promo_open_code ON counter_promo_permissions (venue_id, code_hash) WHERE ended_at IS NULL;

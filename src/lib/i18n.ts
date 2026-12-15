@@ -1164,7 +1164,7 @@ const EN = {
   "intent.pairParty": "Sessions are suggested only for a request for one person.",
   "intent.pairError": "Could not change this. Proposals are for declared adults with a confirmed email, on a request for one person still to come.",
   "session.playersTitle": "Players who want the same session",
-  "session.playersExplain": "They also asked for proposals. Chosen by published rules, with the reasons shown. MySenam only suggests: nothing is booked until one of you books.",
+  "session.playersExplain": "They also asked for proposals. Chosen by published rules, with the reasons shown. {site} only suggests: nothing is booked until one of you books.",
   "session.gameFirst": "An open game already suits this request, so nobody is suggested: search again to see it under Join a game.",
   "session.noPlayers": "Nobody with a compatible request has asked for proposals yet.",
   "session.reason.BOTH_FREE": "Both free to start {day}, {from}–{to}",

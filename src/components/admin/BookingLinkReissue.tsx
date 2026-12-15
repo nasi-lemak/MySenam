@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Dialog from "@/components/Dialog";
 import { Button, STAFF_TAP } from "@/components/ui/Button";
+import { announce } from "@/components/ui/Announcer";
 import { readJson } from "@/lib/read-response";
 import { useStaffT } from "./StaffLanguage";
 
@@ -49,8 +50,13 @@ export function BookingLinkReissue({ code, hasEmail }: { code: string; hasEmail:
         setError(said);
         return;
       }
-      if (how === "show") setShown({ url: String(data.url), qr: String(data.qr) });
-      else setSent(true);
+      if (how === "show") {
+        setShown({ url: String(data.url), qr: String(data.qr) });
+        announce(t("bk.link.scan"));
+      } else {
+        setSent(true);
+        announce(t("bk.link.sent"));
+      }
     } catch {
       setError(t("bk.link.failed"));
     } finally {
@@ -82,7 +88,7 @@ export function BookingLinkReissue({ code, hasEmail }: { code: string; hasEmail:
               </div>
             ) : sent ? (
               <div className="mt-3 space-y-1">
-                <p role="status" className="text-sm text-slate-700">{t("bk.link.sent")}</p>
+                <p className="text-sm text-slate-700">{t("bk.link.sent")}</p>
                 <p className="text-xs text-slate-500">{t("bk.link.logged")}</p>
               </div>
             ) : (
