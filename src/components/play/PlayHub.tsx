@@ -3,6 +3,7 @@
  * and *Host a game*, the choice of activity, *Your play* for somebody signed in, and the sporting community's
  * shortcuts. Server components: no hooks, nothing that changes after the page is drawn.
  */
+import { PLAYER_PAGE_TITLE, PLAYER_SECTION_TITLE, PLAYER_RECORD } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { ActivityGlyph, Glyph, GlyphTile } from "@/components/Glyph";
 import { sportLabel, type Phrase, type T } from "@/lib/i18n";
@@ -32,7 +33,7 @@ export function PlayHero({ t, signedIn, findHref }: { t: T; signedIn: boolean; f
   return (
     <section className="flex items-center gap-4 rounded-2xl bg-field px-4 py-4 text-on-field sm:bg-court-lines sm:px-6 sm:py-6" data-testid="play-hero">
       <div className="min-w-0 flex-1">
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{t(signedIn ? "journey.playTitle" : "play.hero.title")}</h1>
+        <h1 className={PLAYER_PAGE_TITLE}>{t(signedIn ? "journey.playTitle" : "play.hero.title")}</h1>
         <p className="mt-1 max-w-xl text-sm font-medium sm:text-base">{t(signedIn ? "journey.playBody" : "play.hero.body")}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link href={findHref} className={button(true)}>
@@ -202,8 +203,8 @@ export function YourPlay({ t, dashboard, today }: { t: T; dashboard: PlayDashboa
     { href: "/teams", label: t("play.yours.teams") },
   ].filter((p): p is { href: string; label: string } => p !== null);
   return (
-    <section aria-labelledby="your-play-title" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="your-play">
-      <h2 id="your-play-title" className="text-lg font-bold">
+    <section aria-labelledby="your-play-title" className={PLAYER_RECORD} data-testid="your-play">
+      <h2 id="your-play-title" className={PLAYER_SECTION_TITLE}>
         {t("play.yours.title")}
       </h2>
       {shown.length > 0 && (
@@ -300,12 +301,12 @@ export function PlayCommunity({ t, signedIn, sport }: { t: T; signedIn: boolean;
   ];
   return (
     <section aria-labelledby="play-community-title" data-testid="play-community">
-      <h2 id="play-community-title" className="text-xl font-bold">
+      <h2 id="play-community-title" className={PLAYER_SECTION_TITLE}>
         {t("play.community.title")}
       </h2>
       <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
-          <li key={c.key} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid={`community-${c.key}`}>
+          <li key={c.key} className={`${PLAYER_RECORD} flex gap-3`} data-testid={`community-${c.key}`}>
             <GlyphTile name={c.glyph} tone="team" size={40} className="shrink-0" />
             <div className="min-w-0">
               <h3 className="font-semibold">{c.title}</h3>
