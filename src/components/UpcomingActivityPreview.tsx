@@ -1,5 +1,6 @@
 "use client";
 
+import { PLAYER_LIST, PLAYER_LINK, PLAYER_SECTION_TITLE } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -17,13 +18,13 @@ export function UpcomingActivityPreview({ rows, learning = false }: { rows: Upco
   return (
     <section aria-labelledby="upcoming-preview-title" className="space-y-2" data-testid="upcoming-activity-preview">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h2 id="upcoming-preview-title" className="text-lg font-bold text-fg">{t(learning ? "journey.nextClasses" : "journey.nextActivities")}</h2>
-        <Link href="/account#coming-up" prefetch={false} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("hub.activities")} →</Link>
+        <h2 id="upcoming-preview-title" className={PLAYER_SECTION_TITLE}>{t(learning ? "journey.nextClasses" : "journey.nextActivities")}</h2>
+        <Link href="/account#coming-up" prefetch={false} className={PLAYER_LINK}>{t("hub.activities")} →</Link>
       </div>
-      <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+      <ul className={PLAYER_LIST}>
         {rows.map((row) => (
           <li key={row.key}>
-            <Link href={row.link} prefetch={false} className="flex min-h-11 items-start gap-3 px-4 py-3 hover:bg-canvas">
+            <Link href={row.link} prefetch={false} className="flex min-h-11 flex-wrap items-start gap-3 px-4 py-3 hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
               {row.sport && <ActivityGlyph sport={row.sport} size="1.25em" className="mt-0.5 shrink-0" />}
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-fg">{row.title}</span>
