@@ -361,6 +361,18 @@ async function stillPairable(p: ProposalRow): Promise<boolean> {
  * both saying yes, so the second agrees to the first. Refused in one answer (`PROPOSAL_NOT_AVAILABLE`) whatever the
  * reason the player cannot be proposed to (a block, a declined proposal, their request gone), so none can be told apart.
  */
+/** Whether this person has made as many proposals as a day allows, or has as many waiting as may be open at once. */
+async function proposerLimit(userId: number): Promise<ProposalResult | null> {
+  const counts = (await getDb().prepare(`
+    SELECT COUNT(*) FILTER (WHERE created_at > now() - INTERVAL '1 day')::int AS today,
+           COUNT(*) FILTER (WHERE status = 'proposed' AND expires_at > now())::int AS open
+      FROM session_proposals WHERE proposer_id = ?
+  `).get(userId)) as { today: number; open: number };
+  if (Number(counts.today) >= PROPOSALS_PER_DAY) return refuse("PROPOSAL_LIMIT", 429);
+  if (Number(counts.open) >= OPEN_PROPOSALS) return refuse("PROPOSAL_OPEN_LIMIT", 429);
+  return null;
+}
+
 export async function proposeSession(userId: number, intentId: string, otherId: number, opts: { venueIds?: number[] } = {}): Promise<ProposalResult> {
   const db = getDb();
   const mine = await ownIntent(userId, intentId);
@@ -370,13 +382,9 @@ export async function proposeSession(userId: number, intentId: string, otherId: 
     .get(low, high, mine.sport, mine.play_date)) as ProposalRow | undefined;
   if (existing && Number(existing.proposer_id) === otherId && existing.status === "proposed") return answerProposal(userId, existing.id, "accept");
   if (existing) return { ok: true, id: existing.id, status: existing.status };
-  const counts = (await db.prepare(`
-    SELECT COUNT(*) FILTER (WHERE created_at > now() - INTERVAL '1 day')::int AS today,
-           COUNT(*) FILTER (WHERE status = 'proposed' AND expires_at > now())::int AS open
-      FROM session_proposals WHERE proposer_id = ?
-  `).get(userId)) as { today: number; open: number };
-  if (Number(counts.today) >= PROPOSALS_PER_DAY) return refuse("PROPOSAL_LIMIT", 429);
-  if (Number(counts.open) >= OPEN_PROPOSALS) return refuse("PROPOSAL_OPEN_LIMIT", 429);
+  // Counted here to refuse early, and again in the transaction that makes it (B212): two at once must not both pass.
+  const overLimit = await proposerLimit(userId);
+  if (overLimit) return overLimit;
   const found = await sessionCandidates(userId, intentId, { venueIds: opts.venueIds });
   if (!found.ok) return refuse(found.code, 409);
   if (found.gameFirst) return refuse("PROPOSAL_GAME_FIRST", 409);
@@ -395,6 +403,10 @@ export async function proposeSession(userId: number, intentId: string, otherId: 
     const locked = (await db.prepare("SELECT id FROM play_intents WHERE id IN (?, ?) AND expires_at > now() AND proposals_opted_at IS NOT NULL ORDER BY id FOR UPDATE")
       .all(mine.id, theirIntent.id)) as { id: string }[];
     if (locked.length !== 2) return refuse("PROPOSAL_NOT_AVAILABLE", 404);
+    // Read in the serializable transaction that inserts: two proposals by one person at once (to two people) cannot both
+    // pass on the same count, since the one that read before the other's insert is run again (B212).
+    const over = await proposerLimit(userId);
+    if (over) return over;
     const inserted = await db.prepare(`
       INSERT INTO session_proposals (id, proposer_id, invitee_id, pair_low, pair_high, proposer_intent, invitee_intent, sport, area, play_date,
                                      from_hour, to_hour, venue_id, court_id, start_min, minutes, price, share, reasons, expires_at)

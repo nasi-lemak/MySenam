@@ -49,7 +49,11 @@
   - **Concurrency.** One proposal per pair, activity and date while it waits, is
     agreed or is a game (a partial unique index); two proposing to each other at once
     make one, the second a yes. Answering, withdrawing and arranging run under the
-    proposal's row lock; proposing locks both requests' rows in one order.
+    proposal's row lock; proposing locks both requests' rows in one order, and counts
+    the proposer's limits again in the serializable transaction that inserts, so two
+    proposals by one person at once cannot both pass on the same count (B239). These
+    are raced on PostgreSQL on separate connections, every call held at the lock
+    until all are waiting, as well as on PGlite (B212).
   - **Limits and abuse.** Five proposals a day and three waiting at once per person;
     a declined proposal stops both for that day; a block ends every proposal between
     them quietly. Withdrawing, declining, turning it off and blocking are never
