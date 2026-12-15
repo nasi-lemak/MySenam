@@ -1094,6 +1094,29 @@ the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
 
+#### 15 December 2026, commit `52e3308` (the integration of draft pull requests #1 to #54 on `claude/integration-dec2026`, reviewed, corrected and consolidated; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`52e3308dbe231715e851337de05696bdafaeeb0f`, tree clean, source digest `6149e826c4b71a8673fef57dc58d72de890f29cbf99569b03ea5e17a16f5f402` (the same before
+and after the run). Started 22:23 UTC on 14 December (06:23 on 15 December, Malaysian time), 6452 seconds; the disk was 78.4% used at the start. Report:
+`artifacts/verify/52e3308dbe23-1797287014351.json` (not committed). Typecheck, lint, documentation (216 of 216), PGlite (9,637 passed, 15 skipped, the
+PostgreSQL-only tests), PostgreSQL 19 (9,654 of 9,654), build, browser tests (21 of 21) and acceptance scenarios (113 of 113) passed. It verifies
+everything since `1fbc785`: the 48 draft pull requests not superseded, with the corrections and rejections recorded in
+[the integration tracker](../audits/pr-integration-2026-12-15.md), and seventeen new migrations, `0410_booking_attempt_tombstones.sql` to
+`0427_edge_gateway_health.sql` (0425 was never released and is removed) and `0460_entry_key_door.sql`. Among the new tests: reports folded and
+measured (`tests/components/report-disclosure.test.tsx`, `tests/report-metrics.test.ts`, `tests/report-visuals.test.ts`, `tests/demand-report.test.ts`,
+`tests/management-report.test.ts`), arrival information (`tests/components/arrival-and-share.test.tsx`), group plans (`tests/group-plans.test.ts`,
+`tests/uat/group-plans.uat.ts`), play intents and filling empty courts (`tests/play-intents.test.ts`, `tests/court-fill.test.ts`), the Edge package and
+its gateway health (`tests/edge-package.test.ts`, `tests/edge-health.test.ts`, `tests/iot-bridge.test.ts`) and entry keys bound to one door
+(`tests/entry-devices.test.ts`). New open limitations: B178 to B190 and S43 to S48. One full run failed before it: `f33ebec` (two component tests
+asserting wording the review had changed, six acceptance scenarios reading report sections that are now folded, and two opening a booking by its code
+and phone, which S38 makes a lookup only; the last found B190), fixed in the tests in `52e3308` with no assertion loosened.
+Its build: `mysenam-build.tar.gz`, 32,555,725 bytes, SHA-256 `22708aaf5ec3d4647860cb24cca4d4c896810b1fe06925e300cb8afa4ce0f2ec`, build digest
+`70c275cc42a86263ff5fc030383243aace64a39ea98df5f570eae607748b1b16`.
+**This is not CI** (no GitHub Actions job was started), **not production readiness, and not a run of `mysenam-deploy` on a real Droplet**; no payment,
+messaging, storage, sign-in or venue-equipment integration was checked against a real service.
+
 #### 12 December 2026, commit `99cf0e2` (the owner's brief of 12 December: walk-ins booked from the schedule, special hours for one date, part-paid and account bookings extended, dated peak hours and lights, promo codes copied, first-time and across branches, counter refunds shown, favourite venues and next free times, renewal reminders, games organised again, titled, joined with a friend and filtered, a private list of who owes the booker, a class session's place given up, coach and competition filters, nearby discovery, news to a group of customers, booking links per activity, and the bottom bar on a phone; release verification on the AI VM: PASS)
 
 `node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
