@@ -270,8 +270,6 @@ export default function SearchClient({
     <div className={PLAYER_PAGE}>
       <PlayerHeading title={t("search.title")} description={t("search.intro")} />
 
-      {!host && <PlayerJourneyLinks page="search" choice={{ sport, date, near, area }} />}
-      {!host && <SavedDiscovery choice={{ sport, area, near }} allowedSports={offered} onApply={(saved) => { if (sport !== saved.sport) setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
       <div className={`${PLAYER_RECORD} space-y-4`}>
         <ActivityChooser t={t} offered={offered} classes={classes} sport={sport} onPick={setSport} />
 
@@ -480,6 +478,9 @@ export default function SearchClient({
           actions={emptyActions}
         />
       )}
+      {!host && <PlayerJourneyLinks page="search" choice={{ sport, date, near, area }} />}
+      {!host && <SavedDiscovery choice={{ sport, area, near }} allowedSports={offered} onApply={(saved) => { if (sport !== saved.sport) setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
+
       {marketplaceJourney && !host && sport && !loading && !error && !needsArea && way === "times" && wayChoice !== "walkIn" && results !== null && results.length === 0 && why === null && (
         <AlternativeCourtSlots
           key={searchParams().toString()}
