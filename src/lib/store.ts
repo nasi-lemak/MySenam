@@ -10020,6 +10020,8 @@ export async function quotePromo(input: {
   /** The minutes of the day it starts and ends, for a code limited to certain hours. */
   startMin?: number;
   endMin?: number;
+  /** The court booked, for a code approved for certain courts (Fill My Empty Courts, lib/court-fill-redeem.ts); none for a class place. */
+  courtId?: number;
   price: number;
   customer?: PromoCustomer | null;
 }): Promise<PromoQuote> {
@@ -10043,6 +10045,11 @@ export async function quotePromo(input: {
   // An off-peak code: certain weekdays and hours of the day, in the venue's time.
   const outside = promoWindowRefusal(promo, input.date, input.startMin !== undefined && input.endMin !== undefined ? { start: input.startMin, end: input.endMin } : null);
   if (outside) return outside;
+  // A Fill My Empty Courts code: what the manager approved it on, checked again now (ADR 0113).
+  if (promo.code.startsWith("FILL-")) {
+    const changed = await (await import("./court-fill-redeem")).fillRedeemRefusal(promo, input);
+    if (changed) return changed;
+  }
   const notFirst = await firstTimeRefusal(promo, input.customer ?? null);
   if (notFirst) return notFirst;
   // A signed-in customer's own uses, before booking (the claim counts them again, by the number booked with).
@@ -10066,6 +10073,7 @@ export async function quotePromoWeeks(input: {
   venueId: number;
   code: string;
   sport: Sport;
+  courtId?: number;
   weeks: { date: string; hours: number; startMin: number; endMin: number; price: number; booked: boolean }[];
   customer: PromoCustomer | null;
 }): Promise<(PromoQuote | null)[]> {
@@ -10082,7 +10090,7 @@ export async function quotePromoWeeks(input: {
       out.push(null);
       continue;
     }
-    const one = await quotePromo({ venueId: input.venueId, code: input.code, sport: input.sport, date: week.date, hours: week.hours, startMin: week.startMin, endMin: week.endMin, price: week.price, customer: input.customer });
+    const one = await quotePromo({ venueId: input.venueId, code: input.code, sport: input.sport, date: week.date, hours: week.hours, startMin: week.startMin, endMin: week.endMin, courtId: input.courtId, price: week.price, customer: input.customer });
     if (!one.ok) {
       out.push(one);
       continue;
@@ -10163,6 +10171,7 @@ export async function applyPromo(bookingId: number, code: string, counter?: Coun
     hours: booking.endHour - booking.startHour,
     startMin: booking.startMin,
     endMin: booking.endMin,
+    courtId: booking.courtId,
     // A code is for the court time, after member prices and concessions: a coach's fee is theirs, and
     // setup and cleanup fees and extras are not time, as with concessions.
     price: await courtBeforePromo(booking.id),

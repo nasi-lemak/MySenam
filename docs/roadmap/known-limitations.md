@@ -252,6 +252,7 @@ and are not counted below.
 | [Special hours for one date](#special-hours-for-one-date): no cancel-and-refund in the same step; no tool outside the dashboard | 5 | Venue managers | Cancelling with refunds in the same step is the owner's decision |
 | [Peak hours per court and lights](#peak-hours-per-court-and-lights): a pass covers the lights (decided); an older booking's receipt says *Lights* with no time (B165); no UAT scenario | 2 / 5 / 4 | Venues with lit or busier courts | Planned on the roadmap; a UAT scenario |
 | [What the reporting definitions leave](../features/reporting.md#definitions): cancellations by staff are as complete as the activity log (kept two years; a write that failed is not retried); shared facilities have no programme accounting; not checked in a browser scenario (B183 to B186 fixed) | 3 / 5 / 4 | Venue managers reading reports | Kept as decided (D16); a UAT scenario |
+| [Make It Happen and Fill My Empty Courts](#make-it-happen-and-fill-my-empty-courts) (S45, S55, S58, B209 to B212, B216 to B218): a demand band is suppression, not anonymity; a manager may edit the area the band is read for; free time the court's lengths cannot fill, offers only on the hour, each activity counted on its own; no member price; sessions proposed between two people only, the suggested court not held, proposals read in bounds, simultaneous answers raced on PGlite only (B212); no browser scenario | 1 / 2 / 3 / 4 | Venue managers; players who agreed to share their demand | The owner decides whether more than suppression is needed; B216 to B218 each by its test, then the fix; a browser scenario |
 | [What the UI review left](#booking-and-availability-b) (B187 to B189): staff tables that scroll sideways cannot be scrolled from the keyboard; a shared court's schedule cell named unlike its visible count; small grey labels on staff forms short of contrast | 1 / 1 / 1 | Staff using a keyboard, voice control or a dim screen | A shared focusable scroll box; the cell name starting with its count; labels at `text-slate-600` |
 | [The next free time on a venue card](#booking-and-availability-b) (B164): the start court search offers, not the court's earliest; none for members-only venues, even to members; a start after midnight belonging to the day before not looked for | 1 / 2 / 5 | Customers | B164's test, then the fix |
 | [Organise again](../features/matchmaking.md#organise-again): past hosted games on *Games* for 7 days only; the old players counted, not named | 5 | Hosts | Kept as built |
@@ -358,6 +359,7 @@ it is fixed, and moves to *fixed since the audit* with that test.
 | S51 | Found building the counter's re-issue of a booking's link, 15 December 2026. Staff giving a customer their booking's link again (a QR code shown on the staff screen, or the link emailed to the address on the booking) rest on their own check of the person, which the app records (who, why and how, in the activity log) and does not verify; a member of staff who checks badly hands a booking to the wrong person. The reason is free text of 5 to 200 characters, refused where it looks like an identity number, since no identity document is collected | `src/lib/booking-recovery.ts` (`reissueAtDesk`), `src/app/api/admin/bookings/link/route.ts`, `src/components/admin/BookingLinkReissue.tsx` | `tests/booking-recovery.test.ts` shows what is logged and refused; kept as decided (D14, [ADR 0109](../architecture/decisions/0109-booking-recovery-and-guardian-access.md)) | P3 |
 | S52 | Found building claims by a checked number, 15 December 2026. A guest booking is added to an account by its code and the account's checked phone number (`POST /api/bookings/claim`), with no email and no SMS; whoever holds both, a household sharing one phone or a number's next owner who has the code, gets it on their account, where it stays when the number moves on. A booking naming a participant, or with an email another account has confirmed, is never claimed | `src/lib/booking-recovery.ts` (`claimByCheckedPhone`, `checkedNumber`), `src/app/api/bookings/claim/route.ts` | `tests/booking-recovery.test.ts`; kept as decided (D14, [ADR 0109](../architecture/decisions/0109-booking-recovery-and-guardian-access.md)) | P3 |
 | S53 | Found while building the counter code, 15 December 2026 ([ADR 0110](../architecture/decisions/0110-a-six-digit-counter-code-finds-a-permission-kept-on-the-server.md)). A counter code is six digits: an insider at the venue (its own front desk or manager) gets up to five wrong tries per account and twenty for the venue's staff together in fifteen minutes, so each guess finds a code with a chance of the number open there at that moment in a million, and a code found works only on that customer's booking on their verified number. The other side of the lockout: the venue's own staff can lock its lookups for fifteen minutes by typing wrong codes, on purpose or not (the customer can always cancel). Behind several app instances the counts are each instance's own unless `MYSENAM_RATE_LIMITS=shared` | `src/app/api/admin/counter-promo/route.ts`, `src/lib/rate-limit.ts` (`counterPromoFailures`, `counterPromoVenueFailures`) | `tests/counter-promo.test.ts` (*answers every wrong code alike and locks the account out*); decide the venue's figure from a real desk's mistypes | P3 |
+| S58 | Found in the demand privacy review of 15 December 2026 ([privacy](../architecture/privacy.md#venues-demand-the-privacy-review)). Fill My Empty Courts reads the demand band for the venue's own area, never one asked for, but a venue's manager may edit the area (`updateVenue`), and the band is then read for the new area, within the venue's 40 readings a day | `src/lib/court-fill.ts` (`venueFor`), `src/lib/court-fill-demand.ts`, `src/lib/store.ts` (`updateVenue`) | Whether a band is withheld for an area the venue has not been listed in for some time, once the owner decides | P3 |
 
 Also: an email the mail server accepted is recorded as sent; that is not
 proof it reached the inbox (spam folders, a full mailbox, a bounce later).
@@ -553,6 +555,9 @@ code); scripts need the response's nonce (resolved below).
 | B191 | Found while building door reversals, 15 December 2026. MySenam never learns whether a person went through a door: no door reports a passage, so the desk's door events show no *confirmed passage*, no *outcome unknown* (the gateway's own judgement), no gateway communication failure and no lock or turnstile feedback, and a reversal is staff's word that the person did not pass (refused only where a later exit, a later pass or a later entry says otherwise) | `src/lib/door-events.ts`, `src/lib/entry-reversals.ts`; `entry_device_events` holds only MySenam's answers | A door or gateway call reporting a passage or its own failures, tried against a real door, once one is chosen | P3 |
 | B192 | Found while building suspension kinds, 15 December 2026. The email customers get when a venue is suspended (`fx11.mail.body`, ADR 0063) says passes, memberships and credit cannot be used until the venue is back; since ADR 0105 passes and memberships keep letting people in under a hold for an unpaid invoice or an administrative suspension, so the email is true only under a security suspension. Rewording it in four languages, by kind, is for the owner and a translator | `src/lib/i18n.ts` and its translations, `src/lib/suspension-notices.ts` | A notice by kind, tested in each language | P2 |
 | B193 | Found while building gateway credentials, 15 December 2026. The venue's venue-wide occupancy keys and any-door entry keys made before gateways had keys of their own keep working; they are marked *broad* with a note to replace them, and nothing stops or expires them | `src/lib/api-keys.ts` (`broad`), `src/components/admin/IntegrationsPanel.tsx`, `src/components/admin/GatewaysPanel.tsx` | Kept as decided (D12: backward compatible); a date after which a broad key stops, if the owner sets one | P3 |
+| B216 | Found in the Fill My Empty Courts rebuild of 15 December 2026 ([ADR 0113](../architecture/decisions/0113-fill-my-empty-courts-by-unused-court-hours.md)). Unused court-hours count each minute a booking a customer could make now would cover, so a free stretch the court's fixed lengths cannot fill exactly counts whole: 90 free minutes on a court that sells only 60-minute bookings starting every 30 count as 1.5 court-hours, of which one can be sold. Rules whose lengths step by their start interval are exact | `src/lib/court-fill-capacity.ts` (`bookableSpans`) | That fixture, with the intended figure decided first | P3 |
+| B217 | Found in the same rebuild. Offers start on the hour: a court whose starts are not on the hour (every 90 minutes from midnight) can be given an offer only at those starts that fall on one; its other free time is counted in the unused court-hours but no code is offered for it | `src/lib/court-fill.ts` (`slotFor`) | A court starting every 90 minutes offered at each of its starts, once wanted | P3 |
+| B218 | Found in the same rebuild. Each activity's figures are its own: a floor sold for two activities (a futsal pitch over badminton courts, a court offering two activities) is in each activity's unused court-hours, and an offer may be approved for the same time in each, so their uses together can exceed what the floor holds. No court is double booked: each booking still needs its court free | `src/lib/court-fill.ts` | A fixture of a pitch over courts of another activity with an offer in each, with the intended limit decided first | P3 |
 
 Also, in [tournaments](../features/tournaments.md):
 
@@ -1490,15 +1495,21 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
 ([Make It Happen](../features/matchmaking.md#make-it-happen),
 [Fill My Empty Courts](../features/pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour).)
 
-- **S45: the demand band is suppression, not anonymity.** A venue sees
-  a band only from five distinct consenting accounts for an area, activity and
-  date, and no more than the band. Somebody able to make accounts of their own
-  (each needs a confirmed email and the declaration of being 18 or over, both
-  cheap) can bring a bucket to the threshold with their own and so learn that at
-  least one other person let a request count that day; watching the band appear
-  and disappear shows when somebody joined or left it. Neither names anybody or
-  says when they want to play, but it is not a formal guarantee, and the
-  threshold and bands are constants nobody has reviewed for privacy.
+- **S45: the demand band is not a formal anonymity guarantee** (narrowed on
+  15 December 2026, [privacy review](../architecture/privacy.md#venues-demand-the-privacy-review)).
+  A venue sees a coarse band (10–24, 25–49, 50+) only from ten distinct
+  consenting accounts for one fixed bucket (its own area, one activity, one
+  date); buckets never overlap, so readings cannot be subtracted; agreements
+  enter once a day, together; a venue reads 40 bands a day at most
+  (`tests/court-fill.test.ts`, *the privacy of demand*). What remains:
+  somebody able to make ten accounts of their own (each a confirmed email and
+  the declaration of being 18 or over, both cheap), agreeing a day ahead, can
+  still bring a bucket to the threshold and so learn that someone else let a
+  request count that day; and since a withdrawal leaves at once (the owner's
+  rule), one that takes a bucket across a band's edge shows when it happened to
+  somebody watching within the day's readings. Neither names anybody or says
+  when they want to play. Nothing here is differential privacy; whether more
+  is needed is the owner's decision.
 - **Make It Happen shows a taste, not every option:** up to four games, classes
   and courts, the courts from one search read in its own limit, and with nothing
   found at most four alternatives (two hours either side, an area within 15 km);
@@ -1537,23 +1548,23 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
   opted-in adult wants to play that day. Both must have turned proposals on, as
   declared adults with confirmed emails, and blocking ends it; the bound is not
   reviewed for privacy (P3).
-- **Fill My Empty Courts reads hours on the hour and one-hour bookings only**,
-  for ordinary courts (held whole, staffed, no sign-off, not sold by the game or
-  by lane); a court whose board columns do not make up an hour is counted free
-  but not priced, and an hour with no priced court cannot have a code. Its price
-  is the board's for the hour, without a booking's fixed prices or minimum
-  charge. A code is good for as many bookings as courts were free when approved,
-  not fewer if some are booked at full price since.
-- **What a code did is not measured:** the history shows uses and recorded
-  booking value, not bookings that would not have happened anyway; nothing
+- **Fill My Empty Courts' own defects** are S58 and B216 to B218 in the tables above.
+- **Fill My Empty Courts prices without a member's price or a concession:** an
+  hour's price is what anybody is charged; a member pays less, and a code's
+  percent comes off what they pay.
+- **What a code did is not measured:** the history shows each offer's emails,
+  uses and the bookings on it with what they are charged and the discount given,
+  and says plainly that a booking on a code might have been made anyway; nothing
   compares hours with and without a code.
 - **Not checked in a browser scenario:** the libraries are tested on PGlite
   and on Postgres 19 (sessions proposed between two players and the alternatives on
-  PGlite only); the components of proposals and alternatives have component tests
-  (`tests/components/session-proposals.test.tsx`), but the Make It Happen page itself,
-  the save and demand buttons and the staff panel have no browser or acceptance
-  test, so the phone layout is checked by class names, not rendered at 390 pixels. Handing a code out goes
-  through the venue's marketing email, whose live delivery is the email
+  PGlite only, and Fill My Empty Courts' suite, rewritten for migration 0500, not yet
+  run on PostgreSQL 19); the components of proposals and alternatives
+  (`tests/components/session-proposals.test.tsx`) and the staff panel have component
+  tests, but the Make It Happen page itself and the save and demand buttons have no
+  browser or acceptance test, so the phone layout is checked by class names, not
+  rendered at 390 pixels. Handing a code out
+  goes through the venue's marketing email, whose live delivery is the email
   [integration](#integrations-awaiting-live-verification-or-a-partner).
 
 ### One login for several branches
@@ -3043,6 +3054,7 @@ was resolved. Kept so the register shows what changed, not only what is left.
 
 | Limitation | Resolved by | Evidence |
 | ---------- | ----------- | -------- |
+| Fill My Empty Courts read hours on the hour and one-hour bookings only, priced an hour by the board's columns without a booking's fees or minimum charge, and made a code good for as many bookings as courts were free whatever the venue wanted | Rebuilt for the owner's direction D6 ([ADR 0113](../architecture/decisions/0113-fill-my-empty-courts-by-unused-court-hours.md)): unused court-hours from what may still be booked, courts sharing a space counted once; the offer's length from the courts' rules; priced as the quote prices it; uses up to the courts free and the venue's own limit; rechecked when approved and when used | `tests/court-fill.test.ts`, `tests/components/court-fill-panel.test.tsx` |
 | The booking grid's cells were named by their price only for screen readers, and its pale hint text (*cheapest free one*) was below the contrast body text needs; found again with every page carrying all four languages' dictionaries, the booking page the staff dashboard's too, a keyboard left among the grid's cells after choosing one, and the form's fields showing no keyboard focus ([mobile audit, 25 November 2026](../audits/mobile-speed-and-accessibility-2026-11-25.md)) | A free cell is named by its row, time and what it shows; the hint is `text-slate-600`; Chinese and Tamil come to the page that needs one, the counter's picker only to the counter; a cell chosen from the keyboard puts the focus in the form; fields show a ring in the focus colour ([booking](../features/booking.md#the-grid-without-sight-or-a-mouse)). Taken cells are still named by their symbol (B99) | `tests/components/booking-grid-access.test.tsx`, `tests/page-weight.test.ts`, `tests/components/deferred-language.test.tsx`, `tests/accessibility-rules.test.ts` |
 | Staffed hours were whole hours: a desk that shuts at 9:30 PM was entered as 9 PM or 10 PM | Staffed times are kept and edited to the minute (`staffed_from_min`/`staffed_to_min`, migration 0365, every venue's whole hours carried over times 60; the obsolete hour columns dropped by migration 0387), and a booking is judged over every minute of its span: one with any minute outside them is partly unstaffed, one ending exactly when the desk shuts is staffed ([venue operations](../features/venue-operations.md#resources-nobody-is-standing-next-to)) | `tests/staffed-minutes.test.ts` (the judgement, the API, the door; the same answer as the hour-by-hour check for every whole-hour window), `tests/staffed-minutes-migration.test.ts`, `tests/components/staffed-hours-editor.test.tsx` |
 | A booking that started while the desk was staffed and ran on after it shut got no door code, judged by its start alone | Staffing is judged over the booking's whole time, after midnight too; a booking staffed for part of it gets the code, or the counter where the venue keeps somebody on the desk until such bookings end (`partly_unstaffed`, migration 0110); the booking's page says which beforehand ([venue operations](../features/venue-operations.md)) | `tests/access.test.ts` ("a booking across the staffed boundary") |

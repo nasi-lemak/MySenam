@@ -194,7 +194,7 @@ export async function GET(req: NextRequest) {
         ? { ok: true, code: checked.promo.code, kind: checked.promo.kind, value: checked.promo.value, combinable: checked.promo.combinable === true, firstTime: checked.promo.firstTime === true, discount: checked.discount }
         : { ok: false, error: checked.error, ...(checked.code ? { code: checked.code } : {}), ...(checked.vars ? { vars: checked.vars } : {}) };
     const hours = (priced.span.end - priced.span.start) / 60;
-    const where = { venueId: court.venueId, code: asked, sport: activity ?? court.sport, hours, startMin: priced.span.start, endMin: priced.span.end };
+    const where = { venueId: court.venueId, code: asked, sport: activity ?? court.sport, hours, startMin: priced.span.start, endMin: priced.span.end, courtId };
     const checked = await quotePromo({ ...where, date, price: priced.quote.court, customer });
     promo = permission && (proved === null || (checked.ok && !checked.promo.firstTime))
       ? use && !use.ok ? said(use) : { ok: false, code: "PROMO_COUNTER_PROOF", error: refuse("PROMO_COUNTER_PROOF").error }

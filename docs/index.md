@@ -177,7 +177,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0102 A child's place on a team is the child's; authority is whoever acts for them now](architecture/decisions/0102-a-childs-team-place-is-the-childs.md)
 [0103 A booking attempt's bookings are linked to it as they are made, and a retry reads what became of it from them](architecture/decisions/0103-booking-attempts-linked-to-their-bookings.md) ·
 [0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md) ·
-[0105 Staff reverse a door's admission the person could not go through, and a suspension's kind says what its doors do](architecture/decisions/0105-door-admission-reversal-and-suspension-kinds.md) · ·
+[0105 Staff reverse a door's admission the person could not go through, and a suspension's kind says what its doors do](architecture/decisions/0105-door-admission-reversal-and-suspension-kinds.md) ·
 [0106 A gateway has credentials of its own, one capability each, scoped to what it was approved for](architecture/decisions/0106-gateway-scoped-credentials.md) ·
 [0107 Edge remembers sessions in progress across restarts, and may switch lighting on offline only from a commissioned schedule](architecture/decisions/0107-edge-offline-holds-and-an-on-only-schedule.md) ·
 [0108 One definition per report term, money apart from capacity, and a sentence first in each section](architecture/decisions/0108-one-definition-per-report-term.md) ·
@@ -185,6 +185,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0110 A six-digit counter code finds a permission kept on the server, never itself the authorisation](architecture/decisions/0110-a-six-digit-counter-code-finds-a-permission-kept-on-the-server.md) ·
 [0111 Sessions proposed between two players feed open games, by published rules](architecture/decisions/0111-sessions-proposed-between-two-players.md) ·
 [0112 A group plan's voting modes, its calendar identity, its payment link's consent and its retention](architecture/decisions/0112-group-plans-voting-modes-calendar-identity-and-retention.md) ·
+[0113 Fill My Empty Courts by unused court-hours, rechecked when approved and when used, with a reviewed demand band](architecture/decisions/0113-fill-my-empty-courts-by-unused-court-hours.md) ·
 [0114 The map's tiles come from one configuration, each with an origin-only referrer, and no test asks the provider for one](architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md) ·
 [0115 Changed benefits apply to an automatic renewal only after seven days' notice, and what decided each renewal is kept](architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md)
 
