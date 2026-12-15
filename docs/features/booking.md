@@ -620,7 +620,8 @@ an hour), the whole venue or some courts, and a reason if they like.
   `specialHoursOverlaps`). Saving a venue's details without its hours is not checked.
 - **A court out of service keeps the hours opened on its last day.** Late hours (past midnight) an edit opens on the
   last day of an outage are taken by the outage in the same transaction, as they are when a court is taken out, so
-  they are never sold (B160; `claimNewOutageGaps`). Nothing is cancelled: time opened only now holds nothing sold;
+  they are never sold (B160, as the owner decided on 15 December 2026, rather than refusing the hours change;
+  `claimNewOutageGaps`). Nothing is cancelled: time opened only now holds nothing sold;
   should anything else already hold it, the edit is refused. Late hours an older outage was already missing stay on
   the outage repair worklist. Tested in `tests/date-hours.test.ts`.
 - Managers only; the front desk sees the list. Each save and removal is in the activity log (`hours.date_set`,

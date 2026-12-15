@@ -176,7 +176,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0101 A thin component layer of our own, and written rules for using the brand](architecture/decisions/0101-a-thin-component-layer-and-design-rules.md) ·
 [0102 A child's place on a team is the child's; authority is whoever acts for them now](architecture/decisions/0102-a-childs-team-place-is-the-childs.md)
 [0103 A booking attempt's bookings are linked to it as they are made, and a retry reads what became of it from them](architecture/decisions/0103-booking-attempts-linked-to-their-bookings.md) ·
-[0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md)
+[0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md) ·
+[0115 Changed benefits apply to an automatic renewal only after seven days' notice, and what decided each renewal is kept](architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md)
 
 ## Integrations
 
@@ -216,7 +217,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 | What the pilot-completion round did after that, and the owner's open actions | [Pilot completion record](operations/pilot-completion-2026-11-08.md) |
 | The final bounded housekeeping round before the pilot: historical counter refunds, the owners' summary, email health, and two owner decisions traced | [Housekeeping record](audits/final-bounded-housekeeping-2026-11-09.md) |
 | What must be proven against the real services before the pilot (SES, B2, Billplz): the checks, the proof, today's results | [Pilot provider verification](operations/pilot-provider-verification.md) |
-| The questions for a Malaysian lawyer and, separately, the venue's tax adviser before the pilot takes a real customer: terms, privacy, payments and refunds, stored value, closure, retention, erasure, backups abroad, breach notification, providers, cancellation terms, liability, youth (pointer), and the unresolved MyInvois treatment of stored value; each item NOT REVIEWED | [Legal and tax review packet](operations/legal-review-packet-2026-11-08.md) |
+| The questions for a Malaysian lawyer and, separately, the venue's tax adviser before the pilot takes a real customer: terms, privacy, payments and refunds, stored value, closure, retention, erasure, backups abroad, breach notification, providers, cancellation terms, liability, youth (pointer), the unresolved MyInvois treatment of stored value, and automatic renewal with changed membership benefits in Malaysia and Singapore; each item NOT REVIEWED | [Legal and tax review packet](operations/legal-review-packet-2026-11-08.md) |
 | What the named pilot operator does each day and week, the incident procedures (application down, email failing, paid with no booking, not refunded, double claim, venue closing, provider failing, backup failing, breach, lost access), the start and end of day sheet and the escalation table; support cases (customers' *Report a problem*, venues' *Contact MySenam*, the owner's queue) and the platform overview | [Pilot daily operations](operations/pilot-daily-operations.md) |
 | Installs from before Postgres or before the rename from MudahTempah, and outages from before migration 0090 | [Legacy installs](archive/migrations/legacy-installs.md) |
 
