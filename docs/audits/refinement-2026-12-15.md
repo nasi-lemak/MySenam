@@ -30,21 +30,21 @@ and only its documents change to say it is decided.
 | D2 | Refuse conflicted same-account challenges and forfeits | As built (B156) | Decided; documents updated |
 | D3 | Newly opened hours stay closed during an existing outage | As built (B160) | Decided; documents updated |
 | D4 | Staff phone numbers out of request addresses | As built (B153) | Decided; documents updated |
-| D5 | Direct pairing through the unified open-game architecture | Workstream F; ADR 0016 amended | In progress |
-| D6 | Unused court-hours; better demand privacy, thresholds and redemption | Workstream H | In progress |
-| D7 | Conservative offline default; optional commissioned on-only lighting schedule | Workstream B | In progress |
-| D8 | Payment-share publishing with disclosure of what link holders see | Workstream G | In progress |
-| D9 | Plans last to the day after their last date, with retention rules | Workstream G | In progress |
-| D10 | Staff-assisted reversal of a failed physical admission | Workstream A | In progress |
-| D11 | Commercial suspension apart from security revocation | Workstream A | In progress |
-| D12 | Least-privilege, gateway-specific credentials | Workstream A (server) and B (gateway) | In progress |
-| D13 | Seven days' notice for changed renewal benefits, legal check open | Workstream K | In progress |
-| D14 | Stronger guest authorisation kept; better secure recovery | Workstream D | In progress |
-| D15 | Corrected promo-name migration, with auditable reconciliation | Workstream K | In progress |
-| D16 | Reporting definitions, capacity accounting, financial clarity | Workstream C | In progress |
+| D5 | Direct pairing through the unified open-game architecture | Workstream F; ADR 0016 amended | Built and release-checked (`ae39fda`); R10, R16 and R19 open |
+| D6 | Unused court-hours; better demand privacy, thresholds and redemption | Workstream H | Built and release-checked (`ae39fda`); R14 and R18 open |
+| D7 | Conservative offline default; optional commissioned on-only lighting schedule | Workstream B | Built and release-checked (`ae39fda`); R1 to R3 open; no hardware checked |
+| D8 | Payment-share publishing with disclosure of what link holders see | Workstream G | Built and release-checked (`ae39fda`) |
+| D9 | Plans last to the day after their last date, with retention rules | Workstream G | Built and release-checked (`ae39fda`) |
+| D10 | Staff-assisted reversal of a failed physical admission | Workstream A | Built and release-checked (`ae39fda`); R13 open |
+| D11 | Commercial suspension apart from security revocation | Workstream A | Built and release-checked (`ae39fda`) |
+| D12 | Least-privilege, gateway-specific credentials | Workstream A (server) and B (gateway) | Built and release-checked (`ae39fda`); B236 open |
+| D13 | Seven days' notice for changed renewal benefits, legal check open | Workstream K | Built and release-checked (`ae39fda`); the legal question is in the review packet (L17), not answered |
+| D14 | Stronger guest authorisation kept; better secure recovery | Workstream D | Built and release-checked (`ae39fda`); R6 and R7 open |
+| D15 | Corrected promo-name migration, with auditable reconciliation | Workstream K | Built and release-checked (`ae39fda`) |
+| D16 | Reporting definitions, capacity accounting, financial clarity | Workstream C | Built and release-checked (`ae39fda`) |
 | D17 | Light mode only; no dark theme | As built | Decided; documents updated |
-| D18 | Schedule labels fixed, court and time context kept | Workstream I | In progress |
-| D19 | Guardian access to a child's counter booking, S38 kept | Workstream D | In progress |
+| D18 | Schedule labels fixed, court and time context kept | Workstream I | Built and release-checked (`ae39fda`) |
+| D19 | Guardian access to a child's counter booking, S38 kept | Workstream D | Built and release-checked (`ae39fda`) |
 
 ## Workstreams
 
