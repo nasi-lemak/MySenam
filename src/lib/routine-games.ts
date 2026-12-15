@@ -13,10 +13,11 @@ export interface RoutineGame {
 
 /** Reuse the public open-game discovery and its join eligibility rules.
  * No second matching system, teammate identity, or invitation is created. */
-export async function routineGame(user: { id: number; phone: string }, usual: Usual, busy: readonly BusyInterval[]): Promise<RoutineGame | null> {
+export async function routineGame(user: { id: number; phone: string }, usual: Usual, busy: readonly BusyInterval[], preferredMinutes: number | null = null): Promise<RoutineGame | null> {
   if (usual.times < 2) return null;
   const games = await findGames({ venueId: usual.venueId, sport: usual.sport, minPlaces: 1, forUser: user.id, limit: 20 });
   const candidates = games.filter(g => !g.yours && !g.mine && !g.move &&
+    (preferredMinutes === null || Math.round((g.endHour - g.startHour) * 60) === preferredMinutes) &&
     fitsRoutine(dayOfWeek(g.date), Math.round(g.startHour * 60), usual, USUAL_NEAR_MINUTES) &&
     fitsAgenda(g.date, g.startHour, g.endHour, g.timeZone, busy))
     .slice(0, 3);
