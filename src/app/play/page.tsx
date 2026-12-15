@@ -6,6 +6,9 @@ import { OpponentFinder } from "@/components/Opponents";
 import { minePlaces, PlayGames, PlayLadders, PlayLeagues, PlayTournaments } from "@/components/play/PlayDiscovery";
 import { PlayCommunity, PlayHero, PlayModes, YourPlay } from "@/components/play/PlayHub";
 import { PlaySportChips } from "@/components/play/PlaySportChips";
+import { playerPreferences } from "@/lib/player-preferences-read";
+import { defaultPreferences } from "@/lib/player-preferences";
+import { PreferenceShortcuts } from "@/components/PreferenceShortcuts";
 import { YourUsual } from "@/components/YourUsual";
 import { isMarketplace } from "@/lib/mode";
 import { PostSessionCard } from "@/components/PostSessionCard";
@@ -106,9 +109,11 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   const token = jar.get(SESSION_COOKIE)?.value;
   const [user, offered] = await Promise.all([token ? getUserByToken(token).catch(() => null) : Promise.resolve(null), sportsOfferedAt(venueIds)]);
   const signedIn = user !== null;
+  const prefs = user && isMarketplace() && !venueIds ? await playerPreferences(user.id).catch(() => ({ ...defaultPreferences(), enabled: false })) : defaultPreferences();
   const chosen = await playSportDefault({
     url: typeof q.sport === "string" ? q.sport : null,
     viewerId: user?.id ?? null,
+    preferences: prefs,
     cookie: jar.get(PLAY_SPORT_COOKIE)?.value ?? null,
     offered,
     // The activity shown starts on the person's own play of it (B122): tournaments from their entries, games from their games.
@@ -120,7 +125,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   const [dashboard, view, upcoming] = await Promise.all([
     user ? playDashboard(user.id).catch(() => null) : Promise.resolve(null),
     loadMode(mode, venueIds, sport ?? undefined, user?.id),
-    user && !venueIds && sharedId === null ? readUpcomingHome(user.id, t).catch(() => null) : Promise.resolve(null),
+    user && !venueIds && sharedId === null ? readUpcomingHome(user.id, t, prefs.enabled).catch(() => null) : Promise.resolve(null),
   ]);
   const today = todayISO();
   const mine = minePlaces(dashboard?.competitions);
@@ -151,7 +156,10 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
       {upcoming?.next && <PreArrivalCard next={upcoming.next} renderedAt={Date.now()} />}
       {dashboard && <YourPlay t={t} dashboard={dashboard} today={today} />}
       {upcoming?.recent && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
-      {signedIn && !venueIds && isMarketplace() && sharedId === null && <YourUsual continuity />}
+      {signedIn && !venueIds && isMarketplace() && sharedId === null && prefs.enabled && <>
+        <YourUsual continuity />
+        <PreferenceShortcuts t={t} preferences={prefs} offered={offered} />
+      </>}
       {dashboard && sharedId === null && !upcoming?.next && !upcoming?.recent && !dashboard.items.length && !dashboard.waiting.length && !dashboard.competitions.length && !dashboard.lastHosted && (
         <section className={`${PLAYER_PANEL} p-4`} data-testid="your-play-empty">
           <h2 className={PLAYER_SECTION_TITLE}>{t("play.yours.title")}</h2>
