@@ -11,6 +11,8 @@ import { applyRoutinePreferences, defaultPreferences, wantsActivity } from "@/li
 import { favouriteIds } from "@/lib/favourites";
 import { readStarterOpportunities } from "@/lib/starter-opportunities-read";
 import type { StarterResult } from "@/lib/starter-opportunities";
+import { accessRefusal } from "@/lib/access";
+import { isBlocked } from "@/lib/limits";
 import { usualFor, usualOptions } from "@/lib/usual";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +44,7 @@ export async function GET(req: NextRequest) {
     .then(bookings => accountAgenda(user.id, bookings)).catch(() => null);
   const usual = [];
   for (const u of places) {
+    if (await isBlocked(u.venueId, user.phone) || await accessRefusal(u.venueId, user.id)) continue;
     const showCourts = wantsActivity(prefs, "court");
     const showLearning = wantsActivity(prefs, "learning");
     const options = busy && showCourts ? await usualOptions(u, 3, busy, prefs.maxCourtPrice) : [];
