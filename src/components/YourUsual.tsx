@@ -9,6 +9,8 @@ import { formatMinute } from "@/lib/interval";
 import { lengthLabel } from "@/lib/length-label";
 import { readJson } from "@/lib/read-response";
 import { intlTag, money, shortDate } from "@/lib/region";
+import { StarterOpportunities } from "@/components/StarterOpportunities";
+import type { StarterResult } from "@/lib/starter-opportunities";
 import type { RoutineGame } from "@/lib/routine-games";
 import { journeyHref } from "@/lib/player-journey";
 import type { Usual, UsualOption } from "@/lib/usual";
@@ -35,17 +37,20 @@ const RESERVED_CARD = "min-h-40 w-72 shrink-0 lg:w-auto";
 export function YourUsual({ className = "", reserve = false, continuity = false }: { className?: string; reserve?: boolean; continuity?: boolean }) {
   const t = useT();
   const [places, setPlaces] = useState<Place[] | null>(null);
+  const [starter, setStarter] = useState<StarterResult | null>(null);
 
   useEffect(() => {
     let live = true;
-    fetch("/api/my/usual", { cache: "no-store" })
+    setStarter(null);
+    setPlaces(null);
+    fetch(continuity ? "/api/my/usual?opportunities=1" : "/api/my/usual", { cache: "no-store" })
       .then((res) => (res.ok ? readJson(res) : null))
-      .then((data) => live && setPlaces(Array.isArray(data?.usual) ? data.usual : []))
+      .then((data) => { if (live) { setPlaces(Array.isArray(data?.usual) ? data.usual : []); setStarter(data?.starter ?? null); } })
       .catch(() => live && setPlaces([]));
     return () => {
       live = false;
     };
-  }, []);
+  }, [continuity]);
 
   const list = reserve ? "mt-3 flex gap-3 overflow-x-auto pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible" : "mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
   if (reserve && places === null)
@@ -60,8 +65,8 @@ export function YourUsual({ className = "", reserve = false, continuity = false 
       </section>
     );
   const visible = places?.filter(p => continuity || p.showCourts !== false) ?? [];
-  if (visible.length === 0) return null;
-  return (
+  if (visible.length === 0) return continuity && starter ? <StarterOpportunities result={starter} /> : null;
+  return (<>
     <section className={className} data-testid="your-usual" aria-labelledby="your-usual-title">
       <h2 id="your-usual-title" className="text-lg font-bold">
         {t("usual.title")}
@@ -105,7 +110,8 @@ export function YourUsual({ className = "", reserve = false, continuity = false 
         ))}
       </ul>
     </section>
-  );
+    {continuity && starter && starter.status !== "setup" && <StarterOpportunities result={starter} />}
+  </>);
 }
 
 /** "Usually Tue, Thu around 8:00 PM · 1 hour", or without days where there is no pattern. */
