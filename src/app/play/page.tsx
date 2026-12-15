@@ -5,6 +5,8 @@ import { OpponentFinder } from "@/components/Opponents";
 import { minePlaces, PlayGames, PlayLadders, PlayLeagues, PlayTournaments } from "@/components/play/PlayDiscovery";
 import { PlayCommunity, PlayHero, PlayModes, YourPlay } from "@/components/play/PlayHub";
 import { PlaySportChips } from "@/components/play/PlaySportChips";
+import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import Link from "next/link";
 import { orderSports, PLAY_GAMES_SHOWN, perSportShare, playHref, readPlayMode, type PlayMode } from "@/components/play/play-hub";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { findGames, openGameCounts, type OpenGame } from "@/lib/games";
@@ -139,6 +141,13 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         </div>
       )}
       {dashboard && <YourPlay t={t} dashboard={dashboard} today={today} />}
+      {dashboard && sharedId === null && !dashboard.items.length && !dashboard.waiting.length && !dashboard.competitions.length && !dashboard.lastHosted && (
+        <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="your-play-empty">
+          <h2 className="text-lg font-bold">{t("play.yours.title")}</h2>
+          <p className="mt-1 text-sm text-fg-muted">{t("journey.playEmpty")}</p>
+          <Link href={findHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("games.title")} →</Link>
+        </section>
+      )}
 
       <div id="play-discover" className="scroll-mt-4 space-y-4">
         <PlayModes t={t} current={mode} sport={inAddress} />
@@ -158,6 +167,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         <InviteCodeEntry />
       </section>
 
+      <PlayerJourneyLinks page="play" choice={{ sport }} knownSignedIn={signedIn} />
       <PlayCommunity t={t} signedIn={signedIn} sport={sport} />
       {sharedId === null && (
         <div id="opponents" className="scroll-mt-4">
