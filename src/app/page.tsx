@@ -6,6 +6,7 @@ import { findGames, type OpenGame } from "@/lib/games";
 import { HomeNear } from "./HomeNear";
 import { HomeSearch } from "./HomeSearch";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import { SavedDiscovery } from "@/components/SavedDiscovery";
 import { UpcomingActivityPreview } from "@/components/UpcomingActivityPreview";
 import { readUpcomingPreview } from "@/lib/upcoming-preview-read";
 import { ClassCards, DropInCards, GameCards, SectionHead, SportExplorer, type SportWays } from "@/components/home/HomeDiscovery";
@@ -256,6 +257,7 @@ export default async function HomePage({
       {user && marketplace && <UpcomingActivityPreview rows={upcoming} />}
       {usual.length > 0 && <YourUsual reserve />}
       <PlayerJourneyLinks page="home" knownSignedIn={!!user} />
+      {user && marketplace && <SavedDiscovery />}
 
       {favouriteCards.length > 0 && (
         <section aria-labelledby="home-favourites-title" data-testid="home-favourites">
