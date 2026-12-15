@@ -59,7 +59,8 @@ export function YourUsual({ className = "", reserve = false, continuity = false 
         </ul>
       </section>
     );
-  if (!places || places.length === 0) return null;
+  const visible = places?.filter(p => continuity || p.showCourts !== false) ?? [];
+  if (visible.length === 0) return null;
   return (
     <section className={className} data-testid="your-usual" aria-labelledby="your-usual-title">
       <h2 id="your-usual-title" className="text-lg font-bold">
@@ -67,7 +68,7 @@ export function YourUsual({ className = "", reserve = false, continuity = false 
       </h2>
       {continuity && <p className="mt-1 text-sm text-fg-muted">{t("sportPrefs.routineReason")}</p>}
       <ul className={list}>
-        {places.map((p) => (
+        {visible.map((p) => (
           <li key={`${p.venueId}:${p.sport}`} className={`${reserve ? `${RESERVED_CARD} ` : ""}rounded-xl border border-slate-200 bg-white p-4 shadow-sm`} data-testid={`usual-${p.venueId}-${p.sport}`}>
             <p className="truncate font-semibold text-slate-900">
               <ActivityGlyph sport={p.sport} /> {p.venueName}
