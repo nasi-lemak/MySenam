@@ -21,7 +21,10 @@ import { useAnnounce } from "./useAnnounce";
 export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const clock = useStaffClock();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useState(() => {
+    const asked = typeof window === "undefined" ? 0 : Number(new URLSearchParams(window.location.search).get("venue"));
+    return venues.some(v => v.id === asked) ? asked : venues[0]?.id ?? 0;
+  });
   const [data, setData] = useState<(Audience & { activities?: string[] }) | null>(null);
   const [segment, setSegment] = useState("all");
   const [count, setCount] = useState<number | null>(null);
@@ -113,7 +116,7 @@ export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
   const now = t("mkt.now", { n: "\u0000" }).split("\u0000");
   const input = "w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   return (
-    <section>
+    <section id="venue-marketing" className="scroll-mt-20">
       {confirmDialog}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{t("mkt.title")}</h2>

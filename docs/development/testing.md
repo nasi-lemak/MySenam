@@ -59,7 +59,10 @@ an in-memory database with the starter venues, `MYSENAM_SEND=log`) and drives
 a headless Chromium through it with `playwright-core`
 (`vitest.e2e.config.mts`, `tests/e2e/server.ts`). The browser is this
 container's `/opt/pw-browsers/chromium`, `CHROMIUM_PATH`, or Playwright's own
-download (`npx playwright-core install chromium`).
+download (`npx playwright-core install chromium`). Every browser the suites,
+the acceptance scenarios and the audit scripts open answers the map's tile
+requests with a local grey tile and lets none reach OpenStreetMap
+(`scripts/lib/local-tiles.mjs`, [ADR 0114](../architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md)).
 
 What they cover, and nothing more: the security headers and that pages load
 under the content security policy; a customer booking a court from the venue
@@ -71,7 +74,9 @@ sold for one activity at a time (`activities.e2e.ts`); the marketplace's pages
 for venues with no serious or critical axe-core violation on a phone and a
 laptop, and their walkthrough worked by keyboard (`for-venues.e2e.ts`, which
 starts its own copy of the build as a marketplace, `startApp` in
-`tests/e2e/server.ts`, since the shared server is not one). Each
+`tests/e2e/server.ts`, since the shared server is not one); the map's tiles
+carrying the site's origin as referrer, after a page that sends none and on a
+venue page's map, with nothing of the page's address (`map-tiles.e2e.ts`). Each
 roadmap batch adds the journeys it changes (see the
 [roadmap](../roadmap/roadmap.md#delivered)).
 
@@ -108,7 +113,7 @@ acceptance scenario (UAT)**. `ci` is another name for it.
 A step passes only when its process exited 0, no test or test file in it
 failed, it ran tests, and nothing was skipped that
 [`scripts/lib/expected-skips.mjs`](../../scripts/lib/expected-skips.mjs) does not
-allow: on PGlite only the Postgres-only tests listed there (15 tests in 8 files,
+allow: on PGlite only the Postgres-only tests listed there (18 tests in 9 files,
 which must then run on Postgres); on Postgres, the browser tests and the
 acceptance scenarios, **nothing**. A process that is killed, runs past its time
 limit (type-check 25 minutes, the suites 90, the build 40, the acceptance
@@ -733,15 +738,33 @@ blocking times vary by about ±100 ms on a shared machine, sizes and request
 counts do not. The [mobile audit of 25 November 2026](../audits/mobile-speed-and-accessibility-2026-11-25.md)
 holds its results before and after the fixes it led to;
 `tests/page-weight.test.ts`, `tests/accessibility-rules.test.ts` and the
-component tests it names hold those fixes without a build.
+component tests it names hold those fixes without a build;
+`tests/accessibility-rules.test.ts` also holds the UI review's (B187, B189):
+every scrolling box on a staff screen, and every one round a table, is a
+`ScrollRegion` with a name, and staff field labels are in a colour checked
+against every pale ground the staff screens draw. `tests/components/scroll-region.test.tsx` runs
+axe-core's ARIA rules in jsdom on the box; rules that need layout or colour
+(*scrollable-region-focusable*, *label-content-name-mismatch*, *color-contrast*)
+need a browser, so `tests/components/schedule-cell-names.test.tsx` checks the
+cells' names with the word test the label-in-name rule uses.
 `tests/page-weight.test.ts` also holds each main route to a script budget:
-it follows the route's static imports from its layouts and page, keeps the
-modules at or below a `"use client"` boundary, points the dictionaries where
-`next.config.ts` points them in the browser, and adds up their source. That
-is the application's own source before minifying and compressing, without
-React, Next or other packages, so it catches a page that starts carrying
-more, not what a phone downloads; a route over its budget loads something
-with `import()`, or its budget is raised in `ROUTES` with the reason.
+it follows the route's static imports from its layouts and page (a part of
+the English phrases imported for itself, `import "@/lib/phrases/venue";`,
+among them), keeps the modules at or below a `"use client"` boundary, points
+the dictionaries where `next.config.ts` points them in the browser, and adds
+up their source. That is the application's own source before minifying and
+compressing, without React, Next or other packages, so it catches a page
+that starts carrying more, not what a phone downloads; a route over its
+budget loads something with `import()`, or its budget is raised in `ROUTES`
+with the reason. `tests/phrase-parts.test.ts` holds the English phrases'
+split by page ([ADR 0116](../architecture/decisions/0116-english-phrases-in-parts-imported-by-the-modules-that-say-them.md)):
+every module the browser can load (by static imports and `import()`) names
+only phrases of `src/lib/phrases/common.ts` and of the parts it imports, and
+none of what only the server says. To confirm the split in a build, the
+built size of each page's first-load JavaScript (`scripts/mobile-audit.mjs`,
+*JavaScript sent and decoded*) falls by roughly what the source budget did,
+and no chunk of the build's `.next/static/chunks/` but a language's own
+holds a phrase of `src/lib/phrases/server.ts` (an email's subject, say).
 
 ```bash
 printf %s "$PASSWORD" | node scripts/measure-staff-targets.mjs --url http://127.0.0.1:3000 --email owner@… --password-stdin
@@ -1093,6 +1116,55 @@ its check; machine-assisted Malay, Chinese and Tamil await native review;
 the retention periods are product policy awaiting legal review; the memory
 figures for the lock table come from the development container, not the
 Droplet.
+
+#### 15 December 2026, commit `ae39fda` (the post-integration refinement on `claude/refinement-dec2026`: owner decisions D1 to D19, map tiles, the counter code, matchmaking and group plans, filling empty courts, doors and suspensions, recovery and renewals, report definitions, accessibility, the dictionary split, the Edge package, and the security and rendered reviews; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`ae39fda04c46c2f596f555c201bd61620911c0ed`, tree clean, source digest `96f80710ca4608b8dfbf308b144449bd0110e743aa96a146fe3f3ded245222bb` (the same before
+and after the run). Started 11:51 UTC on 15 December (19:51, Malaysian time), 6357 seconds; the disk was 74.2% used at the start. Report:
+`artifacts/verify/ae39fda04c46-1797335491384.json` (not committed). Typecheck, lint, documentation (229 of 229), PGlite (9,950 passed, 18 skipped, the
+PostgreSQL-only tests), PostgreSQL 19 (9,972 of 9,972), build, browser tests (24 of 24) and acceptance scenarios (113 of 113) passed. It verifies
+everything since `3cafbeb`, the refinement recorded in [the refinement tracker](../audits/refinement-2026-12-15.md), with twelve new migrations,
+`0461_entry_reversals.sql` to `0516_team_invitation_declined.sql`. Among the new tests: map tiles from one configuration with an origin-only referrer
+(`tests/map-config.test.ts`, `tests/components/pin-map.test.tsx`, `tests/e2e/map-tiles.e2e.ts`, against a local tile fixture), the six-digit counter code
+(`tests/counter-promo.test.ts`, `tests/components/counter-promo-code.test.tsx`), sessions proposed between two players
+(`tests/session-proposals.test.ts`, `tests/components/session-proposals.test.tsx`), group-plan voting (`tests/group-plan-voting-migration.test.ts`), a
+failed door admission reversed and suspension kinds kept apart (`tests/entry-reversals.test.ts`, `tests/suspension-kinds.test.ts`), scoped gateway
+credentials (`tests/gateway-credentials.test.ts`, `tests/components/gateways-panel.test.tsx`), booking recovery and guardian access without S38 reopened
+(`tests/booking-recovery.test.ts`, `tests/booking-access-migration.test.ts`), one definition per report term (`tests/report-definitions.test.ts`,
+`tests/report-answers.test.ts`), accessible names (`tests/label-in-name.test.ts`) and the dictionary in parts (`tests/phrase-parts.test.ts`). New open
+limitations: B191 to B254 and S49 to S64, less those fixed in this round. One full run failed before it: `a10b2cf` (one component test expecting the
+Malay favourite label changed for B245, three acceptance scenarios expecting dates as numbers where the coach page, the staff competitions list and team
+invitations now write them in words, and one not scrolling to the Family section, which is drawn as it nears the screen; the PostgreSQL stage was blocked
+because the Docker daemon had stopped when the container restarted), fixed in the tests in `ae39fda` with no assertion loosened.
+Its build: `mysenam-build.tar.gz`, 33,210,411 bytes, SHA-256 `d8977f89d59413ae72539777f5a8303f298c8cb24b9d4d8d3dfdf1ec67ce07e6`, build digest
+`20f0629c5b74326db4225ef723174501c2c09cf5466e7ade4e00a1594d05a95c`.
+**This is not CI** (no GitHub Actions job was started), **not production readiness, and not a run of `mysenam-deploy` on a real Droplet**; no payment,
+messaging, storage, sign-in, map-tile or venue-equipment integration was checked against a real service.
+
+#### 15 December 2026, commit `52e3308` (the integration of draft pull requests #1 to #54 on `claude/integration-dec2026`, reviewed, corrected and consolidated; release verification on the AI VM: PASS)
+
+`node scripts/verify.mjs release --pg docker`, on the AI development VM (4 CPUs, 16.9 GB, Node 22.23.4, Docker with `postgres:19-alpine`, PostgreSQL
+19.0 on a throwaway container on a loopback port, the backup tests on pg_dump and pg_restore 19.0), of commit
+`52e3308dbe231715e851337de05696bdafaeeb0f`, tree clean, source digest `6149e826c4b71a8673fef57dc58d72de890f29cbf99569b03ea5e17a16f5f402` (the same before
+and after the run). Started 22:23 UTC on 14 December (06:23 on 15 December, Malaysian time), 6452 seconds; the disk was 78.4% used at the start. Report:
+`artifacts/verify/52e3308dbe23-1797287014351.json` (not committed). Typecheck, lint, documentation (216 of 216), PGlite (9,637 passed, 15 skipped, the
+PostgreSQL-only tests), PostgreSQL 19 (9,654 of 9,654), build, browser tests (21 of 21) and acceptance scenarios (113 of 113) passed. It verifies
+everything since `1fbc785`: the 48 draft pull requests not superseded, with the corrections and rejections recorded in
+[the integration tracker](../audits/pr-integration-2026-12-15.md), and seventeen new migrations, `0410_booking_attempt_tombstones.sql` to
+`0427_edge_gateway_health.sql` (0425 was never released and is removed) and `0460_entry_key_door.sql`. Among the new tests: reports folded and
+measured (`tests/components/report-disclosure.test.tsx`, `tests/report-metrics.test.ts`, `tests/report-visuals.test.ts`, `tests/demand-report.test.ts`,
+`tests/management-report.test.ts`), arrival information (`tests/components/arrival-and-share.test.tsx`), group plans (`tests/group-plans.test.ts`,
+`tests/uat/group-plans.uat.ts`), play intents and filling empty courts (`tests/play-intents.test.ts`, `tests/court-fill.test.ts`), the Edge package and
+its gateway health (`tests/edge-package.test.ts`, `tests/edge-health.test.ts`, `tests/iot-bridge.test.ts`) and entry keys bound to one door
+(`tests/entry-devices.test.ts`). New open limitations: B178 to B190 and S43 to S48. One full run failed before it: `f33ebec` (two component tests
+asserting wording the review had changed, six acceptance scenarios reading report sections that are now folded, and two opening a booking by its code
+and phone, which S38 makes a lookup only; the last found B190), fixed in the tests in `52e3308` with no assertion loosened.
+Its build: `mysenam-build.tar.gz`, 32,555,725 bytes, SHA-256 `22708aaf5ec3d4647860cb24cca4d4c896810b1fe06925e300cb8afa4ce0f2ec`, build digest
+`70c275cc42a86263ff5fc030383243aace64a39ea98df5f570eae607748b1b16`.
+**This is not CI** (no GitHub Actions job was started), **not production readiness, and not a run of `mysenam-deploy` on a real Droplet**; no payment,
+messaging, storage, sign-in or venue-equipment integration was checked against a real service.
 
 #### 12 December 2026, commit `99cf0e2` (the owner's brief of 12 December: walk-ins booked from the schedule, special hours for one date, part-paid and account bookings extended, dated peak hours and lights, promo codes copied, first-time and across branches, counter refunds shown, favourite venues and next free times, renewal reminders, games organised again, titled, joined with a friend and filtered, a private list of who owes the booker, a class session's place given up, coach and competition filters, nearby discovery, news to a group of customers, booking links per activity, and the bottom bar on a phone; release verification on the AI VM: PASS)
 

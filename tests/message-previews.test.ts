@@ -70,7 +70,7 @@ describe("previewing the messages customers receive", () => {
     const confirmed = shown.previews[0];
     // The template keeps the wording Meta approved, the email says its link opens the booking: the same up to that sentence.
     expect(templateText("booking_confirmed", "en").params).toContain("code");
-    expect(confirmed.whatsapp.text).toBe(confirmed.email.body.replace("This link opens the booking, to see, pay or cancel it:\na private link\n\nWithout the link, find it on My Booking with this code and your phone number.", "To see, pay or cancel it, open a private link and enter the code."));
+    expect(confirmed.whatsapp.text).toBe(confirmed.email.body.replace("This link opens the booking, to see, pay or cancel it:\na private link\n\nKeep this message: its link is what opens the booking. With the code and your phone number, My Booking only finds it, and can email this link again to the address on the booking.", "To see, pay or cancel it, open a private link and enter the code."));
     expect(whatsappText("booking_reminder", "en", { name: "A\nB", code: "X", where: "w", when: "n", link: "" })).toContain("A · B");
   });
 
@@ -99,9 +99,10 @@ describe("previewing the messages customers receive", () => {
     // Everything but the person, the code and the link is the same, word for word.
     const same = (text: string, code: string, link: string, name: string) => text.replace(code, "CODE").replace(link, "LINK").replace(name, "NAME");
     const link = /to see, pay or cancel it:\n(\S+)\n/.exec(real.body)![1];
-    // The email says its link opens the booking, with the code and number as the way in without it; WhatsApp keeps
+    // The email says its link opens the booking and the code and number only find it (S38, ADR 0109); WhatsApp keeps
     // the template Meta approved, word for word (round 11's follow-ups).
-    expect(real.body).toContain("Without the link, find it on My Booking with this code and your phone number.");
+    expect(real.body).toContain("Keep this message: its link is what opens the booking. With the code and your phone number, My Booking only finds it");
+    expect(real.body).not.toContain("view or cancel");
     expect(real.body).not.toContain("and enter the code");
     expect(whatsappText("booking_confirmed", "en", { name: "Nurul", code: "C", where: "W", when: "T", total: "RM", link: "L" })).toContain("open L and enter the code.");
     expect(same(preview.previews[0].email.body, "SAMPLE", "a private link", "Sample")).toBe(same(real.body, made.booking.code, link, "Nurul"));

@@ -46,7 +46,7 @@ export function BookAgain({ code = "", phone, game, className }: { code?: string
         data-testid={game !== undefined ? `organise-again-${game}` : undefined}
         className={
           className ??
-          "inline-flex min-h-8 items-center rounded-lg border border-brand-300 px-3 text-xs font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
+          "inline-flex min-h-11 items-center rounded-lg border sm:min-h-8 pointer-coarse:min-h-11 border-brand-300 px-3 text-xs font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
         }
       >
         {busy ? t("again.working") : game !== undefined ? t("games.again.button") : t("again.button")}

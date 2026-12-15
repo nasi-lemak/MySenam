@@ -215,7 +215,7 @@ function MyRequestCard({ t, r, onDone }: { t: T; r: MyOpponentRequest; onDone: (
 type Mine = { listings: BookerListing[]; requests: MyOpponentRequest[] };
 
 /** The Play page's *Find an opponent*: adults signed in only; a shared link's request first, then the list and your own. */
-export function OpponentFinder({ sharedId = null, sports = [] }: { sharedId?: number | null; sports?: string[] }) {
+export function OpponentFinder({ sharedId = null, sports = [], signedIn }: { sharedId?: number | null; sports?: string[]; signedIn?: boolean }) {
   const t = useT();
   const [listings, setListings] = useState<OpponentListing[] | null>(null);
   const [refused, setRefused] = useState<"signedOut" | "adult" | null>(null);
@@ -227,6 +227,8 @@ export function OpponentFinder({ sharedId = null, sports = [] }: { sharedId?: nu
   const teamSports = sports.filter((s) => levelFamily(s) === "team");
 
   const load = useCallback(async () => {
+    // The page knows nobody is signed in: asked to sign in, and nothing asked that could only be refused.
+    if (signedIn === false) return setRefused("signedOut");
     const q = new URLSearchParams();
     if (sport) q.set("sport", sport);
     if (area.trim()) q.set("area", area.trim());
@@ -243,7 +245,7 @@ export function OpponentFinder({ sharedId = null, sports = [] }: { sharedId?: nu
       const s = await fetch(`/api/opponents/${sharedId}`, { cache: "no-store" });
       setShared(s.ok ? ((await readJson(s)) as { listing: OpponentListing }).listing : "gone");
     }
-  }, [sport, area, date, sharedId]);
+  }, [sport, area, date, sharedId, signedIn]);
 
   useEffect(() => {
     void load();

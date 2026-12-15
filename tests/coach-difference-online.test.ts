@@ -12,6 +12,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { xSignature } from "../src/lib/billplz";
 import { saveCoach, type Coach } from "../src/lib/coaching";
@@ -127,7 +128,7 @@ async function billplzSays(billId: string, paid: boolean) {
 }
 
 const ip = () => `198.19.${++n % 250}.${n % 200}`;
-type Lesson = { code: string; phone: string; id: number };
+type Lesson = { code: string; phone: string; id: number; date: string };
 async function lesson(v: Venue, coach: Coach, date: string, hour: number): Promise<Lesson> {
   const phone = `01388${String(++n).padStart(5, "0")}`;
   const res = await book(
@@ -139,7 +140,7 @@ async function lesson(v: Venue, coach: Coach, date: string, hour: number): Promi
   );
   const body = await res.json();
   if (res.status !== 201) throw new Error(JSON.stringify(body));
-  return { code: body.booking.code, phone, id: body.booking.id };
+  return { code: body.booking.code, phone, id: body.booking.id, date };
 }
 const change = (cookie: string, body: Record<string, unknown>) =>
   staffReschedule.POST(
@@ -153,7 +154,7 @@ const startPay = (body: Record<string, unknown>) =>
   payDifference(new NextRequest("http://localhost/api/payments/coach-difference", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify(body) }));
 const customerView = async (l: Lesson) =>
   (await (
-    await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${l.code}`, { headers: { "x-forwarded-for": ip() } }), l.phone))
+    await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${l.code}&t=${bookingLinkToken(l.code, l.date)}`, { headers: { "x-forwarded-for": ip() } }), l.phone))
   ).json()) as { payOnline: boolean; coachDifferences: { changeId: number; amount: number; coach: string; state: string; via: string | null; receiptUrl: string | null }[]; refunds: { owed: number }[] };
 const figures = async (v: Venue, date: string) =>
   (await (await dayList(new NextRequest(`http://localhost/api/admin/bookings?date=${date}`, { headers: { cookie: v.manager } }))).json()) as {

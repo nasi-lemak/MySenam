@@ -14,6 +14,7 @@ import { region } from "./region.ts";
 export type Sport = string;
 
 export interface Venue {
+  arrival?: import("./venue-arrival").VenueArrival | null;
   id: number;
   name: string;
   area: string;
@@ -61,6 +62,8 @@ export interface Venue {
   suspendedBy: "payment" | "owner" | null;
   /** The platform owner's reason, shown to the venue's staff. */
   suspendedReason: string | null;
+  /** The platform owner's suspension's kind (ADR 0105, migration 0462): `security` lets nobody in by a door; `administrative` (and null, every owner suspension before kinds) lets what customers hold in. */
+  suspensionKind?: "administrative" | "security" | null;
   /** Closing for good on this date (the venue's last day open; ADR 0093): it sells nothing new. Null or absent: not closing. */
   closedAt?: string | null;
   /** Marked closed for good by the platform owner after that date: customers see a plain "this venue has closed" page. */

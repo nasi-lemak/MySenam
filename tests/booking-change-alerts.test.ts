@@ -8,7 +8,9 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
 
+import { withLink } from "./helpers/booking-phone";
 import { NextRequest } from "next/server";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { getDb } from "../src/lib/db";
 import { changeAlerts, setBookingAlerts, setChangeAlerts } from "../src/lib/notify";
@@ -57,8 +59,8 @@ async function booked(date: string, hour = 10) {
   return made.booking;
 }
 
-const cancel = (code: string, phone: string) =>
-  cancelOnline(new NextRequest("http://localhost/api/bookings/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, phone }) }));
+const cancel = ({ code, phone, date }: { code: string; phone: string; date: string }) =>
+  cancelOnline(new NextRequest("http://localhost/api/bookings/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, phone, token: bookingLinkToken(code, date) }) }));
 
 describe("alerts for customers' online cancellations and changes", () => {
   it("are off by default, a day ahead once on, and set by the venue's managers", async () => {
@@ -74,7 +76,7 @@ describe("alerts for customers' online cancellations and changes", () => {
 
   it("say nothing while off", async () => {
     const b = await booked(addDays(todayISO(), 1));
-    expect((await cancel(b.code, b.phone)).status).toBe(200);
+    expect((await cancel(b)).status).toBe(200);
     expect(await alertsFor(b.id)).toEqual([]);
   });
 
@@ -90,7 +92,7 @@ describe("alerts for customers' online cancellations and changes", () => {
     expect((await saved.json()).changes).toEqual({ cancellations: true, changes: true, withinHours: 48 });
 
     const soon = await booked(addDays(todayISO(), 1));
-    expect((await cancel(soon.code, soon.phone)).status).toBe(200);
+    expect((await cancel(soon)).status).toBe(200);
     const [mail] = await alertsFor(soon.id);
     expect(mail).toMatchObject({ channel: "email", recipient: "desk@arena.my" });
     expect(mail.subject).toContain("Booking cancelled:");
@@ -99,18 +101,21 @@ describe("alerts for customers' online cancellations and changes", () => {
     expect(mail.body).toContain(soon.code);
 
     const later = await booked(addDays(todayISO(), 6));
-    expect((await cancel(later.code, later.phone)).status).toBe(200);
+    expect((await cancel(later)).status).toBe(200);
     expect(await alertsFor(later.id)).toEqual([]);
   });
 
   it("tell the venue of a change online, saying where it was", async () => {
     const b = await booked(addDays(todayISO(), 1), 10);
     const res = await rescheduleOnline(
-      new NextRequest("http://localhost/api/bookings/reschedule", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code: b.code, phone: b.phone, date: addDays(todayISO(), 1), start: (b.startMin + 120) }),
-      })
+      withLink(
+        new NextRequest("http://localhost/api/bookings/reschedule", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ code: b.code, phone: b.phone, date: addDays(todayISO(), 1), start: (b.startMin + 120) }),
+        }),
+        b.code
+      )
     );
     expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
     const [mail] = await alertsFor(b.id);
@@ -126,7 +131,7 @@ describe("alerts for customers' online cancellations and changes", () => {
   it("are written in the language chosen for the venue's alerts, as new-booking alerts are", async () => {
     expect((await setBookingAlerts(venueId, { email: "desk@arena.my", locale: "ms" })).ok).toBe(true);
     const b = await booked(addDays(todayISO(), 1), 15);
-    expect((await cancel(b.code, b.phone)).status).toBe(200);
+    expect((await cancel(b)).status).toBe(200);
     const [mail] = (await getDb()
       .prepare("SELECT locale, body FROM messages WHERE booking_id = ? AND kind = 'venue_booking_change'")
       .all(b.id)) as { locale: string; body: string }[];
@@ -138,7 +143,7 @@ describe("alerts for customers' online cancellations and changes", () => {
   it("can be widened to any time ahead, and turned off again", async () => {
     expect(await setChangeAlerts(venueId, { withinHours: null })).toMatchObject({ ok: true, changes: { withinHours: null } });
     const far = await booked(addDays(todayISO(), 9));
-    expect((await cancel(far.code, far.phone)).status).toBe(200);
+    expect((await cancel(far)).status).toBe(200);
     expect(await alertsFor(far.id)).toHaveLength(1);
     expect(await setChangeAlerts(venueId, { cancellations: false })).toMatchObject({ ok: true, changes: { cancellations: false, changes: true } });
   });

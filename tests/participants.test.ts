@@ -77,10 +77,10 @@ async function staffMember(venueId: number, name: string, role: "manager" | "des
   return { id: made.admin.id, name, cookie: `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(made.admin.id)).token}` };
 }
 
-const req = (url: string, method: string, cookie: string | null, body?: unknown) =>
+const req = (url: string, method: string, cookie: string | null, body?: unknown, phone?: string) =>
   new NextRequest(url, {
     method,
-    headers: { "content-type": "application/json", "x-forwarded-for": `10.88.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) },
+    headers: { "content-type": "application/json", "x-forwarded-for": `10.88.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}), ...(phone === undefined ? {} : { "X-Booking-Phone": encodeURIComponent(phone) }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 const ctx = (id: number) => ({ params: Promise.resolve({ id: String(id) }) });
@@ -352,7 +352,7 @@ describe("a child with no login, added at the counter", () => {
     const zaki = ((await added.json()) as { participant: { id: number; origin: string; venueId: number } }).participant;
     expect(zaki).toMatchObject({ origin: "venue", venueId: venue });
     // Staff looking up the number see both families' children, as candidates, each with their own guardian.
-    const listed = await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${venue}&phone=${neighbour.phone}`, "GET", desk.cookie));
+    const listed = await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${venue}`, "GET", desk.cookie, undefined, neighbour.phone));
     const found = ((await listed.json()) as { participants: { id: number; guardians: { name: string; account: boolean }[] }[] }).participants;
     expect(found.map((p) => p.id).sort()).toEqual([theirKid.id, zaki.id].sort());
     expect(found.find((p) => p.id === zaki.id)!.guardians).toEqual([expect.objectContaining({ name: "Puan Zainab", account: false })]);
@@ -364,11 +364,11 @@ describe("a child with no login, added at the counter", () => {
     // Nothing merged or moved: two people, one number.
     expect((await getDb().prepare("SELECT COUNT(*)::int AS n FROM participants WHERE id IN (?, ?)").get(theirKid.id, zaki.id)) as { n: number }).toEqual({ n: 2 });
     // Another venue sees nothing of them, and cannot act for them.
-    const elsewhere = await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${otherVenue}&phone=${neighbour.phone}`, "GET", otherManager.cookie));
+    const elsewhere = await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${otherVenue}`, "GET", otherManager.cookie, undefined, neighbour.phone));
     expect(((await elsewhere.json()) as { participants: unknown[] }).participants).toEqual([]);
     const theirs = await inductionsRoute.POST(req("http://localhost/api/admin/inductions", "POST", otherManager.cookie, { venueId: otherVenue, phone: neighbour.phone, participantId: zaki.id }));
     expect(theirs.status).toBe(404);
-    const crossVenue = await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${venue}&phone=${neighbour.phone}`, "GET", otherManager.cookie));
+    const crossVenue = await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${venue}`, "GET", otherManager.cookie, undefined, neighbour.phone));
     expect(crossVenue.status).toBe(403);
     const crossLink = await participantRoute.PATCH(
       req(`http://localhost/api/admin/participants/${zaki.id}`, "PATCH", otherManager.cookie, { venueId: otherVenue, action: "link", email: neighbour.email, reason: "Asked at our desk" }),

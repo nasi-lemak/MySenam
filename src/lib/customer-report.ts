@@ -2,6 +2,8 @@ import { bookingCredited, bookingGross } from "./accounting";
 import { getDb } from "./db";
 import { roundMoney } from "./region";
 import { addDays, todayISO } from "./time";
+import { venueZoneOf } from "./zones";
+import { retentionWindows, type CustomerRetention, type CustomerCohort } from "./customer-retention";
 
 /**
  * Who the customers are, for a venue's owner: how many came, how many were
@@ -39,6 +41,10 @@ export interface CustomerReport {
   /** Booked here for the first time ever in the period. */
   newCustomers: number;
   returning: number;
+  /** Customers with two or more confirmed bookings in the selected period, not a cohort retention rate. */
+  repeatCustomers?: number;
+  /** Completed-date comparison and mature first-booking cohorts, aggregate only. */
+  retention?: CustomerRetention | null;
   /** Bookings per customer in the period. */
   perCustomer: number;
   /** Of bookings in the period that have been played (or not): marked no-show. */
@@ -69,6 +75,66 @@ const SPENT = `(CASE WHEN b.payment_status = 'paid' AND COALESCE(b.paid_via, '')
                     THEN GREATEST(0, ${bookingGross("b")} - ${bookingCredited("b", "total")}) ELSE 0 END
                 + GREATEST(0, b.deposit_paid - COALESCE((SELECT SUM(w.deposit_part) FROM place_withdrawals w WHERE w.booking_id = b.id), 0)))`;
 
+/** Only aggregates leave this query. It uses the same venue, customer key and
+ * booking exclusions as the rest of the customer report. No attendance inference.
+ */
+async function retentionReport(venueId: number, from: string, to: string, today: string): Promise<CustomerRetention | null> {
+  const windows = retentionWindows(from, to, today);
+  if (!windows) return null;
+  const db = getDb();
+  const at = "b.court_id IN (SELECT id FROM courts WHERE venue_id = ?)";
+  const { current, previous, cohorts } = windows;
+  const overlap = (await db.prepare(
+    `WITH people AS (
+       SELECT b.phone_key,
+              COUNT(*) FILTER (WHERE b.date BETWEEN ? AND ?) > 0 AS prior,
+              COUNT(*) FILTER (WHERE b.date BETWEEN ? AND ?) > 0 AS current_period
+         FROM bookings b
+        WHERE ${at} AND ${COUNTED} AND b.status = 'confirmed' AND b.date BETWEEN ? AND ?
+        GROUP BY b.phone_key
+     )
+     SELECT COUNT(*) FILTER (WHERE prior)::int AS previous_customers,
+            COUNT(*) FILTER (WHERE current_period)::int AS current_customers,
+            COUNT(*) FILTER (WHERE prior AND current_period)::int AS retained
+       FROM people`
+  ).get(previous.from, previous.to, current.from, current.to, venueId, previous.from, current.to)) as { previous_customers: number; current_customers: number; retained: number };
+
+  // Six mature acquisition months. Only phones with a booking in the bounded
+  // acquisition window need their first known date checked against history.
+  const first = cohorts[0].from;
+  const last = cohorts[cohorts.length - 1].to;
+  const followupEnd = cohorts[cohorts.length - 1].followupTo;
+  const values = cohorts.map(() => "(CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text))").join(", ");
+  const rows = (await db.prepare(
+    `WITH windows(acquired_from, acquired_to, followup_from, followup_to) AS (VALUES ${values}),
+       activity AS (
+         SELECT DISTINCT b.phone_key, b.date FROM bookings b
+          WHERE ${at} AND ${COUNTED} AND b.status = 'confirmed' AND b.date BETWEEN ? AND ?
+       ), candidates AS (
+         SELECT DISTINCT phone_key FROM activity WHERE date BETWEEN ? AND ?
+       ), firsts AS (
+         SELECT b.phone_key, MIN(b.date) AS first_date FROM bookings b
+          WHERE ${at} AND ${COUNTED} AND b.status = 'confirmed' AND b.date <= ?
+            AND b.phone_key IN (SELECT phone_key FROM candidates)
+          GROUP BY b.phone_key
+       )
+       SELECT w.acquired_from AS month_start, COUNT(f.phone_key)::int AS acquired,
+              COUNT(f.phone_key) FILTER (WHERE EXISTS (
+                SELECT 1 FROM activity a WHERE a.phone_key = f.phone_key
+                  AND a.date BETWEEN w.followup_from AND w.followup_to
+              ))::int AS returned
+         FROM windows w LEFT JOIN firsts f ON f.first_date BETWEEN w.acquired_from AND w.acquired_to
+        GROUP BY w.acquired_from ORDER BY w.acquired_from`
+  ).all(...cohorts.flatMap((w) => [w.from, w.to, w.followupFrom, w.followupTo]), venueId, first, followupEnd, first, last, venueId, last)) as { month_start: string; acquired: number; returned: number }[];
+  const byMonth = new Map(rows.map((r) => [r.month_start, r]));
+  const result: CustomerCohort[] = cohorts.map((w) => ({
+    ...w,
+    acquired: byMonth.get(w.from)?.acquired ?? 0,
+    returned: byMonth.get(w.from)?.returned ?? 0,
+  }));
+  return { current, previous, previousCustomers: overlap.previous_customers, currentCustomers: overlap.current_customers, retained: overlap.retained, cohorts: result };
+}
+
 export async function customerReport(venueId: number, from: string, to: string): Promise<CustomerReport> {
   const db = getDb();
   const at = "b.court_id IN (SELECT id FROM courts WHERE venue_id = ?)";
@@ -85,15 +151,19 @@ export async function customerReport(venueId: number, from: string, to: string):
           GROUP BY b.phone_key
        )
        SELECT COUNT(*)::int AS customers, COALESCE(SUM(p.n), 0)::int AS bookings,
-              COUNT(*) FILTER (WHERE f.first >= ?)::int AS new_customers
+              COUNT(*) FILTER (WHERE f.first >= ?)::int AS new_customers,
+              COUNT(*) FILTER (WHERE p.n >= 2)::int AS repeat_customers
          FROM period p JOIN firsts f ON f.phone_key = p.phone_key`
     )
-    .get(venueId, from, to, venueId, from)) as { customers: number; bookings: number; new_customers: number };
+    .get(venueId, from, to, venueId, from)) as { customers: number; bookings: number; new_customers: number; repeat_customers: number };
 
-  const today = todayISO();
+  const venue = (await db.prepare("SELECT time_zone, lat, lng FROM venues WHERE id = ?").get(venueId)) as { time_zone: string | null; lat: number | null; lng: number | null } | undefined;
+  const today = todayISO(venueZoneOf(venue ?? {}));
+  const retention = await retentionReport(venueId, from, to, today);
   const shows = (await db
     .prepare(
-      `SELECT COUNT(*) FILTER (WHERE b.status = 'confirmed' AND b.date < ?)::int AS played,
+      // Played: confirmed and before today, or marked no-show already (today's), so a no-show is always one of those played.
+      `SELECT COUNT(*) FILTER (WHERE b.status = 'confirmed' AND (b.date < ? OR b.no_show = 1))::int AS played,
               COUNT(*) FILTER (WHERE b.status = 'confirmed' AND b.no_show = 1)::int AS no_shows,
               COUNT(*) FILTER (WHERE b.late_cancelled = 1)::int AS late
          FROM bookings b WHERE ${at} AND ${COUNTED} AND b.date BETWEEN ? AND ?`
@@ -133,6 +203,8 @@ export async function customerReport(venueId: number, from: string, to: string):
     customers: people.customers,
     newCustomers: people.new_customers,
     returning: people.customers - people.new_customers,
+    repeatCustomers: people.repeat_customers,
+    retention,
     perCustomer: people.customers === 0 ? 0 : Math.round((people.bookings / people.customers) * 10) / 10,
     noShows: shows.no_shows,
     noShowRate: shows.played === 0 ? 0 : Math.round((shows.no_shows / shows.played) * 1000) / 10,

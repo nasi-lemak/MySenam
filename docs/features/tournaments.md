@@ -1549,6 +1549,26 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
   signs in and accepts; only a declared adult, and nobody across a block, can
   (ADR 0016): every invitation that cannot be used, for any reason, is refused in
   the same words (`TM_INVITE_INVALID`). A captain may withdraw one not yet used.
+  An invitation by email also waits on the invitee's own `/teams` page
+  (*Invitations waiting for you*: who invited them, to which team, until when),
+  for an account whose email is **confirmed** and the same as the address it
+  went to, compared by its keyed hash; the address is still never looked up for
+  the captain, who is told nothing more. Opening one goes to the invitation page
+  by its number (`/team-invitation?invitation=`), where it is accepted by the
+  same rules as the link, a child only for a child the account acts for; one the
+  rules would refuse (the account not a declared adult, a block, withdrawn, run
+  out, used, the team archived or its captain changed) is not listed, and one
+  shared as a link is never listed, since nobody but its holder knows where it
+  went (`pendingInvitationsFor`, `GET /api/team-invitations`; staging walk of
+  15 December 2026, B231). An invitation by email can be **declined** there or on
+  its invitation page, by the account it was sent to only (found as accepting
+  finds it, but being a declared adult, a block or the team's state are no bar:
+  saying no is always theirs), never rate-limited; it closes as a withdrawn one
+  does and is recorded as declined, by whom and when (`declineInvitation`,
+  `DELETE /api/team-invitations`, migration 0516). The captain sees it no longer
+  waiting, is told nothing more, and may invite again. A shared link names
+  nobody and may be meant for others too, so it is not declined: it runs out, or
+  the captain withdraws it.
 - **Children** never have an account here and are never invited. A child is a
   [participant](../architecture/decisions/0023-participants-apart-from-accounts.md)
   their guardian manages ([ADR 0022](../architecture/decisions/0022-children-managed-from-an-adults-account.md)):
@@ -2918,8 +2938,14 @@ nor an answer to a challenge between two places it holds, so where the players w
 match says *The venue settles the result* (staff enter it or decide it; *disputed* where it is); a challenge waiting on the one place it holds, beside a pair's place it
 partners, is still its to answer. In a league of teams a captain reports and answers for their own team only, so where
 the account captains one team and its child is on the other, it reports for its team and the other team's captain
-confirms. Two gaps in that independence are recorded as
-[B156](../roadmap/known-limitations.md#booking-and-availability-b). *Play* lists such a match once, naming each child
+confirms. No act of one account decides such a match with no answer from the other side
+([B156](../roadmap/known-limitations.md#fixed-since-the-audit); the owner decided on 15 December 2026 that such acts are
+refused rather than arranged by the venue): a ladder challenge between two places it holds is
+refused (*Both places are represented by your account. Ask the venue to handle this match.*) and not offered on the
+ladder page, one made before lapses on its last day to answer without a forfeit, and a result reported on one never
+stands by itself, so staff decide it; accepting a team's captaincy that would make it captain two teams entered in a
+league forming or being played is refused, and an account captaining both teams of a fixture reports and confirms
+for neither, the report never standing by itself. *Play* lists such a match once, naming each child
 of the account's on it, and the [agenda](booking.md#your-agenda) once, for both children.
 
 Which entries, places and teams are the account's, and which of their matches are open, is one answer

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import type { OverviewVenue } from "@/lib/platform-overview";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 type SortKey = "name" | "status" | "bookings7" | "bookings30" | "marketplace30" | "staffLastSeen" | "openCases" | "flags";
 
@@ -100,7 +101,7 @@ export function PlatformOverview() {
       </label>
       {venues && rows.length === 0 && <p className="mt-3 text-slate-500">{t("spt.o.none")}</p>}
       {rows.length > 0 && (
-        <div className="mt-3 overflow-x-auto">
+        <ScrollRegion label={t("spt.o.title")} className="mt-3">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
@@ -135,7 +136,7 @@ export function PlatformOverview() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
     </details>
   );

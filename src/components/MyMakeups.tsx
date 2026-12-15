@@ -6,6 +6,7 @@ import { useT } from "@/components/Language";
 import { shortDate } from "@/lib/region";
 import type { Makeup } from "@/lib/class-makeups";
 import { MakeupChooser } from "@/components/MakeupChooser";
+import "@/lib/phrases/account";
 
 /**
  * The account's make-ups (lib/class-makeups.ts; docs/features/programmes.md#make-ups): each earned by an absence told in advance on one

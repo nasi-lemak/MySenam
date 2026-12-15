@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { withBookingPhone } from "@/lib/booking-phone";
 import { readJson } from "@/lib/read-response";
 import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 import { shortDate } from "@/lib/region";
@@ -119,7 +120,7 @@ export function CounterLookup({
     }
     const timer = window.setTimeout(async () => {
       try {
-        const res = await fetch(`/api/admin/customer-lookup?venueId=${venueId}&phone=${encodeURIComponent(digits)}`, { cache: "no-store" });
+        const res = await fetch(`/api/admin/customer-lookup?venueId=${venueId}`, withBookingPhone(digits));
         const data = res.ok ? await readJson(res) : null;
         if (mine !== asked.current) return;
         setFailed(!res.ok);
@@ -181,7 +182,7 @@ export function CounterPayButtons({ t, disabled, onPay }: { t: T; disabled: bool
           type="button"
           disabled={disabled}
           onClick={(e) => onPay(m, e.currentTarget.form)}
-          className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
         >
           {t(`r9.form.via.${m}`)}
         </button>

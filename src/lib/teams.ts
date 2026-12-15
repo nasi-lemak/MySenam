@@ -617,8 +617,25 @@ interface InvitationRow {
   email_hash: string | null;
 }
 
-/** The invitation a link carries, if this account may use it now; null for every other reason alike. */
-async function usableInvitation(user: { id: number; email: string }, token: unknown): Promise<InvitationRow | null> {
+/**
+ * Which invitation is meant: the token its link carries, or, for an invitation by email, its number as the invitee's
+ * own teams page lists it (`pendingInvitationsFor`). The number is only ever good for the account whose proved email
+ * it was sent to, so it is no way in for anybody else.
+ */
+export type InvitationRef = unknown; // a token (string), or { invitationId }
+
+const byNumber = (ref: unknown): ref is { invitationId: unknown } => typeof ref === "object" && ref !== null && "invitationId" in ref;
+
+/** The account's email once it has proved it (`users.email_confirmed_at`), else null. */
+async function provedEmail(userId: number): Promise<string | null> {
+  const row = (await getDb().prepare("SELECT email FROM users WHERE id = ? AND email_confirmed_at IS NOT NULL").get(userId)) as { email: string | null } | undefined;
+  return row?.email ? row.email : null;
+}
+
+/** The invitation meant, if this account may use it now; null for every other reason alike. */
+async function usableInvitation(user: { id: number; email: string }, ref: InvitationRef): Promise<InvitationRow | null> {
+  if (byNumber(ref)) return invitationToMe(user, ref.invitationId);
+  const token = ref;
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const row = (await getDb()
     .prepare(
@@ -629,6 +646,61 @@ async function usableInvitation(user: { id: number; email: string }, token: unkn
   if (!row || row.invited_by === null || row.invited_by === user.id) return null;
   if (row.kind === "email" && row.email_hash !== emailHash(user.email)) return null;
   return row;
+}
+
+/**
+ * An invitation by email, by its number, to this account: sent to the address the account has proved, not used,
+ * withdrawn or run out, and not its own. Without a proved address there is none: an address only typed in is no proof
+ * that the mail was theirs to read.
+ */
+async function invitationToMe(user: { id: number }, invitationId: unknown): Promise<InvitationRow | null> {
+  if (!Number.isInteger(invitationId) || (invitationId as number) <= 0) return null;
+  const address = await provedEmail(user.id);
+  if (!address) return null;
+  const row = (await getDb()
+    .prepare(
+      `SELECT id, team_id, invited_by, kind, email_hash FROM team_invitations
+        WHERE id = ? AND kind = 'email' AND email_hash = ? AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > datetime('now')`
+    )
+    .get(invitationId as number, emailHash(address))) as InvitationRow | undefined;
+  if (!row || row.invited_by === null || row.invited_by === user.id) return null;
+  return row;
+}
+
+export interface PendingTeamInvitation {
+  id: number;
+  team: string;
+  sport: string;
+  /** The captain's first name. */
+  by: string;
+  expiresAt: string;
+}
+
+/**
+ * The invitations by email waiting for this account, for its own teams page: those sent to the address it has proved
+ * that it may accept now (`mayAccept`: a declared adult, not across a block, the team still active and captained by
+ * whoever invited). What each says is what its link would show; accepting is `acceptInvitation` with its number, by
+ * the same rules as the link (staging walk of 15 December 2026, B231). A link shared by other means is not listed: it
+ * names nobody.
+ */
+export async function pendingInvitationsFor(user: { id: number }): Promise<PendingTeamInvitation[]> {
+  const address = await provedEmail(user.id);
+  if (!address) return [];
+  const rows = (await getDb()
+    .prepare(
+      `SELECT i.id, i.team_id, i.invited_by, i.kind, i.email_hash, i.expires_at, t.name AS team, t.sport, u.name AS by_name
+         FROM team_invitations i JOIN teams t ON t.id = i.team_id JOIN users u ON u.id = i.invited_by
+        WHERE i.kind = 'email' AND i.email_hash = ? AND i.used_at IS NULL AND i.cancelled_at IS NULL AND i.expires_at > datetime('now')
+          AND i.invited_by <> ?
+        ORDER BY i.id`
+    )
+    .all(emailHash(address), user.id)) as (InvitationRow & { expires_at: string; team: string; sport: string; by_name: string })[];
+  const out: PendingTeamInvitation[] = [];
+  for (const r of rows) {
+    if (!(await mayAccept(user, r))) continue;
+    out.push({ id: Number(r.id), team: r.team, sport: r.sport, by: firstName(r.by_name), expiresAt: r.expires_at });
+  }
+  return out;
 }
 
 /** May this account be invited by this captain: a declared adult, not across a block, to a team that is still there and has room. */
@@ -645,6 +717,8 @@ export interface InvitationPreview {
   by: string;
   /** The people this account manages, who could be put on the team instead of the account holder. */
   canActFor: { participantId: number; name: string }[];
+  /** Sent to this account's address, so it can be declined (`declineInvitation`); a shared link cannot be. */
+  byEmail: boolean;
 }
 
 /**
@@ -653,14 +727,34 @@ export interface InvitationPreview {
  * by the guardian, through this). Anything that cannot be used is refused in
  * the same words.
  */
-export async function previewInvitation(user: { id: number; email: string }, token: unknown): Promise<TeamResult<InvitationPreview>> {
+export async function previewInvitation(user: { id: number; email: string }, token: InvitationRef): Promise<TeamResult<InvitationPreview>> {
   const inv = await usableInvitation(user, token);
   if (!inv || !(await mayAccept(user, inv))) return invitationInvalid();
   const team = (await teamRow(inv.team_id))!;
   const by = (await getDb().prepare("SELECT name FROM users WHERE id = ?").get(inv.invited_by!)) as { name: string };
   const { guardianshipsOf } = await import("./participants");
   const kids = await guardianshipsOf(user.id);
-  return { ok: true, value: { team: team.name, sport: team.sport, by: firstName(by.name), canActFor: kids.map((k) => ({ participantId: k.participant.id, name: k.participant.displayName })) } };
+  return { ok: true, value: { team: team.name, sport: team.sport, by: firstName(by.name), canActFor: kids.map((k) => ({ participantId: k.participant.id, name: k.participant.displayName })), byEmail: inv.kind === "email" } };
+}
+
+/**
+ * Decline an invitation by email, signed in with the account it is for: the invitee alone, by its number on their teams page
+ * or the token its email carries, found as accepting finds it (`usableInvitation`). Being an adult, a block or the team's state
+ * are no bar: saying no is always theirs. It is closed as a withdrawn one is, and recorded as declined, by whom and when
+ * (migration 0516). A link shared by other means names nobody and may be meant for others too, so it is not declined: it runs
+ * out, or the captain withdraws it. The captain may invite again; nothing else is said to them.
+ */
+export async function declineInvitation(user: { id: number; email: string }, ref: InvitationRef): Promise<TeamResult<{ declined: true }>> {
+  const inv = await usableInvitation(user, ref);
+  if (!inv || inv.kind !== "email") return invitationInvalid();
+  const done = await getDb()
+    .prepare(
+      `UPDATE team_invitations SET cancelled_at = datetime('now'), declined_at = datetime('now'), declined_by = ?
+        WHERE id = ? AND kind = 'email' AND used_at IS NULL AND cancelled_at IS NULL`
+    )
+    .run(user.id, inv.id);
+  if (done.changes !== 1) return invitationInvalid();
+  return { ok: true, value: { declined: true } };
 }
 
 /** What a member says about themselves, only so an event's age range and category can be checked: their word. */
@@ -691,7 +785,7 @@ function readDeclaration(d: MemberDeclaration): TeamRefusal | { birthDate: strin
  */
 export async function acceptInvitation(
   user: { id: number; email: string; name: string },
-  token: unknown,
+  token: InvitationRef,
   input: { participantId?: unknown } & MemberDeclaration = {}
 ): Promise<TeamResult<{ teamId: number; name: string }>> {
   const inv = await usableInvitation(user, token);
@@ -970,6 +1064,16 @@ export async function answerCaptainProposal(userId: number, teamId: number, acce
     if (n >= MAX_TEAMS_PER_CAPTAIN) return teamRefusal("TM_TOO_MANY", { n: MAX_TEAMS_PER_CAPTAIN });
     if (await db.prepare("SELECT 1 FROM teams WHERE captain_user_id = ? AND status = 'active' AND lower(name) = lower(?) AND id <> ?").get(userId, team.name, teamId))
       return teamRefusal("TM_NAME_TAKEN");
+    // The same captain must not control opposing sides in an active team league (B156).
+    // League entry and acceptance are serializable; both read the relevant entry/captain rows.
+    const conflict = await db.prepare(
+      `SELECT 1 FROM team_league_teams mine
+        JOIN team_leagues l ON l.id = mine.league_id
+        JOIN team_league_teams other ON other.league_id = mine.league_id AND other.team_id <> mine.team_id AND other.status = 'entered'
+        JOIN teams t ON t.id = other.team_id
+        WHERE mine.team_id = ? AND mine.status = 'entered' AND l.status IN ('forming', 'scheduled') AND t.captain_user_id = ? LIMIT 1`
+    ).get(teamId, userId);
+    if (conflict) return teamRefusal("TL_CAPTAIN_TWICE");
     await db.prepare("UPDATE team_members SET role = 'member' WHERE team_id = ? AND role = 'captain' AND status = 'member'").run(teamId);
     await db.prepare("UPDATE team_members SET role = 'captain' WHERE id = ?").run(open.memberId);
     await db.prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(userId, teamId);

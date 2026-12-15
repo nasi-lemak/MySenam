@@ -7,6 +7,7 @@ import { bookingLinkPath, bookingLinkToken } from "@/lib/booking-access";
 import { bookAgainLink, findBookingByCode, getCourt, getVenue } from "@/lib/store";
 import { getDb } from "@/lib/db";
 import { todayISO } from "@/lib/time";
+import { GettingHere } from "@/components/GettingHere";
 import { directionsUrl } from "@/lib/booking-links";
 import BookingShareActions from "@/components/BookingShareActions";
 import type { Booking } from "@/lib/types";
@@ -481,6 +482,7 @@ export default async function PaymentReturnPage({
             directions={directionsUrl(venue)}
           />
         )}
+        {confirmed.length > 0 && venue && <div className="mt-4 text-left"><GettingHere t={t} venue={venue} /></div>}
         {outcome !== "paid" && booked.length > 0 && (
           <div className="mt-4 rounded-xl bg-brand-50 py-3 font-mono text-xl font-bold tracking-widest text-brand-700" data-testid="return-codes">
             {booked.map((b) => b.code).join(", ")}

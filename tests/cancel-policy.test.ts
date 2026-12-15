@@ -9,6 +9,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { ensureBootstrapAdmin } from "../src/lib/admin-auth";
 import { registerUser, type User } from "../src/lib/auth";
 import { cancelPolicy, setCancelPolicy, strikesFor, struckOut } from "../src/lib/cancel-policy";
@@ -169,13 +170,13 @@ describe("cancelling late", () => {
   it("is shown on the booking, and its cost comes back from cancelling", async () => {
     const b = await booked();
     await setPaymentStatus(b.code, true, "cash");
-    const res = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${b.code}`), PHONE));
+    const res = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${b.code}&t=${bookingLinkToken(b.code, b.date)}`), PHONE));
     expect((await res.json()).venue).toMatchObject({ cancelCutoffHours: 48, lateCancelKeep: 25 });
     const cancelled = await cancelRoute(
       new NextRequest("http://localhost/api/bookings/cancel", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code: b.code, phone: PHONE }),
+        body: JSON.stringify({ code: b.code, phone: PHONE, token: bookingLinkToken(b.code, b.date) }),
       })
     );
     expect(await cancelled.json()).toMatchObject({ booking: { status: "cancelled" }, kept: 10 });

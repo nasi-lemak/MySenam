@@ -1,0 +1,27 @@
+{
+  "venueId": 123,
+  "mysenamUrl": "https://mysenam.example",
+  "homeAssistantUrl": "http://127.0.0.1:8123",
+  "pollSeconds": 30,
+  "leadMinutes": 5,
+  "tailMinutes": 10,
+  "outputs": [
+    {
+      "entity": "switch.court_1_lights",
+      "courtIds": [
+        101
+      ],
+      "override": "input_boolean.court_1_manual_override",
+      "autoOff": false
+    },
+    {
+      "entity": "light.court_2",
+      "courtIds": [
+        102,
+        103
+      ],
+      "override": "input_boolean.court_2_manual_override",
+      "autoOff": false
+    }
+  ]
+}

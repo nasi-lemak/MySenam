@@ -111,7 +111,7 @@ describe("dropping in, on the front page", () => {
 });
 
 describe("a day pass beside walking in, in search (item 38)", () => {
-  it("names the venue's cheapest day pass for the activity that it sells online, and nothing where it sells none online", async () => {
+  it("lists matching online day passes cheapest first, including the homepage offer, but excludes offline products", async () => {
     const { savePaymentSettings } = await import("../src/lib/payments");
     const { createPassProduct } = await import("../src/lib/pass-products");
     const { getDb } = await import("../src/lib/db");
@@ -128,7 +128,7 @@ describe("a day pass beside walking in, in search (item 38)", () => {
     await product("Counter day pass", 10, { soldOnline: false });
     await product("Swim day pass", 12, { sport: "swimming" });
     const cheapest = await product("Climb day", 25);
-    await product("Weekend day", 30);
+    const second = await product("Weekend day", 30);
     await product("Ten climbs", 120, { dayPass: false, entries: 10 });
     const retired = await product("Old day", 20);
     await getDb().prepare("UPDATE pass_products SET retired_at = now() WHERE id = ?").run(retired);
@@ -142,6 +142,13 @@ describe("a day pass beside walking in, in search (item 38)", () => {
 
     const { walkIns } = await searchShape({ sport: "climbing", date: todayISO(), venueIds: [sells, offline] });
     expect(walkIns.find((w) => w.venue.id === sells)?.dayPass).toEqual({ productId: cheapest, name: "Climb day", price: 25, validDays: 30 });
+    expect(walkIns.find((w) => w.venue.id === sells)?.dayPasses).toEqual([
+      { productId: cheapest, name: "Climb day", price: 25, validDays: 30 },
+      { productId: second, name: "Weekend day", price: 30, validDays: 30 },
+    ]);
+    const home = await dropInOffer({ venueIds: [sells, offline], sport: "climbing" });
+    expect(home.places.find((w) => w.venue.id === sells)?.dayPass?.productId).toBe(cheapest);
+    expect(home.places.find((w) => w.venue.id === offline)?.dayPasses).toBeUndefined();
     expect(walkIns.find((w) => w.venue.id === sells)?.price).toBe(15);
     expect(walkIns.find((w) => w.venue.id === offline)).toBeDefined();
     expect(walkIns.find((w) => w.venue.id === offline)?.dayPass).toBeUndefined();

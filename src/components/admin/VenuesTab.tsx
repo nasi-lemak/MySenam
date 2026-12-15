@@ -29,6 +29,7 @@ import { CloseDownPanel } from "./CloseDownPanel";
 import type { ManagedVenue } from "./shared";
 import type { MapPoint } from "@/components/PinMap";
 import PinPicker, { type PinPickerText } from "@/components/PinPicker";
+import { VenueArrivalEditor } from "./VenueArrivalEditor";
 import { FacilitiesEditor } from "./FacilitiesEditor";
 import { PhotosEditor } from "./PhotosEditor";
 import { NoticesEditor } from "./NoticesEditor";
@@ -59,6 +60,7 @@ import DocumentPolicy from "./DocumentPolicy";
 import { StaffAccounts } from "./StaffAccounts";
 import { ManagerChangesNote, ManagerOnly, useStaffMay } from "./StaffMay";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /* ---------------- Venues & staff tab ---------------- */
 
@@ -379,7 +381,7 @@ function ClosuresRow({
         ))}
       </div>
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("c.date")}
           <input
             type="date"
@@ -390,7 +392,7 @@ function ClosuresRow({
           />
           <StaffDateWords value={date} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("vn.reasonOptional")}
           <input
             value={reason}
@@ -486,7 +488,7 @@ function VenueRow({
       {/* Front desk sees the venue's details and settings, and a manager changes them (lib/roles.ts). */}
       <ManagerChangesNote may="venueDetails" />
       <ManagerOnly may="venueDetails" note={false} className="flex flex-wrap items-end gap-2">
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("c.name")}
         <input
           value={fields.name}
@@ -494,7 +496,7 @@ function VenueRow({
           className={`mt-1 w-52 ${inputClass}`}
         />
       </label>
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("vn.area")}
         <input
           value={fields.area}
@@ -502,7 +504,7 @@ function VenueRow({
           className={`mt-1 w-36 ${inputClass}`}
         />
       </label>
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("vn.address")}
         <input
           value={fields.address}
@@ -510,7 +512,7 @@ function VenueRow({
           className={`mt-1 w-72 ${inputClass}`}
         />
       </label>
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("c.phone")}
         <input
           value={fields.phone}
@@ -528,7 +530,7 @@ function VenueRow({
         {t("q8b.vn.phoneWhatsapp")}
       </label>
       {/* Where the set-up checklist's hours step lands (SetupChecklist.tsx). */}
-      <label id={`venue-hours-${venue.id}`} className="flex flex-col text-xs font-medium text-slate-500">
+      <label id={`venue-hours-${venue.id}`} className="flex flex-col text-xs font-medium text-fg-muted">
         {t("vn.opens")}
         <ClockField
           label={t("vn.opens")}
@@ -537,7 +539,7 @@ function VenueRow({
           className={`mt-1 w-28 ${inputClass}`}
         />
       </label>
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("vn.closes")}
         <ClockField
           label={t("vn.closes")}
@@ -598,7 +600,7 @@ function VenueRow({
       </details>
       <p className="w-full text-xs text-slate-500">{t("r9b.todayNote")}</p>
       <HoursFromDate venueId={venue.id} current={{ openMin: venue.openMin, closeMin: venue.closeMin, weekHours: venue.weekHours ?? null }} />
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("vn.cutoff")}
         <input
           type="number"
@@ -640,7 +642,7 @@ function VenueRow({
 
         {!alwaysStaffed && (
           <div className="mt-3 flex flex-wrap items-end gap-2">
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-fg-muted">
               {t("vn.emergencyPhone")}
               <input
                 value={fields.emergencyPhone}
@@ -650,7 +652,7 @@ function VenueRow({
                 className={`mt-1 w-40 ${inputClass}`}
               />
             </label>
-            <label className="flex flex-1 flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-1 flex-col text-xs font-medium text-fg-muted">
               {t("vn.emergencyInfo")}
               <input
                 value={fields.emergencyInfo}
@@ -676,6 +678,7 @@ function VenueRow({
       </ManagerOnly>
       {/* These open to be read, by front desk too: each is read-only inside for the desk (its own ManagerOnly). */}
       <FacilitiesEditor key={venue.amenities.join(",")} venue={venue} onSave={onSave} />
+      <VenueArrivalEditor key={JSON.stringify(venue.arrival)} venue={venue} onSave={onSave} />
       <PhotosEditor venue={venue} />
       <AddonsEditor venue={venue} />
       <WhatsAppEditor venueId={venue.id} isOwner={isOwner} />
@@ -728,7 +731,11 @@ function VenueStanding({
       : venue.suspendedAt === null
         ? { text: t("vn.live"), tone: "bg-emerald-50 text-emerald-700" }
         : venue.suspendedBy === "owner"
-          ? { text: t("vn.suspended", { reason: venue.suspendedReason ?? t("vn.byOwner") }), tone: "bg-red-50 text-red-700" }
+          ? {
+              // Which kind (ADR 0105): for security the doors let nobody in; otherwise what customers hold still lets them in.
+              text: t(venue.suspensionKind === "security" ? "vn.suspendedSecurity" : "vn.suspended", { reason: venue.suspendedReason ?? t("vn.byOwner") }),
+              tone: "bg-red-50 text-red-700",
+            }
           : { text: t("vn.overdue"), tone: "bg-red-50 text-red-700" };
   const pinText: PinPickerText = {
     label: t("vn.pinLabel"),
@@ -742,10 +749,10 @@ function VenueStanding({
     locationFailed: t("vn.pinLocationFailed"),
   };
 
-  async function suspend() {
+  async function suspend(kind: "administrative" | "security" = "administrative") {
     const reason = await askText({
-      title: t("vn.suspendPrompt", { name: venue.name }),
-      body: t("vn.suspendBody"),
+      title: t(kind === "security" ? "vn.suspendSecurityPrompt" : "vn.suspendPrompt", { name: venue.name }),
+      body: t(kind === "security" ? "vn.suspendSecurityBody" : "vn.suspendBody"),
       label: t("vn.suspendWhy"),
       required: true,
       multiline: true,
@@ -754,7 +761,7 @@ function VenueStanding({
       tone: "danger",
     });
     if (!reason) return;
-    await onSave("/api/admin/suspensions", "POST", { venueId: venue.id, action: "suspend", reason }, t("vn.isSuspended", { name: venue.name }));
+    await onSave("/api/admin/suspensions", "POST", { venueId: venue.id, action: "suspend", reason, kind }, t("vn.isSuspended", { name: venue.name }));
   }
 
   // A venue held for an unpaid invoice is put back by giving the invoice time (a date and a reason, kept in the activity log): never
@@ -805,9 +812,14 @@ function VenueStanding({
               {t("fx11.vn.giveTime")}
             </button>
           ) : (
-            <button onClick={suspend} className="text-xs font-medium text-red-700 underline">
-              {t("vn.suspend")}
-            </button>
+            <>
+              <button onClick={() => void suspend()} className="text-xs font-medium text-red-700 underline">
+                {t("vn.suspend")}
+              </button>
+              <button onClick={() => void suspend("security")} className="text-xs font-medium text-red-700 underline">
+                {t("vn.suspendSecurity")}
+              </button>
+            </>
           )
         )}
       </div>
@@ -1046,7 +1058,7 @@ function BackupsPanel() {
                 {t("vn.scheduleAfter")}
               </p>
             ) : (
-              <div className="mt-3 overflow-x-auto">
+              <ScrollRegion label={t("vn.backups")} className="mt-3">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -1072,7 +1084,7 @@ function BackupsPanel() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollRegion>
             )}
           </>
         )}
@@ -1173,7 +1185,7 @@ function RetentionPanel() {
         </div>
 
         {state !== null && (
-          <div className="mt-3 overflow-x-auto">
+          <ScrollRegion label={t("vn.retention")} className="mt-3">
             <table className="w-full min-w-[440px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -1199,7 +1211,7 @@ function RetentionPanel() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         )}
 
         <p className="mt-3 text-xs text-slate-500">{t("vn.neverDeleted")}</p>

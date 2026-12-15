@@ -183,9 +183,30 @@ function samePerson(alias: string, withEmail: boolean): string {
           OR ${alias}.user_id IN (SELECT u.id FROM users u WHERE lower(u.email) = c.email_key))))`;
 }
 
+/**
+ * The number the consenting person's account has verified now, by its key (B173), where no other account holds the
+ * same key verified: the account the consent was given with, or the one its address belongs to. Read once per consent,
+ * not per booking (it names only `c`). A number not verified, or verified but not the account's number now, is nobody's.
+ */
+const VERIFIED_KEY = `(SELECT phone_key(u.verified_phone) FROM users u
+    WHERE lower(u.email) = c.email_key AND (c.user_id IS NULL OR c.user_id = u.id)
+      AND u.verified_phone IS NOT NULL AND u.phone_verified_at IS NOT NULL
+      AND phone_key(u.phone) = phone_key(u.verified_phone) AND phone_key(u.verified_phone) <> ''
+      AND NOT EXISTS (SELECT 1 FROM users other
+        WHERE other.id <> u.id AND other.verified_phone IS NOT NULL AND phone_key(other.verified_phone) = phone_key(u.verified_phone))
+    LIMIT 1)`;
+
+/**
+ * A booking of the person of consent `c`: theirs by account or address (`samePerson`), or a booking with neither an
+ * account nor an address, made under the number their account has verified now (`VERIFIED_KEY`; a booking at the
+ * counter by phone alone). A booking under another account or address stays that one's; consent stays the address's.
+ */
+const BOOKING_PERSON = `(${samePerson("b", true)} OR (
+  b.user_id IS NULL AND NULLIF(trim(b.email), '') IS NULL AND b.phone_key = ${VERIFIED_KEY}))`;
+
 /** A visit by the person of consent `c` here: a confirmed booking at the venue, not a no-show. */
 const VISIT = `SELECT 1 FROM bookings b JOIN courts ct ON ct.id = b.court_id
-                WHERE ct.venue_id = c.venue_id AND b.status = 'confirmed' AND b.no_show = 0 AND ${samePerson("b", true)}`;
+                WHERE ct.venue_id = c.venue_id AND b.status = 'confirmed' AND b.no_show = 0 AND ${BOOKING_PERSON}`;
 
 /** The condition a segment adds to the consents, with its parameters; `today` is the venue's own date. */
 function segmentClause(s: Segment, today: string): { sql: string; params: (string | number)[] } {
@@ -210,7 +231,7 @@ function segmentClause(s: Segment, today: string): { sql: string; params: (strin
     case "regulars":
       return {
         sql: ` AND (SELECT COUNT(*) FROM bookings b JOIN courts ct ON ct.id = b.court_id
-                     WHERE ct.venue_id = c.venue_id AND b.status = 'confirmed' AND b.no_show = 0 AND ${samePerson("b", true)}
+                     WHERE ct.venue_id = c.venue_id AND b.status = 'confirmed' AND b.no_show = 0 AND ${BOOKING_PERSON}
                        AND COALESCE(b.sport, ct.sport) = ? AND b.date >= ? AND b.date < ?) >= ${REGULAR_VISITS}`,
         params: [s.sport, addDays(today, -REGULAR_WINDOW_DAYS), today],
       };

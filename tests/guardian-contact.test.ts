@@ -290,7 +290,7 @@ describe("a guardian recorded by name and number agrees through staff, by a code
       active: false,
     });
     // Staff see it agreed, waiting for the adult.
-    const found = (await json(await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${venue}&phone=${kid.mumPhone}`, "GET", desk.cookie)))) as {
+    const found = (await json(await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${venue}`, "GET", desk.cookie, undefined, { "X-Booking-Phone": kid.mumPhone })))) as {
       participants: { id: number; requests: { id: number; agreed: unknown; contactConsent: boolean }[] }[];
     };
     expect(found.participants.find((p) => p.id === kid.id)!.requests).toEqual([expect.objectContaining({ id: request.id, agreed: { by: "Puan Aminah", how: "staff_assisted_phone_code" }, contactConsent: false })]);
@@ -450,7 +450,7 @@ describe("a guardian recorded by name and number registers later", () => {
     {
       // Staff are told why, and no claim code is made by staff or by another guardian.
       const found = (await json(
-        await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${venue}&phone=${kid.mumPhone}`, "GET", desk.cookie))
+        await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${venue}`, "GET", desk.cookie, undefined, { "X-Booking-Phone": kid.mumPhone }))
       )) as { claimsPossible: boolean };
       expect(found.claimsPossible).toBe(false);
       const issued = await contact(desk, kid.id, { action: "claimCode", guardianId: kid.mumGuardian });

@@ -166,6 +166,10 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "GET /api/admin/counter-sales": "desk",
   "POST /api/admin/counter-sales": "desk",
   "POST /api/admin/counter-sales/[id]/void": "manager",
+  // Fill My Empty Courts: a manager scans demand and approves a discount code (lib/court-fill.ts); the route checks the role too.
+  "GET /api/admin/court-fill": "manager",
+  "POST /api/admin/court-fill": "manager",
+  "PUT /api/admin/court-fill": "manager",
   "GET /api/admin/court-links": "desk",
   "POST /api/admin/court-links": "manager",
   "POST /api/admin/courts": "manager",
@@ -188,6 +192,17 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "POST /api/admin/personas": "owner",
   "GET /api/admin/document-policy": "desk",
   "POST /api/admin/document-policy": "owner",
+  // The counter giving a customer their booking's link again after checking it is them, logged with who and why (ADR 0109).
+  "POST /api/admin/bookings/link": "desk",
+  // A customer's six-digit counter code looked up at the counter, with its own lockouts (ADR 0110).
+  "POST /api/admin/counter-promo": "desk",
+  "GET /api/admin/door-events": "desk",
+  // Gives back what a door's admission spent (a pass entry, a day pass's day, a travel visit), once, within 15 minutes: the
+  // desk runs the door on a shift (ADR 0105), and every reversal is logged with who, when and why.
+  "POST /api/admin/door-events": "desk",
+  // Edge gateway health: registering a venue's occupancy key as a gateway is integration set-up, a manager's as API keys are.
+  "GET /api/admin/edge-gateways": "manager",
+  "POST /api/admin/edge-gateways": "manager",
   "GET /api/admin/einvoicing": "manager",
   "POST /api/admin/einvoicing": "manager",
   "GET /api/admin/enquiries": "desk",
@@ -198,6 +213,8 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "POST /api/admin/errors": "owner",
   "GET /api/admin/export": "manager",
   "GET /api/admin/export/branches": "manager",
+  "GET /api/admin/gateways": "manager",
+  "POST /api/admin/gateways": "manager",
   "GET /api/admin/go-live": "desk",
   "POST /api/admin/go-live": "manager",
   "GET /api/admin/google-feeds": "owner",

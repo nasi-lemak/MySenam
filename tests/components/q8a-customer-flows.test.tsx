@@ -153,6 +153,26 @@ describe("My Booking from a link (X2-8, X2-4)", () => {
     expect(screen.getByText("0123000111")).toBeTruthy();
   });
 
+  it("opened by its link, asks for its extras with that link from the first request, as every part of the page does (S38)", async () => {
+    window.localStorage.clear();
+    at("/my-booking?code=MS-HELD01&t=abc.def");
+    // The server answers the extras only to the link or the account (tests/booking-phone.test.ts); here, only to the link.
+    route = (u, init) => {
+      if (!u.startsWith("/api/bookings/extras?")) return undefined;
+      const proof = new Headers((init as RequestInit | undefined)?.headers).get("X-Booking-Link");
+      return proof === "abc.def"
+        ? json({ bookingCode: "MS-HELD01", open: true, payOnline: false, offered: [{ id: 1, name: "Racket", kind: "rental", price: 5, left: 2 }], purchases: [] })
+        : json({ code: "BOOKING_MANAGEMENT_REQUIRED" }, false, 403);
+    };
+    const { link: _sent, ...drawn } = found;
+    await show(<MyBookingClient start={myBookingStartOf({ code: "MS-HELD01", found: { ...drawn, booking: { ...heldBooking, holdUntil: null } } })} />);
+    const asked = fetchMock.mock.calls.filter(([u]) => String(u).startsWith("/api/bookings/extras?"));
+    expect(asked.length).toBeGreaterThan(0);
+    for (const [, init] of asked) expect(new Headers((init as RequestInit).headers).get("X-Booking-Link")).toBe("abc.def");
+    expect(screen.getByTestId("add-extras")).toBeTruthy();
+    window.localStorage.clear();
+  });
+
   it("a court given back late, all of it kept, says nothing is refunded, never that the rest goes back", async () => {
     const paid = { ...heldBooking, holdUntil: null, paymentStatus: "paid", date: addDays(todayISO(), 1) };
     at("/my-booking?code=MS-HELD01&t=abc.def");

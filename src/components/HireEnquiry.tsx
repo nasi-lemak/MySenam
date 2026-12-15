@@ -9,6 +9,7 @@ import { ENQUIRY_KINDS, type EnquiryKind } from "@/lib/enquiries-shared";
 import { todayISO } from "@/lib/time";
 import { knownContact } from "@/lib/known-contact";
 import { DateWords } from "@/components/DateWords";
+import "@/lib/phrases/venue";
 
 /**
  * Private hire and events (lib/enquiries.ts): not a slot on the grid but a

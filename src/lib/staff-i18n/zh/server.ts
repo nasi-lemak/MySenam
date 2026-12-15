@@ -86,6 +86,7 @@ const zh: Record<keyof typeof en, string> = {
   "srv.offsite.notEncrypted": "存储桶的数据保存在 {location}，位于 {home} 境外：发往境外的副本必须先加密（OFFSITE_ENCRYPTION_PUBLIC_KEY_FILE）。",
   // Retention: what is kept and for how long (lib/privacy.ts)
   "srv.ret.phoneCodes": "手机验证码",
+  "srv.ret.counterPromo": "顾客首次优惠的柜台码",
   "srv.ret.enquiries": "包场咨询",
   "srv.ret.doorCodes": "已显示的门禁码",
   "srv.ret.deviceEvents": "给场馆门禁和闸机的答复记录",

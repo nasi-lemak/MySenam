@@ -29,7 +29,6 @@ const ALLOWED: Record<string, string> = {
   "src/components/DeclineOffer.tsx": "declined, the claim page says so in a status region (`onDeclined`); a refusal is an alert here",
   // Success leaves for another page, which the screen reader reads as it loads; a refusal is an alert.
   "src/app/games/groups/page.tsx": "a group made opens its own page; a refusal is an alert",
-  "src/app/teams/page.tsx": "a team made opens its own page; a refusal is an alert",
   "src/components/BuyPass.tsx": "buying goes on to the payment page; a refusal is an alert",
   "src/components/Language.tsx": "choosing a language reloads the page in it",
   "src/app/account/about/page.tsx": "saved, it goes on to the page that asked; a refusal is an alert",

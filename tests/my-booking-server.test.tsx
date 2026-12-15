@@ -23,10 +23,9 @@ import { myBookingView, type MyBookingStart } from "../src/lib/my-booking-view";
 import { createBooking, createCourt, createVenue, findBooking } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { LanguageProvider } from "../src/components/Language";
-import { PRIVATE_PAGE_SOURCE, privatePageHeaders } from "../src/lib/security-headers";
+import { PRIVATE_PAGE_SOURCES, privatePageHeaders } from "../src/lib/security-headers";
 import MyBookingPage, * as page from "../src/app/my-booking/page";
 import * as bookingsRoute from "../src/app/api/bookings/route";
-import { withPhone } from "./helpers/booking-phone";
 
 /**
  * My Booking drawn on the server (B98; lib/my-booking-view.ts, src/app/my-booking/page.tsx): the booking is in the page
@@ -123,9 +122,9 @@ describe("drawn with the booking, where the request proves it", () => {
     expect(list.html).toContain('data-testid="my-booking-to-account"');
   });
 
-  it("what it shows of the booking is what the lookup by code and phone answers, but the link", async () => {
+  it("what it shows of the booking is what the signed-link lookup answers, but the link", async () => {
     const res = await bookingsRoute.GET(
-      withPhone(new NextRequest(`http://localhost/api/bookings?code=${encodeURIComponent(code)}`, { headers: { "x-forwarded-for": "10.97.0.1" } }), PHONE)
+      new NextRequest(`http://localhost/api/bookings?code=${encodeURIComponent(code)}&t=${new URL(bookingLinkPath(code, day(3)), "https://book.example.my").searchParams.get("t")}`, { headers: { "x-forwarded-for": "10.97.0.1" } })
     );
     const { link, ...answered } = (await res.json()) as Record<string, unknown>;
     expect(typeof link).toBe("string");
@@ -209,7 +208,7 @@ describe("drawn without it otherwise: the lookup form, as for a code that does n
     expect(forged.start.found).toBeNull();
     expect(forged.start.via).toBeNull();
     expect(forged.start.refused?.error).toBe("Booking not found. Check the code and phone number.");
-    expect(forged.html).toContain("Booking not found");
+    expect(forged.html).toContain("This link did not open a booking");
     // Her own booking's link, run out: the account it belongs to is proof enough on its own.
     const longAgo = Date.now() - (LINK_DAYS_AFTER + 30) * 86_400_000;
     const ran = await draw({ code: accountCode, t: bookingLinkToken(accountCode, addDays(todayISO(ZONE), -(LINK_DAYS_AFTER + 30)), longAgo) }, owner.session);
@@ -240,7 +239,7 @@ describe("never kept, never passed on", () => {
   });
 
   it("sends Cache-Control: private, no-store and Referrer-Policy: no-referrer, after the headers every page gets", async () => {
-    expect(PRIVATE_PAGE_SOURCE).toBe("/my-booking");
+    expect(PRIVATE_PAGE_SOURCES).toContain("/my-booking");
     const sent = new Map(privatePageHeaders().map((h) => [h.key, h.value]));
     expect(sent.get("Cache-Control")).toBe("private, no-store");
     expect(sent.get("Referrer-Policy")).toBe("no-referrer");
@@ -248,6 +247,12 @@ describe("never kept, never passed on", () => {
     const mine = rules.findIndex((r) => r.source === "/my-booking");
     expect(mine).toBeGreaterThan(rules.findIndex((r) => r.source === "/:path*"));
     expect(rules[mine].headers).toEqual(privatePageHeaders());
+    // So do the pages whose address is a link's secret, and the account's own plans and requests.
+    for (const source of ["/plan/:id", "/split/:token", "/checkin/:token", "/my-plans", "/make-it-happen"]) {
+      const rule = rules.findIndex((r) => r.source === source);
+      expect(rule, source).toBeGreaterThan(rules.findIndex((r) => r.source === "/:path*"));
+      expect(rules[rule].headers, source).toEqual(privatePageHeaders());
+    }
   });
 
   it("the session cookie's name is the one the page reads", () => {

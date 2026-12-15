@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 vi.mock("next/navigation", () => ({ useParams: () => ({ id: "5" }) }));
 
 import TeamPage from "../../src/app/teams/[id]/page";
+import TeamsPage from "../../src/app/teams/page";
 import TeamLeaguePage from "../../src/app/team-leagues/[id]/page";
 import { TeamEntry } from "../../src/components/TeamEntry";
 import { translator } from "../../src/lib/i18n";
@@ -79,6 +80,22 @@ describe("a team's page", () => {
     expect(posts.at(-1)).toMatchObject({ url: "/api/teams/5", body: { action: "askCaptain", memberId: 2 } });
   });
 
+  it("writes when each invitation runs out in words, never as an ISO date (staging walk, B230)", async () => {
+    const inviting = { ...team, invitations: [{ id: 4, kind: "email", expiresAt: "2026-12-29 03:00:00" }, { id: 5, kind: "link", expiresAt: "2026-12-30 20:00:00" }] };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const body = url.includes("/history") ? { history: { tournaments: [], leagues: [] } } : url.includes("/api/my/people") ? { people: [] } : { team: inviting, signedIn: true };
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+    render(<TeamPage />);
+    expect(await screen.findByText("by email · until Tue, 29 Dec 2026")).toBeTruthy();
+    // 20:00 UTC on the 30th is the 31st in Kuala Lumpur, where the invitation runs out.
+    expect(screen.getByText("by link · until Thu, 31 Dec 2026")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+
   it("shows the captain the request they made, with a withdrawal, and no second request (ADR 0102)", async () => {
     const asked = { ...team, captainProposal: { memberId: 2, name: "Bala", at: "2026-12-11 09:00:00", toYou: false, by: "Amir" } };
     vi.stubGlobal(
@@ -93,7 +110,7 @@ describe("a team's page", () => {
       })
     );
     render(<TeamPage />);
-    expect(await screen.findByText("You asked Bala to captain the team on 2026-12-11. You stay captain until they accept.")).toBeTruthy();
+    expect(await screen.findByText("You asked Bala to captain the team on Fri, 11 Dec 2026. You stay captain until they accept.")).toBeTruthy();
     expect(screen.getByText("asked to captain")).toBeTruthy();
     expect(screen.queryByText("Ask to captain")).toBeNull();
     await act(async () => {
@@ -182,6 +199,81 @@ describe("a team's page", () => {
     fireEvent.change(own, { target: { value: "man" } });
     expect(own.value).toBe("man");
     expect(asked.filter((u) => u.includes("/api/my/about"))).toHaveLength(1);
+  });
+});
+
+describe("the teams page", () => {
+  it("lists the invitations by email waiting for the account, each opening the invitation page by its number (B231)", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        asked.push(url);
+        const body = url.startsWith("/api/team-invitations")
+          ? { invitations: [{ id: 41, team: "Shuttle Squad", sport: "badminton", by: "Hafiz", expiresAt: "2026-12-29 03:00:00" }] }
+          : url.startsWith("/api/teams")
+            ? { teams: [] }
+            : { sports: ["badminton"] };
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+    render(<TeamsPage />);
+    const box = await screen.findByTestId("team-invitations");
+    expect(box.textContent).toContain("Invitations to you");
+    expect(box.textContent).toContain("Hafiz invited you to Shuttle Squad (Badminton) · until Tue, 29 Dec 2026");
+    expect(screen.getByRole("link", { name: "See the invitation" }).getAttribute("href")).toBe("/team-invitation?invitation=41");
+    expect(screen.getByText("You are not on a team yet.")).toBeTruthy();
+  });
+
+  it("declines an invitation waiting for the account, once asked, and lists what is left", async () => {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    let waiting = [{ id: 41, team: "Shuttle Squad", sport: "badminton", by: "Hafiz", expiresAt: "2026-12-29 03:00:00" }];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, method: init?.method ?? "GET", body: init?.body as string | undefined });
+        if (url.startsWith("/api/team-invitations") && init?.method === "DELETE") waiting = [];
+        const body =
+          url.startsWith("/api/team-invitations") && init?.method === "DELETE"
+            ? { declined: true }
+            : url.startsWith("/api/team-invitations")
+              ? { invitations: waiting }
+              : url.startsWith("/api/teams")
+                ? { teams: [] }
+                : { sports: ["badminton"] };
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+    render(<TeamsPage />);
+    await screen.findByTestId("team-invitations");
+    // Asked first; keeping it sends nothing.
+    await act(async () => screen.getByRole("button", { name: "Decline" }).click());
+    expect(screen.getByRole("dialog").textContent).toContain("Decline the invitation to Shuttle Squad?");
+    await act(async () => screen.getByRole("button", { name: "Keep it" }).click());
+    expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(0);
+    await act(async () => screen.getByRole("button", { name: "Decline" }).click());
+    const dialog = screen.getByRole("dialog");
+    await act(async () => (dialog.querySelectorAll("button")[1] as HTMLButtonElement).click());
+    expect(calls.filter((c) => c.method === "DELETE").map((c) => [c.url, JSON.parse(c.body!)])).toEqual([["/api/team-invitations", { invitationId: 41 }]]);
+    expect(screen.getByRole("status").textContent).toBe("You declined the invitation to Shuttle Squad.");
+    expect(screen.queryByTestId("team-invitations")).toBeNull();
+  });
+
+  it("signed out, asks for no invitations", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        asked.push(url);
+        const status = url.startsWith("/api/teams") ? 401 : 200;
+        const body = status === 401 ? { error: "Please sign in." } : { sports: [] };
+        return { ok: status < 300, status, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+    render(<TeamsPage />);
+    expect(await screen.findByText(/Sign in/)).toBeTruthy();
+    expect(asked.some((u) => u.startsWith("/api/team-invitations"))).toBe(false);
+    expect(screen.queryByTestId("team-invitations")).toBeNull();
   });
 });
 

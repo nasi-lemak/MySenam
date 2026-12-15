@@ -8,6 +8,8 @@ import { useT } from "@/components/Language";
 import { sportLabel } from "@/lib/i18n";
 import type { RatingFormat } from "@/lib/rating-math";
 import type { Board } from "@/lib/ratings";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import "@/lib/phrases/venue";
 
 interface Choices {
   pools: { sport: string; format: RatingFormat }[];
@@ -103,7 +105,7 @@ export default function RankingsPage() {
             <p className="text-sm text-slate-500">{t("rt.board.empty")}</p>
           ) : (
             board && (
-              <div className="overflow-x-auto">
+              <ScrollRegion label={t("rt.board.title", { venue: board.venueName })}>
                 <table className="w-full text-left text-sm" data-testid="rankings">
                   <caption className="sr-only">{t("rt.board.title", { venue: board.venueName })}</caption>
                   <thead className="text-xs text-slate-500">
@@ -135,7 +137,7 @@ export default function RankingsPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollRegion>
             )
           )}
           {board && board.provisional && board.provisional.length > 0 && (
@@ -144,7 +146,7 @@ export default function RankingsPage() {
                 {t("rk1.provisional.title", { n: board.rankAfter ?? rankAfter })}
               </h2>
               <p className="mt-1 text-sm text-slate-600">{t("rk1.provisional.intro", { n: board.rankAfter ?? rankAfter })}</p>
-              <div className="mt-2 overflow-x-auto">
+              <ScrollRegion label={t("rk1.provisional.caption")} className="mt-2">
                 <table className="w-full text-left text-sm">
                   <caption className="sr-only">{t("rk1.provisional.caption")}</caption>
                   <thead className="text-xs text-slate-500">
@@ -167,7 +169,7 @@ export default function RankingsPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollRegion>
             </section>
           )}
         </>

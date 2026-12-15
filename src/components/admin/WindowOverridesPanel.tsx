@@ -83,7 +83,7 @@ export function WindowOverridesPanel({ venueId }: { venueId: number }) {
           <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} className="accent-brand-600" />
           {t("safe1.ov.enabled")}
         </label>
-        <label className="text-xs text-slate-500">
+        <label className="text-xs text-fg-muted">
           {t("safe1.ov.reasonMin")}
           <input
             type="number"
@@ -95,7 +95,7 @@ export function WindowOverridesPanel({ venueId }: { venueId: number }) {
             className={`block w-24 ${input}`}
           />
         </label>
-        <label className="text-xs text-slate-500">
+        <label className="text-xs text-fg-muted">
           {t("safe1.ov.weeklyAlert")}
           <input
             type="number"

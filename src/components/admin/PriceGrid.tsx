@@ -9,6 +9,7 @@ import type { Court } from "@/lib/types";
 import type { PriceGrid } from "@/lib/price-grid";
 import { useStaffT } from "./StaffLanguage";
 import { todayLocal } from "./shared";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const input = "rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 
@@ -72,7 +73,7 @@ export function PriceGridPanel({ courts }: { courts: Court[] }) {
       <summary className="cursor-pointer font-semibold">{t("pg.title")}</summary>
       <p className="mt-1 text-xs text-slate-500">{t("pg.intro")}</p>
       <div className="mt-3 flex flex-wrap items-end gap-2 text-xs">
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("ct.col.court")}
           <select
             value={court.id}
@@ -91,7 +92,7 @@ export function PriceGridPanel({ courts }: { courts: Court[] }) {
           </select>
         </label>
         {activities.length > 0 && (
-          <label className="flex flex-col font-medium text-slate-500">
+          <label className="flex flex-col font-medium text-fg-muted">
             {t("ct.col.sport")}
             <select value={sport} onChange={(e) => setSport(e.target.value)} className={`mt-1 ${input}`}>
               {activities.map((a) => (
@@ -102,7 +103,7 @@ export function PriceGridPanel({ courts }: { courts: Court[] }) {
             </select>
           </label>
         )}
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("pg.week")}
           <input type="date" value={from} onChange={(e) => e.target.value && setFrom(mondayOf(e.target.value))} className={`mt-1 ${input}`} />
         </label>
@@ -124,7 +125,7 @@ export function PriceGridPanel({ courts }: { courts: Court[] }) {
           {grid.rows.length === 0 ? (
             <p className="mt-2 text-slate-500">{t("pg.none")}</p>
           ) : (
-            <div className="mt-3 overflow-x-auto">
+            <ScrollRegion label={t("pg.tableLabel", { court: grid.courtName })} className="mt-3">
               <table className="w-full min-w-[640px] border-collapse text-xs" aria-label={t("pg.tableLabel", { court: grid.courtName })}>
                 <thead>
                   <tr>
@@ -159,7 +160,7 @@ export function PriceGridPanel({ courts }: { courts: Court[] }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
           )}
           <p className="mt-2 text-xs text-slate-500">
             {t("pg.legend", { per })}

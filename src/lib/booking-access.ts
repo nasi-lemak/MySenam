@@ -12,8 +12,10 @@ import { keyedHash } from "./secrets";
  * key (lib/secrets.ts `keyedHash`), so it cannot be made up from a booking
  * code; unlike it, it runs out: 30 days after the booking's day, and never
  * sooner than 14 days after it was made. The phone number is never in it.
- * Whoever holds the link may do what the code and phone allow, as the
- * person the message was sent to.
+ * Whoever holds the link may see the booking whole and manage it, as the
+ * person the message was sent to; the code and phone alone only find it
+ * (S38). Sent again on request only to the address on the booking, or given
+ * at the counter by staff who checked who asks (lib/booking-recovery.ts).
  */
 
 /** Days after the booking's day the link keeps working. */
@@ -45,8 +47,9 @@ export type LinkCheck = "ok" | "expired" | "invalid";
 
 /** Is this the booking's own link, still working? */
 export function checkBookingLink(code: string, token: string, now = Date.now()): LinkCheck {
-  const [stamp, signature] = token.split(".");
-  if (!stamp || !signature || !/^[0-9a-z]{1,12}$/.test(stamp)) return "invalid";
+  const parts = token.split(".");
+  const [stamp, signature] = parts;
+  if (parts.length !== 2 || !stamp || !signature || !/^[0-9a-z]{1,12}$/.test(stamp) || !/^[a-f0-9]{32}$/.test(signature)) return "invalid";
   const expires = parseInt(stamp, 36);
   const expected = sign(code, expires);
   if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return "invalid";

@@ -18,7 +18,10 @@ import { installStaffDictionary, staffDictionaryLoaded } from "../src/lib/staff-
 
 const ROOT = path.join(import.meta.dirname, "..");
 
-/** Every module reached from `entry` by static imports (type-only imports and `import()` are not followed). */
+/** A module's imports, `import "x";` among them (a part of the English phrases, lib/phrases/english.ts); not type-only ones. */
+const IMPORTS = /^\s*(?:import|export)\s+(?!type\b)(?:[^;]*?from\s+)?["']([^"']+)["']/gms;
+
+/** Every module reached from `entry` by static imports, as the server resolves them (type-only imports and `import()` are not followed). */
 function reached(entry: string): Set<string> {
   const resolve = (from: string, spec: string): string | null => {
     const base = spec.startsWith("@/") ? path.join(ROOT, "src", spec.slice(2)) : spec.startsWith(".") ? path.resolve(path.dirname(from), spec) : null;
@@ -34,7 +37,7 @@ function reached(entry: string): Set<string> {
     if (seen.has(file)) continue;
     seen.add(file);
     const source = fs.readFileSync(file, "utf8");
-    for (const m of source.matchAll(/^\s*(?:import|export)\s+(?!type\b)[^;]*?from\s+["']([^"']+)["']/gms)) {
+    for (const m of source.matchAll(IMPORTS)) {
       const next = resolve(file, m[1]);
       if (next) queue.push(next);
     }
@@ -132,7 +135,7 @@ function clientGraph(entries: string[]): string[] {
     const seen = inClient ? client : server;
     if (seen.has(file)) continue;
     seen.add(file);
-    for (const m of source.matchAll(/^\s*(?:import|export)\s+(?!type\b)[^;]*?from\s+["']([^"']+)["']/gms)) {
+    for (const m of source.matchAll(IMPORTS)) {
       const next = resolve(file, m[1]);
       if (next) queue.push([next, inClient]);
     }
@@ -147,7 +150,8 @@ const kilobytes = (modules: string[]) => Math.round(modules.reduce((sum, m) => s
  * The script budget of the main routes (SYS-P1, product redesign audit of
  * 10 December 2026): the most of the application's own source, in thousands
  * of bytes, that each route's first load may carry, about a tenth above what
- * it carried when the budget was set (11 December 2026). It is source before
+ * it carried when the budget was set (11 December 2026; set again when the
+ * English dictionary was split by page, 15 December 2026). It is source before
  * minifying and compressing, so it is not what a phone downloads (which
  * scripts/mobile-audit.mjs measures from a build); it is what grows when a
  * page starts carrying more. A route over its budget loads something later
@@ -155,17 +159,19 @@ const kilobytes = (modules: string[]) => Math.round(modules.reduce((sum, m) => s
  * budget is raised here with the reason in the same change.
  */
 const ROUTES: { route: string; entries: string[]; budget: number }[] = [
-  { route: "/", entries: ["src/app/page.tsx"], budget: 800 },
-  { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 1250 },
-  { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 1025 },
-  { route: "/login", entries: ["src/app/login/page.tsx"], budget: 675 },
-  { route: "/play", entries: ["src/app/play/page.tsx"], budget: 825 },
-  // Raised from 950 on 12 December 2026: the English dictionary every page carries grew 13 kB with the owner's brief of that day
-  // (refund status, special hours, promo codes, favourites, games, class places), the bottom bar on a phone adds 5 kB to every
-  // page, and the coach filters added kinds of lesson and the list of teaching languages (4 kB); 975 kB measured.
-  { route: "/classes", entries: ["src/app/classes/page.tsx"], budget: 1000 },
-  { route: "/tournaments/[id]", entries: ["src/app/tournaments/[id]/layout.tsx", "src/app/tournaments/[id]/page.tsx"], budget: 950 },
-  { route: "/admin", entries: ["src/app/admin/layout.tsx", "src/app/admin/page.tsx"], budget: 1925 },
+  // Lowered on 15 December 2026 when the English dictionary was split by page (B181, ADR 0116): a page carries
+  // lib/phrases/common.ts (64 kB) and the parts its client components import, not all 570 kB. Each budget is about a tenth
+  // above what the route carried then, measured: / 330 kB (from 837), /venue/[id] 889 (from 1268; it also carries the
+  // refusals, errors.ts, for the pass picker's explanations), /my-booking 559 (from 1057), /login 181 (from 686), /play 353
+  // (from 823), /classes 531 (from 1029), /tournaments/[id] 500 (from 963), /admin 1444 (from 1923).
+  { route: "/", entries: ["src/app/page.tsx"], budget: 365 },
+  { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 980 },
+  { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 615 },
+  { route: "/login", entries: ["src/app/login/page.tsx"], budget: 200 },
+  { route: "/play", entries: ["src/app/play/page.tsx"], budget: 390 },
+  { route: "/classes", entries: ["src/app/classes/page.tsx"], budget: 585 },
+  { route: "/tournaments/[id]", entries: ["src/app/tournaments/[id]/layout.tsx", "src/app/tournaments/[id]/page.tsx"], budget: 550 },
+  { route: "/admin", entries: ["src/app/admin/layout.tsx", "src/app/admin/page.tsx"], budget: 1590 },
 ];
 
 describe("each main route's first load", () => {
@@ -176,12 +182,15 @@ describe("each main route's first load", () => {
       expect(kilobytes(modules), `${route}: ${modules.length} modules`).toBeLessThanOrEqual(budget);
     });
 
-  it("carries no dictionary but English: every other language is fetched when a page is in it", () => {
+  it("carries no dictionary but English, and of the English only its own parts: every other language is fetched when a page is in it", () => {
     for (const { route, entries } of ROUTES) {
       const modules = clientGraph(["src/app/layout.tsx", ...entries]);
       expect(modules, route).toContain("src/lib/i18n-deferred.ts");
-      const others = modules.filter((m) => /^src\/lib\/i18n-(ms|zh|ta)\.ts$/.test(m) || /^src\/lib\/staff-i18n\/(ms|zh)\//.test(m));
+      const others = modules.filter((m) => /^src\/lib\/i18n-(ms|zh|ta)\.ts$/.test(m) || /^src\/lib\/(staff-i18n\/(ms|zh)|phrases\/(ms|zh|ta))\//.test(m));
       expect(others, route).toEqual([]);
+      // Nor what only the server says; and of the English, common.ts and the parts its client components import (B181).
+      expect(modules.filter((m) => m === "src/lib/phrases/server.ts"), route).toEqual([]);
+      expect(modules, route).toContain("src/lib/phrases/common.ts");
     }
   });
 });

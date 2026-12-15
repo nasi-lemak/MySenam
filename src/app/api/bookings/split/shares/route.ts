@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { mayManageBooking, managementRequired } from "@/lib/booking-management";
 import { bookerSplit, splitPath } from "@/lib/splits";
 import { venueBaseUrl } from "@/lib/storefront";
 import { findBooking, getCourt } from "@/lib/store";
@@ -19,11 +20,12 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body.code !== "string" || typeof body.phone !== "string")
     return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
+  const booking = await findBooking(body.code, body.phone);
+  if (booking && !(await mayManageBooking(req, booking, body.token))) return managementRequired();
   const mine = await bookerSplit(body.code, body.phone);
   if (!mine) return NextResponse.json({ split: null });
   // Half is the opposing team's (lib/opponents.ts): nothing for the booker to split or send to friends meanwhile.
   if ("waits" in mine) return NextResponse.json({ split: null, waits: mine.waits });
-  const booking = (await findBooking(body.code, body.phone))!;
-  const court = (await getCourt(booking.courtId))!;
+  const court = (await getCourt(booking!.courtId))!;
   return NextResponse.json({ split: mine.split, url: `${await venueBaseUrl(court.venueId)}${splitPath(mine.split.token)}`, shares: mine.shares });
 }

@@ -1,3 +1,4 @@
+import { storedVenueArrival, type VenueArrival } from "./venue-arrival";
 import { activity, activityName, activityKeys } from "./activity-registry";
 import { normaliseBookingCode } from "./booking-code";
 import { courtFor, courtOffers, courtOn, gameSpotsOn, groupByHeading, mostPerBookingAllowed, needsOf, placesPerBooking, type KindNeeds } from "./court-activities";
@@ -231,6 +232,7 @@ function courtActivitiesOf(r: Pick<CourtRow, "sport" | "activities">): CourtActi
 }
 
 interface VenueRow {
+  arrival?: string | null;
   id: number;
   name: string;
   area: string;
@@ -253,6 +255,7 @@ interface VenueRow {
   suspended_at: string | null;
   suspended_by: "payment" | "owner" | null;
   suspended_reason: string | null;
+  suspension_kind?: "administrative" | "security" | null;
   closed_at?: string | null;
   closed_marked_at?: string | null;
   close_requested_at?: string | null;
@@ -289,12 +292,14 @@ function toVenue(r: VenueRow): Venue {
     suspendedAt: r.suspended_at,
     suspendedBy: r.suspended_by,
     suspendedReason: r.suspended_reason,
+    suspensionKind: r.suspension_kind ?? null,
     closedAt: r.closed_at ?? null,
     closedMarkedAt: r.closed_marked_at ?? null,
     closeRequestedAt: r.close_requested_at ?? null,
     lat: r.lat,
     lng: r.lng,
     amenities: cleanAmenities(r.amenities),
+    arrival: storedVenueArrival(r.arrival),
     access: r.access ?? "public",
   };
 }
@@ -637,6 +642,7 @@ interface BookingRow {
   coach_fee?: number | string;
   account_id?: number | null;
   user_id: number | null;
+  made_on?: SignOffChannel;
   checked_in_at?: string | null;
   checked_out_at?: string | null;
   check_in_source?: string | null;
@@ -1413,7 +1419,8 @@ export async function getAvailability(
     const clear = occupants.flatMap(clearZones);
     // Its peak hours on the day shown: a court's own from a date where a set of rates carries them (lib/pricing.ts `ratesOn`).
     const own = forCourt(rules, ratesOn(court, date));
-    // The rate of a column of time, without fixed prices or minimum charges, which belong to whole bookings.
+    // Price one booking of this column (one person/place for quantity pricing), including mandatory lights.
+    // Fixed prices and minimum charges belong to whole bookings, not individual grid cells.
     const timeOnly = { ...day.policy.pricing, fixedPrices: null, minCharge: null, minBilled: null, billStep: null, setupFee: 0, cleanupFee: 0 };
     const slots: SlotInfo[] = [];
     for (let minute = from; minute < to; minute += grid) {
@@ -1444,7 +1451,9 @@ export async function getAvailability(
       slots.push({
         minute,
         hour: hoursOf(minute),
-        rate: priceBooking({ court, date, span: cell, member, rules, pricing: timeOnly, at: now }).court,
+        // A column's price: its time at the court's rates with any lights in it, without fixed prices, minimum charges or
+        // fees, which belong to whole bookings; what `/api/v1` and the AI assistants say a slot costs too.
+        rate: priceBooking({ court, date, span: cell, member, rules, pricing: timeOnly, at: now }).total,
         ...(lastMinute > 0 ? { lastMinute } : {}),
         ...(isPeakMinute(date, minute, own) ? { peak: true } : {}),
         booked,
@@ -1976,7 +1985,9 @@ async function searchRows(input: Pick<SearchInput, "sport" | "area" | "venueIds"
   return inReach;
 }
 
-export async function searchAvailability(input: SearchInput): Promise<SearchResult[]> {
+export async function searchAvailability(input: SearchInput, mode?: "venue-card"): Promise<SearchResult[]> {
+  // Internal card mode: the board's first eligible start per court, not the paginated search cadence.
+  const venueCard = mode === "venue-card";
   // As long as any court may be booked; each court's own policy is applied below.
   const length = Math.min(Math.max(input.minutes ?? minutesOf(input.duration ?? 1), 1), MAX_COURT_HOURS * 60);
   // The window of starts asked for, clamped per court below to its own hours.
@@ -2059,9 +2070,11 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
     const byGame = soldByGame(day.policy);
     const held1 = byGame ? gameHold(day.policy, 1) : length;
     // A booking of `length` must still finish by the court's close.
+    const needs = needsOf(day.policy);
+    if (venueCard && needs !== null) continue;
     let shownUpTo = -Infinity;
     for (const start of startsWithin(day.policy, Math.max(wantFrom, day.openMin), Math.min(wantTo, day.closeMin - held1) + 1)) {
-      if (start < shownUpTo + apart || start % apart !== 0) continue;
+      if (!venueCard && (start < shownUpTo + apart || start % apart !== 0)) continue;
       const ahead = minutesUntil(input.date, start, zone);
       if (ahead <= 0 || ahead < day.policy.noticeMinutes) continue;
       const span = { start, end: start + held1 };
@@ -2079,13 +2092,14 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
         totalPrice: priceBooking({ court, date: input.date, span, rules: rulesOf.get(row.v_id), pricing: day.policy.pricing, at: Date.now(), ...(byGame ? { games: 1 } : { players: people }) }).total,
         alsoFree: 0,
         pricesVary: false,
-        needs: needsOf(day.policy),
+        needs,
         groups: [],
         ...(distanceKm !== undefined ? { distanceKm } : {}),
         ...(byGame ? { games: 1 } : {}),
         ...(day.policy.laneOnArrival ? { laneOnArrival: true as const } : {}),
         ...(!byGame && people > 1 && pricedByQuantity(court) ? { forPeople: people } : {}),
       });
+      if (venueCard) break;
     }
   }
 
@@ -2098,6 +2112,14 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
       a.venue.name.localeCompare(b.venue.name) ||
       a.court.name.localeCompare(b.court.name)
   );
+
+  // The card needs only one public candidate per venue, never a later page of starts.
+  // Sorted above by start and then price, so a restricted cheaper court cannot hide it.
+  if (venueCard) {
+    const first = new Map<number, SearchResult>();
+    for (const r of results) if (!first.has(r.venue.id)) first.set(r.venue.id, r);
+    return [...first.values()].slice(0, limit);
+  }
 
   // One result per venue per start time — its cheapest court — before the
   // limit, not after. Otherwise a venue with a hundred courts fills every
@@ -2206,6 +2228,8 @@ export interface WalkInResult {
    * passes; absent where it sells none.
    */
   dayPass?: DayPassOffer;
+  /** All matching online day passes, cheapest first; dayPass remains the first for older callers. */
+  dayPasses?: DayPassOffer[];
 }
 
 /** A day pass a venue sells online, as search shows it beside walking in (lib/pass-products.ts; docs/features/pricing.md#day-passes). */
@@ -2218,13 +2242,13 @@ export interface DayPassOffer {
 }
 
 /**
- * Each venue's cheapest day pass that admits on one of these resources and that it sells online now: a product marked
+ * Each venue's day passes that admit on one of these resources and that it sells online now: a product marked
  * a day pass and *Also sold online*, not retired, for the activity of one of the resources or any (as `publicEntries`
  * and the door match a pass), at a venue taking payment online and not private (whose passes are sold only to its list).
  * Only what the venue page's *Passes* already sells: nothing is priced or sold here.
  */
-async function dayPassOffers(courts: Map<number, Court[]>): Promise<Map<number, DayPassOffer>> {
-  const out = new Map<number, DayPassOffer>();
+async function dayPassOffers(courts: Map<number, Court[]>): Promise<Map<number, DayPassOffer[]>> {
+  const out = new Map<number, DayPassOffer[]>();
   const venueIds = [...courts.keys()];
   if (venueIds.length === 0) return out;
   const rows = (await getDb()
@@ -2238,10 +2262,13 @@ async function dayPassOffers(courts: Map<number, Court[]>): Promise<Map<number, 
   const { takesPaymentOnline } = await import("./payments");
   const online = new Map<number, boolean>();
   for (const r of rows) {
-    if (out.has(r.venue_id)) continue;
     if (r.sport && !(courts.get(r.venue_id) ?? []).some((c) => courtOffers(c, r.sport as Sport))) continue;
     if (!online.has(r.venue_id)) online.set(r.venue_id, await takesPaymentOnline(r.venue_id));
-    if (online.get(r.venue_id)) out.set(r.venue_id, { productId: r.id, name: r.name, price: Number(r.price), validDays: r.valid_days });
+    if (online.get(r.venue_id)) {
+      const offers = out.get(r.venue_id) ?? [];
+      offers.push({ productId: r.id, name: r.name, price: Number(r.price), validDays: r.valid_days });
+      out.set(r.venue_id, offers);
+    }
   }
   return out;
 }
@@ -2318,7 +2345,10 @@ export async function searchShape(
   const passes = await dayPassOffers(new Map(walkIns.map((w) => [w.venue.id, entryCourts.get(w.venue.id) ?? []])));
   for (const w of walkIns) {
     const offer = passes.get(w.venue.id);
-    if (offer) w.dayPass = offer;
+    if (offer?.length) {
+      w.dayPass = offer[0];
+      w.dayPasses = offer;
+    }
   }
   return { counted, walkIns, reached, mostPeople };
 }
@@ -3058,8 +3088,8 @@ export async function createBookingSeries(
                 .prepare(
                   `INSERT INTO bookings (code, court_id, sport, date, start_min, end_min, starts_at, ends_at, name, phone, email, total_price,
                      fee_amount, user_id, series_code, check_in_token, class_id, players, policy_override, last_minute, made_on, guest_of_entry,
-                     games, lane_on_arrival, cancel_terms, test, lights_fee, came_from, campaign_tag)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?) RETURNING id`
+                     games, lane_on_arrival, cancel_terms, test, lights_fee, lights_from_min, came_from, campaign_tag)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?) RETURNING id`
                 )
                 .get(
                   bookingCode, courtId, court.sport, weekDate, span.start, span.end,
@@ -3072,6 +3102,7 @@ export async function createBookingSeries(
                   games, laneOnArrival, termsKept ? JSON.stringify(termsKept) : null, input.test === true,
                   // Its lights (lib/pricing.ts), kept apart inside the price: their own line, never discounted.
                   input.classId ? 0 : quote.lights,
+                  !input.classId && quote.lights > 0 ? (ratesOn(court, weekDate).lights?.fromMin ?? null) : null,
                   // Where it came from (lib/booking-source.ts): the counter's and the API's by who is booking.
                   source.channel, source.tag
                 )) as { id: number };
@@ -4732,7 +4763,7 @@ async function rescheduleBookingOnce(
           if (breaches.length > 0) await db.prepare("UPDATE bookings SET policy_override = true WHERE id = ?").run(booking.id);
           await db.prepare("UPDATE bookings SET total_price = total_price + ? WHERE id = ?").run(priceChange, booking.id);
           // Repriced at the new time (not paid, not on an issued invoice, not a lesson keeping its agreed price): its lights are the new time's.
-          if (!settled && !keepsAgreed) await db.prepare("UPDATE bookings SET lights_fee = ? WHERE id = ? AND class_id IS NULL").run(newQuoted.lights, booking.id);
+          if (!settled && !keepsAgreed) await db.prepare("UPDATE bookings SET lights_fee = ?, lights_from_min = ? WHERE id = ? AND class_id IS NULL").run(newQuoted.lights, newQuoted.lights > 0 ? (ratesOn(court, to.date).lights?.fromMin ?? null) : null, booking.id);
           // On an issued invoice to an account: the cheaper move is a credit note against it, in this transaction (lib/accounts.ts).
           if (accountCredit > 0) await (await import("./accounts")).creditAccountForMove(booking.id, accountCredit, "receipt.why.movedCheaper");
           // Lowered below what a deposit or shares paid on it: that part owed back, or the move refused (lib/paid-within-price.ts).
@@ -5368,7 +5399,15 @@ async function extendBookingOnce(
       else
         // Not paid in full (nothing yet, part-paid, or on an account): the time added on its price, its lights with it
         // (lib/pricing.ts). What was paid towards it, and its receipts, stay as they are.
-        await db.prepare("UPDATE bookings SET total_price = total_price + ?, lights_fee = lights_fee + ? WHERE id = ?").run(priceChange, lightsAdded, booking.id);
+        await db.prepare(
+          `UPDATE bookings SET total_price = total_price + ?,
+             lights_from_min = CASE WHEN ?::numeric = 0 THEN lights_from_min
+               WHEN lights_fee = 0 THEN ?
+               WHEN lights_from_min IS NOT DISTINCT FROM ? THEN lights_from_min
+               ELSE NULL END,
+             lights_fee = lights_fee + ? WHERE id = ?`
+        ).run(priceChange, lightsAdded, ratesOn(court, booking.date).lights?.fromMin ?? null,
+          ratesOn(court, booking.date).lights?.fromMin ?? null, lightsAdded, booking.id);
     });
   } catch (err) {
     if (err instanceof ExtendPreview)
@@ -5630,6 +5669,7 @@ export async function updateVenue(
     emergencyInfo?: string | null;
     /** Customers may message the venue's number on WhatsApp (migration 0249). */
     phoneWhatsapp?: boolean;
+    arrival?: VenueArrival | null;
   }
 ): Promise<VenueEditResult> {
   const db = getDb();
@@ -5639,7 +5679,10 @@ export async function updateVenue(
   // Read, checked against what is booked, and written in one transaction (ADR 0069, B14): a booking made while the hours are being
   // narrowed either is seen by the check below, or finds the new hours when it asks again in its own transaction
   // (`createBookingSeries`). Serializable, so never neither; one of them is run again.
-  return withTransaction(async () => {
+  // Only an edit of the hours is checked against special dates and outages (B159, B160): a name or phone edit reads none of it.
+  const { guardHoursEdit } = await import("./outages");
+  const hoursEdited = ["openMin", "closeMin", "openHour", "closeHour", "weekHours"].some((k) => changes[k as keyof typeof changes] !== undefined);
+  return guardHoursEdit<Awaited<ReturnType<typeof updateVenue>>>(hoursEdited ? [venueId] : [], async () => {
   const row = await db.prepare("SELECT * FROM venues WHERE id = ?").get(venueId) as VenueRow | undefined;
   if (!row) return refuse("VENUE_NOT_FOUND");
   const current = toVenue(row);
@@ -5681,7 +5724,7 @@ export async function updateVenue(
   await db.prepare(
     `UPDATE venues SET name = ?, area = ?, address = ?, phone = ?, cancel_cutoff_hours = ?,
                        open_min = ?, close_min = ?, week_hours = ?, staffed_from_min = ?, staffed_to_min = ?,
-                       partly_unstaffed = ?, emergency_phone = ?, emergency_info = ?, phone_whatsapp = ? WHERE id = ?`
+                       partly_unstaffed = ?, emergency_phone = ?, emergency_info = ?, phone_whatsapp = ?, arrival = ? WHERE id = ?`
   ).run(
     changes.name?.trim() ?? current.name,
     changes.area?.trim() ?? current.area,
@@ -5701,6 +5744,7 @@ export async function updateVenue(
       ? nullIfBlank(changes.emergencyInfo)
       : current.emergencyInfo,
     changes.phoneWhatsapp ?? current.phoneWhatsapp === true,
+    changes.arrival === undefined ? row.arrival ?? null : changes.arrival === null ? null : JSON.stringify(changes.arrival),
     venueId
   );
   return {
@@ -5828,15 +5872,42 @@ export interface UserBookingRow extends Booking {
 
 /**
  * The bookings an account sees as its own (two `?`: the account's id, twice):
- * those it made, and those made without an account under the address the
- * account has proved is its own (`users.email_confirmed_at`: by the sign-up
- * link, a reset link, or Google), which is where every message about them
- * went already. An address only typed in, never proved, shows nothing. The
- * booking is not moved: it keeps no account, and the venue's records stay
- * as they were (docs/features/booking.md#bookings-on-the-account).
+ * those it made, and three kinds made without an account
+ * (docs/features/booking.md#bookings-on-the-account, ADR 0109):
+ *
+ * - under the address the account has proved is its own
+ *   (`users.email_confirmed_at`: by the sign-up link, a reset link, or
+ *   Google), which is where every message about them went already. An
+ *   address only typed in, never proved, shows nothing;
+ * - one it claimed by its code, with the number it has checked being the
+ *   booking's (`claimed_by_user_id`, lib/booking-recovery.ts);
+ * - one the venue made for this account's children through its own live
+ *   relationship to each of them (`HELD_THROUGH_RELATIONSHIP`).
+ *
+ * A number that matches is never enough on its own. The booking is not
+ * moved: it keeps no account, and the venue's records stay as they were.
  */
-export const ACCOUNT_BOOKING = (b: string) => `(${b}.user_id = ? OR (${b}.user_id IS NULL AND ${b}.email IS NOT NULL AND EXISTS (
-  SELECT 1 FROM users u WHERE u.id = ? AND u.email_confirmed_at IS NOT NULL AND lower(u.email) = lower(${b}.email))))`;
+export const ACCOUNT_BOOKING = (b: string) => `(${b}.user_id = ? OR (${b}.user_id IS NULL AND ${b}.id IN (
+  SELECT ab.id FROM users u CROSS JOIN LATERAL (
+    SELECT gb.id FROM bookings gb WHERE gb.user_id IS NULL AND gb.email IS NOT NULL AND u.email_confirmed_at IS NOT NULL AND lower(gb.email) = lower(u.email)
+    UNION ALL SELECT cb.id FROM bookings cb WHERE cb.claimed_by_user_id = u.id
+    UNION ALL ${HELD_THROUGH_RELATIONSHIP("u.id")}
+  ) ab WHERE u.id = ?)))`;
+
+/**
+ * SQL, the ids of the bookings account `who` (an SQL expression, no parameter) holds through its relationships
+ * (ADR 0109): every child named on it was put there by the venue through this account's own relationship to them
+ * (`booking_participants.via_guardian_id`, lib/participants.ts `placeParticipants`), each still live (not revoked,
+ * paused for a review or archived). One child on it booked through anybody else, or another family's child, and it is
+ * not this account's: the child's other guardians see the session under *Your family's sessions*, never the booking.
+ */
+export const HELD_THROUGH_RELATIONSHIP = (who: string) => `SELECT bp.booking_id AS id FROM booking_participants bp
+      JOIN participant_guardians g ON g.id = bp.via_guardian_id AND g.participant_id = bp.participant_id
+     WHERE g.user_id = ${who} AND g.revoked_at IS NULL AND g.suspended_at IS NULL AND g.archived_at IS NULL AND bp.takes_part_as = 'participant'
+       AND NOT EXISTS (SELECT 1 FROM booking_participants o
+             LEFT JOIN participant_guardians og ON og.id = o.via_guardian_id AND og.participant_id = o.participant_id AND og.user_id = ${who}
+                  AND og.revoked_at IS NULL AND og.suspended_at IS NULL AND og.archived_at IS NULL
+            WHERE o.booking_id = bp.booking_id AND o.takes_part_as = 'participant' AND o.participant_id IS NOT NULL AND og.id IS NULL)`;
 
 /** Is this one of the account's bookings (`ACCOUNT_BOOKING`)? */
 export async function accountHasBooking(userId: number, bookingId: number): Promise<boolean> {
@@ -8277,8 +8348,12 @@ async function enrolPeopleOnce(input: {
   ages?: ClassAgeAnswers;
   /** A manager at the counter enrolling during a next term's window, with the reason (lib/class-entry.ts `readPriorityOverride`); the route logs it. */
   priorityOverride?: { reason: string; adminId: number };
+  /** A checked code for one paid drop-in place, and the displayed class fee in cents (extras separate). */
+  promotion?: { code: string; expectedCents: number };
 }): Promise<EnrolPeopleResult> {
   if (input.people.length === 0) return refuse("PLAYERS_RANGE", { max: 1 });
+  if (input.promotion && (input.people.length !== 1 || input.makeup || input.membershipIncluded === false || input.madeOn === "staff"))
+    return { ok: false, error: "A promo code is for one paid drop-in class place booked online." };
   if (input.makeup && input.people.length !== 1) return refuse("PLAYERS_RANGE", { max: 1 });
   const makeups = input.makeup ? await import("./class-makeups") : null;
   return withTransaction(async () => {
@@ -8356,15 +8431,24 @@ async function enrolPeopleOnce(input: {
           participantId: person?.id ?? null,
           booker: { phone: input.phone, userId: input.userId ?? null, by: input.madeOn ?? "customer" },
         }));
+      if (included && input.promotion) throw new EnrolRefused(refuse("MCI_INCLUDED"));
       const price = input.makeup || included ? 0 : session.price;
       await getDb()
-        .prepare("UPDATE bookings SET total_price = ?, fee_amount = 0, lights_fee = 0 WHERE id = ?")
+        .prepare("UPDATE bookings SET total_price = ?, fee_amount = 0, lights_fee = 0, lights_from_min = NULL WHERE id = ?")
         .run(price, result.bookings[0].id);
       if (makeups && input.makeup) await makeups.markMakeupUsedTx(input.makeup.id, result.bookings[0].id, session.id, input.makeup.byUserId);
       // How the place met the class's ages, as declared, kept with it.
       const verdict = ages?.verdicts[i];
       if (verdict) await entry.recordAgeCheckTx(session, { bookingId: result.bookings[0].id }, person?.id ?? null, verdict);
       bookings.push({ ...result.bookings[0], totalPrice: price, feeAmount: 0 });
+    }
+    if (input.promotion) {
+      // The same discount engine as court bookings, inside the enrolment transaction.
+      // A refused code or a changed price rolls back the place, allowance and promo use together.
+      const { applyAskedDiscounts, priceRefusal } = await import("./booking-discounts");
+      const discounts = await applyAskedDiscounts(bookings, { promoCode: input.promotion.code });
+      const wrong = priceRefusal(bookings, input.promotion.expectedCents, discounts, true);
+      if (wrong) throw new EnrolRefused(wrong);
     }
     return { ok: true as const, bookings, ...(priorityOverridden ? { priorityOverridden: true } : {}) };
   }).catch((err: unknown) => {
@@ -9348,6 +9432,8 @@ export async function sellMembership(input: {
   covers?: number[];
   /** A price or term other than the plan's, or no plan: a manager's, with the reason (lib/counter-prices.ts), kept with the sale. */
   priceOverride?: CounterPriceOverride | null;
+  /** Internal automatic-renewal settlement only: the protected terms to sell. */
+  renewalBenefits?: { benefits: MembershipBenefits; version: number | null };
 }): Promise<MembershipResult> {
   const covers = [...new Set(input.covers ?? [])];
   if (input.holderParticipantId && covers.includes(input.holderParticipantId))
@@ -9432,7 +9518,7 @@ export async function sellMembership(input: {
         input.startsOn, input.expiresOn, input.price, input.adminId ?? null, input.planId ?? null,
         tierId,
         participantHolder === null ? "customer" : "participant", participantHolder,
-        JSON.stringify(tier ? benefitsOf(tier) : PLAIN_BENEFITS), tier?.version ?? null,
+        JSON.stringify(input.renewalBenefits?.benefits ?? (tier ? benefitsOf(tier) : PLAIN_BENEFITS)), input.renewalBenefits ? input.renewalBenefits.version : (tier?.version ?? null),
         // The term as sold: days given back or a suspension's extension move `expires_on`, never the months it was sold for (lib/membership-refunds.ts).
         input.expiresOn
       );
@@ -9692,7 +9778,8 @@ export async function createPromoCode(input: {
   branchIds?: number[];
   adminId: number;
 }): Promise<PromoEditResult> {
-  return withTransaction(async () => {
+  try {
+    return await withTransaction(async () => {
     const db = getDb();
     if (!await db.prepare("SELECT id FROM venues WHERE id = ?").get(input.venueId))
       return refuse("VENUE_NOT_FOUND");
@@ -9759,9 +9846,21 @@ export async function createPromoCode(input: {
         window.days === null ? null : window.days.join(","), window.fromMin, window.untilMin, input.firstTime === true
       );
     const id = Number(info.lastInsertRowid);
-    for (const b of branchIds) await db.prepare("INSERT INTO promo_code_branches (promo_id, venue_id) VALUES (?, ?)").run(id, b);
+    for (const b of branchIds.sort((a, b) => a - b)) await db.prepare("INSERT INTO promo_code_branches (promo_id, venue_id) VALUES (?, ?)").run(id, b);
     return { ok: true, promo: (await promoById(id))! };
-  });
+    });
+  } catch (err) {
+    // A racing creation can win after the friendly pre-check. The database
+    // reservation rejects the loser and the entire transaction is rolled back.
+    const e = err as { code?: string; constraint?: string; message?: string } | null;
+    if (e?.code === "23505" && (isUniqueViolation(err, "promo_venue_names") ||
+        isUniqueViolation(err, "promo_codes") || `${e.constraint ?? ""} ${e.message ?? ""}`.includes("promo_venue_names_pkey"))) {
+      const code = input.code.trim().toUpperCase();
+      if (await getPromoCode(input.venueId, code)) return { ok: false, error: `${code} already exists at this venue.` };
+      return { ok: false, error: `${code} already exists at another branch it would cover.` };
+    }
+    throw err;
+  }
 }
 
 /**
@@ -9862,7 +9961,7 @@ async function firstTimeScope(promo: PromoCode, userId: number): Promise<{ venue
  * discount there already (one, whichever code). Checked before booking and again in the claim's transaction, where the
  * unique `first_key` decides between two requests at once.
  */
-async function firstTimeRefusal(promo: PromoCode, customer: PromoCustomer | null): Promise<Refusal | null> {
+export async function firstTimeRefusal(promo: PromoCode, customer: PromoCustomer | null): Promise<Refusal | null> {
   if (!promo.firstTime) return null;
   if (!customer || customer.userId === null) return refuse("PROMO_FIRST_TIME_SIGN_IN");
   const scope = await firstTimeScope(promo, customer.userId);
@@ -9873,7 +9972,9 @@ async function firstTimeRefusal(promo: PromoCode, customer: PromoCustomer | null
     .prepare(
       `SELECT 1 FROM bookings b JOIN courts c ON c.id = b.court_id
         WHERE c.venue_id ${scope.venues} AND b.status <> 'cancelled'
-          AND (b.user_id = ? OR b.phone_key IN ${phones})
+          AND (b.user_id = ? OR b.phone_key IN ${phones}
+            OR EXISTS (SELECT 1 FROM booking_participants bp JOIN participants p ON p.id = bp.participant_id
+                        WHERE bp.booking_id = b.id AND bp.takes_part_as = 'participant' AND p.linked_user_id = ?))
           AND b.id <> ? AND (b.series_code IS NULL OR b.series_code <> ?) AND (b.group_code IS NULL OR b.group_code <> ?)
        UNION ALL
        SELECT 1 FROM passes x WHERE x.venue_id ${scope.venues} AND x.status <> 'void' AND (x.user_id = ? OR phone_key(x.holder_phone) IN ${phones})
@@ -9882,7 +9983,7 @@ async function firstTimeRefusal(promo: PromoCode, customer: PromoCustomer | null
        LIMIT 1`
     )
     .get(
-      scope.param, customer.userId, customer.phone ?? "", customer.userId, customer.bookingId ?? 0, customer.seriesCode ?? "", customer.groupCode ?? "",
+      scope.param, customer.userId, customer.phone ?? "", customer.userId, customer.userId, customer.bookingId ?? 0, customer.seriesCode ?? "", customer.groupCode ?? "",
       scope.param, customer.userId, customer.phone ?? "", customer.userId,
       scope.param, customer.userId, customer.phone ?? "", customer.userId
     );
@@ -9919,6 +10020,8 @@ export async function quotePromo(input: {
   /** The minutes of the day it starts and ends, for a code limited to certain hours. */
   startMin?: number;
   endMin?: number;
+  /** The court booked, for a code approved for certain courts (Fill My Empty Courts, lib/court-fill-redeem.ts); none for a class place. */
+  courtId?: number;
   price: number;
   customer?: PromoCustomer | null;
 }): Promise<PromoQuote> {
@@ -9942,6 +10045,11 @@ export async function quotePromo(input: {
   // An off-peak code: certain weekdays and hours of the day, in the venue's time.
   const outside = promoWindowRefusal(promo, input.date, input.startMin !== undefined && input.endMin !== undefined ? { start: input.startMin, end: input.endMin } : null);
   if (outside) return outside;
+  // A Fill My Empty Courts code: what the manager approved it on, checked again now (ADR 0113).
+  if (promo.code.startsWith("FILL-")) {
+    const changed = await (await import("./court-fill-redeem")).fillRedeemRefusal(promo, input);
+    if (changed) return changed;
+  }
   const notFirst = await firstTimeRefusal(promo, input.customer ?? null);
   if (notFirst) return notFirst;
   // A signed-in customer's own uses, before booking (the claim counts them again, by the number booked with).
@@ -9965,6 +10073,7 @@ export async function quotePromoWeeks(input: {
   venueId: number;
   code: string;
   sport: Sport;
+  courtId?: number;
   weeks: { date: string; hours: number; startMin: number; endMin: number; price: number; booked: boolean }[];
   customer: PromoCustomer | null;
 }): Promise<(PromoQuote | null)[]> {
@@ -9981,7 +10090,7 @@ export async function quotePromoWeeks(input: {
       out.push(null);
       continue;
     }
-    const one = await quotePromo({ venueId: input.venueId, code: input.code, sport: input.sport, date: week.date, hours: week.hours, startMin: week.startMin, endMin: week.endMin, price: week.price, customer: input.customer });
+    const one = await quotePromo({ venueId: input.venueId, code: input.code, sport: input.sport, date: week.date, hours: week.hours, startMin: week.startMin, endMin: week.endMin, courtId: input.courtId, price: week.price, customer: input.customer });
     if (!one.ok) {
       out.push(one);
       continue;
@@ -9999,6 +10108,12 @@ export async function quotePromoWeeks(input: {
   return out;
 }
 
+/** The counter's use of a customer's permission (lib/counter-promo.ts): which, and the member of staff who looked it up. */
+export interface CounterPromoAsk {
+  permissionId: number;
+  adminId: number;
+}
+
 export type PromoApplyResult =
   | { ok: true; discount: number; newTotal: number; promo: PromoCode }
   | Refusal;
@@ -10012,7 +10127,7 @@ export type PromoApplyResult =
  * or a pass, and the day's takings — sees the discounted figure without
  * knowing promo codes exist.
  */
-export async function applyPromo(bookingId: number, code: string): Promise<PromoApplyResult> {
+export async function applyPromo(bookingId: number, code: string, counter?: CounterPromoAsk): Promise<PromoApplyResult> {
   const db = getDb();
   const row = await db
     .prepare(
@@ -10029,8 +10144,20 @@ export async function applyPromo(bookingId: number, code: string): Promise<Promo
 
   const court = await getCourt(booking.courtId);
   if (!court) return refuse("COURT_NOT_FOUND");
-  const customer: PromoCustomer = { userId: row.user_id ?? null, phone: booking.phone, bookingId: booking.id, seriesCode: booking.seriesCode ?? null, groupCode: booking.groupCode ?? null };
   const asked = await getPromoCode(court.venueId, code);
+  // The customer's permission at the counter (lib/counter-promo.ts): for the first-time check only, on the desk's own
+  // booking of one court and date; it never makes the booking the account's.
+  const counterUse = async (): Promise<{ ok: true; userId: number } | Refusal> =>
+    counter && row.made_on === "staff" && asked?.firstTime && !booking.seriesCode && !booking.groupCode
+      ? (await import("./counter-promo")).counterPromoUse({ permissionId: counter.permissionId, adminId: counter.adminId, venueId: court.venueId, promoCode: code, phone: booking.phone })
+      : refuse("PROMO_COUNTER_PROOF");
+  let proved: number | null = null;
+  if (counter) {
+    const used = await counterUse();
+    if (!used.ok) return used;
+    proved = used.userId;
+  }
+  const customer: PromoCustomer = { userId: row.made_on === "staff" || row.made_on === "api" ? proved : row.user_id ?? null, phone: booking.phone, bookingId: booking.id, seriesCode: booking.seriesCode ?? null, groupCode: booking.groupCode ?? null };
   // One discount at a time, unless the venue and the code both allow a concession with it (lib/discounts.ts).
   // (A code that is not there at all: where no code could go with what is on the booking, that is the reason.)
   const stacked = await stackRefusal(booking.id, { kind: "promo", combinable: asked?.combinable === true });
@@ -10044,6 +10171,7 @@ export async function applyPromo(bookingId: number, code: string): Promise<Promo
     hours: booking.endHour - booking.startHour,
     startMin: booking.startMin,
     endMin: booking.endMin,
+    courtId: booking.courtId,
     // A code is for the court time, after member prices and concessions: a coach's fee is theirs, and
     // setup and cleanup fees and extras are not time, as with concessions.
     price: await courtBeforePromo(booking.id),
@@ -10069,8 +10197,16 @@ export async function applyPromo(bookingId: number, code: string): Promise<Promo
       // One customer cannot take a code's every use: counted by phone, however it is typed.
       if (fresh.maxPerCustomer !== null && (await promoUsesByPhone(fresh.id, booking.phone)) >= fresh.maxPerCustomer) throw new Error("LIMIT");
       // A first-time code: asked again here; between two requests at once, the unique key on the use decides (migration 0400).
+      if (counter) {
+        const again = await counterUse();
+        if (!again.ok) throw new PromoRefused(again);
+        if (!fresh.firstTime || again.userId !== customer.userId) throw new PromoRefused(refuse("PROMO_COUNTER_PROOF"));
+      }
       const notFirst = await firstTimeRefusal(fresh, customer);
       if (notFirst) throw new PromoRefused(notFirst);
+      // Used up here, with the code's use, by a conditional update of its row: of two desks at once, one books with it.
+      if (counter && !(await (await import("./counter-promo")).consumeCounterPromo(counter.permissionId, booking.id)))
+        throw new PromoRefused(refuse("PROMO_COUNTER_USED"));
       const firstKey = fresh.firstTime && customer.userId !== null ? (await firstTimeScope(fresh, customer.userId)).key : null;
       // The use counts itself on the code's row, where the database refuses one past its limit (migration 0165).
       await db.prepare(

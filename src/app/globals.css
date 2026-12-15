@@ -245,6 +245,35 @@ body {
  * off on a screen too short for it (a phone on its side). A control given the focus scrolls clear of it (WCAG 2.4.11).
  * Unlayered, so these hold over the bar's own utilities.
  */
+/* Hidden unless a rule below shows it: before hydration, and in a browser that cannot evaluate :has() (B167), the bar
+ * stays off until BottomNav's fallback says the page holds no action bar of its own. Screen only: printing never shows it.
+ * Every query here is in the max-/min- form, not range syntax (`width < 64rem`): Safari 15.4 to 16.3 has :has() but not
+ * range queries, and would otherwise never show the bar. */
+[data-bottom-nav] {
+  display: none;
+}
+@media screen and (max-width: 63.99rem) and (min-height: 30.01rem) {
+  @supports selector(:has(*)) {
+    [data-bottom-nav] {
+      display: grid;
+    }
+  }
+}
+@media screen and (max-width: 63.99rem) and (min-height: 30.01rem) {
+  html[data-bottom-nav-legacy="ready"] [data-bottom-nav],
+  html[data-bottom-nav-legacy="typing"] [data-bottom-nav] {
+    display: grid;
+  }
+  html[data-bottom-nav-legacy="ready"],
+  html[data-bottom-nav-legacy="typing"] {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+  @media (pointer: coarse) {
+    html[data-bottom-nav-legacy="typing"] [data-bottom-nav="bar"] {
+      display: none;
+    }
+  }
+}
 body:has([data-bottom-action]) [data-bottom-nav] {
   display: none;
 }
@@ -253,13 +282,51 @@ body:has([data-bottom-action]) [data-bottom-nav] {
     display: none;
   }
 }
-@media (height <= 30rem) {
+@media (max-height: 30rem) {
   [data-bottom-nav] {
     display: none;
   }
 }
-@media (width < 64rem) and (height > 30rem) {
+@media (max-width: 63.99rem) and (min-height: 30.01rem) {
   html:has([data-bottom-nav="bar"]):not(:has([data-bottom-action])) {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
+}
+
+
+/* A separate, aggregate-only management summary. Printing never includes
+ * customer lists, staff controls, credentials, dashboard navigation or dialogs.
+ * The ancestor selectors preserve normal document flow for pagination. */
+.management-print { display: none; }
+@media print {
+  body:has([data-management-print]) *:not([data-management-print]):not([data-management-print] *):not(:has([data-management-print])) {
+    display: none !important;
+  }
+  body:has([data-management-print]),
+  body:has([data-management-print]) :has([data-management-print]) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  [data-management-print] { display: block !important; color: #111; background: white; font: 10pt/1.4 system-ui, sans-serif; padding: 8mm; }
+  [data-management-print] h1 { font-size: 19pt; font-weight: 700; margin: 3mm 0; }
+  [data-management-print] h2 { font-size: 13pt; font-weight: 600; margin: 3mm 0; break-after: avoid; }
+  [data-management-print] p { margin: 2mm 0; }
+  [data-management-print] table { width: 100%; border-collapse: collapse; margin: 3mm 0; font-variant-numeric: tabular-nums; }
+  [data-management-print] th, [data-management-print] td { padding: 1.5mm 2mm; border-bottom: 1px solid #bbb; text-align: left; }
+  [data-management-print] td, [data-management-print] thead th:last-child { text-align: right; }
+  [data-management-print] tbody th { font-weight: 400; }
+  [data-management-print] thead { display: table-header-group; }
+  [data-management-print] tr { break-inside: avoid; }
+  [data-management-print] header { break-inside: avoid; }
 }

@@ -74,7 +74,7 @@ describe("the guided walkthrough", () => {
     const words = doc.body.textContent!;
     for (const label of ["Try booking", "Manage today", "Run the business"]) expect(words).toContain(label);
     for (const name of REAL_SCREENS) expect(words).toContain(t(realTextKey(name)));
-    expect(words).toContain("There is no live demo to click through yet");
+    expect(words).toContain("There is no live copy of the application to click through");
     expect(words).toContain("set up a draft venue");
     expect(words).toContain("the customers, numbers and bookings are invented");
   });

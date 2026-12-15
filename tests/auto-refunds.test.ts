@@ -10,6 +10,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { registerUser, type User } from "../src/lib/auth";
 import { setCancelPolicy, type OnlineRefunds } from "../src/lib/cancel-policy";
 import { refundCancelled, refundsOwed, savePaymentSettings, settleBill, startBookingPayment } from "../src/lib/payments";
@@ -106,7 +107,7 @@ describe("when a customer cancels", () => {
       new NextRequest("http://localhost/api/bookings/cancel", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code: made.booking.code, phone: made.booking.phone }),
+        body: JSON.stringify({ code: made.booking.code, phone: made.booking.phone, token: bookingLinkToken(made.booking.code, made.booking.date) }),
       })
     );
     expect(await res.json()).toMatchObject({ booking: { status: "cancelled" }, refunds: [{ how: "staff", amount: 20 }] });
@@ -169,7 +170,7 @@ describe("when a customer cancels", () => {
       new NextRequest("http://localhost/api/bookings/cancel-series", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ seriesCode: made.seriesCode, phone: made.booking.phone }),
+        body: JSON.stringify({ seriesCode: made.seriesCode, phone: made.booking.phone, token: bookingLinkToken(made.booking.code, made.booking.date) }),
       })
     );
     expect(await res.json()).toMatchObject({ cancelled: 3, refunds: [{ how: "credit", amount: 60 }], left: [] });

@@ -613,6 +613,17 @@ an hour), the whole venue or some courts, and a reason if they like.
 - **Removing** special hours returns the date to its usual hours; it is refused the same way while something booked
   under them would fall outside the usual hours. Changing the usual hours later never changes a date with hours of
   its own, and bookings on such a date are not counted against the change.
+- **Later hours edits** (the usual hours, hours from a date, a court's own hours from a date, a court's booking rules'
+  hours, and saving or removing special hours) are checked, in the edit's own transaction, against every court's
+  special dates from today on, booked or not: an edit that makes an evening run past the next morning's opening on a
+  court, or makes such an overlap longer, is refused with the court named (B159; `guardHoursEdit` and
+  `specialHoursOverlaps`). Saving a venue's details without its hours is not checked.
+- **A court out of service keeps the hours opened on its last day.** Late hours (past midnight) an edit opens on the
+  last day of an outage are taken by the outage in the same transaction, as they are when a court is taken out, so
+  they are never sold (B160, as the owner decided on 15 December 2026, rather than refusing the hours change;
+  `claimNewOutageGaps`). Nothing is cancelled: time opened only now holds nothing sold;
+  should anything else already hold it, the edit is refused. Late hours an older outage was already missing stay on
+  the outage repair worklist. Tested in `tests/date-hours.test.ts`.
 - Managers only; the front desk sees the list. Each save and removal is in the activity log (`hours.date_set`,
   `hours.date_removed`) with the date, the courts or *the whole venue*, the hours and the reason. Tested in
   `tests/date-hours.test.ts` and `tests/components/date-hours.test.tsx`.
@@ -1390,7 +1401,7 @@ the time goes while the customer rebooks.
   (`/games?game=<id>`), rather than a change of time that would be refused once a slot was picked (`RESCHEDULE_GAME`;
   [matchmaking](matchmaking.md)). With nobody in the game yet, *Change date or time* is as below.
 - **Customers** change their own from `/my-booking` (*Change date or time*),
-  with the code and phone number, up to the venue's cancellation cutoff and
+  opened by the booking's signed link or on the account it is on, up to the venue's cancellation cutoff and
   within the booking window, to a start and length the target court's
   booking rules allow: a 60-minute booking cannot be moved onto a court that
   sells 90 minutes at least. Inside the cutoff no time is offered: the
@@ -1969,6 +1980,20 @@ browser's own *Failed to fetch*; the lesson form does the same.
 
 ### A booking sent twice
 
+**Expired attempt keys (B154).** The form makes a versioned random key that carries the time it was made
+(`v1-<ms>-<uuid>`, `src/lib/attempt-key.ts`). A versioned key the server has no record of cannot start a
+booking when it is more than seven days old, or more than a day ahead of the server's clock
+(`MAX_CLOCK_AHEAD_MS`: a phone whose clock runs hours fast still books). An answered or unresolved attempt
+keeps its replay and recovery rules. When the retention run deletes an answered, settled or reconciled
+attempt, it keeps only a SHA-256 digest of the key and when that marker ends, never the answer, caller,
+fingerprint, dates, payments or booking links: two days for a versioned key (`ATTEMPT_MARKER_DAYS`, longer
+than a key made by a fast clock can still be accepted), and 400 days for an older opaque key, or until a later
+recorded booking-plan horizon (`src/lib/privacy.ts`). A retry of a retired key is answered
+`ATTEMPT_KEY_EXPIRED`, which asks the customer to check My Booking before choosing a new time. An opaque key
+pruned before migration 0410, or retried after its marker ends, cannot be told from a new one; requests
+without a key are unchanged (`tests/booking-attempt-recovery.test.ts`).
+
+
 Every choice made on the grid or a lesson form carries a key of its own
 (`attemptKey`, a random identifier made in the browser, `lib/attempt-key.ts`),
 made afresh when the court, time, length or day changes and kept across every
@@ -2040,6 +2065,18 @@ The answer is the caller's own attempt's only (another caller's key is refused
 first) and names no other booking.
 
 #### A request that stopped after booking
+
+**The venue's review worklist (B150).** A manager sees the venue's flagged stopped requests under *Needs
+attention*, 20 at a time, oldest first, from the branches where they are a manager (a branch where they are
+desk staff adds none). Each shows its linked booking codes, dates, recorded payment states and why it was left
+to a person, never the booker's contact or the request's key. The manager checks the records through the
+ordinary booking, payment and refund screens and then marks that one request reviewed. Marking it closes the
+review and records who did it (`booking.attempt_reconciled`); it changes no booking and moves no money. The
+server checks again, in one transaction, that they manage the venue, that what they were shown has not changed
+since (`revision`), and that the request is still unresolved, so two clicks mark it once
+(`reconcileVenueAttempt`, `src/lib/booking-attempts.ts`; `tests/booking-attempt-recovery.test.ts`). A request
+with no linked bookings, or with bookings at more than one venue, stays with the platform owner's alert.
+
 
 A request that made its bookings and then stopped (the process killed, the
 database gone mid-request) is found two minutes after it was last heard from,
@@ -2505,8 +2542,10 @@ with the heart and listed beside it on the account page.
 
 The booking grid comes straight after the venue's details and whatever changes
 what can be booked (access notes, launch windows, entries, house rules, the
-notice, closures, outages, approval offers); what else the venue sells or shows
-(memberships, passes, coaches, gift vouchers, rankings, photos) follows it.
+notice, closures, outages, approval offers), the grid alone at the `#book`
+anchor; the [counter code](pricing.md#a-first-time-code-at-the-counter) for a first-time code and what
+else the venue sells or shows (memberships, passes, coaches, gift vouchers,
+rankings, photos) follow it (`tests/venue-page-order.test.ts`).
 
 Under the venue's details, **What you can do here** lists only what the venue
 has, each a jump to its part of the page: each activity with its price in its
@@ -2555,7 +2594,12 @@ word, their activity's where they have none (*Lane* and *Any lane* at a pool,
 (`GET /api/availability` answers `nouns`). A failed read of the times says
 so with *Try again*. Booked, the
 confirmation links to the booking's own My Booking link (*View my booking*;
-`POST /api/bookings` answers `link`), and a weekly booking's calendar file
+`POST /api/bookings` answers `link`) and says to keep that link: it, the link in
+the confirmation message, or the account the booking is on opens it later, and
+the code and phone number alone only find it ([S38](../roadmap/known-limitations.md#operations-and-security-s)).
+The confirmation's email and text message say the same (`msg.confirmedLink`,
+`msg.seriesLink`); WhatsApp keeps the template Meta approved
+([templates](../integrations/whatsapp-templates.md)). A weekly booking's calendar file
 holds every session, each with its code. Joined to a waiting list, a signed-in
 customer is shown the way to their lists on the account page.
 
@@ -2571,9 +2615,14 @@ same page, by its own code and the number it was booked with, with everything
 the page offers, and *All my bookings* goes back to the list. *Find a booking by
 its code* stays, folded, for one the account does not hold (made at the counter
 under another number, or under another address). Signed out, the page asks for
-the code and phone as before and says that signing in lists the bookings made
-with the account or with the email address it confirmed (a booking by phone
-alone is never tied to an account). The account's list comes with the page
+the code and phone and shows the venue contact and the ways to
+[get the booking's link again](#getting-a-bookings-link-again): by email to the
+address on the booking, from the venue's counter, or, signed in with a checked
+number, *Add it to my account*. Signing in lists the bookings made
+with the account, under the email address it confirmed, claimed by its checked
+number, or made by the venue for its children through its own relationship to
+them ([below](#bookings-on-the-account); a number that merely matches never ties a
+booking to an account). The account's list comes with the page
 ([drawn on the server](#my-booking-drawn-on-the-server)), so the page asks
 nothing of its own as it opens (`src/components/MyBookingsList.tsx`;
 `tests/components/q8a-customer-flows.test.tsx`,
@@ -2605,14 +2654,17 @@ that is not the booking's own (forged, or another booking's with this code put
 in it) opens nothing, even for the account whose booking the code is: a link
 never shows more than the booking it was made for. A guardian of a child on somebody
 else's booking is not its booker, and is shown none of it here ([a family's
-sessions](#a-familys-sessions)); nor is an account that merely holds the same
-phone number. Anybody else, signed in or not, gets the lookup by code and
+sessions](#a-familys-sessions)), unless the venue booked the child through that
+guardian's own relationship ([who may do what](#who-may-do-what-with-a-booking));
+nor is an account that merely holds the same phone number. Anybody else, signed in or not, gets the lookup by code and
 phone as before, the code from the address filled in, drawn the same for a
 booking that exists as for one that does not: nothing of the booking (its
 booker, number, venue, court or price) is in the page or in what it hands the
 browser. A link that has run out says so (`Q8A_LINK_EXPIRED`), and one that
 is not a working link to a booking is answered as the lookup by link answers
-it. What it shows of a booking is what `GET /api/bookings` answers, but the
+it, the page saying the link did not open a booking (nothing was typed) and
+asking for the code and phone. With a booking shown, the lookup for another is
+folded under *Find a booking by its code*. What it shows of a booking is what `GET /api/bookings` answers, but the
 link: the page makes no link of its own, the address already carrying the one
 it came by, which is kept on the device as a lookup keeps it. Signed in, the
 account's bookings are drawn with it. The page is never cached
@@ -2640,15 +2692,22 @@ claim and a class enrolment links to it directly:
 (`src/lib/booking-access.ts`;
 [security](../architecture/security.md#links-that-open-a-booking)). My Booking
 opens with it [drawn on the server](#my-booking-drawn-on-the-server), without
-the code and phone being typed, and every action there
-(pay, change the time, split the cost, cancel) then works as with them typed.
-Looked up by code and phone, the page puts the booking's link in the address,
-so a refresh or the Back button keeps it; the phone is never in the address,
+the code and phone being typed, and every action there works by that link
+(pay, change the time, split the cost, cancel, can't come, extras, take
+somebody off, move or give up a class place, make-ups, renew, book again):
+the page sends it with each request in the `X-Booking-Link` header, or a
+change's body. A code and phone alone find the booking and offer recovery, and
+nothing more: every customer route that shows a booking whole or changes it
+answers `BOOKING_MANAGEMENT_REQUIRED` (403) without the booking's own link or
+the signed-in account it is on (`mayManageBooking`,
+`src/lib/booking-management.ts`; `tests/booking-phone.test.ts`).
+An opened signed link stays in the address for refresh and the Back button. A
+code-and-phone lookup does not issue a signed link. The phone is never in the address,
 nor in the address of any request the page makes: a read by code sends it in
 a header, a change in its body
 ([security](../architecture/security.md#a-bookings-phone-never-in-an-address)).
 The link runs out 30 days after the booking's day (`Q8A_LINK_EXPIRED`: type
-the code and phone instead). A series' and a group's messages link to their
+the code and phone to [get it again](#getting-a-bookings-link-again)). A series' and a group's messages link to their
 first booking.
 
 ### Bookings on the account
@@ -2663,7 +2722,11 @@ The account page (`/account`) is the customer's hub, in four parts with a menu o
   counter*, held until paid online, free, or on a company or school account; `src/lib/booking-words.ts`), and whether it
   carries an open game; then *Book again* for the latest of what they played (one per venue and activity, three at most),
   *Your usual* and their venues, the family's sessions, make-ups, matches, waiting lists and the entry code. Past and cancelled
-  bookings are folded below.
+  bookings are folded below. The competitions themselves (entries, places, a league forming) are on
+  [Play](matchmaking.md#play-the-hub), not here: under the matches a line says *Your competitions are on Play* and links
+  to them (`hub.competitionsOnPlay`; decided 15 December 2026 after the staging walk found a competitor's account page
+  silent about her entries: the account keeps matches and past competitions, as before, and points to Play rather than
+  repeat it; `tests/components/account-hub.test.tsx`).
 - **Money**: a headline of credit by venue (*Arena credit RM35*), passes and memberships, or that there is none; then the
   credit, passes (each saying whose place it pays: *Pays Arjun's place only*, *Pays your own place only*, *Pays for a whole
   booking*), memberships (each saying what it gives, from the benefits it was sold with: *10% off courts · book 14 days ahead*,
@@ -2704,7 +2767,12 @@ reminder does. A claimed waiting-list offer
 can be shared, added to a calendar and, where the venue's address is known,
 found on a map.
 That is where every message about them already went. An address only typed
-in, never proved, shows nothing; a phone number never does. Nothing moves:
+in, never proved, shows nothing; a phone number alone never does. Two more
+kinds made without an account are on it too (ADR 0109, migration 0475): one the
+account [claimed](#getting-a-bookings-link-again) by its code with the number it
+has checked (`claimed_by_user_id`), and one the venue made for the account's
+children through its own live relationship to each of them (`via_guardian_id`;
+[who may do what](#who-may-do-what-with-a-booking)). Nothing moves:
 the booking keeps no account, so the venue's records, limits and any
 participant on it are as they were; the account may cancel it, take somebody
 off it, and do what My Booking does with it.
@@ -2785,9 +2853,11 @@ or the court), the venue, when, and whether this account booked it.
 - **A lesson names its coach** by the name the venue shows them by (the owner's
   decision on B144), to every guardian who acts for the child now, whichever of them
   booked it; never the coach's email, link or anything else the venue keeps of them.
-- **Acting on it.** A booking the account made is acted on from its own card above. On a
-  class place somebody else booked, a guardian may say the child
-  [can't come](programmes.md#cant-come-to-a-class); only whoever booked it may cancel it.
+- **Acting on it.** A booking the account made is acted on from its own card above, and so
+  is one the venue's counter made for the child through this guardian's own relationship
+  ([who may do what](#who-may-do-what-with-a-booking)). On a class place somebody else
+  booked, a guardian may say the child [can't come](programmes.md#cant-come-to-a-class);
+  only whoever booked it may cancel it.
 - **Each child's row** among the people the account manages links to the child's
   ratings (`/ratings?for=<id>`, that child's alone) and attendance (the account page's
   *Attendance*, that child's alone), each read through the guardian's live
@@ -2815,6 +2885,65 @@ gone while the guardianship is paused or revoked and back once confirmed, with n
 field in the answer) and `tests/components/family-and-cant-come.test.tsx`
 (the account page's order and class name, the family's sessions, each child's links and
 the copy's tick box, one child's attendance and ratings).
+
+### Getting a booking's link again
+
+A booking's code and phone only find it (S38): *Booking found — verify access*, its code
+and the venue's contact, never the booking. Whoever has lost its signed link gets it back
+one of three ways, none of which needs an SMS or WhatsApp to be set up
+(`src/lib/booking-recovery.ts`; [ADR 0109](../architecture/decisions/0109-booking-recovery-and-guardian-access.md)):
+
+- **By email, to the address on the booking.** *Email me my booking link again* sends the
+  booking's own link (lasting as its confirmation's does: to 30 days after its day, 14 days
+  from now at least) to the address already on the booking, never to one typed in
+  (`POST /api/bookings/recover`). The page says the same whatever was typed: whether the
+  code and phone match, the booking has an email, or nothing more may be sent. One booking
+  is sent at most one in 15 minutes and three a day; each address may ask six times an
+  hour, within the lookup's limit ([security](../architecture/security.md#rate-limiting)).
+- **At the counter.** *Customer's link* on a booking's row in the staff bookings list: the
+  member of staff checks it is the person whose booking it is, says how in a few words
+  (an identity number is refused), and shows the link as a QR code for the customer to
+  scan (the link below it) or emails it to the address on the booking
+  (`POST /api/admin/bookings/link`). Front desk and managers of the booking's venue only;
+  the staff activity log keeps who, which booking, how and why (*Gave a customer their
+  booking's link again, at the counter*).
+- **By the account's checked number.** Signed in, *Add it to my account* puts a booking
+  made without an account on the account where the phone number the account has checked
+  (`src/lib/phone-check.ts`: a code sent to it, or a WhatsApp message from it) is the
+  booking's, unchanged since (`POST /api/bookings/claim`), with the rest of its weekly
+  series on that number. Never a booking naming a child, one made with an account or one
+  under another account's proved address: each of those, and a code that does not exist,
+  gets the same answer. Without a checked number it says to check it first; an install
+  that cannot check numbers offers nobody this.
+
+Email delivery is the [email integration](../integrations/messaging.md), not yet verified
+against the live provider. Tests: `tests/booking-recovery.test.ts`,
+`tests/booking-phone.test.ts`.
+
+### Who may do what with a booking
+
+Decided by the owner (S38, D14, D19; [ADR 0109](../architecture/decisions/0109-booking-recovery-and-guardian-access.md))
+and enforced by the routes, never by what a page hides: every customer route that shows a
+booking whole or changes it asks `mayManageBooking` (`src/lib/booking-management.ts`: its
+signed link, or the signed-in account it is on, `ACCOUNT_BOOKING` in `src/lib/store.ts`),
+and every staff route asks the member of staff's venue.
+
+| | See the session (child, place, time) | See the booking whole (code, price, payment, who is on it) | Door code | Change, cancel | Refund | Pay, split the cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| **The booker**: the account it was made with, under its proved address or claimed by its checked number; or whoever holds its signed link | Yes | Yes | Yes | Yes | Back the way it was paid | Yes |
+| **The guardian the venue booked the child through** (the child's live guardian on the booking's number, kept on the child's place; every child on it booked through their own) | Yes | Yes | Yes | Yes | Back the way it was paid, never to the guardian | Yes |
+| **The child's other guardians** (live) | Yes, under *Your family's sessions*, naming their own children only | No | No | *Can't come* for a class place; no cancel | No | No |
+| **The child** (a participant, with a login of their own or not) | No | No | No | No | No | No |
+| **The code and phone alone**, or an adult on the same number | No: *Booking found — verify access*, its code and the venue's contact | No | No | No | No | Pay only (`POST /api/payments`) |
+| **The venue's staff** (its front desk and managers; never another venue's) | Yes | Yes | Let in at the counter | Yes, on the record | As the booking's terms and the staff roles (`src/lib/roles.ts`) allow; back the way it was paid | Take payment at the counter |
+
+A guardian's access goes at the next read when the relationship is revoked, paused for a
+manager's review or archived, and comes back when a pause is lifted. A child's place
+booked before migration 0475, or on a number two of the child's guardians share, keeps no
+relationship: the guardian gets the link at the counter (B203). Tests:
+`tests/booking-recovery.test.ts` (each row, action by action),
+`tests/booking-access-migration.test.ts`, `tests/booking-phone.test.ts`,
+`tests/family-bookings.test.ts`.
 
 ## Your booking link and QR poster
 
@@ -2854,3 +2983,11 @@ pages leave for the gateway, which refuses to be framed. The button is the
 way in from a website; a framed booking page stays on the
 [roadmap](../roadmap/roadmap.md) (`tests/booking-link.test.ts`,
 `tests/components/venue-links.test.tsx`).
+
+### Finding a replacement court
+
+My Booking offers **Find a replacement court** for a cancelled court booking
+whose start time is still ahead. The link searches current availability using
+the activity, date, approximate time and duration, area and headcount. The
+customer chooses and books a new slot through the normal flow. Opening this
+search does not affect the cancellation, its refund or the original booking.

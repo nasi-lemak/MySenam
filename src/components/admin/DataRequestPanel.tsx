@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { withBookingPhone } from "@/lib/booking-phone";
+import { readJson } from "@/lib/read-response";
+import { useState, useRef } from "react";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
 
@@ -15,7 +17,32 @@ export function DataRequestPanel({ venues }: { venues: ManagedVenue[] }) {
   const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
   const [phone, setPhone] = useState("");
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm";
-  const ready = phone.replace(/\D/g, "").length >= 7;
+  const ready = venueId > 0 && phone.replace(/\D/g, "").length >= 7;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const downloading = useRef(false);
+  async function download() {
+    if (!ready || downloading.current) return;
+    downloading.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/data-request?venueId=${venueId}`, withBookingPhone(phone));
+      if (!res.ok) throw new Error(t.err(await readJson(res).catch(() => ({}))));
+      const filename = /filename="(data-request-\d{4}-\d{4}-\d{2}-\d{2}\.json)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "data-request.json";
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      try { link.click(); } finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("c.failed"));
+    } finally {
+      downloading.current = false;
+      setBusy(false);
+    }
+  }
   return (
     <section>
       <h2 className="text-lg font-bold">{t("dreq.title")}</h2>
@@ -33,14 +60,16 @@ export function DataRequestPanel({ venues }: { venues: ManagedVenue[] }) {
           </select>
         )}
         <input aria-label={t("dreq.phone")} placeholder={t("dreq.phone")} value={phone} onChange={(e) => setPhone(e.target.value)} className={input} />
-        <a
-          aria-disabled={!ready}
-          href={ready ? `/api/admin/data-request?venueId=${venueId}&phone=${encodeURIComponent(phone)}` : undefined}
-          className={`rounded-md px-3 py-2 text-sm font-semibold text-white ${ready ? "bg-brand-600 hover:bg-brand-700" : "pointer-events-none bg-slate-300"}`}
+        <button
+          type="button"
+          disabled={!ready || busy}
+          onClick={download}
+          className={`rounded-md px-3 py-2 text-sm font-semibold text-white ${ready && !busy ? "bg-brand-600 hover:bg-brand-700" : "bg-slate-300"}`}
         >
           {t("c.download")}
-        </a>
+        </button>
       </div>
+      {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
     </section>
   );
 }

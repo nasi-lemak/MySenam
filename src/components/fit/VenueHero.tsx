@@ -36,6 +36,7 @@ export default function VenueHero({ t, offer }: { t: T; offer: VenueOffer }) {
             {t("fv.hero.secondary")}
           </a>
         </div>
+        <p className="mt-3"><a href="#interactive-demo" data-count={ctaCount("hero-demo")} className="inline-flex min-h-11 items-center font-semibold text-brand-800 underline">{t("fv.demo.title")}</a></p>
         <p className="mt-2 text-sm text-slate-600">
           {offer.pricing.kind === "free" ? t("fv.hero.ctaNoteFree") : t("fv.hero.ctaNote", { months: monthsText(t, offer.freeMonths) })}
         </p>

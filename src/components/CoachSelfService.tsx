@@ -4,13 +4,14 @@ import { readJson } from "@/lib/read-response";
 import { useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
-import { intlTag } from "@/lib/region";
+import { intlTag, longDate } from "@/lib/region";
 import { todayISO } from "@/lib/time";
 import { ClockField } from "@/components/ClockField";
 import { DateWords } from "@/components/DateWords";
 import { Button } from "@/components/ui/Button";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { announce } from "@/components/ui/Announcer";
+import "@/lib/phrases/classes";
 
 interface Stretch {
   weekday: number;
@@ -156,7 +157,7 @@ export default function CoachSelfService({ token, hours: initial, timeOff: initi
           <ul className="mt-2 space-y-1">
             {off.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{o.from === o.until ? o.from : `${o.from} – ${o.until}`}</span>
+                <span className="font-medium">{o.from === o.until ? longDate(o.from, t.locale) : `${longDate(o.from, t.locale)} – ${longDate(o.until, t.locale)}`}</span>
                 {o.reason && <span className="text-slate-500">{o.reason}</span>}
                 <button type="button" onClick={() => void removeOff(o.id)} className="text-xs text-red-600 underline">
                   {t("coachpage.remove")}

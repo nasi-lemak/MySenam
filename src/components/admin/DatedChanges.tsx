@@ -17,6 +17,7 @@ import { longDate, money as moneyText } from "@/lib/region";
 import { HelpTip } from "./guide/HelpTip";
 import { todayLocal } from "./shared";
 import { batchRefusal } from "./batch-refusal";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /**
  * Opening hours, and a court's rates and own hours, from a later date (ADR
@@ -185,16 +186,16 @@ export function HoursFromDate({ venueId, current }: { venueId: number; current: 
         </div>
       )}
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("r9b.from")}
           <input type="date" min={tomorrow()} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} className={`mt-1 ${input}`} />
           <StaffDateWords value={form.from} />
         </label>
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("vn.opens")}
           <ClockField label={t("r9b.opensFrom")} value={form.openMin} onChange={(m) => setForm({ ...form, openMin: m })} className={`mt-1 w-28 ${input}`} />
         </label>
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("vn.closes")}
           <ClockField label={t("r9b.closesFrom")} value={form.closeMin} after={form.openMin} onChange={(m) => setForm({ ...form, closeMin: m })} className={`mt-1 w-28 ${input}`} />
         </label>
@@ -457,7 +458,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
           .join(" · ");
 
   const rateField = (label: string, value: string, set: (v: string) => void) => (
-    <label className="flex flex-col font-medium text-slate-500">
+    <label className="flex flex-col font-medium text-fg-muted">
       {label}
       <input type="number" step={0.01} min={0} value={value} onChange={(e) => set(e.target.value)} placeholder="—" className={`mt-1 w-24 ${input}`} />
     </label>
@@ -539,7 +540,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
         </div>
       )}
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("ct.col.court")}
           <select
             value={form.courtId}
@@ -557,7 +558,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
             ))}
           </select>
         </label>
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("r9b.kind")}
           <select value={form.kind} disabled={form.id !== null} onChange={(e) => {
               setPreview(null);
@@ -567,7 +568,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
             <option value="hours">{t("r9b.kindHours")}</option>
           </select>
         </label>
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("r9b.from")}
           <input
             type="date"
@@ -647,7 +648,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
       )}
       {form.kind === "rates" && form.from && <p className="mt-2 font-medium text-slate-700">{t("r9b.effective", { date: longDate(form.from, t.locale) })}</p>}
       {form.kind === "rates" && preview && (
-        <div className="mt-2 overflow-x-auto" data-testid="dated-rates-preview">
+        <ScrollRegion label={t("r9b.previewTitle", { date: longDate(form.from, t.locale) })} className="mt-2" data-testid="dated-rates-preview">
           <p className="font-semibold text-slate-700">{t("r9b.previewTitle", { date: longDate(form.from, t.locale) })}</p>
           {preview.map((d) => (
             <div key={d.date} className="mt-1">
@@ -673,7 +674,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
               )}
             </div>
           ))}
-        </div>
+        </ScrollRegion>
       )}
       {form.kind === "hours" && <CourtWeekHours value={form.weekHours} onChange={(weekHours) => setForm({ ...form, weekHours })} />}
       {refused && <div className="mt-2"><Refused {...refused} /></div>}

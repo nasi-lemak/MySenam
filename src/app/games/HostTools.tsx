@@ -13,6 +13,7 @@ import { reasonText } from "./Suggested";
 import { LevelHint } from "@/components/LevelHint";
 import { levelHintPhrase } from "@/lib/level-hints";
 import { GAME_TITLE_MAX, gameFormatsFor, gameKitFor, type GameFormat, type GameKit } from "@/lib/game-details";
+import "@/lib/phrases/games";
 
 type Act = (url: string, body: object, done?: string) => Promise<void>;
 

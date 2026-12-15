@@ -1,0 +1,36 @@
+[Unit]
+Description=MySenam Edge venue lighting controller (dry run)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=mysenam-edge
+Group=mysenam-edge
+WorkingDirectory=/opt/mysenam-edge
+EnvironmentFile=/etc/mysenam-edge/secrets.env
+ExecStart=/usr/bin/node /opt/mysenam-edge/src/main.mjs /etc/mysenam-edge/config.json
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+PrivateDevices=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+RestrictNamespaces=true
+ProtectClock=true
+ProtectHostname=true
+UMask=0077
+# Sessions in progress (and an optional offline schedule) are kept here across restarts (ADR 0107).
+StateDirectory=mysenam-edge
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

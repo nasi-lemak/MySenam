@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { BookingsTab } from "../../src/components/admin/BookingsTab";
+import { TabNamesProvider } from "../../src/components/admin/TabNames";
+import { addDays, todayISO } from "../../src/lib/time";
 
 /**
  * A booking shows up twice — as a card on a phone and as a table row on a
@@ -63,6 +65,35 @@ describe("a booking at the counter", () => {
       expect(within(card as HTMLElement).getByText(name), `card is missing "${name}"`).toBeTruthy();
       expect(within(row as HTMLElement).getByText(name), `row is missing "${name}"`).toBeTruthy();
     }
+  });
+
+  it("offers no-show only once the booking has started, as the server holds to (staging walk, B229)", async () => {
+    fetchMock.mockImplementation(async () => ({
+      ok: true,
+      json: async () => ({ bookings: [{ ...booking, date: addDays(todayISO(), 1) }], revenue: 25, collected: 25, outstanding: 0 }),
+    }));
+    await show();
+    const card = screen.getByRole("list").querySelector("li")! as HTMLElement;
+    const row = screen.getByRole("table").querySelector("tbody tr")! as HTMLElement;
+    for (const where of [card, row]) {
+      expect(within(where).getByText("check in")).toBeTruthy();
+      expect(within(where).queryByText("no-show?")).toBeNull();
+    }
+  });
+
+  it("names where strikes are counted by this account's own tab bar in the no-show dialog", async () => {
+    render(
+      <TabNamesProvider names={{ venues: "Venue details" }}>
+        <BookingsTab />
+      </TabNamesProvider>
+    );
+    await act(async () => {});
+    const card = screen.getByRole("list").querySelector("li")! as HTMLElement;
+    await act(async () => within(card).getByText("no-show?").click());
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("If you count strikes (Venue details → Cancellations, refunds and no-shows), this counts against their number.");
+    expect(dialog.textContent).not.toContain("Venues & staff → Cancellations)");
+    await act(async () => within(dialog).getByRole("button", { name: "Never mind" }).click());
   });
 
   it("makes the number callable on the card, where a phone is what you are holding", async () => {
@@ -143,6 +174,49 @@ describe("a booking at the counter", () => {
     await act(async () => answers[0]([]));
     expect(screen.queryByText(/No bookings on/)).toBeNull();
     expect(screen.getAllByText("MS-59FNSZ").length).toBeGreaterThan(0);
+  });
+});
+
+describe("who came, person by person (workstream M's follow-up)", () => {
+  const withPeople = (date: string) => ({
+    ...booking,
+    date,
+    players: 2,
+    people: [
+      { placeId: 11, participantId: 5, name: "Amani", arrivedAt: null, noShow: false },
+      { placeId: 12, participantId: 6, name: "Bella", arrivedAt: "2026-10-02T12:01:00Z", noShow: false },
+    ],
+  });
+  const marks = () =>
+    fetchMock.mock.calls.filter((c) => String(c[0]) === "/api/admin/check-in" && c[1]?.method === "POST").map((c) => JSON.parse(c[1].body));
+
+  it("offers a person's no-show only from the booking's start, as the server holds to", async () => {
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ bookings: [withPeople(addDays(todayISO(), 1))], revenue: 25, collected: 25, outstanding: 0 }) }));
+    await show();
+    for (const where of [screen.getByRole("list").querySelector("li")!, screen.getByRole("table").querySelector("tbody tr")!] as HTMLElement[]) {
+      expect(within(where).getByText("Amani?")).toBeTruthy();
+      expect(within(where).queryByRole("button", { name: "Amani: no-show?" })).toBeNull();
+      expect(within(where).queryByRole("button", { name: "Bella: no-show?" })).toBeNull();
+    }
+    const row = screen.getByRole("table").querySelector("tbody tr")! as HTMLElement;
+    // Pressing a person not yet said marks them arrived; pressing one who arrived clears it (never a no-show: they checked in).
+    await act(async () => within(row).getByText("Amani?").click());
+    await act(async () => within(row).getByText("Bella: in").click());
+    expect(marks()).toEqual([
+      { code: "MS-59FNSZ", placeId: 11, mark: "arrived" },
+      { code: "MS-59FNSZ", placeId: 12, mark: "clear" },
+    ]);
+  });
+
+  it("once the booking has started, marks somebody not yet said a no-show, and nobody who arrived", async () => {
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ bookings: [withPeople(addDays(todayISO(), -1))], revenue: 25, collected: 25, outstanding: 0 }) }));
+    await show();
+    const row = screen.getByRole("table").querySelector("tbody tr")! as HTMLElement;
+    const card = screen.getByRole("list").querySelector("li")! as HTMLElement;
+    expect(within(card).getByRole("button", { name: "Amani: no-show?" }).textContent).toBe("no-show?");
+    expect(within(row).queryByRole("button", { name: "Bella: no-show?" })).toBeNull();
+    await act(async () => within(row).getByRole("button", { name: "Amani: no-show?" }).click());
+    expect(marks()).toEqual([{ code: "MS-59FNSZ", placeId: 11, mark: "no_show" }]);
   });
 });
 

@@ -14,6 +14,7 @@ import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import type { StaffT } from "@/lib/staff-i18n";
 import { announce } from "@/components/ui/Announcer";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const label = "flex flex-col text-xs font-medium text-slate-500";
@@ -244,7 +245,7 @@ function Create({ t, venue, send }: { t: StaffT; venue: ManagedVenue; send: Send
 function Settings({ t, values, onChange }: { t: StaffT; values: Record<string, string>; onChange: (v: Record<string, string>) => void }) {
   return (
     <fieldset className="text-sm">
-      <legend className="text-xs font-medium text-slate-500">{t("lds.settings")}</legend>
+      <legend className="text-xs font-medium text-fg-muted">{t("lds.settings")}</legend>
       <div className="flex flex-wrap items-end gap-3 pt-1">
         {NUMBERS.map((n) => (
           <label key={n.key} className={label}>
@@ -348,7 +349,7 @@ function Manage({ t, l, venue, send, close, reload }: { t: StaffT; l: LadderDeta
         </label>
       )}
 
-      <div className="overflow-x-auto">
+      <ScrollRegion label={l.name}>
         <table className="w-full min-w-[26rem] text-sm">
           <thead className="text-xs text-slate-500">
             <tr>
@@ -416,7 +417,7 @@ function Manage({ t, l, venue, send, close, reload }: { t: StaffT; l: LadderDeta
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
 
       {current && l.status === "open" && (
         <form
@@ -462,7 +463,7 @@ function Manage({ t, l, venue, send, close, reload }: { t: StaffT; l: LadderDeta
               {t("lad2.ct.on")}
             </label>
             <fieldset>
-              <legend className="text-xs font-medium text-slate-500">{t("lad2.ct.courts")}</legend>
+              <legend className="text-xs font-medium text-fg-muted">{t("lad2.ct.courts")}</legend>
               <div className="flex flex-wrap gap-3 pt-1">
                 {sportCourts.map((c) => (
                   <label key={c.id} className="flex items-center gap-1">
@@ -811,7 +812,7 @@ function Challenge({ t, l, c, names, editable, reason, act, reload, send }: { t:
           <div className="mt-1 flex flex-wrap items-end gap-2">
             {l.kind === "teams" && l.team && (
               <fieldset className="w-full space-y-1">
-                <legend className="text-xs font-medium text-slate-500">{t("lad2.team.decideGames")}</legend>
+                <legend className="text-xs font-medium text-fg-muted">{t("lad2.team.decideGames")}</legend>
                 {l.team.rubbers.map((k, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2">
                     <span className="w-36 text-xs text-slate-500">{t("lad2.team.game", { n: i + 1, kind: t(`lad2.team.kind.${k}`), score: "", winner: "" }).trim()}</span>

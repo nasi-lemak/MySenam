@@ -33,6 +33,7 @@ import type { Phrase, T } from "@/lib/i18n";
 import { directionsUrl, downloadIcs, googleCalendarUrl, icsCalendar, whatsappShareUrl, type BookingShareInfo } from "@/lib/booking-links";
 import { choiceSearch } from "@/lib/booking-address";
 import CheckInQr from "@/components/CheckInQr";
+import type { AppliedCounterPromo } from "@/components/CounterPromoEntry";
 import PayOnline from "@/components/PayOnline";
 
 /** The venue's own staff at the counter are given the explanation beside a refusal (contextual help); loaded only then, so a customer's page does not carry it. */
@@ -41,6 +42,8 @@ const CounterHelpTip = lazy(() => import("@/components/admin/guide/HelpTip").the
  * Who a booking at the counter is for: staff only, so loaded only then. Statically it brought the staff dashboard's
  * dictionaries in every language (over 600 kB compressed) into every customer's venue page (mobile audit, 25 November 2026).
  */
+/** A customer's counter code for a first-time offer (ADR 0110), with its camera reader: staff only, so loaded only then. */
+const CounterPromoEntry = lazy(() => import("@/components/CounterPromoEntry"));
 const ParticipantPicker = lazy(() => import("@/components/admin/ParticipantPicker").then((m) => ({ default: m.ParticipantPicker })));
 import { SplitCost } from "@/components/SplitCost";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
@@ -62,6 +65,8 @@ import { longDate, money, region, plainAmount, localTimeOf, shortDate } from "@/
 import { DateStrip } from "@/components/DateStrip";
 import { Button, TAP } from "@/components/ui/Button";
 import type { LinkChannel } from "@/lib/booking-source";
+import "@/lib/phrases/errors";
+import "@/lib/phrases/venue";
 
 interface Props {
   venueId: number;
@@ -324,7 +329,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
   // What one of each row is called ("lane", "boat"), by court id, as the server resolved it (app/api/availability).
   const [nouns, setNouns] = useState<Record<number, string>>({});
   // Who is taking part, as chosen on the search page in this tab: each one's status beside what a court asks for.
-  const { chosen, people } = useTaking({ lazy: true });
+  const { chosen, people, read: takingRead } = useTaking({ lazy: true });
   const taking = takingParam(chosen);
   const [eligibility, setEligibility] = useState<Partial<Record<"signOff" | "certification", EligibilityLine[]>> | null>(null);
   const [closure, setClosure] = useState<VenueClosure | null>(null);
@@ -459,10 +464,12 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
     }
   }, [venueId, date, sport, taking, t, firstDay, nextDay]);
 
+  // Once the tab's choice of who is taking part has been read (components/WhoTakesPart.tsx), so the first load asks for them.
   useEffect(() => {
+    if (!takingRead) return;
     setSelection(null);
     loadAvailability();
-  }, [loadAvailability]);
+  }, [loadAvailability, takingRead]);
 
   // The choice, kept in the address (lib/booking-address.ts): a refresh, Back, a sign-in or a link sent on opens it again.
   // Replaced, not pushed, so no navigation and no scroll; left alone until something is chosen, or while a choice
@@ -797,7 +804,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                                   time: formatMinute(slot.minute, t.locale),
                                   shows: onArrival ? slot.courts : slot.rate === 0 ? t("price.free") : plainAmount(slot.rate),
                                 })
-                              : undefined
+                              : t("board.cellName", { row: onArrival ? t("bowl.anyLane") : anyLabel, time: formatMinute(slot.minute, t.locale), shows: t("board.anyNone") })
                           }
                           title={
                             slot.available
@@ -848,7 +855,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                   <td className={`sticky left-0 z-10 whitespace-nowrap bg-white py-2 pr-3 font-medium ${under ? "pl-6" : "pl-3"}`}>
                     {court.name}
                     <div className="text-xs font-normal text-slate-500">
-                      {court.offPeakRate === 0 && court.peakRate === 0
+                      {court.offPeakRate === 0 && court.peakRate === 0 && !court.lights?.perHour && !(court.rateChanges ?? []).some((change) => !!change.peakLights?.lights?.perHour)
                         ? t("price.free")
                         : t(court.perPlayer ? "board.rateRangePlayer" : "board.rateRange", { from: court.offPeakRate, to: plainAmount(court.peakRate) })}
                       {isShared(court) && ` · ${t("board.places", { n: court.capacity })}`}
@@ -916,7 +923,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                               : queue
                                 ? // The + is a button of its own: named by what it shows and what it does, not only by its tooltip (audit COM-11).
                                   t("board.queueName", { row: court.name, time: formatMinute(slot.minute, t.locale), shows })
-                                : undefined
+                                : t("board.cellName", { row: court.name, time: formatMinute(slot.minute, t.locale), shows: t("board.unavailable") })
                           }
                           title={
                             slot.partly
@@ -984,6 +991,9 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
               <LegendCell className="bg-white text-slate-900 ring-1 ring-inset ring-brand-300">{onArrival ? "3" : "12"}</LegendCell>
               {onArrival ? t("board.legendLanes") : t("board.legendCell", { len: lengthLabel(t, grid) })}
             </span>
+            {!onArrival && availability.some(({ court }) => !!court.lights?.perHour || (court.rateChanges ?? []).some((change) => !!change.peakLights?.lights?.perHour)) && (
+              <span>{t("board.lightsNote")}</span>
+            )}
             <span className="inline-flex items-center gap-1.5">
               <LegendCell className="bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-300">12</LegendCell>
               {t("board.legendPartly")}
@@ -1245,6 +1255,13 @@ function BookingForm({
     !atCounter && !split && named.length > 0 ? `&participantIds=${named.join(",")}${customerTakesPart ? "&customerTakesPart=1" : ""}` : "";
   // A promo code, checked with the price before booking (app/api/quote), so nobody is booked at full price by surprise.
   const [promoCode, setPromoCode] = useState("");
+  // A customer's counter code for a first-time offer, as staff looked it up (components/CounterPromoEntry.tsx, ADR 0110):
+  // the permission's id, which only this member of staff may quote and book with.
+  const [counterPromo, setCounterPromo] = useState<AppliedCounterPromo | null>(null);
+  const clearCounterPromo = useCallback(() => setCounterPromo(null), []);
+  const proofAllowed = Boolean(atCounter && weeks === 1 && !groupIds && named.length === 0 && court.id !== ANY_COURT && !concession && !asGuest);
+  const proofAsked = proofAllowed && counterPromo ? String(counterPromo.permissionId) : "";
+  const proofPhone = proofAsked ? phone.trim() : "";
   const promoAsked = !concession || codeWithConcession ? promoCode.trim() : "";
   // The price, as the server will charge it: worked out there, shown before booking.
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -1263,7 +1280,7 @@ function BookingForm({
           // Who takes part, so each person's own membership prices their place as the booking will (lib/entitlements.ts).
           peopleKey ? peopleKey : forOthers ? "&forOthers=1" : ""
         }${promoAsked ? `&promoCode=${encodeURIComponent(promoAsked)}` : ""}`,
-        { cache: "no-store" }
+        { cache: "no-store", ...(proofAsked && promoAsked && /^[+0-9 -]{7,20}$/.test(proofPhone) ? { headers: { "x-counter-promo-permission": proofAsked, "x-counter-promo-phone": proofPhone } } : {}) }
       )
         .then((res) => readJson(res))
         .then((data) => live && typeof data.total === "number" && setQuote({ others: [], ...data }))
@@ -1273,7 +1290,7 @@ function BookingForm({
       live = false;
       clearTimeout(timer);
     };
-  }, [court.id, court.venueId, court.sport, counted, date, start, end, games, players, moreKey, forOthers, peopleKey, promoAsked, weeks]);
+  }, [court.id, court.venueId, court.sport, counted, date, start, end, games, players, moreKey, forOthers, peopleKey, promoAsked, weeks, proofAsked, proofPhone]);
   // A concession for one person's place (lib/entitlements.ts): whose, among those taking part; off their place's share alone.
   const onePlace = concession?.scope === "participant";
   const whoCanHave: { id: number | null; name: string }[] = [
@@ -1432,6 +1449,7 @@ function BookingForm({
       : null;
   const weekTotals = weekLines ? weekLines.map((l) => l.total) : null;
   const seriesTotal = weekTotals ? Math.round(weekTotals.reduce((sum, w) => sum + w, 0) * 100) / 100 : null;
+  const seriesPriceKey = weekLines?.map(l => `${l.date}:${Math.round(l.total * 100)}`).join(",") ?? "";
   const seriesPromoOff = weekLines ? Math.round(weekLines.reduce((sum, l) => sum + l.off, 0) * 100) / 100 : 0;
   // What the credit ticked pays of those weeks: week by week in order, each whole or not at all; null where no credit is used.
   const creditUsed = chargeTo === null && (hasExtras || passCodes.length === 0) && payFromWallet && balance !== null && balance > 0;
@@ -1539,7 +1557,7 @@ function BookingForm({
     setCounterOffer(null);
     setCounterExtra({});
     setAcceptedTotal(null);
-  }, [court.id, start, length, date, phone, weeks, asGuest, hostPhone, promoCode, concession?.id, withExtras]);
+  }, [court.id, start, length, date, phone, weeks, asGuest, hostPhone, promoCode, counterPromo, concession?.id, withExtras, seriesPriceKey, skipConflicts, peopleKey, concessionPerson, players]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -1574,6 +1592,10 @@ function BookingForm({
   async function send(extra: typeof counterExtra) {
     if (!atCounter && forIds.length === 0 && !meToo) {
       onError(t("pbk.nobody"));
+      return;
+    }
+    if (counterPromo && (!proofAllowed || !promoAsked || !codeOk?.firstTime || withExtras === null)) {
+      onError(t("err.PROMO_COUNTER_PROOF"));
       return;
     }
     lastExtra.current = extra;
@@ -1612,8 +1634,10 @@ function BookingForm({
               ? { expectedTotal: Math.round(withExtras * 100) }
               : {}),
           // A weekly booking: each week's price as shown, by date, so that no week is charged above it (a code that does not
-          // cover a week was shown so). Not for a court picked for them or a concession, as above.
-          ...(weeks > 1 && court.id !== ANY_COURT && !concession && weekLines
+          // cover a week was shown so). The any-court quote is a price ceiling, not a court guarantee.
+          // Whole-booking, all-day concessions use the same rounding as the server; off-peak and
+          // individual-place concessions still need a date/person-specific server preview.
+          ...(weeks > 1 && (!concession || (!onePlace && !concession.offPeakOnly)) && weekLines
             ? { expectedWeeks: Object.fromEntries(weekLines.map((l) => [l.date, Math.round(l.total * 100)])) }
             : {}),
           // On an account, paid on its invoice: not from credit or a pass.
@@ -1636,6 +1660,7 @@ function BookingForm({
               : {}),
           // Not sent where it would be refused at once: a concession chosen where the venue gives one discount at a time.
           promoCode: ((!concession || codeWithConcession) && promoCode.trim()) || undefined,
+          ...(proofAsked && promoAsked ? { counterPromoPermission: counterPromo!.permissionId } : {}),
           addons: pickedList(picked),
           marketing: email.trim() !== "" && marketing,
           ...(concession
@@ -2235,10 +2260,23 @@ function BookingForm({
           id="promo-code"
           ref={promoField}
           value={promoCode}
-          onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+          onChange={(e) => { setPromoCode(e.target.value.toUpperCase()); setCounterPromo(null); }}
           placeholder="RAYA20"
           className={`w-32 rounded-md border border-slate-300 px-2 py-1 font-mono focus:border-brand-500 focus:outline-none ${TAP}`}
         />
+        {/* A first-time offer on the customer's counter code: one court, one date, their own place (ADR 0110). */}
+        {atCounter && (proofAllowed ? (
+          <Suspense fallback={null}>
+            <CounterPromoEntry
+              venueId={court.venueId}
+              applied={counterPromo}
+              onApplied={(applied) => { setPromoCode(applied.promo.code); setCounterPromo(applied); }}
+              onCleared={clearCounterPromo}
+            />
+          </Suspense>
+        ) : counterPromo ? (
+          <span className="basis-full text-xs text-slate-600">{t("cpromo.singleOnly")}</span>
+        ) : null)}
         {promoAsked !== "" &&
           (codeRefusal !== null ? (
             <span role="alert" className="basis-full text-red-700" data-testid="promo-refused">
@@ -2829,7 +2867,7 @@ function ConfirmationModal({
           <PayOnline codes={unpaid.map((b) => b.code)} phone={booking.phone} amount={unpaidTotal} held={holdUntil !== null} depositPercent={confirmation.depositPercent ?? null} />
         )}
         {confirmation.payOnline && !isSeries && !isGroup && holdUntil === null && booking.paymentStatus === "unpaid" && booking.totalPrice > 0 && (
-          <SplitCost code={booking.code} phone={booking.phone} total={booking.totalPrice} venueName={confirmation.venue.name} date={booking.date} sport={booking.sport} />
+          <SplitCost code={booking.code} phone={booking.phone} total={booking.totalPrice} venueName={confirmation.venue.name} date={booking.date} sport={booking.sport} bookingLink={confirmation.link} />
         )}
         {/* The court booked on the account: a tap from finding players or inviting a group, each answering in or out. */}
         {confirmation.signedIn && !booking.classId && !booking.participantId && !isGroup && (

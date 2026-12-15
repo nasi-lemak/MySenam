@@ -1,7 +1,7 @@
 import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
-import { bookCourt, confirmOnPage, dayAhead, fitsScreen, gone, openAccount, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { bookCourt, confirmOnPage, dayAhead, fitsScreen, gone, openAccount, openOnMyBooking, openReportSection, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
 import { longDate } from "../../src/lib/region";
 
@@ -700,6 +700,7 @@ describe("all branches at once", () => {
       const report = p.getByTestId("all-branches");
       await report.getByRole("heading", { name: `${businessName}: all branches, ${from} to ${to}` }).waitFor();
       await report.getByText("Every amount is in", { exact: false }).waitFor();
+      await openReportSection(p, "report-branch-details");
       const heads = (await table().locator("thead th").allTextContents()).map((h) => h.trim()).slice(1);
       expect([...heads.slice(0, 2)].sort()).toEqual([hall.name, centre.name].sort());
       expect(heads[2]).toBe("All branches");

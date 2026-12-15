@@ -13,6 +13,7 @@ import {
   summariseCourts,
 } from "../src/lib/facilities";
 import { getVenue, listVenuePage, listVenues, searchAvailability, setCourtFeatures, setVenueAmenities } from "../src/lib/store";
+import { arrivalDirections } from "../src/lib/arrival-directions";
 import { addDays, todayISO } from "../src/lib/time";
 
 /** What venues offer and what their courts are like: shown, compared and searched by. */
@@ -138,6 +139,46 @@ describe("staff", () => {
     expect((await ok.json()).venue.amenities).toEqual(["showers", "wifi"]);
     await setVenueAmenities(lakeside.id, []);
     expect((await getVenue(lakeside.id))?.amenities).toEqual([]);
+  });
+
+  it("saves separately navigable arrival points near the venue and clears them explicitly", async () => {
+    const venues = await import("../src/app/api/admin/venues/[id]/route");
+    const venue = (await listVenues())[0];
+    expect(venue.lat).not.toBeNull();
+    const path = `/api/admin/venues/${venue.id}`;
+    // A car park across the road from the venue's pin, in plain decimal degrees.
+    const lat = Math.round((venue.lat! + 0.002) * 1e6) / 1e6;
+    const lng = Math.round((venue.lng! + 0.002) * 1e6) / 1e6;
+    const arrival = {
+      note: "Use the north stairs.",
+      points: [
+        { kind: "parking", name: "Car park B", note: "RM3 after 6 pm", lat, lng },
+        { kind: "entrance", name: "North entrance", note: "Opposite the lift.", lat: null, lng: null },
+      ],
+    };
+    expect((await patch(path, venues, venue.id, { arrival })).status).toBe(200);
+    expect((await getVenue(venue.id))?.arrival).toEqual(arrival);
+    const links = arrivalDirections(arrival.points[0]).map(l => new URL(l.href));
+    expect(links.map(u => u.hostname)).toEqual(["www.google.com", "maps.apple.com", "waze.com"]);
+    expect(links[0].searchParams.get("destination")).toBe(`${lat},${lng}`);
+    expect(links[1].searchParams.get("daddr")).toBe(`${lat},${lng}`);
+    expect(links[2].searchParams.get("ll")).toBe(`${lat},${lng}`);
+    expect(links[2].searchParams.get("navigate")).toBe("yes");
+    expect(arrivalDirections(arrival.points[1])).toEqual([]);
+    const byAddress = arrivalDirections({ address: "1 Jalan A & B" }).map(l => new URL(l.href));
+    expect(byAddress.map(u => u.hostname)).toEqual(["www.google.com", "maps.apple.com"]);
+    expect(byAddress[1].searchParams.get("daddr")).toBe("1 Jalan A & B");
+    expect((await patch(path, venues, venue.id, { arrival: { ...arrival, points: [{ ...arrival.points[0], lat: 91 }] } })).status).toBe(400);
+    // Swapped or mistyped numbers: refused, never published as a destination.
+    const far = await patch(path, venues, venue.id, { arrival: { ...arrival, points: [{ ...arrival.points[0], lat: lat + 0.05 }] } });
+    expect(far.status).toBe(400);
+    expect((await far.json()).error).toContain("Car park B");
+    expect((await patch(path, venues, venue.id, { arrival: { ...arrival, points: [{ ...arrival.points[0], lat: lng, lng: lat }] } })).status).toBe(400);
+    expect((await getVenue(venue.id))?.arrival).toEqual(arrival);
+    expect((await patch(path, venues, venue.id, { phoneWhatsapp: true })).status).toBe(200);
+    expect((await getVenue(venue.id))?.arrival).toEqual(arrival);
+    expect((await patch(path, venues, venue.id, { arrival: null })).status).toBe(200);
+    expect((await getVenue(venue.id))?.arrival).toBeNull();
   });
 
   it("say what each court is like", async () => {

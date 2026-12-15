@@ -1,6 +1,7 @@
 import { describe, expect } from "vitest";
 import type { Page } from "playwright-core";
 import { confirmOnPage, dayAhead, openDashboardTab, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
+import { longDate } from "../../src/lib/region";
 
 /**
  * Tournaments as their organisers run them, with the players, an official,
@@ -238,7 +239,7 @@ describe("tournaments, run by their organisers", () => {
       await comp.getByLabel("Divisions per player (optional)").fill("2");
       await comp.getByRole("button", { name: "Set it up and hold the courts" }).click();
       const listed = page.locator("section").filter({ has: page.getByRole("heading", { name: "Competitions" }) }).locator("li").filter({ hasText: compName });
-      await listed.getByText(`${date}, 9:00 AM–1:00 PM · 0 division(s) · up to 2 per player`).waitFor();
+      await listed.getByText(`${longDate(date, "en")}, 9:00 AM–1:00 PM · 0 division(s) · up to 2 per player`).waitFor();
     });
 
     const form = page.locator("form").filter({ has: page.getByRole("heading", { name: "Set up a tournament" }) });

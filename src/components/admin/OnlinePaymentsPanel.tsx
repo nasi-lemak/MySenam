@@ -11,6 +11,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /**
  * A venue's own online payment account, and what came through it.
@@ -521,7 +522,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
       )}
 
       {payments.length > 0 && (
-        <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <ScrollRegion label={t("opay.title")} className="mt-4 rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -554,7 +555,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
     </section>
   );

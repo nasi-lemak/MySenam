@@ -7,7 +7,7 @@ import { ScheduleTab } from "../../src/components/admin/ScheduleTab";
 /**
  * The court schedule over a booking (OPS-6, OPS-13; docs/features/venue-operations.md#blocking-time-on-the-court-schedule):
  * a block refused because bookings hold the time is said with their codes and the exact-time form stays as typed; a
- * block that went around a booking says so; classes and courts out of service in the way are named too (B130); each cell is named by court, time and state, not by the mark drawn in it.
+ * block that went around a booking says so; classes and courts out of service in the way are named too (B130); each cell is named by court, time and state, after the count or code drawn in it where there is one (B188).
  */
 
 const slots = {
@@ -115,7 +115,8 @@ describe("the schedule's cells", () => {
     const names = within(table)
       .getAllByRole("button")
       .map((b) => b.getAttribute("aria-label"));
-    expect(names).toEqual(["Court 7, 6:00 PM, free", "Court 7, 7:00 PM, Booked: MS-HELD01", "Court 7, 8:00 PM, blocked"]);
+    // A booking's code drawn in the cell (HELD01) starts its name, so it can be said as seen (B188); a sign (·, ⛔) is not said.
+    expect(names).toEqual(["Court 7, 6:00 PM, free", "HELD01 — Court 7, 7:00 PM, Booked: MS-HELD01", "Court 7, 8:00 PM, blocked"]);
     await act(async () => fireEvent.click(within(table).getByRole("button", { name: "Court 7, 6:00 PM, free" })));
     expect(screen.getByTestId("free-cell-choice")).toBeTruthy();
   });

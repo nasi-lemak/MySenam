@@ -265,8 +265,10 @@ describe("the reports", () => {
     show("zh", <ReportsTab venues={[TOKYO]} />);
     await act(async () => {});
     expect(screen.getByText("最繁忙 下午6:00 · 4 小时")).toBeTruthy();
-    expect(screen.getByText("上午9:00")).toBeTruthy();
-    expect(screen.getByText("下午11:00")).toBeTruthy();
+    // Each is written twice: under the chart, and in its table of values.
+    expect(screen.getAllByText("上午9:00")).toHaveLength(2);
+    expect(screen.getAllByText("下午11:00")).toHaveLength(2);
+    expect(screen.getByRole("rowheader", { name: "下午6:00" })).toBeTruthy();
     // 03:00 UTC is noon in Tokyo.
     expect(screen.getByText("2026-10-27 下午12:00")).toBeTruthy();
   });

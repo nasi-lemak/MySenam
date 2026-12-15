@@ -103,3 +103,53 @@ The owner delegated five further decisions about devices to the team, which took
 - Webhook addresses added before the amendment must be ticked by a manager to receive the new events.
 - The feed gives a read key the booking as it is when read, not as it was at the event; the webhook gives it as it was.
 - An integrator can try a live venue's API without messaging or charging anybody, and the venue clears what they made.
+
+## Amendment (14 December 2026): optional venue-side lighting bridge
+
+The cloud still sends no hardware commands. A separate, opt-in local process uses the occupancy key to poll and translates fresh snapshots into Home Assistant ordinary lighting commands with manual override and dry-run default. The adapter does not accept door, alarm or other safety-critical entities; a switch entity must still be physically verified. No new server route or credential storage is introduced. See [setup and limits](../../integrations/external-api.md#venue-side-multi-brand-lighting-bridge). Physical integration is not yet verified.
+
+## Amendment (14 December 2026): independent edge runtime
+
+The edge service is separately packaged within the same repository. Native Shelly Gen2+ RPC and MQTT 5 lighting adapters implement the same read/set interface as optional Home Assistant. No separate cloud runtime or database connection is introduced. Hardware access is only local; MQTT is broker-local with exact ACL topics and fresh non-retained state. Remote fleet administration and access control actuation remain out of scope. See [edge commissioning](../../../edge/README.md).
+
+## Amendment (14 December 2026): latest-cycle monitoring
+
+The gateway may opt into reporting bounded latest-cycle health using a separately registered venue-owned occupancy key. Managers can read or remove monitoring registration; no remote command or configuration channel is added. Key revocation and venue suspension deny reports, and timestamps are server receipt time. See [monitoring](../../integrations/external-api.md#edge-gateway-monitoring).
+
+## Amendment (14 December 2026): narrow industrial lighting adapter
+
+Native Modbus TCP is an optional local adapter for ordinary lighting only. A mapped coil, independent physical-state feedback input and maintained override input are required; no general PLC writes, broadcast, direct serial, door or safety logic. Standard Modbus is unauthenticated and must be isolated; an installer acknowledgement cannot prove network isolation or hardware identity. See [commissioning](../../../edge/README.md#modbus-tcp-including-a-tcp-to-rtu-gateway).
+
+## Amendment (14 December 2026): bounded local REST lighting contract
+
+The optional configurable REST driver maps explicitly approved local ordinary lighting APIs only, with a fixed private origin, identity and override reads, exact typed state values and a separate explicit PUT/POST command. Bearer credentials require trusted HTTPS; unauthenticated HTTP requires an approved isolated network. No cloud command channel, remote provisioning or arbitrary request execution is introduced. See [local REST commissioning](../../../edge/README.md#local-httprest-lighting-apis).
+
+## Amendment (14 December 2026): narrow BACnet/IP demand integration
+
+A BMS engineer may expose a dedicated non-commandable Binary Value for ordinary lighting demand, independent physical feedback and maintained override Binary Inputs. The edge verifies device instance, status flags, and absence of priority-array and relinquish-default; it does not write Binary Outputs or take a command priority. The BMS retains responsibility for local controls, independent safety, and loss-of-supervision policy; a demand may persist on loss of the gateway. Classic BACnet/IP is unauthenticated and requires isolation. See [commissioning](../../../edge/README.md#bacnetip-lighting-demand). No general BMS or safety-control channel.
+
+## Amendment (14–15 December 2026): one local entry client, keys bound to a door
+
+- **One client, in the edge package.** The edge package's `edge/src/access.mjs` is the only local client of the entry endpoints
+  (the separate preview package drafted beside it was folded into it, so there is one decision path, one key and one set
+  of answer checks). *Observe* asks with `record: false` and never grants; *admit* asks with `record: true` and returns a
+  decision for at most two seconds. It operates no lock, keeps no credential or decision, never retries, and never follows
+  a scanned address: only the configured origin's entry endpoints are called. A request in admit mode that may have
+  reached MySenam without a usable answer is `outcome_unknown`, refused, for staff to reconcile. See
+  [the local entry client](../../../edge/README.md#local-entry-client).
+- **A key bound to a door** (migration `0460_entry_key_door.sql`): an entry key may be made for one court or resource;
+  it then answers for that door only, a request naming no door is that door's and one naming another is `wrong_door`, in
+  and out. A key made for any door answers venue-wide as before. This puts on the server what the local configuration
+  alone could not: a key copied off one reader lets nobody in through another.
+- **An exit names its door honestly.** An exit at a door that is not the venue's (or not the bound key's) closes nothing,
+  rather than the person's entries everywhere; a booking's QR closes its arrival only at the booking's own court. The person
+  is let out regardless: egress is the venue's hardware's and never waits on MySenam.
+- **Recorded is not passed.** An admission is recorded before the person goes through; there is no call to say they did
+  not. Staff check out an unused entry in *Here now*; since [ADR 0105](0105-door-admission-reversal-and-suspension-kinds.md)
+  they reverse one within 15 minutes, giving back what it spent once (B178, fixed). Smart locks, PINs, turnstiles and commercial access-control systems still need what
+  [the edge guide lists](../../../edge/README.md#before-a-real-lock-turnstile-or-access-control-system); the tests check
+  authorisation decisions, not that any door is safe.
+
+## Amendment (14 December 2026): booking-driven cooling demand
+
+HVAC is a separate explicit opt-in per BMS-approved BACnet demand point, with independent accepted-demand feedback, local override, shared booked-court mapping and conservative observed-demand dwell. The local BMS owns equipment protection, safety and loss-of-supervision policy; no direct compressor, setpoint or ventilation commands. Lighting apply alone does not enable HVAC. See [commissioning](../../../edge/README.md#booking-driven-hvac-demand).

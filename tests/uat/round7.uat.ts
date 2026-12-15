@@ -2,8 +2,9 @@ import fs from "fs";
 import { describe, expect, inject } from "vitest";
 import type { Page } from "playwright-core";
 import { longDate } from "../../src/lib/region";
-import { answerOnPage, confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, openAccount, openOnMyBooking, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
+import { answerOnPage, confirmOnPage, dayAhead, fillContact, fitsScreen, freeSlot, gone, openAccount, openReportSection, rowAction, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
+import { openFromEmailedLink } from "./uatc-support";
 
 /**
  * Round 7's workflows as the people involved meet them, each in a browser of
@@ -516,7 +517,9 @@ describe.skipIf(gateway === null || !serverLog)("paying a dearer coach's differe
     });
 
     await s.step(customer, "on My booking, the lesson shows the RM20 paid online with its own receipt, for RM20 and Ben Tan; she is emailed the receipt", async () => {
-      await openOnMyBooking(p, lesson1, customer.phone);
+      // Signed out on her phone: the code and phone alone only find the booking (S38), so she opens it from its
+      // link in her confirmation email.
+      await openFromEmailedLink(p, customer.email, lesson1);
       const paid = p.getByTestId("coach-difference").getByText("RM20 for Ben Tan's fee: paid online.");
       await paid.waitFor();
       expect(await p.getByRole("button", { name: /^Pay RM20 online/ }).count()).toBe(0);
@@ -765,6 +768,7 @@ describe("staff times in the staff language", () => {
 
     await s.step(manager, "opens the activity log under Laporan: the payment's time written PG or PTG", async () => {
       await mp.getByRole("button", { name: "Laporan", exact: true }).click();
+      await openReportSection(mp, "report-administration");
       await mp.getByRole("heading", { name: "Aktiviti kakitangan" }).waitFor();
       await loggedAt().waitFor();
       expect(await loggedAt().textContent()).toMatch(/^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2} (PG|PTG)$/);
@@ -773,6 +777,7 @@ describe("staff times in the staff language", () => {
     await s.step(manager, "switches to Chinese: the log's time reads 上午 or 下午, the schedule 下午6, the booking 下午6:00 – 下午7:00", async () => {
       await mp.getByRole("button", { name: "中文" }).click();
       await mp.getByRole("button", { name: "报表", exact: true }).click();
+      await openReportSection(mp, "report-administration");
       await mp.getByRole("heading", { name: "员工操作记录" }).waitFor();
       await expect.poll(async () => (await loggedAt().textContent()) ?? "").toMatch(/^\d{4}-\d{2}-\d{2} (上午|下午)\d{1,2}:\d{2}$/);
       await mp.getByRole("button", { name: "场地时间表", exact: true }).click();

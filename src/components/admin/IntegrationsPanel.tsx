@@ -1,6 +1,8 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
+import EdgeGatewaysPanel from "./EdgeGatewaysPanel";
+import GatewaysPanel from "./GatewaysPanel";
 import { useInUse } from "./MoreSettings";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AiPersonalData } from "@/lib/ai-personal-data";
@@ -12,6 +14,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
 import { STAFF_TAP } from "@/components/ui/Button";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /** A phrase with `{name}` places filled by elements (code samples), in the phrase's own word order. */
 function withParts(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -36,7 +39,9 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
   const [ai, setAi] = useState<AiPersonalData>({ on: false, changedAt: null, changedBy: null });
   // The venue's own by default, so a device's key or a receiver's address keeps working when whoever set it up leaves (the team's
   // decision of 22 November 2026); the manager can untick it.
-  const [keyForm, setKeyForm] = useState({ name: "", scope: "read", venueOwned: true, test: false });
+  const [keyForm, setKeyForm] = useState({ name: "", scope: "read", venueOwned: true, test: false, door: "" });
+  // The courts and resources a door's key may be bound to (migration 0460).
+  const [doors, setDoors] = useState<{ id: number; name: string }[]>([]);
   const [url, setUrl] = useState("");
   const [hookVenueOwned, setHookVenueOwned] = useState(true);
   // A new address hears of arrivals, no-shows and court occupancy too, unless unticked (migration 0380).
@@ -54,6 +59,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
     const d = await readJson(res);
     if (!res.ok) return setError(t.err(d, t("int.couldNotLoad")));
     setKeys(d.keys);
+    setDoors(d.doors ?? []);
     setMe(d.me ?? 0);
     setEndpoints(d.endpoints);
     if (d.webhookRetry) setRetry(d.webhookRetry);
@@ -122,7 +128,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
           </select>
         )}
       </div>
-      <p className="mt-1 text-sm text-slate-500">
+      <p className="mt-1 text-sm text-slate-600">
         {/* The code samples are requests and headers as typed, the same in every language. */}
         {withParts(t("int.apiIntro"), {
           url: <code className="rounded bg-slate-100 px-1">{origin}/api/v1</code>,
@@ -155,8 +161,9 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
 
       <h3 className="mt-4 font-semibold">{t("int.keys")}</h3>
       <ul className="mt-1 divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
-        {keys.length === 0 && <li className="p-2 text-slate-500">{t("int.noneYet")}</li>}
-        {keys.map((k) => (
+        {/* A gateway's own keys are listed with their gateway, under Gateways (ADR 0106); null or absent: one of the venue's own. */}
+        {keys.filter((k) => k.gatewayId == null).length === 0 && <li className="p-2 text-slate-500">{t("int.noneYet")}</li>}
+        {keys.filter((k) => k.gatewayId == null).map((k) => (
           <li key={k.id} className={`flex flex-wrap items-center justify-between gap-2 p-2 ${k.revokedAt ? "text-slate-500" : ""}`}>
             <span>
               <span className="font-medium">{k.name}</span> · <code>{k.prefix}…</code> · {k.scope === "write"
@@ -170,6 +177,17 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
                       : t("int.scopeRead")}
               {/* A test key, said plainly: what it books is a test booking (migration 0380). */}
               {k.test && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">{t("int.testBadge")}</span>}
+              {k.scope === "entry" && (
+                <span className="block text-xs text-slate-500">
+                  {k.entryCourtId ? t("int.doorOnly", { door: doors.find((d) => d.id === k.entryCourtId)?.name ?? `#${k.entryCourtId}` }) : t("int.doorAny")}
+                </span>
+              )}
+              {/* Venue-wide where a device needs less (ADR 0106): it keeps working; a gateway's own keys replace it. */}
+              {k.broad && !k.revokedAt && (
+                <span className="block text-xs font-medium text-amber-800" data-testid="broad-key">
+                  {t(k.scope === "entry" ? "gw.broadEntry" : "gw.broadOccupancy")}
+                </span>
+              )}
               <span className="block text-xs text-slate-500">
                 {k.revokedAt
                   ? t("int.revokedOn", { date: clock.day(k.revokedAt, venueId) })
@@ -258,10 +276,11 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
               scope: keyForm.scope,
               ownership: keyForm.venueOwned ? "venue" : "person",
               ...(keyForm.scope === "write" && keyForm.test ? { test: true } : {}),
+              ...(keyForm.scope === "entry" && keyForm.door ? { door: Number(keyForm.door) } : {}),
             });
             if (d) {
               setShown({ label: t("int.apiKeyLabel", { name: d.record.name }), value: d.key });
-              setKeyForm({ name: "", scope: "read", venueOwned: true, test: false });
+              setKeyForm({ name: "", scope: "read", venueOwned: true, test: false, door: "" });
             }
           }}
         >
@@ -269,6 +288,19 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         </button>
         {/* A door's key reaches the entry endpoints only (ADR 0090): said where it is chosen. */}
         {keyForm.scope === "entry" && <p className="basis-full text-xs text-slate-600">{t("int.entryNote")}</p>}
+        {keyForm.scope === "entry" && (
+          <label className="flex basis-full flex-wrap items-center gap-2 text-xs text-slate-600">
+            {t("int.doorLabel")}
+            <select className={`max-w-full ${input}`} value={keyForm.door} onChange={(e) => setKeyForm({ ...keyForm, door: e.target.value })}>
+              <option value="">{t("int.doorAnyOption")}</option>
+              {doors.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {keyForm.scope === "occupancy" && <p className="basis-full text-xs text-slate-600">{t("int.occupancyNote")}</p>}
         {keyForm.scope === "write" && (
           <label className="flex basis-full items-start gap-2 text-xs text-slate-600">
@@ -282,6 +314,8 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         </label>
       </div>
 
+      {venueId > 0 && <GatewaysPanel key={`gw${venueId}`} venueId={venueId} />}
+      {venueId > 0 && <EdgeGatewaysPanel key={venueId} venueId={venueId} />}
       <h3 className="mt-4 font-semibold">{t("int.webhooks")}</h3>
       <p className="text-xs text-slate-500">
         {withParts(t("int.webhooksIntro"), {
@@ -532,7 +566,7 @@ function McpSection({ origin }: { origin: string }) {
       {examples.map((e) => (
         <div key={e.label} className="mt-2">
           <p className="m-0 text-xs font-medium text-slate-700">{e.label}</p>
-          <pre className="mt-1 overflow-x-auto rounded bg-slate-100 p-2 text-xs">{e.code}</pre>
+          <ScrollRegion label={e.label} as="pre" className="mt-1 rounded bg-slate-100 p-2 text-xs">{e.code}</ScrollRegion>
         </div>
       ))}
       <p className="mt-1 text-xs text-slate-500">{t("int.mcpUntested")}</p>

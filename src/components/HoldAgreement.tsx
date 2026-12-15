@@ -5,6 +5,7 @@ import { readJson } from "@/lib/read-response";
 import { translateError } from "@/lib/i18n";
 import type { T } from "@/lib/i18n";
 import type { HoldPreviewView } from "@/lib/ladders";
+import "@/lib/phrases/competitions";
 
 /**
  * What a player is shown before they agree a time for a ladder challenge whose court the venue holds (docs/features/tournaments.md#court-time-held-by-the-venue-an-optional-setting-per-ladder,

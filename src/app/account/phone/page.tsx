@@ -9,6 +9,7 @@ import { translateError } from "@/lib/i18n";
 import type { PhoneStatus } from "@/lib/phone-check";
 import { region } from "@/lib/region";
 import { announce } from "@/components/ui/Announcer";
+import "@/lib/phrases/account";
 
 /**
  * Add the account's phone number and check it — by sending us a message from

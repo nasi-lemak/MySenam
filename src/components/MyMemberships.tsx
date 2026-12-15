@@ -10,6 +10,7 @@ import { longDate, money } from "@/lib/region";
 import type { T } from "@/lib/i18n";
 import type { RenewalState } from "@/lib/membership-renewals";
 import { benefitWords } from "@/lib/membership-words";
+import "@/lib/phrases/account";
 
 export { benefitWords };
 
@@ -41,7 +42,7 @@ export default function MyMemberships() {
   }, []);
 
   const today = todayISO();
-  const unpaid = (m: Membership) => ["due", "failed"].includes(renewals.get(m.id)?.kind ?? "");
+  const unpaid = (m: Membership) => ["due", "failed", "billing_wait"].includes(renewals.get(m.id)?.kind ?? "");
   const running = (memberships ?? []).filter((m) => m.status === "active" && (m.expiresOn >= today || unpaid(m)));
   if (running.length === 0) return null;
 
@@ -108,15 +109,30 @@ function RenewalLine({ t, m, state, today }: { t: T; m: Membership; state: Renew
       {state.kind === "scheduled" && (
         <>
           {line(t("rn.acct.scheduled", { on: day(state.on), amount: money(state.amount) }))}
+          {/* The plan changed since this term was sold: whether the next term takes it, by seven days' notice (ADR 0115). */}
           {state.next && (
-            <p className="mt-1 text-xs text-slate-600">
-              {t("rn.acct.changed", { on: day(state.on), list: benefitWords(t, { benefits: { ...state.next, source: "sold", version: null, tierVersion: null } }).join(" · ") })}
+            <p className="mt-1 text-xs text-slate-600" data-testid="membership-renewal-change">
+              {t(
+                state.change?.outlook === "applies" ? "rn.acct.changedApplies" : state.change?.outlook === "kept" ? "rn.acct.changedKept" : "rn.acct.changedPending",
+                {
+                  on: day(state.on),
+                  list: benefitWords(t, { benefits: { ...state.next, source: "sold", version: null, tierVersion: null } }).join(" · "),
+                  sent: state.change?.sentOn ? day(state.change.sentOn) : "",
+                }
+              )}
             </p>
           )}
           {link(venuePage, t("rn.acct.manage"))}
         </>
       )}
       {state.kind === "paused" && line(t("rn.acct.paused"))}
+      {state.kind === "billing_wait" && (
+        <>
+          {line(state.on && state.on >= today ? t("rn.acct.billingWait", { date: day(state.on) }) : t("rn.acct.billingUnknown"), true)}
+          {m.expiresOn < today && line(t("rn.acct.billingEnded"))}
+          {link(venuePage, t("rn.acct.venue"))}
+        </>
+      )}
       {state.kind === "due" && (
         <>
           {line(t("rn.acct.due", { date: day(state.endedOn) }), true)}

@@ -22,6 +22,7 @@ import { announce } from "@/components/ui/Announcer";
 import { STAFF_TAP } from "@/components/ui/Button";
 import { FocusPanel } from "./FocusPanel";
 import { bookedWords, WalkInSheet, type WalkInAt, type WalkInBooked } from "./WalkInSheet";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /** A phrase with elements in it: each `{name}` becomes the element given for it. */
 function rich(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -445,7 +446,7 @@ export function ScheduleTab({
       )}
 
       {courts && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <ScrollRegion label={t("sh.tab.schedule")} className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full min-w-[980px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left">
@@ -476,7 +477,23 @@ export function ScheduleTab({
                       </span>
                     )}
                   </td>
-                  {slots.map((slot) => (
+                  {slots.map((slot) => {
+                    // The mark drawn in the cell: a shared court's count, a booking's code, or a sign.
+                    const shown =
+                      isShared(court) && slot.status !== "blocked"
+                        ? slot.blockedPlaces
+                          ? `${slot.booked}/${court.capacity - slot.blockedPlaces}`
+                          : `${slot.booked}/${court.capacity}`
+                        : slot.status === "booked"
+                          ? (slot.bookingCode?.slice(3) ?? "")
+                          : slot.status === "blocked"
+                            ? "⛔"
+                            : slot.status === "past"
+                              ? "—"
+                              : slot.partly
+                                ? "½"
+                                : "·";
+                    return (
                     <td key={slot.hour} className="p-1 text-center">
                       <button
                         onClick={(e) =>
@@ -517,8 +534,10 @@ export function ScheduleTab({
                                   ? t("sch.past")
                                   : t("p8a.sch.freeTitle")
                         }
-                        // Named for a screen reader by court, time and state ("Court 2, 3:00 PM, free"), not by the mark drawn in it (OPS-13).
-                        aria-label={t("sch.cell", {
+                        // Named by court, time and state ("Court 2, 3:00 PM, free"), not by a sign drawn in it (OPS-13); where what is
+                        // drawn is words or a number a person can say (a count, a code), the name starts with it, so a voice-control user
+                        // saying what they see reaches the cell ("0/25 — Court 1, 3:00 PM, 0 of 25 places taken": B188, WCAG 2.5.3).
+                        aria-label={scheduleCellName(t, shown, {
                           court: court.name,
                           time: formatMinute(slot.minute, t.locale),
                           state: isShared(court)
@@ -542,31 +561,20 @@ export function ScheduleTab({
                               : slot.blockedPlaces
                                 ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
                                 : slot.status === "past"
-                                ? "bg-slate-50 text-slate-300 hover:bg-slate-100"
+                                ? "bg-slate-50 text-fg-muted hover:bg-slate-100"
                                 : "bg-white text-slate-500 ring-1 ring-inset ring-slate-200 hover:bg-brand-50 hover:ring-brand-400"
                         }`}
                       >
-                        {isShared(court) && slot.status !== "blocked"
-                          ? slot.blockedPlaces
-                            ? `${slot.booked}/${court.capacity - slot.blockedPlaces}`
-                            : `${slot.booked}/${court.capacity}`
-                          : slot.status === "booked"
-                            ? slot.bookingCode?.slice(3)
-                            : slot.status === "blocked"
-                              ? "⛔"
-                              : slot.status === "past"
-                                ? "—"
-                                : slot.partly
-                                  ? "½"
-                                  : "·"}
+                        {shown}
                       </button>
                     </td>
-                  ))}
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
 
       <WaitlistQueue venueId={venueId} date={date} refreshKey={queued} />
@@ -597,6 +605,20 @@ export function ScheduleTab({
       )}
     </div>
   );
+}
+
+/**
+ * A schedule cell's accessible name (OPS-13, B188): court, time and state, after the mark drawn in the cell where that
+ * mark is something a person can say (a count such as *0/25*, a booking's code). A sign (·, ½, ⛔, —) is not said: the
+ * state says it in words.
+ */
+export function scheduleCellName(t: StaffT, shown: string, parts: { court: string; time: string; state: string }): string {
+  return sayable(shown) ? t("sch.cellShown", { shown, ...parts }) : t("sch.cell", parts);
+}
+
+/** Whether a cell's mark holds a letter or a digit (½ is a sign here, as · and ⛔ are). */
+function sayable(mark: string): boolean {
+  return /[\p{L}\p{Nd}]/u.test(mark);
 }
 
 /** The day and hour it is now in the venue's time zone. */

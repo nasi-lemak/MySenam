@@ -34,7 +34,7 @@ import {
 } from "../src/lib/store";
 import * as accountRoute from "../src/app/api/my/bookings/move-place/route";
 import * as guestRoute from "../src/app/api/bookings/move-place/route";
-import { withPhone } from "./helpers/booking-phone";
+import { withPhone, asBooker } from "./helpers/booking-phone";
 
 /**
  * A customer moving their own class place to another session of the same class, from can't come (lib/class-place-moves.ts;
@@ -59,8 +59,9 @@ async function account(name = "Parent") {
 }
 const holder = (u: { id: number }) => ({ kind: "account" as const, userId: u.id });
 const actor = (u: { id: number; name: string }): AbsenceActor => ({ kind: "account", userId: u.id, name: u.name });
+// The booker's own requests carry the booking's signed link, as My Booking sends it (S38).
 const req = (url: string, method: string, cookie: string | null, body?: unknown) =>
-  new NextRequest(url, { method, headers: { "content-type": "application/json", "x-forwarded-for": `10.77.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  asBooker(new NextRequest(url, { method, headers: { "content-type": "application/json", "x-forwarded-for": `10.77.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), body, cookie);
 
 /** A weekly class from `k` days ahead at 17:00, `weeks` sessions, in a room of its own, letting customers move their place unless `moves: false`. */
 async function aClass(k: number, opts: { weeks?: number; capacity?: number; moves?: boolean; price?: number } = {}) {

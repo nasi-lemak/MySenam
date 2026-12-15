@@ -12,7 +12,7 @@ import { acceptInvite, createInvite, revokeGuardianship } from "../src/lib/parti
 import { saveProfile } from "../src/lib/player-profiles";
 import { eraseCustomer } from "../src/lib/privacy";
 import { listVenues } from "../src/lib/store";
-import { createTeamLeague, enterTeam } from "../src/lib/team-leagues";
+import { createTeamLeague, enterTeam, sideOfCaptain } from "../src/lib/team-leagues";
 import {
   acceptInvitation,
   addOwnChild,
@@ -218,6 +218,37 @@ describe("a captain asking a member to take the team on", () => {
     for (let i = 0; i < MAX_TEAMS_PER_CAPTAIN; i++) await team(busy, `Tia's Team ${i}`);
     expect(await answerCaptainProposal(busy.id, t.id, true)).toMatchObject({ ok: false, code: "TM_TOO_MANY" });
     expect(await captainOf(t)).toBe(cap.id);
+  });
+
+  it("refuses a captaincy that would give one account two teams in the same active league (B156)", async () => {
+    const cap = await adult("Arun Captain");
+    const other = await adult("Bela Captain");
+    const mate = await adult("Chen Mate");
+    const rivalMate = await adult("Dina Mate");
+    const t = await team(cap, "Arun League Team");
+    const rival = await team(other, "Bela League Team");
+    await join(t, cap, other);
+    await join(t, cap, mate);
+    await join(rival, other, rivalMate);
+    const lg = await createTeamLeague({ venueId, name: `Fair Captaincy League ${n}`, sport: "badminton", startsOn: addDays(todayISO(), 40), endsOn: addDays(todayISO(), 200), courtIds: courts, rosterMin: 1 }, ownerId);
+    if (!lg.ok) throw new Error(lg.error);
+    const first = await enterTeam(cap.id, lg.value.id, { teamId: t.id, memberIds: [await idOf(t, cap, "Chen")] });
+    const second = await enterTeam(other.id, lg.value.id, { teamId: rival.id, memberIds: [await idOf(rival, other, "Dina")] });
+    if (!first.ok || !second.ok) throw new Error("league entries");
+    expect((await proposeCaptain(cap.id, t.id, await idOf(t, cap, "Bela"))).ok).toBe(true);
+    expect(await answerCaptainProposal(other.id, t.id, true)).toMatchObject({ ok: false, code: "TL_CAPTAIN_TWICE" });
+    expect(await captainOf(t)).toBe(cap.id);
+    expect(await captainOf(rival)).toBe(other.id);
+    expect((await teamView(t.id, other.id))!.captainProposal).toMatchObject({ toYou: true });
+    // A historical conflicting captaincy must also grant neither side's actions.
+    const sides = { home_team: first.value.leagueTeamId, away_team: second.value.leagueTeamId };
+    expect(await sideOfCaptain(sides, cap.id)).toMatchObject({ side: "home" });
+    await getDb().prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(other.id, t.id);
+    try {
+      expect(await sideOfCaptain(sides, other.id)).toBeNull();
+    } finally {
+      await getDb().prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(cap.id, t.id);
+    }
   });
 
   it("is asked and answered through the team's route", async () => {

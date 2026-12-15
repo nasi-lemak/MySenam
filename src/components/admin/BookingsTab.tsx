@@ -1,5 +1,6 @@
 "use client";
 
+import { withBookingPhone } from "@/lib/booking-phone";
 import { readJson } from "@/lib/read-response";
 import { useStaffMay } from "./StaffMay";
 import { ActivityGlyph } from "@/components/Glyph";
@@ -9,7 +10,7 @@ import { EnquiriesPanel } from "./EnquiriesPanel";
 import { ChangeTime } from "@/components/ChangeTime";
 import { LessonCoach } from "./LessonCoach";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { addDays, formatHour, todayISO } from "@/lib/time";
+import { addDays, formatHour, isPastSlot, todayISO } from "@/lib/time";
 import { COUNTER_METHODS, HIRE_CONDITIONS, hireOverdue, MAX_DEPOSIT, MAX_HIRE_NOTE, MAX_VENUE_AHEAD_DAYS, PAID_VIA_LABELS } from "@/lib/types";
 import type { BookingStatus, CounterMethod, PaidVia } from "@/lib/types";
 import type { Court, HireCondition, HireRecord } from "@/lib/types";
@@ -18,7 +19,7 @@ import type { DeductionReason, DeductionTreatment } from "@/lib/deposit-deductio
 import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
 import { todayLocal } from "./shared";
 import { isDay, placeParam, setPlaceParams, UpdatedNote, useAddressed, useAutoRefresh } from "./place";
-import { clockTime, money, region } from "@/lib/region";
+import { clockTime, longDate, money, region } from "@/lib/region";
 import { isConcessionPreset } from "@/lib/concessions-shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useTabName } from "./TabNames";
@@ -37,8 +38,10 @@ import { HistoricalRefunds } from "./HistoricalRefunds";
 import { SeriesMovePanel } from "./SeriesMovePanel";
 import { SeriesEndingPanel } from "./SeriesEndingPanel";
 import { EntryDesk } from "./EntryDesk";
+import { DoorEvents } from "./DoorEvents";
 import { memberWarningLines, QrCheckIn } from "./QrCheckIn";
 import { RegisterButton } from "./AttendancePanels";
+import { BookingLinkReissue } from "./BookingLinkReissue";
 import { SessionMessageButton } from "./SessionMessages";
 import { StatusPill } from "@/components/StatusPill";
 import { KitStillOut } from "./KitStillOut";
@@ -51,6 +54,8 @@ import { announce } from "@/components/ui/Announcer";
 import { Button, STAFF_TAP, STAFF_TAP_ICON } from "@/components/ui/Button";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import "@/lib/phrases/errors";
 
 /* ---------------- Bookings tab ---------------- */
 
@@ -282,10 +287,14 @@ export function BookingsTab({
   // A booking's name, number or email being corrected.
   const [correcting, setCorrecting] = useState<{ b: AdminBookingRow; name: string; phone: string; email: string; scope: CorrectionScope } | null>(null);
   // The day list's filters: unpaid, not checked in, one court, one venue.
-  const [onlyUnpaid, setOnlyUnpaid] = useState(false);
+  const [onlyUnpaid, setOnlyUnpaid] = useState(() => placeParam("unpaid") === "1");
   const [onlyNotIn, setOnlyNotIn] = useState(false);
   const [courtFilter, setCourtFilter] = useState("");
-  const [venueFilter, setVenueFilter] = useState("");
+  const [venueFilter, setVenueFilter] = useState(() => {
+    const target = placeParam("venue");
+    return placeParam("unpaid") === "1" && venues.some((v) => String(v.id) === target) ? target! : "";
+  });
+  useEffect(() => { if (placeParam("unpaid") === "1") setPlaceParams({ unpaid: null }); }, []);
   // The staff booking sheet (OPS-9): open under *Today* or under the day's toolbar, whichever opened it.
   const [walkIn, setWalkIn] = useState<"today" | "list" | null>(null);
 
@@ -835,7 +844,7 @@ export function BookingsTab({
   /** What the note has said and who changed it, newest first (lib/customer-notes.ts `noteHistory`): the venue's staff's, as the note is. */
   async function showNoteHistory(b: AdminBookingRow) {
     setError(null);
-    const res = await fetch(`/api/admin/customer-notes?venueId=${b.venueId}&phone=${encodeURIComponent(b.phone)}&history=1`, { cache: "no-store" });
+    const res = await fetch(`/api/admin/customer-notes?venueId=${b.venueId}&history=1`, withBookingPhone(b.phone));
     const data = await readJson(res);
     if (!res.ok) return setError(t.err(data, t("bk.noteFailed")));
     const changes = (data.history ?? []) as { action: string; previous: string | null; note: string | null; changedBy: string | null; changedAt: string }[];
@@ -1099,7 +1108,8 @@ export function BookingsTab({
 
   async function toggleNoShow(code: string, noShow: boolean) {
     // A no-show can cost the customer: past the venue's strike limit, they pay online to book.
-    if (noShow && !(await ask({ title: t("bk.noShowTitle", { code }), body: t("bk.noShowBody"), confirmLabel: t("bk.noShowGo"), cancelLabel: t("c.neverMind") }))) return;
+    // The dialog names where strikes are set by this account's own tab bar (B92): *Venue details* to a branch's staff.
+    if (noShow && !(await ask({ title: t("bk.noShowTitle", { code }), body: t("bk.noShowBody", { place: tabName("venues"), section: t("cxl.title") }), confirmLabel: t("bk.noShowGo"), cancelLabel: t("c.neverMind") }))) return;
     setError(null);
     try {
       const res = await fetch("/api/admin/no-show", {
@@ -1279,6 +1289,7 @@ export function BookingsTab({
       <AttentionPanel />
       <EnquiriesPanel />
       <EntryDesk venues={venues} />
+      <DoorEvents venues={venues} />
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={async (e) => {
@@ -1901,7 +1912,7 @@ export function BookingsTab({
         </div>
       ) : bookings && bookings.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
-          {t("bk.noBookings", { date })}
+          {t("bk.noBookings", { date: longDate(date, t.locale) })}
         </div>
       ) : bookings && shown.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">{t("p8a.day.noneMatch")}</div>
@@ -1971,7 +1982,7 @@ export function BookingsTab({
             ))}
           </ul>
 
-          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm min-[1100px]:block print:block print:overflow-visible print:shadow-none">
+          <ScrollRegion label={t("p8a.day.sheet", { date })} className="hidden rounded-xl border border-slate-200 bg-white shadow-sm min-[1100px]:block print:block print:overflow-visible print:shadow-none">
             <table className="w-full min-w-[860px] text-sm print:min-w-0">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -2051,7 +2062,7 @@ export function BookingsTab({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         </div>
       ) : null}
       {confirmDialog}
@@ -2905,6 +2916,9 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
   const clock = useStaffClock();
   if (b.status !== "confirmed") return <span className="text-xs text-slate-500">—</span>;
+  // A no-show is marked once the booking has started, as the server holds to (lib/store.ts setNoShow); one marked stays
+  // offered, to clear. The list is read again as the day goes on, so it appears when the start time comes.
+  const noShowOffered = b.noShow || isPastSlot(b.date, b.startHour, clock.zone(b.venueId));
   // A check-in or no-show sent and not yet answered: said so until the list is read again (OPS-11).
   if (act.pending === `in:${b.code}` || act.pending === `noshow:${b.code}`)
     return (
@@ -2923,13 +2937,15 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
         >
           {t(b.checkInSource === "door" ? "fx9.bk.door" : b.checkInSource === "device" ? "fx9.bk.device" : "fx9.bk.self", { time: clock.time(b.checkedInAt, b.venueId) })} · {t("fx9.bk.confirm")}
         </button>
-        <button
-          onClick={() => act.toggleNoShow(b.code, !b.noShow)}
-          title={b.noShow ? t("bk.clearNoShow") : t("bk.markNoShow")}
-          className={`${CHIP} ${b.noShow ? "bg-red-100 text-red-700 hover:bg-red-200" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-        >
-          {b.noShow ? t("bk.noShow") : t("bk.noShowQ")}
-        </button>
+        {noShowOffered && (
+          <button
+            onClick={() => act.toggleNoShow(b.code, !b.noShow)}
+            title={b.noShow ? t("bk.clearNoShow") : t("bk.markNoShow")}
+            className={`${CHIP} ${b.noShow ? "bg-red-100 text-red-700 hover:bg-red-200" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+          >
+            {b.noShow ? t("bk.noShow") : t("bk.noShowQ")}
+          </button>
+        )}
       </span>
     );
   if (b.checkedInAt)
@@ -2971,29 +2987,37 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
       >
         {t("bk.checkIn")}
       </button>
-      <button
-        onClick={() => act.toggleNoShow(b.code, !b.noShow)}
-        title={b.noShow ? t("bk.clearNoShow") : t("bk.markNoShow")}
-        className={`${CHIP} ${
-          b.noShow
-            ? "bg-red-100 text-red-700 hover:bg-red-200"
-            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-        }`}
-      >
-        {b.noShow ? t("bk.noShow") : t("bk.noShowQ")}
-      </button>
+      {noShowOffered && (
+        <button
+          onClick={() => act.toggleNoShow(b.code, !b.noShow)}
+          title={b.noShow ? t("bk.clearNoShow") : t("bk.markNoShow")}
+          className={`${CHIP} ${
+            b.noShow
+              ? "bg-red-100 text-red-700 hover:bg-red-200"
+              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+          }`}
+        >
+          {b.noShow ? t("bk.noShow") : t("bk.noShowQ")}
+        </button>
+      )}
     </span>
   );
 }
 
 /**
  * Each person a booking names (lib/participant-bookings.ts), and whether they
- * came: arrived, a no-show, or not yet said. Pressing moves one person on;
- * the booking counts as a no-show only when nobody it names came.
+ * came: arrived, a no-show, or not yet said. Pressing a person marks them
+ * arrived, or clears what was recorded; *no-show?* beside somebody not yet
+ * said is offered from the booking's start, as the booking's own is and as the
+ * server holds to (lib/store.ts `markPlace`), and never for somebody who
+ * arrived (the server refuses that too: clear it first). The booking counts as
+ * a no-show only when nobody it names came.
  */
 function PeopleChips({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
+  const clock = useStaffClock();
   if (b.status !== "confirmed") return null;
+  const started = isPastSlot(b.date, b.startHour, clock.zone(b.venueId));
   // Places nobody is named on, one of which a group can give up (lib/place-withdrawals.ts); a court hired whole has none.
   const unnamed = b.classId === null ? Math.max(0, (b.players ?? 1) - Math.max(1, b.people.length)) : 0;
   const concessions = b.placeConcessions ?? [];
@@ -3005,19 +3029,30 @@ function PeopleChips({ b, act }: { b: AdminBookingRow; act: Act }) {
           {b.people.length > 0 && <span className="text-xs text-slate-500">{t("pbk.att.title")}</span>}
           {b.people.map((p) => {
             const name = p.name ?? t("pbk.att.someone");
-            const next = p.arrivedAt ? "no_show" : p.noShow ? "clear" : "arrived";
+            const next = p.arrivedAt || p.noShow ? "clear" : "arrived";
             return (
               <span key={p.placeId} className="inline-flex items-center">
                 <button
                   type="button"
                   onClick={() => act.markPerson(b.code, p.placeId, next)}
-                  title={t(next === "arrived" ? "pbk.att.markArrived" : next === "no_show" ? "pbk.att.markNoShow" : "pbk.att.clear", { name })}
+                  title={t(next === "arrived" ? "pbk.att.markArrived" : "pbk.att.clear", { name })}
                   className={`${CHIP} ${
                     p.arrivedAt ? "bg-emerald-100 text-emerald-700" : p.noShow ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
                   {t(p.arrivedAt ? "pbk.att.in" : p.noShow ? "pbk.att.noShow" : "pbk.att.unknown", { name })}
                 </button>
+                {started && !p.arrivedAt && !p.noShow && (
+                  <button
+                    type="button"
+                    onClick={() => act.markPerson(b.code, p.placeId, "no_show")}
+                    title={t("pbk.att.markNoShow", { name })}
+                    aria-label={t("pbk.att.noShowQ", { name })}
+                    className={`ml-0.5 ${CHIP} bg-slate-50 text-slate-500 hover:bg-red-50 hover:text-red-700`}
+                  >
+                    {t("bk.noShowQ")}
+                  </button>
+                )}
                 {!p.arrivedAt && !p.noShow && b.people.length > 1 && (
                   <button
                     type="button"
@@ -3224,6 +3259,8 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
           {t("r9e.sm.action")}
         </button>
       )}
+      {/* The booking's link again, for the customer in front of the counter once checked (ADR 0109). */}
+      <BookingLinkReissue code={b.code} hasEmail={!!b.email} />
       {may("blockNumber") && (
         <button
           onClick={() => act.blockNumber(b)}

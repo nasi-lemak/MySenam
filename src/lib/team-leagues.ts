@@ -1116,9 +1116,13 @@ export async function setLineup(userId: number, fixtureId: number, picks: unknow
 /** Which side this account is the captain of, if either (a person captains one team of a league). */
 export async function sideOfCaptain(f: Pick<FixtureRow, "home_team" | "away_team">, userId: number): Promise<{ side: Side; leagueTeamId: number } | null> {
   const home = await leagueTeam(f.home_team);
-  if (home?.captain_user_id === userId && home.status === "entered") return { side: "home", leagueTeamId: home.id };
   const away = await leagueTeam(f.away_team);
-  if (away?.captain_user_id === userId && away.status === "entered") return { side: "away", leagueTeamId: away.id };
+  const atHome = home?.captain_user_id === userId && home.status === "entered";
+  const atAway = away?.captain_user_id === userId && away.status === "entered";
+  // Legacy conflicted captaincies must never grant a player action for either side.
+  if (atHome && atAway) return null;
+  if (atHome && home) return { side: "home", leagueTeamId: home.id };
+  if (atAway && away) return { side: "away", leagueTeamId: away.id };
   return null;
 }
 
@@ -1818,6 +1822,10 @@ export async function teamLeagueHousekeeping(): Promise<{ confirmed: number }> {
     const ok = await withTransaction(async () => {
       const f = await fixtureRow(s.id, true);
       if (!f || f.status !== "reported") return null;
+      const home = await leagueTeam(f.home_team);
+      const away = await leagueTeam(f.away_team);
+      // An unanswered report is not an independent result where both sides have the same captain.
+      if (home?.captain_user_id != null && home.captain_user_id === away?.captain_user_id) return null;
       await db.prepare("UPDATE team_fixtures SET status = 'confirmed', version = version + 1, updated_at = datetime('now') WHERE id = ? AND status = 'reported'").run(f.id);
       await settleLeague(f.league_id);
       return f;

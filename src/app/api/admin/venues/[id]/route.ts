@@ -7,10 +7,11 @@ import { tellOwnersEach } from "@/lib/owner-alerts";
 import { markDetailsChecked } from "@/lib/setup";
 import { getVenue, setVenueAmenities, setVenuePin, updateVenue } from "@/lib/store";
 import { isAmenity } from "@/lib/facilities";
-import { formatDistance, inCountry, readPoint } from "@/lib/geo";
+import { distanceM, formatDistance, inCountry, readPoint } from "@/lib/geo";
 import { FAR_FROM_ADDRESS_M } from "@/lib/applications";
 import { MAX_CANCEL_CUTOFF_HOURS, MAX_EMERGENCY_INFO } from "@/lib/types";
 import { logFromRequest } from "@/lib/activity";
+import { ARRIVAL_POINT_MAX_M, arrivalPointsTooFar, readVenueArrival, type VenueArrival } from "@/lib/venue-arrival";
 import { region } from "@/lib/region";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +55,7 @@ export async function PATCH(
     emergencyPhone?: string | null;
     emergencyInfo?: string | null;
     phoneWhatsapp?: boolean;
+    arrival?: VenueArrival | null;
   } = {};
   for (const field of FIELDS) {
     const value = input[field];
@@ -127,12 +129,29 @@ export async function PATCH(
     changes.phoneWhatsapp = input.phoneWhatsapp;
   }
 
+  if (input.arrival !== undefined) {
+    const arrival = readVenueArrival(input.arrival);
+    if (arrival === undefined)
+      return NextResponse.json({ error: "Check the arrival details and coordinates." }, { status: 400 });
+    changes.arrival = arrival;
+  }
+
   // Where it is on the map: both, or neither.
   let pin: { lat: number; lng: number } | null = null;
   if (input.lat !== undefined || input.lng !== undefined) {
     pin = readPoint(input.lat, input.lng);
     if (!pin) return NextResponse.json({ error: "Drop the pin on the map where the venue is." }, { status: 400 });
     if (!inCountry(pin)) return NextResponse.json({ error: `The pin is outside ${region().name}.` }, { status: 400 });
+  }
+
+  // A destination is a real place near the venue: in the country, and within a walk of the venue's pin (the pin saved
+  // with it, else the one on record), so swapped or mistyped numbers never send customers somewhere else.
+  if (changes.arrival) {
+    if (changes.arrival.points.some(p => p.lat !== null && p.lng !== null && !inCountry({ lat: p.lat, lng: p.lng })))
+      return NextResponse.json({ error: `A destination's pin is outside ${region().name}.` }, { status: 400 });
+    const stored = pin ? null : await getVenue(venueId);
+    const far = arrivalPointsTooFar(changes.arrival, pin ?? { lat: stored?.lat ?? null, lng: stored?.lng ?? null }, distanceM);
+    if (far.length) return NextResponse.json({ error: `${far.join(", ")}: more than ${formatDistance(ARRIVAL_POINT_MAX_M)} from the venue's pin. Check the latitude and longitude.` }, { status: 400 });
   }
 
   // What it offers, from the fixed list: replaced whole.
@@ -150,6 +169,8 @@ export async function PATCH(
   const result = await updateVenue(venueId, changes);
   // Only what is not as it was, by the names staff know (lib/venue-changes.ts): a save of the whole form that changed the
   // hours alone says the hours. A save that changed nothing writes no entry.
+  if (result.ok && changes.arrival !== undefined && JSON.stringify(before?.arrival ?? null) !== JSON.stringify(changes.arrival))
+    await logFromRequest(req, { venueId, action: "settings.changed", detail: "Venue details: getting here" });
   const changed = result.ok && before ? changedVenueFields(before, changes, { pin, amenities }) : Object.keys(changes).length > 0 ? null : [];
   if (result.ok && (changed === null || changed.length > 0))
     await logFromRequest(req, { venueId, action: "settings.changed", detail: changed ? venueChangeDetail(changed) : `Venue details: ${Object.keys(changes).join(", ")}` });
@@ -162,7 +183,7 @@ export async function PATCH(
   if (amenities) await setVenueAmenities(venueId, amenities.filter(isAmenity));
   // Saving the venue's details is the owner having looked at its hours. Saving only the cancellation cutoff, which
   // the setup journey does on its own, is not (S34: it ticked the checklist's hours step unseen).
-  const onlyCutoff = Object.keys(changes).every((k) => k === "cancelCutoffHours") && !pin && !amenities;
+  const onlyCutoff = Object.keys(changes).every((k) => k === "cancelCutoffHours" || k === "arrival") && !pin && !amenities;
   if (!onlyCutoff) await markDetailsChecked(venueId);
   // A venue's name is what customers trust. An operator may change their own,
   // but the platform owner hears about it, so a venue cannot quietly become

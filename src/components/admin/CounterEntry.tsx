@@ -54,7 +54,7 @@ export function CounterEntry({
     !!ageRange &&
     (minorOn(f.birth, startsOn) || (teamSize === 2 && minorOn(f.partnerBirth, startsOn)) || (team && ageRange.max !== null && ageRange.max < 18));
   const genders = (value: string, set: (v: string) => void, label: string) => (
-    <label className="flex flex-col text-xs text-slate-500">
+    <label className="flex flex-col text-xs text-fg-muted">
       {label}
       <select required value={value} onChange={(e) => set(e.target.value)} className={input}>
         <option value="">—</option>
@@ -102,19 +102,19 @@ export function CounterEntry({
         {t("lg5.counter.note")} {kind === "league" && t("lg5.counter.leagueNote")}
       </p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col text-xs text-slate-500">
+        <label className="flex flex-col text-xs text-fg-muted">
           {t("lg5.phone")}
           <input required value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className={input} />
         </label>
         {!who && (
-          <label className="flex flex-col text-xs text-slate-500">
+          <label className="flex flex-col text-xs text-fg-muted">
             {t("lg5.name")}
             <input required minLength={2} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={input} />
           </label>
         )}
         {category !== "open" && genders(f.gender, (v) => setF({ ...f, gender: v }), t("lg5.gender"))}
         {teamSize === 2 && (
-          <label className="flex flex-col text-xs text-slate-500">
+          <label className="flex flex-col text-xs text-fg-muted">
             {t("lg5.partner")}
             <input required minLength={2} value={f.partner} onChange={(e) => setF({ ...f, partner: e.target.value })} className={input} />
           </label>
@@ -123,31 +123,31 @@ export function CounterEntry({
           genders(f.partnerGender, (v) => setF({ ...f, partnerGender: v }), t("lg5.partnerGender"))}
         {team && (
           <>
-            <label className="flex flex-col text-xs text-slate-500">
+            <label className="flex flex-col text-xs text-fg-muted">
               {t("lg5.teamName")}
               <input required minLength={2} value={f.teamName} onChange={(e) => setF({ ...f, teamName: e.target.value })} className={input} />
             </label>
-            <label className="flex flex-col text-xs text-slate-500">
+            <label className="flex flex-col text-xs text-fg-muted">
               {t("lg5.roster")}
               <textarea required rows={3} value={f.roster} onChange={(e) => setF({ ...f, roster: e.target.value })} className={input} />
             </label>
           </>
         )}
         {mark && (
-          <label className="flex flex-col text-xs text-slate-500">
+          <label className="flex flex-col text-xs text-fg-muted">
             {t("lg5.entryMark")}
             <input value={f.entryMark} onChange={(e) => setF({ ...f, entryMark: e.target.value })} className={`w-28 ${input}`} />
           </label>
         )}
         {ageRange && (
-          <label className="flex flex-col text-xs text-slate-500">
+          <label className="flex flex-col text-xs text-fg-muted">
             {t("lg5.birthDate")}
             <input type="date" required value={f.birth} onChange={(e) => setF({ ...f, birth: e.target.value })} className={input} />
             <StaffDateWords value={f.birth} weekday={false} />
           </label>
         )}
         {ageRange && teamSize === 2 && (
-          <label className="flex flex-col text-xs text-slate-500">
+          <label className="flex flex-col text-xs text-fg-muted">
             {t("lg5.partnerBirthDate")}
             <input type="date" required value={f.partnerBirth} onChange={(e) => setF({ ...f, partnerBirth: e.target.value })} className={input} />
             <StaffDateWords value={f.partnerBirth} weekday={false} />
@@ -161,7 +161,7 @@ export function CounterEntry({
         )}
         {minors && (
           <>
-            <label className="flex flex-col text-xs text-slate-500">
+            <label className="flex flex-col text-xs text-fg-muted">
               {t("lg5.guardianName")}
               <input required minLength={2} value={f.guardian} onChange={(e) => setF({ ...f, guardian: e.target.value })} className={input} />
             </label>

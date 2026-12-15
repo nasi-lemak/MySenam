@@ -34,7 +34,7 @@ beforeEach(() => {
   travel = { home: { id: 2, name: "Kuala Lumpur Lift", area: "Kuala Lumpur" }, perMonth: 4, used: 1, visitedToday: false };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+    vi.fn(async (url: string, init?: { method?: string; body?: string; headers?: Record<string, string> }) => {
       if (init?.method === "POST") {
         const body = JSON.parse(init.body ?? "{}");
         posts.push({ url, body });
@@ -42,7 +42,9 @@ beforeEach(() => {
         return { ok: true, json: async () => ({ admission: { name: "Tara", stayUntil: new Date().toISOString(), travel: { used: 2, perMonth: 4 } } }) };
       }
       if (url.startsWith("/api/admin/travel-visits")) return { ok: true, json: async () => standing(isPrivate ? 4 : null, mayChange, isPrivate) };
-      if (url.includes("&phone=")) return { ok: true, json: async () => ({ knownName: "Tara Traveller", customer: options(travel), participants: [] }) };
+      // The number in its header, never the address (B153).
+      if (url.includes("phone=")) throw new Error(`phone in the address: ${url}`);
+      if (init?.headers?.["X-Booking-Phone"]) return { ok: true, json: async () => ({ knownName: "Tara Traveller", customer: options(travel), participants: [] }) };
       return { ok: true, json: async () => ({ resources: [FLOOR], inNow: [] }) };
     })
   );

@@ -1,4 +1,5 @@
 import type { T } from "@/lib/i18n";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /**
  * Using MySenam from an AI assistant, said briefly near the foot of the venue
@@ -21,9 +22,9 @@ export default function AiAssistants({ t, url }: { t: T; url: string }) {
         <p className="mt-2 text-slate-700">{t("mcp.venue")}</p>
         <p className="mt-2 text-sm text-slate-600">{t("mcp.example")}</p>
         {/* A command as typed, the same in every language. */}
-        <pre className="mt-1 overflow-x-auto rounded bg-slate-100 p-2 text-xs">
+        <ScrollRegion label={t("mcp.example")} as="pre" className="mt-1 rounded bg-slate-100 p-2 text-xs">
           <code>{`claude mcp add --transport http mysenam ${url}`}</code>
-        </pre>
+        </ScrollRegion>
       </details>
     </section>
   );

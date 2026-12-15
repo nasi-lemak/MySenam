@@ -87,6 +87,7 @@ export default async function ForVenueTypePage({ params, searchParams }: Props) 
         </p>
       </header>
       <FitGuide view={view} t={t} price={priceLine(t, offer)} />
+      <p><Link href="/for-venues#interactive-demo" className="font-semibold text-brand-800 underline">{t("fv.demo.title")}</Link></p>
       <PricingPreview t={t} offer={offer} />
       <SalesCount beacons={pageCounts(known.id)} />
     </div>

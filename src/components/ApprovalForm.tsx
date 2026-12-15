@@ -7,6 +7,7 @@ import type { ApprovalQuestion } from "@/lib/approvals";
 import { hasPhrase, sportLabel, translateError, type Phrase, type T } from "@/lib/i18n";
 import { useT } from "@/components/Language";
 import { DateWords } from "@/components/DateWords";
+import "@/lib/phrases/account";
 
 /** What the venue asks, as GET /api/my/approvals?venueId&sport gives it. */
 export interface ApplyInfo {

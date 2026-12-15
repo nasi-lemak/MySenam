@@ -210,13 +210,15 @@ describe("links that open a booking on My Booking (X2-8)", () => {
     expect(await phoneForLink(b.code, token)).toEqual({ phone: b.phone });
   });
 
-  it("opens the booking without the phone typed, and a lookup hands back the link", async () => {
+  it("opens a signed booking link and sends a code-and-phone lookup to recovery", async () => {
     const b = await book(10);
     const byPhone = await lookup(withPhone(get(`http://localhost/api/bookings?code=${b.code}`), b.phone));
     expect(byPhone.status).toBe(200);
     const found = await byPhone.json();
-    expect(found.link).toMatch(/^\/my-booking\?code=/);
-    const t = new URL(found.link, "http://x").searchParams.get("t")!;
+    expect(found).toMatchObject({ recoveryRequired: true, code: b.code });
+    expect(found).not.toHaveProperty("link");
+    expect(found).not.toHaveProperty("booking");
+    const t = bookingLinkToken(b.code, b.date);
     const byLink = await lookup(get(`http://localhost/api/bookings?code=${b.code}&t=${t}`));
     expect(byLink.status).toBe(200);
     expect((await byLink.json()).booking).toMatchObject({ code: b.code, phone: b.phone });

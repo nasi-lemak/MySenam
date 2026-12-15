@@ -7,6 +7,7 @@ import { clockOf, parseClock } from "@/lib/interval";
 import { MAX_CANCEL_CUTOFF_HOURS, type Sport } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 interface SportPeak {
   weekdayFrom: number;
@@ -70,14 +71,14 @@ export function SportRulesEditor({ venueId, sports }: { venueId: number; sports:
   const venues = t("spr.venues");
   const [introBefore, introAfter] = t("spr.intro").split("{venue}");
   return (
-    <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
+    <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
       <h3 className="font-semibold">{t("spr.title")}</h3>
       <p className="mt-1 text-xs text-slate-500">
         {introBefore}
         <em>{venues}</em>
         {introAfter}
       </p>
-      <table className="mt-2 w-full min-w-[640px] text-xs">
+      <ScrollRegion label={t("spr.title")}><table className="mt-2 w-full min-w-[640px] text-xs">
         <thead>
           <tr className="text-left text-slate-500">
             <th className="py-1 pr-2 font-medium">{t("spr.colSport")}</th>
@@ -160,7 +161,7 @@ export function SportRulesEditor({ venueId, sports }: { venueId: number; sports:
             );
           })}
         </tbody>
-      </table>
+      </table></ScrollRegion>
       {error && <p className="mt-2 text-sm font-medium text-red-700">{error}</p>}
       {notice && <p className="mt-2 text-sm font-medium text-emerald-700">{notice}</p>}
     </section>

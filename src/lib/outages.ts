@@ -493,6 +493,66 @@ export async function outagesMissingLateHours(venueIds: number[] | null): Promis
   return out;
 }
 
+/** Snapshot the uncovered late minutes before an hours edit. Existing historical gaps remain on the repair worklist. */
+export async function lateOutageGapsBefore(venueIds: number[]): Promise<Map<number, Span[]>> {
+  return new Map((await outagesMissingLateHours(venueIds)).map(({ outage, gaps }) => [outage.id, gaps]));
+}
+
+/** An hours edit that would open time on a court out of service, where something else already holds it: refused. */
+export class NewOutageGap extends Error {}
+
+/**
+ * Late hours an hours edit opens on the last day of an outage (B160): the court is out that day, so the outage takes
+ * them, as `claimOutage` takes that day's late hours when the court is taken out, in the edit's own transaction. Only
+ * the minutes the edit opened: what was missing before stays on the repair worklist (`repairLateHours`), as it was.
+ * Time opened only now holds nothing sold, so nothing is cancelled; anything else holding it refuses the whole edit.
+ */
+export async function claimNewOutageGaps(venueIds: number[], before: Map<number, Span[]>): Promise<void> {
+  for (const { outage, gaps } of await outagesMissingLateHours(venueIds)) {
+    const fresh = merge(gaps.flatMap((gap) => freeWithin(gap, before.get(outage.id) ?? [])));
+    if (fresh.length === 0) continue;
+    const court = await getCourt(outage.courtId);
+    if (!court) continue;
+    const refusal = new NewOutageGap(
+      `${outage.courtName} is out of service on ${outage.endsOn}, and something already holds the late hours these hours would open. Keep the existing hours, or change the outage first.`
+    );
+    await lockCourts([court]);
+    const zone = await courtZone(court.id);
+    const held = (await occupantsOn([court], outage.endsOn!, zone)).get(court.id) ?? [];
+    if ((await inTheWay(held, outage.id, fresh)).busy.length > 0) throw refusal;
+    try {
+      for (const span of fresh) await claim({ court, source: { kind: "outage", outageId: outage.id }, date: outage.endsOn!, span, zone, places: court.capacity });
+    } catch (err) {
+      if (isConflict(err)) throw refusal;
+      throw err;
+    }
+  }
+}
+
+class NewHoursOverlap extends Error {}
+
+/** Apply an hours edit and its boundary and outage safety checks atomically. */
+export async function guardHoursEdit<T extends { ok: boolean }>(venueIds: number[], edit: () => Promise<T>): Promise<T | { ok: false; error: string }> {
+  try {
+    return await withTransaction(async () => {
+      const { specialHoursOverlaps } = await import("./date-hours");
+      const before = await lateOutageGapsBefore(venueIds);
+      const boundaries = await specialHoursOverlaps(venueIds);
+      const saved = await edit();
+      if (saved.ok) {
+        for (const [key, overlap] of await specialHoursOverlaps(venueIds)) {
+          if (overlap.minutes > (boundaries.get(key)?.minutes ?? 0)) throw new NewHoursOverlap(overlap.message);
+        }
+        await claimNewOutageGaps(venueIds, before);
+      }
+      return saved;
+    });
+  } catch (err) {
+    if (err instanceof NewOutageGap || err instanceof NewHoursOverlap) return { ok: false, error: err.message };
+    throw err;
+  }
+}
+
 /** What is in the way in those hours: bookings and classes to list, and anything else that holds them. */
 async function inTheWay(held: Occupant[], outageId: number, gaps: Span[]): Promise<{ list: Affected[]; busy: Span[] }> {
   const db = getDb();

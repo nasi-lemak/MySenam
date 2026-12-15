@@ -11,6 +11,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import "@/lib/phrases/dashboard";
 
 /**
  * LHDN e-invoicing (MyInvois) for a Malaysian venue: its tax details, how

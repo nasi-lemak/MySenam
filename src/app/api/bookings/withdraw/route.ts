@@ -7,6 +7,7 @@ import { refundCancelled } from "@/lib/payments";
 import { notifyWithdrawn, readWithdrawWhat, withdrawOptions, withdrawPlace, type WithdrawBy } from "@/lib/place-withdrawals";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
+import { mayManageBooking, managementRequired } from "@/lib/booking-management";
 import { findBooking } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export async function GET(req: NextRequest) {
   if (limited) return limited;
   const booking = await findBooking(code, phone);
   if (!booking) return NextResponse.json({ error: "Booking not found. Check the code and phone number." }, { status: 404 });
+  if (!(await mayManageBooking(req, booking))) return managementRequired();
   const user = await getSessionUser(req);
   const by: WithdrawBy = { kind: "customer", userId: user?.id ?? null, name: user?.name ?? booking.name };
   return NextResponse.json({ options: await withdrawOptions(booking, by) }, { headers: PRIVATE_ANSWER });
@@ -49,6 +51,7 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const booking = await findBooking(code, phone);
   if (!booking) return NextResponse.json({ error: "Booking not found. Check the code and phone number." }, { status: 404 });
+  if (!(await mayManageBooking(req, booking, body.token))) return managementRequired();
   const user = await getSessionUser(req);
   const done = await withdrawPlace(booking.id, what, { kind: "customer", userId: user?.id ?? null, name: user?.name ?? booking.name });
   if (!done.ok) return refusal(done);

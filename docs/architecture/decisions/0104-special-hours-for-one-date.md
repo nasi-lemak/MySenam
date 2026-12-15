@@ -55,10 +55,12 @@
   decided; the customer sees them on the venue's page beside the closed days,
   and every way of booking answers by them. A manager may still go past the
   hours on record, as on any day (`staff.override`). Changing the usual hours
-  later never moves a date that has hours of its own, and is refused where it
-  would run into the whole venue's special date; a court's own hours changed
-  later are not checked against that court's special date
-  ([known limitations](../../roadmap/known-limitations.md#special-hours-for-one-date)).
+  later never moves a date that has hours of its own. Every later hours edit
+  (the usual hours, hours from a date, a court's own, booking rules') is
+  checked in its own transaction against every court's special dates, and
+  refused where an evening would run past the next morning on a court; late
+  hours it opens on a court's outage's last day are taken by the outage
+  (B159, B160, 15 December 2026; [booking](../../features/booking.md#special-hours-for-one-date)).
 - **Alternatives considered:**
   - *A closure with hours* (`venue_closures` carrying an opening and a
     closing): every reader of closures treats a row as a shut day, and the

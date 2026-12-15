@@ -8,11 +8,12 @@ Every response carries (`src/lib/security-headers.ts`; the policy from `src/midd
 
 | Header | Value and why |
 | ------ | ------------- |
-| `Content-Security-Policy` | Scripts only those carrying this response's nonce, and what they load (`'strict-dynamic'`); styles and requests from this site only; images from here or any HTTPS address (photo buckets, OpenStreetMap tiles); no plugins; forms post only here; `frame-ancestors 'none'` so no other site can frame a booking or payment screen |
+| `Content-Security-Policy` | Scripts only those carrying this response's nonce, and what they load (`'strict-dynamic'`); styles and requests from this site only; images from here, the map's tile origins (named from `src/lib/map-config.ts`, [ADR 0114](decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md)) and any HTTPS address (photo buckets); no plugins; forms post only here; `frame-ancestors 'none'` so no other site can frame a booking or payment screen |
 | `X-Frame-Options` | `DENY`, for browsers that do not read `frame-ancestors` |
 | `Strict-Transport-Security` | A year, not preloaded, and not for sub-domains (a storefront may be a venue's own domain, whose other sites are not ours to bind); ignored over plain HTTP |
-| `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` | `nosniff`; `strict-origin-when-cross-origin`; only geolocation, for *near me*, and the camera on the staff dashboard (`/admin`) alone, for [scanning customers in](../features/venue-operations.md#scanning-a-customers-qr-code) |
-| On *My Booking* (`/my-booking`) only | `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer` in place of the referrer policy above (`privatePageHeaders`), and a `no-referrer` meta tag: it is [drawn on the server](../features/booking.md#my-booking-drawn-on-the-server) for whoever proves the booking is theirs, and its address may carry the booking's link, so no browser or shared cache keeps it and its address is sent on to no site, this one included (`tests/my-booking-server.test.tsx`) |
+| `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` | `nosniff`; `strict-origin-when-cross-origin` (the map's tile images name their own, `strict-origin`, so they carry the origin whatever page came before: [the map](../product/marketplace.md#the-map)); only geolocation, for *near me*, and the camera on the staff dashboard (`/admin`) alone, for [scanning customers in](../features/venue-operations.md#scanning-a-customers-qr-code) |
+| On pages drawn for one person (`PRIVATE_PAGE_SOURCES`): *My Booking* (`/my-booking`), a group plan (`/plan/:id`), the account's plans (`/my-plans`) and *Make it happen* (`/make-it-happen`) | `Cache-Control: private, no-store` and `Referrer-Policy: no-referrer` in place of the referrer policy above (`privatePageHeaders`), and a `no-referrer` meta tag. My Booking is [drawn on the server](../features/booking.md#my-booking-drawn-on-the-server) for whoever proves the booking is theirs, and its address may carry the booking's link; a plan's address is [its link](../features/group-planning.md); the other two show the signed-in account's own plans and saved searches. So no browser or shared cache keeps them and their address is sent on to no site, this one included (`tests/my-booking-server.test.tsx`, `tests/launch-security.test.ts`) |
+| On a group plan (`/plan/<link>`), a split's page (`/split/<link>`), a booking's check-in QR page (`/checkin/<token>`), *My plans* (`/my-plans`) and *Make It Happen* (`/make-it-happen`) | The same `privatePageHeaders` (`PRIVATE_PAGE_SOURCES`; `tests/my-booking-server.test.tsx`): the first three's address is a link's secret ([date polls](privacy.md#date-polls)), so it is sent on to no site, this one's proxy logs included, and the other two show an account's own plans and requests; the plan's own API redirects (`/api/plans/<link>/calendar`, `game`, `host`, `payment`, `payment-share`) answer `private, no-store`, `no-referrer` and `noindex` |
 
 The middleware makes a fresh nonce for every request and names it in the
 policy, on the request (so Next.js puts it on its own scripts) and on the
@@ -108,14 +109,30 @@ the expiry and a keyed hash of the code and the expiry under the install's key
 (`keyedHash`, as receipts' links), so it cannot be made from a booking code,
 names one booking only, and runs out 30 days after the booking's day (never
 sooner than 14 days after it was made); the phone number is never in it. Whoever
-holds it may do what the code and phone allow: the booking route answers it
-with the booking's phone, which the page uses for every action after, and
-`POST /api/payments` takes it in place of the phone. It goes where the
-booking's messages already go, so it gives nobody more than the inbox did.
+holds it can open the full booking and authorise its individual cancellation.
+`POST /api/payments` also takes it in place of the phone. A guest lookup with
+the booking code and phone shows only the code and venue contact. It can ask
+for the booking's own link again by email, sent only to the address already on
+the booking, never to one in the request; the answer is the same `{ok: true}`
+whether or not the code and phone match, the booking has an email, or its
+allowance (one in 15 minutes and three a day per booking, counted in the
+outbox) is spent, and each address is held to the lookup's limit and six an
+hour of its own ([rate limiting](#rate-limiting)). It goes where the booking's
+messages already go, so it gives nobody more than the inbox did. The venue's
+counter can give the link again, as a QR code on the staff screen or by email to
+that address, to somebody its staff have checked, with who, how and why in the
+staff activity log; and a signed-in account whose checked number is the
+booking's can claim a booking made without an account, never one naming a
+child ([ADR 0109](decisions/0109-booking-recovery-and-guardian-access.md),
+`src/lib/booking-recovery.ts`; [getting a booking's link
+again](../features/booking.md#getting-a-bookings-link-again)).
 My Booking, which it opens, sends no referrer at all and is never cached
 ([response headers](#response-headers)); other pages keep it out of other
 sites' logs by the referrer policy (`strict-origin-when-cross-origin`), and
-the error log keeps no query. The page puts the booking in what it draws only
+the error log keeps no query, nor a path segment that is a link's secret (a
+group plan's, a split's, a check-in's, a coach's, a calendar feed's: sixteen or more letters,
+digits, `-` or `_` that are not just lower-case words and hyphens, kept as `[token]`;
+`src/lib/error-log.ts`, `tests/error-log.test.ts`). The page puts the booking in what it draws only
 for its own link or the account whose booking it is, and adds no link of its
 own; Next.js writes the page's address into the page it sends, as for any
 address, so the link the address carries is there and nowhere else.
@@ -141,24 +158,33 @@ log) keep. One small helper does it for every page and route
   no number (`400`, *code and phone are required*; booking again, which an
   account may ask without one, finds nothing). So no page, old or new, can
   leak it there and still work.
-- Nothing else about the proof changes: the same code-and-phone match, the
-  booking's [link](#links-that-open-a-booking) (`t`) on the lookup in place
-  of the phone, the signed-in account on booking again, and the same
-  [lookup limit](#rate-limiting) of 20 in 10 minutes, counted per client
-  address in one bucket for all of them.
+- The [lookup limit](#rate-limiting) is 20 in 10 minutes per client address,
+  shared across these routes. The code and phone are a lookup hint, never
+  permission (S38): seeing the booking whole, cancelling it or a series' weeks,
+  every other change by code and its door code need its signed link (in
+  `X-Booking-Link`, or `token` in a change's body) or the signed-in account it
+  is on (`mayManageBooking`, `mayManageSeries` in
+  `src/lib/booking-management.ts`; which accounts a booking is on, and so who
+  may do what, is [one table](../features/booking.md#who-may-do-what-with-a-booking)),
+  and otherwise answer `BOOKING_MANAGEMENT_REQUIRED`. My Booking, opened by the link, holds it and
+  sends it with each request its panels make (`holdBookingLink`).
 - What they answer with a booking is `Cache-Control: private, no-store`, since
   a cache keyed by address alone would not see the phone that proved it.
 - Nothing logs the header: the error log keeps a request's path without its
   query and none of its headers (`src/instrumentation.ts`,
   `src/lib/error-log.ts`), and the deploy kit's proxy keeps no access log.
 
+The staff dashboard does the same (B153, as the owner decided on 15 December 2026): the counter's customer lookup, participants by a guardian's number, a
+customer's note history, the personal data export and entry with no set time send the number in that header, and
+taking a booker off a company account sends it in the `DELETE` body; the routes read it from there only. The export is
+fetched and saved from the answer, never followed as a link, so the browser's history keeps no number. Staff scope,
+the lookup limit and the activity log are as before. A proxy put in front of the app must not log request headers.
+
 Checked in `tests/booking-phone.test.ts` (every read: a phone in the address
 not read; the header found, answered privately, a wrong number not found; the
 link and the account still accepted; the limit shared; an error filed without
-the header; no page's request address in `src` carrying `phone=` but staff
-routes'), with each page's request in its component test. Staff routes under
-`/api/admin` still take a customer's phone in their query string (B153,
-[known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
+the header; no page's request address in `src`, a customer's or staff's,
+carrying `phone=`), with each page's request in its component test.
 
 ## Private links and who decides approvals
 
@@ -385,6 +411,18 @@ per client IP (`src/lib/rate-limit.ts`), returning `429` with `Retry-After`:
 | The MCP server without a key | 60 per minute ([MCP server](../integrations/mcp.md)); with a key, the public API's 120 per minute per key; signed in from an assistant, 120 per minute per connection |
 | Registering an AI assistant's connector (`/api/oauth/register`) | 30 per hour (a provider registers for all its users from few addresses) |
 | Exchanging or revoking an assistant's tokens (`/api/oauth/token`, `/api/oauth/revoke`) | 600 per 10 min (every connection of a provider refreshes from few addresses; the tokens cannot be guessed) |
+| A [group plan](../features/group-planning.md) (`/api/plans`, `/api/plans/<link>/…`) | Making one, and each kind of change by its organiser (closing, a court, the booking, a restart, the pay link, the voting mode) or a follower's following, 10 per hour per account each (`planCreate`); votes 30 per 10 min per address (`planVote`), and on a verified plan per account too; the pay link's redirect counts with the split reads above. The plan's own link is 144 random bits, so its other reads (the calendar, the game) are not limited |
+| Saving a [Make It Happen](../features/matchmaking.md#make-it-happen) request, letting it count in venues' demand or letting players propose a session with it (`/api/my/play-intents`), and proposing or accepting a [session between two players](../features/matchmaking.md#sessions-proposed-between-two-players) (`/api/my/session-proposals`) | 10 per hour per account (`playIntent`); proposals are also held to 5 a day and 3 waiting at once per account (`PROPOSALS_PER_DAY`, `OPEN_PROPOSALS`) |
+| A manager's [Fill My Empty Courts](../features/pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour) (`/api/admin/court-fill`) | Reading a day's empty hours 30 per 10 min, approving a code 10 per hour and changing the venue's limits 20 per hour, per staff account (`courtFillRead`, `courtFillApprove`, `courtFillSettings`); the demand band 40 readings a day per venue, whoever reads it, past which it is withheld and the hours still answered (`courtFillDemand`, [the privacy review](privacy.md#venues-demand-the-privacy-review)) |
+| An Edge gateway's health report (`/api/v1/edge/heartbeat`) | One accepted every 10 seconds per gateway (`429` with `Retry-After` sooner), within the key's 120 per minute ([Edge gateway monitoring](../integrations/external-api.md#edge-gateway-monitoring)) |
+| Asking for a booking's link again (`/api/bookings/recover`), claiming one by the account's checked number (`/api/bookings/claim`), checking a class's promo code (`/api/classes/promo`), and a customer asking for a counter code for a first-time offer (`POST /api/me/counter-promo`) | The booking lookup's 20 per 10 min (the link again: also six an hour per address, and one email per booking per 15 minutes and three a day, past which nothing is sent and the answer is the same); the claim counts in the lookup's; the last two count in booking creation's 20 per hour per address, the counter code also 30 an hour per account (`counterPromoIssue`); cancelling one is never counted |
+| Staff looking a customer's six-digit counter code up (`POST /api/admin/counter-promo`, [ADR 0110](decisions/0110-a-six-digit-counter-code-finds-a-permission-kept-on-the-server.md)) | 120 an hour per staff account, right or wrong (`counterPromoLookup`); wrong codes only: 5 per 15 min per staff account (`counterPromoFailures`) and 20 per 15 min for the venue's staff together (`counterPromoVenueFailures`), after which lookups are refused for the rest of the window (`PROMO_COUNTER_LOCKED`), whatever code is sent. Each lookup counts as a wrong one until it is answered, so lookups sent at once get no more (S63). Every wrong code gets the same answer |
+
+**Turning something off is never refused by a limit.** Stopping a plan's emails, taking a plan's pay link off,
+removing a saved Make It Happen request or withdrawing it from venues' demand or from proposals, and declining,
+withdrawing, blocking or reporting from a proposed session is not counted; only turning each on
+is, so a person can always withdraw what they agreed to (`tests/group-plans.test.ts`, `tests/play-intents.test.ts`,
+`tests/session-proposals.test.ts`).
 
 **Many customers behind one network** (a venue's own Wi-Fi, a mobile carrier's shared
 address) count together against every per-address number above (a venue's staff making

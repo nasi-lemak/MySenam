@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { money } from "@/lib/region";
+import "@/lib/phrases/booking";
 
 /** A dearer coach's difference on a paid lesson, as the customer sees it (lib/lesson-coaches.ts coachDifferences). */
 export interface CoachDifferenceItem {

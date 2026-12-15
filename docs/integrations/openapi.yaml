@@ -251,6 +251,49 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Refused" }
         "422": { $ref: "#/components/responses/BadRequest" }
+  /edge/heartbeat:
+    post:
+      tags: [devices]
+      summary: Report latest edge health with a gateway's health key, or a registered venue-wide occupancy key
+      description: A gateway's own health key (scope health, ADR 0106), or a venue-wide occupancy key registered before gateways had keys of their own. No hardware commands returned.
+      security:
+        - apiKey: [health]
+        - apiKey: [occupancy]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, mode, pollSeconds, snapshot, circuits]
+              properties:
+                version: { type: string, pattern: '^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$' }
+                mode: { type: string, enum: [dry_run, apply] }
+                pollSeconds: { type: integer, minimum: 15, maximum: 300 }
+                snapshot: { type: string, enum: [ok, unavailable] }
+                circuits:
+                  type: array
+                  minItems: 1
+                  maxItems: 64
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, state]
+                    properties:
+                      id: { type: string, pattern: '^[a-z][a-z0-9_-]{0,47}$' }
+                      state: { type: string, enum: [checked, override, fault, not_checked] }
+      responses:
+        "200":
+          description: Report accepted
+          content:
+            application/json:
+              schema: { type: object, required: [ok], properties: { ok: { const: true } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/NoKey" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { description: Report exceeds 8192 bytes }
+        "429": { description: Too many reports }
   /occupancy:
     get:
       tags: [devices]
@@ -487,7 +530,8 @@ components:
         A venue's key. Scopes, each reaching what the one before it does except entry: availability (the venue and availability),
         occupancy (also what occupies each court, bookings without anything personal, the change feed; `ms_o_` keys), read (bookings
         whole, the waiting lists), write (books, cancels, takes people off, queues; a test key's bookings are tests). entry stands
-        apart: the entry endpoints and nothing else.
+        apart: the entry endpoints and nothing else. health (`ms_h_` keys, a gateway's only) reports the gateway's health and reads
+        nothing. A gateway's occupancy key reads only the courts it was given, on /venue, /bookings, /occupancy and /changes.
   parameters:
     Code:
       name: code

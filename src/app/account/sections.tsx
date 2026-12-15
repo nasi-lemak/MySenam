@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { T } from "@/lib/i18n";
 import { buttonClass } from "@/components/ui/Button";
+import "@/lib/phrases/account";
 
 /** One part of the account hub, for its in-page menu. */
 export interface HubSection {

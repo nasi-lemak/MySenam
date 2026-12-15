@@ -190,16 +190,19 @@ availability*, to the venue's page, never that there is none
 (`src/lib/next-free.ts`, `src/components/home/NextFreeLine.tsx`,
 `GET /api/venues/next-free`).
 
-- **Which time**: the earliest start [court search](#search-defaults-and-empty-results)
-  offers for the activity the page is about, else the first activity the card
+- **Which time**: the earliest publicly bookable board start, using the same
+  [court search](#search-defaults-and-empty-results) checks but not its display cadence,
+  for the activity the page is about, else the first activity the card
   prices (then named: *Badminton · Next available …*); an activity sold only as
   classes has none. Its length is the one asked in the front page's *More
   options*, else an hour; the resource is the cheapest free then. So the
   venue's hours that day and each resource's own, closures, each resource's
   rules (lengths, how far ahead and how much notice, launch windows,
   supervision), buffers, bookings, blocks and holds, and places left are the
-  search's own, as are the starts it offers (an hour's booking on the hour):
-  nothing is worked out twice.
+  search's own. Card mode stops at the first eligible start of each resource
+  and compares them, including a late business-date start with the next
+  calendar date's own starts. Ordinary search keeps its existing cadence.
+  A prior business date is not offered while checkout rejects that date.
 - **Not offered**: a time that needs a sign-off or a certification (not
   everybody may book it) is passed over; a venue open to members only, or
   private, has none (its times are its members' or residents', and the card
@@ -207,7 +210,7 @@ availability*, to the venue's page, never that there is none
   has none.
 - **Bounded**: the cards of a page ask together, in one request (24 cards at
   most); the server searches once for each activity and day over every venue
-  still without a time, so a page whose venues all have a time today costs one
+  still without a settled time, so a page whose venues all have a time today costs one
   search, the same as three cards, and never more than 14 searches whatever is
   asked (`NEXT_FREE_MAX_SEARCHES`). The line keeps its height while it asks,
   so nothing below it moves. Measured on the test database (PGlite): a page of
@@ -379,15 +382,22 @@ the times, as ever. Nearest first near somewhere, else by name
 item 38). Where the venue sells a [day pass](pricing.md#day-passes) online
 that admits on one of those resources (a product marked *Day pass* and *Also
 sold online*, not retired, for that activity or any, at a venue taking
-payment online and not private), its card also names the cheapest: *Day
+payment online and not private), its search card lists all matching offers, cheapest first: *Day
 pass: Climb day, RM25*, how it is used (*bought online, then in and out all
 day on the day you first use it, within 30 days of buying it*; *on the day
 you buy it* for a one-day pass), how it differs from walking in where a
 walk-in is sold (*A walk-in is one entry, paid at the desk*), and *Buy a day
-pass*, to the passes on the venue's page, whose purchase sells it
+pass*, to that pass, shown first and marked among the venue page's passes.
+The front page's *Drop in* card names the venue's day pass beside the walk-in
+price, with its own link; where the venue sells several, it says how many and
+the lowest price and links to all of them, choosing none (the cheapest may be a
+child's or a weekend's). Signing in and adding a phone number come back to the
+pass chosen while it is still sold. Nothing is reserved, and nothing is bought
+until *Buy* on the venue's page, whose purchase sells it
 ([buying a pass online](pricing.md#buying-a-pass-online)). Search prices and
 sells nothing itself (`dayPassOffers` in `src/lib/store.ts`;
-`tests/drop-in-offer.test.ts`, `tests/components/search-shape.test.tsx`).
+`tests/drop-in-offer.test.ts`, `tests/components/search-shape.test.tsx`,
+`tests/components/day-pass-discovery.test.tsx`).
 
 **How many.** Where one booking of the activity counts people (places on a
 resource with them, players on a court priced per player), the form asks
@@ -578,11 +588,13 @@ today. A place typed keeps its name and the point it was found at; the
 phone's own position is never kept, only that it was *near you*, and the
 phone is asked again when the search runs. The same search is kept once, the
 newest first. Each has a × that forgets it at once (the focus moves to the
-next one), and *Clear all* forgets every one; a line under them says they
+next one), and *Clear all* forgets every one, including chips in other open
+homepage tabs and pages restored from the browser cache; a line under them says they
 stay on this device. A search for a way in or an activity no longer offered
 here is not shown. Nothing is sent to the server or kept in the account, so
 another device, or a private window, shows none
-(`tests/components/recent-searches.test.tsx`).
+(`tests/components/recent-searches.test.tsx`; the browser scenario
+`tests/uat/recent-searches.uat.ts`, not yet run).
 
 ## Facilities: what players compare
 
@@ -749,3 +761,45 @@ desk's tablet, add the site to its home screen and open it full screen in the
 brand's sky blue. The icon is drawn at `/app-icon/192` and `/app-icon/512` from the
 first letter of `SITE_NAME`, in ink on sky blue, so an install under its own name gets its own
 initial with no image files to make.
+
+### Getting here
+
+A venue manager (*Venue details* → *Getting here*) can publish an arrival note
+and up to six destinations, each a car park, an entrance or a drop-off point
+with its own name and either a pin (latitude and longitude) or written
+instructions, or both. The note carries what applies to everybody: building
+and floor, which court is which, where to check in, step-free access. A
+destination's note carries its own: charges, access hours, the walk from
+there. All of it is public venue information, so door codes and private
+contacts stay out of it. Nothing is filled in for a venue: a venue without
+these details offers directions to its own pin, or its address when it has
+no pin, and nothing else (`src/lib/venue-arrival.ts`; the links are
+`src/lib/arrival-directions.ts`).
+
+A destination's pin must be in the install's country and within 2 km of the
+venue's own pin, so swapped or mistyped numbers are refused rather than
+published. Each pin (the venue's, and each destination's) has its own
+directions: Google Maps, Apple Maps and Waze (Waze for a pin only); a
+destination with no pin has instructions only, never the venue's pin under
+its name. With destinations published, the venue's own directions are
+captioned *Directions to the venue*, so they are not read as one
+destination's.
+
+*Getting here* is on the venue page, on My Booking for a confirmed booking,
+and on the payment return page once paid. A new branch starts with its own
+location and no arrival details (`tests/facilities.test.ts`,
+`tests/components/arrival-and-share.test.tsx`).
+
+### Sharing a search with friends
+
+Search can share the activity, date, time window, duration, area, headcount and
+facility filters as a link (*Share search with friends*: copy, or WhatsApp).
+Each recipient sees current availability under their own access. The shared
+link omits the selected map pin, named participants and host-booking mode.
+Sharing the link creates no booking or hold (`tests/group-search-links.test.ts`).
+
+### Date polls for friends
+
+A group settling a date and a court on one link (a date poll, the organiser's
+date, a suggested court, the booking shown to the group, calendar entries and
+restarting after a cancellation) is [group planning](group-planning.md).

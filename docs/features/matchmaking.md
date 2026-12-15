@@ -3,12 +3,15 @@
 Authoritative for open games (players recruiting others to a court one of
 them has booked), suggested games and players, invitations and private games,
 waiting lists in a game, weekly games, community groups, emails of suggested
-games, a team with a booked pitch finding an opposing team, and blocking and
+games, a team with a booked pitch finding an opposing team, Make It Happen
+(one request across games, classes and courts, alternatives when nothing
+matches, and sessions proposed between two players), and blocking and
 reporting players.
 Status: [feature status](../product/feature-status.md#open-games-and-matchmaking).
 Design: [ADR 0016](../architecture/decisions/0016-matchmaking-on-open-games.md),
 for moving a game, [ADR 0018](../architecture/decisions/0018-moving-open-games-by-consent.md),
-and for finding an opponent, [ADR 0091](../architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md).
+for finding an opponent, [ADR 0091](../architecture/decisions/0091-finding-an-opponent-for-a-booked-pitch.md),
+and for sessions proposed between two players, [ADR 0111](../architecture/decisions/0111-sessions-proposed-between-two-players.md).
 
 ## Scope and roles
 
@@ -244,15 +247,23 @@ player and one friend, never a group (`joinWithFriend` in `src/lib/games.ts`,
   address is never looked up, and the link works once, for the account
   signed in with it. Nobody is put in a game, or charged, for somebody else:
   the friend accepts on their own and pays any share themselves, to the venue,
-  as any player does. Who may be invited, the game's rule on who may join,
-  adults only, blocks and a phone number are checked for the friend when they
-  accept, as for any invitation; a child is invited only within a community
-  group both belong to.
+  as any player does. The game's rule on who may join, adults only, blocks
+  and a phone number are checked for the friend when they accept, as for any
+  invitation, and so is who may be invited, except that a declared adult who
+  accepts a declared adult's invitation sent to their own address has agreed
+  to that one (B175; the owner's decision of 15 December 2026): it changes
+  nothing of whether they can be found or invited otherwise. A child is invited only within a community group both
+  belong to. An acceptance the rules refuse ends the invitation and passes
+  the kept place on at once, and the player is not told why (B176); a phone
+  number still to check, or a move of the game being decided, leaves it to
+  try again.
 - **Where the host lets everybody in**, the player is in at once and the
   friend's place is kept with theirs: it counts as taken until the friend
   accepts (they are then in, the place being theirs), turns it down (*I can't
   play* on the link), the invitation is withdrawn, the player leaves, or it
-  runs out, after 24 hours or at the game's start. A kept place that ends is
+  runs out, after 24 hours or at the game's start (a game moved to another
+  time moves that end to the new start, never past 24 hours from when the
+  invitation was sent, and never brings back one that ended). A kept place that ends is
   passed on as any freed place is (the waiting list first), and the player is
   emailed when their friend turns it down.
 - **Where the host decides**, the two are one request: nothing is held while
@@ -432,8 +443,12 @@ blocked the host, nobody the rule on who may join refuses, a child only within
 a group both sides joined, an adult only one the host may invite (in a group
 together, invitable, findable or related), within the daily limit; it stops
 at the limit. The host is told how many were invited, never who was left out
-or why. A weekly game opened from it invites nobody
-([known limitations](../roadmap/known-limitations.md#booking-and-availability-b), B166). Tested in
+or why. A weekly game opened from it (*Every week*) offers the same box,
+unticked, and invites them to its first game only (B166): later dates, and a
+weekly game carried on into the next weekly booking, copy no invitations, and
+anybody in the group given each week's roll call gets that roll call instead,
+so the count is of the others. An invitation is neither a place nor a payment;
+a second try the server refuses invites nobody. Tested in
 `tests/organise-again.test.ts` and `tests/components/game-details-ui.test.tsx`.
 
 ### How many a game looks for
@@ -713,6 +728,14 @@ emailed to take it or let it go; where the host decides, they become an
 ordinary request. Nobody is ever moved into a game without saying yes. The
 scheduler expires invitations and held places and passes each freed place on;
 each such notice carries a key, so a job run twice sends it once.
+
+Once a game has started, nobody's place changes by an answer: the server
+refuses accepting, declining, joining and stopping it, so `/games` offers none
+of them. The host's card says *This game has started* where *Stop the game*
+was, a request, invitation or held place left unanswered reads *The game
+started before this was answered*, and a game one plays in that has started
+is under the past games with the host's, not among those to come (staging walk
+of 15 December 2026, B228; `tests/components/games-screens.test.tsx`).
 
 ## Invitations, links and private games
 
@@ -1215,6 +1238,208 @@ hourly email, up to three). Each game is told once ever (`match_notices`), and
 the scheduler works through players in the order they were last looked at,
 25 at a time. Each email carries a key, so a run on two servers sends one.
 
+## Make It Happen
+
+`/make-it-happen` (on the marketplace only: a venue's own storefront and a
+single-venue install answer 404), linked under the home page's search and from
+Play. A player says what they want once: an activity, an area, a date in the
+next 14 days, an earliest and a latest start, a length (30 minutes to three
+hours), how many are coming with them included (1 to 12) and, if they like,
+the most each will pay. The form is a plain `GET`, so the request is in the
+address, can be shared and works without script; nothing is kept unless the
+player saves it.
+
+What comes back is read through the searches that already exist
+(`src/lib/make-it-happen.ts`), up to four of each, each linking to where it is
+done:
+
+- **Games to join.** For a signed-in player, the
+  [suggestion rules](#suggested-games-and-players) narrowed to the request
+  before ranking: the request's area and budget take the place of the
+  profile's point, distance and most per share, and every other hard
+  constraint stays. For a guest, public open games anybody may join that are
+  not for adults only (`findGames`). A game must start in the window, last at
+  least the length asked and have places nobody holds for the whole party; a
+  court paid in full takes no share.
+- **Classes.** That day's scheduled classes of the activity in the area,
+  starting in the window, with places for the whole party and a price per
+  person within the budget (`listClasses`). The class's own rules (who, ages,
+  level) are its enrolment's to check, as on the classes page.
+- **Courts.** Timed public starts from court search (`searchAvailability`, held
+  places past their time released first) whose total fits the party (the most
+  each will pay times the people). A court that needs a sign-off, is sold by
+  the game or gives its lane on arrival is left to the full search, which is
+  linked; with more courts in reach than search reads at once, only the link
+  is shown.
+- **Venues** offering the activity in the area, which says nothing about a free
+  time.
+
+With results shown, the form folds to a one-line summary of the request
+(activity, area, date, times, people) that opens to change it, so a phone opens
+on what was found; every card's text wraps inside it (nothing on the page is
+wider than a 390-pixel screen).
+
+Nothing is held, booked, joined or charged here: booking, joining and enrolling
+check eligibility, price and availability again.
+
+**Other players are found by ways that feed open games**, never by a game
+system of its own ([ADR 0016](../architecture/decisions/0016-matchmaking-on-open-games.md#amendment-of-15-december-2026-one-game-system-and-what-feeds-it)):
+*Find a court to host a game* (court search for hosting, then the
+[players suggested to hosts](#suggested-games-and-players), discoverable
+declared adults who answer an invitation); *Tell me when a game opens*
+([emails of suggested games](#emails-of-suggested-games), opt-in); the
+player's own preferences, to be suggested to hosts themselves (opt-in, declared
+adults only); and a saved request's own yes to
+[sessions proposed between two players](#sessions-proposed-between-two-players).
+Nobody is told that somebody else made a request unless both turned that on.
+
+### When nothing matches
+
+When a request finds no game, class or court at all as asked (and court search
+was not too broad to read), the page says so in one sentence (*Nothing matches
+all of that: no game, class or court for Badminton in Petaling Jaya on Tue 22
+Dec, starting 6:00 PM–7:00 PM.*) and, in place of the empty lists, offers at most
+four **close alternatives** (`src/lib/make-it-happen-alternatives.ts`,
+`src/components/play/MakeItHappenAlternatives.tsx`). Each is read from the same
+searches as the request, with court search's availability and today's price
+(the booking's total, any mandatory lights and fees included), and each leads
+with the one thing it changes:
+
+- **The nearest free time before or after** at a court in the area within budget,
+  up to two hours either side (*1 hour later*, *30 minutes earlier*);
+- **a public open game or a class** starting up to two hours either side, by the
+  same rules as the request's own games and classes;
+- **the same time in an area nearby**, at a venue within 15 km of the requested
+  area's venues' centre (*In Subang Jaya, within 5 km of Petaling Jaya*);
+- **a court at the time asked over budget**, saying by how much each (*RM15
+  more each than your budget*);
+- **a session with a compatible player**, for a request the player saved as it is
+  with proposals turned on, the court's half within their budget (*With Bee L., who
+  wants the same session: about RM20 each*), proposed from the card.
+
+Nothing is changed without saying so: an alternative keeps the activity, the
+date, the length and the party, and keeps the time, the area and the budget
+unless the change it names is that one. Nothing is invented, guaranteed or held:
+each is what the searches show now, and booking or joining checks again.
+Choosing one carries every detail through: a court opens on the venue's booking
+page with the court, date, start, length and places filled in; a game or class on
+its own card. They are ranked by how far each is from the request, by published
+points (`COST`): each half hour moved 1; another area 1, and 1 for every 2 km;
+over budget 1, and 1 for every 10% over; with a player 2; a class 1 more than a
+court at the same time; then by kind (court, game, class, player), start, price
+and venue, one of each kind and change. With nothing close either, the page says
+*Nothing close to it either. Try another date or area.*
+
+### Sessions proposed between two players
+
+Decided by the owner on 15 December 2026 (D5;
+[ADR 0111](../architecture/decisions/0111-sessions-proposed-between-two-players.md)):
+two players who each want to play the same thing at about the same time can be
+helped to make one session happen, built on open games, not beside them
+(`src/lib/session-proposals.ts`, `src/app/api/my/session-proposals/route.ts`,
+`src/components/play/`).
+
+- **Each says yes on their own request.** On a saved request, *Let compatible
+  players propose a session with me*: off by default, request by request, apart
+  from venues' demand and from being discoverable to hosts. Only a declared adult
+  with a confirmed email can turn it on (their word, never verified), on a request
+  for one person; a declared minor, or somebody who has not said, never can and is
+  never shown. Turning it off, removing the request, the request ending or the
+  account closing withdraws every proposal it allowed that is still waiting or
+  agreed.
+- **Who is shown, and why.** Under the request, *Players who want the same
+  session*: up to four others whose request has it on too, by fixed rules with the
+  reasons beside each. Hard constraints: the same activity, area, date and length;
+  start windows that overlap; a declared level for the activity, at most one step
+  apart; intensities that do not clash (either not minding is no clash); where both
+  gave a point in their [profile](#suggested-games-and-players), no farther apart
+  than the nearer of the two distances they travel; no block either way; fewer than
+  three missed games; no proposal between them that day already, none declined, and
+  neither with a session agreed for that activity that day; and a court that suits
+  both (below). Points rank the rest: the same level 25, one step 10; the same
+  intensity 10; up to 20 for being close, or 12 for the same area; 5 for a half
+  within both budgets. Ties go to the request waiting longest. Reasons read *Both
+  free to start Tue 22 Dec, 7:00 PM–8:00 PM*, *Within 5 km of each other*, *Both
+  intermediate*, *About RM20 each, within your budgets*. Where a public open game
+  suits the request with places for both, nobody is shown: the game comes first.
+  Only a player's three soonest requests with proposals on are read on the page.
+- **What each sees of the other:** a first name and initial (*Bee L.*), their level,
+  the distance band or the area, and the reasons, the hours both are free among
+  them; never their own window, point, phone number or email. The points behind
+  the reasons stay on the server: the page, the proposal kept and its view carry
+  each rule met and the distance band only, since the points for being close are
+  worked from the exact distance and would give it away (B241). What moving one's
+  own point or widening one's own window can still tell is S64
+  ([known limitations](../roadmap/known-limitations.md)).
+- **The session suggested** is a court from court search as anybody sees it now,
+  in the hours both are free, cheapest first: a public ordinary court (no sign-off,
+  not sold by the game or by lane) whose half (to the 50 sen) fits each one's
+  budget, at a venue within each one's travel distance that takes both (its refused
+  numbers, who it is for, missed games there). Its price is the court's total then,
+  lights and fees included, and half each.
+- **Suggesting it.** *Suggest this session to Bee L.* proposes it: found again on
+  the server by the same rules, refused in one answer however the other cannot be
+  proposed to (a block, a declined proposal, their request gone), so none can be
+  told apart. One proposal per pair, activity and date; suggesting again gives the
+  one there is; two suggesting to each other at once is both saying yes. At most
+  five a day and three waiting at once per person, and the hourly limit on saving
+  requests (`playIntent`). The other is emailed, through the outbox; it waits 24
+  hours at most, never past the session's start.
+- **Answering.** Under *Sessions suggested* the one proposed to says *Yes, let’s
+  play* or *Not this time*, under the proposal's row lock. A yes is refused if
+  either has since turned proposals off, removed or let the request end, said they
+  are under 18, missed three games, or blocked the other. *Not this time* sends
+  nothing and stops either suggesting again that day. Either can **withdraw** at
+  any time before it is a game, never limited; the other is told only if they had
+  said yes. Either can **block** the other from the proposal, after a confirm: it
+  ends every proposal between them, quietly (`blockFromProposal`); reporting them is
+  `POST /api/my/session-proposals` `report`, the platform's
+  [reports](#blocking-and-reporting).
+- **From a yes to a game.** Both said yes: the one who suggested it books. They see
+  *Book the court*, the venue's booking page with the court, date, time, length and
+  two places filled in, the ordinary booking and payment flow, nothing booked or
+  charged for them; the other is told the one who suggested it books and invites
+  them. Then, under the session, the proposer chooses their booking (of the
+  activity, on the date, in the area, for the length, starting in the hours both are
+  free: the suggested court or another) and *Open it as a game and invite Bee L.*:
+  an ordinary **private open game** for one more player, adults only, its share half
+  the court (none on a court paid in full), and the other invited by name with the
+  usual invitation email (`openGame`, `invitePlayer`), all or nothing. From then on
+  it is the game's: joining, paying the share to the venue, leaving and calling it
+  off are the game's own, and the proposal shows *See the game*. Two who said yes
+  have come across each other, for blocking, reporting and inviting.
+- **Kept**, for the two of them: what was suggested and how it stands, the week
+  after it ends; deleted a month after the session's date, and with either account
+  (the other told if they had said yes); in the data export without the other
+  person ([privacy](../architecture/privacy.md#make-it-happen-requests)).
+
+Not built: a party of more than one on either side, or a group of three or more
+(the invitation path takes one person); a proposal of an existing open game to two
+people at once (an open game that suits is shown instead).
+
+**Saved requests.** A signed-in player may keep a request for later (*Remember
+my play request*): the activity, area, date, times, length, party size and
+budget only, never a point, a contact or free text (`src/lib/play-intents.ts`,
+`POST /api/my/play-intents`). Up to ten active per account; saving the same one
+again keeps the one saved. Only its owner sees, runs again or removes it, on
+this page and from a link on their account page. A request ends at its latest
+start and is deleted by the scheduler (the outbox tick) and before each save;
+deleting the account deletes them, and the data export holds them. Saving one
+contacts nobody.
+
+**Counted in venues' demand only if the player agrees.** For each saved request
+separately, a declared adult with a confirmed email may let it count in the
+band venues see in
+[Fill My Empty Courts](pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour):
+only as one of at least ten distinct accounts for that area, activity and
+date, as a coarse band, from the day after it is let count, never with a name,
+contact, times or budget (`src/lib/court-fill-demand.ts`;
+[the privacy review](../architecture/privacy.md#venues-demand-the-privacy-review)).
+Turning it off, removing the request or the request ending takes it out at
+once. It is not consent to marketing, which stays each venue's own.
+
+The page is private: never cached, indexed or sent as a referrer.
+
 ## Play: the hub
 
 `/play` (*Play* in the menu, on a phone in its menu) is where somebody finds a
@@ -1460,6 +1685,9 @@ rating is never enforced as a level on a game. (A team that enters tournaments a
 | What each level means | `src/lib/level-hints.ts`, `src/components/LevelHint.tsx`, `src/app/games/GamesClient.tsx`, `src/app/games/HostTools.tsx` | `tests/level-hints.test.ts`, `tests/components/split-shares.test.tsx`, `tests/components/games-screens.test.tsx` |
 | The game card, the choices in the address, a game's summary, the invitation code, *Host a game* and the cost explained, a level far from the player's own | `src/components/games/`, `src/components/home/HomeDiscovery.tsx`, `src/app/games/GamesClient.tsx` | `tests/components/games-play.test.tsx`, `tests/components/games-screens.test.tsx` |
 | The bookings a game opens on (B112) and why the others cannot, *Book a court to host*, a player's own games in a fixed number of queries, emails that lead to the game | `src/lib/games.ts` (`hostableBookings`, `notHostable`, `myGames`, `findGames`), `src/app/api/games/hostable/route.ts`, `src/app/account/page.tsx`, `src/components/BookingBoard.tsx` | `tests/games-play.test.ts`, `tests/components/games-screens.test.tsx`, `tests/components/booking-friction.test.tsx` |
+| Make It Happen: one request across games, classes and courts; saved requests and the demand they may share | `src/lib/make-it-happen.ts`, `src/lib/play-intent.ts`, `src/lib/play-intents.ts`, `src/lib/court-fill-demand.ts`, `src/app/make-it-happen/page.tsx`, `src/app/api/my/play-intents/route.ts`, `db/migrations/0424_play_intents.sql` | `tests/play-intents.test.ts`, `tests/court-fill.test.ts` |
+| Make It Happen: alternatives when nothing matches | `src/lib/make-it-happen-alternatives.ts`, `src/lib/make-it-happen.ts`, `src/components/play/MakeItHappenAlternatives.tsx`, `src/components/play/session-text.ts` | `tests/make-it-happen-alternatives.test.ts`, `tests/components/session-proposals.test.tsx` |
+| Sessions proposed between two players: the request's own yes, the rules and reasons, proposing, answering, withdrawing, limits, blocks, the game it becomes | `src/lib/session-proposals.ts`, `src/lib/player-safety.ts` (`related`, `blockPlayer`, `reportPlayer`), `src/app/api/my/session-proposals/route.ts`, `src/app/api/my/play-intents/route.ts`, `src/components/play/ProposalConsent.tsx`, `src/components/play/SessionPlayers.tsx`, `src/components/play/SessionProposals.tsx`, `src/components/play/ProposeButton.tsx`, `db/migrations/0485_session_proposals.sql` | `tests/session-proposals.test.ts`, `tests/components/session-proposals.test.tsx` |
 | Visual acceptance, several players at once | | `tests/uat/matchmaking.uat.ts`, `tests/uat/community.uat.ts` |
 
 Which parts are verified, and how, is in

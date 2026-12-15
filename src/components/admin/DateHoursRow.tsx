@@ -157,27 +157,27 @@ export function DateHoursRow({ venue }: { venue: ManagedVenue }) {
       )}
 
       <div className="mt-3 flex flex-wrap items-end gap-2 text-xs">
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("c.date")}
           <input type="date" min={todayLocal()} value={form.date} onChange={(e) => update({ date: e.target.value })} className={`mt-1 ${input}`} {...(error ? { "aria-describedby": errorId } : {})} />
           <StaffDateWords value={form.date} />
         </label>
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("vn.opens")}
           <ClockField label={t("dh.opens")} value={form.openMin} onChange={(m) => update({ openMin: m })} className={`mt-1 w-28 ${input}`} />
         </label>
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("vn.closes")}
           <ClockField label={t("dh.closes")} value={form.closeMin} after={form.openMin} onChange={(m) => update({ closeMin: m })} className={`mt-1 w-28 ${input}`} />
         </label>
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("dh.for")}
           <select value={form.scope} onChange={(e) => update({ scope: e.target.value === "courts" ? "courts" : "venue" })} className={`mt-1 ${input}`}>
             <option value="venue">{t("dh.wholeVenue")}</option>
             <option value="courts">{t("dh.someCourts")}</option>
           </select>
         </label>
-        <label className="flex flex-col font-medium text-slate-500">
+        <label className="flex flex-col font-medium text-fg-muted">
           {t("vn.reasonOptional")}
           <input value={form.reason} maxLength={120} onChange={(e) => update({ reason: e.target.value })} placeholder={t("dh.reasonExample")} className={`mt-1 w-48 ${input}`} />
         </label>

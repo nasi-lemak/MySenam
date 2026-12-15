@@ -11,7 +11,9 @@ import { sportLabel, translateError } from "@/lib/i18n";
 import type { Team, TeamHistory } from "@/lib/teams";
 import { MessagesLink } from "@/components/MessagesLink";
 import { DateWords } from "@/components/DateWords";
+import { longDate, momentDay, region } from "@/lib/region";
 import { EnterTeam } from "../EnterTeam";
+import "@/lib/phrases/competitions";
 
 type Person = { id: number; displayName: string };
 
@@ -140,7 +142,7 @@ export default function TeamPage() {
       )}
       {captain && proposal && !proposal.toYou && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-slate-700" data-testid="captain-asked">
-          {t("tm.ui.captainAsked", { name: proposal.name, date: proposal.at.slice(0, 10) })}
+          {t("tm.ui.captainAsked", { name: proposal.name, date: longDate(momentDay(proposal.at, region().timeZone), t.locale) })}
           <button className={small} onClick={() => void call("POST", { action: "withdrawCaptain" })}>
             {t("tm.ui.withdrawCaptain")}
           </button>
@@ -261,7 +263,7 @@ export default function TeamPage() {
                 {team.invitations!.map((i) => (
                   <li key={i.id} className="flex items-center justify-between gap-2">
                     <span>
-                      {i.kind === "email" ? t("tm.ui.byEmail") : t("tm.ui.byLink")} · {t("tm.ui.runsOut", { date: i.expiresAt.slice(0, 10) })}
+                      {i.kind === "email" ? t("tm.ui.byEmail") : t("tm.ui.byLink")} · {t("tm.ui.runsOut", { date: longDate(momentDay(i.expiresAt, region().timeZone), t.locale) })}
                     </span>
                     <button className={small} onClick={() => void call("POST", { action: "withdrawInvitation", invitationId: i.id })}>
                       {t("tm.ui.withdraw")}
@@ -362,7 +364,7 @@ export default function TeamPage() {
                     {h.tournament}
                   </Link>{" "}
                   <span className="text-slate-500">
-                    {h.venue} · {h.startsOn}
+                    {h.venue} · {longDate(h.startsOn, t.locale)}
                   </span>
                   <ul className="mt-1 text-slate-600">
                     {h.results.map((r, i) => (
@@ -382,7 +384,7 @@ export default function TeamPage() {
                   <ul className="mt-1 text-slate-600">
                     {h.fixtures.map((f) => (
                       <li key={f.fixtureId}>
-                        {f.date} · {f.home ? t("tml.home") : t("tml.away")} {t("tm.ui.against", { team: f.opponent })}
+                        {longDate(f.date, t.locale)} · {f.home ? t("tml.home") : t("tml.away")} {t("tm.ui.against", { team: f.opponent })}
                         {f.score ? ` · ${f.won === null ? t("tm.ui.drew") : f.won ? t("tm.ui.won") : t("tm.ui.lost")} ${f.score}` : ""}
                       </li>
                     ))}

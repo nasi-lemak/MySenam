@@ -8,6 +8,7 @@ import { money } from "@/lib/region";
 import type { StaffText } from "@/lib/staff-text";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 interface Row {
   number: string;
@@ -79,7 +80,7 @@ export function ReceiptsPanel({ venues }: { venues: ManagedVenue[] }) {
       />
       {rows && rows.length === 0 && <p className="mt-2 text-sm text-slate-500">{t("rcp.none")}</p>}
       {rows && rows.length > 0 && (
-        <div className="mt-2 overflow-x-auto">
+        <ScrollRegion label={t("rcp.title")} className="mt-2">
           <table className="w-full min-w-[560px] text-sm">
             <tbody>
               {rows.map((r) => (
@@ -100,7 +101,7 @@ export function ReceiptsPanel({ venues }: { venues: ManagedVenue[] }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
     </section>
   );

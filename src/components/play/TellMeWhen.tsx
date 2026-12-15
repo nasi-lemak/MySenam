@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { sportLabel, translateError } from "@/lib/i18n";
 import { readJson } from "@/lib/read-response";
+import "@/lib/phrases/games";
 
 const LEVELS = ["beginner", "intermediate", "advanced", "competitive"] as const;
 

@@ -7,6 +7,7 @@ import type { TournamentDetail } from "@/lib/tournaments";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 type Call = (url: string, body: object) => Promise<{ ok: boolean; data: Record<string, unknown> }>;
 
@@ -121,7 +122,7 @@ export function SwissPerformancePanel({ tn, names, base, call }: { tn: Tournamen
         </div>
       ))}
 
-      <div className="overflow-x-auto">
+      <ScrollRegion label={t("sw3.pf.title")}>
         <table className="w-full min-w-[22rem]">
           <thead className="text-xs text-slate-500">
             <tr>
@@ -160,7 +161,7 @@ export function SwissPerformancePanel({ tn, names, base, call }: { tn: Tournamen
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
 
       {[...s.rounds].reverse().map((r) => (
         <details key={r.round} open={r === latest} className="rounded-lg border border-slate-200 p-3">

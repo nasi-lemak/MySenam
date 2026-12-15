@@ -2,6 +2,8 @@ import type { T } from "@/lib/i18n";
 import { formatMinute } from "@/lib/interval";
 import { bakuNote, showPoints, showValue, tiebreakValue } from "@/lib/swiss-columns";
 import type { Match, TournamentDetail } from "@/lib/tournaments";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import "@/lib/phrases/competitions";
 
 /**
  * A Swiss event for anybody (docs/features/tournaments.md#swiss-tournaments): the table after the rounds played, ranked by points and
@@ -35,7 +37,7 @@ export function SwissStandings({ t, x, names }: { t: T; x: TournamentDetail; nam
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 className="font-semibold">{t("swiss.ui.title", { played, total: s.roundsTotal })}</h2>
         <p className="mt-1 text-xs text-slate-500">{t("swiss.ui.rules", { list: s.tiebreaks.map((k) => t(`swiss.ui.tb.${k}`)).join(", ") })}</p>
-        <div className="mt-2 overflow-x-auto">
+        <ScrollRegion label={t("swiss.ui.title", { played, total: s.roundsTotal })} className="mt-2">
           <table className="w-full min-w-[20rem] text-sm">
             <thead className="text-xs text-slate-500">
               <tr>
@@ -83,7 +85,7 @@ export function SwissStandings({ t, x, names }: { t: T; x: TournamentDetail; nam
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
         {s.acceleration && s.acceleration.method === "baku" && (
         <p className="mt-2 text-xs text-slate-500">{t(bakuNote(s.acceleration).half ? "swb.ui.accel" : "swb.ui.accelFull", bakuNote(s.acceleration).params)}</p>
       )}

@@ -13,7 +13,7 @@ import {
 import { hashPassword } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { crossSiteRefusal, type RequestFacts } from "../src/lib/same-origin";
-import { contentSecurityPolicy, newNonce, securityHeaders, STAFF_CAMERA_SOURCE, staffCameraHeaders } from "../src/lib/security-headers";
+import { contentSecurityPolicy, newNonce, privatePageHeaders, securityHeaders, STAFF_CAMERA_SOURCE, staffCameraHeaders } from "../src/lib/security-headers";
 
 /**
  * What the market research called trust blockers before any venue sees the
@@ -91,7 +91,10 @@ describe("security headers", () => {
     expect(staff.get("Permissions-Policy")).toBe("camera=(self), microphone=(), geolocation=(self), payment=()");
     expect(STAFF_CAMERA_SOURCE).toBe("/admin/:path*");
     const rules = await (await import("../next.config")).default.headers!();
-    expect(rules.map((r) => r.source)).toEqual(["/:path*", "/admin/:path*", "/my-booking"]);
+    // Then the pages drawn for one person or reached by a link's secret, never cached and sending no referrer
+    // (privatePageHeaders): My Booking, a group plan, a split, a check-in QR, the account's plans and Make it happen.
+    expect(rules.map((r) => r.source)).toEqual(["/:path*", "/admin/:path*", "/my-booking", "/plan/:id", "/split/:token", "/checkin/:token", "/my-plans", "/make-it-happen"]);
+    for (const rule of rules.slice(2)) expect(rule.headers, rule.source).toEqual(privatePageHeaders());
   });
 
   it("makes a fresh, unguessable nonce for each response", () => {

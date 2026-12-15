@@ -31,6 +31,7 @@ import { formatMinute } from "@/lib/interval";
 import { AttendanceReport, LessonSettings, RegisterButton } from "./AttendancePanels";
 import { SessionMessagesSection } from "./SessionMessages";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const STATUS: Record<ClassStatus, StaffPhrase> = { scheduled: "cls.status.scheduled", cancelled: "cls.status.cancelled" };
 const ONLY: Record<string, StaffPhrase> = { women: "cls.onlyWomen", men: "cls.onlyMen" };
@@ -353,7 +354,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
       )}
 
       {classes && classes.length > 0 ? (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <ScrollRegion label={t("sh.tab.classes")} className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full min-w-[820px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -463,7 +464,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       ) : (
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
           {t("cls.none")}

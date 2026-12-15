@@ -15,7 +15,7 @@ export const PRIVATE_ANSWER = { "Cache-Control": "private, no-store" } as const;
 
 /** `fetch` options for such a read: never cached, the phone in its header (encoded, so whatever was typed can be sent). */
 export function withBookingPhone(phone: string): RequestInit {
-  return { cache: "no-store", headers: { [BOOKING_PHONE_HEADER]: encodeURIComponent(phone) } };
+  return { cache: "no-store", headers: { [BOOKING_PHONE_HEADER]: encodeURIComponent(phone), ...linkHeader() } };
 }
 
 /**
@@ -30,4 +30,28 @@ export function bookingPhone(req: { headers: Headers }): string | null {
   } catch {
     return raw;
   }
+}
+
+/** The header a request carries a booking's signed link in (lib/booking-management.ts `mayManageBooking`), never its address. */
+export const BOOKING_LINK_HEADER = "X-Booking-Link";
+
+/**
+ * The booking's signed link the page that has it open holds (My Booking, opened by its link): sent in `BOOKING_LINK_HEADER`
+ * with every request about that booking (`withBookingPhone`, `bookingJsonHeaders`), so each part of the page proves it as the
+ * page does, without each being handed it. Null where the page has none (a signed-in account proves it by its session).
+ */
+let heldLink: string | null = null;
+export function holdBookingLink(token: string | null): void {
+  heldLink = token;
+}
+const linkHeader = (token: string | null = heldLink): Record<string, string> => (token ? { [BOOKING_LINK_HEADER]: token } : {});
+
+/** The headers of a change to a booking found by its code and phone: JSON, with the link the page holds. */
+export function bookingJsonHeaders(): Record<string, string> {
+  return { "Content-Type": "application/json", ...linkHeader() };
+}
+
+/** A management refresh carries its existing signed link only in a request header. */
+export function withBookingManagement(phone: string, token: string | null): RequestInit {
+  return { cache: "no-store", headers: { [BOOKING_PHONE_HEADER]: encodeURIComponent(phone), ...linkHeader(token ?? heldLink) } };
 }

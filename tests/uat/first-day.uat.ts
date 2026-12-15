@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import type { Page } from "playwright-core";
-import { answerOnPage, confirmOnPage, dayAhead, fillContact, fitsScreen, gone, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
+import { answerOnPage, confirmOnPage, dayAhead, fillContact, fitsScreen, gone, openFold, openReportSection, scenario, signInOwner, signUp, url, weekdayDate, type Actor } from "./harness";
 import { canReadEmails, emailed } from "./uatc-support";
 
 /**
@@ -408,12 +408,19 @@ describe.skipIf(!marketplace || !canReadEmails())("a venue owner's first day", (
       await page.getByRole("button", { name: "This week" }).tap();
       const main = page.locator("main");
       await main.getByText(`of RM${online + cash} booked`).waitFor();
+      // How it was paid, and who the best customers are, sit in folds below the headline (docs/features/reporting.md):
+      // opened as the owner taps them.
+      await openFold(main.locator("details").filter({ has: page.locator("summary", { hasText: "Payment methods and adjustments" }) }));
+      await openReportSection(page, "report-customers");
+      await main.getByText("Customer BC Tester").first().waitFor();
       const text = await main.innerText();
       expect(text).toMatch(new RegExp(`COLLECTED\\s+RM${online + cash}\\s`, "i"));
       expect(text).toMatch(new RegExp(`Online\\s+RM${online}\\s`));
       expect(text).toMatch(new RegExp(`Cash\\s+RM${cash}\\s`));
-      // Two bookings, each paid: nothing still owed, and one booking is said as one (round 11, this scenario).
-      expect(text).toMatch(/STILL OWED\s+RM0\s+across 2 bookings/i);
+      // Two bookings, each paid: nothing still owed, and no count of bookings owing, since none does (only a balance above
+      // zero is counted: docs/features/reporting.md#definitions).
+      expect(text).toMatch(/STILL OWED\s+RM0\s/i);
+      expect(text).not.toMatch(/STILL OWED\s+RM0\s+across/i);
       expect(text).toContain("Customer BC Tester");
       expect(await fitsScreen(page)).toBeLessThanOrEqual(1);
     });

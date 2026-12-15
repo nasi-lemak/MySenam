@@ -1,5 +1,6 @@
 "use client";
 
+import { withBookingPhone } from "@/lib/booking-phone";
 import { readJson } from "@/lib/read-response";
 import { useState } from "react";
 import { useT } from "@/components/Language";
@@ -125,8 +126,8 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
           ? "/api/admin/participants?review=1"
           : how === "review"
             ? `/api/admin/participants?venueId=${venueId}&review=1`
-            : `/api/admin/participants?venueId=${venueId}&phone=${encodeURIComponent(phone)}`;
-      const res = await fetch(url, { cache: "no-store" });
+            : `/api/admin/participants?venueId=${venueId}`;
+      const res = await fetch(url, how === "everywhere" || how === "review" ? { cache: "no-store" } : withBookingPhone(phone));
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data));
       setFound(data.participants);

@@ -12,6 +12,7 @@ import { sportLabel, translateError } from "@/lib/i18n";
 import { businessType } from "@/lib/guide/business-types";
 import { decodeFit, guideAddress, selectionOf } from "@/lib/guide/public/select";
 import SalesCount from "@/components/fit/SalesCount";
+import "@/lib/phrases/for-venues";
 
 /** The form opened with a choice carried from the sales pages: one more in their daily totals (ADR 0100), nothing about who. */
 const REGISTER_START = [{ event: "register-start", subject: "fit" }];

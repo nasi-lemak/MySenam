@@ -20,12 +20,13 @@ import {
 import { sportLabel } from "@/lib/i18n";
 import { lengthLabel } from "@/lib/length-label";
 import { readJson } from "@/lib/read-response";
-import { addRecent, clearRecent, readRecent, recentKey, removeRecent, type RecentSearch } from "@/lib/recent-searches";
+import { addRecent, clearRecent, readRecent, RECENT_KEY, recentKey, removeRecent, type RecentSearch } from "@/lib/recent-searches";
 import { announce } from "@/components/ui/Announcer";
 import { intlTag } from "@/lib/region";
 import { addDays, todayISO } from "@/lib/time";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import "@/lib/phrases/home";
 
 /** Days offered, today first: the classes and games pages look two weeks ahead, and so does this. */
 const DAYS = 14;
@@ -135,6 +136,22 @@ export function HomeSearch({
     // Only the address read once; the choices write it from here on.
     wrote.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arriving
+  }, []);
+
+  // A clear in another tab (including clearing all browser storage), or a
+  // page restored from the browser's back/forward cache, must not keep showing
+  // the previous visitor's search chips.
+  useEffect(() => {
+    const refresh = () => setRecent(readRecent());
+    const changed = (event: StorageEvent) => {
+      if (event.key === RECENT_KEY || event.key === null) refresh();
+    };
+    window.addEventListener("storage", changed);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("pageshow", refresh);
+    };
   }, []);
 
   // The address follows the choices, without a new history entry for each one. The activity is written where it is not

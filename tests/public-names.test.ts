@@ -19,7 +19,7 @@ import { SESSION_COOKIE, createSession, registerUser, type User } from "../src/l
 import { guardianEntrant, type Entrant } from "../src/lib/competition-entrants";
 import { getDb } from "../src/lib/db";
 import { createLadder, joinAs as joinLadder, ladderDetail, myPlaces } from "../src/lib/ladders";
-import { createLeague, join as joinLeague, joinAs as joinLeagueAs, leagueDetail, managedLeague, myLeague, startSeason } from "../src/lib/leagues";
+import { createLeague, decideResult, join as joinLeague, joinAs as joinLeagueAs, leagueDetail, managedLeague, myLeague, startSeason } from "../src/lib/leagues";
 import { addManaged } from "../src/lib/managed-people";
 import { participantHistory } from "../src/lib/participants";
 import { saveProfile } from "../src/lib/player-profiles";
@@ -436,6 +436,24 @@ describe("box leagues", () => {
     expect(JSON.stringify(await leagueDetail(league.id, { forStaff: true }))).toContain(KID_FULL);
     expect((await managedLeague(f.guardian.id, league.id))[0].name).toBe(KID_FULL);
   });
+
+  it("names the other family's child by the public rule in decisions, voids and clearances, but keeps the guardian's own name", async () => {
+    const { f, league, kid, others } = await runningLeague();
+    const detail = (await leagueDetail(league.id, { forStaff: true }))!;
+    const match = detail.matches.find((m) => m.a === kid.id || m.b === kid.id)!;
+    const opposingId = match.a === kid.id ? match.b : match.a;
+    const opponent = others.find((u) => detail.people.some((p) => p.id === opposingId && p.name === u.name))!;
+    expect(opponent).toBeDefined();
+    const latest = async (email: string) => (await getDb().prepare("SELECT subject, body FROM messages WHERE recipient = ? ORDER BY id DESC LIMIT 1").get(email)) as { subject: string; body: string };
+    for (const decision of [{ winner: kid.id, walkover: true } as const, { void: true } as const, { clear: true } as const]) {
+      ok(await decideResult(match.id, adminId, decision));
+      const theirMail = await latest(opponent.email);
+      const ownMail = await latest(f.guardian.email);
+      expect(theirMail.body).toContain(KID_SHORT);
+      expect(JSON.stringify(theirMail)).not.toContain(KID_SURNAME);
+      expect(ownMail.body).toContain(KID_FULL);
+    }
+  });
 });
 
 describe("ladders", () => {
@@ -504,7 +522,8 @@ describe("rankings, the public API and the assistants' tools never list a child"
     expect(/tournament|league|ladder|entrant|participant/i.test(tools.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/description:\s*(?:\n\s*)?"[^"]*"/g, ""))).toBe(false);
     // `entry` is a venue's door asking whether somebody may come in: it names nobody beyond a first name and initial (ADR 0090).
     // `occupancy` and `changes` are a court's times and states for lights and doors, naming nobody (ADR 0090).
-    expect(fs.readdirSync(path.join(__dirname, "..", "src/app/api/v1")).sort()).toEqual(["availability", "bookings", "changes", "entry", "occupancy", "venue", "waitlist"]);
+    // `edge` is a venue gateway's health report: opaque circuit ids and states in, `{ ok }` out, naming nobody.
+    expect(fs.readdirSync(path.join(__dirname, "..", "src/app/api/v1")).sort()).toEqual(["availability", "bookings", "changes", "edge", "entry", "occupancy", "venue", "waitlist"]);
   });
 
   it("has no page metadata, structured data or share link that names an entrant", () => {

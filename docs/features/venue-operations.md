@@ -35,7 +35,12 @@ in. Tests: `tests/booking-extensions.test.ts` (the route),
 
 Check-in and no-show are mutually exclusive and self-correcting: a customer who
 the desk checked in cannot be flagged a no-show, and checking someone in at the
-desk clears a no-show it had already recorded when they turn up late. **A
+desk clears a no-show it had already recorded when they turn up late. A
+booking is a no-show only once it has started: the server refuses one before
+(`setNoShow`), so the day list offers *No-show?* only from the booking's start,
+and its question names where strikes are counted as the account's menu shows
+it (*Venue details → Cancellations, refunds and no-shows* for a branch's staff;
+staging walk of 15 December 2026, B229; `tests/components/bookings-tab.test.tsx`). **A
 customer's own check-in is not that**: see [self check-in is not verified
 attendance](#self-check-in-is-not-verified-attendance).
 
@@ -44,8 +49,11 @@ children booked by a parent; [booking for somebody else](booking.md#booking-for-
 the Attendance column also lists each of them, and staff mark who arrived,
 who did not, or clear it (`POST /api/admin/check-in` with `placeId` and
 `mark`; `markPlace` in `src/lib/store.ts`; `place_attendance`, migration
-0147). An arrival checks the booking in, within the same window; a no-show
-only once the booking has started, and never for somebody seen to arrive.
+0147). Pressing a person marks them arrived, or clears what was recorded; an
+arrival checks the booking in, within the same window. *no-show?* beside
+somebody not yet marked is offered only once the booking has started (as the
+booking's own *No-show?* is, and as the server holds to), and never for
+somebody seen to arrive: clear the arrival first.
 The booking is a no-show (a strike against its customer's number) only when
 everybody it names was one and nobody checked it in. Who recorded each is
 kept and logged. A class roster is already one person per enrolment. An
@@ -144,8 +152,14 @@ time) are gone around without being named. The activity log has `block.added`
 only when something was blocked, and `block.removed` only when something was
 released (`POST`/`DELETE /api/admin/blocks`, [HTTP routes](../architecture/http-api.md)).
 Each cell is named for a screen reader by court, time and state (*Court 2,
-3:00 PM, free*), not by the mark drawn in it. Tests:
-`tests/block-over-booking.test.ts`, `tests/components/schedule-block-refusal.test.tsx`.
+3:00 PM, free*: OPS-13). Where the cell draws something a person can say, a
+shared court's count or a booking's code, the name starts with it and the court,
+time and state follow (*0/25 — Court 1, 3:00 PM, 0 of 25 places taken*), so a
+voice-control user saying what they see reaches the cell (WCAG 2.5.3; the
+owner's decision D18, B188); a sign (·, ½, ⛔, —) is not said, the state says it
+in words. Tests: `tests/block-over-booking.test.ts`,
+`tests/components/schedule-block-refusal.test.tsx`,
+`tests/components/schedule-cell-names.test.tsx`.
 
 ### A walk-in at the counter
 
@@ -853,7 +867,8 @@ camera, or it is not allowed, the booking code is typed instead; that is the
 same check-in. The camera works on a secure page only (HTTPS) and is allowed
 on the staff dashboard alone ([security](../architecture/security.md#response-headers)).
 The code is read by the browser's own detector where it has one, else by
-jsQR, loaded only once the camera starts.
+jsQR, loaded only once the camera starts (`src/lib/qr-detect.ts`, which the
+counter form's *Scan QR code* for a counter code uses too).
 
 It is one request, `POST /api/admin/check-in` with the code's `token` (or a
 typed `code`) and `via` (`scan` or `code`), and the same rules as *check in*
@@ -870,7 +885,9 @@ is still to pay is shown, and taken there by the method staff press (as
   changes, however many times it is scanned;
 - **Not checked in**, in red, with why (too early, cancelled, another
   venue's booking, a code that is not a booking's, the venue's
-  [poster](#the-self-check-in-poster) in place of the customer's code).
+  [poster](#the-self-check-in-poster) in place of the customer's code, or a
+  customer's [counter code](pricing.md#a-first-time-code-at-the-counter) for a
+  first-time offer, which goes on the booking form instead).
 
 The same code is read again only once it has been out of view for four
 seconds (until then it is the same customer still holding up their phone),
@@ -1339,9 +1356,14 @@ MySenam cannot be reached are in [for devices](../integrations/external-api.md#f
 
 **Setting it up.** A manager makes a key *For a door or turnstile* under *Venues &
 staff → API and webhooks*. It is the venue's own by default and can call the entry
-endpoints and nothing else: it reads no booking and no customer's details. The
-venue's integrator programs the device with it and with the id of the resource it
-stands at. The hardware, its wiring, tailgating and anti-passback are the venue's.
+endpoints and nothing else: it reads no booking and no customer's details. *Which
+door it is for* binds it to one court or resource, so a key copied off one reader
+lets nobody in through another; *Any door at this venue* answers venue-wide. The key
+list says which. The venue's integrator programs the device with it and with the id
+of the resource it stands at, or runs the edge package's
+[local entry client](../../edge/README.md#local-entry-client). The hardware, its
+wiring, tailgating and anti-passback are the venue's, and so is every exit: people
+are let out by the venue's own hardware whether or not MySenam answers.
 
 **What a customer shows.** *Your entry code* on the account page and on My Booking
 (signed in): a QR code of a random code that is the account's alone, offered where it
@@ -1373,23 +1395,109 @@ asks the same functions the customer letting themself in asks.
   their entry, so *Here now* and the occupancy are right without waiting for the
   longest stay, which stays the backstop for anybody leaving another way.
 
+**Recorded is not passed through.** A door asking with `record` lets the person in on
+the record (and spends a pass's entry) before they go through. Where the door then
+does not open, or its answer was lost (the edge client says `outcome_unknown`), the
+entry stays in *Here now* as *came in by the door* until staff reverse it
+([below](#reversing-a-doors-admission)) or check it out. A second scan while in is
+`already_in`, never a second entry. MySenam never learns whether anybody went through:
+no door reports a passage, so a lost answer is no proof that nobody entered, and a
+reversal is no proof that they left.
+
+**Suspended venues.** What a suspension does at the door depends on its kind
+([ADR 0105](../architecture/decisions/0105-door-admission-reversal-and-suspension-kinds.md);
+`venueSuspension` in `src/lib/suspensions.ts`). A hold for an unpaid invoice
+(*commercial*) and the platform owner's *administrative* suspension keep letting in
+what customers already hold (a booking, membership, pass, day pass or travel visit),
+at the door, the self check-in and the desk, and sell nothing new: the desk's walk-in
+entry is refused (`NBK_SUSPENDED_NO_SALE`), as are counter sales and keys that write.
+A *security* suspension (the owner's choice under *Venues*, for compromised keys or a
+gateway, or another reason the doors must stop) lets nobody in by a door (reason
+`suspended`), the self check-in or the desk (`VENUE_SECURITY_SUSPENDED`), whatever they
+hold; exits still close entries, and the venue's own hardware always lets people out.
+Lifting it puts the doors back. The desk's door events and the go-live banner say
+which kind holds and what the doors do meanwhile.
+
+### Reversing a door's admission
+
+The person scanned, the door said yes, and they could not go through: the door did not
+open, they turned back, the answer was lost or somebody scanned by mistake. A member of
+the venue's staff (desk or manager) reverses it from the row in
+[recent door events](#recent-door-events) (`src/lib/entry-reversals.ts`,
+`POST /api/admin/door-events`, migration 0461; [ADR 0105](../architecture/decisions/0105-door-admission-reversal-and-suspension-kinds.md)):
+
+- **Within 15 minutes** of the admission (`REVERSAL_WINDOW_MINUTES`); after that it is
+  checked out like any entry.
+- **A door's admission only** (channel `device`): a desk or self check-in entry is
+  checked out instead, and a booking's arrival at a door spent nothing, so has nothing
+  to reverse.
+- **A reason from the list** (*The door or turnstile did not open*, *They turned back*,
+  *The door's answer was lost*, *Scanned by mistake*, *Something else*, which needs a
+  note of up to 200 characters).
+- **Exactly what it spent comes back, once:** a pass's entry (a ledger line `+1` with
+  this entry's id), a day pass's day where this admission used it, or a travel visit's
+  day where no other travel entry that day still counts it; a membership spent nothing.
+  The entry is closed as `reversed`, so it leaves *Here now*, the occupancy count, the
+  day's entries and the month's travel visits.
+- **Refused** where a door saw the person afterwards (out through an exit: they were
+  inside; or let through again), or they were let in again anywhere at the venue since.
+- **Once:** under the entry's row lock and a unique reversal per entry; a second
+  request, or two staff at once, gets the first reversal back (`already`) and nothing
+  is given back twice. Logged as `entry.reversed` (who, when, why, what came back).
+
+A reversal records staff's word that the person did not pass; MySenam cannot check it,
+and emergency egress is the venue's hardware, untouched by any of this.
+
+### Recent door events
+
+Under *Bookings*, beside *Entry without booking*, at a venue with a door key or door
+events: the venue's own desk and managers see what its doors were answered, newest
+first, 50 at a time with *Show older* (`src/lib/door-events.ts`,
+`GET /api/admin/door-events`, `src/components/admin/DoorEvents.tsx`). Each row has the
+time in the venue's time zone, a status pill in words (*Let in*, *Let in, reversed*,
+*Refused*, *Went out*, *Admission reversed*), the person as first name and initial or
+a booking by its code, the door, and the reason in words (a refusal's, or a
+reversal's with who did it, what came back and the note). A recorded admission says
+the door does not tell MySenam whether they went through; one only asked says nothing
+was recorded. Filters: kind, door, a day and a time of day. It refreshes every 20
+seconds while no reversal is being written, and fits a tablet.
+
+Never shown: a credential, PIN or token (none is kept), a phone number, an email or a
+full name. Kept as the door log is (180 days) and reversals as their entry (365 days)
+([privacy](../architecture/privacy.md#doors-and-turnstiles)).
+
+**Not shown, because MySenam has no record of it:** a confirmed passage, an outcome the
+door never received (*outcome unknown* is the gateway's own), a gateway that could not
+reach MySenam, and a lock's or turnstile's own feedback (known limitation B191).
+
 **What the door is told** is allowed or not, a reason, until when and, when allowed,
 the first name and initial: never a number, an email or a full name. Every answer is
 logged without personal data beyond the account's or booking's id, and kept as door
 codes shown are ([privacy](../architecture/privacy.md#doors-and-turnstiles)).
 
 **Not tried with a real door.** Tested against MySenam's own functions only
-([known limitations](../roadmap/known-limitations.md#the-public-api-and-webhooks-for-devices)).
+([known limitations](../roadmap/known-limitations.md#the-public-api-and-webhooks-for-devices));
+what is needed before a real lock, turnstile or access-control system is in
+[the edge guide](../../edge/README.md#before-a-real-lock-turnstile-or-access-control-system).
 
 Tested: `tests/entry-devices.test.ts` (the key reaches nothing else and no other key
-calls it; 600 a minute; a member in by the code with a short name only and logged; on
-the record as `device`, through again, out by the exit; no membership, an ended one, a
+calls it, an occupancy key included; 600 a minute; a key bound to one door answering
+for it only, in and out; a member in by the code with a short name only and logged; on
+the record as `device`, through again, out by the exit, an exit at a door that is not
+the venue's closing nothing; no membership, an ended one, a
 suspended one; the waiver; another venue's door; the induction when nobody is on the
 counter, for the door and the self check-in alike; a code made new and erasure; the
 same queries however many members; a booking while staffed and while not: unmanned,
-induction, paid, the window; the account's code finding its booking; another venue's
+induction, paid, the window; a booking's QR exit at another court closing nothing; the
+booking's QR telling whoever scans the check-in page nothing but the first name, time and
+code; the account's code finding its booking; another venue's
 booking and a short code refused; the account's route), `tests/components/entry-pass.test.tsx`
-and `tests/components/integrations-panel.test.tsx`.
+and `tests/components/integrations-panel.test.tsx`. Reversals and door events:
+`tests/entry-reversals.test.ts` (a pass's entry, a day pass's day, a travel visit and a
+membership; twice and two at once; the window; refused after an exit, a second pass or a
+desk entry; reasons and notes; another venue's staff; the view's kinds, filters, pages,
+names and redaction) and `tests/components/door-events.test.tsx`. Suspension kinds:
+`tests/suspension-kinds.test.ts`.
 
 ## People needing attention
 

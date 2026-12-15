@@ -64,7 +64,7 @@ export function courtDay(d: CourtDayLike): Record<string, unknown> {
     columnMinutes: d.grid,
     columns: d.slots.map((s) => ({
       at: clock(s.minute),
-      // What the column of time costs, at the court's rates.
+      // What the column of time costs, at the court's rates and with its lights (store.ts `slots`), before fees.
       price: s.rate,
       free: s.available,
       ...(s.partly ? { partly: true } : {}),

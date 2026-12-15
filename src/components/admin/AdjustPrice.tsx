@@ -105,12 +105,12 @@ export function AdjustPrice({ b, onDone }: { b: Row; onDone: () => void }) {
             {t("p8b.adj.free")}
           </label>
           {!free && (
-            <label className="flex flex-col font-medium text-slate-500">
+            <label className="flex flex-col font-medium text-fg-muted">
               {t("p8b.adj.newPrice")}
               <input type="number" required min={0} step={0.01} value={amount} onChange={(e) => setAmount(e.target.value)} className={`mt-1 w-24 ${input}`} />
             </label>
           )}
-          <label className="flex flex-col font-medium text-slate-500">
+          <label className="flex flex-col font-medium text-fg-muted">
             {t("p8b.adj.reason")}
             <input required minLength={5} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("p8b.adj.reasonExample")} className={`mt-1 w-64 ${input}`} />
           </label>

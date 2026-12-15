@@ -14,6 +14,7 @@ import CoachApprovals from "@/components/CoachApprovals";
 import PayOnline from "@/components/PayOnline";
 import { DocumentLink } from "@/components/ApprovalDocumentLink";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import "@/lib/phrases/account";
 
 /**
  * The customer's applications to be approved for an activity, and where they

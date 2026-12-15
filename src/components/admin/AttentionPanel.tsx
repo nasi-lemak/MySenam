@@ -28,6 +28,8 @@ import { reportToday } from "./today-signals";
 import type { CounterOwedSummary } from "@/lib/counter-owed-visibility";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
+import { StoppedAttempts } from "./StoppedAttempts";
+import type { StoppedAttemptWorklist } from "@/lib/booking-attempts";
 
 const REACH_STYLE: Record<UrgentNotice["reach"], string> = {
   unreachable: "bg-red-100 text-red-800",
@@ -124,6 +126,7 @@ export function AttentionPanel() {
     enquiries?: { total: number; items: EnquiryAttention[] };
     /** No-show marks players answered, passes and memberships ending, strikes, coaches with no email (lib/people-attention.ts, ADR 0072). */
     people?: PeopleData;
+    stoppedAttempts?: StoppedAttemptWorklist;
   } | null>(null);
   const [showRecent, setShowRecent] = useState(false);
   const [moveTo, setMoveTo] = useState<Record<string, string>>({});
@@ -202,7 +205,9 @@ export function AttentionPanel() {
   const overdueAccounts = data?.accountsOverdue ?? [];
   const enquiries = data?.enquiries ?? { total: 0, items: [] };
   const peopleLines = peopleLineCount(data?.people);
-  if (!data?.open || !data.recent || (enquiries.total === 0 && peopleLines === 0 && overdueAccounts.length === 0 && data.open.length === 0 && data.recent.length === 0 && overdue.length === 0 && paymentChecks.length === 0 && counterOwed.length === 0 && !guardians && coachConflicts.length === 0 && stranded.length === 0 && uncovered.length === 0 && moveRequests.length === 0 && overrideAlerts.length === 0 && flags.length === 0 && sgLines === 0 && compLines === 0)) return null;
+  const stopped = data?.stoppedAttempts;
+  const hasStopped = (stopped?.items.length ?? 0) > 0 || stopped?.more === true;
+  if (!data?.open || !data.recent || (!hasStopped && enquiries.total === 0 && peopleLines === 0 && overdueAccounts.length === 0 && data.open.length === 0 && data.recent.length === 0 && overdue.length === 0 && paymentChecks.length === 0 && counterOwed.length === 0 && !guardians && coachConflicts.length === 0 && stranded.length === 0 && uncovered.length === 0 && moveRequests.length === 0 && overrideAlerts.length === 0 && flags.length === 0 && sgLines === 0 && compLines === 0)) return null;
 
   /** Postpone a day's fixtures of a tournament or a team league to another day (ADR 0059). */
   async function postpone(d: { kind: CompetitionFixture["kind"]; ownerId: number; date: string }) {
@@ -288,6 +293,7 @@ export function AttentionPanel() {
   const reach = reachLabels(t);
   return (
     <section id="attention" className="rounded-xl border border-amber-300 bg-amber-50 p-4" aria-label={t("att.title")}>
+      {stopped && hasStopped && <StoppedAttempts data={stopped} refresh={load} />}
       {data.people && peopleLines > 0 && <PeopleAttention data={data.people} />}
       {compLines > 0 && (
         <div className="mb-3 space-y-1 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-amber-900" id="competition-attention" data-testid="competition-attention">

@@ -458,7 +458,9 @@ No custody order, identity number or other document is collected, and nothing is
 seat (`youthSeats` is empty), nothing is read or written in a youth thread (a guardian's read-only view included), and the
 child's first-use screen, the guardian's page, the organiser's group panel (inside its youth settings, closed until opened, so an
 organiser of adults is not told of it unasked) and the staff youth panel say *Youth messaging is not
-enabled on this install: it needs safeguarding and legal approval first*. A guardian can still switch it **off**, never on.
+enabled on this install: it needs safeguarding and legal approval first*; the organiser's panel reads it as an answer
+(`GET /api/groups/:id/youth` is `200` with `enabled: false`), not as a refused request, so the group page logs no error
+(staging walk of 15 December 2026, B232). A guardian can still switch it **off**, never on.
 **Adults' messaging is unaffected.** Stored data is kept and shown to nobody except safeguarding administrators for an **open case**
 (a report open or its restriction in force, an authority review or a request for a review open, or a legal hold); the staff panel
 counts the rest as *stored and shown nowhere*. Turning it on is the owner's deliberate decision after the [launch

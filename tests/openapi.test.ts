@@ -10,9 +10,12 @@ import { describe, expect, it } from "vitest";
 
 const root = path.join(__dirname, "..");
 const spec = fs.readFileSync(path.join(root, "docs/integrations/openapi.yaml"), "utf8");
-const SCOPES = ["availability", "occupancy", "read", "write", "entry"];
+// As `ApiScope` in src/lib/api-keys.ts; health is a gateway's own key (ADR 0106).
+const SCOPES = ["availability", "occupancy", "read", "write", "entry", "health"];
 
 /** `/bookings/{code}` → its methods, as the description lists them, each with the scope its `security` names. */
+const ALTERNATIVES: string[] = [];
+
 function described(): Map<string, Map<string, string | null>> {
   const out = new Map<string, Map<string, string | null>>();
   const lines = spec.split("\n");
@@ -33,8 +36,13 @@ function described(): Map<string, Map<string, string | null>> {
       out.get(route)!.set(method, null);
       continue;
     }
+    // An operation may list alternatives (a gateway's health key, or an older venue-wide occupancy key): the first is
+    // the scope the route asks for, and every one is collected so each is checked to be a real scope.
     const s = /^ {8}- apiKey: \[(\w+)\]$/.exec(line);
-    if (s && route && method) out.get(route)!.set(method, s[1]);
+    if (s && route && method) {
+      ALTERNATIVES.push(`${method} ${route} ${s[1]}`);
+      if (out.get(route)!.get(method) == null) out.get(route)!.set(method, s[1]);
+    }
   }
   return out;
 }
@@ -82,6 +90,7 @@ describe("the OpenAPI description", () => {
   it("names the key scope each operation needs", () => {
     for (const [route, methods] of described())
       for (const [method, scope] of methods) expect(SCOPES, `${method} ${route}`).toContain(scope);
+    for (const listed of ALTERNATIVES) expect(SCOPES, listed).toContain(listed.split(" ")[2]);
   });
 
   it("names the scope the route itself asks for", () => {
@@ -91,7 +100,8 @@ describe("the OpenAPI description", () => {
       const source = fs.readFileSync(file, "utf8");
       for (const [method, scope] of methods) {
         const body = source.slice(source.indexOf(`export async function ${method}`));
-        const asked = /apiCaller\(req(?:, "(\w+)")?\)/.exec(body)?.[1] ?? "read";
+        // The options after the scope (`{ courtScoped: true }`, ADR 0106) narrow what a key sees, never its scope.
+        const asked = /apiCaller\(req(?:, "(\w+)")?(?:, \{[^}]*\})?\)/.exec(body)?.[1] ?? "read";
         expect(asked, `${method} ${route}`).toBe(scope);
       }
     }

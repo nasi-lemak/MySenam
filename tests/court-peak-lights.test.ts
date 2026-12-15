@@ -24,8 +24,10 @@ import {
   createCourt,
   createPromoCode,
   createVenue,
+  extendBooking,
   findBookingByCode,
   getCourt,
+  getAvailability,
   quoteFor,
   rescheduleBooking,
   setPaymentStatus,
@@ -103,6 +105,17 @@ describe("a court's own peak hours", () => {
 });
 
 describe("a lights fee", () => {
+  it("includes mandatory lights once in the grid cell price, not just in the final quote", async () => {
+    const date = weekday();
+    const grid = (await getAvailability(venueId, date, "badminton")).find((row) => row.court.id === own.id)!;
+    const before = grid.slots.find((s) => s.minute === H(18))!;
+    const after = grid.slots.find((s) => s.minute === H(19))!;
+    expect(before.available).toBe(true);
+    expect(after.available).toBe(true);
+    expect(before.rate).toBe(40 * grid.grid / 60);
+    expect(after.rate).toBe(50 * grid.grid / 60);
+  });
+
   it("is charged for the part of a booking at or after its time, as a line of its own, not per player", () => {
     const q = priceBooking({ court: own, date: weekday(), span: { start: H(18), end: H(20) }, rules: { ...DEFAULT_PEAK, weekdayFrom: H(18), weekdayUntil: H(24) } });
     expect(q.lights).toBe(10);
@@ -143,6 +156,44 @@ describe("a lights fee", () => {
       .get(`booking:${made.booking.id}`)) as { total: number } | undefined;
     expect(note?.total).toBe(90);
     expect((await venueReport(venueId, date, date))!.lights).toEqual({ bookings: 0, amount: 0 });
+  });
+
+  it("keeps the sold lights threshold after the court changes it, without guessing legacy values (B165)", async () => {
+    const made = await createBooking({ courtId: own.id, date: weekday(), start: H(21), end: H(22), name: "Lights history", phone: phone() });
+    if (!made.ok) throw new Error(made.error);
+    const db = getDb();
+    expect(await db.prepare("SELECT lights_from_min FROM bookings WHERE id = ?").get(made.booking.id)).toMatchObject({ lights_from_min: H(19) });
+    try {
+      expect((await setCourtLights(own.id, { perHour: 10, fromMin: H(18) })).ok).toBe(true);
+      const sale = (await bookingSale(made.booking.id))!;
+      expect(sale.lines.find(l => l.lights)).toMatchObject({ amount: 10, description: "Lights from 7:00 PM", lights: { fromMin: H(19) } });
+      expect(sale.lines.reduce((sum, l) => sum + l.amount, 0)).toBe(made.booking.totalPrice);
+      // A pre-migration booking has no trustworthy threshold.
+      await db.prepare("UPDATE bookings SET lights_from_min = NULL WHERE id = ?").run(made.booking.id);
+      const legacy = (await bookingSale(made.booking.id))!.lines.find(l => l.lights)!;
+      expect(legacy).toMatchObject({ amount: 10, description: "Lights", lights: { fromMin: null } });
+      expect(receiptLineText(translator("ms"), legacy)).toBe("Lampu");
+      expect(receiptLineText(translator("en"), legacy)).toBe("Lights");
+    } finally {
+      await setCourtLights(own.id, { perHour: 10, fromMin: H(19) });
+    }
+  });
+
+  it("adds lights in fractions of the currency to an unpaid booking's extension, keeping the sold threshold (B165)", async () => {
+    // RM7.50 an hour for an hour more: a fractional amount the extension's own SQL must accept as it is.
+    expect((await setCourtLights(plain.id, { perHour: 7.5, fromMin: H(19) })).ok).toBe(true);
+    try {
+      const made = await createBooking({ courtId: plain.id, date: weekday(1), start: H(19), end: H(20), name: "Lit extension", phone: phone() });
+      if (!made.ok) throw new Error(made.error);
+      const extended = await extendBooking(made.booking.code, 60);
+      expect(extended).toMatchObject({ ok: true, until: H(21) });
+      const row = (await getDb().prepare("SELECT lights_fee::float AS lights, lights_from_min FROM bookings WHERE id = ?").get(made.booking.id)) as { lights: number; lights_from_min: number | null };
+      expect(row).toEqual({ lights: 15, lights_from_min: H(19) });
+      const sale = (await bookingSale(made.booking.id))!;
+      expect(sale.lines.find((l) => l.lights)).toMatchObject({ amount: 15, description: "Lights from 7:00 PM" });
+    } finally {
+      await setCourtLights(plain.id, null);
+    }
   });
 
   it("is not discounted by a promo code, which is for the court rate", async () => {

@@ -183,7 +183,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
                     type="button"
                     aria-label={t("acc.takeOff", { name: b.name })}
                     onClick={() =>
-                      send(`/api/admin/accounts/bookers?venueId=${venueId}&accountId=${a.id}&phone=${encodeURIComponent(b.phone)}`, "DELETE")
+                      send("/api/admin/accounts/bookers", "DELETE", { venueId, accountId: a.id, phone: b.phone })
                     }
                     className="text-slate-500 hover:text-red-600"
                   >
@@ -294,7 +294,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
         >
           <p className="w-full text-sm font-semibold">{t("fx4.acc.overdueTitle")}</p>
           <p className="w-full text-xs text-slate-600">{t("fx4.acc.blockHelp")}</p>
-          <label className="flex flex-col text-xs text-slate-500">
+          <label className="flex flex-col text-xs text-fg-muted">
             {t("fx4.acc.blockDays")}
             <input type="number" min={1} max={365} placeholder="30" value={blockDays} onChange={(e) => setBlockDays(e.target.value)} className={`${input} w-28`} />
           </label>
@@ -311,16 +311,16 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
         <input placeholder={t("acc.address")} aria-label={t("acc.address")} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={input} />
         <input placeholder={t("acc.taxNo")} aria-label={t("acc.taxNo")} value={form.taxNo} onChange={(e) => setForm({ ...form, taxNo: e.target.value })} className={input} />
         <div className="flex flex-wrap gap-2">
-          <label className="flex flex-1 flex-col text-xs text-slate-500">
+          <label className="flex flex-1 flex-col text-xs text-fg-muted">
             {t("acc.daysToPay")}
             <input type="number" min={0} max={90} value={form.termsDays} onChange={(e) => setForm({ ...form, termsDays: e.target.value })} className={input} />
           </label>
-          <label className="flex flex-1 flex-col text-xs text-slate-500">
+          <label className="flex flex-1 flex-col text-xs text-fg-muted">
             {t("acc.limitField")}
             <input type="number" min={1} step="0.01" value={form.creditLimit} onChange={(e) => setForm({ ...form, creditLimit: e.target.value })} className={input} />
           </label>
           {languages.length > 1 && (
-            <label className="flex flex-1 flex-col text-xs text-slate-500">
+            <label className="flex flex-1 flex-col text-xs text-fg-muted">
               {t("acc.invoicesInField")}
               <select value={form.locale || languages[0]} onChange={(e) => setForm({ ...form, locale: e.target.value })} className={input}>
                 {languages.map((l) => (

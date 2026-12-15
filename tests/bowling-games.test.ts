@@ -8,6 +8,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { POST as bookingsPost, GET as bookingsGet } from "../src/app/api/bookings/route";
 import { GET as quoteGet } from "../src/app/api/quote/route";
 import { POST as checkInPost } from "../src/app/api/admin/check-in/route";
@@ -239,7 +240,7 @@ describe("a lane given on arrival", () => {
     expect(booking).toMatchObject({ games: 2, laneOnArrival: true, totalPrice: 48 });
     expect(body.court.name).toBe(laneWords("en"));
     expect(JSON.stringify(body)).not.toContain(lane.name);
-    const looked = await (await bookingsGet(withPhone(get(`/api/bookings?code=${booking.code}`), who.phone))).json();
+    const looked = await (await bookingsGet(withPhone(get(`/api/bookings?code=${booking.code}&t=${bookingLinkToken(booking.code, booking.date)}`), who.phone))).json();
     expect(looked.court.name).toBe(laneWords("en"));
     expect(JSON.stringify(looked)).not.toContain(lane.name);
     const sent = (await getDb().prepare("SELECT subject, body, calendar FROM messages WHERE booking_id = ?").all(booking.id)) as { subject: string; body: string; calendar: string | null }[];
@@ -286,7 +287,7 @@ describe("a lane given on arrival", () => {
     expect(body.booking.checkedInAt).toBeTruthy();
     expect((await listActivity([venueId], { bookingCode: held.code })).map((a) => a.action)).toContain("booking.moved");
     // Now it is theirs, and named.
-    const looked = await (await bookingsGet(withPhone(get(`/api/bookings?code=${held.code}`), who.phone))).json();
+    const looked = await (await bookingsGet(withPhone(get(`/api/bookings?code=${held.code}&t=${bookingLinkToken(held.code, held.date)}`), who.phone))).json();
     expect(looked.court.name).toBe(free.name);
     // Its own lane checks it in where it is.
     const stay = await checkInOnLane(other.booking.code, taken.id);

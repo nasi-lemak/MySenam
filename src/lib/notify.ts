@@ -174,8 +174,9 @@ async function confirmedMessage(input: {
       calendar: calendarFor(bookings, shown ?? (group ? (b) => names.get(b.courtId)! : input.courtName), venue),
       locale,
       subject: series ? "msg.seriesSubject" : "msg.confirmedSubject",
-      // The email and the text message say the link opens the booking; WhatsApp sends the template Meta approved (msg.confirmed, lib/transports.ts).
-      body: series ? "msg.series" : "msg.confirmedLink",
+      // The email and the text message say the link opens the booking and the code and phone only find it (S38); WhatsApp
+      // sends the templates Meta approved (msg.confirmed, msg.series, lib/transports.ts).
+      body: series ? "msg.seriesLink" : "msg.confirmedLink",
       // A retried request must not confirm the same booking twice.
       dedupeKey: `confirmed:${code}`,
       vars: {
@@ -872,6 +873,8 @@ export async function tickOutbox(): Promise<DrainResult> {
     await step("reminders", async () => void (await notifyReminders()));
     // Players in somebody else's open game: the booking's reminder goes to its host only.
     await step("game-reminders", async () => void (await (await import("./games")).remindPlayers()));
+    await step("group-plan-notices", async () => void (await (await import("./group-plan-notices")).queueGroupPlanNotices()));
+    await step("play-intent-prune", async () => void (await (await import("./play-intents")).prunePlayIntents()));
     // What became of money paid back: made, failed, late, or the venue's to make (told once per change).
     await step("refund-notices", async () => void (await notifyRefundStates()));
   }

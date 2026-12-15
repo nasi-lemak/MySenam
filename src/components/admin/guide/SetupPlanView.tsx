@@ -16,6 +16,7 @@ import { fallbackExtras, loadJourney, writeGuide } from "./setup/api";
 import { GROUP_PHRASES } from "./setup/tabs";
 import { announce } from "@/components/ui/Announcer";
 import { STAFF_TAP } from "@/components/ui/Button";
+import "@/lib/phrases/dashboard";
 
 /**
  * The setup journey (docs/features/venue-guide.md#the-setup-journey; ADR 0028):

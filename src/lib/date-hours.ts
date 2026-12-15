@@ -1,4 +1,4 @@
-import { getDb, withTransaction } from "./db";
+import { getDb } from "./db";
 import { DAY_MINUTES, formatMinute, instantOf, merge, type Span } from "./interval";
 import { addDays, isValidDateString, todayISO } from "./time";
 import { venueZoneOf } from "./zones";
@@ -158,6 +158,38 @@ async function venueRow(venueId: number): Promise<{ id: number; time_zone: strin
   return (await getDb().prepare("SELECT id, time_zone, lat, lng FROM venues WHERE id = ?").get(venueId)) as
     | { id: number; time_zone: string | null; lat: number | null; lng: number | null }
     | undefined;
+}
+
+/** Effective overlaps at special-date boundaries, including court overrides and courts with no bookings.
+ * Called before and after an hours edit, within its transaction.
+ */
+export async function specialHoursOverlaps(venueIds: number[]): Promise<Map<string, { minutes: number; message: string }>> {
+  const result = new Map<string, { minutes: number; message: string }>();
+  if (venueIds.length === 0) return result;
+  const { venueCourtHours } = await import("./store");
+  for (const venueId of venueIds) {
+    const row = await venueRow(venueId);
+    if (!row) continue;
+    const today = todayISO(venueZoneOf(row));
+    const specials = (await readDateHours([venueId], addDays(today, -1), "9999-12-30")).get(venueId) ?? [];
+    const dates = [...new Set(specials.flatMap((d) => [d.date, addDays(d.date, 1)]))].filter((d) => d >= today);
+    const days = new Map<string, Awaited<ReturnType<typeof venueCourtHours>>>();
+    const day = async (date: string) => {
+      if (!days.has(date)) days.set(date, await venueCourtHours(venueId, date));
+      return days.get(date)!;
+    };
+    for (const date of dates) {
+      const eve = await day(addDays(date, -1));
+      const morning = new Map((await day(date)).map((h) => [h.court.id, h]));
+      for (const h of eve) {
+        const next = morning.get(h.court.id);
+        if (!next || h.closed || next.closed) continue;
+        const minutes = Math.max(0, h.closeMin - DAY_MINUTES - next.openMin);
+        if (minutes > 0) result.set(`${venueId}:${h.court.id}:${date}`, { minutes, message: `The evening before ${date} runs past that day's opening on ${h.court.name}. Close earlier, or open later.` });
+      }
+    }
+  }
+  return result;
 }
 
 /** The request read and checked, short of what is on the day. */
@@ -325,7 +357,8 @@ export async function setDateHours(
   venueId: number,
   input: DateHoursAsked
 ): Promise<{ ok: true; saved: DateHours[]; preview: DateHoursPreview; offersLetGo: number } | DateHoursRefusal> {
-  return withTransaction(async () => {
+  const { guardHoursEdit } = await import("./outages");
+  return guardHoursEdit<Awaited<ReturnType<typeof setDateHours>>>([venueId], async () => {
     const row = await venueRow(venueId);
     if (!row) return { ok: false, error: NO_VENUE };
     const zone = venueZoneOf(row);
@@ -367,7 +400,8 @@ export async function removeDateHours(
   venueId: number,
   ids: number[]
 ): Promise<{ ok: true; removed: DateHours[]; preview: DateHoursPreview | null } | DateHoursRefusal> {
-  return withTransaction(async () => {
+  const { guardHoursEdit } = await import("./outages");
+  return guardHoursEdit<Awaited<ReturnType<typeof removeDateHours>>>([venueId], async () => {
     const row = await venueRow(venueId);
     if (!row) return { ok: false, error: NO_VENUE };
     const zone = venueZoneOf(row);

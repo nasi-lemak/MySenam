@@ -6,6 +6,7 @@ import { useT } from "@/components/Language";
 import { formatMinute } from "@/lib/interval";
 import { shortDate } from "@/lib/region";
 import type { MyAttendanceLine } from "@/lib/attendance";
+import "@/lib/phrases/account";
 
 /** The child a link asked for (`#attendance-<participant id>`, from their row of the people the account manages), or null. */
 function askedFor(): number | null {

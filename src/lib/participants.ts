@@ -883,6 +883,13 @@ export async function bookingPlaces(bookingId: number): Promise<Place[]> {
  * Record who takes part on a booking just made, in its transaction: each
  * participant, and the customer where they take a place alongside them.
  * Nothing for a booking the customer takes alone.
+ *
+ * Put on by the venue (its counter, its own system: no account booking), each
+ * participant keeps the relationship it was booked through
+ * (`via_guardian_id`, migration 0475; ADR 0109): the one live guardian of
+ * theirs on the booking's number, which the venue's path required
+ * (lib/participant-bookings.ts `selectionAtVenue`). Two on that number, or
+ * none, and none is kept: the booking is then that guardian's through nobody.
  */
 export async function placeParticipants(
   bookingId: number,
@@ -894,10 +901,26 @@ export async function placeParticipants(
     await db
       .prepare("INSERT INTO booking_participants (booking_id, takes_part_as, name, added_by_user_id, added_by_admin_id) VALUES (?, 'customer', ?, ?, ?)")
       .run(bookingId, input.customerName, input.addedBy.userId ?? null, input.addedBy.adminId ?? null);
+  const byVenue = !input.addedBy.userId;
   for (const p of input.participants)
     await db
-      .prepare("INSERT INTO booking_participants (booking_id, takes_part_as, participant_id, name, added_by_user_id, added_by_admin_id) VALUES (?, 'participant', ?, ?, ?, ?)")
-      .run(bookingId, p.id, p.name, input.addedBy.userId ?? null, input.addedBy.adminId ?? null);
+      .prepare(
+        "INSERT INTO booking_participants (booking_id, takes_part_as, participant_id, name, added_by_user_id, added_by_admin_id, via_guardian_id) VALUES (?, 'participant', ?, ?, ?, ?, ?)"
+      )
+      .run(bookingId, p.id, p.name, input.addedBy.userId ?? null, input.addedBy.adminId ?? null, byVenue ? await relationshipOnNumber(bookingId, p.id) : null);
+}
+
+/** The one live relationship of this participant whose account's or recorded number is the booking's; null for none or several. */
+async function relationshipOnNumber(bookingId: number, participantId: number): Promise<number | null> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT g.id FROM bookings b JOIN participant_guardians g ON g.participant_id = ? LEFT JOIN users u ON u.id = g.user_id
+        WHERE b.id = ? AND length(phone_key(b.phone)) >= 7 AND g.revoked_at IS NULL AND g.archived_at IS NULL AND g.suspended_at IS NULL
+          AND (phone_key(u.phone) = phone_key(b.phone) OR phone_key(g.contact_phone) = phone_key(b.phone))
+        LIMIT 2`
+    )
+    .all(participantId, bookingId)) as { id: number }[];
+  return rows.length === 1 ? Number(rows[0].id) : null;
 }
 
 // ------------------------------------------------------------------ inductions

@@ -51,16 +51,37 @@ export interface Person {
 /**
  * The tab's choice, and the people this account manages to choose from.
  * `lazy`: ask the server only when somebody is chosen (the venue's grid, which
- * offers no choice of its own).
+ * offers no choice of its own). `signedOut`: the page already knows nobody is
+ * signed in, so nothing is asked that could only be refused.
+ *
+ * The choice is read from the tab once the page is in the browser, not as it is
+ * first drawn: the server has no tab to read, and a first render that differed
+ * from the server's would be thrown away by React (hydration error 418, B232).
  */
-export function useTaking(opts: { lazy?: boolean } = {}) {
-  const [chosen, setChosenOnly] = useState<string[]>(storedTaking);
+export function useTaking(opts: { lazy?: boolean; signedOut?: boolean } = {}) {
+  const [chosen, setChosenOnly] = useState<string[]>([]);
+  // Whether the tab's choice has been read yet: a search waits for it, so it is not asked twice.
+  const [read, setRead] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [people, setPeople] = useState<Person[]>([]);
   const lazy = opts.lazy === true;
+  const signedOut = opts.signedOut === true;
+  useEffect(() => {
+    const kept = storedTaking();
+    if (kept.length > 0) setChosenOnly(kept);
+    setRead(true);
+  }, []);
   const wanted = !lazy || chosen.length > 0;
   useEffect(() => {
     if (!wanted) return;
+    if (signedOut) {
+      // Signed out: nothing is anybody's here, and a choice kept from before is forgotten.
+      if (!lazy && storedTaking().length > 0) {
+        keepTaking([]);
+        setChosenOnly([]);
+      }
+      return;
+    }
     let live = true;
     fetch("/api/my/people", { cache: "no-store" })
       .then((res) => (res.ok ? readJson(res) : null))
@@ -82,12 +103,12 @@ export function useTaking(opts: { lazy?: boolean } = {}) {
     return () => {
       live = false;
     };
-  }, [wanted, lazy]);
+  }, [wanted, lazy, signedOut]);
   const setChosen = (next: string[]) => {
     keepTaking(next);
     setChosenOnly(next);
   };
-  return { chosen, setChosen, signedIn, people };
+  return { chosen, setChosen, signedIn, people, read };
 }
 
 /** Choose who is taking part: myself, any of the people this account manages, or several. */

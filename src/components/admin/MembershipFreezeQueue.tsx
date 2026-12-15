@@ -90,7 +90,7 @@ export function MembershipFreezeQueue({ venueId, onDecided }: { venueId: number;
               {r.reason && <div className="text-xs text-slate-700">{t("frz.cr.reason", { reason: r.reason })}</div>}
               <ManagerOnly may="membershipFreezeDecide">
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={() => decide(r, "approve")} className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700">
+                  <button type="button" onClick={() => decide(r, "approve")} className="rounded-md bg-emerald-700 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-800">
                     {t("frz.cr.approve")}
                   </button>
                   {declining === r.id ? (

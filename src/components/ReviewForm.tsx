@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { MAX_REVIEW_BODY } from "@/lib/types";
+import "@/lib/phrases/booking";
 
 /** Stars and a few words, with what will be shown and the rules said before posting. */
 export function ReviewForm({

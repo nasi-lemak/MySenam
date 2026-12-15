@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { refusal } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
 import { findBooking } from "@/lib/store";
+import { mayManageBooking } from "@/lib/booking-management";
+import { PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { currentLocale } from "@/lib/locale";
 import { cancelMovedLesson } from "@/lib/lesson-venue-moves";
 import { notifyBookingCancelled, tickOutbox } from "@/lib/notify";
@@ -29,6 +31,8 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const booking = await findBooking(code, phone);
   if (!booking) return NextResponse.json({ error: "Booking not found. Check the code and phone number." }, { status: 404 });
+  if (!(await mayManageBooking(req, booking, (body as Record<string, unknown>).token)))
+    return NextResponse.json({ error: "Open your signed booking link or sign in to manage this booking.", code: "BOOKING_MANAGEMENT_REQUIRED" }, { status: 403, headers: PRIVATE_ANSWER });
   const result = await cancelMovedLesson(booking);
   if (!result.ok) return refusal(result);
   // Online money goes back as the venue's policy for what it cancels has it, before the customer is told.

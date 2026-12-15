@@ -20,6 +20,7 @@ import { formatMinute } from "@/lib/interval";
 import { lengthsUpTo } from "@/lib/booking-rules";
 import { MAX_RECUR_WEEKS, type Booking, type PublicPolicy, type Sport, type StartOption } from "@/lib/types";
 import type { LinkChannel } from "@/lib/booking-source";
+import "@/lib/phrases/venue";
 
 /**
  * A day, a free time with the coach, a length, and who is coming: then a

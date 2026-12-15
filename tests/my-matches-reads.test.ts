@@ -9,8 +9,8 @@ import { accountAgenda } from "../src/lib/agenda-reads";
 import { registerUser, type User } from "../src/lib/auth";
 import { guardianEntrant, isEntrantRefusal, type Entrant } from "../src/lib/competition-entrants";
 import { getDb } from "../src/lib/db";
-import { answer, attachBooking, challenge, confirm as confirmLadder, createLadder, join as joinLadder, joinAs as joinLadderAs, report as reportLadder } from "../src/lib/ladders";
-import { confirmResult as confirmLeague, createLeague, join as joinLeague, joinAs as joinLeagueAs, reportResult as reportLeague, startSeason } from "../src/lib/leagues";
+import { answer, attachBooking, challenge, confirm as confirmLadder, createLadder, join as joinLadder, joinAs as joinLadderAs, ladderHousekeeping, myPlaces, ranksOf, report as reportLadder } from "../src/lib/ladders";
+import { confirmResult as confirmLeague, createLeague, decideResult as decideLeague, join as joinLeague, joinAs as joinLeagueAs, reportResult as reportLeague, startSeason } from "../src/lib/leagues";
 import { addManaged } from "../src/lib/managed-people";
 import { matchFeed } from "../src/lib/match-feed";
 import { answerReport as answerTournamentReport, reportResult as reportTournament } from "../src/lib/match-reports";
@@ -20,7 +20,7 @@ import { playDashboard } from "../src/lib/play-dashboard";
 import { saveProfile } from "../src/lib/player-profiles";
 import { authorise } from "../src/lib/public-name-consents";
 import { createBooking, createCourt, createVenue, listUserBookings } from "../src/lib/store";
-import { confirmFixture, createTeamLeague, enterTeam, generateFixtures, reportFixture, teamLeagueById, teamLeagueDetail } from "../src/lib/team-leagues";
+import { confirmFixture, createTeamLeague, enterTeam, generateFixtures, reportFixture, teamLeagueById, teamLeagueDetail, teamLeagueHousekeeping } from "../src/lib/team-leagues";
 import { acceptInvitation, createInviteLink, createTeam, teamView } from "../src/lib/teams";
 import { addDays, todayISO } from "../src/lib/time";
 import { createTournament, enter, enterAs, makeDraw, tournamentDetail, type TournamentInput } from "../src/lib/tournaments";
@@ -115,11 +115,24 @@ async function ladderOf(top: User | Entrant, low: User | Entrant, by: { top: Use
   };
   const a = await place(top);
   const b = await place(low);
-  const c = await challenge(by.low.id, l.value.id, b, a, opts.pending || opts.noTime ? {} : { onDate: addDays(today, 5), minute: 19 * 60 });
+  const proposal = opts.pending || opts.noTime ? {} : { onDate: addDays(today, 5), minute: 19 * 60 };
+  const c = await challenge(by.low.id, l.value.id, b, a, proposal);
+  // Preserve the B149 read-path fixture for pre-B156 data, explicitly seeded rather than
+  // allowing new conflicted challenges through the ordinary player action.
+  if (by.top.id === by.low.id) {
+    expect(c).toMatchObject({ ok: false, code: "LD_SHARED_ACCOUNT" });
+    const season = l.value.season!.id;
+    const ranks = await ranksOf(season);
+    const row = (await getDb().prepare(
+      `INSERT INTO ladder_challenges (ladder_id, season_id, challenger, challenged, challenger_rank, challenged_rank, proposed_on, proposed_min, proposed_by, created_on, respond_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+    ).get(l.value.id, season, b, a, ranks.find((r) => r.playerId === b)!.rank, ranks.find((r) => r.playerId === a)!.rank,
+      proposal.onDate ?? null, proposal.minute ?? null, proposal.onDate ? b : null, today, addDays(today, 3))) as { id: number };
+    if (!opts.pending) await getDb().prepare("UPDATE ladder_challenges SET status = 'accepted', agreed_on = proposed_on, agreed_min = proposed_min WHERE id = ?").run(row.id);
+    return { id: l.value.id, challengeId: row.id, top: a, low: b };
+  }
   if (!c.ok) throw new Error(c.error);
-  // One guardian on both sides (two children of theirs) answers for neither: accepted as the venue would.
-  if (!opts.pending && by.top.id === by.low.id) await getDb().prepare("UPDATE ladder_challenges SET status = 'accepted', agreed_on = proposed_on, agreed_min = proposed_min WHERE id = ?").run(c.value.id);
-  else if (!opts.pending) {
+  if (!opts.pending) {
     const accepted = await answer(by.top.id, c.value.id, { accept: true });
     if (!accepted.ok) throw new Error(accepted.error);
   }
@@ -531,6 +544,55 @@ describe("a match between two sides one account answers for (B149)", () => {
     expect((await myMatches(capQ.id)).find((m) => m.key === `team_league-${f.id}`)!.action.kind).toBe("confirm");
     expect(await confirmFixture(capQ.id, f.id)).toMatchObject({ ok: true });
     for (const who of mine) expect(await myMatches(who.id)).toEqual(await myMatchesByDetail(who.id));
+  });
+
+  it("a legacy same-account pending challenge lapses without a forfeit or rank movement (B156)", async () => {
+    const { season_id } = (await getDb().prepare("SELECT season_id FROM ladder_challenges WHERE id = ?").get(pending.challengeId)) as { season_id: number };
+    const before = await ranksOf(season_id);
+    await getDb().prepare("UPDATE ladder_challenges SET respond_by = ? WHERE id = ?").run(addDays(today, -1), pending.challengeId);
+    await getDb().prepare("UPDATE ladder_challenges SET reported_at = datetime('now', '-10 days') WHERE id = ?").run(ladder.challengeId);
+    await ladderHousekeeping();
+    expect(await getDb().prepare("SELECT status FROM ladder_challenges WHERE id = ?").get(ladder.challengeId)).toMatchObject({ status: "reported" });
+    const after = await getDb().prepare("SELECT status, winner, forfeit FROM ladder_challenges WHERE id = ?").get(pending.challengeId);
+    expect(after).toMatchObject({ status: "lapsed", winner: null, forfeit: false });
+    expect((await ranksOf(season_id)).map((r) => [r.playerId, r.rank])).toEqual(before.map((r) => [r.playerId, r.rank]));
+    // Nor is the guardian offered that challenge again: the other child's place is shown as one the venue arranges.
+    const low = (await myPlaces(parent.id, pending.id)).find((p) => p.playerId === pending.low)!;
+    expect(low.targets.find((tg) => tg.playerId === pending.top)?.not).toEqual({ code: "LD_SHARED_ACCOUNT" });
+  });
+
+  it("does not auto-confirm a reported fixture when legacy captaincy puts both sides under one account (B156)", async () => {
+    const f = captainsLeague.fixtures[0];
+    const other = f.home.name === "Kids Q" ? f.home.id : f.away.id;
+    const { team_id } = (await getDb().prepare("SELECT team_id FROM team_league_teams WHERE id = ?").get(other)) as { team_id: number };
+    // Re-use the valid previously reported fixture and its rubbers, modelling legacy data.
+    await getDb().prepare("UPDATE team_fixtures SET status = 'reported', reported_at = datetime('now', '-10 days') WHERE id = ?").run(f.id);
+    await getDb().prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(parent.id, team_id);
+    try {
+      expect(await confirmFixture(parent.id, f.id)).toMatchObject({ ok: false });
+      await teamLeagueHousekeeping();
+      expect(await getDb().prepare("SELECT status FROM team_fixtures WHERE id = ?").get(f.id)).toMatchObject({ status: "reported" });
+    } finally {
+      await getDb().prepare("UPDATE teams SET captain_user_id = ? WHERE id = ?").run(capQ.id, team_id);
+      await getDb().prepare("UPDATE team_fixtures SET status = 'confirmed' WHERE id = ?").run(f.id);
+    }
+  });
+
+  it("tells the guardian of both sides the venue's decision once, both children by name, and the rival by the public rule (S40)", async () => {
+    const ab = box.matches.find((m) => [m.a, m.b].includes(box.places[0]) && [m.a, m.b].includes(box.places[1]))!;
+    const vs = box.matches.find((m) => [m.a, m.b].includes(box.places[1]) && [m.a, m.b].includes(box.places[2]))!;
+    const count = async (email: string) => Number(((await getDb().prepare("SELECT COUNT(*)::int AS n FROM messages WHERE recipient = ?").get(email)) as { n: number }).n);
+    const latest = async (email: string) => (await getDb().prepare("SELECT subject, body FROM messages WHERE recipient = ? ORDER BY id DESC LIMIT 1").get(email)) as { subject: string; body: string };
+    const before = await count(parent.email);
+    const voided = await decideLeague(ab.id, ownerId, { void: true });
+    expect(voided.ok).toBe(true);
+    expect(await count(parent.email)).toBe(before + 1);
+    const own = await latest(parent.email);
+    for (const name of [HANA, NADIA]) expect(own.body).toContain(name);
+    expect((await decideLeague(vs.id, ownerId, { void: true })).ok).toBe(true);
+    // The rival's family reads the child as the public does; the guardian reads their own child in full.
+    expect(JSON.stringify(await latest(rival.email))).not.toMatch(/Omar Hakim/);
+    expect((await latest(parent.email)).body).toContain(HANA);
   });
 });
 

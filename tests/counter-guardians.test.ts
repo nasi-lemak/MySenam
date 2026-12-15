@@ -95,10 +95,10 @@ async function staffMember(venueId: number, name: string, role: "manager" | "des
   return { id: made.admin.id, name, cookie: `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(made.admin.id)).token}` };
 }
 
-const req = (url: string, method: string, cookie: string | null, body?: unknown) =>
+const req = (url: string, method: string, cookie: string | null, body?: unknown, phone?: string) =>
   new NextRequest(url, {
     method,
-    headers: { "content-type": "application/json", "x-forwarded-for": `10.88.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}) },
+    headers: { "content-type": "application/json", "x-forwarded-for": `10.88.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}), ...(phone === undefined ? {} : { "X-Booking-Phone": encodeURIComponent(phone) }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 const ctx = (id: number) => ({ params: Promise.resolve({ id: String(id) }) });
@@ -325,7 +325,7 @@ describe("the exception, a manager's only", () => {
     expect((await json(await accept(await adult("Someone Else"), { code: request.code, relationship: "parent", authority: true }))).code).toBe("PTC_INVITE_INVALID");
     expect((await accepts(dad, request.code)).as).toBe("pending");
 
-    const found = (await json(await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${venue}&phone=${kid.mumPhone}`, "GET", desk.cookie)))) as {
+    const found = (await json(await participantsRoute.GET(req(`http://localhost/api/admin/participants?venueId=${venue}`, "GET", desk.cookie, undefined, kid.mumPhone)))) as {
       participants: { id: number; requests: { id: number; status: string; consentPossible: boolean; acceptedName: string }[] }[];
     };
     expect(found.participants.find((p) => p.id === kid.id)!.requests).toEqual([

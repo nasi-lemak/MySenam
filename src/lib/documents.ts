@@ -83,7 +83,7 @@ export interface Line {
    * A booking's lights (migration 0382; lib/pricing.ts): from what time, so the receipt says it in the reader's
    * language (lib/receipts.ts `receiptLineText`). `description` stays as written, for the books.
    */
-  lights?: { fromMin: number };
+  lights?: { fromMin: number | null };
 }
 
 /** Where a line's names go in its words (`Line.who`). */
@@ -473,7 +473,7 @@ export async function bookingSale(bookingId: number): Promise<BookingSale | null
     .prepare(
       `SELECT b.code, b.user_id, b.name, b.phone, b.date, b.start_min, b.end_min, b.total_price::float AS total_price,
               b.shares_paid::float AS shares_paid, b.deposit_paid::float AS deposit_paid, b.tax_rate, b.status, b.payment_status, b.paid_via,
-              b.coach_fee::float AS coach_fee, k.name AS coach_name, b.lights_fee::float AS lights_fee, c.lights_from_min,
+              b.coach_fee::float AS coach_fee, k.name AS coach_name, b.lights_fee::float AS lights_fee, b.lights_from_min,
               b.concession_name, b.concession_off::float AS concession_off, b.concession_check, b.players,
               b.concession_preset, cn.name AS cn_name, cn.proof AS cn_proof, cn.preset AS cn_preset,
               c.name AS court_name, b.sport, c.venue_id,
@@ -571,7 +571,7 @@ export async function bookingSale(bookingId: number): Promise<BookingSale | null
           {
             description: b.lights_from_min !== null ? `Lights from ${formatHour(hoursOf(b.lights_from_min))}` : "Lights",
             amount: roundMoney(Number(b.lights_fee)),
-            lights: { fromMin: Number(b.lights_from_min ?? 0) },
+            lights: { fromMin: b.lights_from_min === null ? null : Number(b.lights_from_min) },
           },
         ]
       : []),

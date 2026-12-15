@@ -43,14 +43,15 @@ where something new belongs, is in [documentation](development/documentation.md)
 | Paying online, holds and deposits, stored credit and its ownership, gift vouchers, split costs, extras, counter sales, company accounts | [Payments and credit](features/payments-and-credit.md) |
 | Classes and terms, one-to-one coaching, women-only and men-only (for every programme) | [Programmes](features/programmes.md) |
 | Tournaments, competitions with divisions, competition rules and templates, results, corrections, box leagues, teams that persist across events, leagues of teams and fixture lists | [Tournaments and leagues](features/tournaments.md) |
-| Open games, suggested games and players, invitations, private games, weekly games, community groups, blocking and reporting | [Open games and matchmaking](features/matchmaking.md) |
+| Open games, suggested games and players, invitations, private games, weekly games, community groups, Make It Happen and sessions proposed between two players, blocking and reporting | [Open games and matchmaking](features/matchmaking.md) |
 | Messages between players: the contexts a conversation can be in, adults who opted in, text with no contact details, limits, a digest of notices that never carry the message, blocking, reports, moderation by the venue that owns the context; supervised youth groups (minors, with a guardian's consent, supervisors, never private; guardians who disagree; a reported adult is not told; the interim safeguards pending legal review: the launch switch, recorded custody decisions, restrictions and reviews, evidence and legal holds) | [Messages between players](features/player-messages.md) |
 | Check-in, unstaffed hours, equipment hire, notes, waivers, hire enquiries, booking alerts | [Venue operations](features/venue-operations.md) |
 | Check-in, unstaffed hours, who supervises a session (rosters, qualifications), equipment hire, notes, waivers, hire enquiries, booking alerts | [Venue operations](features/venue-operations.md) |
 | The venue sales page (`/for-venues`), how MySenam fits a kind of venue (public), the adaptive setup journey, the personalised operating playbook, contextual help | [The venue guide](features/venue-guide.md) |
-| Search, favourite venues, next free times on cards, near me, facilities, photos, reviews, notices, SEO, installing as an app | [Discovery](features/discovery.md) |
+| Search, favourite venues, next free times on cards, near me, facilities, getting here (arrival details and directions), sharing a search, photos, reviews, notices, SEO, installing as an app | [Discovery](features/discovery.md) |
+| Group plans: one link for a group's game, from a date poll to the booked court, calendar entries, the game and paying shares, and restarting on the same link (Save My Game) | [Group planning](features/group-planning.md) |
 | Reports, exports, sales journal, activity log | [Reporting](features/reporting.md) |
-| The marketplace: sign-up, going live, venue billing, suspension, storefronts | [Marketplace](product/marketplace.md) |
+| The marketplace: sign-up, going live, venue billing, suspension, storefronts, the map and its tiles | [Marketplace](product/marketplace.md) |
 | Countries, languages, SST/GST | [Regions and tax](product/regions-and-tax.md) |
 | Venue pricing tiers and cost assumptions | [Business: pricing](business/pricing.md); research in [go-to-market research](research/go-to-market/index.md) |
 
@@ -175,7 +176,19 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0101 A thin component layer of our own, and written rules for using the brand](architecture/decisions/0101-a-thin-component-layer-and-design-rules.md) ·
 [0102 A child's place on a team is the child's; authority is whoever acts for them now](architecture/decisions/0102-a-childs-team-place-is-the-childs.md)
 [0103 A booking attempt's bookings are linked to it as they are made, and a retry reads what became of it from them](architecture/decisions/0103-booking-attempts-linked-to-their-bookings.md) ·
-[0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md)
+[0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md) ·
+[0105 Staff reverse a door's admission the person could not go through, and a suspension's kind says what its doors do](architecture/decisions/0105-door-admission-reversal-and-suspension-kinds.md) ·
+[0106 A gateway has credentials of its own, one capability each, scoped to what it was approved for](architecture/decisions/0106-gateway-scoped-credentials.md) ·
+[0107 Edge remembers sessions in progress across restarts, and may switch lighting on offline only from a commissioned schedule](architecture/decisions/0107-edge-offline-holds-and-an-on-only-schedule.md) ·
+[0108 One definition per report term, money apart from capacity, and a sentence first in each section](architecture/decisions/0108-one-definition-per-report-term.md) ·
+[0109 A booking's link again, by email, at the counter or by a checked number; a child's counter booking on the guardian's account through their relationship](architecture/decisions/0109-booking-recovery-and-guardian-access.md) ·
+[0110 A six-digit counter code finds a permission kept on the server, never itself the authorisation](architecture/decisions/0110-a-six-digit-counter-code-finds-a-permission-kept-on-the-server.md) ·
+[0111 Sessions proposed between two players feed open games, by published rules](architecture/decisions/0111-sessions-proposed-between-two-players.md) ·
+[0112 A group plan's voting modes, its calendar identity, its payment link's consent and its retention](architecture/decisions/0112-group-plans-voting-modes-calendar-identity-and-retention.md) ·
+[0113 Fill My Empty Courts by unused court-hours, rechecked when approved and when used, with a reviewed demand band](architecture/decisions/0113-fill-my-empty-courts-by-unused-court-hours.md) ·
+[0114 The map's tiles come from one configuration, each with an origin-only referrer, and no test asks the provider for one](architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md) ·
+[0115 Changed benefits apply to an automatic renewal only after seven days' notice, and what decided each renewal is kept](architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md) ·
+[0116 The English customer phrases are in parts, each imported by the client modules that say it](architecture/decisions/0116-english-phrases-in-parts-imported-by-the-modules-that-say-them.md)
 
 ## Integrations
 
@@ -188,6 +201,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 | LHDN MyInvois e-invoicing | [MyInvois](integrations/myinvois.md) |
 | Live accounting: sending a venue's sales to Xero (set-up, mapping, the queue, the reconciliation, verifying against a demo company) | [Xero](integrations/xero.md) |
 | Public API, outgoing webhooks, Reserve with Google feeds | [External API](integrations/external-api.md) |
+| Independent venue edge gateway and lighting adapters | [Edge deployment](../edge/README.md) |
+| The edge package's local client of the entry endpoints (not door actuation), and what a real lock or access-control system still needs | [Local entry client](../edge/README.md#local-entry-client) |
 | The public API described in OpenAPI 3.1 (every `/api/v1` route, its scope and answer) | [openapi.yaml](integrations/openapi.yaml) |
 | Using MySenam from an AI assistant: the MCP server, its tools, keys, signing in from a connector (OAuth), changing settings, and personal data | [MCP server](integrations/mcp.md) |
 
@@ -213,7 +228,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 | What the pilot-completion round did after that, and the owner's open actions | [Pilot completion record](operations/pilot-completion-2026-11-08.md) |
 | The final bounded housekeeping round before the pilot: historical counter refunds, the owners' summary, email health, and two owner decisions traced | [Housekeeping record](audits/final-bounded-housekeeping-2026-11-09.md) |
 | What must be proven against the real services before the pilot (SES, B2, Billplz): the checks, the proof, today's results | [Pilot provider verification](operations/pilot-provider-verification.md) |
-| The questions for a Malaysian lawyer and, separately, the venue's tax adviser before the pilot takes a real customer: terms, privacy, payments and refunds, stored value, closure, retention, erasure, backups abroad, breach notification, providers, cancellation terms, liability, youth (pointer), and the unresolved MyInvois treatment of stored value; each item NOT REVIEWED | [Legal and tax review packet](operations/legal-review-packet-2026-11-08.md) |
+| The questions for a Malaysian lawyer and, separately, the venue's tax adviser before the pilot takes a real customer: terms, privacy, payments and refunds, stored value, closure, retention, erasure, backups abroad, breach notification, providers, cancellation terms, liability, youth (pointer), the unresolved MyInvois treatment of stored value, and automatic renewal with changed membership benefits in Malaysia and Singapore; each item NOT REVIEWED | [Legal and tax review packet](operations/legal-review-packet-2026-11-08.md) |
 | What the named pilot operator does each day and week, the incident procedures (application down, email failing, paid with no booking, not refunded, double claim, venue closing, provider failing, backup failing, breach, lost access), the start and end of day sheet and the escalation table; support cases (customers' *Report a problem*, venues' *Contact MySenam*, the owner's queue) and the platform overview | [Pilot daily operations](operations/pilot-daily-operations.md) |
 | Installs from before Postgres or before the rename from MudahTempah, and outages from before migration 0090 | [Legacy installs](archive/migrations/legacy-installs.md) |
 
@@ -229,6 +244,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 | How a game's shares could be settled once its court is paid in full, through the venue, from what Billplz, Stripe and the counter can do (December 2026): four models compared, the owner's open questions; nothing built (B113) | [Venue-mediated settlement for paid games](research/2026-12-12-venue-mediated-settlement-for-paid-games.md) |
 | Where to store and scan supporting documents, and at what cost (October 2026): object storage, on-demand scanners and GuardDuty compared with clamd on the 4 GB Droplet; a recommendation, not a decision | [Document storage and scanning costs](research/2026-10-27-document-storage-and-scanning-costs.md) |
 | Audits by date, and a tracker of the launch audit's open items | [Audits](audits/index.md) |
+| The refinement round after the integration: the owner's decisions D1 to D19, workstreams, staging walk, findings, tests | [Refinement tracker](audits/refinement-2026-12-15.md) |
+| The integration and review of the 54 draft pull requests of December 2026: what each became, findings, tests, decisions | [Integration tracker](audits/pr-integration-2026-12-15.md) |
 | The business-process audit of 6 November 2026: every finding with evidence and status, and what is left in order | [Findings register](audits/findings-register-2026-11-06.md) ([E to H](audits/findings-register-2026-11-06-e-to-h.md)), [remediation roadmap](audits/remediation-roadmap-2026-11-06.md), [the hardening round that followed](audits/hardening-2026-11-07.md) |
 | How the most used pages load and work on a mid-range phone over Malaysian mobile data (a lab measurement), their WCAG 2.1 AA check, and what was fixed, before and after (25 November 2026) | [Mobile speed and accessibility](audits/mobile-speed-and-accessibility-2026-11-25.md); measured again by `scripts/mobile-audit.mjs` ([testing](development/testing.md#mobile-speed-and-accessibility)) |
 | The same audit's workflow inventory, consistency matrix, state machines and owner decisions | [Inventory](audits/business-process-inventory-2026-11-06.md), [cross-domain consistency](audits/cross-domain-consistency-2026-11-06.md), [state transitions and recovery](audits/state-transitions-and-recovery-2026-11-06.md), [business decisions](audits/business-decisions-2026-11-06.md) |

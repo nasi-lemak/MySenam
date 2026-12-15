@@ -113,7 +113,7 @@ describe("teams", () => {
       await nadia.page.getByLabel("Their email address").fill(chloe.email);
       await nadia.page.getByRole("button", { name: "Send the invitation" }).click();
       await nadia.page.getByText("Invitation sent. It can be used once and runs out in 14 days.").waitFor();
-      await nadia.page.getByText(/by email · until \d{4}-\d{2}-\d{2}/).waitFor();
+      await nadia.page.getByText(/by email · until [A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} \d{4}/).waitFor();
       // The address is not shown back anywhere.
       expect(await said(nadia.page)).not.toContain(chloe.email);
       const mail = await emailed(owner, "platform", chloe.email, new RegExp(`^Nadia invited you to join ${teamName}$`));
@@ -222,7 +222,7 @@ describe("teams", () => {
       const rows = roster(nadia.page).locator("li");
       expect(await rows.filter({ hasText: "Mei" }).getByRole("button", { name: "Ask to captain" }).count()).toBe(0);
       await rows.filter({ hasText: "Ben" }).getByRole("button", { name: "Ask to captain" }).click();
-      await nadia.page.getByText(/^You asked Ben to captain the team on \d{4}-\d{2}-\d{2}\. You stay captain until they accept\./).waitFor();
+      await nadia.page.getByText(/^You asked Ben to captain the team on [A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} \d{4}\. You stay captain until they accept\./).waitFor();
       await roster(nadia.page).locator("li").filter({ hasText: "Ben" }).getByText("asked to captain").waitFor();
       // Nothing has changed yet: her captain's tools stay, and nobody else can be asked meanwhile.
       await nadia.page.getByRole("heading", { name: "Invite somebody" }).waitFor();

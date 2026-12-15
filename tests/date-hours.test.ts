@@ -15,6 +15,8 @@ import { saveCoach } from "../src/lib/coaching";
 import { getDb } from "../src/lib/db";
 import { listDateHours, previewDateHours, removeDateHours, setDateHours } from "../src/lib/date-hours";
 import { setHouseRules } from "../src/lib/house-rules";
+import { setCourtHoursChange, setHoursChange, updatePolicyKeepingBookings } from "../src/lib/dated-changes";
+import { createOutage, outagesMissingLateHours } from "../src/lib/outages";
 import {
   adminCancelBooking,
   blockSlots,
@@ -27,6 +29,8 @@ import {
   createVenue,
   getAdminSlots,
   getAvailability,
+  getCourt,
+  venueCourtHours,
   getBookingById,
   getVenueClosure,
   searchAvailability,
@@ -389,5 +393,70 @@ describe("the route: managers set them, the desk reads them", () => {
     expect(removed.status).toBe(200);
     expect((await listActivity([venueId])).some((e) => e.action === "hours.date_removed")).toBe(true);
     expect((await dateHoursRoute.DELETE(req(`${url}${venueId}/date-hours?ids=${rows[0].id}`, "DELETE", managerCookie), params())).status).toBe(404);
+  });
+});
+
+
+describe("hours edits must preserve special-date boundaries and outages (B159, B160)", () => {
+  async function isolated() {
+    const made = await createVenue({ name: "Hours Safety Hall", area: "PJ", address: "x", phone: "0312348181", openMin: at(8), closeMin: at(22) });
+    if (!made.ok) throw new Error("venue");
+    const c = await createCourt({ venueId: made.venue.id, name: "Safety Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!c.ok) throw new Error("court");
+    return { venue: made.venue.id, court: c.court };
+  }
+
+  it("refuses dated court hours and ordinary policy edits that overlap a court's special opening, even with no bookings", async () => {
+    const { venue, court } = await isolated();
+    const D = week(0);
+    expect(await setDateHours(venue, { date: D, openMin: at(1), closeMin: at(22), courtIds: [court.id] })).toMatchObject({ ok: true });
+    const own = Array.from({ length: 7 }, () => ({ open: at(8), close: at(26) }));
+    const change = await setCourtHoursChange((await getCourt(court.id))!, { from: addDays(D, -1), weekHours: own });
+    expect(change).toMatchObject({ ok: false, error: expect.stringContaining("runs past") });
+    const policy = await updatePolicyKeepingBookings({ court: court.id }, { weekHours: own }, [venue]);
+    expect(policy).toMatchObject({ ok: false, error: expect.stringContaining("runs past") });
+    const eve = (await venueCourtHours(venue, addDays(D, -1))).find((h) => h.court.id === court.id)!;
+    expect(eve.closeMin).toBe(at(22));
+    const safe = await setCourtHoursChange((await getCourt(court.id))!, { from: addDays(D, -1), weekHours: own.map(() => ({ open: at(8), close: at(24) })) });
+    expect(safe.ok).toBe(true);
+  });
+
+  it("gives late hours opened on an outage's last day to the outage, by special, dated or usual hours, so none is sold (B160)", async () => {
+    const { venue, court } = await isolated();
+    const other = await createCourt({ venueId: venue, name: "Open Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!other.ok) throw new Error("court");
+    // Within the booking window, so a refusal below is the outage's.
+    const D = addDays(todayISO(ZONE), 2);
+    const manager = await createAdmin({ name: "Hours Manager", email: `hours-${venue}@holiday.test`, password: "manager-pass-1", venueId: venue });
+    if (!manager.ok) throw new Error("staff");
+    expect(await createOutage({ courtId: court.id, startsOn: D, endsOn: D, adminId: manager.admin.id })).toMatchObject({ ok: true });
+    // Special hours past midnight on the outage's last day: saved, and the court out stays out for every minute of them.
+    expect(await setDateHours(venue, { date: D, openMin: at(8), closeMin: at(25) })).toMatchObject({ ok: true });
+    expect(await outagesMissingLateHours([venue])).toEqual([]);
+    expect((await venueCourtHours(venue, D)).find((h) => h.court.id === court.id)!.closeMin).toBe(at(25));
+    expect((await book(court.id, D, at(24))).ok).toBe(false);
+    expect((await book(other.court.id, D, at(24))).ok).toBe(true);
+    // Later still, on the same date: the hour opened now is the outage's too.
+    expect(await setDateHours(venue, { date: D, openMin: at(8), closeMin: at(26) })).toMatchObject({ ok: true });
+    expect(await outagesMissingLateHours([venue])).toEqual([]);
+    expect((await book(court.id, D, at(25))).ok).toBe(false);
+    expect((await book(other.court.id, D, at(25))).ok).toBe(true);
+    // Hours from a date and the usual hours, on an outage's last day with no special hours of its own.
+    const E = addDays(D, 2);
+    expect(await createOutage({ courtId: court.id, startsOn: E, endsOn: E, adminId: manager.admin.id })).toMatchObject({ ok: true });
+    expect(await setHoursChange(venue, { from: addDays(E, -1), openMin: at(8), closeMin: at(25) })).toMatchObject({ ok: true });
+    expect(await outagesMissingLateHours([venue])).toEqual([]);
+    expect(await updateVenue(venue, { closeMin: at(25) })).toMatchObject({ ok: true });
+    expect(await outagesMissingLateHours([venue])).toEqual([]);
+    expect((await book(court.id, E, at(24))).ok).toBe(false);
+    expect((await book(other.court.id, E, at(24))).ok).toBe(true);
+    // The day after the outage is the court's again, late hours and all.
+    const after = await book(court.id, addDays(E, 1), at(24));
+    expect(after, JSON.stringify(after)).toMatchObject({ ok: true });
+  });
+
+  it("checks a venue's details saved without its hours against nothing of the hours (B159, B160)", async () => {
+    const { venue } = await isolated();
+    expect(await updateVenue(venue, { name: "Hours Safety Hall Renamed" })).toMatchObject({ ok: true, venue: { name: "Hours Safety Hall Renamed" } });
   });
 });

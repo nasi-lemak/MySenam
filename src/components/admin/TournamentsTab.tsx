@@ -16,7 +16,7 @@ import { isFeedIn, RANK_KEYS, type CompetitionRules, type OutReason, type RankKe
 import type { CompetitionTemplate, VenueTemplate } from "@/lib/competition-templates";
 import type { Competition } from "@/lib/competitions";
 import type { MatchReport, Official } from "@/lib/match-reports";
-import { currencySymbol, money } from "@/lib/region";
+import { currencySymbol, longDate, money } from "@/lib/region";
 import type { RefusalBody } from "@/lib/i18n";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
@@ -63,7 +63,9 @@ export function levelLabel(t: StaffT, level: string): string {
 }
 
 /** First and last day, or the one day. */
-const dates = (t: StaffT, from: string, to: string) => (to !== from ? t("tn.dateRange", { from, to }) : from);
+/** An event's days in words ("Thu, 31 Dec 2026"), as every staff screen writes a day. */
+const dates = (t: StaffT, from: string, to: string) =>
+  to !== from ? t("tn.dateRange", { from: longDate(from, t.locale), to: longDate(to, t.locale) }) : longDate(from, t.locale);
 
 const statusLabel = (t: StaffT, status: Tournament["status"] | Competition["status"]): string =>
   ({
@@ -88,7 +90,10 @@ const outLabel = (t: StaffT, reason: OutReason): string =>
 export function TournamentsTab({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const may = useStaffMay();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useState(() => {
+    const target = Number(typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("venue"));
+    return venues.some(v=>v.id===target) ? target : venues[0]?.id ?? 0;
+  });
   const [list, setList] = useState<Tournament[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [catalog, setCatalog] = useState<{ templates: CompetitionTemplate[]; venueTemplates: VenueTemplate[] }>({ templates: [], venueTemplates: [] });
@@ -440,7 +445,7 @@ function Create({
     >
       <h2 className="font-semibold">{t("tn.setUp")}</h2>
       {competitions.length > 0 && (
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("tn.partOf")}
           <select
             value={f.competitionId}
@@ -658,7 +663,7 @@ function Create({
           <input type="number" min={5} max={600} value={f.matchMinutes} onChange={(e) => setF({ ...f, matchMinutes: e.target.value })} className={input} />
         </label>
         <fieldset className="text-sm">
-          <legend className="text-xs font-medium text-slate-500">{t("tn.courtsAll")}</legend>
+          <legend className="text-xs font-medium text-fg-muted">{t("tn.courtsAll")}</legend>
           <div className="flex flex-wrap gap-3 pt-1">
             {courts.map((c) => (
               <label key={c.id} className="inline-flex items-center gap-1">
@@ -858,7 +863,7 @@ function CreateCompetition({ venue, post }: { venue: ManagedVenue; post: (url: s
           </label>
         </div>
         <fieldset className="text-sm">
-          <legend className="text-xs font-medium text-slate-500">{t("tn.courtsAll")}</legend>
+          <legend className="text-xs font-medium text-fg-muted">{t("tn.courtsAll")}</legend>
           <div className="flex flex-wrap gap-3 pt-1">
             {courts.map((c) => (
               <label key={c.id} className="inline-flex items-center gap-1">
@@ -1078,7 +1083,7 @@ function BracketFields({
   const shown = pending ? { ...rules.bracket, ...pending } : rules.bracket;
   return (
     <fieldset className="mt-3 space-y-1 text-sm text-slate-600">
-      <legend className="text-xs font-medium text-slate-500">{t("fm1.brackets")}</legend>
+      <legend className="text-xs font-medium text-fg-muted">{t("fm1.brackets")}</legend>
       {format === "knockout" && (
         <>
           <label className="flex items-center gap-1.5">
@@ -1780,7 +1785,7 @@ function Manage({
                 </td>
                 <td>
                   {(tn.status === "open" || tn.status === "closed") && e.status === "entered" && (
-                    <label className="text-xs text-slate-500">
+                    <label className="text-xs text-fg-muted">
                       {t("tn.seed")}{" "}
                       <input
                         type="number"

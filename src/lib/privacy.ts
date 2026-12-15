@@ -1,6 +1,7 @@
 import { DELIVERIES_OF_USER, PAYMENTS_OF_USER } from "./erasure-traces";
 import { getDb } from "./db";
 import { ATTEMPT_EMPTY_DAYS, ATTEMPT_REPLAY_DAYS } from "./booking-attempts";
+import { ATTEMPT_MARKER_DAYS } from "./attempt-key";
 import { addDays, todayISO } from "./time";
 import { deleteStaleDrafts, STALE_DRAFT_DAYS, staleDrafts } from "./drafts";
 import { forgetPlayer } from "./games";
@@ -99,6 +100,11 @@ export const RETENTION = {
    * Only the last day's count matters (the daily caps).
    */
   phoneCodeDays: 1,
+  /**
+   * A customer's counter code for a first-time offer (lib/counter-promo.ts): who it was for, the venue, the number's key
+   * and which booking used it, good for ten minutes. The booking and the code's use keep what the books need.
+   */
+  counterPromoDays: 1,
   /*
    * Applications to be approved for an activity (lib/approval-retention.ts;
    * docs/architecture/privacy.md#applications-to-be-approved-for-an-activity).
@@ -184,6 +190,14 @@ const RULES: Rule[] = [
     action: "deleted",
     table: "phone_codes",
     where: "created_at < ?",
+  },
+  {
+    // Counter codes for a first-time offer (lib/counter-promo.ts), used or not, and who looked each up.
+    what: said("srv.ret.counterPromo"),
+    days: RETENTION.counterPromoDays,
+    action: "deleted",
+    table: "counter_promo_permissions",
+    where: "created_at < ?::date",
   },
   {
     what: said("srv.ret.enquiries"),
@@ -585,15 +599,26 @@ export async function pruneOldData(): Promise<PruneResult> {
     // them; their links to bookings go with them.
     await db
       .prepare(
-        `DELETE FROM booking_attempts a
+        `WITH removed AS (DELETE FROM booking_attempts a
           WHERE ((a.booking_ids IS NOT NULL OR a.settled_at IS NOT NULL)
                   AND COALESCE(a.answered_at, a.settled_at, a.created_at) < now() - interval '${ATTEMPT_REPLAY_DAYS} days')
              OR (a.booking_ids IS NULL AND a.settled_at IS NULL AND a.created_at < now() - interval '${ATTEMPT_EMPTY_DAYS} days'
                   AND NOT EXISTS (SELECT 1 FROM booking_attempt_bookings l WHERE l.attempt_key = a.key) AND NOT (a.made > 0 AND a.plan IS NULL))
              OR (a.booking_ids IS NULL AND a.settled_at IS NULL AND a.resolved_at < now() - interval '${ATTEMPT_REPLAY_DAYS} days'
-                  AND (a.keep_until IS NULL OR a.keep_until < CURRENT_DATE))`
+                  AND (a.keep_until IS NULL OR a.keep_until < CURRENT_DATE))
+          RETURNING a.key, a.booking_ids, a.settled_at, a.resolved_at, a.keep_until
+        )
+        INSERT INTO booking_attempt_tombstones (key_digest, expires_at)
+          SELECT encode(sha256(convert_to(key, 'UTF8')), 'hex'),
+                 CASE WHEN key LIKE 'v1-%' THEN now() + interval '${ATTEMPT_MARKER_DAYS} days'
+                      ELSE GREATEST(now() + interval '400 days', keep_until::timestamptz) END
+            FROM removed
+           WHERE booking_ids IS NOT NULL OR settled_at IS NOT NULL OR resolved_at IS NOT NULL
+        ON CONFLICT (key_digest) DO UPDATE SET expires_at = GREATEST(booking_attempt_tombstones.expires_at, EXCLUDED.expires_at)`
       )
       .run();
+    // B154: prune only the minimal retirement markers once their separate retention window ends.
+    await db.prepare("DELETE FROM booking_attempt_tombstones WHERE expires_at < now()").run();
     // The sales pages' daily totals (lib/venue-sales-counts.ts): nothing personal in them, kept 400 days to compare a month with last year's.
     await (await import("./venue-sales-counts")).pruneSalesCounts(today);
     // A guest let into a private venue until a date is not on its list after it.
@@ -700,6 +725,16 @@ export interface CustomerExport {
   placePartners: unknown[];
   /** Messages to and from people they play with: their setting, threads they can read, reports they made, suspensions (lib/message-privacy.ts). */
   playerMessages: unknown;
+  /** Group plan email notification subscriptions, without shared link tokens. */
+  groupPlanFollows: unknown[];
+  /** Group plans this account organises: what was asked and decided, without link tokens or anybody's ballot. */
+  groupPlans: unknown[];
+  /** The account's own ballots on plans that count one vote per account (verified voting), without link tokens. */
+  groupPlanBallots: unknown[];
+  /** The account’s saved play requests, without internal identifiers. */
+  playIntents: unknown[];
+  /** Sessions it proposed or was proposed (lib/session-proposals.ts): what, where, when and how it stands, never the other person. */
+  sessionProposals: unknown[];
   /** Ratings earned from results at rated events: where it stands at each venue, sport and format, and each result that moved it (lib/ratings.ts). */
   ratings: unknown;
   /** Receipts and credit notes issued to this account. */
@@ -978,6 +1013,12 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     tournamentPartners: await (await import("./entry-partners")).partnersExport(userId),
     placePartners: await (await import("./place-partners")).placePartnersExport(userId),
     playerMessages: await (await import("./message-privacy")).messagesExport(userId),
+    groupPlanFollows: await all("SELECT f.followed_at, p.choices, p.dates, p.expires_at FROM group_plan_followers f JOIN group_plans p ON p.id = f.plan_id WHERE f.user_id = ?", userId),
+    groupPlans: await all("SELECT choices, dates, closed_at, selected_option, booking_linked_at, expires_at FROM group_plans WHERE owner_id = ? ORDER BY expires_at", userId),
+    // The account's own ballots on plans that count one vote per account: the dates and the one chosen, not the link.
+    groupPlanBallots: await all("SELECT p.dates, v.option_index, p.expires_at FROM group_plan_votes v JOIN group_plans p ON p.id = v.plan_id WHERE v.user_id = ? ORDER BY p.expires_at", userId),
+    playIntents: await all("SELECT sport, area, play_date, from_hour, to_hour, minutes, people, max_share, expires_at, created_at, venue_demand_opted_at FROM play_intents WHERE user_id = ?", userId),
+    sessionProposals: await (await import("./session-proposals")).proposalsExport(userId),
     ratings: await (await import("./ratings")).ratingsExport(userId),
     receipts: await all(
       `SELECT r.kind, r.number, r.issued_at, r.total, r.lines, r.paid_via, r.customer_name, r.customer_phone, v.name AS venue
@@ -1448,6 +1489,8 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await forgetPlayer(userId);
     // Requests to play another team's booking withdrawn (a match ended, its booker told, a half paid owed back), listings ended (lib/opponents.ts).
     await (await import("./opponents")).forgetOpponentsOfUser(userId);
+    // Sessions proposed with them, still waiting or agreed, withdrawn, the other told where they had said yes (lib/session-proposals.ts).
+    await (await import("./session-proposals")).forgetProposalsOfUser(userId);
     // What they wrote to people they play with becomes "message removed"; the other side's stays for them (lib/message-privacy.ts).
     await (await import("./message-privacy")).forgetMessagesOfUser(userId);
     // Off every waiting list. A place they were waiting for, or were offered,

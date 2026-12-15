@@ -8,6 +8,7 @@ import { sportLabel, type T } from "@/lib/i18n";
 import { formatHour } from "@/lib/time";
 import { shortDate } from "@/lib/region";
 import type { ExclusionCode, GameMatch, GameRecommendations, Reason } from "@/lib/matchmaking";
+import "@/lib/phrases/games";
 
 /** One reason a game was suggested, in the reader's language. */
 export function reasonText(t: T, r: Reason): string {
@@ -44,7 +45,7 @@ export function Suggested({ t, refreshKey, join }: { t: T; refreshKey: number; j
       {rec.stopped === "NO_SHOWS" ? (
         <p className="text-sm text-amber-800">{t("match.noShows")}</p>
       ) : rec.games.length === 0 ? (
-        <p className="text-sm text-slate-500">{t("match.none")}</p>
+        <p className="text-sm text-slate-600">{t("match.none")}</p>
       ) : (
         <ul className="space-y-2">
           {rec.games.map((g) => (

@@ -214,7 +214,7 @@ describe("the page's claims", () => {
     expect(memberships.textContent).not.toContain("live-verified");
   });
 
-  it("shows real screens, each said to be a demo venue with invented data, and says there is no live demo", async () => {
+  it("shows real screens, each said to be a demo venue with invented data, and says there is no live copy of the application", async () => {
     const d = await page();
     // Every step of the guided walkthrough, all listed as the page is served (tests/components/for-venues-tour.test.tsx).
     const shots = [...d.querySelectorAll("#see-it img")];
@@ -223,7 +223,7 @@ describe("the page's claims", () => {
       expect(img.getAttribute("alt")!.length).toBeGreaterThan(20);
       expect(img.getAttribute("width")).toBeTruthy();
     }
-    expect(text(d, "#see-it")).toContain("There is no live demo to click through yet");
+    expect(text(d, "#see-it")).toContain("There is no live copy of the application to click through");
     expect(text(d, "#see-it")).toContain("the customers, numbers and bookings are invented");
     expect(d.querySelector("h1")!.closest("section")!.querySelector("figcaption")!.textContent).toContain("demo venue");
   });
@@ -260,7 +260,9 @@ describe("the page's claims", () => {
   it("leads to the application form, and the explanation keeps the choice in the address", async () => {
     const d = await page();
     const links = [...d.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(links.filter((h) => h === "/list-your-venue").length).toBe(2);
+    // The hero, the sample venue's own and the closing call to action: each counted under its own id.
+    expect(links.filter((h) => h === "/list-your-venue").length).toBe(3);
+    expect(d.querySelector('#interactive-demo a[href="/list-your-venue"]')?.getAttribute("data-count")).toBe("cta:demo-setup");
     expect(links).toContain("#fit-picker");
     expect(d.querySelector('form#fit-picker[action="/for-venues#fit-result"]')).not.toBeNull();
     // The industry guides are a short list of links, not a second grid of cards.

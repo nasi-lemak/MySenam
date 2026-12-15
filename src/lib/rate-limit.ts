@@ -53,6 +53,11 @@ export const POLICIES = {
   /** Booking codes are short, so lookup/cancel are guessable without this. */
   bookingLookup: { limit: 20, windowMs: 10 * MINUTE },
   /**
+   * Asking for a booking's link by email again (`/api/bookings/recover`, lib/booking-recovery.ts), per address, on top of
+   * the lookup's: each sends mail, so fewer than a lookup. Each booking is held to its own allowance besides, silently.
+   */
+  bookingRecovery: { limit: 6, windowMs: 60 * MINUTE },
+  /**
    * The booker's split read (who has paid each share), asked by every unpaid booking on the account page and My
    * Booking as they open, so apart from lookups. Its answer is the same for a wrong code or number as for a booking
    * not split, so it tells a guesser nothing a lookup would not, unless both are right and the booking is split.
@@ -62,6 +67,28 @@ export const POLICIES = {
   official: { limit: 120, windowMs: 10 * MINUTE },
   /** Stops a script filling a venue's day with junk bookings. */
   booking: { limit: 20, windowMs: 60 * MINUTE },
+  /**
+   * A group plan's organiser (lib/group-plans.ts), per account and per kind of change (making plans; closing, a court,
+   * the booking, a restart, the pay link, following each counted apart): a few a day, not a script. Turning something
+   * off (following, the pay link) is never counted, so a person can always withdraw.
+   */
+  planCreate: { limit: 10, windowMs: 60 * MINUTE },
+  /** Votes on a group plan, per address: a group's friends on one network, not a script stuffing a poll. */
+  planVote: { limit: 30, windowMs: 10 * MINUTE },
+  /** Saving a Make It Happen request or agreeing to count it in venues' demand (lib/play-intents.ts), per account; removing one or withdrawing is never counted. */
+  playIntent: { limit: 10, windowMs: 60 * MINUTE },
+  /** A manager reading one day's empty hours (lib/court-fill.ts), per staff account: each read scans the venue's booking board. */
+  courtFillRead: { limit: 30, windowMs: 10 * MINUTE },
+  /** A manager approving a Fill My Empty Courts code, per staff account: each makes a promotion. */
+  courtFillApprove: { limit: 10, windowMs: 60 * MINUTE },
+  /**
+   * Fill My Empty Courts' demand band, per venue whoever reads it (ADR 0113): watching one bucket again and again is how
+   * a single person's leaving would be timed, so a venue reads at most this many bands a day; past it the hours are
+   * still shown, the band is not.
+   */
+  courtFillDemand: { limit: 40, windowMs: 24 * 60 * MINUTE },
+  /** A manager changing the venue's Fill My Empty Courts limits, per staff account. */
+  courtFillSettings: { limit: 20, windowMs: 60 * MINUTE },
   /**
    * The venue's own staff booking at their venue, per staff account rather than per address (lib/booking-limit.ts, B139):
    * a busy counter's walk-ins, the walk-in sheet's tries and refusals, and a desk login shared through a shift, five a
@@ -127,6 +154,18 @@ export const POLICIES = {
   staffLookupAddress: { limit: 120, windowMs: 60 * MINUTE },
   /** The counter form's lookup of the venue's own customers by number as it is typed (lib/counter-lookup.ts), per staff account: a busy evening's walk-ins, not a walk through the numbers. */
   counterLookup: { limit: 240, windowMs: 60 * MINUTE },
+  /** A customer asking for a counter code for a first-time offer (lib/counter-promo.ts), per account: a few a visit, not a script cycling codes. Cancelling is never counted. */
+  counterPromoIssue: { limit: 30, windowMs: 60 * MINUTE },
+  /** Staff looking a customer's counter code up (lib/counter-promo.ts), per staff account, right or wrong: a busy evening's first-timers. */
+  counterPromoLookup: { limit: 120, windowMs: 60 * MINUTE },
+  /**
+   * Wrong counter codes (six digits no permission at the venue holds), per staff account: a few mistypes, then locked out
+   * for the window. Only wrong codes count: each lookup is counted before it is made and given back once it finds a code
+   * (`forgiveFor`), so lookups sent at once cannot pass the five together (S63). ADR 0110.
+   */
+  counterPromoFailures: { limit: 5, windowMs: 15 * MINUTE },
+  /** The same, all the venue's staff together, so several accounts do not each get the allowance. */
+  counterPromoVenueFailures: { limit: 20, windowMs: 15 * MINUTE },
   /** A manager bringing customers across (lib/customer-import.ts), per staff account: each preview runs the whole import, so a list fixed and previewed again, not a script. */
   staffImport: { limit: 60, windowMs: 60 * MINUTE },
   /** An AI assistant on the MCP server without a key, per address: a conversation's worth of searches, not a scrape (a key counts as `api`). */
@@ -290,6 +329,21 @@ export async function failedFor(name: PolicyName, subject: string): Promise<void
   const key = `${name}:${subject.trim().toLowerCase()}`;
   if (sharedLimits()) await checkSharedRateLimit(key, POLICIES[name]);
   else checkRateLimit(key, POLICIES[name]);
+}
+
+/**
+ * Gives back one use counted by `rateLimitSubject`, for a count that only failures should keep: a route counts each
+ * attempt before it is made, so that requests sent at once are each counted before any is answered and no burst passes
+ * the allowance (S63), and gives the use back once the attempt turned out not to be a failure. Never below nothing.
+ */
+export async function forgiveFor(name: PolicyName, subject: string): Promise<void> {
+  const key = `${name}:${subject.trim().toLowerCase()}`;
+  if (sharedLimits()) {
+    await getDb().prepare("UPDATE rate_limits SET count = GREATEST(count - 1, 0) WHERE key = ? AND reset_at > ?").run(key, Date.now());
+    return;
+  }
+  const win = windows.get(key);
+  if (win && win.resetAt > Date.now() && win.count > 0) win.count--;
 }
 
 /**

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, inject, it } from "vitest";
 import { chromium, type APIResponse, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { OWNER } from "../e2e/server";
 import { BOOKING_PHONE_HEADER } from "../../src/lib/booking-phone";
+import { serveTilesLocally } from "../../scripts/lib/local-tiles.mjs";
 
 /**
  * The visual acceptance harness. A scenario is several people, each an
@@ -21,6 +22,9 @@ import { BOOKING_PHONE_HEADER } from "../../src/lib/booking-phone";
  * settings, a tournament's draw) goes through the app's own API from the
  * actor's context, so it carries their session; what the scenario is about
  * goes through the pages.
+ *
+ * The map's tiles are answered inside each actor's browser, never asked of
+ * OpenStreetMap (scripts/lib/local-tiles.mjs, ADR 0114).
  */
 
 export const url = inject("e2eUrl");
@@ -132,6 +136,7 @@ export class Scenario {
       extraHTTPHeaders: { "x-forwarded-for": ip },
       recordVideo: { dir: path.join(this.dir, "video", name.toLowerCase()), size: DEVICES[device].viewport },
     });
+    await serveTilesLocally(context);
     await context.tracing.start({ screenshots: true, snapshots: true, title: `${this.title}: ${name}` });
     const page = sighted(await context.newPage());
     emailCounter++;
@@ -301,6 +306,28 @@ export async function openDashboardTab(page: Page, tab: string): Promise<void> {
     }
     if (attempt >= 5) throw new Error(`The ${tab} tab was clicked ${attempt} times and is not the open one`);
   }
+}
+
+/**
+ * A fold opened as a person opens it, by tapping its summary; one already open is left as it is. Its content is then
+ * visible, so role queries and `innerText` find it (a closed `<details>` keeps its content in the page, out of sight).
+ */
+export async function openFold(fold: import("playwright-core").Locator): Promise<void> {
+  await fold.waitFor({ state: "attached" });
+  if (!(await fold.evaluate((d) => (d as HTMLDetailsElement).open))) await fold.locator(":scope > summary").click();
+  await fold.locator(":scope > summary").waitFor();
+  if (!(await fold.evaluate((d) => (d as HTMLDetailsElement).open))) throw new Error("The fold did not open");
+}
+
+/**
+ * One of the Reports tab's sections opened: past the period at a glance each starts folded
+ * (components/admin/ReportDisclosure.tsx, docs/features/reporting.md). Named by its id, the same in every language:
+ * `report-finance`, `report-capacity`, `report-demand`, `report-programmes`, `report-customers`,
+ * `report-administration` (coach pay, accounting, the staff activity log), and for all branches
+ * `report-branch-details` and `report-branch-analysis`.
+ */
+export async function openReportSection(page: Page, id: string): Promise<void> {
+  await openFold(page.locator(`details#${id}`));
 }
 
 /**

@@ -4,6 +4,7 @@ import { movePlace, placeMoveOptions } from "@/lib/class-place-moves";
 import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
+import { mayManageBooking, managementRequired } from "@/lib/booking-management";
 import { findBooking } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export async function GET(req: NextRequest) {
   if (limited) return limited;
   const booking = await findBooking(code, phone);
   if (!booking) return notFound();
+  if (!(await mayManageBooking(req, booking))) return managementRequired();
   const found = await placeMoveOptions(booking.id, { kind: "guest" });
   if (!found.ok) return refusal(found);
   return NextResponse.json({ sessions: found.sessions }, { headers: PRIVATE_ANSWER });
@@ -37,6 +39,7 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const booking = await findBooking(body.code, body.phone);
   if (!booking) return notFound();
+  if (!(await mayManageBooking(req, booking, body.token))) return managementRequired();
   const done = await movePlace(booking.id, body.classId as number, { kind: "guest" });
   if (!done.ok) return refusal(done);
   await notifyRescheduled(done.booking, "customer", 0, { date: done.from.date, startMin: done.from.startMin });

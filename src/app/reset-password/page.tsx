@@ -7,6 +7,7 @@ import { translateError } from "@/lib/i18n";
 import { safePath } from "@/lib/safe-path";
 import { invalidProps } from "@/components/ui/FormError";
 import { Button } from "@/components/ui/Button";
+import "@/lib/phrases/auth";
 
 /**
  * Where the emailed link lands: choose a new password, and be signed in.

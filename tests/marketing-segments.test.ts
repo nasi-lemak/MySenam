@@ -178,6 +178,52 @@ describe("regulars of an activity", () => {
   });
 });
 
+describe("B173: anonymous visits on a currently verified number", () => {
+  it("matches normalized phone-only bookings without widening consent or overriding identity", async () => {
+    const v = await venue("Verified Phone Hall");
+    const elsewhere = await venue("Other Phone Hall");
+    const email = "verified-segment@example.my";
+    const uid = await account(email);
+    const other = await account("other-phone-segment@example.my");
+    const db = getDb();
+    const phone = "0123456789";
+    await db.prepare("UPDATE users SET phone = ? WHERE id = ?").run(phone, uid);
+    await agree(v.venueId, email);
+    await book(v.courts.badminton, addDays(REAL_TODAY, 1), { email });
+    const counter = await book(v.courts.badminton, addDays(REAL_TODAY, 10), {});
+    const third = await book(v.courts.badminton, addDays(REAL_TODAY, 11), {});
+    const foreign = await book(elsewhere.courts.badminton, addDays(REAL_TODAY, 12), {});
+    const linked = await book(v.courts.badminton, addDays(REAL_TODAY, 13), { userId: other });
+    const addressed = await book(v.courts.badminton, addDays(REAL_TODAY, 14), { email: "another-address@example.my" });
+    for (const id of [counter, third, foreign, linked, addressed])
+      await db.prepare("UPDATE bookings SET phone = ? WHERE id = ?").run("+60 12 345 6789", id);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${addDays(REAL_TODAY, 38)}T04:00:00Z`));
+    const lapsed = seg("lapsed:30"), regular = seg("regulars:badminton");
+    expect(await segmentCount(v.venueId, lapsed)).toBe(1);
+    expect(await segmentCount(v.venueId, regular)).toBe(0);
+    await db.prepare("UPDATE users SET verified_phone = ?, phone_verified_at = datetime('now') WHERE id = ?").run("60123456789", uid);
+    expect(await segmentCount(v.venueId, lapsed)).toBe(0);
+    expect(await segmentCount(v.venueId, regular)).toBe(1);
+    expect(await segmentCount(elsewhere.venueId, regular)).toBe(0);
+    await db.prepare("UPDATE bookings SET no_show = 1 WHERE id = ?").run(third);
+    expect(await segmentCount(v.venueId, regular)).toBe(0);
+    await db.prepare("UPDATE bookings SET no_show = 1 WHERE id = ?").run(counter);
+    expect(await segmentCount(v.venueId, lapsed)).toBe(1);
+    await db.prepare("UPDATE bookings SET no_show = 0 WHERE id IN (?, ?)").run(counter, third);
+    await db.prepare("UPDATE users SET phone = ? WHERE id = ?").run("0191112222", uid);
+    expect(await segmentCount(v.venueId, lapsed)).toBe(1);
+    await db.prepare("UPDATE users SET phone = ? WHERE id = ?").run(phone, uid);
+    await db.prepare("UPDATE users SET verified_phone = ?, phone_verified_at = datetime('now') WHERE id = ?").run("60123456789", other);
+    expect(await segmentCount(v.venueId, lapsed)).toBe(1);
+    await db.prepare("UPDATE users SET verified_phone = NULL, phone_verified_at = NULL WHERE id = ?").run(other);
+    expect(await segmentCount(v.venueId, regular)).toBe(1);
+    await db.prepare("UPDATE marketing_consents SET withdrawn_at = datetime('now') WHERE venue_id = ?").run(v.venueId);
+    expect(await segmentCount(v.venueId, regular)).toBe(0);
+    expect(await segmentCount(v.venueId, seg("all"))).toBe(0);
+  });
+});
+
 describe("members whose membership ends soon", () => {
   let venueId: number;
 

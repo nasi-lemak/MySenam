@@ -38,6 +38,7 @@ import { gameFiltersSearch, moreFiltersOn, narrowed, narrowingParams, PLACES_STE
 import { PLAY_SPORT_ALL } from "@/lib/play-sport-cookie";
 import { buttonClass, ButtonLink } from "@/components/ui/Button";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import "@/lib/phrases/games";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 /** How near a weekly game's date is when its roll call goes (lib/roll-call.ts ROLL_CALL_DAYS). */
@@ -921,18 +922,21 @@ function MyGames({
   // each, opened on a tap; games that have started out of the way, shown on asking (a no-show is marked there).
   const upcoming = mine.hosting.filter((g) => !started(g));
   const past = mine.hosting.filter(started);
+  // The games they play in the same way: one that has started is no longer waiting for anybody, so it is folded with the past.
+  const playingNow = mine.playing.filter((g) => !started(g));
+  const playedPast = mine.playing.filter(started);
   const nextOfSeries = new Map<number, number>();
   for (const g of upcoming) if (g.seriesId !== null && g.status !== "cancelled" && !nextOfSeries.has(g.seriesId)) nextOfSeries.set(g.seriesId, g.id);
   const [opened, setOpened] = useState<Set<number>>(() => new Set(focus !== null ? [focus] : []));
-  const [showPast, setShowPast] = useState(() => focus !== null && past.some((g) => g.id === focus));
+  const [showPast, setShowPast] = useState(() => focus !== null && [...past, ...playedPast].some((g) => g.id === focus));
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
   // A game picked out in the address (a roll call shared, a reminder's link) is opened wherever it is.
   useEffect(() => {
     if (focus === null) return;
     setOpened((o) => (o.has(focus) ? o : new Set(o).add(focus)));
-    if (mine.hosting.some((g) => g.id === focus && started(g))) setShowPast(true);
-  }, [focus, mine.hosting]);
+    if ([...mine.hosting, ...mine.playing].some((g) => g.id === focus && started(g))) setShowPast(true);
+  }, [focus, mine.hosting, mine.playing]);
   const folded = (g: OpenGame) => g.seriesId !== null && nextOfSeries.get(g.seriesId) !== g.id && g.id !== focus;
   const hostedCard = (g: OpenGame) => (
         <div
@@ -948,7 +952,12 @@ function MyGames({
               {g.waiting > 0 && ` · ${t("games.waitingCount", { n: g.waiting })}`}
               {g.visibility === "private" && ` · ${t("games.private")}`}
             </span>
-            {g.status === "open" ? (
+            {/* A game that has started takes no answers, so nothing is offered that the server would refuse. */}
+            {started(g) && g.status !== "cancelled" ? (
+              <span className="text-xs text-slate-500" data-testid={`started-${g.id}`}>
+                {t("games.glance.started")}
+              </span>
+            ) : g.status === "open" ? (
               <button onClick={() => void act(`/api/games/${g.id}`, { action: "close" })} className={small}>
                 {t("games.close")}
               </button>
@@ -977,7 +986,9 @@ function MyGames({
                         ((g.players ?? []).some((q) => q.pairOf === p.id) || (g.emailInvites ?? []).some((x) => x.pairOf === p.id && !x.withdrawn)) &&
                         ` · ${t("games.pair.plusFriend")}`}{" "}
                       ·{" "}
-                      {p.status === "requested"
+                      {(p.status === "requested" || p.status === "waitlisted" || p.status === "invited" || p.status === "offered") && started(g)
+                        ? t("games.glance.startedUnanswered")
+                        : p.status === "requested"
                         ? t("games.wantsToJoin")
                         : p.status === "invited" || p.status === "waitlisted" || p.status === "offered"
                           ? t(`games.status.${p.status}`)
@@ -990,7 +1001,7 @@ function MyGames({
                       {(p.noShowStatus === "reversed" || p.noShowStatus === "withdrawn") && ` · ${t("ppl.host.off")}`}
                       {p.toConfirm && ` · ${t("move.toConfirm")}`}
                     </span>
-                    {(p.status === "requested" || (p.status === "waitlisted" && g.joined + g.held < g.spots)) && (
+                    {!started(g) && (p.status === "requested" || (p.status === "waitlisted" && g.joined + g.held < g.spots)) && (
                       <>
                         <button onClick={() => void act(`/api/games/${g.id}/players/${p.id}`, { action: "accept" })} className={answer("primary")}>
                           {t("games.accept")}
@@ -1086,47 +1097,7 @@ function MyGames({
           {g.status !== "cancelled" && <MessagesLink kind="game" id={g.id} what="game" />}
         </div>
   );
-  return (
-    <section className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4">
-      <h2 className="font-semibold text-brand-900">{t("games.mineTitle")}</h2>
-      {mine.noShows > 0 && (
-        <p className="text-sm text-amber-800">{t("games.noShowWarning", { n: mine.noShows, max: mine.maxNoShows })}</p>
-      )}
-      {(mine.marks ?? []).length > 0 && <MyMarks t={t} marks={mine.marks} act={act} max={mine.maxNoShows} />}
-      {upcoming.filter((g) => !folded(g)).map(hostedCard)}
-      {upcoming.some(folded) && (
-        <div className="space-y-1" data-testid="later-dates">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("games.glance.later")}</h3>
-          {upcoming.filter(folded).map((g) =>
-            opened.has(g.id) ? (
-              hostedCard(g)
-            ) : (
-              <button
-                key={g.id}
-                onClick={() => setOpened((o) => new Set(o).add(g.id))}
-                aria-expanded={false}
-                className="flex w-full items-center justify-between rounded-lg bg-white px-3 py-2 text-left text-sm shadow-sm hover:ring-1 hover:ring-brand-300"
-                data-testid={`hosted-line-${g.id}`}
-              >
-                <span>
-                  {t("games.glance.line", { when: `${shortDate(g.date, t.locale, true)} ${formatHour(g.startHour, t.locale)}`, in: gamePlaces(g).playing, spots: gamePlaces(g).of })}
-                  {g.status === "cancelled" && ` · ${t("games.cancelled")}`}
-                </span>
-                <span aria-hidden="true" className="text-slate-500">›</span>
-              </button>
-            )
-          )}
-        </div>
-      )}
-      {past.length > 0 && (
-        <div className="space-y-2">
-          <button onClick={() => setShowPast((on) => !on)} aria-expanded={showPast} className="text-xs font-medium text-brand-700 underline" data-testid="past-games">
-            {showPast ? t("games.glance.hidePast") : t.plural("games.glance.showPast", past.length)}
-          </button>
-          {showPast && past.map(hostedCard)}
-        </div>
-      )}
-      {mine.playing.map((g) => (
+  const playingCard = (g: OpenGame) => (
         <div
           key={g.id}
           id={`game-${g.id}`}
@@ -1135,7 +1106,10 @@ function MyGames({
         >
           <span>
             {t("games.playing")}: {g.venueName}, {g.courtName}, {when(g)} · {t("games.hostedBy", { name: g.hostName })} ·{" "}
-            {g.mine?.status === "requested"
+            {/* Started: no longer waiting for an answer, whatever it was asked. */}
+            {g.mine?.status !== "accepted" && started(g)
+              ? t("games.glance.started")
+              : g.mine?.status === "requested"
               ? t("games.asked", { name: g.hostName })
               : g.mine?.status === "waitlisted"
                 ? t("games.waitlisted")
@@ -1215,7 +1189,49 @@ function MyGames({
             </div>
           )}
         </div>
-      ))}
+  );
+  return (
+    <section className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4">
+      <h2 className="font-semibold text-brand-900">{t("games.mineTitle")}</h2>
+      {mine.noShows > 0 && (
+        <p className="text-sm text-amber-800">{t("games.noShowWarning", { n: mine.noShows, max: mine.maxNoShows })}</p>
+      )}
+      {(mine.marks ?? []).length > 0 && <MyMarks t={t} marks={mine.marks} act={act} max={mine.maxNoShows} />}
+      {upcoming.filter((g) => !folded(g)).map(hostedCard)}
+      {upcoming.some(folded) && (
+        <div className="space-y-1" data-testid="later-dates">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("games.glance.later")}</h3>
+          {upcoming.filter(folded).map((g) =>
+            opened.has(g.id) ? (
+              hostedCard(g)
+            ) : (
+              <button
+                key={g.id}
+                onClick={() => setOpened((o) => new Set(o).add(g.id))}
+                aria-expanded={false}
+                className="flex w-full items-center justify-between rounded-lg bg-white px-3 py-2 text-left text-sm shadow-sm hover:ring-1 hover:ring-brand-300"
+                data-testid={`hosted-line-${g.id}`}
+              >
+                <span>
+                  {t("games.glance.line", { when: `${shortDate(g.date, t.locale, true)} ${formatHour(g.startHour, t.locale)}`, in: gamePlaces(g).playing, spots: gamePlaces(g).of })}
+                  {g.status === "cancelled" && ` · ${t("games.cancelled")}`}
+                </span>
+                <span aria-hidden="true" className="text-slate-500">›</span>
+              </button>
+            )
+          )}
+        </div>
+      )}
+      {playingNow.map(playingCard)}
+      {past.length + playedPast.length > 0 && (
+        <div className="space-y-2">
+          <button onClick={() => setShowPast((on) => !on)} aria-expanded={showPast} className="text-xs font-medium text-brand-700 underline" data-testid="past-games">
+            {showPast ? t("games.glance.hidePast") : t.plural("games.glance.showPast", past.length + playedPast.length)}
+          </button>
+          {showPast && past.map(hostedCard)}
+          {showPast && playedPast.map(playingCard)}
+        </div>
+      )}
       {confirmDialog}
       {askDialog}
     </section>
@@ -1491,6 +1507,7 @@ function OpenOne({
   sport?: Sport | "";
 }) {
   const [bookings, setBookings] = useState<MyBooking[]>([]);
+  const [planBooking, setPlanBooking] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [spots, setSpots] = useState(1);
   const [level, setLevel] = useState<Level | "">("");
@@ -1531,8 +1548,14 @@ function OpenOne({
       })
       .catch(() => {});
     // Come from a booking ("find players or invite your group"), or from "Host a game": that booking chosen, and the form in view.
-    const named = new URLSearchParams(window.location.search).get("booking");
+    const params = new URLSearchParams(window.location.search);
+    const named = params.get("booking");
     if (named) setCode(named.toUpperCase());
+    if (named && params.get("groupPlan") === "1") {
+      setPlanBooking(named.toUpperCase());
+      setVisibility("private");
+      setShare("0");
+    }
     // Organising an old game again: its settings, never its share, players, invitations or results (lib/games.ts againSettings).
     const againId = Number(new URLSearchParams(window.location.search).get("again"));
     if (Number.isInteger(againId) && againId > 0)
@@ -1565,11 +1588,12 @@ function OpenOne({
     (b) =>
       b.status === "confirmed" &&
       b.classId === null &&
+      (planBooking === null || b.code.toUpperCase() === planBooking) &&
       !hosted.includes(b.code) &&
       (hostable === null || hostable.includes(b.code)) &&
       slotStartsAt(b.date, b.startHour, b.venueTimeZone) > now
   );
-  const chosen = upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) ?? upcoming[0];
+  const chosen = upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) ?? (planBooking === null ? upcoming[0] : undefined);
   // A booking already paid in full takes no shares (B113): the game is free to join, and the form says so.
   const courtPaid = chosen?.paymentStatus === "paid";
   // Split the court evenly among everybody playing, to the 50 sen.
@@ -1581,14 +1605,15 @@ function OpenOne({
   const kitSent = kit.filter((k) => kits.includes(k));
   // Never more places than this booking takes (B114, B151), whatever the old game had.
   const spotsSent = chosen?.mostSpots ? Math.min(spots, chosen.mostSpots) : spots;
-  const invitingAgain = again !== null && again.players > 0 && inviteAgain && !(weekly && chosen?.seriesCode);
+  const weeklyGame = Boolean(weekly && chosen?.seriesCode);
+  const invitingAgain = again !== null && again.players > 0 && inviteAgain;
   const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
     <section id="open-game" className="scroll-mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-4" data-testid="open-game">
       <h2 className="font-semibold">{t("games.openTitle")}</h2>
       {upcoming.length === 0 ? (
-        <NoBookingToHost t={t} sport={sport} bookings={bookings} refused={refused} />
+        planBooking !== null ? <p role="status" className="mt-2 text-sm text-slate-600">{t("poll.hostUnavailable")}</p> : <NoBookingToHost t={t} sport={sport} bookings={bookings} refused={refused} />
       ) : (
         <form
           onSubmit={(e) => {
@@ -1614,17 +1639,21 @@ function OpenOne({
                 ...(groupId ? { groupId: Number(groupId) } : {}),
                 ...(invitingAgain ? { inviteFrom: again!.gameId } : {}),
               },
-              groupId
-                ? t("games.rollCall.opened")
-                : weekly && chosen?.seriesCode
-                  ? t("games.weeklyStarted")
-                  : invitingAgain
-                    ? (answer) => `${t("games.opened")} ${t.plural("games.again.invited", Number(answer.invited ?? 0))}`
+              invitingAgain
+                ? (answer) => {
+                    const opened = weeklyGame ? t("games.weeklyStarted") : groupId ? t("games.rollCall.opened") : t("games.opened");
+                    return typeof answer.invited === "number" ? `${opened} ${t.plural("games.again.invited", answer.invited)}` : opened;
+                  }
+                : groupId
+                  ? t("games.rollCall.opened")
+                  : weeklyGame
+                    ? t("games.weeklyStarted")
                     : t("games.opened")
             );
           }}
           className="mt-3 flex flex-wrap items-end gap-3 text-sm"
         >
+          {planBooking !== null && <p role="status" className="basis-full text-sm text-slate-600">{t("poll.hostDefaults")}</p>}
           {again && (
             <p role="status" className="basis-full rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-900" data-testid="organise-again-filled">
               {t("games.again.filled", { date: shortDate(again.date, t.locale, true), venue: again.venueName })}
@@ -1767,18 +1796,18 @@ function OpenOne({
             className={`min-w-0 flex-1 ${input}`}
           />
           {kits.length > 0 && <KitChoice t={t} kits={kits} chosen={kitSent} onChange={setKit} open={kitSent.length > 0} />}
-          {again && again.players > 0 && !(weekly && chosen?.seriesCode) && (
+          {again && again.players > 0 && (
             <label className="flex basis-full items-start gap-1.5 text-slate-700" data-testid="organise-again-invite">
               <input type="checkbox" checked={inviteAgain} onChange={(e) => setInviteAgain(e.target.checked)} name="inviteAgain" className="mt-1" />
               <span>
                 {t.plural("games.again.invite", again.players)}
-                <span className="block text-xs text-slate-500">{t("games.again.inviteHint")}</span>
+                <span className="block text-xs text-slate-500">{t(weeklyGame ? "games.again.weeklyInviteHint" : "games.again.inviteHint")}</span>
               </span>
             </label>
           )}
           {chosen && <CostExplained t={t} total={chosen.totalPrice} spots={spotsSent} share={share === "" ? suggested : Number(share)} courtPaid={courtPaid} />}
           <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">
-            {invitingAgain ? t("games.again.openAndInvite") : t("games.openIt")}
+            {invitingAgain ? t(weeklyGame ? "games.again.openWeeklyAndInvite" : "games.again.openAndInvite") : t("games.openIt")}
           </button>
         </form>
       )}

@@ -278,6 +278,8 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "Name it, as customers will see it: Student, Senior (60+).": "Namakannya seperti yang dilihat pelanggan: Pelajar, Warga Emas (60+).",
   "Name the holiday, such as Hari Raya Aidilfitri.": "Namakan cuti, contohnya Hari Raya Aidilfitri.",
   "Name the key after what will use it.": "Namakan kunci mengikut apa yang akan menggunakannya.",
+  "Only a key for a door or turnstile can be bound to a door.": "Hanya kunci untuk pintu atau pagar putar boleh diikat pada satu pintu.",
+  "That door is not one of this venue's courts or resources.": "Pintu itu bukan salah satu gelanggang atau sumber tempat ini.",
   "Name who reviewed it: the accountant or tax adviser, and their firm.": "Namakan penyemak: akauntan atau penasihat cukai, dan firma mereka.",
   "Name your partner.": "Namakan pasangan anda.",
   "Name your team.": "Namakan pasukan anda.",

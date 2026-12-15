@@ -14,6 +14,7 @@ import { gameById, gamesByIds, LEVELS, NO_SHOW_COUNTS, NO_SHOW_DAYS, NO_SHOW_HER
 import { earnedRatingsOf, gameFormat, gameReferenceRatings, poolEarned, ratingKey, ratingRulesNow } from "./ratings";
 import { levelOfRating, type RatingRules } from "./rating-math";
 import type { Sport } from "./types";
+import type { PlayIntent } from "./play-intent";
 
 /**
  * Matchmaking: which open games suit a player, and which players might suit
@@ -172,7 +173,7 @@ function levelFor(basis: "declared" | "earned" | "either", declared: Reason | nu
  */
 export async function recommendGames(
   userId: number,
-  opts: { sport?: Sport; limit?: number; offset?: number; venueIds?: number[] } = {}
+  opts: { sport?: Sport; limit?: number; offset?: number; venueIds?: number[]; intent?: PlayIntent } = {}
 ): Promise<GameRecommendations> {
   const [profile, levels, gender, noShows] = await Promise.all([playerProfile(userId), playerLevels(userId), playerGender(userId), recentNoShows(userId, null)]);
   const basis = { levels, hasPoint: profile.near !== null, area: profile.area, levelBasis: profile.levelBasis };
@@ -194,6 +195,15 @@ export async function recommendGames(
     "NOT EXISTS (SELECT 1 FROM open_game_players p WHERE p.game_id = g.id AND p.user_id = ? AND p.status NOT IN ('left', 'expired'))",
   ];
   const params: (string | number)[] = [today, addDays(today, DAYS_AHEAD), userId, userId];
+  if (opts.intent) {
+    const i = opts.intent;
+    clauses.push("v.area = ?", "b.date = ?", "b.start_min >= ?", "b.start_min <= ?", "b.end_min - b.start_min >= ?");
+    params.push(i.area, i.date, i.fromHour * 60, i.toHour * 60, i.minutes);
+    if (i.maxShare !== null) {
+      clauses.push("(CASE WHEN b.payment_status = 'paid' THEN 0 ELSE g.share END) <= ?");
+      params.push(i.maxShare);
+    }
+  }
   const sports = opts.sport ? [opts.sport] : ([...new Set([...Object.keys(levels), ...[...(earned?.keys() ?? [])].map((k) => k.split("|")[1])])] as Sport[]);
   if (sports.length > 0) {
     clauses.push(`b.sport IN (${sports.map(() => "?").join(",")})`);
@@ -204,11 +214,14 @@ export async function recommendGames(
     clauses.push(`v.id IN (${opts.venueIds.map(() => "?").join(",")})`);
     params.push(...opts.venueIds);
   }
-  if (profile.near) {
+  // An explicit request (Make It Happen) names its own area and budget: the profile's point and most per share give way to it.
+  const near = opts.intent ? null : profile.near;
+  const maxShare = opts.intent ? opts.intent.maxShare : profile.maxShare;
+  if (near) {
     const dLat = profile.maxKm / 111;
-    const dLng = profile.maxKm / (111 * Math.max(Math.cos((profile.near.lat * Math.PI) / 180), 0.01));
+    const dLng = profile.maxKm / (111 * Math.max(Math.cos((near.lat * Math.PI) / 180), 0.01));
     clauses.push("v.lat BETWEEN ? AND ? AND v.lng BETWEEN ? AND ?");
-    params.push(profile.near.lat - dLat, profile.near.lat + dLat, profile.near.lng - dLng, profile.near.lng + dLng);
+    params.push(near.lat - dLat, near.lat + dLat, near.lng - dLng, near.lng + dLng);
   }
   const rows = (await getDb()
     .prepare(
@@ -243,20 +256,23 @@ export async function recommendGames(
       leaveOut("ADULTS_ONLY");
       continue;
     }
+    if (opts.intent && (game.date !== opts.intent.date || game.startHour < opts.intent.fromHour ||
+        game.startHour > opts.intent.toHour || Math.round((game.endHour - game.startHour) * 60) < opts.intent.minutes ||
+        game.spots - game.joined - game.held < opts.intent.people)) continue;
     const full = game.joined + game.held >= game.spots;
     if (full && !game.waitlist) {
       leaveOut("FULL");
       continue;
     }
     let km: number | null = null;
-    if (profile.near && r.lat !== null && r.lng !== null) {
-      km = Math.round(distanceM(profile.near, { lat: Number(r.lat), lng: Number(r.lng) }) / 100) / 10;
+    if (near && r.lat !== null && r.lng !== null) {
+      km = Math.round(distanceM(near, { lat: Number(r.lat), lng: Number(r.lng) }) / 100) / 10;
       if (km > profile.maxKm) {
         leaveOut("TOO_FAR");
         continue;
       }
     }
-    if (profile.maxShare !== null && game.share > profile.maxShare) {
+    if (maxShare !== null && (opts.intent && game.courtPaid ? 0 : game.share) > maxShare) {
       leaveOut("OVER_BUDGET");
       continue;
     }
@@ -288,7 +304,7 @@ export async function recommendGames(
       reasons.push({ code: "IN_YOUR_AREA", points: WEIGHTS.area, vars: { area: game.area } });
     whenAndHow(reasons, profile, game);
     if (game.share === 0) reasons.push({ code: "FREE", points: WEIGHTS.withinBudget });
-    else if (profile.maxShare !== null) reasons.push({ code: "WITHIN_BUDGET", points: WEIGHTS.withinBudget, vars: { share: game.share } });
+    else if (maxShare !== null) reasons.push({ code: "WITHIN_BUDGET", points: WEIGHTS.withinBudget, vars: { share: game.share } });
     if (full) reasons.push({ code: "WAITLIST_ONLY", points: WEIGHTS.waitlistOnly });
     else if (game.spots - game.joined - game.held === 1) reasons.push({ code: "LAST_PLACE", points: 0 });
     if (!game.autoAccept) reasons.push({ code: "HOST_APPROVES", points: 0 });

@@ -246,6 +246,7 @@ export default async function HomePage({
           </div>
         )}
         <HomeSearch offers={offers} start={start} usualSport={usualSport} scope={scope} />
+        {marketplace && <Link href={scope ? `/make-it-happen?sport=${encodeURIComponent(scope)}` : "/make-it-happen"} className="mt-3 inline-flex min-h-11 items-center gap-2 px-1 font-semibold text-on-field underline">{t("intent.homeLink")}</Link>}
       </section>
 
       {/* After the search, never above it: its space is kept from the first paint, so the search never moves (DSC-06). */}

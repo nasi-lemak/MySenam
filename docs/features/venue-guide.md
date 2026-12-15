@@ -1191,8 +1191,8 @@ or dragging.
 
 English is written first and is authoritative. **Malay, Chinese (Simplified)
 and Tamil are machine-assisted and await native review**, as the rest of the
-app's do: the `fit.` phrases (about 560, in `src/lib/i18n.ts`, `i18n-ms.ts`,
-`i18n-zh.ts`, `i18n-ta.ts`), `gcap.day-list.*`, the outcomes (`gcap.<id>.outcome`) and the
+app's do: the `fit.` phrases (about 560, most in `src/lib/phrases/server.ts`
+and the same file in `ms/`, `zh/` and `ta/`), `gcap.day-list.*`, the outcomes (`gcap.<id>.outcome`) and the
 sales page's `fv.why.*` and `fv.suits*`; in particular the wording of what
 MySenam checks (money, approvals, guardians). The catalogue's own `supportNote` for
 partly supported activities is English only.
@@ -1215,6 +1215,7 @@ an `h2` with its own anchor (`src/components/fit/`):
 | The commercial points: no commission, no setup fee, every feature included, paid straight to the venue (with *not yet checked against the live service* while the gateway's row is not live-verified), the free months, month to month | `OfferFacts.tsx` | The offer and [pricing](pricing.md); the points that need a fee are left out when none is set, and *every feature included* says *Your size sets the price* only when plans by size are saved |
 | *Built for your kind of venue* (`#fit`): the picker and *Explore industry guides*, the thirteen type pages as a list of links | `FitPicker.tsx` | [The public guide](#the-public-guide) |
 | *Everything you need to run your venue* (`#everything`): every available capability by group, four shown and the rest folded, each with its label and, below its name, its [outcome](#outcomes). Each group says in a line why it matters; which kinds of business it is typical for (every kind in one phrase, up to five by name, more by count, or *any venue that needs it* where no kind lists it); and links to a deeper explanation, the *What you would set up* section of the industry guide that lists most of the group (the services section for the public API and e-invoicing). Then *What the labels mean*; then, folded (`#limits`), what MySenam does not do | `CapabilityOverview.tsx`, `StatusLabel.tsx` | The registry (`availableCapabilities`, `unsupportedCapabilities`, `availabilityOf`, `verificationOf`, `planned`, outcomes and themes) and the business types' capability lists |
+| *Try a sample venue* (`#interactive-demo`): a simulation in the browser of one venue's customer, front desk and manager, on sample data, sending nothing ([interactive sample venue](#interactive-sample-venue)) | `InteractiveVenueDemo.tsx` | `src/lib/venue-demo.ts` and the dictionaries (`fv.demo.*`) |
 | *See it working* (`#see-it`): a guided walkthrough of real screens, three people a few steps each: *Try booking* (the customer), *Manage today* (the front desk), *Run the business* (the owner) | `ProductTour.tsx`, `GuidedTour.tsx`, `shots.ts` | `src/assets/for-venues/`, taken from the application at a demo venue ([the screens](#the-screens)) |
 | *Pricing you can check* (`#pricing`): the tiers, an estimate for a number of courts or rooms, what is counted, and who is paid what: the monthly fee, commission (none), the venue's gateway, messages, other companies; *Full pricing and terms* | `PricingPreview.tsx`, `FeeEstimator.tsx` | The offer; the estimate is `priceFor`, the function the invoice uses |
 | *How getting started works* (`#get-started`): the form, the email, a draft, test bookings, going live, the first invoice | `GettingStarted.tsx` | [The marketplace](../product/marketplace.md) and [pricing](pricing.md) |
@@ -1298,9 +1299,31 @@ people are tabs (arrow keys, Home and End) and each shows one step at a time
 with *Previous*, *Next* and the steps listed beside it; a picture is loaded
 lazily, only when its step is shown, at its own width and height so nothing
 moves. It is captioned as real screens at a demo venue with invented data.
-There is no live demo to click through: the page points to the draft a venue
-sets up and tests before going live (a sandbox is a
-[roadmap](../roadmap/roadmap.md) proposal).
+Nothing of the application itself can be clicked through: the page points to
+the [sample venue](#interactive-sample-venue) above it and to the draft a venue
+sets up and tests before going live (an isolated live demo stays on the
+[roadmap](../roadmap/roadmap.md)).
+
+### Interactive sample venue
+
+Above the walkthrough, *Try a sample venue* (`/for-venues#interactive-demo`,
+linked from the hero, a choice's result and each industry page;
+`src/components/fit/InteractiveVenueDemo.tsx`, `src/lib/venue-demo.ts`) is a
+simulation in the browser, labelled as one: sample data only, no real booking,
+payment, message or device. Six invented badminton court-hours, and three roles
+on one state: the customer books a free hour; the front desk records a counter
+payment and checks the player in as if their QR code were scanned; the manager
+puts 20% on an empty morning hour (the customer then books it at that price) and
+sees booked hours, occupancy, payments recorded and arrivals recomputed. Each
+hour says what the lighting automation would do (on five minutes before a
+booking, off when free); nothing is driven. Prices are illustrative, in the
+install's currency, not any venue's rates. State lives in the tab: *Reset* or a
+reload starts again. It sends no request and stores nothing (a test checks it);
+its *Set up a draft venue* and the hero's link to it are counted as the page's
+other calls to action are ([counting](#counting-the-sales-page)). Its words are
+in the four dictionaries (`fv.demo.*`). It is not a copy of the application, and
+no real screen, rule or role is exercised by it; without script it says so and
+points to the walkthrough.
 
 A journey step of the public guide that one of these screens shows (`real` in
 `STEP_LIST`: choosing a court, the price, the day list, booking at the counter,
@@ -1422,7 +1445,7 @@ subject, each count adding one; the list is fixed
 | Event | Subject | Counted when |
 | ----- | ------- | ------------ |
 | `view` | `for-venues`, or a kind of business's slug | A sales page is shown: `/for-venues` (with or without a choice) or `/for-venues/[type]` |
-| `cta` | `hero-setup`, `hero-fit`, `picker-submit`, `industry-guide`, `result-apply`, `result-pricing`, `pricing-full`, `final-setup`, `final-pricing`, `type-combine`, `type-all` | A call to action marked `data-count="cta:<id>"` is clicked |
+| `cta` | `hero-setup`, `hero-fit`, `picker-submit`, `industry-guide`, `result-apply`, `result-pricing`, `pricing-full`, `final-setup`, `final-pricing`, `type-combine`, `type-all`, `hero-demo`, `demo-setup` | A call to action marked `data-count="cta:<id>"` is clicked |
 | `fit` | Each kind of business chosen, or `activities-only` | `/for-venues` shows a choice's result: once for each kind chosen |
 | `register-start` | `fit` | `/list-your-venue` opens with a choice carried from the pages (`?fit=`) |
 | `register-done` | `fit` or `plain` | A venue application is made (`POST /api/venue-applications`), with or without a choice |
@@ -1487,8 +1510,8 @@ Add a row to `AVAILABLE` or `UNSUPPORTED` in `capabilities.ts` (use the
 `available(...)` and `unsupported(...)` helpers), with the exact `featureRow`;
 add `gcap.<id>.title` and `.blurb` (and `.outcome` with a `theme` for an
 available one, `.alt` for an unsupported one) to the
-four customer dictionaries (`src/lib/i18n.ts`, `i18n-ms.ts`, `i18n-zh.ts`,
-`i18n-ta.ts`); run `tests/guide-capabilities.test.ts`, which names what is
+customer dictionaries' dashboard part (`src/lib/phrases/dashboard.ts` and the
+same file in `ms/`, `zh/` and `ta/`); run `tests/guide-capabilities.test.ts`, which names what is
 missing. If there is no row in feature status, it is not available.
 
 ### Adding a step

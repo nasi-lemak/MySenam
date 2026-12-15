@@ -1,5 +1,6 @@
 "use client";
 
+import { withBookingPhone } from "@/lib/booking-phone";
 import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
 import type { EntryCount, EntryOptions, EntryResource, OpenEntry } from "@/lib/entries";
@@ -68,7 +69,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
     e.preventDefault();
     setError(null);
     setNotice(null);
-    const res = await fetch(`/api/admin/entries?venueId=${venueId}&courtId=${resource.courtId}&phone=${encodeURIComponent(phone.trim())}`, { cache: "no-store" });
+    const res = await fetch(`/api/admin/entries?venueId=${venueId}&courtId=${resource.courtId}`, withBookingPhone(phone.trim()));
     const data = await readJson(res).catch(() => ({}));
     if (!res.ok) return setError(t.err(data, t("nbk.desk.failed")));
     if (!name && data.knownName) setName(data.knownName);
@@ -163,7 +164,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
 
       <form onSubmit={find} className="mt-3 flex flex-wrap items-end gap-2">
         {resources.length > 1 && (
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-fg-muted">
             {t("nbk.desk.where")}
             <select value={resource.courtId} onChange={(e) => { setCourtId(Number(e.target.value)); setPeople(null); }} className={`mt-1 ${input}`}>
               {resources.map((r) => (
@@ -174,11 +175,11 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
             </select>
           </label>
         )}
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("nbk.desk.phone")}
           <input type="tel" required value={phone} onChange={(e) => { setPhone(e.target.value); setPeople(null); }} className={`mt-1 ${input}`} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("nbk.desk.name")}
           <input value={name} onChange={(e) => setName(e.target.value)} className={`mt-1 ${input}`} />
         </label>
@@ -365,7 +366,7 @@ export function TravelVisits({ venueId }: { venueId: number }) {
         <p className="mt-1 text-xs text-amber-700">{t("travel.desk.needsPlace")}</p>
       ) : (
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-fg-muted">
             {t("travel.desk.perMonth")}
             <select value={perMonth} onChange={(e) => setPerMonth(Number(e.target.value))} className="mt-1 rounded-md border border-slate-300 px-2 py-1 text-sm">
               {Array.from({ length: rules.maxVisits }, (_, i) => i + 1).map((n) => (

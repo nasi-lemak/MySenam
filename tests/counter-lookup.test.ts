@@ -38,7 +38,7 @@ async function book(c: Court, date: string, start: number, name: string, phone: 
   return made.booking;
 }
 
-const get = (url: string, cookie = deskCookie) => new NextRequest(`http://localhost${url}`, { headers: { cookie, "x-forwarded-for": "203.0.113.20" } });
+const get = (url: string, phone: string, cookie = deskCookie) => new NextRequest(`http://localhost${url}`, { headers: { cookie, "X-Booking-Phone": encodeURIComponent(phone), "x-forwarded-for": "203.0.113.20" } });
 
 beforeAll(async () => {
   const a = await createVenue({ name: "Kelab Raket", area: "Ampang", address: "1 Jalan Raket", phone: "0312341111", openMin: 7 * 60, closeMin: 23 * 60 });
@@ -91,13 +91,13 @@ describe("the counter's lookup by number", () => {
   });
 
   it("answers staff of the venue only, and counts every lookup against the staff account", async () => {
-    const res = await lookupGet(get(`/api/admin/customer-lookup?venueId=${here}&phone=0198887`));
+    const res = await lookupGet(get(`/api/admin/customer-lookup?venueId=${here}`, "0198887"));
     expect(res.status).toBe(200);
     expect((await res.json()).customers.map((c: { name: string }) => c.name)).toEqual(["Ravi Kumar"]);
-    expect((await lookupGet(get(`/api/admin/customer-lookup?venueId=${there}&phone=012345`))).status).toBe(403);
-    expect((await lookupGet(get(`/api/admin/customer-lookup?venueId=${here}&phone=012345`, ""))).status).toBe(401);
-    for (let i = 0; i < 239; i++) await lookupGet(get(`/api/admin/customer-lookup?venueId=${here}&phone=0170000000`));
-    expect((await lookupGet(get(`/api/admin/customer-lookup?venueId=${here}&phone=0170000000`))).status).toBe(429);
+    expect((await lookupGet(get(`/api/admin/customer-lookup?venueId=${there}`, "012345"))).status).toBe(403);
+    expect((await lookupGet(get(`/api/admin/customer-lookup?venueId=${here}`, "012345", ""))).status).toBe(401);
+    for (let i = 0; i < 239; i++) await lookupGet(get(`/api/admin/customer-lookup?venueId=${here}`, "0170000000"));
+    expect((await lookupGet(get(`/api/admin/customer-lookup?venueId=${here}`, "0170000000"))).status).toBe(429);
   });
 });
 

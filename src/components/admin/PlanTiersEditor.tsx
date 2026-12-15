@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { PlanTiers } from "@/lib/plans";
 import { money, currencySymbol } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 type Row = { name: string; upTo: string; monthlyFee: string };
 
@@ -95,7 +96,7 @@ export function PlanTiersEditor({
         )
       ) : (
         <div className="mt-3 space-y-2">
-          <div className="overflow-x-auto">
+          <ScrollRegion label={t("tier.title")}>
             <table className="text-left text-sm">
               <thead className="text-xs uppercase text-slate-500">
                 <tr>
@@ -133,7 +134,7 @@ export function PlanTiersEditor({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
           <button
             onClick={() => setRows([...rows, { name: "", upTo: "", monthlyFee: "" }])}
             className="text-xs font-semibold text-brand-700 hover:underline"

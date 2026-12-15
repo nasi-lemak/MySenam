@@ -193,7 +193,7 @@ export const DEFAULT_SETTINGS: LadderSettings = { reach: 3, respondDays: 3, play
 export const remindLead = (s: Pick<LadderSettings, "respondDays" | "remindDays">): number => s.remindDays ?? Math.max(1, Math.ceil(s.respondDays / 2));
 
 /** Why one player may not challenge another, or null. The code is the refusal's. */
-export type NotAllowed = { code: "LD_SELF" | "LD_NOT_ON" | "LD_FROZEN_ME" | "LD_FROZEN_THEM" | "LD_NOT_ABOVE" | "LD_REACH" | "LD_BUSY_ME" | "LD_BUSY_THEM" | "LD_COOLDOWN"; vars?: Record<string, string | number> };
+export type NotAllowed = { code: "LD_SELF" | "LD_SHARED_ACCOUNT" | "LD_NOT_ON" | "LD_FROZEN_ME" | "LD_FROZEN_THEM" | "LD_NOT_ABOVE" | "LD_REACH" | "LD_BUSY_ME" | "LD_BUSY_THEM" | "LD_COOLDOWN"; vars?: Record<string, string | number> };
 
 export function mayChallenge(
   ranks: ReplayRow[],
@@ -1342,10 +1342,8 @@ export async function myPlayer(userId: number, playerId: number): Promise<Player
   return row ?? null;
 }
 
-/** The places this account holds on a ladder (its own and those it holds for people it acts for). */
-export async function myPlaces(userId: number, ladderId: number): Promise<MyPlace[]> {
-  const ladder = await ladderById(ladderId);
-  if (!ladder?.season) return [];
+/** The ids of the places this account holds and acts for on a ladder now, as `myPlayer` decides each. */
+async function heldOn(userId: number, ladderId: number): Promise<number[]> {
   const rows = (await getDb()
     .prepare(
       `SELECT lp.id FROM ladder_players lp LEFT JOIN participants p ON p.id = lp.participant_id LEFT JOIN teams tm ON tm.id = lp.team_id
@@ -1353,8 +1351,16 @@ export async function myPlaces(userId: number, ladderId: number): Promise<MyPlac
           AND ((lp.user_id = ? AND (lp.participant_id IS NULL OR ${ACTS_FOR("p")})) OR (lp.team_id IS NOT NULL AND tm.captain_user_id = ? AND tm.status = 'active')) ORDER BY lp.id`
     )
     .all(ladderId, userId, userId, userId, userId)) as { id: number }[];
+  return rows.map((r) => r.id);
+}
+
+/** The places this account holds on a ladder (its own and those it holds for people it acts for). */
+export async function myPlaces(userId: number, ladderId: number): Promise<MyPlace[]> {
+  const ladder = await ladderById(ladderId);
+  if (!ladder?.season) return [];
   const out: MyPlace[] = [];
-  for (const r of rows) {
+  for (const id of await heldOn(userId, ladderId)) {
+    const r = { id };
     const place = await placeOf(ladder, r.id, userId);
     // A pair's own place (not a team's, not on a junior ladder, which invites no partner): its partner invitation.
     const pairs = ladder.kind === "players" && ladder.teamSize === 2 && ladder.audience === "adults";
@@ -1393,10 +1399,17 @@ async function placeOf(ladder: Ladder, playerId: number, viewerId: number): Prom
   const busy = await busyPlayers(season.id);
   const today = await venueToday(ladder.venueId);
   const together = await lastTogether(season.id);
+  // A place this account also answers for (a guardian's other child) is not offered as a challenge: nobody could answer it (B156).
+  const alsoMine = me ? new Set(await heldOn(viewerId, ladder.id)) : new Set<number>();
   const targets = me
     ? ranks
         .filter((r) => r.rank < me.rank && me.rank - r.rank <= ladder.settings.reach)
-        .map((r) => ({ playerId: r.playerId, name: names.get(r.playerId) ?? "", rank: r.rank, not: mayChallenge(ranks, ladder.settings, playerId, r.playerId, { today, busy, lastTogether: together, names }) }))
+        .map((r) => ({
+          playerId: r.playerId,
+          name: names.get(r.playerId) ?? "",
+          rank: r.rank,
+          not: alsoMine.has(r.playerId) ? ({ code: "LD_SHARED_ACCOUNT" } as NotAllowed) : mayChallenge(ranks, ladder.settings, playerId, r.playerId, { today, busy, lastTogether: together, names }),
+        }))
     : [];
   const open: MyPlace["open"] = [];
   const holdsOf = await holdViews(challenges.map((c) => c.id));
@@ -1587,6 +1600,9 @@ export async function challenge(userId: number, ladderId: number, mine: number, 
     if (!them || them.status !== "active") return ladderRefusal("LD_NOT_ON", {}, 404);
     const mineNow = people.get(mine);
     if (!mineNow || mineNow.status !== "active") return ladderRefusal("LD_NOT_ON", {}, 404);
+    // Check again under the ladder lock, and do not create a challenge nobody can independently answer (B156).
+    if (!(await myPlayer(userId, mine))) return ladderRefusal("LD_NOT_YOURS", {}, 403);
+    if (mine !== target && (await myPlayer(userId, target))) return ladderRefusal("LD_SHARED_ACCOUNT");
     const ranks = await ranksOf(season.id);
     const names = new Map([...people].map(([id, p]) => [id, p.shown]));
     const not = mayChallenge(ranks, ladder.settings, mine, target, { today, busy: await busyPlayers(season.id), lastTogether: await lastTogether(season.id), names });
@@ -1633,6 +1649,16 @@ export async function challenge(userId: number, ladderId: number, mine: number, 
 }
 
 export const fmtMin = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+/** An existing challenge can become conflicted after it was created, or predate the B156 guard.
+ * Use the same current authority check as the player actions, not historical guardianship alone.
+ */
+async function sharedChallengeAccount(a: PlayerRow | undefined, b: PlayerRow | undefined): Promise<boolean> {
+  if (!a || !b) return false;
+  const holder = a.team_id != null ? a.captain_user_id : a.user_id;
+  const other = b.team_id != null ? b.captain_user_id : b.user_id;
+  return holder != null && holder === other && !!(await myPlayer(holder, a.id)) && !!(await myPlayer(holder, b.id));
+}
 
 /** The challenge, its ladder and the season it was in, with the places the account holds in it. */
 export async function challengeFor(userId: number, challengeId: number): Promise<{ ch: ChallengeRow; myId: number } | null> {
@@ -2236,6 +2262,8 @@ export async function ladderHousekeeping(): Promise<{ confirmed: number; forfeit
         for (const id of [c.challenger, c.challenged]) await tellPlayer(id, ladder, (tr) => tr("lad5.mail.moveLapsed.s", { l: ladder.name }), (tr) => tr("lad5.mail.moveLapsed.b", { l: ladder.name, date: c.move_on!, time: fmtMin(c.move_min ?? 0) }));
       }
       for (const c of open) {
+        const shared = (c.status === "pending" || c.status === "reported") &&
+          await sharedChallengeAccount(people.get(c.challenger), people.get(c.challenged));
         // An unanswered challenge is reminded once before it ends, to whoever it waits for: ignoring it forfeits, so they are asked in time (ADR 0059). Once: it is claimed for
         // the last day to answer, so a repeat run, a second server or a counter-proposal's new day reminds as the case is.
         if (c.status === "pending" && c.respond_by !== null && today <= c.respond_by && daysBetween(today, c.respond_by) <= remindLead(ladder.settings) && daysBetween(today, c.respond_by) < ladder.settings.respondDays) {
@@ -2243,7 +2271,7 @@ export async function ladderHousekeeping(): Promise<{ confirmed: number; forfeit
           if (claimed.changes === 1) {
             const waiting = c.awaiting === "challenged" ? c.challenged : c.challenger;
             const from = people.get(c.awaiting === "challenged" ? c.challenger : c.challenged)?.shown ?? "";
-            const forfeits = c.awaiting === "challenged" && ladder.kind !== "teams";
+            const forfeits = c.awaiting === "challenged" && ladder.kind !== "teams" && !shared;
             await tellPlayer(
               waiting,
               ladder,
@@ -2254,12 +2282,14 @@ export async function ladderHousekeeping(): Promise<{ confirmed: number; forfeit
         }
         if (c.status === "pending" && c.respond_by !== null && today > c.respond_by) await eventOf(ladder, c.id, "no_response", null, { rev: Number(c.proposal_rev ?? 1), date: c.proposed_on, startMin: c.proposed_min, note: "the challenge was not answered in time" });
         if (c.status === "reported" && c.reported_at !== null && c.reported_at < (await daysAgo(CONFIRM_DAYS))) {
+          // A shared account cannot independently confirm: keep the report for the venue to decide.
+          if (shared) continue;
           await standResult(ladder, season, c, today);
           out.confirmed++;
         } else if (c.status === "pending" && c.respond_by !== null && today > c.respond_by) {
           // A challenge nobody on a ladder of teams answered lapses with no effect: a forfeit changes the ranks, and on a team ladder
           // giving one is a manager's (the captain asks for it), as in a team league.
-          if (c.awaiting === "challenged" && ladder.kind !== "teams") {
+          if (c.awaiting === "challenged" && ladder.kind !== "teams" && !shared) {
             await decideForfeit(ladder, season, c, true, today, { reason: "ignored", by: "" });
             await tellEnd(ladder, c.challenger, (people.get(c.challenged)?.shown ?? ""), "ignored");
             out.forfeited++;

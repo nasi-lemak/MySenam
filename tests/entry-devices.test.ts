@@ -11,10 +11,12 @@ vi.mock("next/headers", () => ({
 import { NextRequest, NextResponse } from "next/server";
 import { POST as checkRoute } from "../src/app/api/v1/entry/check/route";
 import { POST as exitRoute } from "../src/app/api/v1/entry/exit/route";
+import { GET as occupancyGet } from "../src/app/api/v1/occupancy/route";
+import { POST as selfCheckInRoute } from "../src/app/api/checkin/route";
 import { GET as bookingsGet } from "../src/app/api/v1/bookings/route";
 import * as codeRoute from "../src/app/api/my/entry-code/route";
 import { createAdmin } from "../src/lib/admin-auth";
-import { apiCaller, createApiKey } from "../src/lib/api-keys";
+import { apiCaller, createApiKey, listApiKeys } from "../src/lib/api-keys";
 import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { updatePolicy } from "../src/lib/booking-policy";
 import { getDb } from "../src/lib/db";
@@ -118,6 +120,16 @@ describe("a key for a door or turnstile", () => {
     expect(byRead.status).toBe(403);
     const exitByRead = await exitRoute(post("/api/v1/entry/exit", read.key, { credential: "mse_" + "x".repeat(32) }));
     expect(exitByRead.status).toBe(403);
+    // A lights controller's occupancy key lets nobody in and closes nobody's entry, and the door's key sees no occupancy.
+    const lights = await createApiKey(p.venueId, { name: "Court lights", scope: "occupancy", ownership: "venue" }, null);
+    if (!lights.ok) throw new Error(lights.error);
+    for (const route of [checkRoute, exitRoute]) {
+      const res = await route(post(route === checkRoute ? "/api/v1/entry/check" : "/api/v1/entry/exit", lights.key, { credential: "mse_" + "x".repeat(32), door: p.gym, record: true }));
+      expect(res.status).toBe(403);
+    }
+    const occ = await occupancyGet(new NextRequest(`http://localhost/api/v1/occupancy?from=${today}&to=${today}`, { headers: { authorization: `Bearer ${p.key}` } }));
+    expect(occ.status).toBe(403);
+    expect(await getDb().prepare("SELECT 1 FROM entry_device_events WHERE venue_id = ?").all(p.venueId)).toEqual([]);
     // A malformed request.
     expect((await check(p, {})).status).toBe(400);
     expect((await check(p, { credential: "mse_x", record: "yes" })).status).toBe(400);
@@ -130,6 +142,51 @@ describe("a key for a door or turnstile", () => {
     const over = await ask();
     expect(over instanceof NextResponse && over.status).toBe(429);
   }, 120_000);
+
+  it("bound to one door answers for that door only, whatever a request names, in and out (migration 0460)", async () => {
+    const p = await place("Bound Gym");
+    const second = await createResources({ venueId: p.venueId, sport: "gym", count: 1, offPeakRate: 10, peakRate: 10, capacity: 10, maxPlayers: 6 });
+    if (!second.ok) throw new Error(second.error);
+    const studio = second.courts[0].id;
+    expect((await updatePolicy({ court: studio }, { entryMode: true, entryPrice: 0, entrySelfCheckIn: true })).ok).toBe(true);
+    // Only a door's key takes a door, and only one of the venue's own.
+    const elsewhere = await place("Bound Elsewhere");
+    expect(await createApiKey(p.venueId, { name: "Lights", scope: "occupancy", door: p.gym }, null)).toMatchObject({ ok: false, error: "Only a key for a door or turnstile can be bound to a door." });
+    expect(await createApiKey(p.venueId, { name: "Stolen door", scope: "entry", door: elsewhere.gym }, null)).toMatchObject({ ok: false, error: "That door is not one of this venue's courts or resources." });
+    const made = await createApiKey(p.venueId, { name: "Studio reader", scope: "entry", ownership: "venue", door: String(studio) }, null);
+    if (!made.ok) throw new Error(made.error);
+    expect(made.record.entryCourtId).toBe(studio);
+    expect((await listApiKeys(p.venueId)).find((k) => k.id === made.record.id)).toMatchObject({ entryCourtId: studio });
+    expect((await listApiKeys(p.venueId)).find((k) => k.prefix === p.key.slice(0, 10))).toMatchObject({ entryCourtId: null });
+    const bound: Place = { ...p, key: made.key };
+    const who = await customer("Bina Bound");
+    await member(p, who);
+    const code = await makeEntryCode(who.id);
+    // Another door named, or none: the gym floor is not this key's door, and nobody is let in there on the record.
+    expect((await check(bound, { credential: code, door: p.gym, record: true })).body).toEqual({ allow: false, reason: "wrong_door" });
+    expect(await openEntries(p.venueId)).toEqual([]);
+    // No door named: the key's own door, never the venue's first that admits.
+    const ok = await check(bound, { credential: code, record: true });
+    expect(ok.body).toMatchObject({ allow: true, reason: "membership", recorded: true });
+    expect((await openEntries(p.venueId)).map((e) => e.courtId)).toEqual([studio]);
+    // The venue-wide key still answers for any door; the bound one cannot close an entry by naming another.
+    expect((await check(p, { credential: code, door: p.gym, record: true })).body).toMatchObject({ allow: true, recorded: true });
+    expect(await openEntries(p.venueId)).toHaveLength(2);
+    const wrongOut = await exitRoute(post("/api/v1/entry/exit", bound.key, { credential: code, door: p.gym }));
+    expect(await wrongOut.json()).toEqual({ allow: true, reason: "not_in" });
+    expect(await openEntries(p.venueId)).toHaveLength(2);
+    // Out by its own door (named or not): only that door's entry closes.
+    const out = await exitRoute(post("/api/v1/entry/exit", bound.key, { credential: code }));
+    expect(await out.json()).toEqual({ allow: true, reason: "checked_out" });
+    expect((await openEntries(p.venueId)).map((e) => e.courtId)).toEqual([p.gym]);
+    const logged = (await getDb().prepare("SELECT court_id, action, reason FROM entry_device_events WHERE key_id = ? ORDER BY id").all(made.record.id)) as Record<string, unknown>[];
+    expect(logged).toEqual([
+      { court_id: null, action: "check", reason: "wrong_door" },
+      { court_id: studio, action: "check", reason: "membership" },
+      { court_id: null, action: "exit", reason: "not_in" },
+      { court_id: studio, action: "exit", reason: "checked_out" },
+    ]);
+  });
 });
 
 describe("an entry with no set time at the door", () => {
@@ -165,6 +222,11 @@ describe("an entry with no set time at the door", () => {
     // Through the door again while in: open, nothing new recorded.
     const again = await check(p, { credential: code, door: p.gym, record: true });
     expect(again.body).toMatchObject({ allow: true, reason: "already_in", recorded: false });
+    expect(await openEntries(p.venueId)).toHaveLength(1);
+    // An invalid explicit door never expands an exit into a venue-wide checkout.
+    const other = await place("Wrong Exit Gym");
+    const wrong = await exitRoute(post("/api/v1/entry/exit", p.key, { credential: code, door: other.gym }));
+    expect(await wrong.json()).toEqual({ allow: true, reason: "not_in" });
     expect(await openEntries(p.venueId)).toHaveLength(1);
     // Out by the door: the entry closes, so occupancy is right without the longest stay.
     const out = await exitRoute(post("/api/v1/entry/exit", p.key, { credential: code, door: p.gym }));
@@ -312,8 +374,24 @@ describe("a booking at the door", () => {
     expect((await check(p, { credential: booking.checkInToken!, door: court })).body).toEqual({ allow: false, reason: "over" });
     // Out by the door.
     vi.setSystemTime(new Date(`${today}T12:50:00+08:00`));
+    const wrongExit = await exitRoute(post("/api/v1/entry/exit", p.key, { credential: booking.checkInToken!, door: p.gym }));
+    expect(await wrongExit.json()).toEqual({ allow: true, reason: "unknown_credential" });
     const out = await exitRoute(post("/api/v1/entry/exit", p.key, { credential: booking.checkInToken! }));
     expect(await out.json()).toEqual({ allow: true, reason: "checked_out" });
+  });
+
+  it("the booking's QR, scanned by anybody, tells them what the check-in page shows and nothing more", async () => {
+    const p = await place("Quiet Courts");
+    const court = await doorCourt(p);
+    const booking = await bookNow(court, { phone: "0123000077", name: "Laila Binti Private" });
+    const res = await selfCheckInRoute(
+      new NextRequest("http://localhost/api/checkin", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "198.51.100.251" }, body: JSON.stringify({ token: booking.checkInToken }) })
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { booking: Record<string, unknown> };
+    expect(body.booking).toEqual({ code: booking.code, date: booking.date, startHour: booking.startHour, endHour: booking.endHour, name: "Laila" });
+    const said = JSON.stringify(body);
+    for (const secret of ["0123000077", "Private", "Binti", booking.checkInToken!, "totalPrice", "paymentStatus", "email"]) expect(said).not.toContain(secret);
   });
 
   it("while nobody is on the counter: the door code's rules (unmanned, induction, paid, window)", async () => {

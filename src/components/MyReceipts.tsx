@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { money } from "@/lib/region";
+import "@/lib/phrases/account";
 
 interface Row {
   number: string;

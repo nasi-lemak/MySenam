@@ -309,13 +309,18 @@ the first venue with a badminton court, through the app's own functions:
 | Priya Krishnan | A parent (`/login`) | Her child Arjun (11) on her account |
 
 It also makes a badminton tournament taking entries (three weeks out, after the
-demo fortnight, so its courts are free), a box league, a ladder, and Coach Kumar,
+demo fortnight, so its courts are free), a box league forming for next week, a ladder, and Coach Kumar,
 who has no sign-in but a private link to his own schedule. The players' emails
 count as confirmed, as if the sign-up link had been followed. Every account has
 the same password, made for this run and shown once in a sheet, in English, to
 copy and hand to whoever walks the site, a person or an AI; only its hash is
 kept. Pressed again, it gives the same accounts a new password (the old one stops
-working) and makes nothing twice. Each press is in the staff activity log,
+working) and makes no account twice. What is dated is kept still to come: each
+press makes Hafiz's and Siti's game afresh (two and three days out) when theirs
+has started or been cancelled, with Nadia's request to join his, a fresh
+tournament when the last has closed its entries, and a fresh box league when the
+last has started; while one is still to come it is left as it is, so pressing
+twice the same day makes nothing new. Each press is in the staff activity log,
 without the password. The emails end in `@personas.mysenam.test`, a
 reserved name that can never receive mail. On a production marketplace the
 manager is asked to set up two-factor sign-in; to let an AI sign in as staff,

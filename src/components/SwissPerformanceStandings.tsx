@@ -1,5 +1,7 @@
 import type { T } from "@/lib/i18n";
 import type { TournamentDetail } from "@/lib/tournaments";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import "@/lib/phrases/competitions";
 
 /**
  * A counted event played in Swiss rounds, for anybody (docs/features/tournaments.md#swiss-for-performance-events): the standing across the
@@ -15,7 +17,7 @@ export function SwissPerformanceStandings({ t, x, names }: { t: T; x: Tournament
       <h2 className="font-semibold">{t("swpf.ui.title", { played, total: s.roundsTotal })}</h2>
       <p className="mt-1 text-xs text-slate-500">{s.cumulative === "best_n" ? t("swpf.ui.rule.bestN", { n: s.bestN ?? 0 }) : t("swpf.ui.rule.sum")}</p>
       {s.standings.some((l) => l.placings.length > 0) && (
-        <div className="mt-2 overflow-x-auto">
+        <ScrollRegion label={t("swpf.ui.title", { played, total: s.roundsTotal })} className="mt-2">
           <table className="w-full min-w-[16rem] text-sm">
             <thead className="text-xs text-slate-500">
               <tr>
@@ -42,7 +44,7 @@ export function SwissPerformanceStandings({ t, x, names }: { t: T; x: Tournament
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
       {s.nextRound !== null && <p className="mt-2 text-xs text-slate-500">{t("swpf.ui.next", { n: s.nextRound })}</p>}
     </div>

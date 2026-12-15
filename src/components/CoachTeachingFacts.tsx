@@ -1,6 +1,7 @@
 import type { CoachTeaching } from "@/lib/coach-teaching-shared";
 import { teachingAges, teachingLanguageName } from "@/lib/coach-teaching-shared";
 import { sportLabel, type T } from "@/lib/i18n";
+import "@/lib/phrases/classes";
 
 /**
  * What a venue says a coach prefers to teach, on the coach's public card (B142; docs/features/programmes.md#what-a-coach-teaches):

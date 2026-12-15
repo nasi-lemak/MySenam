@@ -114,8 +114,8 @@ describe("the history of a note", () => {
     if (!mine.ok || !elsewhere.ok) throw new Error("staff");
     const get = async (adminId: number | null, venue: number) =>
       noteGet(
-        new NextRequest(`http://localhost/api/admin/customer-notes?venueId=${venue}&phone=${who}&history=1`, {
-          headers: adminId === null ? {} : { cookie: `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(adminId)).token}` },
+        new NextRequest(`http://localhost/api/admin/customer-notes?venueId=${venue}&history=1`, {
+          headers: adminId === null ? { "X-Booking-Phone": encodeURIComponent(who) } : { "X-Booking-Phone": encodeURIComponent(who), cookie: `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(adminId)).token}` },
         })
       );
     await setCustomerNote(venueId, who, "Wears a brace.", mine.admin.id);
@@ -126,7 +126,7 @@ describe("the history of a note", () => {
     expect((await get(null, venueId)).status).toBe(401);
     // Without asking for it, only the note comes.
     const plain = await noteGet(
-      new NextRequest(`http://localhost/api/admin/customer-notes?venueId=${venueId}&phone=${who}`, { headers: { cookie: `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(mine.admin.id)).token}` } })
+      new NextRequest(`http://localhost/api/admin/customer-notes?venueId=${venueId}`, { headers: { "X-Booking-Phone": encodeURIComponent(who), cookie: `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(mine.admin.id)).token}` } })
     );
     expect(Object.keys(await plain.json())).toEqual(["note"]);
     expect((await get(mine.admin.id, otherVenue)).status).toBe(403);

@@ -258,7 +258,7 @@ export interface PaymentGateway {
    * the venue that sold the membership is suspended (lib/payments.ts `reconcileRenewalPauses`, ADR 0063). Left out where the gateway
    * cannot: its renewals are then charged as before, and the owner is told.
    */
-  pauseSubscription?(account: GatewayAccount, subscriptionId: string, paused: boolean): Promise<string | null>;
+  pauseSubscription?(account: GatewayAccount, subscriptionId: string, paused: boolean, billing?: (nextBillingAt: string | null) => void): Promise<string | null>;
   /** The platform's own account (venue fees, WhatsApp packs) from the environment. */
   platformAccount(env: NodeJS.ProcessEnv): GatewayAccount | null;
   /** The page a payment was made on, from the gateway's id for the payment (for a dispute). */

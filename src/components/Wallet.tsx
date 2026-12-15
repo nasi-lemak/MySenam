@@ -7,6 +7,7 @@ import { WalletBalance, WalletEntry } from "@/lib/types";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { money } from "@/lib/region";
+import "@/lib/phrases/account";
 
 /** The customer's stored credit and recent movements. */
 export default function Wallet() {

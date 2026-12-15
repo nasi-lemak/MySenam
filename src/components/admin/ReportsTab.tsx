@@ -19,40 +19,48 @@ import { placeParam } from "./place";
 import { ActivityPanel } from "./ActivityPanel";
 import { AllBranchesReport } from "./AllBranchesReport";
 import { BookingSources } from "./BookingSources";
+import { VenueOpportunities } from "./VenueOpportunities";
+import { ActivityReportPanel } from "./ActivityReportPanel";
+import { DemandReportPanel } from "./DemandReportPanel";
+import { CompetitionAttendancePanel } from "./CompetitionAttendancePanel";
+import { ManagementPrint } from "./ManagementPrint";
+import { ReportDisclosure } from "./ReportDisclosure";
+import { chartDomain, monthIsPartial, occupancyPercent, overnightMark } from "@/lib/report-visuals";
+import { capacityAnswer, customersAnswer, demandAnswer, financeAnswer, programmesAnswer, type Answer } from "@/lib/report-answers";
+import { ReportAnswer } from "./ReportAnswer";
+import { OutstandingPayments } from "./OutstandingPayments";
+import { CapacityAccount } from "./CapacityAccount";
 import type { ManagedVenue } from "./shared";
-import { money, intlTag } from "@/lib/region";
+import { money, intlTag, hourHeading, longDate, shortDate } from "@/lib/region";
+import { STAFF_TAP } from "@/components/ui/Button";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /* ---------------- Reports tab ---------------- */
 
-/** First day of the month `back` months before this one, as YYYY-MM-DD. */
-function monthStart(back: number): string {
-  const now = new Date();
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1));
-  return d.toISOString().slice(0, 10);
-}
-
-/** Today, less `back` days, as YYYY-MM-DD. */
-function daysAgo(back: number): string {
-  const d = new Date(`${todayLocal()}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - back);
-  return d.toISOString().slice(0, 10);
+/** The first day of the month `back` months before the one `today` is in, as YYYY-MM-DD. */
+export function monthStart(today: string, back: number): string {
+  const [y, m] = today.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10);
 }
 
 /**
+ * The quick choices of period, every one counted from the venue's own today (its time zone), never the browser's or
+ * UTC's: at 1 a.m. on the 1st in Kuala Lumpur, UTC is still on the last day of the month before.
+ *
  * The first range is the default, and it is 30 days rather than a calendar
  * quarter on purpose: a quarter that is two-thirds empty averages a good month
  * down to nothing, which reads as "this venue is dead" on the first screen
  * anybody opens.
  */
-const RANGES: [StaffPhrase, (today: string) => { from: string; to: string }][] = [
-  ["rpt.range.last30", () => ({ from: daysAgo(29), to: todayLocal() })],
-  // Weeks start on Monday, counted from the venue's own today (its time zone).
+export const RANGES: [StaffPhrase, (today: string) => { from: string; to: string }][] = [
+  ["rpt.range.last30", (today) => ({ from: addDays(today, -29), to: today })],
+  // Weeks start on Monday.
   ["mgr.rpt.thisWeek", (today) => thisWeek(today)],
   ["mgr.rpt.lastWeek", (today) => lastWeek(today)],
-  ["rpt.range.thisMonth", () => ({ from: monthStart(0), to: todayLocal() })],
+  ["rpt.range.thisMonth", (today) => ({ from: monthStart(today, 0), to: today })],
   // The month the accountant asks for at the start of the next (X1-8): its first day to its last.
-  ["p8b.rpt.lastMonth", () => lastMonth()],
-  ["rpt.range.last3", () => ({ from: monthStart(2), to: todayLocal() })],
+  ["p8b.rpt.lastMonth", (today) => lastMonth(today)],
+  ["rpt.range.last3", (today) => ({ from: monthStart(today, 2), to: today })],
 ];
 
 /** The Monday of the week a date is in, as YYYY-MM-DD. */
@@ -137,7 +145,12 @@ export function ReportsTab({
   owner?: boolean;
 }) {
   const t = useStaffT();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
+  const [venueId, setVenueId] = useState(() => {
+    const returnedVenue = Number(placeParam("venue"));
+    return placeParam("xero") && venues.some(v => v.id === returnedVenue) ? returnedVenue : venues[0]?.id ?? 1;
+  });
+  // The accounting return parameters are consumed by the existing mounted panel.
+  const [accountingReturn] = useState(() => Boolean(placeParam("xero")));
   // A business whose branches are shown together (*All branches*), instead of one venue.
   const [allOf, setAllOf] = useState<number | null>(null);
   const [owned, setOwned] = useState<{ id: number; name: string }[]>([]);
@@ -164,8 +177,9 @@ export function ReportsTab({
     };
   }, [owner]);
   const together = owner ? owned : business && venues.length > 1 ? [business] : [];
-  const [range, setRange] = useState(() => RANGES[0][1](venueToday(venues, venues[0]?.id ?? 1)));
+  const [range, setRange] = useState(() => RANGES[0][1](venueToday(venues, venueId)));
   const [data, setData] = useState<{
+    requestKey?: string;
     report: VenueReport;
     /** The period before, of the same length (lib/reports.ts `headlineFigures`). */
     previous?: HeadlineFigures | null;
@@ -174,6 +188,8 @@ export function ReportsTab({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The customers section's answer, from the figures its panel reads (lib/report-answers.ts `customersAnswer`), for the period it was read for.
+  const [customers, setCustomers] = useState<{ key: string; answer: Answer } | null>(null);
 
   // Back from Xero's consent screen for a venue: the report opens on that venue (lib/accounting-push.ts).
   useEffect(() => {
@@ -201,7 +217,7 @@ export function ReportsTab({
       const body = await readJson(res);
       if (mine !== asked.current) return;
       if (!res.ok) throw new Error(t.err(body, t("rpt.failed")));
-      setData(body);
+      setData({ ...body, requestKey: `${venueId}:${range.from}:${range.to}` });
     } catch (err) {
       if (mine !== asked.current) return;
       setError(err instanceof Error ? err.message : t("rpt.failed"));
@@ -215,14 +231,16 @@ export function ReportsTab({
     load();
   }, [load]);
 
-  const report = data?.report;
+  const requestKey = `${venueId}:${range.from}:${range.to}`;
+  const currentData = data?.requestKey === requestKey ? data : null;
+  const report = currentData?.report;
   const peakHour = report
     ? report.byHour.reduce((best, h) => (h.hours > best.hours ? h : best), report.byHour[0])
     : null;
   const hourPeak = report ? Math.max(1, ...report.byHour.map((h) => h.hours)) : 1;
   const perHour = around(t, "rpt.perHour", "amount");
   const sharedFloors = around(t, "rpt.sharedFloors", "pct");
-  const previous = data?.previous ?? null;
+  const previous = currentData?.previous ?? null;
   // What changed since the period before of the same length, under each figure at the top.
   const before = (now: number, was: number, show: (n: number) => string, withShare = true) =>
     previous && report ? (
@@ -230,10 +248,17 @@ export function ReportsTab({
         {t.plural("mgr.rpt.vsBefore", report.days, { change: changeText(now, was, show, withShare, t("mgr.rpt.new")) || t("mgr.rpt.noChange"), was: show(was) })}
       </div>
     ) : null;
+  const showSharedHeadline = !!report && report.utilisation.courts.sellableHours <= 0 && report.utilisation.shared.sellableHours > 0;
+  // An hour of the report's day, with *+1* past midnight (B186), as the week grid writes it.
+  const hourName = (hour: number) => `${formatHour(hour % 24, t.locale)}${overnightMark(hour)}`;
   const points = (n: number) => t("mgr.rpt.points", { n: (Math.round(n * 1000) / 10).toLocaleString(intlTag(t.locale)) });
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div><h2 className="text-lg font-semibold text-slate-900">{t("rpt.layout.overview")}</h2><p className="mt-1 text-xs text-slate-500">{t("rpt.layout.intro")}</p></div>
+        <a href="#report-downloads" className="text-sm font-medium text-brand-700 underline underline-offset-2">{t("rpt.layout.downloads")}</a>
+      </div>
       {/* Filters, one row, above everything they change. */}
       <div className="flex flex-wrap items-end gap-2">
         <select aria-label={t("q8b.l.venue")}
@@ -294,26 +319,32 @@ export function ReportsTab({
       )}
 
       {allOf !== null ? (
-        <AllBranchesReport businessId={allOf} from={range.from} to={range.to} grid={(cells) => <WeekGrid cells={cells} />} trend={(months) => <MonthTrend months={months} />} />
-      ) : busy && !report ? (
+        <AllBranchesReport businessId={allOf} from={range.from} to={range.to} grid={(cells) => <WeekGrid cells={cells} />} trend={(months) => <MonthTrend months={months} range={range} />} />
+      ) : (busy || (data !== null && currentData === null)) && !report ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
           {t("rpt.working")}
         </div>
       ) : report ? (
         <>
-          {/* The four numbers the month is judged on. */}
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-900">{t("rpt.layout.headlines")}</h3>
+            <span className="text-xs tabular-nums text-slate-500">{shortDate(report.from, t.locale, true)} – {shortDate(report.to, t.locale, true)}</span>
+          </div>
+          {/* The four numbers the period is judged on. */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="text-xs font-medium text-slate-500">
                 {t("rpt.collected")}
               </div>
-              <div className="mt-1 text-3xl font-bold tracking-tight text-brand-700">
+              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl text-brand-700">
                 {ringgit(report.revenue.collected)}
               </div>
               <div className="mt-0.5 text-xs text-slate-500">
                 {t("rpt.ofBooked", { amount: ringgit(report.revenue.expected) })}
               </div>
               {previous && before(report.revenue.collected, previous.collected, ringgit)}
+              <details className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
+                <summary className="cursor-pointer font-medium text-brand-700">{t("rpt.layout.paymentDetails")}</summary>
               {report.revenue.tax && (
                 <div className="mt-0.5 text-xs text-slate-600">
                   {t("rpt.includingTax", { tax: report.revenue.tax.name, amount: ringgit(report.revenue.tax.amount) })}
@@ -358,37 +389,48 @@ export function ReportsTab({
                   {t.plural("r10a.rpt.tests", report.testTakings.bookings, { amount: ringgit(report.testTakings.collected) })}
                 </div>
               )}
+              </details>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="text-xs font-medium text-slate-500">
                 {t("rpt.stillOwed")}
               </div>
               <div
-                className={`mt-1 text-3xl font-bold tracking-tight ${
+                className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl ${
                   report.revenue.outstanding > 0 ? "text-amber-700" : "text-slate-500"
                 }`}
               >
                 {ringgit(report.revenue.outstanding)}
               </div>
-              <div className="mt-0.5 text-xs text-slate-500">
-                {t.plural("rpt.acrossBookings", report.bookings.confirmed)}
-              </div>
+              {/* Only the bookings with a balance above zero make up what is owed: free or paid-down ones are not counted, and with
+                  nothing owed there is no count to give. */}
+              {(report.revenue.owingBookings ?? 0) > 0 && (
+                <div className="mt-0.5 text-xs text-slate-500" data-testid="owing-bookings">
+                  {t.plural("rpt.acrossBookings", report.revenue.owingBookings!)}
+                </div>
+              )}
               {previous && before(report.revenue.outstanding, previous.outstanding, ringgit)}
+              {/* A hold still running takes its slot now and is no money: said apart from every figure (B183). */}
+              {(report.bookings.held?.bookings ?? 0) > 0 && (
+                <div className="mt-1 text-xs text-slate-500" data-testid="held-now">
+                  {t.plural("rpt.heldNow", report.bookings.held!.bookings, { amount: ringgit(report.bookings.held!.value), hours: report.bookings.held!.hours.toLocaleString(intlTag(t.locale)) })}
+                </div>
+              )}
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                {t("rpt.howFull")}
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="text-xs font-medium text-slate-500">
+                {showSharedHeadline ? t("rpt.layout.sharedHeadline") : t("rpt.howFull")}
               </div>
-              <div className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
-                {percent(report.utilisation.courts.percent)}
+              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl text-slate-900">
+                {showSharedHeadline ? occupancyPercent(report.utilisation.shared.percent, intlTag(t.locale)) : report.utilisation.courts.sellableHours > 0 ? occupancyPercent(report.utilisation.courts.percent, intlTag(t.locale)) : "—"}
               </div>
               <div className="mt-0.5 text-xs text-slate-500">
-                {t("rpt.floor", {
+                {showSharedHeadline ? t("rpt.activity.placeHours", { used: report.utilisation.shared.soldHours.toLocaleString(intlTag(t.locale)), available: report.utilisation.shared.sellableHours.toLocaleString(intlTag(t.locale)) }) : t("rpt.floor", {
                   sold: report.utilisation.courts.soldHours.toLocaleString(intlTag(t.locale)),
                   sellable: report.utilisation.courts.sellableHours.toLocaleString(intlTag(t.locale)),
                 })}
               </div>
-              {previous && before(report.utilisation.courts.percent, previous.howFull.percent, points, false)}
+              {previous && !showSharedHeadline && report.utilisation.courts.sellableHours > 0 && previous.howFull.sellableHours > 0 && before(report.utilisation.courts.percent, previous.howFull.percent, points, false)}
               {report.utilisation.courts.sellableHours > 0 && (
                 <div className="mt-1 text-xs text-slate-500">
                   {perHour[0]}
@@ -396,7 +438,7 @@ export function ReportsTab({
                   {perHour[1]}
                 </div>
               )}
-              {report.utilisation.shared.sellableHours > 0 && (
+              {!showSharedHeadline && report.utilisation.shared.sellableHours > 0 && (
                 <div className="mt-1 text-xs text-slate-500">
                   {sharedFloors[0]}
                   <span className="font-semibold text-slate-700">
@@ -406,67 +448,46 @@ export function ReportsTab({
                 </div>
               )}
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="text-xs font-medium text-slate-500">
                 {t("rpt.cancelledNoShows")}
               </div>
-              <div className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
+              <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl text-slate-900">
                 {report.bookings.cancelled + report.bookings.noShows}
               </div>
               <div className="mt-0.5 text-xs text-slate-500">
                 {t("rpt.cancelledBreakdown", { cancelled: report.bookings.cancelled, noShows: report.bookings.noShows })}
               </div>
+              {report.bookings.cancelledBy && report.bookings.cancelled > 0 && (
+                <div className="mt-0.5 text-xs text-slate-500" data-testid="cancelled-by">
+                  {t("rpt.cancelledBy", { staff: report.bookings.cancelledBy.staff, customer: report.bookings.cancelledBy.customer })}
+                </div>
+              )}
+              {(report.bookings.released ?? 0) > 0 && (
+                <div className="mt-0.5 text-xs text-slate-500" data-testid="released-holds">
+                  {t.plural("rpt.releasedHolds", report.bookings.released)}
+                </div>
+              )}
               {previous && before(report.bookings.cancelled + report.bookings.noShows, previous.cancelledNoShows, (n) => n.toLocaleString(intlTag(t.locale)), false)}
             </div>
           </div>
 
-          {/* Money by month. Only earns a chart once there is more than one. */}
-          {report.byMonth.length > 1 && <MonthTrend months={report.byMonth} />}
+          {!busy && report.venueId === venueId && report.from === range.from && report.to === range.to && (
+            <VenueOpportunities key={`${venueId}:${range.from}:${range.to}`} report={report} today={venueToday(venues, venueId)} onHistory={() => {
+              const today = venueToday(venues, venueId);
+              const end = addDays(mondayOf(today), -1);
+              setRange({ from: addDays(end, -55), to: end });
+            }} />
+          )}
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            {/* When the place is actually busy. One hue; the peak is the point. */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <h3 className="text-sm font-semibold">{t("rpt.hoursByTime")}</h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {t("rpt.wherePeak")}
-              </p>
-              <div className="mt-4 flex h-32 items-end gap-0.5">
-                {report.byHour.map((h) => (
-                  <div
-                    key={h.hour}
-                    className="group relative flex flex-1 flex-col justify-end"
-                    style={{ height: "100%" }}
-                    title={t("rpt.hourTitle", { hour: formatHour(h.hour, t.locale), n: h.hours })}
-                  >
-                    <div
-                      className={`w-full rounded-t ${
-                        peakHour && h.hour === peakHour.hour && h.hours > 0
-                          ? "bg-brand-700"
-                          : "bg-brand-600"
-                      } ${h.hours === 0 ? "bg-slate-100" : ""}`}
-                      style={{
-                        height: `${h.hours === 0 ? 2 : Math.max(4, (h.hours / hourPeak) * 100)}%`,
-                      }}
-                    />
-                    <span className="pointer-events-none absolute -top-5 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-medium text-white group-hover:block">
-                      {h.hours}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-1.5 flex justify-between text-xs text-slate-500">
-                <span>{formatHour(report.byHour[0]?.hour ?? 0, t.locale)}</span>
-                {peakHour && peakHour.hours > 0 && (
-                  <span className="font-medium text-brand-700">
-                    {t("rpt.busiest", { hour: formatHour(peakHour.hour, t.locale), n: peakHour.hours })}
-                  </span>
-                )}
-                <span>{formatHour(report.byHour[report.byHour.length - 1]?.hour ?? 0, t.locale)}</span>
-              </div>
-            </div>
+          <ReportDisclosure id="report-finance" title={t("rpt.layout.finance")} description={t("rpt.layout.financeNote")} answer={<ReportAnswer answer={financeAnswer(report, previous)} />}>
+          {/* Money by month. Only earns a chart once there is more than one. */}
+          {report.byMonth.length > 1 && <MonthTrend months={report.byMonth} range={{ from: report.from, to: report.to }} />}
+          {/* The bookings behind *still owed*, each with what it owes and its day's unpaid list. */}
+          <OutstandingPayments bookings={report.outstandingBookings ?? []} venueId={report.venueId} today={venueToday(venues, venueId)} />
 
             {/* What the venue still owes people. Numbers, not a chart. */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
               <h3 className="text-sm font-semibold">{t("rpt.stillOwe")}</h3>
               <p className="mt-0.5 text-xs text-slate-500">
                 {t("rpt.stillOweIntro")}
@@ -475,7 +496,7 @@ export function ReportsTab({
                 {[
                   [
                     t("rpt.passEntries"),
-                    t("rpt.passHours", { n: report.liabilities.passEntriesUnspent }),
+                    report.liabilities.passBalances ? [t("rpt.ops.minutes", { n: report.liabilities.passBalances.minutes }), t("rpt.ops.entries", { n: report.liabilities.passBalances.entries })].join(" · ") : "—",
                     t("rpt.acrossPasses", { n: report.liabilities.passesLive }),
                   ],
                   [
@@ -483,29 +504,29 @@ export function ReportsTab({
                     `${report.liabilities.membershipsActive}`,
                     t("rpt.lapsing", { n: report.liabilities.membershipsExpiringSoon }),
                   ],
-                  ...(data?.venueCredit
+                  ...(currentData?.venueCredit
                     ? ([
                         [
                           t("rpt.venueCredit"),
-                          ringgit(data.venueCredit.balance),
-                          t("rpt.venueCreditNote", { n: data.venueCredit.customers }),
+                          ringgit(currentData.venueCredit.balance),
+                          t("rpt.venueCreditNote", { n: currentData.venueCredit.customers }),
                         ],
                       ] as [string, string, string][])
                     : ([] as [string, string, string][])),
-                  ...(data?.wallet
+                  ...(currentData?.wallet
                     ? ([
                         [
-                          data.venueCredit ? t("rpt.walletAny") : t("rpt.walletAll"),
-                          ringgit(data.wallet.balance),
-                          t("rpt.heldBy", { n: data.wallet.customers }),
+                          currentData.venueCredit ? t("rpt.walletAny") : t("rpt.walletAll"),
+                          ringgit(currentData.wallet.balance),
+                          t("rpt.heldBy", { n: currentData.wallet.customers }),
                         ],
                       ] as [string, string, string][])
                     : ([] as [string, string, string][])),
                   // Customers below nothing after a chargeback: what they owe, kept apart, never netted or counted as income.
                   ...(
                     [
-                      [data?.venueCredit, t("rpt.owedHere")],
-                      [data?.wallet, data?.venueCredit ? t("rpt.owedAny") : t("rpt.owed")],
+                      [currentData?.venueCredit, t("rpt.owedHere")],
+                      [currentData?.wallet, currentData?.venueCredit ? t("rpt.owedAny") : t("rpt.owed")],
                     ] as [CreditPosition | null | undefined, string][]
                   )
                     .filter(([c]) => !!c && c.overdrawn.customers > 0)
@@ -529,15 +550,15 @@ export function ReportsTab({
                     ] as [string, string, string][]
                   ),
                 ].map(([label, value, note]) => (
+                  // A term and its two descriptions straight in the group, as a list of definitions takes them; the value
+                  // wraps under the label on a phone rather than running off it.
                   <div
                     key={label}
-                    className="flex items-baseline justify-between gap-3 border-b border-slate-100 pb-2 last:border-0"
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-slate-100 pb-2 last:border-0"
                   >
-                    <div>
-                      <dt className="font-medium text-slate-700">{label}</dt>
-                      <dd className="text-xs text-slate-500">{note}</dd>
-                    </div>
-                    <div className="shrink-0 font-semibold text-slate-900">{value}</div>
+                    <dt className="min-w-0 font-medium text-slate-700">{label}</dt>
+                    <dd className="ml-auto text-right font-semibold text-slate-900">{value}</dd>
+                    {note && <dd className="basis-full text-xs text-slate-500">{note}</dd>}
                   </div>
                 ))}
               </dl>
@@ -547,58 +568,9 @@ export function ReportsTab({
                 </p>
               )}
             </div>
-          </div>
-
-          {report.byWeekdayHour?.length > 0 && <WeekGrid cells={report.byWeekdayHour} />}
-
-          {/* Per court: a ratio against a limit, so a meter each. */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h3 className="text-sm font-semibold">{t("rpt.courtWork")}</h3>
-            <div className="mt-3 space-y-2.5">
-              {report.byCourt.map((c) => (
-                <div key={c.courtId} className="flex flex-wrap items-center gap-3 text-sm">
-                  <div className="w-44 shrink-0">
-                    <ActivityGlyph sport={c.sport} /> {c.courtName}
-                  </div>
-                  <div
-                    className="h-3 min-w-[8rem] flex-1 overflow-hidden rounded-full bg-slate-100"
-                    title={t("rpt.courtTitle", { hours: c.hours, sellable: c.sellableHours })}
-                  >
-                    <div
-                      className="h-full rounded-full bg-brand-600"
-                      style={{
-                        width:
-                          c.hours === 0
-                            ? 0
-                            : `max(3px, ${Math.min(100, c.utilisation * 100)}%)`,
-                      }}
-                    />
-                  </div>
-                  <div className="w-14 shrink-0 text-right font-semibold tabular-nums">
-                    {percent(c.utilisation)}
-                  </div>
-                  {c.inUseHours > c.hours && c.sellableHours > 0 && (
-                    <div
-                      className="w-24 shrink-0 text-right text-xs text-slate-500 tabular-nums"
-                      title={t("rpt.inUseTitle")}
-                    >
-                      {t("rpt.inUse", { pct: percent(Math.min(1, c.inUseHours / c.sellableHours)) })}
-                    </div>
-                  )}
-                  <div className="w-24 shrink-0 text-right text-slate-500 tabular-nums">
-                    {ringgit(c.expected)}
-                  </div>
-                </div>
-              ))}
-              {report.byCourt.length === 0 && (
-                <p className="text-sm text-slate-500">{t("rpt.noCourts")}</p>
-              )}
-            </div>
-          </div>
-
           {/* More than a couple of measures per row: a table, not more colours. */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-            <table className="w-full min-w-[520px] text-sm">
+          <ScrollRegion label={t("rpt.bySportTable")} className="rounded-xl border border-slate-200 bg-white">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                   {(["rpt.col.sport", "rpt.col.bookings", "rpt.col.hours", "rpt.col.booked", "rpt.col.collected"] as const).map((h) => (
@@ -631,18 +603,134 @@ export function ReportsTab({
                 )}
               </tbody>
             </table>
+          </ScrollRegion>
+
+
+          </ReportDisclosure>
+          <ReportDisclosure id="report-capacity" title={t("rpt.layout.capacity")} description={t("rpt.layout.capacityNote")} answer={<ReportAnswer answer={capacityAnswer(report.byWeekdayHour ?? [], report.utilisation.courts.sellableHours)} />}>
+          {report.byWeekdayHour?.length > 0 && <WeekGrid cells={report.byWeekdayHour} />}
+          {report.utilisation.capacity && report.utilisation.capacity.openHours > 0 && <CapacityAccount capacity={report.utilisation.capacity} />}
+          <ActivityReportPanel activityUse={report.activityUse ?? []} programmes={[]} />
+          {/* Per court: a ratio against a limit, so a meter each. */}
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="text-sm font-semibold">{t("rpt.courtWork")}</h3>
+            <div className="mt-3 space-y-2.5">
+              {[...report.byCourt].sort((a, b) => Number(b.sellableHours > 0) - Number(a.sellableHours > 0) || b.utilisation - a.utilisation).map((c) => (
+                <div key={c.courtId} className="flex flex-wrap items-center gap-3 text-sm">
+                  <div className="w-44 shrink-0">
+                    <ActivityGlyph sport={c.sport} /> {c.courtName}
+                  </div>
+                  <div
+                    className="h-3 min-w-[8rem] flex-1 overflow-hidden rounded-full bg-slate-100"
+                    title={t("rpt.courtTitle", { hours: c.hours, sellable: c.sellableHours })}
+                  >
+                    <div
+                      className="h-full rounded-full bg-brand-600"
+                      style={{
+                        width:
+                          c.sellableHours <= 0 ? 0 : `${Math.max(0, Math.min(100, c.utilisation * 100))}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="w-14 shrink-0 text-right font-semibold tabular-nums">
+                    {c.sellableHours > 0 ? percent(c.utilisation) : "—"}
+                  </div>
+                  {(c.outsideHours ?? 0) > 0.004 && (
+                    <div className="w-28 shrink-0 text-right text-xs text-slate-500 tabular-nums" data-testid="court-outside">
+                      {t("rpt.courtOutside", { n: (Math.round((c.outsideHours ?? 0) * 10) / 10).toLocaleString(intlTag(t.locale)) })}
+                    </div>
+                  )}
+                  {c.inUseHours > c.hours && c.sellableHours > 0 && (
+                    <div
+                      className="w-24 shrink-0 text-right text-xs text-slate-500 tabular-nums"
+                      title={t("rpt.inUseTitle")}
+                    >
+                      {t("rpt.inUse", { pct: percent(Math.min(1, c.inUseHours / c.sellableHours)) })}
+                    </div>
+                  )}
+                  <div className="w-24 shrink-0 text-right text-slate-500 tabular-nums">
+                    {ringgit(c.expected)}
+                  </div>
+                </div>
+              ))}
+              {report.byCourt.length === 0 && (
+                <p className="text-sm text-slate-500">{t("rpt.noCourts")}</p>
+              )}
+            </div>
           </div>
 
+          <details className="rounded-lg border border-slate-200 bg-white p-3"><summary className="cursor-pointer text-sm font-medium text-slate-700">{t("rpt.layout.volume")}</summary>
+            {/* When the place is actually busy. One hue; the peak is the point. */}
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <h3 className="text-sm font-semibold">{t("rpt.hoursByTime")}</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {t("rpt.wherePeak")}
+              </p>
+              <div className="mt-4 flex h-32 items-end gap-0.5">
+                {report.byHour.map((h) => (
+                  <div
+                    key={h.hour}
+                    className="group relative flex flex-1 flex-col justify-end"
+                    style={{ height: "100%" }}
+                    title={t("rpt.hourTitle", { hour: hourName(h.hour), n: h.hours })}
+                  >
+                    <div
+                      className={`w-full rounded-t ${
+                        peakHour && h.hour === peakHour.hour && h.hours > 0
+                          ? "bg-brand-700"
+                          : "bg-brand-600"
+                      } ${h.hours === 0 ? "bg-slate-100" : ""}`}
+                      style={{
+                        height: `${(h.hours / hourPeak) * 100}%`,
+                      }}
+                    />
+                    <span className="pointer-events-none absolute -top-5 left-1/2 hidden -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-medium text-white group-hover:block">
+                      {h.hours}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-1.5 flex justify-between text-xs text-slate-500">
+                <span>{hourName(report.byHour[0]?.hour ?? 0)}</span>
+                {peakHour && peakHour.hours > 0 && (
+                  <span className="font-medium text-brand-700">
+                    {t("rpt.busiest", { hour: hourName(peakHour.hour), n: peakHour.hours })}
+                  </span>
+                )}
+                <span>{hourName(report.byHour[report.byHour.length - 1]?.hour ?? 0)}</span>
+              </div>
+              {report.byHour.some((h) => h.hour >= 24) && <p className="mt-1 text-xs text-slate-500" data-testid="plus-one-note">{t("rpt.viz.plusOne")}</p>}
+              <details className="mt-3 text-xs text-slate-600">
+                <summary className="cursor-pointer font-medium text-brand-700">{t("rpt.viz.values")}</summary>
+                <table className="mt-2 w-full text-left tabular-nums">
+                  <thead><tr><th scope="col">{t("rpt.viz.hour")}</th><th scope="col" className="text-right">{t("rpt.col.hours")}</th></tr></thead>
+                  <tbody>{report.byHour.map((h) => <tr key={h.hour}><th scope="row" className="py-1 font-normal">{hourName(h.hour)}</th><td className="text-right">{h.hours.toLocaleString(intlTag(t.locale))}</td></tr>)}</tbody>
+                </table>
+              </details>
+            </div>
+
+          </details>
+          </ReportDisclosure>
+          <ReportDisclosure id="report-demand" title={t("rpt.layout.demand")} description={t("rpt.layout.demandNote")} answer={<ReportAnswer answer={demandAnswer(report.bySource ?? [])} />}>
           {/* Where the period's bookings came from, and the venue's own link's by tag (lib/booking-source.ts). */}
           <BookingSources bySource={report.bySource ?? []} byTag={report.byTag ?? []} />
+          {report.demand && <DemandReportPanel demand={report.demand} venueId={report.venueId} />}
+
+          </ReportDisclosure>
+          <ReportDisclosure id="report-programmes" title={t("rpt.layout.programmes")} description={t("rpt.layout.programmesNote")} answer={<ReportAnswer answer={programmesAnswer(report.programmes ?? [], report.competitionAttendance)} />}>
+          <ActivityReportPanel activityUse={[]} programmes={report.programmes ?? []} />
+          {report.competitionAttendance && <CompetitionAttendancePanel data={report.competitionAttendance} venueId={report.venueId} />}
+          {(!report.programmes?.length && !report.competitionAttendance?.competitions.length && !report.competitionAttendance?.bookings.length && !report.competitionAttendance?.registers.length) && <p className="text-sm text-slate-500">{t("rpt.layout.noProgrammes")}</p>}
+          </ReportDisclosure>
         </>
       ) : null}
       {/* For the accountant: every booking, and every payment taken online, as a spreadsheet; for all branches, one file of each with a Branch column. */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+      <div id="report-downloads" className="scroll-mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
         <span className="font-semibold">
-          {allOf !== null ? t("brx.download", { from: range.from, to: range.to }) : t("rpt.download", { from: range.from, to: range.to })}
+          {/* The period in words, as the rest of the page writes dates (the files' own columns stay ISO for spreadsheets). */}
+          {t(allOf !== null ? "brx.download" : "rpt.download", { from: longDate(range.from, t.locale, false), to: longDate(range.to, t.locale, false) })}
         </span>
-        {(["bookings", "payments", "journal", "summary"] as const).map((kind) => (
+        {(["bookings", "payments", "journal", "summary", "management"] as const).map((kind) => (
           <a
             key={kind}
             href={
@@ -655,14 +743,19 @@ export function ReportsTab({
             {t(`rpt.export.${kind}`)}
           </a>
         ))}
+        {allOf === null && report && !busy && <ManagementPrint report={report} />}
       </div>
       {/* Customers, coach pay, accounting and the activity log stay per branch (AllBranchesReport says so). */}
       {allOf === null && (
         <>
-          <CustomerReportPanel venueId={venueId} from={range.from} to={range.to} />
-          <CoachPayoutsPanel venueId={venueId} from={range.from} to={range.to} />
-          <AccountingPanel venueId={venueId} from={range.from} to={range.to} />
-          <ActivityPanel venueId={venueId} from={range.from} to={range.to} />
+          <ReportDisclosure id="report-customers" title={t("rpt.layout.customers")} description={t("rpt.layout.customersNote")} answer={customers?.key === requestKey ? <ReportAnswer answer={customers.answer} /> : undefined}>
+            <CustomerReportPanel venueId={venueId} from={range.from} to={range.to} onReport={(r) => setCustomers({ key: `${venueId}:${r.from}:${r.to}`, answer: customersAnswer(r.retention) })} />
+          </ReportDisclosure>
+          <ReportDisclosure id="report-administration" title={t("rpt.layout.administration")} description={t("rpt.layout.administrationNote")} initiallyOpen={accountingReturn}>
+            <CoachPayoutsPanel venueId={venueId} from={range.from} to={range.to} />
+            <AccountingPanel venueId={venueId} from={range.from} to={range.to} />
+            <ActivityPanel venueId={venueId} from={range.from} to={range.to} />
+          </ReportDisclosure>
         </>
       )}
     </div>
@@ -670,62 +763,67 @@ export function ReportsTab({
 }
 
 /**
- * Money by month (lib/reports.ts `byMonth`): each month's bar is what was booked, collected below and still owed above,
- * as figures over the bars and in each bar's title. One branch's months, or every branch's added (AllBranchesReport).
+ * Booked value and money collected are independent measures, not components of
+ * a stacked total: passes, adjustments and late cancellation receipts mean
+ * expected minus collected is not outstanding (see RevenueLine).
+ *
+ * Bars start at zero (a negative month goes below it), share one axis, and fit the
+ * width they are given: no sideways scroll on a phone. The exact figures are the
+ * table under the chart, which is also what a screen reader reads.
  */
-export function MonthTrend({ months }: { months: MonthLine[] }) {
+export function MonthTrend({ months, range }: { months: MonthLine[]; range?: { from: string; to: string } }) {
   const t = useStaffT();
-  const monthPeak = Math.max(1, ...months.map((m) => m.expected));
+  const { min, max } = chartDomain(months.flatMap((m) => [m.expected, m.collected]));
+  const pos = (n: number) => ((n - min) / (max - min)) * 100;
+  const zero = pos(0);
+  const ticks = [...new Set([max, 0, min])].sort((a, b) => b - a);
+  const longMonth = (month: string) => {
+    const [y, m] = month.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(intlTag(t.locale), { month: "long", year: "numeric", timeZone: "UTC" });
+  };
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="month-trend">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-sm font-semibold">{t("rpt.takenByMonth")}</h3>
-        <div className="flex items-center gap-3 text-xs text-slate-600">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-brand-600" /> {t("rpt.collected")}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-amber-600" /> {t("rpt.stillOwed")}
-          </span>
+    <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="month-trend">
+      <h3 className="text-sm font-semibold">{t("rpt.takenByMonth")}</h3>
+      <p className="mt-1 text-xs text-slate-500">{t("rpt.viz.monthNote")}</p>
+      <div className="mt-2 flex flex-wrap gap-4 text-xs text-slate-600" aria-hidden="true">
+        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-slate-400" />{t("rpt.col.booked")}</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-3 bg-brand-600" />{t("rpt.collected")}</span>
+      </div>
+      <div className="mt-4" aria-hidden="true">
+        <div className="flex gap-2">
+          <div className="relative h-40 w-16 shrink-0 text-right text-[11px] tabular-nums text-slate-500">
+            {ticks.map((n) => <span key={n} className="absolute right-1 translate-y-1/2" style={{ bottom: pos(n) + "%" }}>{ringgit(n)}</span>)}
+          </div>
+          <div className="relative flex h-40 min-w-0 flex-1 gap-1 sm:gap-2">
+            {ticks.map((n) => <div key={n} className={"pointer-events-none absolute inset-x-0 border-t " + (n === 0 ? "border-slate-400" : "border-slate-200")} style={{ bottom: pos(n) + "%" }} />)}
+            {months.map((m) => (
+              <div key={m.month} className="relative h-full min-w-0 flex-1">
+                {[m.expected, m.collected].map((v, j) => <div key={j} data-value={v} className={"absolute w-[38%] " + (j === 0 ? "left-[10%] bg-slate-400" : "left-[52%] bg-brand-600")} style={{ bottom: Math.min(zero, pos(v)) + "%", height: Math.abs(pos(v) - zero) + "%" }} />)}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="mt-1 flex gap-2">
+          <div className="w-16 shrink-0" />
+          <div className="flex min-w-0 flex-1 gap-1 sm:gap-2">
+            {months.map((m, i) => <div key={m.month} className="min-w-0 flex-1 truncate text-center text-[11px] font-medium text-slate-600">{monthLabel(m.month, t.locale, i === 0 || m.month.endsWith("-01"))}</div>)}
+          </div>
         </div>
       </div>
-
-      <div className="mt-4 flex items-end gap-3 overflow-x-auto pb-1">
-        {months.map((m, i) => {
-          const owed = m.expected - m.collected;
-          const height = (v: number) => Math.round((v / monthPeak) * 132);
-          return (
-            <div key={m.month} className="flex w-16 shrink-0 flex-col items-center">
-              <div className="text-xs font-semibold text-slate-700">
-                {m.expected > 0 ? ringgit(m.expected) : "—"}
-              </div>
-              <div
-                className="mt-1 flex w-full flex-col justify-end"
-                style={{ height: 140 }}
-                title={t("rpt.monthTitle", { month: monthLabel(m.month, t.locale, true), collected: ringgit(m.collected), owed: ringgit(owed), hours: m.hours })}
-              >
-                {owed > 0 && (
-                  <div
-                    className="w-full rounded-t bg-amber-600"
-                    style={{ height: Math.max(3, height(owed)) }}
-                  />
-                )}
-                {m.collected > 0 && (
-                  <div
-                    className={`w-full bg-brand-600 ${owed > 0 ? "mt-0.5 rounded-b" : "rounded"}`}
-                    style={{ height: Math.max(3, height(m.collected)) }}
-                  />
-                )}
-                {m.expected === 0 && (
-                  <div className="w-full rounded-sm bg-slate-100" style={{ height: 3 }} />
-                )}
-              </div>
-              <div className="mt-1.5 text-xs text-slate-500">{monthLabel(m.month, t.locale, i === 0 || m.month.endsWith("-01"))}</div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+      <table className="mt-3 w-full text-left text-xs tabular-nums">
+        <caption className="sr-only">{t("rpt.takenByMonth")}</caption>
+        <thead><tr className="border-b border-slate-200 text-slate-500">
+          <th scope="col" className="py-1 font-medium">{t("rpt.viz.month")}</th>
+          <th scope="col" className="py-1 text-right font-medium">{t("rpt.col.booked")}</th>
+          <th scope="col" className="py-1 text-right font-medium">{t("rpt.collected")}</th>
+        </tr></thead>
+        <tbody>{months.map((m) => <tr key={m.month} className="border-b border-slate-100 last:border-0">
+          <th scope="row" className="py-1 font-normal">{longMonth(m.month)}{range && monthIsPartial(m.month, range) && <span className="block text-[11px] text-slate-500">{t("rpt.viz.partial")}</span>}</th>
+          <td className="py-1 text-right text-slate-600">{ringgit(m.expected)}</td>
+          <td className="py-1 text-right font-semibold text-brand-700">{ringgit(m.collected)}</td>
+        </tr>)}</tbody>
+      </table>
+    </section>
   );
 }
 
@@ -741,65 +839,74 @@ function shade(fraction: number): string {
 /**
  * How full each hour of each weekday was (lib/reports.ts `fullnessByWeekdayHour`): court-hours booked against
  * court-hours open, Monday first. Each cell carries its percentage as text, so nothing is read by colour alone.
+ * The weekdays are the columns and the hours the rows, so the seven columns fit a phone without scrolling sideways.
  */
 export function WeekGrid({ cells }: { cells: SlotFullness[] }) {
   const t = useStaffT();
-  const first = Math.min(...cells.map((c) => c.hour));
-  const last = Math.max(...cells.map((c) => c.hour));
+  const first = cells.length ? Math.min(...cells.map((c) => c.hour)) : 0;
+  const last = cells.length ? Math.max(...cells.map((c) => c.hour)) : -1;
   const hours = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   const byKey = new Map(cells.map((c) => [`${c.weekday}:${c.hour}`, c]));
+  const [selected, setSelected] = useState<string | null>(null);
+  const chosen = selected ? byKey.get(selected) : undefined;
   // 1 January 2024 was a Monday: the weekdays' short names in the staff language.
   const days = Array.from({ length: 7 }, (_, i) =>
     new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(intlTag(t.locale), { weekday: "short", timeZone: "UTC" })
   );
   const round = (n: number) => (Math.round(n * 10) / 10).toLocaleString(intlTag(t.locale));
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
       <h3 className="text-sm font-semibold">{t("mgr.rpt.weekGrid")}</h3>
       <p className="mt-0.5 text-xs text-slate-500">{t("mgr.rpt.weekGridIntro")}</p>
-      <div className="mt-3 overflow-x-auto">
-        <table className="border-separate border-spacing-0.5 text-[11px]" aria-label={t("mgr.rpt.weekGrid")}>
-          <thead>
-            <tr>
-              <th />
-              {hours.map((h) => (
-                <th key={h} scope="col" className="px-0.5 font-medium text-slate-500">
-                  {formatHour(h % 24, t.locale)}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]" aria-label={t("rpt.viz.occupancyLegend")}>
+        {[["0%", 0], ["<25%", 0.1], ["25–<50%", 0.3], ["50–<75%", 0.6], ["75–100%", 0.8]].map(([label, value]) => <span key={label} className={"rounded px-2 py-1 " + shade(Number(value))}>{label}</span>)}
+        <span className="rounded bg-slate-50 px-2 py-1 text-slate-500">– {t("rpt.viz.closed")}</span>
+      </div>
+      <table className="mt-3 w-full table-fixed border-separate border-spacing-0.5 text-[11px]" aria-label={t("mgr.rpt.weekGrid")}>
+        <thead>
+          <tr>
+            <th className="w-14" />
+            {days.map((day) => (
+              <th key={day} scope="col" className="font-medium text-slate-500">
+                {day}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {hours.map((h) => {
+            const hour = `${formatHour(h % 24, t.locale)}${overnightMark(h)}`;
+            return (
+              <tr key={h}>
+                <th scope="row" className="whitespace-nowrap pr-1 text-left font-medium text-slate-600">
+                  {hourHeading((h % 24) * 60, t.locale)}{overnightMark(h)}
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {days.map((day, weekday) => (
-              <tr key={weekday}>
-                <th scope="row" className="pr-1 text-left font-medium text-slate-600">
-                  {day}
-                </th>
-                {hours.map((h) => {
+                {days.map((day, weekday) => {
                   const c = byKey.get(`${weekday}:${h}`);
-                  const hour = formatHour(h % 24, t.locale);
                   if (!c || c.openHours === 0)
                     return (
-                      <td key={h} title={t("mgr.rpt.slotClosed", { day, hour })} className="min-w-[2.25rem] rounded bg-slate-50 py-1 text-center text-slate-300">
+                      <td key={weekday} title={t("mgr.rpt.slotClosed", { day, hour })} className="rounded bg-slate-50 py-1 text-center text-slate-300">
                         –
                       </td>
                     );
                   const fraction = Math.min(1, c.bookedHours / c.openHours);
                   return (
                     <td
-                      key={h}
+                      key={weekday}
                       title={t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })}
-                      className={`min-w-[2.25rem] rounded py-1 text-center font-semibold tabular-nums ${shade(fraction)}`}
+                      className={`rounded text-center font-semibold tabular-nums ${shade(fraction)}`}
                     >
-                      {Math.round(fraction * 100)}%
+                      <button type="button" className={`block min-h-8 w-full rounded focus-visible:outline-2 focus-visible:outline-offset-2 ${STAFF_TAP}`} aria-label={`${occupancyPercent(fraction, intlTag(t.locale))} · ${t("mgr.rpt.slotTitle", { day, hour, booked: round(c.bookedHours), open: round(c.openHours) })}`} aria-pressed={selected === `${weekday}:${h}`} onClick={() => setSelected(selected === `${weekday}:${h}` ? null : `${weekday}:${h}`)}>{occupancyPercent(fraction, intlTag(t.locale))}</button>
                     </td>
                   );
                 })}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            );
+          })}
+        </tbody>
+      </table>
+      {hours.some((h) => h >= 24) && <p className="mt-2 text-xs text-slate-500">{t("rpt.viz.plusOne")}</p>}
+      {chosen && chosen.openHours > 0 && <p className="mt-3 text-sm font-medium text-slate-700" role="status">{t("mgr.rpt.slotTitle", { day: days[chosen.weekday], hour: `${formatHour(chosen.hour % 24, t.locale)}${overnightMark(chosen.hour)}`, booked: round(chosen.bookedHours), open: round(chosen.openHours) })}</p>}
     </div>
   );
 }

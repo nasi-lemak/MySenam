@@ -6,6 +6,7 @@ import { ACTION_LABELS, type StaffAction } from "@/lib/activity-labels";
 import { retellVenueChange } from "@/lib/venue-changes";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /** Each kind of entry's words in the staff dictionary; a kind not listed shows as lib/activity-labels.ts says it. */
 const ACTION_PHRASES: Record<string, StaffPhrase> = {
@@ -35,6 +36,7 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "tournament.no_show_decided": "dy1.act.noShow",
   "tournament.day_settings": "dy1.act.settings",
   "booking.override": "act.a.bookingOverride",
+  "booking.link_reissued": "act.a.linkReissued",
   "booking.policy_overridden": "r9.act.policyOverridden",
   "booking.window_overridden": "safe1.act.windowOverridden",
   "phone.blocked": "r9.act.phoneBlocked",
@@ -79,6 +81,7 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "booking.extras_removed": "xa.act.removed",
   "entry.admitted": "nbk.act.admitted",
   "entry.checked_out": "nbk.act.checkedOut",
+  "entry.reversed": "nbk.act.reversed",
   "booking.concession": "act.a.bookingConcession",
   "waiver.signed": "act.a.waiverSigned",
   "enquiry.handled": "act.a.enquiryHandled",
@@ -160,6 +163,8 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "integration.changed": "act.a.integrationChanged",
   "promo.created": "act.a.promoCreated",
   "promo.voided": "act.a.promoVoided",
+  "promo.counter_lookup": "act.a.promoCounterLookup",
+  "promo.counter_redeemed": "act.a.promoCounterRedeemed",
   "staff.added": "act.a.staffAdded",
   "staff.removed": "act.a.staffRemoved",
   "staff.role": "act.a.staffRole",
@@ -437,7 +442,7 @@ export function ActivityPanel({ venueId, from, to }: { venueId: number; from: st
           )}
         </form>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <ScrollRegion label={t("act.title")} className="rounded-xl border border-slate-200 bg-white">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500">
             <tr>
@@ -476,7 +481,7 @@ export function ActivityPanel({ venueId, from, to }: { venueId: number; from: st
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </section>
   );
 }

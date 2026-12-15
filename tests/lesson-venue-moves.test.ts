@@ -9,6 +9,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { bookingLinkToken } from "../src/lib/booking-access";
 import { listActivity } from "../src/lib/activity";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { markAttendance, staffViewer } from "../src/lib/attendance";
@@ -28,7 +29,7 @@ import * as customerReschedule from "../src/app/api/bookings/reschedule/route";
 import * as staffReschedule from "../src/app/api/admin/bookings/reschedule/route";
 import * as cancelMoved from "../src/app/api/bookings/cancel-moved/route";
 import * as myCancelMoved from "../src/app/api/my/bookings/cancel-moved/route";
-import { withPhone } from "./helpers/booking-phone";
+import { withPhone, withLink } from "./helpers/booking-phone";
 
 /**
  * A coached lesson's time moved by staff (lib/lesson-venue-moves.ts; docs/features/programmes.md#a-lesson-moved-by-the-venue): through the
@@ -69,7 +70,7 @@ async function lesson(coach: Coach, date: string, hour: number, extra: Record<st
   );
   const body = await res.json();
   if (res.status !== 201) throw new Error(JSON.stringify(body));
-  return { code: body.booking.code as string, id: body.booking.id as number, ...who };
+  return { code: body.booking.code as string, id: body.booking.id as number, date, ...who };
 }
 const staffMove = (cookie: string, body: Record<string, unknown>) =>
   staffReschedule.POST(new NextRequest("http://localhost/api/admin/bookings/reschedule", { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) }));
@@ -77,8 +78,8 @@ const messages = async (bookingId: number, kind?: string) =>
   (await getDb()
     .prepare(`SELECT kind, channel, locale, subject, body, params, status, dedupe_key FROM messages WHERE booking_id = ? ${kind ? "AND kind = ?" : ""} ORDER BY id`)
     .all(...(kind ? [bookingId, kind] : [bookingId]))) as { kind: string; channel: string; locale: string; subject: string; body: string; params: string | null; status: string; dedupe_key: string | null }[];
-const cancelBy = (b: { code: string; phone: string }) =>
-  cancelMoved.POST(new NextRequest("http://localhost/api/bookings/cancel-moved", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify({ code: b.code, phone: b.phone }) }));
+const cancelBy = (b: { code: string; phone: string; date: string }) =>
+  cancelMoved.POST(new NextRequest("http://localhost/api/bookings/cancel-moved", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify({ code: b.code, phone: b.phone, token: bookingLinkToken(b.code, b.date) }) }));
 
 beforeAll(async () => {
   const made = await createVenue({ name: "Moved Lesson Club", area: "Bangsar", address: "1 Jalan Pindah", phone: "0322223333" });
@@ -218,7 +219,7 @@ describe("the price stays as agreed", () => {
     const date = weekday(6);
     const l = await lesson(ana, date, 10);
     const res = await customerReschedule.POST(
-      new NextRequest("http://localhost/api/bookings/reschedule", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify({ code: l.code, phone: l.phone, date, start: H(19) }) })
+      withLink(new NextRequest("http://localhost/api/bookings/reschedule", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip() }, body: JSON.stringify({ code: l.code, phone: l.phone, date, start: H(19) }) }), l.code)
     );
     expect(res.status).toBe(200);
     expect((await res.json()).booking).toMatchObject({ totalPrice: 120, startMin: H(19) });
@@ -268,7 +269,7 @@ describe("telling the customer and the coach, and the new time everywhere", () =
     expect(ics).not.toContain(l.code);
     expect(ics).toContain(`DTSTART:${to.replace(/-/g, "")}T080000Z`);
     // The customer's own page shows where it was and is, and until when they may cancel with everything back.
-    const page = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${l.code}`, { headers: { "x-forwarded-for": ip() } }), l.phone));
+    const page = await lookup(withPhone(new NextRequest(`http://localhost/api/bookings?code=${l.code}&t=${bookingLinkToken(l.code, l.date)}`, { headers: { "x-forwarded-for": ip() } }), l.phone));
     const data = await page.json();
     expect(data.movedLesson).toMatchObject({ from: { date, startMin: H(10) }, to: { date: to, startMin: H(16) }, priceDifference: 0 });
     expect(new Date(data.movedLesson.until).getTime()).toBeGreaterThan(Date.now());

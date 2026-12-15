@@ -14,6 +14,7 @@ import { StaffDateWords } from "./StaffDateWords";
 import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 interface Overview {
   roles: RosterRole[];
@@ -295,7 +296,7 @@ export function RosterPanel({ venue }: { venue: ManagedVenue }) {
         {people.length === 0 ? (
           <p className="mt-1 text-xs text-slate-500">{t("rs1.nobody")}</p>
         ) : (
-          <div className="mt-1 overflow-x-auto">
+          <ScrollRegion label={t("rs1.week")} className="mt-1">
             <table className="w-full min-w-[40rem] border-collapse text-xs">
               <thead>
                 <tr className="text-left text-slate-500">
@@ -344,7 +345,7 @@ export function RosterPanel({ venue }: { venue: ManagedVenue }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         )}
         <ManagerOnly may="roster" note={false}>
           <div className="mt-2 flex flex-wrap items-end gap-2">

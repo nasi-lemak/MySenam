@@ -9,6 +9,7 @@ import { SIGN_UP_NEXT } from "@/lib/registration-shared";
 import { safePath } from "@/lib/safe-path";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { Button } from "@/components/ui/Button";
+import "@/lib/phrases/auth";
 
 /**
  * Where an emailed sign-up link lands (lib/registration.ts): the address it

@@ -1492,7 +1492,7 @@ export type InviteResult = { ok: true; game: OpenGame } | { ok: false; error: st
  * Invite somebody to a game: its host, or a player in it where the game is
  * public. It stands for INVITE_HOURS, or until the game starts.
  */
-export async function invitePlayer(inviterId: number, gameId: number, inviteeId: number, opts: { rollCall?: boolean } = {}): Promise<InviteResult> {
+export async function invitePlayer(inviterId: number, gameId: number, inviteeId: number, opts: { rollCall?: boolean; weeklyAgain?: boolean } = {}): Promise<InviteResult> {
   const game = await gameById(gameId);
   if (!game || game.status !== "open") return { ok: false, error: NOT_TAKING, status: 404 };
   if (isPastSlot(game.date, game.startHour, game.timeZone)) return { ok: false, error: "That game has started." };
@@ -1519,7 +1519,12 @@ export async function invitePlayer(inviterId: number, gameId: number, inviteeId:
     const existing = (await db.prepare("SELECT id, status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(gameId, inviteeId)) as
       | { id: number; status: PlayerStatus }
       | undefined;
-    if (existing && ACTIVE.includes(existing.status)) return "They are already in the game, asking, or invited.";
+    if (existing && (opts.weeklyAgain || ACTIVE.includes(existing.status))) return "They are already in the game, asking, or invited.";
+    // A weekly repeat must not turn a group member's normal roll call into
+    // a short-lived ordinary invitation, or reinvite someone who answered it.
+    if (opts.weeklyAgain && await db.prepare(
+      "SELECT 1 FROM open_games g JOIN group_members m ON m.group_id = g.roll_call_group_id WHERE g.id = ? AND m.user_id = ? AND m.status = 'member'"
+    ).get(gameId, inviteeId)) return "They receive the group roll call.";
     // Somebody the host turned down is invited again only by the host.
     if (existing && (existing.status === "declined" || existing.status === "removed") && !byHost) return "They cannot be invited to this game.";
     let rowId: number;
@@ -1644,39 +1649,58 @@ export async function withdrawEmailInvitation(userId: number, gameId: number, in
  */
 export async function acceptGameInvitation(user: { id: number; phone: string }, invitation: InvitationRow): Promise<PlayerAcceptResult> {
   const gameId = invitation.gameId!;
-  const game = await gameById(gameId);
-  if (!game || game.status !== "open" || isPastSlot(game.date, game.startHour, game.timeZone) || game.hostId === user.id) return invitationInvalid();
-  const byHost = game.hostId === invitation.invitedBy;
   const pairLead = invitation.pairPlayerId ?? null;
-  // The inviter must still be able to invite to it, as when they did; a friend asked to join with somebody, only while
-  // that somebody is in or asking (joinWithFriend), and never into a private game.
-  if (pairLead !== null) {
-    if (game.visibility === "private" || !["accepted", "requested"].includes((await myPlace(invitation.invitedBy, gameId))?.status ?? "")) return invitationInvalid();
-  } else if (!byHost && (game.visibility === "private" || (await myPlace(invitation.invitedBy, gameId))?.status !== "accepted")) return invitationInvalid();
-  if (!(await mayInvite(invitation.invitedBy, user.id)) || (await blockedInGame(user.id, gameId))) return invitationInvalid();
-  if (game.adultsOnly && (await declaredAdult(user.id)) !== true) return invitationInvalid();
-  // Their own reasons they cannot play in it, as anybody asking to join hears them: a phone number first, as joining needs.
-  const noPhone = await (await import("./phone-check")).phoneRefusal(user.id);
-  if (noPhone) return { ...noPhone, status: 403 };
-  const unable = await eligibility(user, game);
-  if (unable) return { ok: false, error: unable.error, status: unable.status ?? 409, ...(unable.code ? { code: unable.code as ErrorCode } : {}) };
-
   const db = getDb();
   const outcome = await withTransaction(async (): Promise<{ refused: PlayerAcceptResult } | { status: PlayerStatus }> => {
     const places = await lockPlaces(gameId);
-    if (!places || places.status !== "open") return { refused: invitationInvalid() };
+    const game = await gameById(gameId);
+    if (!places || !game) return { refused: invitationInvalid() };
+    // The invitation came from usableInvitation, after the recipient signed in with the address
+    // it was sent to. Recheck that exact invitation under the game's lock before any refusal can release it.
+    const live = await db.prepare(
+      "SELECT 1 FROM player_invitations WHERE id = ? AND game_id = ? AND invited_by = ? AND pair_player_id IS NOT DISTINCT FROM ? AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > datetime('now')"
+    ).get(invitation.id, gameId, invitation.invitedBy, pairLead);
+    if (!live) return { refused: invitationInvalid() };
+    const byHost = game.hostId === invitation.invitedBy;
+    // No private reason is sent to the inviter. Only an explicit acceptance by the intended
+    // recipient can release their held place, never a bad token or another account.
+    const refuseAcceptance = async (refused: PlayerAcceptResult = invitationInvalid()): Promise<{ refused: PlayerAcceptResult }> => {
+      if (pairLead !== null) {
+        const cancelled = await db.prepare(
+          "UPDATE player_invitations SET cancelled_at = datetime('now') WHERE id = ? AND game_id = ? AND pair_player_id = ? AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > datetime('now')"
+        ).run(invitation.id, gameId, pairLead);
+        if (cancelled.changes === 1) await fillPlaces(game);
+      }
+      return { refused };
+    };
+    if (places.status !== "open" || isPastSlot(game.date, game.startHour, game.timeZone) || game.hostId === user.id) return refuseAcceptance();
     if ((await pendingMove(gameId)) !== null) return { refused: { ok: false, error: MOVING, status: 409 } };
+    if (pairLead !== null) {
+      if (game.visibility === "private" || !["accepted", "requested"].includes((await myPlace(invitation.invitedBy, gameId))?.status ?? "")) return refuseAcceptance();
+    } else if (!byHost && (game.visibility === "private" || (await myPlace(invitation.invitedBy, gameId))?.status !== "accepted")) return { refused: invitationInvalid() };
+    // B175: a declared adult's own yes to a specific adult friend's email is consent to
+    // this invitation only, not a change to discoverability or consent to future invitations.
+    const pairConsent = pairLead !== null && user.id !== invitation.invitedBy
+      && (await declaredAdult(user.id)) === true && (await declaredAdult(invitation.invitedBy)) === true
+      && !(await blockedBetween(invitation.invitedBy, user.id));
+    if ((!pairConsent && !(await mayInvite(invitation.invitedBy, user.id))) || (await blockedInGame(user.id, gameId))) return refuseAcceptance();
+    if (game.adultsOnly && (await declaredAdult(user.id)) !== true) return refuseAcceptance();
+    // Phone verification is an intermediate step the customer can complete; keep the invitation for retry.
+    const noPhone = await (await import("./phone-check")).phoneRefusal(user.id);
+    if (noPhone) return { refused: { ...noPhone, status: 403 } };
+    const unable = await eligibility(user, game);
+    if (unable) return refuseAcceptance({ ok: false, error: unable.error, status: unable.status ?? 409, ...(unable.code ? { code: unable.code as ErrorCode } : {}) });
     const existing = (await db.prepare("SELECT id, status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(gameId, user.id)) as
       | { id: number; status: PlayerStatus }
       | undefined;
     // Somebody the host turned down is let back in only by the host.
-    if (existing && (existing.status === "declined" || existing.status === "removed") && !byHost) return { refused: invitationInvalid() };
+    if (existing && (existing.status === "declined" || existing.status === "removed") && !byHost) return refuseAcceptance();
     // A friend's invitation: where the player it goes with stands now, under the lock.
     const lead =
       pairLead === null
         ? null
-        : ((await db.prepare("SELECT status FROM open_game_players WHERE id = ? AND game_id = ?").get(pairLead, gameId)) as { status: PlayerStatus } | undefined)?.status;
-    if (pairLead !== null && lead !== "accepted" && lead !== "requested") return { refused: invitationInvalid() };
+        : ((await db.prepare("SELECT status FROM open_game_players WHERE id = ? AND game_id = ? AND user_id = ?").get(pairLead, gameId, invitation.invitedBy)) as { status: PlayerStatus } | undefined)?.status;
+    if (pairLead !== null && lead !== "accepted" && lead !== "requested") return refuseAcceptance();
     const fromOffer = existing?.status === "offered";
     let status: PlayerStatus;
     if (existing?.status === "accepted" || fromOffer) status = "accepted";
@@ -1690,7 +1714,10 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
       status = "waitlisted";
     } else status = places.autoAccept || byHost ? "accepted" : "requested";
     if (!(await claimInvitation(invitation.id, user.id))) return { refused: invitationInvalid() };
-    if (existing?.status === "accepted") return { status };
+    if (existing?.status === "accepted") {
+      if (pairLead !== null) await fillPlaces(game);
+      return { status };
+    }
     if (existing)
       await db
         .prepare(
@@ -1702,6 +1729,7 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
       await db
         .prepare("INSERT INTO open_game_players (game_id, user_id, status, invited_by, pair_of) VALUES (?, ?, ?, ?, ?)")
         .run(gameId, user.id, status, invitation.invitedBy, pairLead);
+    if (pairLead !== null && fromOffer) await fillPlaces(game);
     if (status === "accepted") await tellHost(game, "joined");
     else if (status === "requested") await tellHost(game, "asked");
     return { status };
@@ -1912,6 +1940,10 @@ type GameFilter = {
   maxPrice?: number;
   /** At least this many places nobody has or holds (`TAKEN_SQL`): not counting requests, places held or anybody waiting. */
   minPlaces?: number;
+  /** Explicit intent: window of game starts and minimum duration. */
+  fromHour?: number;
+  toHour?: number;
+  minMinutes?: number;
 };
 
 /** The most rows one search reads. */
@@ -1957,6 +1989,18 @@ function openGameClauses(filter: GameFilter): { where: string; params: (string |
   if (filter.sport) {
     clauses.push("b.sport = ?");
     params.push(filter.sport);
+  }
+  if (filter.fromHour !== undefined) {
+    clauses.push("COALESCE(g.was_start_min, b.start_min) >= ?");
+    params.push(filter.fromHour * 60);
+  }
+  if (filter.toHour !== undefined) {
+    clauses.push("COALESCE(g.was_start_min, b.start_min) <= ?");
+    params.push(filter.toHour * 60);
+  }
+  if (filter.minMinutes !== undefined) {
+    clauses.push("COALESCE(g.was_end_min, b.end_min) - COALESCE(g.was_start_min, b.start_min) >= ?");
+    params.push(filter.minMinutes);
   }
   if (filter.area && !filter.near) {
     clauses.push("v.area = ?");
@@ -2421,16 +2465,17 @@ export async function organiseAgainLink(hostId: number, gameId: number): Promise
  * daily limit and the invitations a game may have waiting), and the new game's rule on who may join. Those who cannot be
  * invited are passed over without saying who or why; the number invited is all that is said.
  */
-export async function invitePrevious(hostId: number, fromGameId: number, toGameId: number): Promise<{ ok: true; invited: number } | { ok: false; error: string; status: number }> {
+export async function invitePrevious(hostId: number, fromGameId: number, toGameId: number, opts: { weeklyFirst?: boolean } = {}): Promise<{ ok: true; invited: number } | { ok: false; error: string; status: number }> {
   const [from, to] = await Promise.all([gameById(fromGameId), gameById(toGameId)]);
   if (!from || !to || from.id === to.id || from.hostId !== hostId || to.hostId !== hostId) return { ok: false, error: "Not found.", status: 404 };
+  if (opts.weeklyFirst && (to.seriesId === null || !isPastSlot(from.date, from.startHour, from.timeZone))) return { ok: false, error: "Not found.", status: 404 };
   const rows = (await getDb()
     .prepare("SELECT user_id FROM open_game_players WHERE game_id = ? AND status = 'accepted' AND no_show = 0 ORDER BY id")
     .all(fromGameId)) as { user_id: number }[];
   let invited = 0;
   for (const p of rows) {
     if (await whoRefusal(p.user_id, to.who)) continue;
-    const sent = await invitePlayer(hostId, to.id, p.user_id);
+    const sent = await invitePlayer(hostId, to.id, p.user_id, { weeklyAgain: opts.weeklyFirst });
     if (sent.ok) invited++;
     else if (sent.status === 429) break;
   }
@@ -2603,13 +2648,29 @@ export async function forgetPlayer(userId: number): Promise<void> {
  * and an invitation or held place lasts no later than the new start.
  */
 export async function gameTimeChanged(gameId: number): Promise<void> {
-  const game = await gameById(gameId);
-  if (!game || game.status === "cancelled") return;
   const db = getDb();
-  const start = slotStartsAt(game.date, game.startHour, game.timeZone).toISOString().slice(0, 19).replace("T", " ");
-  await db
-    .prepare("UPDATE open_game_players SET expires_at = ? WHERE game_id = ? AND status IN ('invited', 'offered') AND expires_at > ?")
-    .run(start, gameId, start);
+  const game = await withTransaction(async () => {
+    await lockPlaces(gameId);
+    const current = await gameById(gameId);
+    if (!current || current.status === "cancelled") return null;
+    const start = slotStartsAt(current.date, current.startHour, current.timeZone).toISOString().slice(0, 19).replace("T", " ");
+    await db
+      .prepare("UPDATE open_game_players SET expires_at = ? WHERE game_id = ? AND status IN ('invited', 'offered') AND expires_at > ?")
+      .run(start, gameId, start);
+    // B176: carry active pair invitations to the new start, without restarting their original
+    // 24-hour window or resurrecting an expired, withdrawn or already used invitation.
+    await db.prepare(
+      `UPDATE player_invitations SET expires_at = LEAST(?, datetime(created_at, '+${PAIR_HOLD_HOURS} hours'))
+         WHERE game_id = ? AND pair_player_id IS NOT NULL AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > datetime('now')`
+    ).run(start, gameId);
+    // Ordinary emailed invitations never outlast the new start either, but are not extended.
+    await db.prepare(
+      "UPDATE player_invitations SET expires_at = ? WHERE game_id = ? AND pair_player_id IS NULL AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > ?"
+    ).run(start, gameId, start);
+    await fillPlaces(current);
+    return current;
+  });
+  if (!game) return;
   const people = (await db
     .prepare("SELECT id, user_id FROM open_game_players WHERE game_id = ? AND status IN ('invited', 'requested', 'waitlisted', 'offered')")
     .all(gameId)) as { id: number; user_id: number }[];

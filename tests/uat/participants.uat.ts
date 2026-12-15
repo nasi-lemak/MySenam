@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import type { Locator, Page } from "playwright-core";
-import { fitsScreen, freeSlot, gone, openOnMyBooking, scenario, signInOwner, signUp, url, type Actor } from "./harness";
+import { fitsScreen, freeSlot, gone, openOnMyBooking, openReportSection, scenario, signInOwner, signUp, url, type Actor } from "./harness";
 import {
   applyFor,
   archeryRange,
@@ -65,7 +65,11 @@ async function takingPart(page: Page | Locator, who: { me: boolean; children: st
   }
 }
 
-/** What the door says for a booking, asked on My booking as the customer would. */
+/**
+ * What the door says for a booking, asked on My booking as the customer would: from the account's list, which holds a
+ * child's booking the counter made through this guardian's relationship to them as well as the account's own (ADR 0109,
+ * B190), since the code and phone alone only find a booking (S38).
+ */
 async function doorFor(page: Page, code: string, phone: string): Promise<string> {
   await openOnMyBooking(page, code, phone);
   await page.getByRole("button", { name: "Show me the door code" }).click();
@@ -150,7 +154,7 @@ describe("participants: children apart from the account that books for them", ()
     }
     const mgr = await staffApi(await s.actor("Manager API"), range.manager.email);
     for (const child of ["Alya", "Bilal"]) {
-      const known = (await mgr.api("GET", `/api/admin/participants?venueId=${range.venueId}&phone=${encodeURIComponent(parent.phone)}`)).body.participants as { id: number; displayName: string }[];
+      const known = (await mgr.api("GET", `/api/admin/participants?venueId=${range.venueId}`, undefined, { "X-Booking-Phone": encodeURIComponent(parent.phone) })).body.participants as { id: number; displayName: string }[];
       const id = known.find((p) => p.displayName === child)!.id;
       const inducted = await mgr.api("POST", "/api/admin/inductions", { venueId: range.venueId, phone: parent.phone, participantId: id });
       expect(inducted.status, JSON.stringify(inducted.body)).toBeLessThan(300);
@@ -163,6 +167,7 @@ describe("participants: children apart from the account that books for them", ()
       await mp.getByRole("button", { name: /^Book unpaid · RM/ }).waitFor();
       await mp.getByLabel("Name", { exact: true }).fill(`${parent.name} Tester`);
       await mp.getByLabel("Phone", { exact: true }).fill(parent.phone);
+      // No email: the booking is on the parent's account through their relationship to Bilal (ADR 0109, B190).
       await mp.getByRole("button", { name: "For somebody on this number (a child)?" }).click();
       await mp.getByRole("checkbox", { name: /^Bilal/ }).check();
       await mp.getByLabel(/^Book outside this court's rules/).check();
@@ -348,7 +353,7 @@ describe("participants: children apart from the account that books for them", ()
       // Since 27 October 2026 the desk sees the participants panel by a guardian's number (to invite another adult, and to act
       // for a guardian recorded by name and number), without the managers' corrections, which the server refuses it too.
       await page.getByRole("heading", { name: "Participants: guardians and own logins" }).waitFor();
-      const known = (await desk.api("GET", `/api/admin/participants?venueId=${range.venueId}&phone=${guardian.phone}`)).body.participants as { id: number }[];
+      const known = (await desk.api("GET", `/api/admin/participants?venueId=${range.venueId}`, undefined, { "X-Booking-Phone": encodeURIComponent(guardian.phone) })).body.participants as { id: number }[];
       const correction = await desk.api("PATCH", `/api/admin/participants/${known[0].id}`, { venueId: range.venueId, action: "link", email: "someone@uat.mysenam.test", reason: "asked at the desk" });
       expect(correction.status).toBe(403);
     });
@@ -378,6 +383,7 @@ describe("participants: children apart from the account that books for them", ()
       await mp.getByLabel("Day to show").fill(slot.date);
       await mp.locator("tr").filter({ hasText: code }).getByText(`Mei · booked by ${guardian.name}`).first().waitFor();
       await mp.getByRole("button", { name: "Reports", exact: true }).click();
+      await openReportSection(mp, "report-administration");
       const log = mp.locator("section").filter({ has: mp.getByRole("heading", { name: "Staff activity" }) });
       const rows = log.locator("tbody tr");
       await rows.filter({ hasText: range.desk.name }).filter({ hasText: /Added Mei \(participant \d+\) at the counter/ }).getByText("Added a participant at the counter").waitFor();

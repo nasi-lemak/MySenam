@@ -1,30 +1,44 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CustomerReport } from "@/lib/customer-report";
-import { money } from "@/lib/region";
+import { money, intlTag } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { CustomerRetentionPanel } from "./CustomerRetentionPanel";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /**
  * Who the customers were in the period (lib/customer-report.ts): how many,
  * how many new, the best ones, the regulars who have stopped coming, and how
  * often people did not turn up.
  */
-export function CustomerReportPanel({ venueId, from, to }: { venueId: number; from: string; to: string }) {
+export function CustomerReportPanel({ venueId, from, to, onReport }: { venueId: number; from: string; to: string; onReport?: (report: CustomerReport) => void }) {
   const t = useStaffT();
-  const [report, setReport] = useState<CustomerReport | null>(null);
+  const [response, setResponse] = useState<{ key: string; report: CustomerReport } | null>(null);
+  const key = `${venueId}:${from}:${to}`;
+  const report = response?.key === key ? response.report : null;
+  // The latest callback, so a parent passing a new one each render does not read the report again.
+  const tell = useRef(onReport);
+  useEffect(() => {
+    tell.current = onReport;
+  }, [onReport]);
 
   useEffect(() => {
     let live = true;
     fetch(`/api/admin/reports/customers?venueId=${venueId}&from=${from}&to=${to}`, { cache: "no-store" })
       .then((res) => (res.ok ? readJson(res) : null))
-      .then((data) => live && setReport(data?.report ?? null))
-      .catch(() => live && setReport(null));
+      .then((data) => {
+        if (!live) return;
+        setResponse(data?.report ? { key, report: data.report } : null);
+        // The section's answer is read from the same figures, so it shows while the section is folded.
+        if (data?.report) tell.current?.(data.report);
+      })
+      .catch(() => live && setResponse(null));
     return () => {
       live = false;
     };
-  }, [venueId, from, to]);
+  }, [venueId, from, to, key]);
 
   if (!report) return null;
   const tile = "rounded-lg border border-slate-200 bg-white px-3 py-2";
@@ -53,10 +67,18 @@ export function CustomerReportPanel({ venueId, from, to }: { venueId: number; fr
         </div>
       </div>
 
+      {report.customers > 0 && report.repeatCustomers !== undefined && (
+        <p className="text-sm tabular-nums" data-testid="repeat-customers">
+          {t("rpt.viz.repeatLine", { n: report.repeatCustomers, total: report.customers, pct: (report.repeatCustomers / report.customers).toLocaleString(intlTag(t.locale), { style: "percent", maximumFractionDigits: 0 }) })}
+        </p>
+      )}
+
+      {report.retention && <CustomerRetentionPanel retention={report.retention} />}
+
       {report.top.length > 0 && (
         <div>
           <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("cust.best")}</h4>
-          <table className="mt-1 w-full text-sm">
+          <ScrollRegion label={t("cust.best")}><table className="mt-1 w-full min-w-[480px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
                 <th className="py-1 pr-2 font-medium">{t("cust.col.customer")}</th>
@@ -79,7 +101,7 @@ export function CustomerReportPanel({ venueId, from, to }: { venueId: number; fr
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></ScrollRegion>
         </div>
       )}
 

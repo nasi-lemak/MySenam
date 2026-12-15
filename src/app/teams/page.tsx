@@ -5,23 +5,31 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { useOfferedSports } from "@/components/OfferedSports";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ActivityGlyph } from "@/components/Glyph";
 import { sportLabel, translateError } from "@/lib/i18n";
-import type { Team } from "@/lib/teams";
+import { longDate, momentDay, region } from "@/lib/region";
+import type { PendingTeamInvitation, Team } from "@/lib/teams";
 import { EnterTeam } from "./EnterTeam";
+import "@/lib/phrases/competitions";
 
 /**
  * The teams you are on, or look after a child on, where a team you captain can be entered, and starting one
  * (lib/teams.ts). A team is a name your players share from event to event; it holds no court and no money. A new
- * team's sport is chosen, never assumed.
+ * team's sport is chosen, never assumed. Above them, the invitations by email waiting for this account, to the address it
+ * has proved: each opens the same invitation page as the emailed link, by its number, under the same rules, or is declined
+ * here (lib/teams.ts `declineInvitation`: the invitee only, recorded, never rate-limited).
  */
 export default function TeamsPage() {
   const t = useT();
   const sports = useOfferedSports();
   const [teams, setTeams] = useState<Team[] | null>(null);
+  const [invitations, setInvitations] = useState<PendingTeamInvitation[]>([]);
   const [signedIn, setSignedIn] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", sport: "", published: false });
+  const [declined, setDeclined] = useState<string | null>(null);
+  const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
     const res = await fetch("/api/teams", { cache: "no-store" });
@@ -31,6 +39,9 @@ export default function TeamsPage() {
     }
     const data = await readJson(res);
     setTeams(data.teams ?? []);
+    // Signed in: invitations sent to this account's email, so one is answered without the email (staging sends none).
+    const inv = await fetch("/api/team-invitations", { cache: "no-store" }).catch(() => null);
+    if (inv?.ok) setInvitations(((await readJson(inv)) as { invitations?: PendingTeamInvitation[] }).invitations ?? []);
   }, []);
   useEffect(() => {
     void load();
@@ -47,6 +58,27 @@ export default function TeamsPage() {
     const data = await readJson(res);
     if (!res.ok) return setError(translateError(t, data) || data.error);
     window.location.href = `/teams/${data.team.id}`;
+  }
+
+  async function decline(i: PendingTeamInvitation) {
+    setError(null);
+    setDeclined(null);
+    const yes = await ask({
+      title: t("tm.inv.declineTitle", { team: i.team }),
+      body: t("tm.inv.declineBody", { team: i.team, by: i.by }),
+      confirmLabel: t("tm.inv.decline"),
+      cancelLabel: t("tm.inv.keep"),
+    });
+    if (!yes) return;
+    const res = await fetch("/api/team-invitations", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ invitationId: i.id }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) setError(translateError(t, data) || data.error);
+    else setDeclined(t("tm.inv.declined", { team: i.team }));
+    await load();
   }
 
   const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
@@ -67,7 +99,35 @@ export default function TeamsPage() {
             {t("tm.ui.signIn")}
           </Link>
         </p>
-      ) : teams === null ? null : teams.length === 0 ? (
+      ) : null}
+      {confirmDialog}
+      {declined && (
+        <p role="status" className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          {declined}
+        </p>
+      )}
+      {signedIn && invitations.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-brand-200 bg-brand-50/50 p-4 text-sm" data-testid="team-invitations">
+          <h2 className="font-semibold">{t("tm.inv.waiting")}</h2>
+          <p className="text-slate-600">{t("tm.inv.waitingIntro")}</p>
+          <ul className="space-y-2">
+            {invitations.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>{t("tm.inv.waitingLine", { by: i.by, team: i.team, sport: sportLabel(t, i.sport), date: longDate(momentDay(i.expiresAt, region().timeZone), t.locale) })}</span>
+                <span className="flex items-center gap-3">
+                  <Link href={`/team-invitation?invitation=${i.id}`} className="font-medium text-brand-700 underline">
+                    {t("tm.inv.see")}
+                  </Link>
+                  <button type="button" onClick={() => void decline(i)} className="text-slate-600 underline hover:text-red-700">
+                    {t("tm.inv.decline")}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {!signedIn ? null : teams === null ? null : teams.length === 0 ? (
         <p className="text-sm text-slate-500">{t("tm.ui.none")}</p>
       ) : (
         <ul className="space-y-2">

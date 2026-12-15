@@ -735,6 +735,11 @@ export async function dueMessages(limit = 25): Promise<OutboxMessage[]> {
  */
 async function staleReason(message: OutboxMessage): Promise<string | null> {
   const db = getDb();
+  if (message.dedupeKey?.startsWith("groupplan-notice:")) {
+    const { groupPlanNoticeStillAllowed } = await import("./group-plan-notices");
+    return message.channel === "email" && await groupPlanNoticeStillAllowed(message.dedupeKey, message.recipient)
+      ? null : "Not sent: the followed plan changed again, expired, or the account stopped following it.";
+  }
   if (message.kind === "booking_reminder" && message.bookingId !== null) {
     const row = (await db
       .prepare("SELECT status, date, start_min, starts_at FROM bookings WHERE id = ?")

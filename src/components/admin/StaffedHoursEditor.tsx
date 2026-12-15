@@ -52,7 +52,7 @@ export function StaffedHoursEditor({
 
   return (
     <>
-      <label className="flex flex-col text-xs font-medium text-slate-500">
+      <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("vn.staffedWhen")}
         <select value={mode} onChange={(e) => setMode(e.target.value as Mode)} className={`mt-1 w-36 ${inputClass}`}>
           <option value="always">{t("vn.always")}</option>
@@ -62,7 +62,7 @@ export function StaffedHoursEditor({
       </label>
       {mode === "set" && from !== null && to !== null && (
         <>
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-fg-muted">
             {t("c.from")}
             <ClockField
               label={t("vn.staffedFromField")}
@@ -73,7 +73,7 @@ export function StaffedHoursEditor({
               className={`mt-1 w-28 ${inputClass}`}
             />
           </label>
-          <label className="flex flex-col text-xs font-medium text-slate-500">
+          <label className="flex flex-col text-xs font-medium text-fg-muted">
             {t("vn.toField")}
             <ClockField
               label={t("vn.staffedToField")}
@@ -110,7 +110,7 @@ export function PartlyUnstaffedField({
 }) {
   const t = useStaffT();
   return (
-    <label className="mt-3 flex flex-col text-xs font-medium text-slate-500">
+    <label className="mt-3 flex flex-col text-xs font-medium text-fg-muted">
       {t("vn.partly")}
       <select
         value={value}

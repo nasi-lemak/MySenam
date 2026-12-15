@@ -54,6 +54,7 @@ const ms: Record<keyof typeof en, string> = {
   "bill.countedNote": "Dikira semasa setiap bulan diinvois; gelanggang yang tidak beroperasi sepanjang bulan tidak dikira.",
   "bill.thenEach": "kemudian {amount} setiap satu",
   "bill.colFee": "Yuran bulanan · peringkat · gelanggang",
+  "bill.plansTable": "Pelan setiap pusat",
   "bill.colFrom": "Dibilkan dari",
   "bill.bySize": "ikut saiz",
   "bill.amountBySize": "{amount} ikut saiz",

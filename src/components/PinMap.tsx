@@ -6,17 +6,16 @@ import "leaflet/dist/leaflet.css";
 import { region } from "@/lib/region";
 import { BRAND } from "@/lib/brand-colours";
 import { TAP } from "@/components/ui/Button";
+import { useT } from "@/components/Language";
+import { MAP, tileLayerOptions } from "@/lib/map-config";
 
 export interface MapPoint {
   lat: number;
   lng: number;
 }
 
-const STREET_ZOOM = 17;
-/** OpenStreetMap's tiles, which ask for credit (drawn under the map) and light use. */
-export const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-/** How near the screen the map is before its script and tiles are fetched, in pixels: about a phone's screen. */
-const NEAR_PX = 600;
+const STREET_ZOOM = MAP.streetZoom;
+const NEAR_PX = MAP.nearPx;
 
 /** A pin in the brand's blue drawn in place, so there are no marker images to ship. */
 const PIN_HTML = `<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true"><path d="M14 0C6.3 0 0 6.2 0 13.9 0 24.3 14 40 14 40s14-15.7 14-26.1C28 6.2 21.7 0 14 0z" fill="${BRAND.primary}"/><circle cx="14" cy="14" r="5.5" fill="${BRAND.white}"/></svg>`;
@@ -33,11 +32,18 @@ const PIN_HTML = `<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="t
  * in the browser, rather than imported where the server would run it too;
  * and only once the map comes within a screen of being seen (B98): on a
  * venue's page it is far below the grid, and its script and tiles wait until
- * somebody scrolls towards it. Tiles are OpenStreetMap's, which ask for
- * credit and light use; an application form and an approvals list are both.
- * The credit is a link under the map, 44 pixels tall on a phone and any touch
- * screen (B97), as Leaflet's own zoom buttons are made there (`.pin-map` in
- * `app/globals.css`).
+ * somebody scrolls towards it. Where the tiles come from, and how, is
+ * `lib/map-config.ts` (ADR 0114): OpenStreetMap's, which ask for credit and
+ * light use; each tile is sent with the site's origin as its referrer and
+ * nothing more, whatever the page that was open before. The credit is a link
+ * under the map, 44 pixels tall on a phone and any touch screen (B97), as
+ * Leaflet's own zoom buttons are made there (`.pin-map` in `app/globals.css`).
+ *
+ * If its script or its tiles cannot be had, a quiet line says so; the address,
+ * the directions and the links to other maps are the page's own, beside it,
+ * and keep working. No page that sends no referrer (`sendsNoReferrer`: My
+ * Booking, a plan's or an invitation's link) carries it, so no tile is fetched
+ * from another site there (tests/map-config.test.ts).
  */
 export default function PinMap({
   pin,
@@ -61,7 +67,10 @@ export default function PinMap({
   const onPinNow = useRef(onPin);
   onPinNow.current = onPin;
   const editable = onPin !== undefined;
+  const t = useT();
   const [ready, setReady] = useState(false);
+  // The script would not load, or not one tile has: the map says so quietly.
+  const [failed, setFailed] = useState(false);
   // Near the screen, or a browser that cannot tell: the map is loaded.
   const [near, setNear] = useState(false);
 
@@ -96,10 +105,23 @@ export default function PinMap({
         at ? [at.lat, at.lng] : region().map.center,
         at ? STREET_ZOOM : region().map.zoom
       );
-      L.tileLayer(TILES, { maxZoom: 19 }).addTo(m);
+      let shown = false;
+      L.tileLayer(MAP.tiles.url, tileLayerOptions())
+        .on("tileload", () => {
+          shown = true;
+          setFailed(false);
+        })
+        // One tile missing among those drawn is not worth a word; none drawn at all is.
+        .on("tileerror", () => {
+          if (!shown && !gone) setFailed(true);
+        })
+        .addTo(m);
       if (editable) m.on("click", (e: Leaflet.LeafletMouseEvent) => onPinNow.current?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
       map.current = m;
       setReady(true);
+    }).catch(() => {
+      // The map's script could not be fetched (offline, a deploy in between) or could not draw: the page goes on without it.
+      if (!gone) setFailed(true);
     });
     return () => {
       gone = true;
@@ -164,11 +186,16 @@ export default function PinMap({
         style={{ height }}
         className="pin-map relative z-0 w-full overflow-hidden rounded-lg border border-slate-300 bg-slate-100"
         data-testid="pin-map"
-        data-state={ready ? "shown" : "waiting"}
+        data-state={failed ? "failed" : ready ? "shown" : "waiting"}
       />
+      {failed && (
+        <p className="mt-1 text-xs text-fg-muted" role="status" data-testid="map-unavailable">
+          {t(editable ? "map.unavailablePin" : "map.unavailable")}
+        </p>
+      )}
       <p className="text-right text-xs text-fg-muted">
-        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className={`inline-flex items-center underline ${TAP}`} data-testid="map-credit">
-          &copy; OpenStreetMap
+        <a href={MAP.tiles.attribution.href} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center underline ${TAP}`} data-testid="map-credit">
+          {MAP.tiles.attribution.text}
         </a>
       </p>
     </div>

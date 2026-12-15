@@ -54,6 +54,7 @@ const zh: Record<keyof typeof en, string> = {
   "bill.countedNote": "每月开具发票时计算；整月停用的场地不计入。",
   "bill.thenEach": "之后每个 {amount}",
   "bill.colFee": "月费 · 级别 · 场地",
+  "bill.plansTable": "各场馆的方案",
   "bill.colFrom": "计费起始",
   "bill.bySize": "按规模",
   "bill.amountBySize": "按规模 {amount}",

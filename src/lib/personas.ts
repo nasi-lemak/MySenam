@@ -9,6 +9,11 @@
  * Every account has the same password, made for this run and shown once; only its hash is kept. Run again, it makes no
  * second set: it gives the same accounts a new password (the old one stops working) and the sheet again.
  *
+ * What waits for them is dated, so every press also makes sure it is still to come (`keepCurrent`): Hafiz's game with
+ * Nadia's request, Siti's game, the tournament taking entries and the box league's coming season. One that has started,
+ * closed or ended is left as it is, in their history, and a fresh one is made beside it the same way; one still to come
+ * is left alone, so pressing twice on the same day makes nothing twice.
+ *
  * The emails end in `@personas.mysenam.test`: `.test` is reserved, so nothing can ever be delivered to one.
  */
 import crypto from "node:crypto";
@@ -17,7 +22,7 @@ import { hashPassword, registerUser } from "./auth";
 import { saveCoach } from "./coaching";
 import { setCoachLink } from "./coach-schedule";
 import { getDb } from "./db";
-import { askToJoin, openGame, setPlayerLevel } from "./games";
+import { askToJoin, gameById, openGame, setPlayerLevel } from "./games";
 import { createGroup, decideMember, joinGroup } from "./groups";
 import { createLadder, join as joinLadder } from "./ladders";
 import { createLeague, join as joinLeague } from "./leagues";
@@ -28,7 +33,7 @@ import { saveProfile } from "./player-profiles";
 import { region } from "./region";
 import { createBooking, listVenues } from "./store";
 import { acceptInvitation, createInviteLink, createTeam } from "./teams";
-import { addDays, todayISO } from "./time";
+import { addDays, isPastSlot, todayISO } from "./time";
 import { createTournament, enter as enterTournament } from "./tournaments";
 import { staffTwoFactor, twoFactorRequired } from "./two-factor";
 
@@ -96,7 +101,7 @@ const PEOPLE: { key: Key; name: string; role: string; staff: "manager" | "desk" 
     staff: null,
     level: "advanced",
     tryThis: [
-      "Her competitions on Play and on her account page.",
+      "Her competitions on Play (her account page links there, and lists their matches once drawn and those that are over).",
       "The ladder: challenge the player above her.",
       "Her own open game, which anybody may join at once.",
     ],
@@ -236,30 +241,6 @@ export async function makePersonas(opts: { adminId: number }): Promise<PersonaRe
       );
     }
 
-    // A court booked by its host and opened as a game: the free hour nearest the early evening, when people play. The
-    // court stays unpaid, so the players' shares go to the venue towards it: a court paid in full takes no shares (B113).
-    const hosted = async (host: { id: number; name: string; phone: string; email: string }, date: string, input: { spots: number; autoAccept: boolean; level: "beginner" | "intermediate" | "advanced" | null }) => {
-      const hours = Array.from({ length: venue.closeHour - venue.openHour }, (_, k) => venue.openHour + k).sort((a, b) => Math.abs(a - 19.4) - Math.abs(b - 19.4));
-      for (const hour of hours) {
-        for (const court of courts) {
-          const booked = await createBooking({ courtId: court.id, date, hours: [hour], name: host.name, phone: host.phone, email: host.email, userId: host.id });
-          if (!booked.ok) continue;
-          const share = Math.round((Number(booked.booking.totalPrice ?? 0) / (input.spots + 1)) * 100) / 100;
-          const game = await openGame(host.id, { bookingCode: booked.booking.code, spots: input.spots, level: input.level, share, autoAccept: input.autoAccept, visibility: "public" });
-          return game;
-        }
-      }
-      return { ok: false as const, error: "no free court that day" };
-    };
-
-    let regularGame: number | null = null;
-    if (regular) {
-      const game = await hosted(regular, addDays(today, 2), { spots: 3, autoAccept: false, level: "beginner" });
-      if (note("Hafiz's open game (he decides who joins)", game) && game.ok) regularGame = game.game.id;
-    }
-    if (competitor) note("Siti's open game (anybody may join at once)", await hosted(competitor, addDays(today, 3), { spots: 3, autoAccept: true, level: "advanced" }));
-    if (newcomer && regularGame !== null) note("Nadia asking to join Hafiz's game", await askToJoin({ id: newcomer.id, phone: newcomer.phone }, regularGame));
-
     // Hafiz's group: Siti a member, Nadia asking to join.
     if (regular) {
       const group = await createGroup(regular.id, { name: "Weeknight badminton", sport: "badminton", area: venue.area ?? undefined, privacy: "public", description: "Doubles after work, all levels." });
@@ -284,45 +265,14 @@ export async function makePersonas(opts: { adminId: number }): Promise<PersonaRe
       }
     }
 
-    // Competitions, as the owner would set them up, after the demo fortnight so their courts are free.
-    const startMin = Math.max(venue.openHour, 10) * 60;
-    const endMin = Math.min(startMin + 180, venue.closeHour * 60);
-    const tournament = await createTournament(
-      {
-        venueId: venue.id,
-        name: "Staging Open (badminton singles)",
-        sport: "badminton",
-        format: "knockout",
-        teamSize: 1,
-        level: null,
-        entryFee: 0,
-        maxEntries: 16,
-        startsOn: addDays(today, 21),
-        endsOn: addDays(today, 21),
-        startMin,
-        endMin,
-        courtIds: courts.map((c) => c.id),
-        entriesCloseOn: addDays(today, 14),
-      },
-      opts.adminId
-    );
-    if (note("A badminton tournament taking entries", tournament) && tournament.ok) {
-      const id = (tournament.value as { id: number }).id;
-      for (const who of [competitor, regular]) if (who) note(`${who.name} entered in the tournament`, await enterTournament({ id: who.id, name: who.name }, id));
-    }
-    const league = await createLeague({ venueId: venue.id, name: "Staging box league", sport: "badminton", teamSize: 1, level: null, fee: 0, startsOn: addDays(today, 7) }, opts.adminId);
-    if (note("A badminton box league", league) && league.ok && competitor) {
-      note("Siti in the box league", await joinLeague({ id: competitor.id, name: competitor.name }, (league.value as { id: number }).id));
-    }
-    const ladder = await createLadder({ venueId: venue.id, name: "Staging ladder", sport: "badminton", teamSize: 1, level: null }, opts.adminId);
-    if (note("A badminton ladder", ladder) && ladder.ok) {
-      for (const who of [regular, competitor]) if (who) note(`${who.name} on the ladder`, await joinLadder({ id: who.id, name: who.name }, ladder.value.id, { adult: true }));
-    }
-
     // A coach, who has no sign-in: a private link to their own schedule instead.
     const coach = await saveCoach(venue.id, { name: "Coach Kumar", sports: ["badminton"], rate: 80, hours: [{ weekday: 2, from: 17 * 60, until: 21 * 60 }] });
     if (note("Coach Kumar", coach) && coach.ok) coachLink = (await setCoachLink(coach.coach.id, venue.id, true))?.link?.pageUrl ?? null;
   }
+
+  // What waits for them is dated: made the first time, and on every later press made again where the last has started,
+  // closed or ended, so a walk on any day finds it still to come (staging walk of 15 December 2026, B227).
+  await keepCurrent({ venue, courts, adminId: opts.adminId, note });
 
   const site = baseUrl();
   const accounts: PersonaAccount[] = PEOPLE.map((p) => ({
@@ -343,6 +293,141 @@ export async function makePersonas(opts: { adminId: number }): Promise<PersonaRe
   if (!isMarketplace()) notes.push("This install is not the marketplace (MYSENAM_MARKETPLACE is not on): Classes, List your venue and For venues may be missing from the menu.");
   if (staffTwoFactor().offSynthetic) notes.push("Two-factor sign-in for staff is off on this test site.");
   return { ok: true, again, password, site, accounts, coachLink, made, missed, notes, sheet: sheetText({ site, password, venue: venue.name, accounts, coachLink, notes }) };
+}
+
+type Venue = Awaited<ReturnType<typeof listVenues>>[number];
+type Person = { id: number; name: string; email: string; phone: string };
+type Level = "beginner" | "intermediate" | "advanced";
+
+/** A test account by its key, as made (null if it was not). */
+async function personaUser(key: Key): Promise<Person | null> {
+  const row = (await getDb().prepare("SELECT id, name, email, phone FROM users WHERE email = ?").get(email(key))) as Person | undefined;
+  return row ?? null;
+}
+
+/**
+ * The latest game this host opened at the venue, while it is open and has not started: the one waiting for the walk.
+ * One that has started, or was closed or called off, is history, and null is answered.
+ */
+async function upcomingGame(hostId: number, venueId: number): Promise<number | null> {
+  const row = (await getDb()
+    .prepare(
+      `SELECT g.id FROM open_games g JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id
+        WHERE g.host_id = ? AND c.venue_id = ? AND b.status = 'confirmed'
+        ORDER BY b.date DESC, b.start_min DESC, g.id DESC LIMIT 1`
+    )
+    .get(hostId, venueId)) as { id: number } | undefined;
+  if (!row) return null;
+  const game = await gameById(Number(row.id));
+  if (!game || game.status !== "open" || isPastSlot(game.date, game.startHour, game.timeZone)) return null;
+  return game.id;
+}
+
+/**
+ * Make sure what waits for the test accounts is still to come: Hafiz's game with Nadia's request to join it, Siti's game,
+ * a tournament taking entries with Siti and Hafiz entered, and a box league whose season has not begun, Siti in it. Each
+ * one still to come is left as it is; one that has started, closed or ended stays as history and a fresh one is made
+ * beside it, through the app's own functions, as the first press made it. The ladder and the coach's weekly hours have
+ * no date to pass.
+ */
+async function keepCurrent(ctx: {
+  venue: Venue;
+  courts: Venue["courts"];
+  adminId: number;
+  note: (what: string, result: { ok: boolean; error?: string }) => boolean;
+}): Promise<void> {
+  const { venue, courts, adminId, note } = ctx;
+  const db = getDb();
+  const today = todayISO();
+  const [newcomer, regular, competitor] = [await personaUser("newcomer"), await personaUser("regular"), await personaUser("competitor")];
+
+  // A court booked by its host and opened as a game: the free hour nearest the early evening, when people play. The
+  // court stays unpaid, so the players' shares go to the venue towards it: a court paid in full takes no shares (B113).
+  const hosted = async (host: Person, date: string, input: { spots: number; autoAccept: boolean; level: Level | null }) => {
+    const hours = Array.from({ length: venue.closeHour - venue.openHour }, (_, k) => venue.openHour + k).sort((a, b) => Math.abs(a - 19.4) - Math.abs(b - 19.4));
+    for (const hour of hours) {
+      for (const court of courts) {
+        const booked = await createBooking({ courtId: court.id, date, hours: [hour], name: host.name, phone: host.phone, email: host.email, userId: host.id });
+        if (!booked.ok) continue;
+        const share = Math.round((Number(booked.booking.totalPrice ?? 0) / (input.spots + 1)) * 100) / 100;
+        return openGame(host.id, { bookingCode: booked.booking.code, spots: input.spots, level: input.level, share, autoAccept: input.autoAccept, visibility: "public" });
+      }
+    }
+    return { ok: false as const, error: "no free court that day" };
+  };
+
+  if (regular) {
+    let game = await upcomingGame(regular.id, venue.id);
+    if (game === null) {
+      const opened = await hosted(regular, addDays(today, 2), { spots: 3, autoAccept: false, level: "beginner" });
+      if (note("Hafiz's open game (he decides who joins)", opened) && opened.ok) game = opened.game.id;
+    }
+    // Nadia's request, on the game still to come: asked once, and left as the walk answered it.
+    if (game !== null && newcomer) {
+      const asked = await db.prepare("SELECT 1 AS one FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game, newcomer.id);
+      if (!asked) note("Nadia asking to join Hafiz's game", await askToJoin({ id: newcomer.id, phone: newcomer.phone }, game));
+    }
+  }
+  if (competitor && (await upcomingGame(competitor.id, venue.id)) === null)
+    note("Siti's open game (anybody may join at once)", await hosted(competitor, addDays(today, 3), { spots: 3, autoAccept: true, level: "advanced" }));
+
+  // Competitions, as the owner would set them up, after the demo fortnight so their courts are free. A tournament is
+  // current while it takes entries and has not begun.
+  const taking = await db
+    .prepare(
+      `SELECT 1 AS one FROM tournaments WHERE venue_id = ? AND name LIKE 'Staging Open%' AND status = 'open'
+          AND starts_on > ? AND (entries_close_on IS NULL OR entries_close_on >= ?)`
+    )
+    .get(venue.id, today, today);
+  if (!taking) {
+    const startMin = Math.max(venue.openHour, 10) * 60;
+    const endMin = Math.min(startMin + 180, venue.closeHour * 60);
+    const tournament = await createTournament(
+      {
+        venueId: venue.id,
+        name: "Staging Open (badminton singles)",
+        sport: "badminton",
+        format: "knockout",
+        teamSize: 1,
+        level: null,
+        entryFee: 0,
+        maxEntries: 16,
+        startsOn: addDays(today, 21),
+        endsOn: addDays(today, 21),
+        startMin,
+        endMin,
+        courtIds: courts.map((c) => c.id),
+        entriesCloseOn: addDays(today, 14),
+      },
+      adminId
+    );
+    if (note("A badminton tournament taking entries", tournament) && tournament.ok) {
+      const id = (tournament.value as { id: number }).id;
+      for (const who of [competitor, regular]) if (who) note(`${who.name} entered in the tournament`, await enterTournament({ id: who.id, name: who.name }, id));
+    }
+  }
+  // A box league is current while it runs and its season is under way or still to begin.
+  const league = await db
+    .prepare(
+      `SELECT 1 AS one FROM leagues l JOIN league_seasons s ON s.league_id = l.id
+        WHERE l.venue_id = ? AND l.name = 'Staging box league' AND l.status = 'running'
+          AND (s.status = 'running' OR (s.status = 'forming' AND s.starts_on > ?))`
+    )
+    .get(venue.id, today);
+  if (!league) {
+    const made = await createLeague({ venueId: venue.id, name: "Staging box league", sport: "badminton", teamSize: 1, level: null, fee: 0, startsOn: addDays(today, 7) }, adminId);
+    if (note("A badminton box league", made) && made.ok && competitor) {
+      note("Siti in the box league", await joinLeague({ id: competitor.id, name: competitor.name }, (made.value as { id: number }).id));
+    }
+  }
+  // The ladder has no dates: made once, the first time.
+  const ladder = await db.prepare("SELECT 1 AS one FROM ladders WHERE venue_id = ? AND name = 'Staging ladder'").get(venue.id);
+  if (!ladder) {
+    const made = await createLadder({ venueId: venue.id, name: "Staging ladder", sport: "badminton", teamSize: 1, level: null }, adminId);
+    if (note("A badminton ladder", made) && made.ok) {
+      for (const who of [regular, competitor]) if (who) note(`${who.name} on the ladder`, await joinLadder({ id: who.id, name: who.name }, made.value.id, { adult: true }));
+    }
+  }
 }
 
 /** The sheet to hand somebody (or an AI) walking the site: plain text, in English. */

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
+import { mayManageBooking, managementRequired } from "@/lib/booking-management";
 import { sharesOf, splitBooking, splitPath } from "@/lib/splits";
 import { venueBaseUrl } from "@/lib/storefront";
 import { findBooking, getCourt } from "@/lib/store";
@@ -13,6 +14,8 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body.code !== "string" || typeof body.phone !== "string")
     return NextResponse.json({ error: "code and phone are required." }, { status: 400 });
+  const mine = await findBooking(body.code, body.phone);
+  if (mine && !(await mayManageBooking(req, mine, body.token))) return managementRequired();
   const made = await splitBooking(body.code, body.phone, body.parts);
   if (!made.ok) return NextResponse.json({ error: made.error }, { status: made.status });
   const booking = (await findBooking(body.code, body.phone))!;

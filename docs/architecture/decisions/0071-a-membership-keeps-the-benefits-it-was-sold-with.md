@@ -1,7 +1,7 @@
 # ADR 0071: A membership keeps the benefits it was sold with; renewals take the plan as it is then; a plan is not silently priced above the member rate; one order in which passes are offered
 
 - **Status:** current, decided 2026-11-07 in the post-audit hardening round on the audit's findings D6 (the owner's decision DEC-34, authorised), D19 and D18; built in
-  migrations 0337 and 0338. What staff and members see is in [pricing](../../features/pricing.md#tiers); the plans route is in [the HTTP API](../http-api.md). Builds on
+  migrations 0337 and 0338; the renewal rule of Decision 1 amended by [ADR 0115](0115-seven-days-notice-before-changed-renewal-benefits.md) (15 December 2026). What staff and members see is in [pricing](../../features/pricing.md#tiers); the plans route is in [the HTTP API](../http-api.md). Builds on
   [ADR 0025](0025-benefits-and-privileges-by-scope.md) (benefits by the scope they apply to), [ADR 0062](0062-passes-memberships-and-concessions-decided-once-and-on-the-session-date.md)
   (a term is judged on the session's date) and [ADR 0054](0054-money-paid-never-above-price-and-no-silent-price.md) (no silent price).
 - **Context:** a membership's price level, booking window, what its price covers, entry admission and suspension rule were read live from its plan, so a venue editing Gold from 70%
@@ -63,3 +63,11 @@ before it renews, with the date and the plan's price, and, where the plan's bene
 email follows only if the plan changes again before then, and the account page says the same ([where a renewal stands](../../features/pricing.md#where-a-renewal-stands);
 `lib/membership-renewals.ts`). Nothing about this decision changes: the term keeps its snapshot and the renewal still takes the plan as it is then. There is no
 minimum notice before a changed renewal is charged (known limitations, B169).
+
+
+## Amendment, 15 December 2026: changed benefits wait seven days' notice
+
+Superseded in part by [ADR 0115](0115-seven-days-notice-before-changed-renewal-benefits.md), the owner's decision of
+15 December 2026: a renewal that renews by itself takes the plan's changed benefits only after an email naming them was
+sent seven full days before it; otherwise the next term keeps the previous term's benefits. New purchases and renewals
+by hand still take the plan as it is then.

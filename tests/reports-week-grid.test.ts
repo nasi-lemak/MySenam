@@ -8,6 +8,7 @@ import { createOutage } from "../src/lib/outages";
 import { ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
 import { adminCancelBooking, blockSlots, closeVenueDay, createBooking, createCourt, createVenue } from "../src/lib/store";
 import { addDays, dayOfWeek, todayISO } from "../src/lib/time";
+import { summariseOpportunityDates, type OpportunityDate } from "../src/lib/report-visuals";
 
 /**
  * How full each hour of the week was (docs/features/reporting.md#how-full-each-hour-of-the-week-was): court-hours booked
@@ -105,6 +106,20 @@ describe("how full each hour of the week was", () => {
     expect(cell(cells, 4, 12)).toMatchObject({ openHours: 2 });
     // A cancelled booking is not a booked hour.
     expect(cell(cells, 5, 9)).toMatchObject({ bookedHours: 1, openHours: 2 });
+  });
+
+  it("retains daily evidence without counting courts as separate dates", () => {
+    const day = monday;
+    const records: UseRecords = {
+      courts: [{ id: 1, capacity: 1 }, { id: 2, capacity: 1 }],
+      cover: [{ court_id: 1, space_id: 1, owner: 1 }, { court_id: 2, space_id: 2, owner: 2 }],
+      openOn: new Map([[day, { start: 14 * 60, end: 15 * 60 }]]),
+      sold: [], blocks: [], outages: [],
+    };
+    const daily = new Map<string, OpportunityDate>();
+    const cells = fullnessByWeekdayHour(records, [day], daily);
+    expect(cells).toEqual([{ weekday: 0, hour: 14, bookedHours: 0, openHours: 2 }]);
+    expect(summariseOpportunityDates([...daily.values()])).toEqual([{ weekday: 0, hour: 14, openDates: 1, lowDates: 1, highDates: 0 }]);
   });
 
   it("counts a pitch's booking on the courts under it, the floor once (B11)", () => {

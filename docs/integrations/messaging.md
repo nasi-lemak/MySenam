@@ -302,12 +302,20 @@ overdue, each customer with something at it is emailed once (`venue_suspension_n
 a confirmed booking, class or lesson not yet played, an active pass with entries left, an
 active membership, or stored credit. The email says the venue is unavailable for now and
 that it was not the customer's doing, what they hold there, that bookings stand and can be
-cancelled and refunded as usual (link to their account, or *My booking* for a guest), that
-passes, memberships and credit wait and are not lost, and the venue's telephone number. In the
+cancelled and refunded as usual (link to their account, or *My booking* for a guest), what
+still lets them in and what waits, by the suspension's kind
+([ADR 0105](../architecture/decisions/0105-door-admission-reversal-and-suspension-kinds.md)):
+under a hold for an invoice or an administrative suspension, bookings, passes and memberships
+still let them in and only stored credit waits; under a security suspension nobody is let in at
+the doors or desk, and passes, memberships and credit wait. Nothing is lost. Then the venue's
+telephone number. In the
 account's language (English, Malay, Chinese, Tamil), or the language a guest booked in. Urgent
 news: not held to the day's limit per recipient. Once per suspension: each email is keyed by
 venue, suspension stamp and address, `venues.suspension_told_for` records the stamp told for,
-and the scheduler's holds check tells any suspension a stop left untold. An account that said it
+and the scheduler's holds check tells any suspension a stop left untold. A suspension made
+security after its customers were told under another kind is told again, once
+(`venues.suspension_told_kind`, migration 0515); one eased from security is not, as a lift is
+not; one told before kinds were told was told what a security suspension does. An account that said it
 is under 18 is not written to; a pass or membership sold at the counter to nobody with an
 account has no address, and its venue tells them. Suspensions already in force when migration
 0311 ran were not told. Passes and memberships are not extended for the time off.
@@ -841,7 +849,12 @@ adviser.
     activities in the last 90 days.
 
   A person is matched by the address they agreed with, or by the account it
-  belongs to; a phone number alone matches nobody. The panel says how many
+  belongs to, and by a booking with neither an account nor an address made
+  under the number that account has verified now, where no other account has
+  it verified (a booking at the counter by phone alone, B173). A booking under
+  another account or address is that one's, and memberships match by account;
+  a number's earlier bookings count, though somebody else may have had it then.
+  It is read at the consent's venue only. The panel says how many
   would receive it before anything is sent, never who; nothing is sent until
   *Send to N* is pressed and confirmed, and nothing is sent by itself on a
   schedule. The same subject and words are refused a second time within a

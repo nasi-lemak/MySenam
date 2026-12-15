@@ -8,6 +8,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
 
+import { asBooker } from "./helpers/booking-phone";
 import { NextRequest } from "next/server";
 import { setAccessSettings } from "../src/lib/access";
 import { listActivity } from "../src/lib/activity";
@@ -85,12 +86,17 @@ async function child(parent: Adult, displayName: string) {
   if (!made.ok) throw new Error(`${made.code}: ${made.error}`);
   return { id: made.person.id, name: made.person.displayName };
 }
+// The booker's own requests carry the booking's signed link, as My Booking sends it (S38).
 const req = (url: string, method: string, cookie: string | null, body?: unknown, headers: Record<string, string> = {}) =>
-  new NextRequest(url, {
-    method,
-    headers: { "content-type": "application/json", "x-forwarded-for": `10.98.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}), ...headers },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  asBooker(
+    new NextRequest(url, {
+      method,
+      headers: { "content-type": "application/json", "x-forwarded-for": `10.98.${++n % 250}.${n % 200}`, ...(cookie ? { cookie } : {}), ...headers },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    body,
+    cookie
+  );
 type Body = Record<string, unknown> & { booking: { id: number; code: string; checkInToken: string | null }; code?: string; vars?: Record<string, unknown> };
 const book = async (who: { cookie: string; name?: string; phone?: string }, body: Record<string, unknown>) => {
   const res = await bookingsRoute.POST(req("http://localhost/api/bookings", "POST", who.cookie, { ...(who.phone ? { name: who.name, phone: who.phone } : {}), ...body }));

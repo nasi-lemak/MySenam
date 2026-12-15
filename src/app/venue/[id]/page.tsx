@@ -11,6 +11,8 @@ import { distanceM } from "@/lib/geo";
 import { todayISO, addDays } from "@/lib/time";
 import { MAX_SERIES_WEEKS, Sport } from "@/lib/types";
 import BookingBoard from "@/components/BookingBoard";
+import CounterPromoCodeLater from "@/components/CounterPromoCodeLater";
+import { offersCounterPromo } from "@/lib/counter-promo";
 import LiveOccupancy from "@/components/LiveOccupancy";
 import { serverT } from "@/lib/locale";
 import { currentStorefront, shows } from "@/lib/storefront";
@@ -22,6 +24,8 @@ import { listOutages } from "@/lib/outages";
 import { listDateHours } from "@/lib/date-hours";
 import { publishedWindows } from "@/lib/launch-worklist";
 import PinMap from "@/components/PinMap";
+import { GettingHere } from "@/components/GettingHere";
+import { directionsUrl } from "@/lib/booking-links";
 import { VenueFacilities } from "@/components/VenueFacilities";
 import { VenueGallery } from "@/components/VenueGallery";
 import { NoticeBar } from "@/components/NoticeBar";
@@ -180,6 +184,12 @@ export default async function VenuePage({
   // Passes sold online (lib/pass-purchases.ts): a private venue's only to the people on its list.
   const passProducts =
     online && (viewer.userId === null ? access.access !== "private" : await mayBuyAt(venue.id, viewer.userId)) ? await listOnlinePassProducts(venue.id) : [];
+  // A discovery link only highlights a currently offered pass from this venue.
+  // Nothing is bought or reserved, and the purchase API still checks eligibility.
+  const passId = typeof query.pass === "string" && /^\d+$/.test(query.pass) ? Number(query.pass) : null;
+  const featuredPass = passProducts.find((p) => p.id === passId && p.dayPass);
+  const displayedPasses = featuredPass ? [featuredPass, ...passProducts.filter((p) => p.id !== featuredPass.id)] : passProducts;
+  const passReturn = `/venue/${venue.id}${featuredPass ? `?pass=${featuredPass.id}${cameFrom ? `&${cameFrom}` : ""}` : cameFrom ? `?${cameFrom}` : ""}#passes`;
   const passStanding: PassStanding = viewer.userId === null ? "signIn" : (await accountPhone(viewer.userId)) ? "ok" : "noPhone";
   const passPeople =
     viewer.userId !== null && passProducts.some((p) => p.scope === "participant")
@@ -314,6 +324,8 @@ export default async function VenuePage({
       })
     : null;
 
+  const directions = directionsUrl(venue);
+
   return (
     <div className="space-y-6">
       {jsonLd && (
@@ -342,11 +354,11 @@ export default async function VenuePage({
               </span>
             </>
           )}
-          {venue.lat !== null && venue.lng !== null && (
+          {directions && (
             <>
               {" · "}
               <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`}
+                href={directions}
                 target="_blank"
                 rel="noopener"
                 className="font-medium text-brand-700 underline"
@@ -355,6 +367,7 @@ export default async function VenuePage({
               </a>
             </>
           )}
+          {venue.arrival && <>{" · "}<a href="#getting-here" className="font-medium text-brand-700 underline">{t("arrival.title")}</a></>}
         </p>
         {rating && (
           <a href="#reviews" className="mt-1 inline-block text-sm text-slate-700 hover:underline">
@@ -551,6 +564,9 @@ export default async function VenuePage({
       <div id="book" className="scroll-mt-20">
         <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} source={linkSource} />
       </div>
+      {/* Booking at the counter with a first-time code instead (docs/features/pricing.md#first-time-codes, ADR 0110): under
+          the board, not above it, a six-digit counter code for staff, which nobody booking online needs. */}
+      {viewer.userId !== null && viewer.admin === null && (await offersCounterPromo(venue.id)) && <div className="mt-4"><CounterPromoCodeLater venueId={venue.id} /></div>}
       <LiveOccupancy venueId={venue.id} />
       {/* After booking: what else the venue sells, who teaches there, and what it looks like. */}
       {plans.length > 0 && access.access !== "private" && (
@@ -569,7 +585,7 @@ export default async function VenuePage({
       )}
       {passProducts.length > 0 && (
         <div id="passes" className="scroll-mt-20">
-          <BuyPass venueId={venue.id} products={passProducts} standing={passStanding} people={passPeople} />
+          <BuyPass venueId={venue.id} products={displayedPasses} standing={passStanding} people={passPeople} featuredId={featuredPass?.id} returnHref={passReturn} />
         </div>
       )}
       {coaches.length > 0 && (
@@ -698,6 +714,7 @@ export default async function VenuePage({
         <VenueFacilities t={t} venue={venue} />
         {venue.lat !== null && venue.lng !== null && <PinMap pin={{ lat: venue.lat, lng: venue.lng }} height={180} />}
       </div>
+      <GettingHere t={t} venue={venue} open={!!venue.arrival} />
       <VenueReviews t={t} locale={await currentLocale()} venueName={venue.name} rating={rating} reviews={reviews} />
       <HireEnquiry venueId={venue.id} venueName={venue.name} />
     </div>

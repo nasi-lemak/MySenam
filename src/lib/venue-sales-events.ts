@@ -34,6 +34,10 @@ export const SALES_CTAS = [
   "type-combine",
   /** A type page's *All kinds of business*. */
   "type-all",
+  /** The hero's *Try a sample venue* (`#interactive-demo`). */
+  "hero-demo",
+  /** The sample venue's own *Set up a draft venue* (`/list-your-venue`). */
+  "demo-setup",
 ] as const;
 export type SalesCta = (typeof SALES_CTAS)[number];
 

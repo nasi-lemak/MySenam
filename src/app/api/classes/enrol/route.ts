@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { classRefusal } from "@/lib/who";
 import { phoneRefusal } from "@/lib/phone-check";
 import { refusal } from "@/lib/api";
+import { readExpectedTotal } from "@/lib/booking-discounts";
 import { contactRefusal } from "@/lib/contact-fields";
 import { getSessionUser } from "@/lib/auth";
 import { policyCheck } from "@/lib/limits";
@@ -85,6 +86,16 @@ export async function POST(req: NextRequest) {
   // Each bounded, as every path that books keeps them (lib/contact-fields.ts).
   const unkept = contactRefusal({ name, email });
   if (unkept) return refusal(unkept, 400);
+
+  const rawPromo = (body as Record<string, unknown> | null)?.promoCode;
+  if (rawPromo !== undefined && rawPromo !== null && (typeof rawPromo !== "string" || rawPromo.length > 80))
+    return NextResponse.json({ error: "Invalid promo code." }, { status: 400 });
+  const promoCode = typeof rawPromo === "string" ? rawPromo.trim() : "";
+  const expectedClassCents = readExpectedTotal((body as Record<string, unknown> | null)?.expectedClassCents);
+  if (expectedClassCents === undefined || (promoCode && expectedClassCents === null))
+    return NextResponse.json({ error: "Check the promo code before enrolling." }, { status: 400 });
+  if (promoCode && term === true)
+    return NextResponse.json({ error: "Promo codes are not available for whole terms." }, { status: 409 });
 
   const chosen = readChosen(addons);
   if (!chosen) return NextResponse.json({ error: "addons must be a list of { addonId, quantity }." }, { status: 400 });
@@ -176,6 +187,8 @@ export async function POST(req: NextRequest) {
   }
   const customerTakesPart = !selection || selection.customerTakesPart;
   const people = [...(customerTakesPart ? [null] : []), ...(selection?.participants ?? [])];
+  if (promoCode && (byStaff || people.length !== 1))
+    return NextResponse.json({ error: "A promo code is for one paid drop-in class place booked online." }, { status: 409 });
   if (forClass) {
     // A women-only or men-only class: by the account, or a guest saying so; for
     // somebody else, the adult booking says so on their behalf.
@@ -319,6 +332,7 @@ export async function POST(req: NextRequest) {
   }
 
   const enrolled = await enrolPeople({
+    ...(promoCode && expectedClassCents !== null ? { promotion: { code: promoCode, expectedCents: expectedClassCents } } : {}),
     classId: classId as number,
     name: name.trim(),
     phone: phone.trim(),

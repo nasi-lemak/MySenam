@@ -75,14 +75,20 @@ const SOURCE_ID = "COALESCE(c.class_id, c.block_id, c.outage_id)";
 export async function occupanciesIn(
   venueId: number,
   window: { from: Date; to: Date },
-  opts: { courtId?: number | null; limit?: number; after?: { first: string; kind: string; sourceId: number } | null } = {}
+  opts: { courtId?: number | null; courtIds?: number[] | null; limit?: number; after?: { first: string; kind: string; sourceId: number } | null } = {}
 ): Promise<{ items: LiveOccupancy[]; more: boolean }> {
+  // A gateway's occupancy key with none of its courts left reads nothing, never the venue (ADR 0106).
+  if (opts.courtIds && opts.courtIds.length === 0) return { items: [], more: false };
   const db = getDb();
   const where = [`c.venue_id = ?`, LIVE, `c.occupied && tstzrange(?::timestamptz, ?::timestamptz)`];
   const args: unknown[] = [venueId, window.from.toISOString(), window.to.toISOString()];
   if (opts.courtId) {
     where.push("c.court_id = ?");
     args.push(opts.courtId);
+  }
+  if (opts.courtIds) {
+    where.push(`c.court_id IN (${opts.courtIds.map(() => "?").join(",")})`);
+    args.push(...opts.courtIds);
   }
   const having = opts.after ? `HAVING (min(lower(c.during)), c.kind, ${SOURCE_ID}) > (?::timestamptz, ?, ?)` : "";
   if (opts.after) args.push(opts.after.first, opts.after.kind, opts.after.sourceId);
@@ -193,11 +199,11 @@ export const MAX_OCCUPANCY_PAGE = 1000;
  */
 export async function occupancyPage(
   venueId: number,
-  q: { from: Date; to: Date; courtId?: number | null; limit?: number; after?: string | null }
+  q: { from: Date; to: Date; courtId?: number | null; courtIds?: number[] | null; limit?: number; after?: string | null }
 ): Promise<{ occupancy: Occupancy[]; next: string | null }> {
   const limit = Math.max(1, Math.min(MAX_OCCUPANCY_PAGE, Math.floor(q.limit ?? MAX_OCCUPANCY_PAGE)));
   const after = q.after ? readOccupancyCursor(q.after) : null;
-  const { items, more } = await occupanciesIn(venueId, { from: q.from, to: q.to }, { courtId: q.courtId ?? null, limit, after });
+  const { items, more } = await occupanciesIn(venueId, { from: q.from, to: q.to }, { courtId: q.courtId ?? null, courtIds: q.courtIds ?? null, limit, after });
   const last = items[items.length - 1];
   return { occupancy: items.map((o) => o.item), next: more && last ? occupancyCursor(last) : null };
 }

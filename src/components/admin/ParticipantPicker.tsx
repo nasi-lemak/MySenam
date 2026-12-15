@@ -1,5 +1,6 @@
 "use client";
 
+import { withBookingPhone } from "@/lib/booking-phone";
 import { readJson } from "@/lib/read-response";
 import { useState } from "react";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
@@ -79,7 +80,7 @@ export function ParticipantPicker({
     if (!other) return;
     setError(null);
     try {
-      const res = await fetch(`/api/admin/participants?venueId=${venueId}&phone=${encodeURIComponent(other.phone)}`, { cache: "no-store" });
+      const res = await fetch(`/api/admin/participants?venueId=${venueId}`, withBookingPhone(other.phone));
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data));
       setOther({ ...other, found: data.participants, chosen: null });
@@ -111,7 +112,7 @@ export function ParticipantPicker({
   async function look() {
     setError(null);
     try {
-      const res = await fetch(`/api/admin/participants?venueId=${venueId}&phone=${encodeURIComponent(phone)}`, { cache: "no-store" });
+      const res = await fetch(`/api/admin/participants?venueId=${venueId}`, withBookingPhone(phone));
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data));
       setCandidates(data.participants);
@@ -158,7 +159,7 @@ export function ParticipantPicker({
         </button>
       ) : (
         <fieldset className="space-y-1">
-          <legend className="text-xs font-medium text-slate-500">{t("ptc.pick.whoFor")}</legend>
+          <legend className="text-xs font-medium text-fg-muted">{t("ptc.pick.whoFor")}</legend>
           {many ? (
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={many.holderTakesPart} onChange={(e) => many.onChange(many.values, e.target.checked)} />

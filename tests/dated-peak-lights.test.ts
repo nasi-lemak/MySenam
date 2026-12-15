@@ -148,9 +148,10 @@ describe("peak hours and lights from a date", () => {
       [addDays(D, 7), 100],
     ]);
     const lights = (await getDb()
-      .prepare(`SELECT date, lights_fee::float AS lights FROM bookings WHERE id IN (${series.bookings.map(() => "?").join(",")}) ORDER BY date`)
-      .all(...series.bookings.map((b) => b.id))) as { date: string; lights: number }[];
+      .prepare(`SELECT date, lights_fee::float AS lights, lights_from_min FROM bookings WHERE id IN (${series.bookings.map(() => "?").join(",")}) ORDER BY date`)
+      .all(...series.bookings.map((b) => b.id))) as { date: string; lights: number; lights_from_min: number | null }[];
     expect(lights.map((l) => l.lights)).toEqual([0, 20, 20]);
+    expect(lights.map((l) => l.lights_from_min)).toEqual([null, H(19), H(19)]);
   });
 
   it("prices a booking past midnight by its own date: the eve of the change at the old rules, the day itself at the new", async () => {

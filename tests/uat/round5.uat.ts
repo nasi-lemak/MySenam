@@ -892,7 +892,10 @@ describe("competitions: entries at the counter and by a guardian, decisions told
         .toEqual([mother.email, ben.email].sort().map((r) => [r, "sent"]));
       for (const who of [mother, ben]) {
         const mail = await emailed(who.email, subject);
-        expect(mail.text).toMatch(/The venue's staff decided (Aisha v Ben Tester in .+: Aisha won, 21-19, 21-18 \(Aisha's|Ben Tester v Aisha in .+: Aisha won, 19-21, 18-21 \(Ben Tester's) score first\)\./);
+        const child = who === mother ? "Aisha" : "A\\.";
+        const decision = new RegExp(`The venue's staff decided (${child} v Ben Tester in .+: ${child} won, 21-19, 21-18 \\(${child}'s|Ben Tester v ${child} in .+: ${child} won, 19-21, 18-21 \\(Ben Tester's) score first\\)\\.`);
+        expect(mail.text).toMatch(decision);
+        if (who === ben) expect(mail.text).not.toContain("Aisha");
         expect(mail.text).toContain(`${url}/leagues/${leagueId}`);
       }
       expect((await detail()).matches.find((m) => m.id === aishaBen.id)).toMatchObject({ status: "confirmed", winner: aishaId });

@@ -1,4 +1,5 @@
-import { createHash } from "crypto";
+import { noticeInTime, recordRenewalNotice, renewalTermsKey, syncRenewalNoticeDelivery } from "./membership-renewal-notice";
+import { planById } from "./membership-plans";
 import { getDb } from "./db";
 import { cancelPolicy, strikesFor } from "./cancel-policy";
 import { isLocale, translator, type Locale } from "./i18n";
@@ -31,7 +32,8 @@ import { addDays, todayISO } from "./time";
  * - **Renewals** (the owner's brief of 12 December 2026, item 13; `tellRenewals`, with the same look): where each membership stands
  *   is lib/membership-renewals.ts. A membership that renews by itself is written about once before it renews (within
  *   EXPIRY_DAYS: the date, the amount the card is charged, and, where the plan has changed since the term was sold, what the
- *   next term gives), and once more only if the venue changes the plan's benefits again before then; once if its renewal
+ *   next term gives, and whether that applies at this renewal by seven days' notice, ADR 0115), and once more only if the
+ *   venue changes the plan's benefits again before then; once if its renewal
  *   has not been paid RENEWAL_LATE_DAYS after it ended; and once when the gateway stops it after its payments kept failing.
  *   The notice of a membership that does not renew by itself, and of a pass, names where to renew or buy another online
  *   where the venue sells it so, and the counter otherwise. Never a manual renewal for one that renews by itself.
@@ -215,10 +217,10 @@ async function write(
   dedupeKey: string,
   /** Further paragraphs, already in the reader's language. */
   more: string[] = []
-): Promise<void> {
+): Promise<number> {
   const t = translator(to.locale, siteName());
   const text = [t("mail.hi", { name: to.name }), t(`${key}.b` as "ppl.mail.expiry.pass.b", { ...vars, link: linkIn(link, to.locale) }), ...more, siteName()].join("\n\n");
-  await enqueue({
+  const queued = await enqueue({
     venueId,
     kind: "customer_notice",
     channel: "email",
@@ -230,6 +232,7 @@ async function write(
     dedupeKey,
     expiresMinutes: EXPIRES_MINUTES,
   });
+  return queued.id;
 }
 
 let looked = 0;
@@ -299,6 +302,8 @@ export async function tellExpiring(now = new Date(), force = false): Promise<num
 async function tellRenewals(today: string): Promise<number> {
   let written = 0;
   const account = `${baseUrl()}/account`;
+  // Whether the renewal emails written before were sent, kept after the outbox forgets them (migration 0505).
+  await syncRenewalNoticeDelivery();
   for (const r of await renewalsToTell(EXPIRY_DAYS, today)) {
     const notice = renewalNotice(r, today);
     if (!notice) continue;
@@ -309,17 +314,32 @@ async function tellRenewals(today: string): Promise<number> {
     const vars = { venue: r.venueName, date: longDate(r.expiresOn, reader.locale, false), who };
     const more: string[] = [];
     let key: string;
+    // Whether this email tells of changed benefits early enough for them to apply (ADR 0115); null where none changed.
+    let applies: boolean | null = null;
     if (r.state.kind === "scheduled") {
       key = "rn.mail.scheduled";
-      Object.assign(vars, { on: longDate(r.state.on, reader.locale, false), amount: money(r.state.amount) });
-      // The plan changed since this term was sold: the next term takes it as it is then (ADR 0071). Said before it is charged.
-      if (r.state.next)
-        more.push(t("rn.mail.changed", { on: longDate(r.state.on, reader.locale, false), list: benefitWords(t, { benefits: { ...r.state.next, source: "sold", version: null, tierVersion: null } }).join(" · ") }));
-      more.push(t("rn.mail.stop", { link: linkIn(`${baseUrl()}/venue/${r.venueId}#membership`, reader.locale) }));
+      const on = longDate(r.state.on, reader.locale, false);
+      Object.assign(vars, { on, amount: money(r.state.amount) });
+      // The plan changed since this term was sold: what the next term gives, and from when, or that it comes too late
+      // for this renewal and the next term keeps what this one has. Said before it is charged.
+      if (r.state.next) {
+        applies = noticeInTime(r.state.on, r.zone);
+        const list = benefitWords(t, { benefits: { ...r.state.next, source: "sold", version: null, tierVersion: null } }).join(" · ");
+        more.push(t(applies ? "rn.mail.changedApplies" : "rn.mail.changedKept", { on, list }));
+      }
+      more.push(t("rn.mail.stop", { on, link: linkIn(`${baseUrl()}/venue/${r.venueId}#membership`, reader.locale) }));
+      if (r.venuePhone) more.push(t("rn.mail.ask", { venue: r.venueName, phone: r.venuePhone }));
     } else key = r.state.kind === "due" ? "rn.mail.due" : "rn.mail.failed";
     if (r.state.kind === "failed" && r.state.renew) more.push(t("rn.mail.renewOnline", { link: linkIn(`${baseUrl()}${r.state.renew}`, reader.locale) }));
     if (r.state.kind === "failed" && !r.state.renew) more.push(t("rn.mail.renewCounter", { venue: r.venueName }));
-    await write(r.venueId, reader, key, vars, account, notice, more);
+    const messageId = await write(r.venueId, reader, key, vars, account, notice, more);
+    if (r.state.kind === "scheduled") {
+      const plan = r.planId !== null ? await planById(r.planId, { retired: true }) : null;
+      await recordRenewalNotice({
+        venueId: r.venueId, membershipId: r.membershipId, userId: r.userId, expiresOn: r.expiresOn, renewsOn: r.state.on,
+        planId: r.planId, planVersion: plan?.version ?? null, next: r.state.next, applies, termsKey: notice, messageId,
+      });
+    }
     written++;
   }
   return written;
@@ -331,8 +351,7 @@ function renewalNotice(r: RenewalStanding, today: string): string | null {
   if (s.kind === "scheduled") {
     // Before it renews, once a term; again only if the plan's benefits change again before then (`next` changes).
     if (r.expiresOn < today || r.young || r.suspended) return null;
-    const terms = s.next ? createHash("sha256").update(JSON.stringify(s.next)).digest("hex").slice(0, 12) : "same";
-    return `renewing:${r.membershipId}:${r.expiresOn}:${terms}`;
+    return renewalTermsKey(r.membershipId, r.expiresOn, s.next);
   }
   if (s.kind === "due") return r.expiresOn >= addDays(today, -EXPIRY_DAYS) ? `renewal-due:${r.membershipId}:${r.expiresOn}` : null;
   if (s.kind === "failed") return r.stoppedRecently && r.subscriptionId !== null ? `renewal-failed:${r.subscriptionId}` : null;

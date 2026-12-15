@@ -301,8 +301,11 @@ decided by the team on 23 November 2026, the owner having delegated it).
 | Arrivals at the desk | 365 days | deleted |
 | Entries with no set time: who came in, where, on what and when ([entry](../features/venue-operations.md#entry-with-no-set-time)) | 365 days | deleted (a pass's ledger line, a counter sale and its receipt kept) |
 | Phone check codes and links | 1 day | deleted |
+| A customer's counter code for a first-time offer: the venue, the account, the offer, the number's key, the keyed hash of the six digits, the booking it was used on, and who at the venue looked it up ([a first-time code at the counter](../features/pricing.md#a-first-time-code-at-the-counter)) | 1 day after it was made, used or not | deleted (the booking and the code's use stay) |
 | Sign-up requests, and the addresses sign-up emails went to (with each link's keyed hash) | until worked through (a request), 1 day (what was sent) | deleted ([signing up](authentication.md#signing-up)) |
 | Settled waiting-list entries | 90 days | deleted |
+| A saved Make It Happen request ([above](#make-it-happen-requests)) | until its latest start, or removed sooner | deleted |
+| A group plan, with its ballots (a key derived from a browser's cookie, or on a verified plan the voting account), fresh-poll totals, payment-link consent, followers, the change notices emailed to them, and its link to a booking ([below](#date-polls)) | until the end of the day after its last date (D9) | deleted, with everything hanging off it, at the scheduler's next retention pass |
 | A conversation between players, with its messages and read marks | 90 days after its game, team, group or fixture ended (`MESSAGE_RETENTION_DAYS`) | deleted ([below](#messages-between-players)) |
 | A report of a message between players in an ordinary (adults') conversation, with the copy of the conversation frozen with it | 365 days after it was dealt with (`MESSAGE_REPORT_RETENTION_DAYS`); open ones until dealt with | deleted |
 | A report in a **youth thread**, its case actions, and the safeguarding event store | **no period**: kept unless the install sets `SAFEGUARDING_EVIDENCE_RETENTION_DAYS` (closed cases only); the owner is prompted to decide about what is kept long ([below](#youth-messaging-evidence)) | not deleted by default |
@@ -823,7 +826,7 @@ Where the rule is applied (each with its test in `tests/public-names.test.ts` un
 | A tournament's public page and `GET /api/tournaments/:id`, in every format (knockout, groups, round robin, double elimination, Swiss, performance and counted events) | Every entry on the public record by the rule (`namedForThePublic`): entrants who are in, and those out after the draw (their matches stay on the record); never one withdrawn before the draw or one waiting for a place, and nobody's paid status or fee (`tournamentForThePublic`). The guardian's own `managed` entries in full |
 | The live page and `GET /api/tournaments/:id/live` | The same (`liveBoard`; `tests/tournament-day.test.ts`) |
 | Notices to the other family (a draw's first match, a Swiss round, *your match is next*) | The opponent by the rule |
-| A box league's public page and `GET /api/leagues/:id`; box-mates' contact list and the season-start notice | Players by the rule, and no place's paid status; staff and the guardian's own place in full |
+| A box league's public page and `GET /api/leagues/:id`; box-mates' contact list, season-start notice and match decision emails | Players by the rule, and no place's paid status; staff and the guardian's own place in full |
 | A ladder's public page and `GET /api/ladders/:id` (ranks and confirmed results only: no challenge in any state is public, [club ladders](../features/tournaments.md#club-ladders)); a player's own challenges and notices | A junior ladder's players by the rule, an adult ladder's as given (staff and the child's own guardian see the child's name as entered, [names of minors](../features/tournaments.md#names-of-minors-on-public-pages)); a season's final order is stored short and never with an authorised full name |
 | A league of teams (`/team-leagues`) | Team names only: no roster or lineup is public, a child is named only to staff, their own side's captain and their own guardian (`tests/team-leagues.test.ts`) |
 | Rankings (`/venue/:id/rankings`, `GET /api/venues/:id/rankings`, the `venue_rankings` tool) | No child by any route, whatever the guardian chose: only adults who opted in, and published teams |
@@ -916,8 +919,20 @@ A venue's own door, turnstile or gate may ask MySenam whether a person may enter
   it is kept as door codes shown are, 180 days, then deleted; erasing the account
   removes its id from them. The account's export lists them (`doorEvents`). Somebody let
   in on the record is an entry or a check-in, kept as those are (above).
+- **A reversed admission** (`entry_reversals`, migration 0461) holds the entry it
+  reverses, the member of staff by name, the reason, an optional note of up to 200
+  characters and what was given back: nothing about the customer, whom the entry
+  names. It goes with its entry (kept as entries are, then deleted with it). Staff are
+  asked not to put personal details in the note.
+- **The desk's door events** show the venue's own staff the device events and
+  reversals with the person as first name and initial and a booking by its code:
+  never a number, an email, a full name or a credential.
 - **Nothing on the device.** No list of members or codes is given to a device to work
   offline: the door asks each time, and fails closed when it cannot.
+- **A booking's QR** (its check-in token) is a door credential too, and is passed round
+  a group by screenshot. Whoever opens its check-in page is told the first name, the
+  time, the court and the booking's code: never the number, email, price or payment.
+  The edge's local entry client parses a scanned address and never visits it.
 
 ### Teams
 
@@ -1026,6 +1041,105 @@ A booker looking for an opposing team, and the captains who ask
   and go with it, or with either account.
 - **Nothing leaves the country:** no listing or request goes anywhere but the
   install's own database and backups ([backups held abroad](#backups-held-abroad)).
+
+### Make It Happen requests
+
+A player's saved request to play
+([Make It Happen](../features/matchmaking.md#make-it-happen); `play_intents`,
+migrations 0424 and 0426).
+
+- **What is held:** the account, an activity, an area from the list, a date,
+  an earliest and latest start, a length, how many are coming, the most each
+  will pay if given, when it ends, and whether it counts in venues' demand. No
+  point, address, contact, free text or other person.
+- **Who sees what:** only the account. A venue's manager sees a coarse band of
+  how many distinct accounts let a request count for its area, one activity
+  and one date (nothing under ten), never which, nor their times or budgets
+  ([Fill My Empty Courts](../features/pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour));
+  how and why is the [review below](#venues-demand-the-privacy-review).
+  Counting is a separate yes per request, for declared adults with a confirmed
+  email; it is not consent to marketing.
+- **Export:** in *Download my data* (`playIntents`).
+- **Erasure and retention:** deleted at its latest start (the outbox tick and
+  each save), by its owner at any time, and with the account. Removing a
+  request or withdrawing it from venues' demand is never refused by a rate
+  limit; only saving and agreeing are counted
+  ([rate limiting](security.md#rate-limiting); `tests/play-intents.test.ts`).
+- **Sessions proposed between two players** (`session_proposals`, and the
+  request's separate yes `proposals_opted_at`; migration 0485;
+  [the rules](../features/matchmaking.md#sessions-proposed-between-two-players)):
+  - *What is held:* the two accounts and their requests, the activity, area,
+    date, the hours both are free, the suggested venue, court, start, length,
+    price and half share, the published reasons, the state, who ended it, the
+    game once arranged, and when it expires. No message or free text.
+  - *Who sees what:* only the two players, and only each other's first name
+    and initial and level; the area or a distance band, never a point. Only
+    declared adults with a confirmed email who said yes on that request are
+    shown or proposed, never a blocked person either way. The reason *both
+    free* tells the other player the hours the two requests overlap (S55 in
+    [known limitations](../roadmap/known-limitations.md#make-it-happen-and-fill-my-empty-courts)).
+    No venue sees a proposal; it sees the booking and the game as usual.
+  - *Export:* in *Download my data* (`sessionProposals`, and the yes in
+    `playIntents`).
+  - *Erasure and retention:* ended when either player withdraws, declines,
+    blocks, removes the request or turns its yes off, and when it expires;
+    deleted 30 days after its date (the outbox tick) and with either account.
+    Withdrawing, declining, blocking and reporting are never refused by a rate
+    limit (`tests/session-proposals.test.ts`).
+
+#### Venues' demand: the privacy review
+
+Reviewed on 15 December 2026 for the owner's direction D6
+([ADR 0113](decisions/0113-fill-my-empty-courts-by-unused-court-hours.md));
+the code is `venueDemandBand` in `src/lib/court-fill-demand.ts`, the tests are
+in `tests/court-fill.test.ts` (*the privacy of demand*). Withholding small
+numbers alone is not anonymity, so the band is built to give as little as it
+can and still say something to a venue. It is not a formal guarantee
+(nothing here is differential privacy), and what remains is S45 and S58 in
+[known limitations](../roadmap/known-limitations.md#make-it-happen-and-fill-my-empty-courts).
+
+- **What goes in:** for each request that counts, only its account, area,
+  activity and date, and when it was let count. Its times, length, party size
+  and budget are held for the player and never read for demand. Only declared
+  adults with a confirmed email can let one count.
+- **What comes out:** one band for one fixed bucket (the venue's own area, one
+  activity, one date in the next seven days), to the venue's managers on the
+  marketplace, on screen only: 10–24, 25–49 or 50+ distinct accounts, nothing
+  under ten. No count, name, id, time, budget or contact. Two requests by one
+  account count once.
+- **Small cohorts and individuals:** nothing under ten, and the bands are wide
+  and fixed, so a reading says "between 10 and 24", never which ten or more,
+  and never that a known person is among them.
+- **Overlapping filters and differencing between them:** the buckets never
+  overlap or nest. The area is the venue's own, never a parameter; the activity
+  is exactly one (no "every activity"); the date is exactly one (no range, no
+  hour). There is no larger bucket to subtract a smaller one from, so two
+  readings cannot be differenced to a finer number. A business's branches in
+  one area read the same bucket.
+- **Repeated queries and differencing over time:** agreements enter once a
+  day, all together: a request counts from the start of the venue's day after
+  it was let count (re-agreeing too, never back-dated), so reading the band
+  before and after one person agrees shows nothing on the day, and the next
+  day's band holds everybody who agreed that day. A venue reads at most 40
+  bands a day whoever reads them (`courtFillDemand`, [rate limiting](security.md#rate-limiting)),
+  so a bucket cannot be watched hour by hour across a week; past that the band
+  is withheld and the hours still shown.
+- **Withdrawal:** turning it off, removing the request, the request ending at
+  its latest start, or erasing the account takes it out of the very next
+  reading, and is never refused by a rate limit. A withdrawal that takes a
+  bucket across a band's edge can therefore be seen when it happens by
+  somebody watching, within the venue's 40 readings a day; withdrawal leaving
+  at once is the owner's rule, and outranks hiding it.
+- **Marketing:** letting a request count is not consent to hear from any venue.
+  A code reaches customers only through the venue's own marketing email, which
+  goes only to those who agreed to hear from that venue and confirmed it
+  ([news from venues](../integrations/messaging.md#news-from-venues-marketing-email)); demand is not a list, and nobody in it can
+  be written to.
+- **Retention:** no reading of the band, and no count, is stored. When a
+  request was let count is held on the request and goes with it (at its latest
+  start, by its owner, with the account). The rate limit's counter holds the
+  venue's id only. The activity log records offers, never demand.
+- **Leaving the country:** nothing; it is read from the install's own database.
 
 ### Ratings
 
@@ -1604,3 +1718,51 @@ each country an install serves (and, for the documents, the venue's adviser):
 How much data an install accumulates, and why bookings stay in plain Postgres
 rather than TimescaleDB, is in
 [ADR 0004](decisions/0004-plain-postgres-not-timescaledb.md).
+
+### Date polls
+
+What a [group plan](../features/group-planning.md) holds and shows. Anyone
+with the plan's link (an unguessable 144-bit token) sees its activity, broad
+area, hours, headcount, dates and vote totals and, once the organiser shows a
+booking, the venue's public name and address, the court, the time and whether
+it is booked: never the organiser's or anybody's name or contact, the booking
+code, price or payment status, or a game's identifier. Plan pages and their
+redirects are private, no-store, no-referrer and not indexed.
+
+- **Voters** on a casual plan (the default) give no account or contact
+  details. A random first-party, HTTP-only cookie identifies the browser for
+  about 99 days (longer than any plan lasts); the plan stores only a key
+  derived from it and the plan, so ballots cannot be linked across plans. On a
+  plan the organiser made verified, a ballot is the signed-in account's: it
+  holds the account and the date chosen, nothing else about the person; nobody
+  but the server knows whose it is; it is in that account's export (without
+  the link) and deleted when the account is closed. A fresh poll deletes the
+  previous round's ballots and keeps only its totals.
+- **How long** (owner decision D9): a plan lasts until the end of the day
+  after its last date, in the install's time zone (a fresh poll extends it to
+  the day after its new last date). At that moment it stops opening and no
+  notice about it is sent; the scheduler's retention step, which runs on every
+  pass (`pruneGroupPlans`), then deletes the plan with its ballots, poll
+  history, payment-link consent, followers and its link to the booking, and
+  the change notices its followers were emailed (found by their exact outbox
+  keys; otherwise kept the outbox's 90 days). Deleting the organiser's account
+  deletes their plans. The link to a booking never extends how long the
+  booking is kept, and the booking is kept by its own rules.
+- **Calendar files** carry the venue, court, address and time and an event id
+  hashed from the plan: not the plan's link or the booking code, so neither
+  reaches a calendar provider.
+- **Following by email** keeps the follower's account and the plan's last
+  state seen; the emails carry no plan link, venue or person and are kept as
+  any outbox message is.
+- **Pay your share** sends people with the link to the booking's split page
+  only after the organiser turns it on, having been shown at that moment who
+  can open it and what it shows (their first name; the venue, court, date and
+  time; one share's amount; how many are paid) and what it never shows
+  (owner decision D8, [group planning](../features/group-planning.md#what-the-link-shows-and-what-it-never-does)).
+- **The account's export** has the plans it organises, the plans it follows
+  and its own verified ballots, without link tokens or anybody else's ballot;
+  closing the account deletes the plans it organises, its follows and its
+  ballots (`tests/group-plans.test.ts`).
+- **Stopping** the emails, or taking the pay link off the plan, is never
+  refused by a rate limit; only turning them on is counted
+  ([rate limiting](security.md#rate-limiting)).

@@ -9,6 +9,7 @@ import { ManagerOnly } from "./StaffMay";
 import { useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 type Call = (url: string, body: object) => Promise<{ ok: boolean; data: Record<string, unknown> }>;
 
@@ -91,7 +92,7 @@ export function SwissTiebreaks({ tn, names, base, call }: { tn: TournamentDetail
       {locked && <p className="mt-1 text-xs text-slate-500">{t("sw3.tb.locked")}</p>}
 
       {s && (
-        <div className="mt-2 overflow-x-auto">
+        <ScrollRegion label={t("sw3.tb.title")} className="mt-2">
           <table className="w-full min-w-[30rem] text-xs">
             <thead className="text-slate-500">
               <tr>
@@ -141,7 +142,7 @@ export function SwissTiebreaks({ tn, names, base, call }: { tn: TournamentDetail
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
 
       <ManagerOnly may="tournamentRun">
@@ -192,7 +193,7 @@ export function SwissTiebreaks({ tn, names, base, call }: { tn: TournamentDetail
           )}
 
           {locked && changed && (
-            <label className="flex flex-col text-xs font-medium text-slate-500">
+            <label className="flex flex-col text-xs font-medium text-fg-muted">
               {t("sw3.tb.reason")}
               <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} className="w-full max-w-md rounded border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900" />
             </label>

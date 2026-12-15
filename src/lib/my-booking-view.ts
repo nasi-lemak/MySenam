@@ -30,9 +30,10 @@ import { venueContact } from "./venue-contact";
  *
  * A booking is put in the page only where the request itself proves the page may show it, by the proofs that already
  * open it: the booking's own signed link (`?code=…&t=…`, lib/booking-access.ts), still working; or a signed-in account
- * whose booking it is (lib/store.ts `ACCOUNT_BOOKING`: made with the account, or under the address it proved), which is
- * what the account's own list opens. A guardian of a child on somebody else's booking is not its booker and is shown
- * none of it here (lib/family-bookings.ts). Anything else draws the lookup form as before, with no more said for a code
+ * whose booking it is (lib/store.ts `ACCOUNT_BOOKING`: made with the account, under the address it proved, claimed by the
+ * number it checked, or made by the venue for its children through its own relationship to them), which is what the
+ * account's own list opens. Any other guardian of a child on it is not its booker and is shown none of it here
+ * (lib/family-bookings.ts). Anything else draws the lookup form as before, with no more said for a code
  * that exists than for one that does not; a working link to a booking that has gone, and an expired one, say what the
  * lookup by link says.
  */
@@ -57,6 +58,9 @@ export async function myBookingView(booking: Booking) {
       name: venue.name,
       area: venue.area,
       address: venue.address,
+      lat: venue.lat,
+      lng: venue.lng,
+      arrival: venue.arrival ?? null,
       // This sport's own, where the venue gave it rules of its own (lib/sport-rules.ts).
       cancelCutoffHours: terms.cutoffHours,
       timeZone: venue.timeZone,

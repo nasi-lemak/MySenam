@@ -10,6 +10,7 @@ import { formatMinute } from "@/lib/interval";
 import { shortDate } from "@/lib/region";
 import type { FamilySession } from "@/lib/family-bookings";
 import type { Sport } from "@/lib/types";
+import "@/lib/phrases/account";
 
 /**
  * A family's sessions on the account page (lib/family-bookings.ts; docs/features/booking.md#a-familys-sessions): what is coming up

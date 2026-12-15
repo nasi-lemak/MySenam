@@ -27,9 +27,12 @@ import { money, shortDate } from "@/lib/region";
 import { NeedsLabel, TakingPicker, takingParam, useTaking, type Person } from "@/components/WhoTakesPart";
 import { EmptyState } from "@/components/EmptyState";
 import { DateStrip } from "@/components/DateStrip";
-import { DURATIONS, MOST_PEOPLE, searchQuery, widerKm, type Way } from "./search-address";
+import { CreateGroupPlan } from "@/components/CreateGroupPlan";
+import { ShareSearch } from "@/components/ShareSearch";
+import { DURATIONS, MOST_PEOPLE, groupSearchPath, searchQuery, widerKm, type Way } from "./search-address";
 import { sourceQuery } from "@/lib/booking-source";
 import { DateWords } from "@/components/DateWords";
+import "@/lib/phrases/venue";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
@@ -77,8 +80,11 @@ export default function SearchClient({
   start = {},
   sports = activityKeys(),
   classes = [],
+  signedOut = false,
 }: {
   start?: SearchStart;
+  /** The page knows nobody is signed in (no session cookie): nothing of an account is asked for. */
+  signedOut?: boolean;
   /** The sports somebody here offers, so nobody searches for one nobody has. */
   sports?: Sport[];
   /** Activities offered only as classes: found on the Classes page, not here. */
@@ -148,7 +154,7 @@ export default function SearchClient({
     opened.current = window.location.pathname;
   }, []);
   // Who is taking part, for an account signed in: this tab only (components/WhoTakesPart.tsx).
-  const { chosen, setChosen, signedIn, people } = useTaking();
+  const { chosen, setChosen, signedIn, people, read: takingRead } = useTaking({ signedOut });
   const taking = takingParam(chosen);
   // Who is taking part, where chosen, says how many; otherwise the count asked.
   const howMany = taking ? taking.split(",").length : counted ? party : 1;
@@ -202,9 +208,10 @@ export default function SearchClient({
     }
   }, [sport, date, fromHour, toHour, duration, area, near, has, sort, taking, howMany, t]);
 
+  // Once the tab's choice of who is taking part has been read (components/WhoTakesPart.tsx), so the first search is the right one.
   useEffect(() => {
-    search();
-  }, [search]);
+    if (takingRead) search();
+  }, [search, takingRead]);
 
   // Every choice into the address as it is made, so Back from a venue, a
   // refresh or a link shared opens this same search (page.tsx reads it back).
@@ -217,6 +224,9 @@ export default function SearchClient({
       // An address that cannot be changed: the search works the same.
     }
   }, [sport, date, fromHour, toHour, duration, area, near, has, sort, counted, party, wayChoice, host]);
+
+  const shareChoices = { sport, date, fromHour, toHour, minutes: duration, area, near, has, sort, people: counted ? party : 1, way: wayChoice };
+  const publicSearchPath = groupSearchPath(shareChoices);
 
   // Ways on from an empty search, each one tap: the next day, the whole day, further out, or anywhere.
   const nextDay = addDays(date, 1);
@@ -416,6 +426,12 @@ export default function SearchClient({
           })}
         </div>
         {signedIn && <TakingPicker t={t} people={people} chosen={chosen} onChange={setChosen} />}
+        {sport && (
+          <div className="flex flex-wrap items-start gap-x-6">
+            <ShareSearch t={t} path={publicSearchPath} />
+            {way === "times" && <CreateGroupPlan t={t} choices={shareChoices} returnPath={publicSearchPath} />}
+          </div>
+        )}
       </div>
 
       {error && (
@@ -540,19 +556,26 @@ function WalkInList({ t, walkIns, covers, date, nearQuery }: { t: T; walkIns: Wa
                 {t("walkin.open", { from: formatMinute(w.openMin, t.locale), to: formatMinute(w.closeMin, t.locale) })}
                 {w.level && <span className="text-slate-600"> · {t("nbk.now", { level: t(`busy.${w.level}`) })}</span>}
               </div>
-              {w.dayPass && (
-                <div className="mt-1 text-sm" data-testid={`walk-in-day-pass-${w.venue.id}`}>
-                  <span className="font-medium text-fg">{t("nbk.dayPass", { name: w.dayPass.name, price: money(w.dayPass.price) })}</span>
-                  <span className="block text-xs text-slate-600">
-                    {w.dayPass.validDays > 1 ? t("walkin.dayPassHow", { n: w.dayPass.validDays }) : t("walkin.dayPassHowOne")}
-                    {w.price !== null && ` ${t("walkin.vsWalkIn")}`}
-                  </span>
-                  <Link
-                    href={`/venue/${w.venue.id}?${sourceQuery("marketplace")}#passes`}
-                    className="inline-flex min-h-[44px] items-center text-sm font-semibold text-brand-700 underline"
-                  >
-                    {t("walkin.dayPassBuy")}
-                  </Link>
+              {(Boolean(w.dayPasses?.length) || Boolean(w.dayPass)) && (
+                <div className="mt-2" data-testid={`walk-in-day-pass-${w.venue.id}`}>
+                  <ul className="space-y-2">
+                    {(w.dayPasses?.length ? w.dayPasses : w.dayPass ? [w.dayPass] : []).map((p) => (
+                      <li key={p.productId} className="text-sm">
+                        <span className="font-medium text-fg">{t("nbk.dayPass", { name: p.name, price: money(p.price) })}</span>
+                        <span className="block text-xs text-slate-600">
+                          {p.validDays > 1 ? t("walkin.dayPassHow", { n: p.validDays }) : t("walkin.dayPassHowOne")}
+                        </span>
+                        <Link
+                          href={`/venue/${w.venue.id}?pass=${p.productId}&${sourceQuery("marketplace")}#passes`}
+                          aria-label={`${t("walkin.dayPassBuy")}: ${p.name}`}
+                          className="inline-flex min-h-[44px] items-center text-sm font-semibold text-brand-700 underline"
+                        >
+                          {t("walkin.dayPassBuy")}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {w.price !== null && <p className="text-xs text-slate-600">{t("walkin.vsWalkIn")}</p>}
                 </div>
               )}
             </div>

@@ -196,3 +196,5 @@ describe("a first-time code", () => {
     expect(Number(uses.n)).toBe(1);
   });
 });
+
+// The counter, on the customer's permission by a six-digit counter code (ADR 0110): tests/counter-promo.test.ts.

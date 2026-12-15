@@ -8,6 +8,7 @@ import { announce } from "@/components/ui/Announcer";
 import { translateError } from "@/lib/i18n";
 import type { InviteVenue } from "@/lib/guest-invites";
 import { region } from "@/lib/region";
+import "@/lib/phrases/account";
 
 /** A resident putting their own guests on a private or members-only venue's list. */
 export function GuestInvites() {

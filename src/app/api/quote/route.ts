@@ -2,6 +2,8 @@ import { isActivity } from "@/lib/activities";
 import { NextRequest, NextResponse } from "next/server";
 import { readTime, refusal } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
+import { getActingStaff, canAccessVenue } from "@/lib/admin-auth";
+import { counterPromoUse } from "@/lib/counter-promo";
 import { mayShowVenue } from "@/lib/listing";
 import { rateLimit } from "@/lib/rate-limit";
 import { courtsForAnyBooking, getCourt, quotePromo, quotePromoWeeks, quoteFor } from "@/lib/store";
@@ -9,7 +11,7 @@ import { MAX_GROUP_COURTS, MAX_SERIES_WEEKS, type Sport } from "@/lib/types";
 import { addDays, isValidDateString } from "@/lib/time";
 import { MAX_NAMED, selectionForAccount } from "@/lib/participant-bookings";
 import { isRefusal } from "@/lib/participants";
-import { memberCover, renewPath, takesPlaces, type MemberLapse } from "@/lib/entitlements";
+import { memberCover, refuse, renewPath, takesPlaces, type MemberLapse } from "@/lib/entitlements";
 
 export const dynamic = "force-dynamic";
 
@@ -176,14 +178,27 @@ export async function GET(req: NextRequest) {
   const asked = (q.get("promoCode") ?? "").trim().slice(0, 40);
   let promo: Record<string, unknown> | undefined;
   if (asked) {
-    const customer = user ? { userId: user.id, phone: user.phone } : null;
+    const staff = await getActingStaff(req);
+    const atCounter = staff !== null && canAccessVenue(staff, court.venueId);
+    // The customer's permission at the counter, as this member of staff looked it up (lib/counter-promo.ts): read only
+    // here, so pricing a booking with it never uses it up.
+    const permission = req.headers.get("x-counter-promo-permission");
+    const phone = req.headers.get("x-counter-promo-phone") ?? "";
+    const use = atCounter && staff && permission && !series && !q.get("also") && !q.get("participantIds") && q.get("forOthers") !== "1"
+      ? await counterPromoUse({ permissionId: permission, adminId: staff.id, venueId: court.venueId, promoCode: asked, phone })
+      : null;
+    const proved = use?.ok ? use.userId : null;
+    const customer = atCounter ? proved !== null ? { userId: proved, phone } : null : user ? { userId: user.id, phone: user.phone } : null;
     const said = (checked: Awaited<ReturnType<typeof quotePromo>>) =>
       checked.ok
         ? { ok: true, code: checked.promo.code, kind: checked.promo.kind, value: checked.promo.value, combinable: checked.promo.combinable === true, firstTime: checked.promo.firstTime === true, discount: checked.discount }
         : { ok: false, error: checked.error, ...(checked.code ? { code: checked.code } : {}), ...(checked.vars ? { vars: checked.vars } : {}) };
     const hours = (priced.span.end - priced.span.start) / 60;
-    const where = { venueId: court.venueId, code: asked, sport: activity ?? court.sport, hours, startMin: priced.span.start, endMin: priced.span.end };
-    promo = said(await quotePromo({ ...where, date, price: priced.quote.court, customer }));
+    const where = { venueId: court.venueId, code: asked, sport: activity ?? court.sport, hours, startMin: priced.span.start, endMin: priced.span.end, courtId };
+    const checked = await quotePromo({ ...where, date, price: priced.quote.court, customer });
+    promo = permission && (proved === null || (checked.ok && !checked.promo.firstTime))
+      ? use && !use.ok ? said(use) : { ok: false, code: "PROMO_COUNTER_PROOF", error: refuse("PROMO_COUNTER_PROOF").error }
+      : said(checked);
     // A weekly booking: the code on every week, each on its own date and price and in turn for its uses, as the
     // booking will claim it (a week it would not cover is said, with why); a week not booked, nothing.
     if (series) {

@@ -2,6 +2,7 @@ import { getDb } from "./db";
 import { admitEntry, entryDecision, entryResource, entryResources, selfPerson, type EntryDecision, type EntryPerson } from "./entries";
 import { isEntryCode, userForEntryCode } from "./entry-codes";
 import { shortAdultName } from "./short-name";
+import { venueSuspension } from "./suspensions";
 import {
   checkInWindow,
   deviceBookingRefusal,
@@ -72,6 +73,7 @@ export const REASONS = [
   "not_member",
   "desk_only",
   "venue_closed",
+  "suspended",
   "refused",
 ] as const;
 export type EntryReason = (typeof REASONS)[number];
@@ -93,6 +95,7 @@ function entryReason(r: Refusal): EntryReason {
   if (code === "NBK_SELF_OFF" || code === "NBK_SELF_ONLY") return "desk_only";
   if (code === "PHONE_BLOCKED") return "blocked";
   if (code === "VENUE_NOT_OPEN") return "venue_closed";
+  if (code === "VENUE_SECURITY_SUSPENDED") return "suspended";
   if (code.startsWith("R9_")) return "not_member";
   if (code === "NBK_NOT_ENTRY") return "wrong_door";
   return "refused";
@@ -133,6 +136,8 @@ interface Asked {
   credential: unknown;
   door?: unknown;
   record?: unknown;
+  /** The one door the key is bound to (migration 0460), from the key itself, never from the request; null or absent for a venue-wide key. */
+  boundDoor?: number | null;
 }
 
 interface Event {
@@ -163,6 +168,18 @@ async function doorOf(venueId: number, raw: unknown): Promise<Court | null | fal
   if (!Number.isInteger(id) || id <= 0) return false;
   const court = await getCourt(id);
   return court && court.venueId === venueId ? court : false;
+}
+
+/**
+ * The door a request is answered for. A key bound to a door answers for that door only: a request naming no door is
+ * that door's, and one naming any other is not this key's door (`false`), so a key copied from one reader lets nobody in,
+ * or out on the record, anywhere else.
+ */
+async function doorAsked(input: Pick<Asked, "venueId" | "door" | "boundDoor">): Promise<Court | null | false> {
+  const door = await doorOf(input.venueId, input.door);
+  if (!input.boundDoor) return door;
+  if (door === null) return doorOf(input.venueId, input.boundDoor);
+  return door && door.id === input.boundDoor ? door : false;
 }
 
 /** The moment a booking ends, as ISO 8601. */
@@ -268,10 +285,13 @@ export async function entryCheck(input: Asked): Promise<EntryAnswer> {
     await logEvent(input.venueId, input.keyId, { action: "check", courtId: null, userId: null, bookingId: null, entryId: null, allowed: false, reason, recorded: false, ...e });
     return { allow: false, reason };
   };
-  const door = await doorOf(input.venueId, input.door);
+  const door = await doorAsked(input);
   if (door === false) return refuseWith("wrong_door");
   const venue = await getVenue(input.venueId);
   if (!venue) return refuseWith("venue_closed");
+  // Suspended for security (ADR 0105): nobody is let in by a door, on a booking or anything else, whatever they hold. A
+  // commercial or administrative suspension is not asked here: what the person already holds still lets them in, by the rules.
+  if ((await venueSuspension(input.venueId))?.kind === "security") return refuseWith("suspended", { courtId: door?.id ?? null });
 
   let out: Outcome;
   if (isEntryCode(raw)) {
@@ -300,7 +320,13 @@ export async function entryCheck(input: Asked): Promise<EntryAnswer> {
  */
 export async function entryExit(input: Omit<Asked, "record">): Promise<ExitAnswer> {
   const raw = typeof input.credential === "string" ? input.credential.trim() : "";
-  const door = await doorOf(input.venueId, input.door);
+  const door = await doorAsked(input);
+  // A door that is not the venue's (or not the bound key's) closes nothing, and never falls back to the whole venue.
+  // The person is let out all the same: only the record is left alone.
+  if (door === false) {
+    await logEvent(input.venueId, input.keyId, { action: "exit", courtId: null, userId: null, bookingId: null, entryId: null, allowed: true, reason: "not_in", recorded: false });
+    return { allow: true, reason: "not_in" };
+  }
   const courtId = door ? door.id : null;
   const db = getDb();
   const now = new Date().toISOString();
@@ -326,7 +352,7 @@ export async function entryExit(input: Omit<Asked, "record">): Promise<ExitAnswe
   } else {
     const token = checkInTokenOf(raw);
     const row = token
-      ? ((await db.prepare("SELECT b.id FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.check_in_token = ? AND c.venue_id = ?").get(token, input.venueId)) as
+      ? ((await db.prepare(`SELECT b.id FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.check_in_token = ? AND c.venue_id = ? ${courtId ? "AND c.id = ?" : ""}`).get(token, input.venueId, ...(courtId ? [courtId] : []))) as
           | { id: number }
           | undefined)
       : undefined;

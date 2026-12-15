@@ -6,6 +6,7 @@ import { VenueCard } from "@/components/home/VenueCard";
 import { readJson } from "@/lib/read-response";
 import type { Photo } from "@/lib/photos-shared";
 import type { Court, Venue } from "@/lib/types";
+import "@/lib/phrases/account";
 
 type Card = Pick<Venue, "id" | "name" | "area" | "access" | "amenities"> & { courts: Court[] };
 

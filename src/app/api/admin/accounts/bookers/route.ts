@@ -27,15 +27,17 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true });
 }
 
-/** `?venueId&accountId&phone`: no longer (managers). */
+/** `{ venueId, accountId, phone }`: no longer (managers). */
 export async function DELETE(req: NextRequest) {
-  const q = req.nextUrl.searchParams;
-  const venueId = await venueOf(req, q.get("venueId"));
+  // The number in the body, never the address (B153): signed in and the venue's first, as every staff request.
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const venueId = await venueOf(req, body?.venueId);
   if (venueId instanceof NextResponse) return venueId;
-  const accountId = Number(q.get("accountId"));
+  if (!body || typeof body.phone !== "string" || !body.phone.trim()) return NextResponse.json({ error: "phone is required." }, { status: 400 });
+  const accountId = Number(body.accountId);
   if (!Number.isInteger(accountId) || accountId <= 0) return NextResponse.json({ error: "accountId is required." }, { status: 400 });
-  if (!(await removeBooker(venueId, accountId, q.get("phone") ?? "")))
+  if (!(await removeBooker(venueId, accountId, body.phone)))
     return NextResponse.json({ error: "That number is not on the account." }, { status: 404 });
-  await logFromRequest(req, { venueId, action: "account.changed", detail: `Account ${q.get("accountId")}: a number taken off` });
+  await logFromRequest(req, { venueId, action: "account.changed", detail: `Account ${accountId}: a number taken off` });
   return NextResponse.json({ ok: true });
 }

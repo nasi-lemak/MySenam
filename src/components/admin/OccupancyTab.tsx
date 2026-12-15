@@ -9,7 +9,9 @@ import { addDays, isValidDateString, todayISO } from "@/lib/time";
 import type { Court, Venue } from "@/lib/types";
 import type { OccupancyReport } from "@/lib/store";
 import { intlTag } from "@/lib/region";
+import { occupancyPercent } from "@/lib/report-visuals";
 import { useStaffT } from "./StaffLanguage";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /* ---------------- Occupancy tab ---------------- */
 
@@ -26,7 +28,9 @@ export function OccupancyTab({
     return zone ? todayISO(zone) : todayISO();
   };
   const [start, setStart] = useState(today);
-  const [report, setReport] = useState<OccupancyReport | null>(null);
+  const [response, setResponse] = useState<{ key: string; report: OccupancyReport } | null>(null);
+  const key = `${venueId}:${start}`;
+  const report = response?.key === key ? response.report : null;
   const [error, setError] = useState<string | null>(null);
 
   // The latest week asked for: an answer for one asked for earlier that arrives later is dropped.
@@ -41,13 +45,13 @@ export function OccupancyTab({
       const data = await readJson(res);
       if (mine !== asked.current) return;
       if (!res.ok) throw new Error(t.err(data, t("occ.loadFailed")));
-      setReport(data);
+      setResponse({ key, report: data });
     } catch (err) {
       if (mine !== asked.current) return;
       setError(err instanceof Error ? err.message : t("occ.loadFailed"));
-      setReport(null);
+      setResponse(null);
     }
-  }, [venueId, start, t]);
+  }, [venueId, start, t, key]);
 
   useEffect(() => {
     load();
@@ -82,7 +86,7 @@ export function OccupancyTab({
         >
           {t("mgr.occ.earlier")}
         </button>
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
+        <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">
           {t("mgr.occ.weekFrom")}
           <input
             type="date"
@@ -119,7 +123,7 @@ export function OccupancyTab({
       )}
 
       {report && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <ScrollRegion label={t("sh.tab.occupancy")} className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full min-w-[700px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left">
@@ -146,14 +150,14 @@ export function OccupancyTab({
                     const booked = cell?.booked ?? 0;
                     // What could have been sold, after places taken out of service (lib/store.ts, getOccupancy).
                     const places = cell?.sellable ?? report.totalSlotsPerDay * court.capacity;
-                    const pct = places > 0 ? Math.round((booked / places) * 100) : 0;
+                    const pct = places > 0 ? booked / places * 100 : 0;
                     return (
                       <td key={d.date} className="p-1 text-center">
                         <div
-                          className={`rounded-md py-1.5 text-xs font-semibold ${heat(pct)}`}
+                          className={`rounded-md py-1.5 text-xs font-semibold ${places > 0 ? heat(pct) : "bg-slate-100 text-slate-600"}`}
                           title={cell?.blocked ? t("occ.cellBlocked", { booked, places, out: cell.blocked }) : t("occ.cell", { booked, places })}
                         >
-                          {booked > 0 ? `${pct}%` : "·"}
+                          {places > 0 ? occupancyPercent(pct / 100, intlTag(t.locale)) : "—"}
                           {cell?.blocked ? <span className="ml-0.5">⛔</span> : null}
                         </div>
                         {/* People let in with no booking that day (lib/entries.ts): a count, apart from the hours booked. */}
@@ -190,7 +194,7 @@ export function OccupancyTab({
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
     </div>
   );

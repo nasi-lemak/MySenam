@@ -5,7 +5,7 @@ import { LanguageProvider } from "@/components/Language";
 import CoachLanguage from "@/components/CoachLanguage";
 import { coachFeedFor, coachForToken, coachLessons, lessonWho } from "@/lib/coach-schedule";
 import { coachClasses } from "@/lib/class-coaches";
-import { clockRange } from "@/lib/region";
+import { clockRange, longDate } from "@/lib/region";
 import { addDays, formatHour, todayISO } from "@/lib/time";
 import CoachSelfService from "@/components/CoachSelfService";
 import CoachRegister from "@/components/CoachRegister";
@@ -77,7 +77,7 @@ export default async function CoachSchedulePage({ params, searchParams }: { para
       ) : (
         days.map((d) => (
           <section key={d} className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
-            <h2 className="font-semibold">{d}</h2>
+            <h2 className="font-semibold">{longDate(d, t.locale)}</h2>
             <ul className="mt-2 space-y-2">
               {lessons
                 .filter((l) => l.date === d)
@@ -125,7 +125,7 @@ export default async function CoachSchedulePage({ params, searchParams }: { para
             {past.map((p) => (
               <li key={`${p.kind}-${p.id}`} className="flex flex-wrap justify-between gap-2">
                 <span>
-                  <span className="font-medium">{p.date}</span> {clockRange(p.startMin, p.endMin, t.locale)} ·{" "}
+                  <span className="font-medium">{longDate(p.date, t.locale)}</span> {clockRange(p.startMin, p.endMin, t.locale)} ·{" "}
                   {p.kind === "class" ? t("coachpage.pastClass", { name: p.name ?? "", court: p.court }) : t("coachpage.pastLesson", { court: p.court })}
                 </span>
                 <span className="text-slate-600">
@@ -172,7 +172,7 @@ export default async function CoachSchedulePage({ params, searchParams }: { para
                 <li key={l.bookingId} className="flex flex-wrap justify-between gap-2">
                   <span>
                     {/* The day, time and court say which lesson it is: never the booking's code. */}
-                    <span className="font-medium">{l.date}</span> {clockRange(l.startMin, l.endMin, t.locale)} · {l.court}
+                    <span className="font-medium">{longDate(l.date, t.locale)}</span> {clockRange(l.startMin, l.endMin, t.locale)} · {l.court}
                   </span>
                   <span className="tabular-nums">
                     {money(l.fee)} · {l.paid ? t("coachpage.owedPaid") : t("coachpage.unpaid")} · {t(`coachpage.owed.${l.status}`)}

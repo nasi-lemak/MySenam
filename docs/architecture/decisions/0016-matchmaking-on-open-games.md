@@ -1,6 +1,7 @@
 # ADR 0016: Matchmaking is built on open games, deterministic and opt-in
 
-- **Status:** current, decided 2026-10-24. What players and hosts see is
+- **Status:** current, decided 2026-10-24; amended 15 December 2026 to say what feeds
+  the one game system ([below](#amendment-of-15-december-2026-one-game-system-and-what-feeds-it)). What players and hosts see is
   [open games and matchmaking](../../features/matchmaking.md).
 - **Context:** open games already let a host advertise places on their own
   booking, with shares paid to the venue. Players asked for more: games
@@ -61,3 +62,30 @@
   and the friend says yes and pays any share themselves (*no new money*,
   *opt-in*), by the rules on who may be invited
   ([joining with a friend](../../features/matchmaking.md#joining-with-a-friend)).
+
+## Amendment of 15 December 2026: one game system, and what feeds it
+
+Decided by the owner (D5 of the [refinement round](../../audits/refinement-2026-12-15.md#owner-decisions)),
+after a second matchmaking system beside open games was removed (pull request #37).
+
+- **The game system is one.** Everything that makes, fills or changes a game (a
+  booking opened as a game, a row per person in `open_game_players`, every place
+  taken or freed under the game's row lock, invitations, waiting lists, shares paid
+  to the venue, leaving, blocks) is the open game's, as decided above. Nothing else
+  holds a place, books a court, moves money or keeps a game state of its own.
+- **Discovery and intent-matching feed it, beside it never.** Ways of finding a game
+  or somebody to play with are complementary and end in the game system's own steps:
+  suggested games and players, the emails of suggested games, community groups and
+  roll calls, Make It Happen's one request read through the existing searches, and
+  **sessions proposed between two players** whose saved requests are compatible
+  ([ADR 0111](0111-sessions-proposed-between-two-players.md)). Each has its own
+  opt-in where it shows a person to somebody else (for declared adults only, never a
+  minor), its rules published with their reasons, and no learned ranking; each may
+  keep a record of what it suggested (a notice sent, a proposal and its answer), but
+  once acted on, what follows is an ordinary booking and an ordinary game: a
+  proposal agreed is booked by the proposer as any booking and opened as a private
+  game the other is invited to by name.
+- **A new way in is judged by this test:** if it would hold a place, a booking, a
+  payment or a participant's status of its own, it is a second game system and is
+  refused; if it only suggests, and hands over to `openGame`, `askToJoin`,
+  `invitePlayer` or the booking flow, it feeds this one.

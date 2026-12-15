@@ -5,6 +5,7 @@ import { readJson } from "@/lib/read-response";
 import type { SalesCountsReport } from "@/lib/venue-sales-counts";
 import type { SalesEvent } from "@/lib/venue-sales-events";
 import { useStaffT } from "./StaffLanguage";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const EVENTS: SalesEvent[] = ["view", "cta", "fit", "register-start", "register-done"];
 const EVENT_WORDS = {
@@ -68,7 +69,7 @@ export function VenueSalesCounts() {
       {report && report.totals.length === 0 && <p className="mt-3 text-slate-500">{t("vsc.none", { days })}</p>}
       {report && report.totals.length > 0 && (
         <>
-          <div className="mt-3 overflow-x-auto">
+          <ScrollRegion label={t("vsc.title")} className="mt-3">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
@@ -93,9 +94,9 @@ export function VenueSalesCounts() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
           <h3 className="mt-4 font-semibold text-slate-800">{t("vsc.byDay")}</h3>
-          <div className="mt-2 overflow-x-auto">
+          <ScrollRegion label={t("vsc.byDay")} className="mt-2">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
@@ -122,7 +123,7 @@ export function VenueSalesCounts() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         </>
       )}
     </details>

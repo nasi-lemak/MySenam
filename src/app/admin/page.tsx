@@ -40,6 +40,7 @@ import type { StaffActionName } from "@/lib/roles";
  */
 const BookingsTab = lazy(() => import("@/components/admin/BookingsTab").then((m) => ({ default: m.BookingsTab })));
 const ScheduleTab = lazy(() => import("@/components/admin/ScheduleTab").then((m) => ({ default: m.ScheduleTab })));
+const CourtFillPanel = lazy(() => import("@/components/admin/CourtFillPanel").then(m => ({ default: m.CourtFillPanel })));
 const OccupancyTab = lazy(() => import("@/components/admin/OccupancyTab").then((m) => ({ default: m.OccupancyTab })));
 const ReportsTab = lazy(() => import("@/components/admin/ReportsTab").then((m) => ({ default: m.ReportsTab })));
 const CourtsTab = lazy(() => import("@/components/admin/CourtsTab").then((m) => ({ default: m.CourtsTab })));
@@ -79,6 +80,7 @@ export default function AdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // What this account may do from here, as lib/roles.ts answers it (components/admin/StaffMay.tsx).
+  const [courtFillEnabled, setCourtFillEnabled] = useState(false);
   const [may, setMay] = useState<Partial<Record<StaffActionName, boolean>> | null>(null);
   // A login that works at several branches: each with the role there, whether this session has still to choose, and the chooser opened to switch (ADR 0092).
   const [branches, setBranches] = useState<HeldBranchChoice[]>([]);
@@ -98,6 +100,7 @@ export default function AdminPage() {
     setVenues(data.venues);
     setTwoFactor(data.twoFactor ?? null);
     setMay(data.may ?? null);
+    setCourtFillEnabled(data.courtFillEnabled === true);
     setBranches(data.branches ?? []);
     setBranchRequired(!!data.branchRequired);
     setSwitching(false);
@@ -489,7 +492,7 @@ export default function AdminPage() {
               somebody (each shown only when there are some), under Today's overview. */}
           {tab === "bookings" && <BookingsTab venues={venues} decisions={decisions} />}
           {tab === "schedule" && <ScheduleTab venues={venues} />}
-          {tab === "occupancy" && <OccupancyTab venues={venues} />}
+          {tab === "occupancy" && <><OccupancyTab venues={venues} />{courtFillEnabled && !desk && <CourtFillPanel key={`${admin.id}:${venues.map(v => v.id).join(",")}`} venues={venues} />}</>}
           {tab === "reports" && (
             <ReportsTab
               venues={venues}

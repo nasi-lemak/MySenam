@@ -209,7 +209,14 @@ describe("what the venue still owes", () => {
 
     const before = (await venueReport(venueId, FROM(), TO()))!;
     expect(before.liabilities.passEntriesUnspent).toBeGreaterThanOrEqual(10);
+    expect(before.liabilities.passBalances?.entries).toBeGreaterThanOrEqual(10);
     expect(before.liabilities.passesLive).toBeGreaterThan(0);
+
+    const timed = await issuePass({ venueId, name: "Time balance", kind: "time", entries: 120, price: 30, holderName: "Time Holder", holderPhone: "0192000099", expiresOn: addDays(todayISO(), 60), adminId: (await listAdmins())[0].id });
+    if (!timed.ok) throw new Error(timed.error);
+    const mixed = (await venueReport(venueId, FROM(), TO()))!;
+    expect(mixed.liabilities.passBalances?.minutes).toBe((before.liabilities.passBalances?.minutes ?? 0) + 120);
+    expect(mixed.liabilities.passBalances?.entries).toBe(before.liabilities.passBalances?.entries);
 
     // Spending an entry reduces what is owed.
     const booking = await book(courtId, addDays(FROM(), 6), [9], "0192000001");
@@ -218,8 +225,10 @@ describe("what the venue still owes", () => {
 
     const after = (await venueReport(venueId, FROM(), TO()))!;
     expect(after.liabilities.passEntriesUnspent).toBe(
-      before.liabilities.passEntriesUnspent - 1
+      mixed.liabilities.passEntriesUnspent - 1
     );
+    expect(after.liabilities.passBalances?.entries).toBe((mixed.liabilities.passBalances?.entries ?? 0) - 1);
+    expect(after.liabilities.passBalances?.minutes).toBe(mixed.liabilities.passBalances?.minutes);
   });
 
   it("counts live memberships and the ones about to lapse", async () => {

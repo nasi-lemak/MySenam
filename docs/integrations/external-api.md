@@ -350,6 +350,12 @@ read or write key cannot call them (403).
 - `door`: the id of the court or resource the device stands at (`GET /venue` as read
   by a read key, or the venue's staff). Given, the answer is for that resource only;
   another venue's resource is `wrong_door`. Left out, any of the venue's resources.
+  A key may be made **for one door** (*Which door it is for*, migration
+  `0460_entry_key_door.sql`): it then answers for that resource only, a request
+  naming no door is that door's, and one naming any other is `wrong_door`, so a key
+  copied off one reader lets nobody in anywhere else. A key made for any door answers
+  venue-wide, as every entry key did before; give each reader its own key, bound to
+  its door.
 - `record: true`: an allowed person is let in on the record, as the self check-in
   lets them in: an entry with no set time admitted with the channel `device` (its
   membership's entry, its pass's entry spent), or a booking's arrival recorded as the
@@ -396,14 +402,18 @@ functions, never a second set of rules:
 | `unpaid` | no | A booking past the counter's hours not paid: the door is the till |
 | `too_early`, `over` | no | Outside the booking's check-in window |
 | `cancelled`, `blocked`, `flagged`, `membership_lapsed`, `not_member` | no | The booking was cancelled; the number is refused; staff must look first; a place's membership ended; the venue is for members or a list |
+| `suspended` | no | The venue (or its business) is suspended for security: nobody is let in by a door, whatever they hold ([ADR 0105](../architecture/decisions/0105-door-admission-reversal-and-suspension-kinds.md)). A hold for an unpaid invoice or an administrative suspension keeps letting in what people hold |
 | `desk_only`, `venue_closed`, `refused` | no | Somebody at the desk lets them in (self check-in off, a child, staff-supervised, a resource not unmanned at an unstaffed time); the venue is not open; anything else |
 
 `POST /api/v1/entry/exit` with `{ credential, door? }`: the person went out. Their
 open entries at the venue (on that door, where given) close as left by the door, and a
 booking's arrival is marked out, so occupancy is right without waiting for the longest
-stay. It answers `{ allow: true, reason }` (`checked_out`, `not_in` or
-`unknown_credential`): **MySenam never keeps anybody in**; an exit opens whatever it
-answers.
+stay. A door that is not the venue's, or not the one a bound key is for, closes
+nothing (`not_in`) rather than the person's entries everywhere; a booking's QR at
+another court than the booking's closes nothing (`unknown_credential`). It answers
+`{ allow: true, reason }` (`checked_out`, `not_in` or `unknown_credential`): **MySenam
+never keeps anybody in**; an exit is the venue's hardware's to open, whatever it
+answers or whether it answers, and the call only keeps the count right.
 
 **Failure modes.** The device must **fail closed**: when MySenam cannot be reached, is
 slow, or answers anything but `allow: true`, it keeps the door shut, or sends people to
@@ -412,6 +422,17 @@ members' identities and entitlements on a box in the venue, to be kept in step a
 wiped, and it could not ask the induction, the waiver or the room. A device that must
 work without the internet needs per-person lock credentials, which are
 [on the roadmap](../roadmap/roadmap.md), blocked on a vendor. An exit is never kept shut.
+
+**Recorded is not passed.** With `record: true` the person is let in on the record
+(a pass's entry spent, a booking's arrival) *before* anybody goes through: a door that
+then does not open, a person who turns back, or an answer lost on the way leaves an
+entry nobody used. MySenam has no call for a door to say the person did or did not
+pass. Staff see a door's entries in *Here now* marked *came in by the door*, and reverse
+one the person could not use within 15 minutes from the desk's door events, which gives
+back what it spent once ([reversing a door's admission](../features/venue-operations.md#reversing-a-doors-admission));
+later, they *Check out* one that is not there. One scan per person: a second scan while in answers
+`already_in` with `recorded: false`, never a second entry, and stopping one code from
+letting two people in (tailgating, passback) is the hardware's.
 
 **Fast.** The credential is found by **one indexed lookup** (an entry code by its
 hash, a booking by its check-in token); the rules then ask their own queries, the same
@@ -544,6 +565,194 @@ cannot change the waiting lists (`TEST_KEY_NO_WAITLIST`, 409), whose offers are 
 to real people. A payment taken on one at the counter makes it real, as for any test
 booking at a live venue. The key list marks it *test key*, and its making is in the
 activity log.
+
+
+### Venue-side multi-brand lighting bridge
+
+**Independent edge service.** `edge/` is a separate Node 22 package and deployment artifact in the same repository. It does not load Next.js or connect to Postgres. The legacy `scripts/iot-bridge.mjs` command remains a compatibility entry point. Home Assistant is optional. New v2 configurations (`edge/config.example.json`) choose Shelly Gen2+ RPC, generic MQTT 5, Modbus TCP, local HTTP/REST, BACnet/IP or Home Assistant per output; no web deployment or extra cloud VM is required. See [edge deployment and adapter contracts](../../edge/README.md). The native adapters are initial implementations, not hardware-certified.
+
+The optional standalone Node 22 process in `edge/src/main.mjs` polls the
+venue's existing read-only occupancy API over outbound HTTPS. A local Home
+Assistant adapter maps physical lighting circuits to approved `light.*` and
+`switch.*` entities; it reads state, sends explicit on/off (never toggle), and
+reads state back, waiting a bounded moment for a device that reports late, never
+sending the command again. A reported state is not proof of actual illumination.
+
+**Setup (no inbound internet port):**
+
+1. Run Home Assistant and the bridge on a dedicated venue-side host or isolated
+   IoT network. Do not expose Home Assistant to the internet. Use a separate,
+   non-admin Home Assistant account and long-lived token; its permissions may
+   still cover other entities, so dedicate the instance to ordinary court
+   lighting rather than sharing it with door, alarm or building-safety controls.
+2. Create a venue-owned **occupancy** API key. Copy
+   `deploy/iot-bridge.example.json` to a private configuration file. Set
+   the actual venue id, HTTPS MySenam origin, local Home Assistant origin
+   (HTTP only on loopback, otherwise HTTPS with trusted certificate), and
+   map each physical lighting entity to the relevant MySenam court ids.
+   Map every whole/part court that uses the same circuit (automatic off is
+   refused for incomplete linked-floor mappings); do not use a
+   booking-controlled output for walk-in facilities. Create a Home Assistant
+   input_boolean override for each circuit. Turning it on pauses automation;
+   the bridge never changes this override. Do not share a physical output with
+   another controller. Do not put credentials in the JSON or Git.
+3. Set environment variables `MYSENAM_IOT_KEY` and `MYSENAM_HA_TOKEN` via a
+   protected service environment. Run
+   `node scripts/iot-bridge.mjs /path/to/private-config.json --once` to inspect
+   the dry-run logs, then run continuously without `--once` to observe a full
+   booking cycle. Dry-run is the default. Add `--apply` only after the venue
+   approves each mapped lighting circuit. Start with automatic off disabled;
+   enable `autoOff: true` individually only after on-site verification.
+   Run under a dedicated unprivileged account and restart on failure via the
+   local service supervisor. Do not run multiple instances for one circuit.
+4. The bridge reads adjacent business days, pages both booking and occupancy
+   snapshots, checks the venue id and mapped courts, and uses UTC instants
+   with configurable lead/tail minutes. Firm confirmed bookings (including
+   unpaid bookings made on trust), active classes and competitions can
+   request light. Holds, cancellations, test bookings, no-shows, ordinary
+   blocks and outages do not request light. Overlapping sessions keep a
+   shared circuit on. Missing/malformed/stale snapshots send no commands
+   and clear the empty counter. Each write also checks snapshot age. Off requires two consecutive empty
+   successful polls and explicit per-circuit opt-in. Unknown device state
+   or override state means no command. Network failure leaves the current
+   light state alone; nothing is switched off from a cached schedule, and
+   nothing switched on unless a venue commissions the optional on-only
+   offline schedule for approved lighting circuits
+   ([offline behaviour](../../edge/README.md#loss-of-supervision-and-offline-behaviour),
+   [ADR 0107](../architecture/decisions/0107-edge-offline-holds-and-an-on-only-schedule.md)). A
+   cloud reply whose HTTP `Date` is more than two minutes from the gateway's
+   clock is refused as a clock fault. A session seen in progress keeps its
+   circuit from automatic off until its end as seen, even if it is then
+   cancelled, marked a no-show or moved, and the gateway remembers it across
+   a restart.
+   There is no guarantee a cloud booking snapshot and local manual control
+   cannot race; physical override, independent safety lighting, staff and
+   on-site verification remain necessary.
+
+**Compatibility, not certification:** which equipment Edge drives natively, which
+only through Home Assistant or a BMS, and which not at all is listed once, in
+[Edge's hardware compatibility](../../edge/README.md#hardware-compatibility).
+
+No native vendor-cloud clients, device discovery in MySenam, lock/PIN
+provisioning, entry relay actuation, direct HVAC equipment control, power metering, emergency lighting,
+fire systems, gate/turnstile control or remote firmware updates are provided by
+this bridge. Do not connect them to switch entities on this controller.
+Commercial lighting circuits require qualified electrical installation and
+appropriately rated contactors and manual controls. The separate entry API
+remains the only MySenam authorization path for integrators; egress must
+never depend on it. No live vendor hardware has been verified. The stand-in
+tests in `tests/iot-bridge.test.ts` and the Edge package's own tests (run by
+`tests/edge-package.test.ts`) cover the polling and adapter rules; real-hardware
+commissioning remains outstanding.
+
+
+### Local entry client (edge)
+
+The edge package has one optional client of the entry endpoints for a venue's
+access integrator: [the local entry client](../../edge/README.md#local-entry-client),
+with its own entry key (bound to its door) and a fixed door. *Observe* asks without
+recording and never grants (a supervised preview); *admit* records and returns a
+two-second decision, never an unlock command. It operates no lock, keeps no
+credentials and never follows a scanned address. What is needed before a real lock,
+turnstile or access-control system is
+[listed there](../../edge/README.md#before-a-real-lock-turnstile-or-access-control-system).
+
+### Booking-driven HVAC demand
+
+The edge can request cooling from an engineer-approved BACnet/IP BMS
+demand point for shared booked-court zones, with independent acceptance
+feedback, override, pre/post-cooling windows and conservative demand dwell.
+No direct compressor, setpoint or ventilation control. Hardware protections
+and local loss-of-supervision policies remain with the BMS. Automatic
+withdrawal and HVAC apply mode are separately opt-in. See
+[HVAC commissioning](../../edge/README.md#booking-driven-hvac-demand).
+
+### Native BACnet/IP lighting demand
+
+A bounded direct-unicast adapter reads device identity, binary inputs and
+binary demand values. Only approved non-commandable Binary Value lighting
+demand points are writable; priority-array and relinquish-default must be
+absent, with independent manual override, physical feedback and BMS-owned
+safety/loss-of-supervision controls. Traditional BACnet/IP requires isolation.
+See [BACnet commissioning](../../edge/README.md#bacnetip-lighting-demand).
+No general BMS writes, discovery, routing, BACnet/SC or certification.
+
+### Configurable local HTTP/REST lighting APIs
+
+The optional local REST adapter uses fixed private IPv4 endpoints, strict
+JSON identity and state mappings, a separate override and explicit PUT/POST
+lighting commands. Bearer credentials require trusted HTTPS; HTTP is
+unauthenticated on an approved isolated network only. No arbitrary request
+executor, vendor cloud integration or physical certification. See
+[local REST commissioning](../../edge/README.md#local-httprest-lighting-apis)
+for the exact supported mapping and constraints.
+
+### Native industrial lighting via Modbus TCP
+
+The edge service supports the narrow ordinary-lighting Modbus TCP adapter
+([commissioning and address mapping](../../edge/README.md#modbus-tcp-including-a-tcp-to-rtu-gateway)).
+It uses explicit unicast unit, coil, separate actual-state feedback and
+override input addresses on a private isolated network. Native TCP-to-RTU
+protocol gateways can reach serial equipment; raw serial and raw RTU-over-TCP
+are not implemented. No arbitrary register writes or device discovery.
+Traditional Modbus has no authentication/encryption, and commissioning
+must validate the manufacturer's mappings and hardware independently.
+Physical hardware and conformance tests remain outstanding.
+
+### Guided local gateway setup
+
+Use the [edge commissioning guide](../../edge/README.md#guided-local-setup).
+The installer provides a dedicated occupancy key through the protected local
+environment, confirms the trusted cloud origin and expected venue, maps
+explicit known devices to the authenticated court list, and saves a new private
+v2 config. The local read-only check validates the schedule and reads output
+and override states, but never writes a relay or enables automation. Automatic
+off is disabled in generated configurations. No subnet discovery, pairing token,
+remote provisioning, device credentials stored in cloud, or certification.
+
+### Gateway credentials
+
+A manager adds a gateway under *Venues & staff → API and webhooks → Gateways*
+([ADR 0106](../architecture/decisions/0106-gateway-scoped-credentials.md);
+`src/lib/venue-gateways.ts`, `POST /api/admin/gateways`): a name (where it is) and only
+what it needs, each its own key shown once:
+
+| Capability | Key | Reaches |
+|---|---|---|
+| Read occupancy | `ms_o_…`, for the courts ticked | `GET /venue`, `/bookings`, `/occupancy`, `/changes`, each with those courts only (another court is `404`); not `/availability`, MCP or anything else |
+| Report health | `ms_h_…` (scope `health`) | `POST /edge/heartbeat` only; reads nothing |
+| Let people in | `ms_e_…`, bound to one door | `POST /entry/check` and `/entry/exit` for that door |
+
+**The contract a gateway follows.** It calls out over HTTPS with
+`Authorization: Bearer <key>`, one key per job: never one key for two jobs, and no
+port is opened on the venue's network; MySenam sends no command, only answers. A key
+answers `401` once revoked or its gateway decommissioned, and `403` when used for
+something it is not for: either means stop and ask for a new key, never retry with
+another. Keys are rotated one at a time (the old one works for 24 hours, or stops at
+once when asked) with *Rotate* on the gateway; *Revoke* stops one key; *Decommission*
+stops every key the gateway holds, at once, and removes its health. Each key is listed
+by prefix, capability, courts or door and last use; every change is in the activity
+log. A gateway's key is the venue's, never reassigned to a person, and does not count
+against the venue's ten keys (20 gateways at most).
+
+**Venue-wide keys made before** (an occupancy key, or an entry key for any door) keep
+working and are marked *broad* on the key list, the gateways list and the health list,
+with a note to replace them with a gateway's own keys (known limitation B193).
+
+**MySenam Edge** uses a gateway's keys one per job: the occupancy key for its reads,
+the health key for its heartbeat and the entry key in its separate door client, and
+still accepts a single venue-wide occupancy key for reads and health
+([Edge's keys](../../edge/README.md#mysenam-keys)).
+
+### Edge gateway monitoring
+
+A gateway made with *Report health* has its own health key, listed from the start as
+waiting for its first report. A venue-wide occupancy key made before can still be
+registered for monitoring under API and webhooks (listed as broad). A v2 edge configuration with `reportHealth: true` posts its latest cycle to `POST /api/v1/edge/heartbeat`, with the gateway's health key (`MYSENAM_HEALTH_KEY`, required when its configuration says `credentials: "gateway"`) or else its occupancy key, and reads occupancy with its occupancy key only ([Edge's keys](../../edge/README.md#mysenam-keys)). Only a gateway's health key or a registered venue-wide occupancy key is accepted (a gateway's occupancy key is not); the key determines the venue and gateway, not the body. Rotation/revocation follow the existing key rules. Suspended venues and personal or revoked keys cannot report. Unregistering deletes the latest report but does not revoke the key or stop local automation.
+
+Body (maximum 8192 bytes): `{ version, mode, pollSeconds, snapshot, circuits }`. Version is numeric semver, mode `dry_run` or `apply`, pollSeconds 15–300, snapshot `ok` or `unavailable`, and 1–64 distinct opaque circuit IDs (lowercase letters, digits, underscore/hyphen, start with letter, up to 48 characters) with states `checked`, `override`, `fault` or `not_checked`. Unavailable snapshots report only not_checked. Extra fields are refused; no addresses, tokens, customer data or arbitrary diagnostics are collected. One latest report per registered key, server receipt time, at most one update every ten seconds (429 otherwise), deleted on unregister or key deletion. Returns only `{ ok: true }`, no instructions or configuration. A missed report does not affect local automation.
+
+The manager sees waiting, reporting, degraded, no recent report (after max(120, three polling intervals plus 60) seconds), or disabled, and the last report's mode/version/circuit checks. Polling the dashboard every 30 seconds refreshes the view. These are self-reported checks, not proof of connectivity to every device, light output or physical safety. No commands, fleet updates, alert delivery, historical telemetry or new cloud service. Registration and removal use existing staff activity logging. Runtime and hardware checks outstanding.
 
 ## Reserve with Google (readiness only)
 

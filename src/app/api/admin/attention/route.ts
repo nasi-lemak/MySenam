@@ -20,6 +20,7 @@ import { moderationAttention } from "@/lib/message-moderation";
 import { overdueAccountsAttention } from "@/lib/accounts";
 import { enquiriesAttention } from "@/lib/enquiries";
 import { peopleAttention } from "@/lib/people-attention";
+import { reconcileVenueAttempt, stoppedAttemptWorklist } from "@/lib/booking-attempts";
 
 export const dynamic = "force-dynamic";
 
@@ -104,7 +105,8 @@ export async function GET(req: NextRequest) {
     enquiries: await enquiriesAttention(admin.venueIds ?? null),
     // People (lib/people-attention.ts): no-show marks answered, what ends soon, strikes, coaches nobody can tell, children on teams nobody acts for.
     people: await peopleAttention(admin),
-  });
+    stoppedAttempts: await stoppedAttemptWorklist(admin),
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 /**
@@ -121,6 +123,16 @@ export async function POST(req: NextRequest) {
     b = (await jsonObject(req)) as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  if (b.action === "reconcileAttempt") {
+    if (admin.role === "desk") return NextResponse.json({ error: "Only a manager can reconcile an interrupted request." }, { status: 403 });
+    if (!Number.isSafeInteger(b.bookingId) || (b.bookingId as number) <= 0 || typeof b.revision !== "string" ||
+        !/^[a-f0-9]{64}$/.test(b.revision) || b.acknowledged !== true)
+      return NextResponse.json({ error: "Review and acknowledge the request first." }, { status: 400 });
+    const result = await reconcileVenueAttempt(admin, b.bookingId as number, b.revision);
+    if (result === "not_found") return NextResponse.json({ error: "Not found." }, { status: 404 });
+    if (result === "changed") return NextResponse.json({ error: "The request changed. Reload and review it again." }, { status: 409 });
+    return NextResponse.json({ stoppedAttempts: await stoppedAttemptWorklist(admin) }, { headers: { "Cache-Control": "private, no-store" } });
   }
   if (b.action === "guardianTold") {
     const done = await closeNoticeTask(admin.venueIds, { id: admin.id, name: admin.name }, b.taskId, b.how);

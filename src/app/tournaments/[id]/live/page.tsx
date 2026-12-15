@@ -12,6 +12,7 @@ import type { T } from "@/lib/i18n";
 import type { LiveBoard, LiveFixture } from "@/lib/tournament-day";
 import { matchLabel, type BracketKind } from "@/lib/brackets";
 import type { Phrase } from "@/lib/i18n";
+import "@/lib/phrases/competitions";
 
 /**
  * A tournament's live board for anybody, no sign-in: what is on each court,
