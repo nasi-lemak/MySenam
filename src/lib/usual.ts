@@ -1,5 +1,6 @@
 import { fitsAgenda, type BusyInterval } from "./routine-fit";
 import { getDb } from "./db";
+import { listRule } from "./listing";
 import { searchAvailability } from "./store";
 import { addDays, dayOfWeek, todayISO } from "./time";
 import type { Sport } from "./types";
@@ -54,10 +55,11 @@ export async function usualFor(userId: number, opts: { limit?: number; venueIds?
          JOIN courts c ON c.id = b.court_id
          JOIN venues v ON v.id = c.venue_id
         WHERE b.user_id = ? AND b.status = 'confirmed' AND b.class_id IS NULL AND b.coach_id IS NULL
-          AND b.date >= ? AND b.date < ? AND v.suspended_at IS NULL
+          AND b.date >= ? AND b.date < ? AND ${listRule(opts.venueIds)}
           AND b.no_show = 0 AND b.demo = 0 AND NOT b.test
           AND COALESCE(b.released_unpaid, 0) = 0 AND (b.hold_until IS NULL OR b.payment_status = 'paid')
           AND b.participant_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM booking_participants bp WHERE bp.booking_id = b.id AND bp.takes_part_as = 'participant')
           ${opts.venueIds ? `AND v.id IN (${opts.venueIds.map(() => "?").join(",")})` : ""}
         ORDER BY b.date DESC, b.start_min DESC`
     )
