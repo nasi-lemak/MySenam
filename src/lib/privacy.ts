@@ -685,6 +685,7 @@ export interface CustomerExport {
   favouriteVenues: unknown[];
   /** Saved instructor IDs and when the account saved them. */
   favouriteCoaches: unknown[];
+  sportingPreferences: unknown;
   /** Its own lists of who owes it a share of a booking it paid for, with each friend's name, amount and when marked received (lib/share-lists.ts). */
   whoOwesYou: unknown[];
   /** How they like to play, who they blocked, reports they made, their community groups, and their bookings looking for an opponent and requests to play (lib/opponents.ts). */
@@ -965,6 +966,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     levels: await all("SELECT sport, level, updated_at FROM player_levels WHERE user_id = ?", userId),
     favouriteVenues: await (await import("./favourites")).favouritesExport(userId),
     favouriteCoaches: await (await import("./favourite-coaches")).favouriteCoachesExport(userId),
+    sportingPreferences: await (await import("./player-preferences-read")).playerPreferences(userId),
     whoOwesYou: await (await import("./share-lists")).shareListsExport(userId),
     matchmaking: {
       profile: (await all("SELECT * FROM player_profiles WHERE user_id = ?", userId))[0] ?? null,
