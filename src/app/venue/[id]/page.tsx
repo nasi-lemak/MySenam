@@ -698,6 +698,10 @@ export default async function VenuePage({
       <div className="grid gap-4 md:grid-cols-2">
         <VenueFacilities t={t} venue={venue} />
         <ArrivalMap venue={{ lat: venue.lat, lng: venue.lng, arrivalDetails: venue.arrivalDetails }} initiallyOpen />
+        {venue.independentLocation && <p className="text-xs text-fg-muted">
+          <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer" className="underline">Geoapify</a>
+          {" · "}{venue.independentLocation.attribution}
+        </p>}
       </div>
       {venue.arrivalDetails && <section className="rounded-xl border border-line p-4 space-y-3" aria-labelledby="venue-arrival-heading">
         <h2 id="venue-arrival-heading" className="font-bold">{t("arrival.title")}</h2>

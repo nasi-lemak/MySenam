@@ -1,3 +1,4 @@
+import { storedIndependentLocation } from "./independent-location";
 import { readVenuePinSource } from "./coordinate-provenance";
 import { storedArrivalDetails, type ArrivalDetails } from "./arrival-details";
 import { activity, activityName, activityKeys } from "./activity-registry";
@@ -263,6 +264,7 @@ interface VenueRow {
   amenities: string[] | null;
   arrival_details?: string | null;
   pin_source?: string | null;
+  independent_location?: string | null;
   access?: "public" | "members" | "private";
 }
 
@@ -300,6 +302,7 @@ function toVenue(r: VenueRow): Venue {
     lng: r.lng,
     amenities: cleanAmenities(r.amenities),
     arrivalDetails: storedArrivalDetails(r.arrival_details),
+    ...(r.independent_location ? { independentLocation: storedIndependentLocation(r.independent_location) } : {}),
     ...(r.lat != null && r.lng != null ? { pinSource: readVenuePinSource(r.pin_source) } : {}),
     access: r.access ?? "public",
   };

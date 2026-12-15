@@ -4,7 +4,8 @@ import { readJson } from "@/lib/read-response";
 import { announce } from "@/components/ui/Announcer";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { IndependentLocation } from "@/lib/independent-location";
 import { useT } from "@/components/Language";
 import PinPicker from "@/components/PinPicker";
 import VenueDiscovery, { discoveryCopy } from "@/components/VenueDiscovery";
@@ -36,7 +37,40 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
   const [discovering, setDiscovering] = useState(googleDiscovery);
   const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
   const discoveryText = discoveryCopy(t.locale);
+  const [quickQuery, setQuickQuery] = useState("");
+  const [quickMatch, setQuickMatch] = useState<{ location: IndependentLocation; token: string } | null>(null);
+  const [quickBusy, setQuickBusy] = useState(false);
+  // The search term comes only from the manager's input, never the Google prediction.
+  useEffect(() => {
+    if (!quickQuery || discovering) return;
+    const controller = new AbortController();
+    let stale = false;
+    setQuickBusy(true);
+    void fetch("/api/venue-quick-fill", { method: "POST", signal: controller.signal,
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: quickQuery }) })
+      .then(async res => {
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!stale && data.match?.location && typeof data.match.token === "string") setQuickMatch(data.match);
+      }).catch(() => undefined).finally(() => { if (!stale) setQuickBusy(false); });
+    return () => { stale = true; controller.abort(); };
+  }, [quickQuery, discovering]);
   const [pin, setPin] = useState<MapPoint | null>(null);
+  const [appliedQuickMatch, setAppliedQuickMatch] = useState<typeof quickMatch>(null);
+  function applyQuickMatch() {
+    if (!quickMatch) return;
+    const loc = quickMatch.location;
+    setForm(old => ({ ...old, businessName: loc.name || old.businessName, address: loc.address, area: loc.area }));
+    setPin({ lat: loc.lat, lng: loc.lng });
+    setAppliedQuickMatch(quickMatch);
+    setQuickMatch(null);
+  }
+  const quickText = ({
+    en: { found: "Independent location found", use: "Use these details and location", finding: "Finding your location…", find: "Find my address", credit: "Location data" },
+    ms: { found: "Lokasi bebas ditemui", use: "Gunakan butiran dan lokasi ini", finding: "Mencari lokasi…", find: "Cari alamat saya", credit: "Data lokasi" },
+    zh: { found: "找到独立来源的位置", use: "使用这些资料和位置", finding: "正在查找位置…", find: "查找我的地址", credit: "位置数据" },
+    ta: { found: "சுயாதீன இருப்பிடம் கண்டறியப்பட்டது", use: "இந்த விவரங்களையும் இருப்பிடத்தையும் பயன்படுத்தவும்", finding: "இருப்பிடத்தைத் தேடுகிறது…", find: "என் முகவரியைக் கண்டறியவும்", credit: "இருப்பிடத் தரவு" },
+  } as const)[t.locale as "en" | "ms" | "zh" | "ta"];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ to: string; confirm: boolean } | null>(null);
@@ -59,7 +93,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
       const res = await fetch("/api/venue-applications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, ...pin, googlePlaceId, ...(sendFit ? { fit: sendFit } : {}) }),
+        body: JSON.stringify({ ...form, ...pin, googlePlaceId, quickFillToken: appliedQuickMatch?.token, ...(sendFit ? { fit: sendFit } : {}) }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("apply.failed"));
@@ -69,6 +103,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
       setForm(EMPTY);
       setPin(null);
       setGooglePlaceId(null);
+      setAppliedQuickMatch(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : t("apply.failed");
       setError(message);
@@ -152,10 +187,12 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
       )}
       {discovering ? <VenueDiscovery onSelect={(id, typedName) => {
         setGooglePlaceId(id);
+        setQuickMatch(null);
+        setQuickQuery(typedName);
         // Reuse only what the manager typed, never the Google suggestion label.
         setForm(old => old.businessName.trim() ? old : { ...old, businessName: typedName.slice(0, 100) });
         setDiscovering(false);
-      }} onManual={() => { setGooglePlaceId(null); setDiscovering(false); }} /> : <form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      }} onManual={() => { setGooglePlaceId(null); setQuickQuery(""); setQuickMatch(null); setQuickBusy(false); setDiscovering(false); }} /> : <form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         {googleDiscovery && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           {googlePlaceId && <span className="text-slate-600">{discoveryText.selected}</span>}
           <button type="button" className="min-h-11 text-brand-700 underline" onClick={() => setDiscovering(true)}>{googlePlaceId ? discoveryText.change : discoveryText.search}</button>
@@ -166,6 +203,17 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
           {field("venuePhone", t("apply.venuePhone"), { type: "tel", maxLength: 20 })}
         </div>
         {field("address", t("apply.address"), { maxLength: 200 })}
+        <button type="button" disabled={quickBusy || form.address.trim().length < 3} className="min-h-11 text-sm text-brand-700 underline disabled:opacity-50"
+          onClick={() => { setQuickMatch(null); setQuickQuery([form.address, form.area].filter(Boolean).join(", ")); }}>{quickText.find}</button>
+        {quickBusy && <p aria-live="polite" className="text-sm text-slate-600">{quickText.finding}</p>}
+        {quickMatch && <section className="space-y-2 rounded-lg border border-slate-200 p-3">
+          <p className="font-semibold">{quickText.found}</p>
+          <p className="text-sm">{quickMatch.location.name || form.businessName}</p>
+          <p className="text-sm">{quickMatch.location.address}</p>
+          <p className="text-xs text-slate-600">Geoapify · {quickMatch.location.attribution}</p>
+          <button type="button" className="min-h-11 rounded-md bg-brand-600 px-3 text-sm font-medium text-white" onClick={applyQuickMatch}>{quickText.use}</button>
+        </section>}
+        {appliedQuickMatch && <p className="text-xs text-slate-600">{quickText.credit}: Geoapify · {appliedQuickMatch.location.attribution}</p>}
         <PinPicker
           query={[form.address, form.area].filter((v) => v.trim()).join(", ")}
           pin={pin}

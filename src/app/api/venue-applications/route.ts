@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
     lat: input.lat,
     lng: input.lng,
     googlePlaceId: input.googlePlaceId,
+    quickFillToken: input.quickFillToken,
     // What the visitor chose in the public guide, if they did: checked and kept by submitApplication.
     fit: input.fit,
   });
