@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
     message: input.message as string | undefined,
     lat: input.lat,
     lng: input.lng,
+    googlePlaceId: input.googlePlaceId,
     // What the visitor chose in the public guide, if they did: checked and kept by submitApplication.
     fit: input.fit,
   });

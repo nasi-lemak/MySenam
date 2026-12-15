@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useT } from "@/components/Language";
 import PinPicker from "@/components/PinPicker";
+import VenueDiscovery, { discoveryCopy } from "@/components/VenueDiscovery";
 import type { MapPoint } from "@/components/PinMap";
 import { sportLabel, translateError } from "@/lib/i18n";
 import { businessType } from "@/lib/guide/business-types";
@@ -29,9 +30,12 @@ const EMPTY = {
 };
 
 /** `paymentUnverified`: this country's online payment has not been checked against the live service, so it is said. */
-export default function ApplyForm({ paymentUnverified = false }: { paymentUnverified?: boolean }) {
+export default function ApplyForm({ paymentUnverified = false, googleDiscovery = false }: { paymentUnverified?: boolean; googleDiscovery?: boolean }) {
   const t = useT();
   const [form, setForm] = useState(EMPTY);
+  const [discovering, setDiscovering] = useState(googleDiscovery);
+  const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
+  const discoveryText = discoveryCopy(t.locale);
   const [pin, setPin] = useState<MapPoint | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +59,7 @@ export default function ApplyForm({ paymentUnverified = false }: { paymentUnveri
       const res = await fetch("/api/venue-applications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, ...pin, ...(sendFit ? { fit: sendFit } : {}) }),
+        body: JSON.stringify({ ...form, ...pin, googlePlaceId, ...(sendFit ? { fit: sendFit } : {}) }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("apply.failed"));
@@ -64,6 +68,7 @@ export default function ApplyForm({ paymentUnverified = false }: { paymentUnveri
       announce(`${t(confirm ? "apply.checkTitle" : "apply.doneTitle")} ${t(confirm ? "apply.checkBody" : "apply.doneBody", { email: form.email })}`);
       setForm(EMPTY);
       setPin(null);
+      setGooglePlaceId(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : t("apply.failed");
       setError(message);
@@ -145,7 +150,16 @@ export default function ApplyForm({ paymentUnverified = false }: { paymentUnveri
           </p>
         </section>
       )}
-      <form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      {discovering ? <VenueDiscovery onSelect={(id, typedName) => {
+        setGooglePlaceId(id);
+        // Reuse only what the manager typed, never the Google suggestion label.
+        setForm(old => old.businessName.trim() ? old : { ...old, businessName: typedName.slice(0, 100) });
+        setDiscovering(false);
+      }} onManual={() => { setGooglePlaceId(null); setDiscovering(false); }} /> : <form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        {googleDiscovery && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          {googlePlaceId && <span className="text-slate-600">{discoveryText.selected}</span>}
+          <button type="button" className="min-h-11 text-brand-700 underline" onClick={() => setDiscovering(true)}>{googlePlaceId ? discoveryText.change : discoveryText.search}</button>
+        </div>}
         {field("businessName", t("apply.business"), { maxLength: 100 })}
         <div className="grid gap-4 sm:grid-cols-2">
           {field("area", t("apply.area"), { maxLength: 60 })}
@@ -218,7 +232,7 @@ export default function ApplyForm({ paymentUnverified = false }: { paymentUnveri
         >
           {busy ? t("apply.sending") : t("apply.submit")}
         </button>
-      </form>
+      </form>}
     </div>
   );
 }

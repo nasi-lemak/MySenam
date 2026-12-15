@@ -5,6 +5,7 @@ import { serverT } from "@/lib/locale";
 import { venueOffer } from "@/lib/venue-offer";
 import { gatewayUnverified } from "@/components/fit/offer-text";
 import ApplyForm from "./ApplyForm";
+import { googleDiscoveryEnabled } from "@/lib/google-venue-discovery";
 
 export const dynamic = "force-dynamic";
 
@@ -19,5 +20,5 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function ListYourVenuePage() {
   if (!isMarketplace()) notFound();
-  return <ApplyForm paymentUnverified={gatewayUnverified(await venueOffer())} />;
+  return <ApplyForm paymentUnverified={gatewayUnverified(await venueOffer())} googleDiscovery={googleDiscoveryEnabled()} />;
 }
