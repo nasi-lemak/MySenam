@@ -13,6 +13,8 @@ import { region } from "./region.ts";
  */
 export type Sport = string;
 
+import type { ArrivalDetails } from "./arrival-details";
+
 export interface Venue {
   id: number;
   name: string;
@@ -72,6 +74,8 @@ export interface Venue {
   lng: number | null;
   /** What it offers besides its courts, from a fixed list (lib/facilities.ts). */
   amenities: Amenity[];
+  /** Optional public parking and entrance guidance, authored by the venue. */
+  arrivalDetails?: ArrivalDetails | null;
   /** Who it is for: anybody, members, or a private list (lib/access.ts). */
   access?: "public" | "members" | "private";
 }

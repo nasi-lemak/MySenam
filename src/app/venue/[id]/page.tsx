@@ -23,6 +23,7 @@ import { listDateHours } from "@/lib/date-hours";
 import { publishedWindows } from "@/lib/launch-worklist";
 import PinMap from "@/components/PinMap";
 import { VenueFacilities } from "@/components/VenueFacilities";
+import { VenueArrivalDetails } from "@/components/VenueArrivalDetails";
 import { VenueGallery } from "@/components/VenueGallery";
 import { NoticeBar } from "@/components/NoticeBar";
 import { VenueClosedPage, VenueClosingNotice } from "@/components/VenueClosing";
@@ -698,6 +699,10 @@ export default async function VenuePage({
         <VenueFacilities t={t} venue={venue} />
         {venue.lat !== null && venue.lng !== null && <PinMap pin={{ lat: venue.lat, lng: venue.lng }} height={180} />}
       </div>
+      {venue.arrivalDetails && <section className="rounded-xl border border-line p-4 space-y-3" aria-labelledby="venue-arrival-heading">
+        <h2 id="venue-arrival-heading" className="font-bold">{t("arrival.title")}</h2>
+        <VenueArrivalDetails details={venue.arrivalDetails} />
+      </section>}
       <VenueReviews t={t} locale={await currentLocale()} venueName={venue.name} rating={rating} reviews={reviews} />
       <HireEnquiry venueId={venue.id} venueName={venue.name} />
     </div>

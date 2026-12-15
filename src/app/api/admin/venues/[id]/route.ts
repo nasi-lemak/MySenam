@@ -1,3 +1,4 @@
+import { ARRIVAL_PIN_FIELDS, parseArrivalDetails } from "@/lib/arrival-details";
 import { NextRequest, NextResponse } from "next/server";
 import { changedVenueFields, venueChangeDetail } from "@/lib/venue-changes";
 import { readMinute } from "@/lib/api";
@@ -5,7 +6,7 @@ import { isMinute } from "@/lib/interval";
 import { denyVenue, isOwner, requireAdmin } from "@/lib/admin-auth";
 import { tellOwnersEach } from "@/lib/owner-alerts";
 import { markDetailsChecked } from "@/lib/setup";
-import { getVenue, setVenueAmenities, setVenuePin, updateVenue } from "@/lib/store";
+import { getVenue, setVenueAmenities, setVenuePin, setVenueArrivalDetails, updateVenue } from "@/lib/store";
 import { isAmenity } from "@/lib/facilities";
 import { formatDistance, inCountry, readPoint } from "@/lib/geo";
 import { FAR_FROM_ADDRESS_M } from "@/lib/applications";
@@ -38,6 +39,22 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
   const input = (body ?? {}) as Record<string, unknown>;
+
+  // Separate arrival-only save: do not mark hours checked or change other settings.
+  if (Object.prototype.hasOwnProperty.call(input, "arrivalDetails")) {
+    if (Object.keys(input).length !== 1)
+      return NextResponse.json({ error: "Save arrival details separately." }, { status: 400 });
+    const details = parseArrivalDetails(input.arrivalDetails);
+    if (details === undefined || (details && ARRIVAL_PIN_FIELDS.some(field => details[field] && !inCountry(details[field]!))))
+      return NextResponse.json({ error: "Invalid arrival details or pin outside the country." }, { status: 400 });
+    const before = await getVenue(venueId);
+    if (!before) return NextResponse.json({ error: "Venue not found." }, { status: 404 });
+    if (JSON.stringify(before.arrivalDetails ?? null) !== JSON.stringify(details)) {
+      await setVenueArrivalDetails(venueId, details);
+      await logFromRequest(req, { venueId, action: "settings.changed", detail: "Public arrival guidance changed" });
+    }
+    return NextResponse.json({ venue: await getVenue(venueId) });
+  }
 
   const changes: {
     name?: string;

@@ -1,3 +1,4 @@
+import { storedArrivalDetails, type ArrivalDetails } from "./arrival-details";
 import { activity, activityName, activityKeys } from "./activity-registry";
 import { normaliseBookingCode } from "./booking-code";
 import { courtFor, courtOffers, courtOn, gameSpotsOn, groupByHeading, mostPerBookingAllowed, needsOf, placesPerBooking, type KindNeeds } from "./court-activities";
@@ -259,6 +260,7 @@ interface VenueRow {
   lat: number | null;
   lng: number | null;
   amenities: string[] | null;
+  arrival_details?: string | null;
   access?: "public" | "members" | "private";
 }
 
@@ -295,6 +297,7 @@ function toVenue(r: VenueRow): Venue {
     lat: r.lat,
     lng: r.lng,
     amenities: cleanAmenities(r.amenities),
+    arrivalDetails: storedArrivalDetails(r.arrival_details),
     access: r.access ?? "public",
   };
 }
@@ -5584,6 +5587,12 @@ export async function setVenuePin(venueId: number, pin: { lat: number; lng: numb
     | undefined;
   await db.prepare("UPDATE venues SET lat = ?, lng = ? WHERE id = ?").run(pin.lat, pin.lng, venueId);
   return old && old.lat !== null && old.lng !== null ? distanceM({ lat: old.lat, lng: old.lng }, pin) : null;
+}
+
+/** Arrival-only saves do not touch operating hours or access permissions. */
+export async function setVenueArrivalDetails(venueId: number, details: ArrivalDetails | null): Promise<void> {
+  await getDb().prepare("UPDATE venues SET arrival_details = ? WHERE id = ?")
+    .run(details ? JSON.stringify(details) : null, venueId);
 }
 
 /** What a venue offers besides its courts, replaced whole: from the fixed list, nothing else. */

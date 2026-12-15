@@ -30,6 +30,7 @@ import type { ManagedVenue } from "./shared";
 import type { MapPoint } from "@/components/PinMap";
 import PinPicker, { type PinPickerText } from "@/components/PinPicker";
 import { FacilitiesEditor } from "./FacilitiesEditor";
+import { ArrivalDetailsEditor } from "./ArrivalDetailsEditor";
 import { PhotosEditor } from "./PhotosEditor";
 import { NoticesEditor } from "./NoticesEditor";
 import { AddonsEditor } from "./AddonsEditor";
@@ -676,6 +677,7 @@ function VenueRow({
       </ManagerOnly>
       {/* These open to be read, by front desk too: each is read-only inside for the desk (its own ManagerOnly). */}
       <FacilitiesEditor key={venue.amenities.join(",")} venue={venue} onSave={onSave} />
+      <ArrivalDetailsEditor key={JSON.stringify(venue.arrivalDetails ?? null)} venue={venue} onSave={onSave} />
       <PhotosEditor venue={venue} />
       <AddonsEditor venue={venue} />
       <WhatsAppEditor venueId={venue.id} isOwner={isOwner} />

@@ -1,22 +1,29 @@
 import { directionsUrl } from "./booking-links";
+import { storedArrivalDetails, type ArrivalDetails, type ArrivalPin } from "./arrival-details";
 import type { Amenity } from "./facilities";
 import { slotStartsAt } from "./time";
 import type { Booking, Venue } from "./types";
 
 const ARRIVAL_AMENITIES = ["free_parking", "paid_parking", "transit", "wheelchair"] as const satisfies readonly Amenity[];
 export type ArrivalAmenity = (typeof ARRIVAL_AMENITIES)[number];
-export type ArrivalVenue = { address: string; lat: number | null; lng: number | null; amenities: ArrivalAmenity[] };
+export type ArrivalVenue = { address: string; lat: number | null; lng: number | null; amenities: ArrivalAmenity[]; arrivalDetails?: ArrivalDetails };
 
 /** Only the venue destination and reported facilities; never booking or player credentials. */
-export function arrivalVenue(venue: Pick<Venue, "address" | "lat" | "lng" | "amenities">): ArrivalVenue {
+export function arrivalVenue(venue: Pick<Venue, "address" | "lat" | "lng" | "amenities" | "arrivalDetails">): ArrivalVenue {
   const pin = typeof venue.lat === "number" && Number.isFinite(venue.lat) && Math.abs(venue.lat) <= 90 &&
     typeof venue.lng === "number" && Number.isFinite(venue.lng) && Math.abs(venue.lng) <= 180;
+  const details = storedArrivalDetails(venue.arrivalDetails);
   return { address: venue.address?.trim() ?? "", lat: pin ? venue.lat : null, lng: pin ? venue.lng : null,
-    amenities: ARRIVAL_AMENITIES.filter(a => venue.amenities?.includes(a)) };
+    amenities: ARRIVAL_AMENITIES.filter(a => venue.amenities?.includes(a)), ...(details ? { arrivalDetails: details } : {}) };
 }
 
 export function arrivalDirections(venue: ArrivalVenue): string | null {
   return directionsUrl(arrivalVenue(venue));
+}
+
+/** Explicitly selected parking/entrance destination, never the booking or device location. */
+export function arrivalPinDirections(pin: ArrivalPin): string | null {
+  return directionsUrl(arrivalVenue({ address: "", lat: pin.lat, lng: pin.lng, amenities: [] }));
 }
 
 type ArrivalBooking = Pick<Booking, "status" | "noShow" | "releasedUnpaid" | "holdUntil" | "paymentStatus" | "endsAt" | "date" | "endHour">;
