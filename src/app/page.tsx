@@ -32,7 +32,7 @@ import { cookies } from "next/headers";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { usualFor } from "@/lib/usual";
 import { playerPreferences } from "@/lib/player-preferences-read";
-import { defaultPreferences, preferredSport } from "@/lib/player-preferences";
+import { defaultPreferences, preferredSport, wantsActivity } from "@/lib/player-preferences";
 import { PreferenceShortcuts } from "@/components/PreferenceShortcuts";
 import { YourUsual } from "@/components/YourUsual";
 import { favouriteIds } from "@/lib/favourites";
@@ -267,7 +267,7 @@ export default async function HomePage({
         <UpcomingActivityPreview rows={remainingUpcoming(upcoming.rows, upcoming.next)} />
         {!upcoming.next && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
       </>}
-      {(usual.length > 0 || (user && marketplace && prefs.enabled)) && <YourUsual reserve={usual.length > 0} continuity={marketplace} />}
+      {(usual.length > 0 || (user && marketplace && (wantsActivity(prefs, "court") || wantsActivity(prefs, "social") || wantsActivity(prefs, "learning")))) && <YourUsual reserve={usual.length > 0} continuity={marketplace} />}
 
       {favouriteCards.length > 0 && (
         <section aria-labelledby="home-favourites-title" data-testid="home-favourites">
