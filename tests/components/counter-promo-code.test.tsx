@@ -158,6 +158,36 @@ describe("the desk's counter code field", () => {
     expect(screen.getByRole("button", { name: "Scan QR code" })).toBeTruthy();
   });
 
+  it("inside the booking form, as on the counter's booking sheet, Enter and Check code check the code and never submit the booking", async () => {
+    // The rendered review of 15 December 2026 found a form of its own here, inside BookingBoard's form: the parser drops
+    // the inner one, so pressing Check code sent the booking page itself and the code was never asked about.
+    const outerSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    const onApplied = vi.fn();
+    render(
+      <LanguageProvider locale="en">
+        <form onSubmit={outerSubmit}>
+          <CounterPromoEntry venueId={7} applied={null} onApplied={onApplied} onCleared={vi.fn()} />
+        </form>
+      </LanguageProvider>
+    );
+    const input = screen.getByTestId("cpromo-desk-input");
+    expect(input.closest("form")?.querySelectorAll("form")).toHaveLength(0);
+    fireEvent.change(input, { target: { value: "123456" } });
+    answer("POST /api/admin/counter-promo", true, { ok: true, permissionId: 42, customer: "Aisyah K.", promo: { code: "HELLO5", description: "x", kind: "amount", value: 5 }, secondsLeft: 420 });
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    input.dispatchEvent(enter);
+    await flush();
+    expect(enter.defaultPrevented).toBe(true);
+    expect(calls.filter((c) => c.url === "/api/admin/counter-promo")).toHaveLength(1);
+    expect(outerSubmit).not.toHaveBeenCalled();
+    expect(onApplied).toHaveBeenCalledWith(expect.objectContaining({ permissionId: 42 }));
+  });
+
+  it("Check code is a button of its own, not a submit of the form around it", () => {
+    desk();
+    expect((screen.getByRole("button", { name: "Check code" }) as HTMLButtonElement).type).toBe("button");
+  });
+
   it.each([
     ["PROMO_COUNTER_INVALID", "That code is not right. Check the six digits with the customer."],
     ["PROMO_COUNTER_EXPIRED", "This code has expired or was replaced. Ask the customer to show the code on their phone now."],

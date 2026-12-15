@@ -561,7 +561,7 @@ export function ScheduleTab({
                               : slot.blockedPlaces
                                 ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
                                 : slot.status === "past"
-                                ? "bg-slate-50 text-slate-300 hover:bg-slate-100"
+                                ? "bg-slate-50 text-fg-muted hover:bg-slate-100"
                                 : "bg-white text-slate-500 ring-1 ring-inset ring-slate-200 hover:bg-brand-50 hover:ring-brand-400"
                         }`}
                       >

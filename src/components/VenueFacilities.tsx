@@ -35,7 +35,9 @@ export function VenueFacilities({ t, venue }: { t: T; venue: Venue & { courts: C
           ].filter(Boolean);
           return (
             <li key={s.sport} className="flex items-baseline justify-between gap-x-3">
-              {/* The details wrap in their own column; the price keeps its place at the right of the first line. */}
+              {/* The details wrap in their own column; the price keeps its place at the right of the first line, on one line from
+                  `sm` up; on a phone a long price (*dari RM12 sejam bagi setiap gelanggang*) wraps in half the row rather than
+                  widening the page. */}
               <span className="min-w-0">
                 <span className="font-medium">
                   <ActivityGlyph sport={s.sport} /> {sportLabel(t, s.sport)}
@@ -43,7 +45,7 @@ export function VenueFacilities({ t, venue }: { t: T; venue: Venue & { courts: C
                 {parts.length > 0 && <span className="text-slate-500"> · {parts.join(" · ")}</span>}
               </span>
               {price && (
-                <span className="shrink-0 whitespace-nowrap font-medium text-brand-700" data-testid="facility-from">
+                <span className="max-w-[50%] shrink-0 text-right font-medium text-brand-700 sm:max-w-none sm:whitespace-nowrap" data-testid="facility-from">
                   {priceText(t, price)}
                 </span>
               )}

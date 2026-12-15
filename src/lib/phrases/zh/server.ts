@@ -352,7 +352,7 @@ const ZH: Record<keyof typeof server, string> = {
   // The self check-in poster (ADR 0097)
   "pst.title": "在此签到",
   "pst.scan": "用手机相机扫描",
-  "pst.step1": "扫描二维码，或输入下方网址",
+  "pst.step1": "扫描二维码，或输入上方网址",
   "pst.step2": "登录您的账户",
   "pst.step3": "选择您的会员资格或通行证并签到",
   "pst.orType": "或输入",

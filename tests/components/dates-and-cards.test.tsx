@@ -63,11 +63,15 @@ describe("a date written beside its field", () => {
 });
 
 describe("a venue's facilities", () => {
-  it("keep each price on one line at the right, whatever the length of the details", () => {
+  it("keep each price at the right, on one line from sm up and within half the row on a phone, whatever the length of the details", () => {
     const court = (id: number) => ({ id, venueId: 1, name: `Court ${id}`, sport: "tennis", activities: [], offPeakRate: 25, peakRate: 30, capacity: 1, setting: "outdoor", floodlit: true, surface: "hard", aircon: false });
     render(<VenueFacilities t={translator("en")} venue={{ id: 1, name: "Arena", amenities: [], courts: [court(1), court(2)] } as never} />);
     const from = screen.getByTestId("facility-from");
-    expect(from.className).toContain("whitespace-nowrap");
+    // One line from `sm` up; on a phone a long price (Malay's is) wraps in at most half the row, never widening the page.
+    expect(from.className.split(" ")).toContain("sm:whitespace-nowrap");
+    expect(from.className.split(" ")).not.toContain("whitespace-nowrap");
+    expect(from.className.split(" ")).toContain("max-w-[50%]");
+    expect(from.className).toContain("text-right");
     expect(from.className).toContain("shrink-0");
     expect(from.parentElement!.className).not.toContain("flex-wrap");
   });

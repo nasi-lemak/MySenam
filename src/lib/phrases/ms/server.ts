@@ -362,7 +362,7 @@ const MS: Record<keyof typeof server, string> = {
   // The self check-in poster (ADR 0097)
   "pst.title": "Daftar masuk di sini",
   "pst.scan": "Imbas dengan kamera telefon anda",
-  "pst.step1": "Imbas kod ini, atau taip alamat di bawah",
+  "pst.step1": "Imbas kod ini, atau taip alamat di atas",
   "pst.step2": "Log masuk ke akaun anda",
   "pst.step3": "Pilih keahlian atau pas anda dan daftar masuk",
   "pst.orType": "Atau taip",

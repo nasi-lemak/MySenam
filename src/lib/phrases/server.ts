@@ -370,7 +370,7 @@ export default english({
   // The self check-in poster (ADR 0097)
   "pst.title": "Check in here",
   "pst.scan": "Scan with your phone camera",
-  "pst.step1": "Scan the code, or type the address below",
+  "pst.step1": "Scan the code, or type the address above",
   "pst.step2": "Sign in to your account",
   "pst.step3": "Choose your membership or pass and check in",
   "pst.orType": "Or type",

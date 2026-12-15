@@ -182,16 +182,16 @@ export default function CounterPromoEntry({
   }
 
   const ready = readCounterCode(digits) !== null;
+  function submitCode() {
+    const code = readCounterCode(digits);
+    if (code && !busy) void check(code);
+  }
   return (
     <div className="basis-full space-y-1" data-testid="cpromo-desk">
-      <form
-        className="flex flex-wrap items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const code = readCounterCode(digits);
-          if (code) void check(code);
-        }}
-      >
+      {/* A group, not a form: this sits inside the booking form (components/BookingBoard.tsx), and a form inside a form
+          is dropped by the HTML parser, so its submit would send the booking page itself. Enter here checks the code
+          and goes no further. */}
+      <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t("cpromo.deskLabel")}>
         <label className="text-xs">
           <span className="block">{t("cpromo.deskLabel")}</span>
           <input
@@ -204,11 +204,16 @@ export default function CounterPromoEntry({
             autoComplete="off"
             spellCheck={false}
             maxLength={7}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              submitCode();
+            }}
             className="block min-h-11 w-36 rounded-md border border-slate-300 px-2 font-mono text-lg tracking-widest"
             data-testid="cpromo-desk-input"
           />
         </label>
-        <button type="submit" disabled={busy || !ready} className="min-h-11 rounded-md bg-brand-700 px-3 font-semibold text-white disabled:opacity-50">
+        <button type="button" onClick={submitCode} disabled={busy || !ready} className="min-h-11 rounded-md bg-brand-700 px-3 font-semibold text-white disabled:opacity-50">
           {t("cpromo.deskCheck")}
         </button>
         {camera === "on" ? (
@@ -220,7 +225,7 @@ export default function CounterPromoEntry({
             {t("cpromo.deskScan")}
           </button>
         )}
-      </form>
+      </div>
       <div className={camera === "on" ? "relative w-56 overflow-hidden rounded-lg bg-brand-950" : "hidden"}>
         <video ref={videoRef} className="aspect-square w-full object-cover" playsInline muted aria-hidden="true" />
         <canvas ref={canvasRef} className="hidden" />

@@ -871,7 +871,7 @@ const MS: Record<keyof typeof common, string> = {
   "fav.saved": "{venue} ada dalam kegemaran anda.",
   "fav.removed": "{venue} tiada lagi dalam kegemaran anda.",
   "fav.failed": "Tiada perubahan. Sila cuba lagi.",
-  "fav.signIn": "Log masuk untuk menyimpan {venue} sebagai kegemaran",
+  "fav.signIn": "Simpan {venue} sebagai kegemaran: log masuk dahulu",
   "nextFree.today": "Kosong seterusnya hari ini {time}",
   "nextFree.tomorrow": "Kosong seterusnya esok {time}",
   "nextFree.on": "Kosong seterusnya {day} {time}",
