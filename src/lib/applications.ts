@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { getDb } from "./db";
 import { hashPassword } from "./auth";
 import { createVenue } from "./store";
+import { venueSuspension, type SuspensionKind } from "./suspensions";
 import { copyBranchSetup, type BranchCopy } from "./branch-copy";
 import { emailConfig } from "./transports";
 import { baseUrl, drainOutbox, emailPlain, transportOverridden } from "./outbox";
@@ -570,7 +571,8 @@ async function goLiveNeeds(venueId: number): Promise<StaffText[]> {
 export interface GoLiveStatus {
   state: ListingState;
   /** Why it is off the marketplace, if it is. */
-  suspension: { by: "payment" | "owner"; reason: string | null } | null;
+  /** `kind`: what its doors do meanwhile (ADR 0105): a commercial or administrative suspension lets what customers hold in, a security one nobody. */
+  suspension: { by: "payment" | "owner"; reason: string | null; kind: SuspensionKind } | null;
   /** Its request: 'draft' until it asks, then 'pending', 'approved' or 'rejected'. */
   request: { status: ApplicationStatus; reason: string | null } | null;
   missing: string[];
@@ -592,7 +594,7 @@ export async function goLiveStatus(venueId: number): Promise<GoLiveStatus | null
   const needs = listing.publishedAt === null ? await goLiveNeeds(venueId) : [];
   return {
     state: listingState(listing),
-    suspension: held ? { by: held.suspended_by ?? "payment", reason: held.suspended_reason } : null,
+    suspension: held ? { by: held.suspended_by ?? "payment", reason: held.suspended_reason, kind: (await venueSuspension(venueId))?.kind ?? "administrative" } : null,
     request: row ?? null,
     missing: needs.map(englishOf),
     missingPhrases: needs,

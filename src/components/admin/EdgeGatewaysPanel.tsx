@@ -76,6 +76,7 @@ export default function EdgeGatewaysPanel({ venueId }: { venueId: number }) {
             <span className="font-semibold break-all">{g.name}</span>
             <StatusPill tone={tone[g.status]}>{t(`edge.status.${g.status}`)}</StatusPill>
           </div>
+          {g.broad && <p className="text-xs font-medium text-amber-800">{t("gw.broadHealth")}</p>}
           <p className="text-xs text-slate-600">{g.lastSeenMs === null ? t("edge.never") : t("edge.seen", { time: clock.when(new Date(g.lastSeenMs).toISOString(), venueId) })}</p>
           {g.report && <div className="mt-2 space-y-2">
             <p className="text-sm">{t("edge.version", { version: g.report.version })} · {t(g.report.mode === "apply" ? "edge.apply" : "edge.dry")}</p>

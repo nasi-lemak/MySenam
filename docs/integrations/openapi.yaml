@@ -254,9 +254,10 @@ paths:
   /edge/heartbeat:
     post:
       tags: [devices]
-      summary: Report latest edge health with an explicitly registered venue-owned occupancy key
-      description: Exact occupancy scope only. No hardware commands returned.
+      summary: Report latest edge health with a gateway's health key, or a registered venue-wide occupancy key
+      description: A gateway's own health key (scope health, ADR 0106), or a venue-wide occupancy key registered before gateways had keys of their own. No hardware commands returned.
       security:
+        - apiKey: [health]
         - apiKey: [occupancy]
       requestBody:
         required: true
@@ -529,7 +530,8 @@ components:
         A venue's key. Scopes, each reaching what the one before it does except entry: availability (the venue and availability),
         occupancy (also what occupies each court, bookings without anything personal, the change feed; `ms_o_` keys), read (bookings
         whole, the waiting lists), write (books, cancels, takes people off, queues; a test key's bookings are tests). entry stands
-        apart: the entry endpoints and nothing else.
+        apart: the entry endpoints and nothing else. health (`ms_h_` keys, a gateway's only) reports the gateway's health and reads
+        nothing. A gateway's occupancy key reads only the courts it was given, on /venue, /bookings, /occupancy and /changes.
   parameters:
     Code:
       name: code

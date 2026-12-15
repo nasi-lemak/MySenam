@@ -114,6 +114,8 @@ const en = {
   "live.suspendedBody": "Customers cannot find, book or pay it online until the platform owner lifts this. Bookings already made stand, and you can still use your dashboard. Reply to the email we sent you to talk to us.",
   "live.unlisted": "{name} is off the marketplace",
   "live.unlistedBody": "An invoice is more than 14 days overdue, so customers cannot find, book or pay it online. Bookings already made stand. Pay it under {place} → Billing and it is back straight away.",
+  "live.doorsHeld": "Doors and the self check-in still let in what customers already hold: their bookings, passes, day passes and memberships. Nothing new is sold, at the counter or online.",
+  "live.doorsSecurity": "Suspended for security: doors, turnstiles and the self check-in let nobody in, whatever they hold, until the platform owner lifts it. Anybody inside can always leave: exits are the building's own.",
   "live.waiting": "{name} is waiting to go live",
   "live.draft": "{name} is a draft: only you and your staff can see it",
   "live.waitingBody": "We are checking it, and will email you once it is live. You can keep setting it up meanwhile.",

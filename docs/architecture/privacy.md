@@ -919,6 +919,14 @@ A venue's own door, turnstile or gate may ask MySenam whether a person may enter
   it is kept as door codes shown are, 180 days, then deleted; erasing the account
   removes its id from them. The account's export lists them (`doorEvents`). Somebody let
   in on the record is an entry or a check-in, kept as those are (above).
+- **A reversed admission** (`entry_reversals`, migration 0461) holds the entry it
+  reverses, the member of staff by name, the reason, an optional note of up to 200
+  characters and what was given back: nothing about the customer, whom the entry
+  names. It goes with its entry (kept as entries are, then deleted with it). Staff are
+  asked not to put personal details in the note.
+- **The desk's door events** show the venue's own staff the device events and
+  reversals with the person as first name and initial and a booking by its code:
+  never a number, an email, a full name or a credential.
 - **Nothing on the device.** No list of members or codes is given to a device to work
   offline: the door asks each time, and fails closed when it cannot.
 - **A booking's QR** (its check-in token) is a door credential too, and is passed round

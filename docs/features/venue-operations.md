@@ -1389,10 +1389,77 @@ asks the same functions the customer letting themself in asks.
 **Recorded is not passed through.** A door asking with `record` lets the person in on
 the record (and spends a pass's entry) before they go through. Where the door then
 does not open, or its answer was lost (the edge client says `outcome_unknown`), the
-entry stays in *Here now* as *came in by the door*: staff *Check out* one who is not
-there. A pass's entry spent that way is not given back by checking out (known
-limitation B178). A second scan while in is `already_in`, never a second
-entry.
+entry stays in *Here now* as *came in by the door* until staff reverse it
+([below](#reversing-a-doors-admission)) or check it out. A second scan while in is
+`already_in`, never a second entry. MySenam never learns whether anybody went through:
+no door reports a passage, so a lost answer is no proof that nobody entered, and a
+reversal is no proof that they left.
+
+**Suspended venues.** What a suspension does at the door depends on its kind
+([ADR 0105](../architecture/decisions/0105-door-admission-reversal-and-suspension-kinds.md);
+`venueSuspension` in `src/lib/suspensions.ts`). A hold for an unpaid invoice
+(*commercial*) and the platform owner's *administrative* suspension keep letting in
+what customers already hold (a booking, membership, pass, day pass or travel visit),
+at the door, the self check-in and the desk, and sell nothing new: the desk's walk-in
+entry is refused (`NBK_SUSPENDED_NO_SALE`), as are counter sales and keys that write.
+A *security* suspension (the owner's choice under *Venues*, for compromised keys or a
+gateway, or another reason the doors must stop) lets nobody in by a door (reason
+`suspended`), the self check-in or the desk (`VENUE_SECURITY_SUSPENDED`), whatever they
+hold; exits still close entries, and the venue's own hardware always lets people out.
+Lifting it puts the doors back. The desk's door events and the go-live banner say
+which kind holds and what the doors do meanwhile.
+
+### Reversing a door's admission
+
+The person scanned, the door said yes, and they could not go through: the door did not
+open, they turned back, the answer was lost or somebody scanned by mistake. A member of
+the venue's staff (desk or manager) reverses it from the row in
+[recent door events](#recent-door-events) (`src/lib/entry-reversals.ts`,
+`POST /api/admin/door-events`, migration 0461; [ADR 0105](../architecture/decisions/0105-door-admission-reversal-and-suspension-kinds.md)):
+
+- **Within 15 minutes** of the admission (`REVERSAL_WINDOW_MINUTES`); after that it is
+  checked out like any entry.
+- **A door's admission only** (channel `device`): a desk or self check-in entry is
+  checked out instead, and a booking's arrival at a door spent nothing, so has nothing
+  to reverse.
+- **A reason from the list** (*The door or turnstile did not open*, *They turned back*,
+  *The door's answer was lost*, *Scanned by mistake*, *Something else*, which needs a
+  note of up to 200 characters).
+- **Exactly what it spent comes back, once:** a pass's entry (a ledger line `+1` with
+  this entry's id), a day pass's day where this admission used it, or a travel visit's
+  day where no other travel entry that day still counts it; a membership spent nothing.
+  The entry is closed as `reversed`, so it leaves *Here now*, the occupancy count, the
+  day's entries and the month's travel visits.
+- **Refused** where a door saw the person afterwards (out through an exit: they were
+  inside; or let through again), or they were let in again anywhere at the venue since.
+- **Once:** under the entry's row lock and a unique reversal per entry; a second
+  request, or two staff at once, gets the first reversal back (`already`) and nothing
+  is given back twice. Logged as `entry.reversed` (who, when, why, what came back).
+
+A reversal records staff's word that the person did not pass; MySenam cannot check it,
+and emergency egress is the venue's hardware, untouched by any of this.
+
+### Recent door events
+
+Under *Bookings*, beside *Entry without booking*, at a venue with a door key or door
+events: the venue's own desk and managers see what its doors were answered, newest
+first, 50 at a time with *Show older* (`src/lib/door-events.ts`,
+`GET /api/admin/door-events`, `src/components/admin/DoorEvents.tsx`). Each row has the
+time in the venue's time zone, a status pill in words (*Let in*, *Let in, reversed*,
+*Refused*, *Went out*, *Admission reversed*), the person as first name and initial or
+a booking by its code, the door, and the reason in words (a refusal's, or a
+reversal's with who did it, what came back and the note). A recorded admission says
+the door does not tell MySenam whether they went through; one only asked says nothing
+was recorded. Filters: kind, door, a day and a time of day. It refreshes every 20
+seconds while no reversal is being written, and fits a tablet.
+
+Never shown: a credential, PIN or token (none is kept), a phone number, an email or a
+full name. Kept as the door log is (180 days) and reversals as their entry (365 days)
+([privacy](../architecture/privacy.md#doors-and-turnstiles)).
+
+**Not shown, because MySenam has no record of it:** a confirmed passage, an outcome the
+door never received (*outcome unknown* is the gateway's own), a gateway that could not
+reach MySenam, and a lock's or turnstile's own feedback (known limitation B191).
 
 **What the door is told** is allowed or not, a reason, until when and, when allowed,
 the first name and initial: never a number, an email or a full name. Every answer is
@@ -1416,7 +1483,12 @@ induction, paid, the window; a booking's QR exit at another court closing nothin
 booking's QR telling whoever scans the check-in page nothing but the first name, time and
 code; the account's code finding its booking; another venue's
 booking and a short code refused; the account's route), `tests/components/entry-pass.test.tsx`
-and `tests/components/integrations-panel.test.tsx`.
+and `tests/components/integrations-panel.test.tsx`. Reversals and door events:
+`tests/entry-reversals.test.ts` (a pass's entry, a day pass's day, a travel visit and a
+membership; twice and two at once; the window; refused after an exit, a second pass or a
+desk entry; reasons and notes; another venue's staff; the view's kinds, filters, pages,
+names and redaction) and `tests/components/door-events.test.tsx`. Suspension kinds:
+`tests/suspension-kinds.test.ts`.
 
 ## People needing attention
 

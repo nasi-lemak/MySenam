@@ -2,6 +2,7 @@
 
 import { readJson } from "@/lib/read-response";
 import EdgeGatewaysPanel from "./EdgeGatewaysPanel";
+import GatewaysPanel from "./GatewaysPanel";
 import { useInUse } from "./MoreSettings";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AiPersonalData } from "@/lib/ai-personal-data";
@@ -159,8 +160,9 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
 
       <h3 className="mt-4 font-semibold">{t("int.keys")}</h3>
       <ul className="mt-1 divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
-        {keys.length === 0 && <li className="p-2 text-slate-500">{t("int.noneYet")}</li>}
-        {keys.map((k) => (
+        {/* A gateway's own keys are listed with their gateway, under Gateways (ADR 0106); null or absent: one of the venue's own. */}
+        {keys.filter((k) => k.gatewayId == null).length === 0 && <li className="p-2 text-slate-500">{t("int.noneYet")}</li>}
+        {keys.filter((k) => k.gatewayId == null).map((k) => (
           <li key={k.id} className={`flex flex-wrap items-center justify-between gap-2 p-2 ${k.revokedAt ? "text-slate-500" : ""}`}>
             <span>
               <span className="font-medium">{k.name}</span> · <code>{k.prefix}…</code> · {k.scope === "write"
@@ -177,6 +179,12 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
               {k.scope === "entry" && (
                 <span className="block text-xs text-slate-500">
                   {k.entryCourtId ? t("int.doorOnly", { door: doors.find((d) => d.id === k.entryCourtId)?.name ?? `#${k.entryCourtId}` }) : t("int.doorAny")}
+                </span>
+              )}
+              {/* Venue-wide where a device needs less (ADR 0106): it keeps working; a gateway's own keys replace it. */}
+              {k.broad && !k.revokedAt && (
+                <span className="block text-xs font-medium text-amber-800" data-testid="broad-key">
+                  {t(k.scope === "entry" ? "gw.broadEntry" : "gw.broadOccupancy")}
                 </span>
               )}
               <span className="block text-xs text-slate-500">
@@ -305,6 +313,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
         </label>
       </div>
 
+      {venueId > 0 && <GatewaysPanel key={`gw${venueId}`} venueId={venueId} />}
       {venueId > 0 && <EdgeGatewaysPanel key={venueId} venueId={venueId} />}
       <h3 className="mt-4 font-semibold">{t("int.webhooks")}</h3>
       <p className="text-xs text-slate-500">

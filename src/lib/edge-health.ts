@@ -12,6 +12,8 @@ export type EdgeReport = {
 export type EdgeGateway = {
   keyId: number;
   name: string;
+  /** Reported with a venue-wide occupancy key rather than a gateway's own health key (ADR 0106): it works, and should be replaced. */
+  broad: boolean;
   status: "disabled" | "waiting" | "stale" | "degraded" | "reporting";
   lastSeenMs: number | null;
   report: EdgeReport | null;
@@ -43,11 +45,16 @@ export function edgeStatus(enabled: boolean, last: number | null, report: EdgeRe
   if (report.snapshot !== "ok" || report.circuits.some(c => c.state === "fault" || c.state === "not_checked")) return "degraded";
   return "reporting";
 }
-const eligible = "k.scope = 'occupancy' AND k.ownership = 'venue' AND k.revoked_at IS NULL";
+/**
+ * A key that may report: a gateway's own health key (ADR 0106, registered when the gateway is made: lib/venue-gateways.ts), or a
+ * venue-owned occupancy key registered by hand, as every gateway was before it had keys of its own.
+ */
+const eligible = "k.scope IN ('occupancy', 'health') AND k.ownership = 'venue' AND k.revoked_at IS NULL";
+/** Register a venue-wide occupancy key as a gateway's (the older way; a gateway made under Gateways has its own health key). */
 export async function registerEdgeGateway(venueId: number, keyId: number): Promise<boolean> {
   const result = await getDb().prepare(
     `INSERT INTO edge_gateways (key_id)
-      SELECT k.id FROM venue_api_keys k WHERE k.id = ? AND k.venue_id = ? AND ${eligible}
+      SELECT k.id FROM venue_api_keys k WHERE k.id = ? AND k.venue_id = ? AND ${eligible} AND k.scope = 'occupancy' AND k.gateway_id IS NULL
       ON CONFLICT (key_id) DO NOTHING`
   ).run(keyId, venueId);
   return result.changes === 1;
@@ -59,16 +66,17 @@ export async function removeEdgeGateway(venueId: number, keyId: number): Promise
 }
 export async function edgeGateways(venueId: number, now = Date.now()): Promise<EdgeGateway[]> {
   const rows = await getDb().prepare(
-    `SELECT k.id, k.name, e.last_seen_ms, e.report,
+    `SELECT k.id, COALESCE(g.name, k.name) AS name, k.scope, e.last_seen_ms, e.report,
       (${eligible} AND v.suspended_at IS NULL AND b.suspended_at IS NULL) AS enabled
       FROM edge_gateways e JOIN venue_api_keys k ON k.id = e.key_id
       JOIN venues v ON v.id = k.venue_id LEFT JOIN businesses b ON b.id = v.business_id
+      LEFT JOIN venue_gateways g ON g.id = k.gateway_id
       WHERE k.venue_id = ? ORDER BY k.id DESC`
-  ).all(venueId) as { id: number; name: string; last_seen_ms: number | null; report: unknown; enabled: boolean }[];
+  ).all(venueId) as { id: number; name: string; scope: string; last_seen_ms: number | null; report: unknown; enabled: boolean }[];
   return rows.map(r => {
     const report = parseEdgeReport(typeof r.report === "string" ? JSON.parse(r.report) : r.report);
     const last = r.last_seen_ms === null ? null : Number(r.last_seen_ms);
-    return { keyId: r.id, name: r.name, lastSeenMs: last, report, status: edgeStatus(r.enabled, last, report, now) };
+    return { keyId: r.id, name: r.name, broad: r.scope === "occupancy", lastSeenMs: last, report, status: edgeStatus(r.enabled, last, report, now) };
   });
 }
 /** No client timestamp, venue ID, secret, or arbitrary diagnostic text is accepted.

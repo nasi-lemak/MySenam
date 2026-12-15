@@ -730,7 +730,11 @@ function VenueStanding({
       : venue.suspendedAt === null
         ? { text: t("vn.live"), tone: "bg-emerald-50 text-emerald-700" }
         : venue.suspendedBy === "owner"
-          ? { text: t("vn.suspended", { reason: venue.suspendedReason ?? t("vn.byOwner") }), tone: "bg-red-50 text-red-700" }
+          ? {
+              // Which kind (ADR 0105): for security the doors let nobody in; otherwise what customers hold still lets them in.
+              text: t(venue.suspensionKind === "security" ? "vn.suspendedSecurity" : "vn.suspended", { reason: venue.suspendedReason ?? t("vn.byOwner") }),
+              tone: "bg-red-50 text-red-700",
+            }
           : { text: t("vn.overdue"), tone: "bg-red-50 text-red-700" };
   const pinText: PinPickerText = {
     label: t("vn.pinLabel"),
@@ -744,10 +748,10 @@ function VenueStanding({
     locationFailed: t("vn.pinLocationFailed"),
   };
 
-  async function suspend() {
+  async function suspend(kind: "administrative" | "security" = "administrative") {
     const reason = await askText({
-      title: t("vn.suspendPrompt", { name: venue.name }),
-      body: t("vn.suspendBody"),
+      title: t(kind === "security" ? "vn.suspendSecurityPrompt" : "vn.suspendPrompt", { name: venue.name }),
+      body: t(kind === "security" ? "vn.suspendSecurityBody" : "vn.suspendBody"),
       label: t("vn.suspendWhy"),
       required: true,
       multiline: true,
@@ -756,7 +760,7 @@ function VenueStanding({
       tone: "danger",
     });
     if (!reason) return;
-    await onSave("/api/admin/suspensions", "POST", { venueId: venue.id, action: "suspend", reason }, t("vn.isSuspended", { name: venue.name }));
+    await onSave("/api/admin/suspensions", "POST", { venueId: venue.id, action: "suspend", reason, kind }, t("vn.isSuspended", { name: venue.name }));
   }
 
   // A venue held for an unpaid invoice is put back by giving the invoice time (a date and a reason, kept in the activity log): never
@@ -807,9 +811,14 @@ function VenueStanding({
               {t("fx11.vn.giveTime")}
             </button>
           ) : (
-            <button onClick={suspend} className="text-xs font-medium text-red-700 underline">
-              {t("vn.suspend")}
-            </button>
+            <>
+              <button onClick={() => void suspend()} className="text-xs font-medium text-red-700 underline">
+                {t("vn.suspend")}
+              </button>
+              <button onClick={() => void suspend("security")} className="text-xs font-medium text-red-700 underline">
+                {t("vn.suspendSecurity")}
+              </button>
+            </>
           )
         )}
       </div>

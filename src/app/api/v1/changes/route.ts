@@ -11,14 +11,15 @@ export const dynamic = "force-dynamic";
  * it; an occupancy key sees nothing personal (migration 0380).
  */
 export async function GET(req: NextRequest) {
-  const caller = await apiCaller(req, "occupancy");
+  // A gateway's occupancy key is told of its own courts only (ADR 0106).
+  const caller = await apiCaller(req, "occupancy", { courtScoped: true });
   if (caller instanceof NextResponse) return caller;
   const q = req.nextUrl.searchParams;
   const limitRaw = q.get("limit");
   const limit = limitRaw === null ? undefined : Number(limitRaw);
   if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > MAX_CHANGES))
     return NextResponse.json({ error: `limit is a whole number from 1 to ${MAX_CHANGES}.` }, { status: 400 });
-  const answer = await changesAfter(caller.venueId, caller.scope, { after: q.get("after"), limit });
+  const answer = await changesAfter(caller.venueId, caller.scope, { after: q.get("after"), limit, courtIds: caller.courtIds ?? null });
   if (!answer.ok) return NextResponse.json({ error: answer.error, code: answer.code }, { status: answer.status, headers: { "Cache-Control": "no-store" } });
   return NextResponse.json({ events: answer.events, next: answer.next, more: answer.more }, { headers: { "Cache-Control": "no-store" } });
 }

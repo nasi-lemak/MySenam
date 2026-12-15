@@ -95,7 +95,7 @@ export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** Days with a travel visit by this number at any branch of this venue's business: this month, and whether today is one. */
+/** Days with a travel visit by this number at any branch of this venue's business: this month, and whether today is one. A reversed admission (lib/entry-reversals.ts) is no visit. */
 async function visitsHere(venueId: number, phone: string, date: string, zone: string): Promise<{ used: number; visitedToday: boolean }> {
   const row = (await getDb()
     .prepare(
@@ -104,6 +104,7 @@ async function visitsHere(venueId: number, phone: string, date: string, zone: st
          FROM entries e
         WHERE e.venue_id IN (SELECT b.id FROM venues b JOIN venues h ON COALESCE(b.business_id, -b.id) = COALESCE(h.business_id, -h.id) WHERE h.id = ?)
           AND e.admitted_by = 'travel' AND e.takes_part_as = 'customer' AND phone_key(e.phone) = phone_key(?)
+          AND e.out_reason IS DISTINCT FROM 'reversed'
           AND (e.admitted_at AT TIME ZONE ?)::date >= ?::date AND (e.admitted_at AT TIME ZONE ?)::date <= ?::date`
     )
     .get(zone, zone, date, venueId, phone, zone, `${date.slice(0, 7)}-01`, zone, date)) as { used: number; today: boolean };
@@ -192,9 +193,9 @@ export async function travelThisMonth(venueId: number, date: string, zone: strin
   const row = (await getDb()
     .prepare(
       `SELECT (SELECT COUNT(DISTINCT (phone_key(e.phone), (e.admitted_at AT TIME ZONE ?)::date))::int FROM entries e
-                WHERE e.venue_id = ? AND e.admitted_by = 'travel' AND (e.admitted_at AT TIME ZONE ?)::date BETWEEN ?::date AND ?::date) AS hosted,
+                WHERE e.venue_id = ? AND e.admitted_by = 'travel' AND e.out_reason IS DISTINCT FROM 'reversed' AND (e.admitted_at AT TIME ZONE ?)::date BETWEEN ?::date AND ?::date) AS hosted,
               (SELECT COUNT(DISTINCT (phone_key(e.phone), e.venue_id, (e.admitted_at AT TIME ZONE ?)::date))::int FROM entries e
-                WHERE e.home_venue_id = ? AND e.admitted_by = 'travel' AND (e.admitted_at AT TIME ZONE ?)::date BETWEEN ?::date AND ?::date) AS away`
+                WHERE e.home_venue_id = ? AND e.admitted_by = 'travel' AND e.out_reason IS DISTINCT FROM 'reversed' AND (e.admitted_at AT TIME ZONE ?)::date BETWEEN ?::date AND ?::date) AS away`
     )
     .get(zone, venueId, zone, from, date, zone, venueId, zone, from, date)) as { hosted: number; away: number };
   return { hosted: Number(row.hosted), away: Number(row.away) };

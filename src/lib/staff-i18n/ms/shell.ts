@@ -114,6 +114,8 @@ const ms: Record<keyof typeof en, string> = {
   "live.suspendedBody": "Pelanggan tidak boleh mencari, menempah atau membayarnya dalam talian sehingga pemilik platform menarik balik penggantungan ini. Tempahan yang sudah dibuat kekal, dan anda masih boleh menggunakan papan pemuka anda. Balas e-mel yang kami hantar untuk berbincang dengan kami.",
   "live.unlisted": "{name} telah dikeluarkan dari pasaran",
   "live.unlistedBody": "Satu invois sudah tertunggak lebih 14 hari, jadi pelanggan tidak boleh mencari, menempah atau membayarnya dalam talian. Tempahan yang sudah dibuat kekal. Bayar invois itu di bawah {place} → Bil dan ia kembali serta-merta.",
+  "live.doorsHeld": "Pintu dan daftar masuk sendiri masih membenarkan masuk apa yang pelanggan sudah ada: tempahan, pas, pas harian dan keahlian mereka. Tiada jualan baharu, di kaunter atau dalam talian.",
+  "live.doorsSecurity": "Digantung atas sebab keselamatan: pintu, pintu putar dan daftar masuk sendiri tidak membenarkan sesiapa masuk, walau apa pun yang mereka pegang, sehingga pemilik platform menarik baliknya. Sesiapa di dalam sentiasa boleh keluar: pintu keluar milik bangunan itu sendiri.",
   "live.waiting": "{name} sedang menunggu untuk diaktifkan",
   "live.draft": "{name} masih draf: hanya anda dan kakitangan anda boleh melihatnya",
   "live.waitingBody": "Kami sedang menyemaknya, dan akan menghantar e-mel kepada anda sebaik sahaja ia aktif. Anda boleh terus menyediakannya sementara itu.",

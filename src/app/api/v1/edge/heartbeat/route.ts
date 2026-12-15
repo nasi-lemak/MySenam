@@ -6,11 +6,16 @@ export const dynamic = "force-dynamic";
 const reply = (body: object, status = 200, retry?: string) => NextResponse.json(body, {
   status, headers: { "Cache-Control": "no-store", ...(retry ? { "Retry-After": retry } : {}) },
 });
+/**
+ * A gateway's latest cycle (docs/integrations/external-api.md#edge-gateway-monitoring): from the gateway's own health key
+ * (scope `health`, ADR 0106), or from the venue-wide occupancy key a gateway was registered with before gateways had keys of
+ * their own (still accepted, listed as broad). No other key reports, and nothing is sent back but whether it was taken.
+ */
 export async function POST(req: NextRequest) {
-  const caller = await apiCaller(req, "occupancy");
+  const caller = await apiCaller(req, "health");
   if (caller instanceof NextResponse) return caller;
-  // Higher-scope keys cannot impersonate a dedicated gateway.
-  if (caller.scope !== "occupancy" || caller.suspended) return reply({ error: "Registered occupancy key required." }, 403);
+  // Higher-scope keys cannot impersonate a dedicated gateway (apiCaller lets only a health or occupancy key through).
+  if ((caller.scope !== "health" && caller.scope !== "occupancy") || caller.suspended) return reply({ error: "Registered occupancy key required." }, 403);
   if (Number(req.headers.get("content-length")) > 8192) return reply({ error: "Report too large." }, 413);
   // Read a bounded stream, including requests with no Content-Length.
   const reader = req.body?.getReader();
