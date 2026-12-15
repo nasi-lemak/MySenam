@@ -86,6 +86,7 @@ const ms: Record<keyof typeof en, string> = {
   "srv.offsite.notEncrypted": "Baldi menyimpan data di {location}, di luar {home}: salinan yang dihantar ke luar negara mesti disulitkan dahulu (OFFSITE_ENCRYPTION_PUBLIC_KEY_FILE).",
   // Retention: what is kept and for how long (lib/privacy.ts)
   "srv.ret.phoneCodes": "Kod semakan telefon",
+  "srv.ret.counterPromo": "Kod kaunter pelanggan untuk tawaran kali pertama",
   "srv.ret.enquiries": "Pertanyaan sewaan persendirian",
   "srv.ret.doorCodes": "Kod pintu yang dipaparkan",
   "srv.ret.deviceEvents": "Jawapan yang diberi kepada pintu dan pagar putar pusat",

@@ -86,6 +86,7 @@ const en = {
   "srv.offsite.notEncrypted": "The bucket keeps data in {location}, outside {home}: copies sent abroad must be encrypted first (OFFSITE_ENCRYPTION_PUBLIC_KEY_FILE).",
   // Retention: what is kept and for how long (lib/privacy.ts)
   "srv.ret.phoneCodes": "Phone check codes",
+  "srv.ret.counterPromo": "Customers' counter codes for first-time offers",
   "srv.ret.enquiries": "Private hire enquiries",
   "srv.ret.doorCodes": "Door codes shown",
   "srv.ret.deviceEvents": "Answers given to the venue's doors and turnstiles",

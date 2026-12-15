@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readTime, refusal } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
 import { getActingStaff, canAccessVenue } from "@/lib/admin-auth";
-import { counterPromoUser } from "@/lib/counter-promo-proof";
+import { counterPromoUse } from "@/lib/counter-promo";
 import { mayShowVenue } from "@/lib/listing";
 import { rateLimit } from "@/lib/rate-limit";
 import { courtsForAnyBooking, getCourt, quotePromo, quotePromoWeeks, quoteFor } from "@/lib/store";
@@ -11,7 +11,7 @@ import { MAX_GROUP_COURTS, MAX_SERIES_WEEKS, type Sport } from "@/lib/types";
 import { addDays, isValidDateString } from "@/lib/time";
 import { MAX_NAMED, selectionForAccount } from "@/lib/participant-bookings";
 import { isRefusal } from "@/lib/participants";
-import { memberCover, renewPath, takesPlaces, type MemberLapse } from "@/lib/entitlements";
+import { memberCover, refuse, renewPath, takesPlaces, type MemberLapse } from "@/lib/entitlements";
 
 export const dynamic = "force-dynamic";
 
@@ -180,10 +180,14 @@ export async function GET(req: NextRequest) {
   if (asked) {
     const staff = await getActingStaff(req);
     const atCounter = staff !== null && canAccessVenue(staff, court.venueId);
-    const proof = req.headers.get("x-counter-promo-proof");
+    // The customer's permission at the counter, as this member of staff looked it up (lib/counter-promo.ts): read only
+    // here, so pricing a booking with it never uses it up.
+    const permission = req.headers.get("x-counter-promo-permission");
     const phone = req.headers.get("x-counter-promo-phone") ?? "";
-    const proved = atCounter && proof && !series && !q.get("also") && !q.get("participantIds") && q.get("forOthers") !== "1"
-      ? await counterPromoUser(proof, court.venueId, asked, phone) : null;
+    const use = atCounter && staff && permission && !series && !q.get("also") && !q.get("participantIds") && q.get("forOthers") !== "1"
+      ? await counterPromoUse({ permissionId: permission, adminId: staff.id, venueId: court.venueId, promoCode: asked, phone })
+      : null;
+    const proved = use?.ok ? use.userId : null;
     const customer = atCounter ? proved !== null ? { userId: proved, phone } : null : user ? { userId: user.id, phone: user.phone } : null;
     const said = (checked: Awaited<ReturnType<typeof quotePromo>>) =>
       checked.ok
@@ -192,8 +196,8 @@ export async function GET(req: NextRequest) {
     const hours = (priced.span.end - priced.span.start) / 60;
     const where = { venueId: court.venueId, code: asked, sport: activity ?? court.sport, hours, startMin: priced.span.start, endMin: priced.span.end };
     const checked = await quotePromo({ ...where, date, price: priced.quote.court, customer });
-    promo = proof && (proved === null || (checked.ok && !checked.promo.firstTime))
-      ? { ok: false, code: "PROMO_COUNTER_PROOF", error: "The counter authorization is invalid or expired." }
+    promo = permission && (proved === null || (checked.ok && !checked.promo.firstTime))
+      ? use && !use.ok ? said(use) : { ok: false, code: "PROMO_COUNTER_PROOF", error: refuse("PROMO_COUNTER_PROOF").error }
       : said(checked);
     // A weekly booking: the code on every week, each on its own date and price and in turn for its uses, as the
     // booking will claim it (a week it would not cover is said, with why); a week not booked, nothing.

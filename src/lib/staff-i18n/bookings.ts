@@ -1249,6 +1249,7 @@ const en = {
   "qr.how.someone": "staff",
   "qr.notBooking": "That QR code is not a booking's check-in code.",
   "qr.poster": "That is the venue's self check-in poster, not a booking. Scan the code on the customer's booking.",
+  "qr.counterPromo": "That is a customer's counter code for a first-time offer, not a booking. Enter it on the booking form, under the promo code.",
   "qr.paid": "Paid",
   "qr.toPay": "{amount} still to pay",
   "qr.takeBy": "Take it by:",

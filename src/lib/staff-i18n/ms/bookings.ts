@@ -1232,6 +1232,7 @@ const ms: Record<keyof typeof en, string> = {
   "qr.how.someone": "kakitangan",
   "qr.notBooking": "Kod QR itu bukan kod daftar masuk tempahan.",
   "qr.poster": "Itu poster daftar masuk sendiri tempat ini, bukan tempahan. Imbas kod pada tempahan pelanggan.",
+  "qr.counterPromo": "Itu kod kaunter pelanggan untuk tawaran kali pertama, bukan tempahan. Masukkannya pada borang tempahan, di bawah kod promo.",
   "qr.paid": "Sudah bayar",
   "qr.toPay": "{amount} belum dibayar",
   "qr.takeBy": "Terima melalui:",

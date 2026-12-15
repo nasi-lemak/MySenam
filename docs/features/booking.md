@@ -2542,7 +2542,7 @@ with the heart and listed beside it on the account page.
 The booking grid comes straight after the venue's details and whatever changes
 what can be booked (access notes, launch windows, entries, house rules, the
 notice, closures, outages, approval offers), the grid alone at the `#book`
-anchor; the [counter authorization](pricing.md#first-time-codes) for a first-time code and what
+anchor; the [counter code](pricing.md#a-first-time-code-at-the-counter) for a first-time code and what
 else the venue sells or shows (memberships, passes, coaches, gift vouchers,
 rankings, photos) follow it (`tests/venue-page-order.test.ts`).
 

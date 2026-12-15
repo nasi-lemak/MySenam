@@ -252,6 +252,8 @@ const zh: Record<keyof typeof en, string> = {
   "act.a.integrationChanged": "修改 API 密钥或 Webhook",
   "act.a.promoCreated": "创建优惠码",
   "act.a.promoVoided": "作废优惠码",
+  "act.a.promoCounterLookup": "查询顾客的首次优惠柜台码",
+  "act.a.promoCounterRedeemed": "凭顾客的柜台码在柜台给予首次优惠",
   "act.a.staffAdded": "添加员工",
   "act.a.staffRemoved": "移除员工",
   "act.a.staffRole": "更改角色",

@@ -160,6 +160,8 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "integration.changed": "act.a.integrationChanged",
   "promo.created": "act.a.promoCreated",
   "promo.voided": "act.a.promoVoided",
+  "promo.counter_lookup": "act.a.promoCounterLookup",
+  "promo.counter_redeemed": "act.a.promoCounterRedeemed",
   "staff.added": "act.a.staffAdded",
   "staff.removed": "act.a.staffRemoved",
   "staff.role": "act.a.staffRole",

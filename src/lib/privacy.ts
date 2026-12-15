@@ -100,6 +100,11 @@ export const RETENTION = {
    * Only the last day's count matters (the daily caps).
    */
   phoneCodeDays: 1,
+  /**
+   * A customer's counter code for a first-time offer (lib/counter-promo.ts): who it was for, the venue, the number's key
+   * and which booking used it, good for ten minutes. The booking and the code's use keep what the books need.
+   */
+  counterPromoDays: 1,
   /*
    * Applications to be approved for an activity (lib/approval-retention.ts;
    * docs/architecture/privacy.md#applications-to-be-approved-for-an-activity).
@@ -185,6 +190,14 @@ const RULES: Rule[] = [
     action: "deleted",
     table: "phone_codes",
     where: "created_at < ?",
+  },
+  {
+    // Counter codes for a first-time offer (lib/counter-promo.ts), used or not, and who looked each up.
+    what: said("srv.ret.counterPromo"),
+    days: RETENTION.counterPromoDays,
+    action: "deleted",
+    table: "counter_promo_permissions",
+    where: "created_at < ?::date",
   },
   {
     what: said("srv.ret.enquiries"),

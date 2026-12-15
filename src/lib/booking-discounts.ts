@@ -1,6 +1,6 @@
 import { applyConcession, applyPlaceConcession } from "./concessions";
 import { placeFor, refuse } from "./entitlements";
-import { applyPromo, getBookingById } from "./store";
+import { applyPromo, getBookingById, type CounterPromoAsk } from "./store";
 import type { Booking, Refusal } from "./types";
 import { isValidDateString } from "./time";
 
@@ -29,8 +29,8 @@ export interface AskedDiscounts {
   placeConcessions?: { participantId: number | null; concessionId: number }[];
   /** A promo code, as typed. */
   promoCode?: unknown;
-  /** Verified by the counter route; rechecked at claim, never a booking owner. */
-  counterPromoProof?: string;
+  /** The customer's permission at the counter, as the desk looked it up (lib/counter-promo.ts); checked again and used up at the claim, never the booking's owner. */
+  counterPromo?: CounterPromoAsk;
 }
 
 export interface DiscountOutcome {
@@ -85,7 +85,7 @@ export async function applyAskedDiscounts(bookings: Booking[], asked: AskedDisco
   let discount = 0;
   if (typeof asked.promoCode === "string" && asked.promoCode.trim() !== "") {
     for (const booking of bookings) {
-      const applied = await applyPromo(booking.id, asked.promoCode, asked.counterPromoProof);
+      const applied = await applyPromo(booking.id, asked.promoCode, asked.counterPromo);
       if (!applied.ok) {
         if (!promoError) {
           promoError = applied.error;

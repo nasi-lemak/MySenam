@@ -516,8 +516,8 @@ A code may be **for a first booking only** (*First booking only* when it is made
 `promo_codes.first_time`, migration 0400): `NEWBIE5`. Decided 12 December 2026,
 from the brief's item 9b, by the most conservative reading:
 
-- **Who.** A signed-in account, or a customer's explicit counter promotion
-  authorization (B162 below). A number typed without an account is never
+- **Who.** A signed-in account, or at the counter a customer's
+  [counter code](#a-first-time-code-at-the-counter) (B162). A number typed without an account is never
   enough: guests, unauthorised counter bookings and bookings through a venue's
   API key are refused (`PROMO_FIRST_TIME_SIGN_IN`). An account's number is the one it
   verified where the install checks numbers
@@ -541,26 +541,61 @@ from the brief's item 9b, by the most conservative reading:
   booking and again in the claim's transaction (`firstTimeRefusal` in
   `src/lib/store.ts`).
 
-**The customer's permission at the counter (B162).** A signed-in customer with a currently
-verified phone opens the venue's page, enters its first-time promo code and
-explicitly generates an encrypted, ten-minute authorization. Staff at that
-venue paste it into the full booking form. Quote headers and the booking
-request body carry the proof, not the URL. The claim rechecks the account's
-current verified phone, venue, code and expiry and uses the existing account
-first-time key. It never links the booking to the account or grants staff access
-to its wallet, passes or other records. One chosen court, one date, the
-customer's own booking, no concessions or account/credit/pass payment; a
-refused proof or changed total refuses the booking before payment. The code's
-usual cancellation and usage limits still apply. The venue API remains
-ineligible without a customer identity. Where phone verification is unavailable,
-customers must use their own signed-in online booking. A new account and new
-number with no linked history cannot reliably be identified as a returning
-person; no identity-document collection is added. The venue's page offers the
-permission only while a first-time code is good there (`offersCounterPromoProof`),
-below the booking board; refused because the number is not verified, it links
-to verifying it.
-It is a long string to copy from the customer's phone to the desk
-(`tests/promo-first-time.test.ts`).
+#### A first-time code at the counter
+
+At the counter staff book for the customer, not as them, so the customer gives
+their permission with a **counter code** ([ADR 0110](../architecture/decisions/0110-a-six-digit-counter-code-finds-a-permission-kept-on-the-server.md);
+`src/lib/counter-promo.ts`, migration 0480):
+
+- **The customer.** Signed in, with their current number verified, on the
+  venue's page (offered below the booking board only while a first-time code
+  is good there, `offersCounterPromo`), they type the offer's code and press
+  *Get my counter code*. They see six digits, large enough to read out, a QR
+  code of them and how long they are good, counting down from ten minutes;
+  *Cancel this code* stops it, *Get a new code* replaces it (the old one stops
+  working). The card says when the code has expired, was cancelled or was used
+  at the counter. Refused where the code is no first-time code here
+  (`PROMO_COUNTER_OFFER`), the offer has ended (`PROMO_COUNTER_OFFER_ENDED`),
+  the number is not verified (`PROMO_COUNTER_VERIFY`, with a link to verify
+  it) or the account has had its first booking here (`PROMO_FIRST_TIME_ONLY`).
+  The digits are shown once; reloading the page means getting a new code (B206).
+- **The desk.** Front desk or a manager who may act at the venue, on the
+  counter form's codes, types the six digits or presses *Scan QR code* (the
+  staff scanner's decoding) and *Check code*. A code found shows the
+  customer's first name and initial and the offer (`Aisyah K.: HELLO5, RM5 off,
+  good for 7:12 more`) and puts the offer's code on the form; the quote prices
+  it, and *Book* uses it. Otherwise it says what to do: a wrong code
+  (`PROMO_COUNTER_INVALID`, the same answer whatever is wrong), one expired or
+  replaced (`PROMO_COUNTER_EXPIRED`), one used (`PROMO_COUNTER_USED`), an
+  offer ended or used up, or too many wrong codes (`PROMO_COUNTER_LOCKED`:
+  five in fifteen minutes for one staff account, twenty for the venue's staff
+  together). The booking must be on the number the customer verified
+  (`PROMO_COUNTER_PHONE`), for one court and one date, the customer's own
+  place, with no concession and no account, credit or pass payment; a refused
+  code or a changed total refuses the booking before anything is charged.
+- **What it does and does not do.** The six digits only find a permission
+  kept on the server, bound to the venue, the account, the code and the
+  account's verified number; only the member of staff who looked it up may
+  quote and book with it. Quoting never uses it up; the booking does, once, in
+  the same transaction as the code's use, so of two desks booking the
+  customer's game at once one gets it. Two bookings at different times made at
+  once for the same customer both lose it, each being the other's earlier
+  booking. A booking that does not stand gives the permission back until it
+  expires. It is checked and claimed against the account's first-time key; it
+  never links the booking to the account or opens its wallet, passes or
+  records. Looking a code up and using it are in the staff activity log,
+  without the digits. Permissions are deleted a day after they were made.
+- **Not covered.** A venue's API key never gives a first-time code; where
+  numbers cannot be verified, customers book online themselves; a new account
+  on a new number with no linked history still counts as new; no identity
+  documents are asked for (B162).
+
+Tested in `tests/counter-promo.test.ts` (issuing, a new code and cancelling,
+expiry, the venue, code and number bound, staff of another venue and the
+lockout, quoting without using it, the booking using it once, two desks at
+once, a booking that does not stand, retention) and
+`tests/components/counter-promo-code.test.tsx` (the customer's card and the
+desk's field), on PGlite.
 
 ### A code for several branches
 
