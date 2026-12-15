@@ -29,6 +29,8 @@ export const MS: Record<Phrase, string> = {
   "nav.play": "Main",
   "play.title": "Main bersama",
   "play.metaDescription": "Sertai permainan berhampiran, kenali pemain baharu, atau masuk kejohanan, liga atau tangga anjuran pusat sukan.",
+  "journey.nextActivities": "Aktiviti anda yang seterusnya",
+  "journey.nextClasses": "Kelas dan pelajaran anda yang akan datang",
   "journey.homeTitle": "Apa yang anda ingin lakukan hari ini?",
   "journey.playTitle": "Aktiviti sukan anda",
   "journey.playBody": "Cari permainan seterusnya, urus jemputan dan ikuti pertandingan anda.",
