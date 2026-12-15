@@ -6,6 +6,7 @@ import { minePlaces, PlayGames, PlayLadders, PlayLeagues, PlayTournaments } from
 import { PlayCommunity, PlayHero, PlayModes, YourPlay } from "@/components/play/PlayHub";
 import { PlaySportChips } from "@/components/play/PlaySportChips";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import { SavedDiscovery } from "@/components/SavedDiscovery";
 import Link from "next/link";
 import { orderSports, PLAY_GAMES_SHOWN, perSportShare, playHref, readPlayMode, type PlayMode } from "@/components/play/play-hub";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
@@ -168,6 +169,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
       </section>
 
       <PlayerJourneyLinks page="play" choice={{ sport }} knownSignedIn={signedIn} />
+      {signedIn && sharedId === null && <SavedDiscovery choice={{ sport }} />}
       <PlayCommunity t={t} signedIn={signedIn} sport={sport} />
       {sharedId === null && (
         <div id="opponents" className="scroll-mt-4">
