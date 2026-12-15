@@ -1,5 +1,6 @@
 "use client";
 
+import { PLAYER_LINK } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
@@ -49,11 +50,11 @@ export function PlayerJourneyLinks({ page, choice = {}, knownSignedIn }: {
         ...(page === "booking" ? [] : [{ href: "/my-booking", label: "nav.myBooking" as const }]),
       ];
   return (
-    <nav aria-label={t(page === "home" ? "journey.yourActivities" : "journey.otherWays")} className="rounded-xl border border-slate-200 bg-white px-3 py-2 sm:px-4" data-testid="player-journey-links">
+    <nav aria-label={t(page === "home" ? "journey.yourActivities" : "journey.otherWays")} className="border-t border-line pt-2" data-testid="player-journey-links">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="mr-1 text-sm font-semibold text-fg-muted">{t(page === "home" ? "journey.yourActivities" : "journey.otherWays")}</span>
         {links.map((link) => (
-          <Link key={link.href} href={link.href} prefetch={false} className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50 hover:underline">
+          <Link key={link.href} href={link.href} prefetch={false} className={`${PLAYER_LINK} rounded-md px-2 hover:bg-primary-soft`}>
             {t(link.label)} <span aria-hidden="true">›</span>
           </Link>
         ))}
