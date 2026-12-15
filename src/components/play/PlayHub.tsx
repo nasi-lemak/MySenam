@@ -32,8 +32,8 @@ export function PlayHero({ t, signedIn, findHref }: { t: T; signedIn: boolean; f
   return (
     <section className="flex items-center gap-4 rounded-2xl bg-field px-4 py-4 text-on-field sm:bg-court-lines sm:px-6 sm:py-6" data-testid="play-hero">
       <div className="min-w-0 flex-1">
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{t("play.hero.title")}</h1>
-        <p className="mt-1 max-w-xl text-sm font-medium sm:text-base">{t("play.hero.body")}</p>
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{t(signedIn ? "journey.playTitle" : "play.hero.title")}</h1>
+        <p className="mt-1 max-w-xl text-sm font-medium sm:text-base">{t(signedIn ? "journey.playBody" : "play.hero.body")}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link href={findHref} className={button(true)}>
             {t("games.title")}
