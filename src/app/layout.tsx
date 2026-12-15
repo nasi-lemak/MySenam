@@ -122,6 +122,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {isMarketplace() && !storefront && (
                 <Link
                   prefetch={false}
+                  href="/for-venues"
+                  className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
+                >
+                  {t("fit.nav")}
+                </Link>
+              )}
+              {isMarketplace() && !storefront && (
+                <Link
+                  prefetch={false}
                   href="/list-your-venue"
                   className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-md px-2 hover:text-brand-700 hover:underline"
                 >
