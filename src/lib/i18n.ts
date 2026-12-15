@@ -127,6 +127,7 @@ const EN = {
   "journey.altCaveat": "Availability and prices can change. The venue checks again before booking; entry requirements still apply.",
   "journey.altRefresh": "Check again",
   "journey.altCheck": "Find available alternatives",
+  "journey.browseClasses": "Browse classes",
   "journey.homeTitle": "What would you like to do today?",
   "journey.playTitle": "Your sporting life",
   "journey.playBody": "Find your next game, manage invitations and keep up with your competitions.",
