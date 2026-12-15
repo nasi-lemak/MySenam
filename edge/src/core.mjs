@@ -171,11 +171,14 @@ export function hvacDwell({ maxGapMs }) {
 }
 // Why a snapshot failed decides what an offline schedule may do: only an unreachable MySenam (a
 // network failure, a timeout, a server error) lets cached sessions switch lighting on. A refused
-// key withdraws the cache; a clock fault or a malformed or wrong-venue reply uses nothing.
+// key withdraws the cache; a clock fault or a malformed or wrong-venue reply uses nothing. Node's fetch
+// reports a network failure as a TypeError "fetch failed"; any other TypeError (reading a null reply,
+// say) is a malformed reply, not an unreachable MySenam.
 export function snapshotFailure(error) {
   const message = String(error?.message ?? "");
   if (/^http-(401|403)$/.test(message)) return "refused";
-  if (/^http-5\d\d$/.test(message) || ["TypeError", "AbortError", "TimeoutError"].includes(error?.name)) return "unreachable";
+  if (/^http-5\d\d$/.test(message) || ["AbortError", "TimeoutError"].includes(error?.name)) return "unreachable";
+  if (error?.name === "TypeError" && message === "fetch failed") return "unreachable";
   return "invalid";
 }
 // The largest read-back settling an adapter may configure (B179): at most three waits, each 100 ms

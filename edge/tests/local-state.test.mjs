@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm, writeFile, chmod } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { controller } from "../src/core.mjs";
+import { controller, snapshotFailure } from "../src/core.mjs";
 import { prepare } from "../src/config.mjs";
 import { holdStore, offlineSchedule, offlineScheduleConfig, checkStateDir, HOLD_STATE_MAX_AGE_MS, UNTRUSTED_HOLD_MS } from "../src/local-state.mjs";
 import { localState } from "../src/main.mjs";
@@ -302,4 +302,15 @@ test("a schedule is a snapshot: a booking cancelled after it was cached still li
     await cycles(r, 2);
     assert.deepEqual(r.writes, [["light1", true], ["light1", false]]);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("only a network failure, a timeout or a server error counts as unreachable; a malformed reply never uses the schedule", () => {
+  assert.equal(snapshotFailure(new TypeError("fetch failed")), "unreachable");
+  assert.equal(snapshotFailure(Object.assign(new Error("timed out"), { name: "TimeoutError" })), "unreachable");
+  assert.equal(snapshotFailure(new Error("http-503")), "unreachable");
+  assert.equal(snapshotFailure(new Error("http-401")), "refused");
+  // A 200 whose JSON is null: reading it throws a TypeError of its own, which is a malformed reply.
+  assert.equal(snapshotFailure(new TypeError("Cannot destructure property 'venue' of 'null' as it is null.")), "invalid");
+  assert.equal(snapshotFailure(new SyntaxError("Unexpected token")), "invalid");
+  assert.equal(snapshotFailure(new Error("wrong-venue")), "invalid");
 });
