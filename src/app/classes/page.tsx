@@ -354,7 +354,6 @@ export default function ClassesPage() {
         )}
       </div>
 
-      <SavedCoaches favourites={favourites} />
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
@@ -467,6 +466,7 @@ export default function ClassesPage() {
         </div>
       )}
 
+      <SavedCoaches favourites={favourites} />
       {(coaches.length > 0 || coachFiltered) && (
         <CoachList
           t={t}
@@ -489,6 +489,7 @@ export default function ClassesPage() {
         />
       )}
 
+      {ready && <PlayerJourneyLinks page="classes" choice={{ sport, date, near, area }} alreadyOffered={!error && classes?.length === 0 && coaches.length === 0 ? (filtered ? [journeyHref("/search", { sport, date, near, area }), journeyHref("/games", { sport, date, near, area })] : ["/search", "/games"]) : []} />}
       {enrolling && (
         <EnrolModal
           t={t}
