@@ -68,6 +68,7 @@ are made contiguous at merge.
 | K | Renewal notice and migration 0413's reconciliation (§14) | 0505–0509 | B223–B224 |
 | L | Translation dictionaries by page (§18), after the others merge | — | B225–B226 |
 | M | Defects from the staging walk (below) | 0510–0514 | B227–B232 |
+| N | Follow-ups from the merged workstreams: the suspension email by kind (B192), Edge on a gateway's own keys, no-show from the start, Decline for team invitations, proposals raced on PostgreSQL (B212) | 0515–0519 | B236–B240, S61–S62 |
 
 Then: the demonstration (§25), the rendered review of the customer journey
 (§26), the classification of every open limitation (§27), the adversarial
