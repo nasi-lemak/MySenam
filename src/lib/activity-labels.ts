@@ -80,6 +80,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "booking.extras_removed": "Took off extras added after booking and not paid",
   "entry.admitted": "Let somebody in without a booking",
   "entry.checked_out": "Checked somebody out (entry without booking)",
+  "entry.reversed": "Reversed a door's admission the person could not go through",
   "booking.concession": "Checked a concession price",
   "waiver.signed": "Recorded a waiver signed on paper",
   "enquiry.handled": "Answered a private hire enquiry",

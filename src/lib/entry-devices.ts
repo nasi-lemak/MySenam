@@ -2,6 +2,7 @@ import { getDb } from "./db";
 import { admitEntry, entryDecision, entryResource, entryResources, selfPerson, type EntryDecision, type EntryPerson } from "./entries";
 import { isEntryCode, userForEntryCode } from "./entry-codes";
 import { shortAdultName } from "./short-name";
+import { venueSuspension } from "./suspensions";
 import {
   checkInWindow,
   deviceBookingRefusal,
@@ -72,6 +73,7 @@ export const REASONS = [
   "not_member",
   "desk_only",
   "venue_closed",
+  "suspended",
   "refused",
 ] as const;
 export type EntryReason = (typeof REASONS)[number];
@@ -93,6 +95,7 @@ function entryReason(r: Refusal): EntryReason {
   if (code === "NBK_SELF_OFF" || code === "NBK_SELF_ONLY") return "desk_only";
   if (code === "PHONE_BLOCKED") return "blocked";
   if (code === "VENUE_NOT_OPEN") return "venue_closed";
+  if (code === "VENUE_SECURITY_SUSPENDED") return "suspended";
   if (code.startsWith("R9_")) return "not_member";
   if (code === "NBK_NOT_ENTRY") return "wrong_door";
   return "refused";
@@ -286,6 +289,9 @@ export async function entryCheck(input: Asked): Promise<EntryAnswer> {
   if (door === false) return refuseWith("wrong_door");
   const venue = await getVenue(input.venueId);
   if (!venue) return refuseWith("venue_closed");
+  // Suspended for security (ADR 0105): nobody is let in by a door, on a booking or anything else, whatever they hold. A
+  // commercial or administrative suspension is not asked here: what the person already holds still lets them in, by the rules.
+  if ((await venueSuspension(input.venueId))?.kind === "security") return refuseWith("suspended", { courtId: door?.id ?? null });
 
   let out: Outcome;
   if (isEntryCode(raw)) {

@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
  * read and write keys (migration 0380).
  */
 export async function GET(req: NextRequest) {
-  const caller = await apiCaller(req, "occupancy");
+  // A gateway's occupancy key reads its own courts' only (ADR 0106).
+  const caller = await apiCaller(req, "occupancy", { courtScoped: true });
   if (caller instanceof NextResponse) return caller;
   const q = req.nextUrl.searchParams;
   const from = q.get("from") ?? "";
@@ -33,10 +34,11 @@ export async function GET(req: NextRequest) {
   const courtId = courtRaw === null ? null : Number(courtRaw);
   if (courtId !== null) {
     const court = Number.isInteger(courtId) && courtId > 0 ? await getCourt(courtId) : null;
-    if (!court || court.venueId !== caller.venueId) return NextResponse.json({ error: "That court is not at this key's venue." }, { status: 404 });
+    if (!court || court.venueId !== caller.venueId || (caller.courtIds && !caller.courtIds.includes(courtId)))
+      return NextResponse.json({ error: "That court is not at this key's venue." }, { status: 404 });
   }
   const zone = (await getVenue(caller.venueId))?.timeZone ?? "Asia/Kuala_Lumpur";
   // From the start of the first day to the start of the day after the last, where the venue is.
   const window = { from: instantOf(from, 0, zone), to: instantOf(addDays(to, 1), 0, zone) };
-  return NextResponse.json(await occupancyPage(caller.venueId, { ...window, courtId, limit, after }));
+  return NextResponse.json(await occupancyPage(caller.venueId, { ...window, courtId, courtIds: caller.courtIds ?? null, limit, after }));
 }

@@ -9,7 +9,8 @@ import { getDb, withTransaction } from "./db";
 import { refuse } from "./entitlements";
 import { LATEST_MINUTE } from "./interval";
 import { isBlocked, phoneBlocked, venueNotOpen } from "./limits";
-import { venueIsOpen } from "./listing";
+import { venueListing } from "./listing";
+import { venueSuspension } from "./suspensions";
 import { closingRefusal } from "./venue-closing";
 import { suspendedOn } from "./membership-suspensions";
 import { selectionAtVenue } from "./participant-bookings";
@@ -388,7 +389,9 @@ export function unstaffedNow(venue: Pick<Venue, "staffedFromMin" | "staffedToMin
 
 /**
  * What a booking would ask of this person before they take part, asked of an
- * entry (null: nothing stands in the way): the venue open; the number not
+ * entry (null: nothing stands in the way): the venue open (a suspended one only
+ * for what the person already holds, and not at all under a security
+ * suspension, ADR 0105); the number not
  * refused; who the venue is for; a participant let in only under a live
  * guardian's number; the waiver; the activity's sign-off or certification;
  * and, for a customer letting themself in when nobody is on the counter, their
@@ -405,10 +408,17 @@ async function entryRefusal(
   channel: EntryChannel,
   date: string,
   agreeWaiver: boolean,
-  travelling: boolean
+  travelling: boolean,
+  walkIn: boolean
 ): Promise<Refusal | null> {
   const asTraveller = travelling && person.participantId === null && (await accessSettings(court.venueId)).access === "members";
-  if (!(await venueIsOpen(court.venueId))) return venueNotOpen();
+  // Live and not closed for good. A suspended venue is the suspension's kind's (ADR 0105): a commercial or administrative one sells
+  // nothing new (no walk-in) but lets in what a customer already holds; a security one lets nobody in.
+  const listing = await venueListing(court.venueId);
+  if (!listing || listing.publishedAt === null || listing.closedMarkedAt) return venueNotOpen();
+  const suspension = await venueSuspension(court.venueId);
+  if (suspension?.kind === "security") return refuse("VENUE_SECURITY_SUSPENDED");
+  if (suspension && walkIn) return refuse("NBK_SUSPENDED_NO_SALE");
   // Closing for good: nothing new is sold, a day's entry included (ADR 0093).
   const closing = await closingRefusal(court.venueId);
   if (closing) return closing;
@@ -535,7 +545,7 @@ async function prepareAdmission(input: AdmitInput): Promise<Prepared | Refusal> 
   }
   const zone = await courtZone(court.id);
   const date = todayISO(zone);
-  const refusal = await entryRefusal(court, policy, person, input.channel, date, input.agreeWaiver === true, input.by.kind === "travel");
+  const refusal = await entryRefusal(court, policy, person, input.channel, date, input.agreeWaiver === true, input.by.kind === "travel", input.by.kind === "walk_in");
   if (refusal) return refusal;
   return { court, resource, person, zone, date };
 }
@@ -751,12 +761,12 @@ export async function closeEndedEntries(now: Date = new Date()): Promise<number>
   return done.changes;
 }
 
-/** People let in on a day at each resource of a venue (the occupancy grid), in the venue's date. */
+/** People let in on a day at each resource of a venue (the occupancy grid), in the venue's date; an admission staff reversed (lib/entry-reversals.ts) is not one. */
 export async function entriesOn(venueId: number, date: string, zone: string): Promise<Map<number, number>> {
   const rows = (await getDb()
     .prepare(
       `SELECT court_id, COUNT(*)::int AS n FROM entries
-        WHERE venue_id = ? AND (admitted_at AT TIME ZONE ?)::date = ?::date GROUP BY court_id`
+        WHERE venue_id = ? AND (admitted_at AT TIME ZONE ?)::date = ?::date AND out_reason IS DISTINCT FROM 'reversed' GROUP BY court_id`
     )
     .all(venueId, zone, date)) as { court_id: number; n: number }[];
   return new Map(rows.map((r) => [r.court_id, Number(r.n)]));

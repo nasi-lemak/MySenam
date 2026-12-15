@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
  * controller's) is given each booking with nothing personal in it: court, times and states, `ref` for its code (migration 0380).
  */
 export async function GET(req: NextRequest) {
-  const caller = await apiCaller(req, "occupancy");
+  // A gateway's occupancy key reads its own courts' only (ADR 0106).
+  const caller = await apiCaller(req, "occupancy", { courtScoped: true });
   if (caller instanceof NextResponse) return caller;
   const q = req.nextUrl.searchParams;
   const from = q.get("from") ?? "";
@@ -34,9 +35,12 @@ export async function GET(req: NextRequest) {
   const courtId = courtRaw === null ? null : Number(courtRaw);
   if (courtId !== null) {
     const court = Number.isInteger(courtId) && courtId > 0 ? await getCourt(courtId) : null;
-    if (!court || court.venueId !== caller.venueId) return NextResponse.json({ error: "That court is not at this key's venue." }, { status: 404 });
+    if (!court || court.venueId !== caller.venueId || (caller.courtIds && !caller.courtIds.includes(courtId)))
+      return NextResponse.json({ error: "That court is not at this key's venue." }, { status: 404 });
   }
-  return NextResponse.json(await bookingsPage(caller.venueId, { from, to, limit, after, courtId, status, personal: seesPersonalData(caller.scope) }));
+  return NextResponse.json(
+    await bookingsPage(caller.venueId, { from, to, limit, after, courtId, courtIds: caller.courtIds ?? null, status, personal: seesPersonalData(caller.scope) })
+  );
 }
 
 /**

@@ -38,6 +38,7 @@ import { HistoricalRefunds } from "./HistoricalRefunds";
 import { SeriesMovePanel } from "./SeriesMovePanel";
 import { SeriesEndingPanel } from "./SeriesEndingPanel";
 import { EntryDesk } from "./EntryDesk";
+import { DoorEvents } from "./DoorEvents";
 import { memberWarningLines, QrCheckIn } from "./QrCheckIn";
 import { RegisterButton } from "./AttendancePanels";
 import { SessionMessageButton } from "./SessionMessages";
@@ -1284,6 +1285,7 @@ export function BookingsTab({
       <AttentionPanel />
       <EnquiriesPanel />
       <EntryDesk venues={venues} />
+      <DoorEvents venues={venues} />
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={async (e) => {

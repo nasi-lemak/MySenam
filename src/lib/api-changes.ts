@@ -74,7 +74,12 @@ export type ChangesAnswer =
  * and `more` when another read would give more at once. Without `after`, no events and the cursor of now: a device reads
  * `/bookings` and `/occupancy` for how things stand, then follows the changes from there.
  */
-export async function changesAfter(venueId: number, scope: ApiScope, q: { after?: string | null; limit?: number }, now = new Date()): Promise<ChangesAnswer> {
+export async function changesAfter(
+  venueId: number,
+  scope: ApiScope,
+  q: { after?: string | null; limit?: number; courtIds?: number[] | null },
+  now = new Date()
+): Promise<ChangesAnswer> {
   const db = getDb();
   const limit = Math.max(1, Math.min(MAX_CHANGES, Math.floor(q.limit ?? DEFAULT_CHANGES)));
   if (!q.after) {
@@ -108,7 +113,16 @@ export async function changesAfter(venueId: number, scope: ApiScope, q: { after?
       if (api) full.set(b.id, api);
     }
   }
-  const events = page.map((r) => {
+  // A gateway's occupancy key (ADR 0106): only its courts' events; the cursor still moves past the others.
+  const courts = q.courtIds ? new Set(q.courtIds) : null;
+  const shown = courts
+    ? page.filter((r) => {
+        const data = JSON.parse(r.data) as { booking?: { courtId?: unknown }; occupancy?: { courtId?: unknown } };
+        const court = data.booking?.courtId ?? data.occupancy?.courtId;
+        return typeof court === "number" && courts.has(court);
+      })
+    : page;
+  const events = shown.map((r) => {
     const data = JSON.parse(r.data) as Record<string, unknown>;
     const booking = r.booking_id !== null ? full.get(r.booking_id) : undefined;
     return {

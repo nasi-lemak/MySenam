@@ -17,7 +17,7 @@ import { useAnnounce } from "./useAnnounce";
 
 interface GoLiveStatus {
   state: "draft" | "live" | "unlisted";
-  suspension: { by: "payment" | "owner"; reason: string | null } | null;
+  suspension: { by: "payment" | "owner"; reason: string | null; kind?: "commercial" | "administrative" | "security" } | null;
   request: { status: "draft" | "pending" | "approved" | "rejected"; reason: string | null } | null;
   missing: string[];
   missingPhrases?: StaffText[];
@@ -158,6 +158,9 @@ export function GoLiveBanner({
           {status.suspension.reason ? `${status.suspension.reason}. ` : ""}
           {t("live.suspendedBody")}
         </p>
+        <p className="mt-1 font-medium" data-testid="suspension-doors">
+          {t(status.suspension.kind === "security" ? "live.doorsSecurity" : "live.doorsHeld")}
+        </p>
       </section>
     );
 
@@ -167,6 +170,9 @@ export function GoLiveBanner({
         <p className="font-semibold">{t("live.unlisted", { name })}</p>
         <p className="mt-1">
           {t("live.unlistedBody", { place: tabName("venues") })}
+        </p>
+        <p className="mt-1 font-medium" data-testid="suspension-doors">
+          {t(status.suspension?.kind === "security" ? "live.doorsSecurity" : "live.doorsHeld")}
         </p>
       </section>
     );

@@ -20,7 +20,39 @@ import { closingRefusal } from "./venue-closing";
  *
  * A business suspended takes every branch with it, and cannot add a branch,
  * or send one live, until it is lifted.
+ *
+ * **What kind of suspension** (ADR 0105, migration 0462). A hold for an unpaid invoice is *commercial*; the owner's is
+ * *administrative* (complaints, a dispute, a venue that has shut: every owner suspension made before kinds were kept reads so)
+ * or for *security* (keys or a gateway compromised, or another reason the doors must stop). Commercial and administrative
+ * suspensions sell nothing new and let what customers already hold through the door: a booking, a pass, a day pass, a
+ * membership or a travel visit (`entryRefusal` in lib/entries.ts, and the door in lib/entry-devices.ts); a security suspension lets nobody in by a door, the self check-in or
+ * the desk's entry, and nothing new is sold either. Lifting it, as before, puts the venue back; the kind goes with it.
  */
+
+/** What a venue's suspension is: an unpaid invoice's hold, the owner's for administrative reasons, or the owner's for security. */
+export type SuspensionKind = "commercial" | "administrative" | "security";
+/** The kinds the owner chooses between; a commercial hold is the invoices' own (lib/payment-holds.ts). */
+export const OWNER_SUSPENSION_KINDS = ["administrative", "security"] as const;
+export type OwnerSuspensionKind = (typeof OWNER_SUSPENSION_KINDS)[number];
+
+const ownerKind = (raw: unknown): OwnerSuspensionKind => (raw === "security" ? "security" : "administrative");
+
+/** The suspension a venue is under now (its own, or its business's), or null where it is not suspended. */
+export async function venueSuspension(venueId: number): Promise<{ kind: SuspensionKind; reason: string | null } | null> {
+  const row = (await getDb()
+    .prepare(
+      `SELECT v.suspended_at, v.suspended_by, v.suspended_reason, v.suspension_kind, b.suspended_at AS business_at, b.suspension_kind AS business_kind, b.suspended_reason AS business_reason
+         FROM venues v LEFT JOIN businesses b ON b.id = v.business_id WHERE v.id = ?`
+    )
+    .get(venueId)) as
+    | { suspended_at: string | null; suspended_by: string | null; suspended_reason: string | null; suspension_kind: string | null; business_at: string | null; business_kind: string | null; business_reason: string | null }
+    | undefined;
+  if (!row || (row.suspended_at === null && row.business_at === null)) return null;
+  if (row.suspension_kind === "security" || (row.business_at !== null && row.business_kind === "security"))
+    return { kind: "security", reason: row.suspension_kind === "security" ? row.suspended_reason : row.business_reason };
+  if (row.suspended_at !== null && row.suspended_by === "payment") return { kind: "commercial", reason: null };
+  return { kind: "administrative", reason: row.suspended_reason ?? row.business_reason };
+}
 
 export type SuspendResult = { ok: true; venues: number; upcomingBookings: number } | { ok: false; error: string };
 
@@ -38,16 +70,17 @@ async function upcomingBookings(venueIds: number[]): Promise<number> {
   return row.n;
 }
 
-export async function suspendVenue(venueId: number, reason: string): Promise<SuspendResult> {
+export async function suspendVenue(venueId: number, reason: string, kind: unknown = "administrative"): Promise<SuspendResult> {
   const why = clean(reason);
   if (why.length < 3) return { ok: false, error: "Say why: their staff are told." };
   const venue = (await getDb()
     .prepare(
       // A venue already held for an invoice keeps the stamp it went off with: one suspension, and its customers are told once.
-      `UPDATE venues SET suspended_at = COALESCE(suspended_at, datetime('now')), suspended_by = 'owner', suspended_reason = ?
+      // Suspended again with another kind (administrative, then security), the kind is the new one.
+      `UPDATE venues SET suspended_at = COALESCE(suspended_at, datetime('now')), suspended_by = 'owner', suspended_reason = ?, suspension_kind = ?
         WHERE id = ? RETURNING id, name`
     )
-    .get(why, venueId)) as { id: number; name: string } | undefined;
+    .get(why, ownerKind(kind), venueId)) as { id: number; name: string } | undefined;
   if (!venue) return { ok: false, error: "Venue not found." };
   await tellVenueStaffEach(venue.id, (t) => ({
     subject: t("r9d.susp.venue.s", { venue: venue.name }),
@@ -91,7 +124,7 @@ export async function liftVenue(venueId: number, opts: { reason?: string; graceU
     return { ok: true, grace: { until: opts.graceUntil, invoices: given.invoices.map((i) => ({ id: i.id, period: i.period })) } };
   }
   await db
-    .prepare("UPDATE venues SET suspended_at = NULL, suspended_by = NULL, suspended_reason = NULL WHERE id = ?")
+    .prepare("UPDATE venues SET suspended_at = NULL, suspended_by = NULL, suspended_reason = NULL, suspension_kind = NULL WHERE id = ?")
     .run(venueId);
   // Still owing? Then it is held for that instead, and says so.
   await applyPaymentHolds();
@@ -117,7 +150,7 @@ export async function counterSaleRefusal(
     : null;
 }
 
-export async function suspendBusiness(businessId: number, reason: string): Promise<SuspendResult> {
+export async function suspendBusiness(businessId: number, reason: string, kind: unknown = "administrative"): Promise<SuspendResult> {
   const why = clean(reason);
   if (why.length < 3) return { ok: false, error: "Say why: their staff are told." };
   const db = getDb();
@@ -125,17 +158,17 @@ export async function suspendBusiness(businessId: number, reason: string): Promi
   let name = "";
   await db.transaction(async () => {
     const business = (await db
-      .prepare("UPDATE businesses SET suspended_at = datetime('now'), suspended_reason = ? WHERE id = ? RETURNING name")
-      .get(why, businessId)) as { name: string } | undefined;
+      .prepare("UPDATE businesses SET suspended_at = datetime('now'), suspended_reason = ?, suspension_kind = ? WHERE id = ? RETURNING name")
+      .get(why, ownerKind(kind), businessId)) as { name: string } | undefined;
     if (!business) return;
     name = business.name;
     venueIds = (
       (await db
         .prepare(
-          `UPDATE venues SET suspended_at = COALESCE(suspended_at, datetime('now')), suspended_by = 'owner', suspended_reason = ?
+          `UPDATE venues SET suspended_at = COALESCE(suspended_at, datetime('now')), suspended_by = 'owner', suspended_reason = ?, suspension_kind = ?
             WHERE business_id = ? RETURNING id`
         )
-        .all(why, businessId)) as { id: number }[]
+        .all(why, ownerKind(kind), businessId)) as { id: number }[]
     ).map((v) => v.id);
   })();
   if (!name) return { ok: false, error: "Business not found." };
@@ -151,12 +184,12 @@ export async function suspendBusiness(businessId: number, reason: string): Promi
 export async function liftBusiness(businessId: number): Promise<{ ok: true } | { ok: false; error: string }> {
   const db = getDb();
   const business = (await db
-    .prepare("UPDATE businesses SET suspended_at = NULL, suspended_reason = NULL WHERE id = ? AND suspended_at IS NOT NULL RETURNING name")
+    .prepare("UPDATE businesses SET suspended_at = NULL, suspended_reason = NULL, suspension_kind = NULL WHERE id = ? AND suspended_at IS NOT NULL RETURNING name")
     .get(businessId)) as { name: string } | undefined;
   if (!business) return { ok: false, error: "That business is not suspended." };
   const venues = (await db
     .prepare(
-      `UPDATE venues SET suspended_at = NULL, suspended_by = NULL, suspended_reason = NULL
+      `UPDATE venues SET suspended_at = NULL, suspended_by = NULL, suspended_reason = NULL, suspension_kind = NULL
         WHERE business_id = ? AND suspended_by = 'owner' RETURNING id`
     )
     .all(businessId)) as { id: number }[];

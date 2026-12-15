@@ -20,6 +20,13 @@ import type { Booking } from "./types";
  * A key is a person's or the venue's (lib/credential-owners.ts, ADR 0064): a person's works only while its owner is still a manager of the
  * venue, checked on every request, so removing or demoting them ends it at once; the venue's keeps working when whoever made it leaves.
  * While its venue (or its whole business) is suspended, a key may read but not write: nothing new is sold through it.
+ *
+ * **A gateway's own keys** (ADR 0106, migration 0463, lib/venue-gateways.ts): a venue's gateway holds one key for each capability it
+ * needs, never more: reading occupancy for the courts approved for it (`occupancy` with its courts), reporting its health
+ * (`health`, which reads nothing) and authorising entry at its one door (`entry` bound to that door). Each is hashed, rotated
+ * and revoked on its own; decommissioning the gateway revokes them all. A gateway's occupancy key reaches only the routes that
+ * can keep to its courts (`apiCaller`'s `courtScoped`), and with none of its courts left it reads nothing, never the venue. The
+ * venue-wide occupancy and entry keys made before keep working and are listed as broad (`broad`), for a manager to replace.
  */
 
 export const MAX_KEYS = 10;
@@ -29,11 +36,11 @@ export const MAX_KEYS = 10;
  * cancel. `entry` stands apart: a key for a venue's own door, turnstile or gate, which can call the entry endpoints
  * (`/api/v1/entry/*`, lib/entry-devices.ts) and nothing else, and no other key can call them (ADR 0090).
  */
-export type ApiScope = "availability" | "occupancy" | "read" | "write" | "entry";
-/** The ladder of the reading and writing scopes; an entry key is on no rung of it. */
-const RANK: Record<ApiScope, number> = { availability: 0, occupancy: 1, read: 2, write: 3, entry: -1 };
+export type ApiScope = "availability" | "occupancy" | "read" | "write" | "entry" | "health";
+/** The ladder of the reading and writing scopes; an entry key and a gateway's health key are on no rung of it. */
+const RANK: Record<ApiScope, number> = { availability: 0, occupancy: 1, read: 2, write: 3, entry: -1, health: -1 };
 /** The letter a key's secret carries after `ms_`, so a key says what it is for. */
-const LETTER: Record<ApiScope, string> = { availability: "a", occupancy: "o", read: "r", write: "w", entry: "e" };
+const LETTER: Record<ApiScope, string> = { availability: "a", occupancy: "o", read: "r", write: "w", entry: "e", health: "h" };
 /** Whether a key of this scope sees customers' names, numbers and emails (an occupancy key never does). */
 export const seesPersonalData = (scope: ApiScope): boolean => RANK[scope] >= RANK.read;
 
@@ -63,6 +70,15 @@ export interface ApiKey {
   test: boolean;
   /** An entry key bound to one door (migration 0460): the court or resource it answers for, whatever a request names; null answers venue-wide. */
   entryCourtId: number | null;
+  /** The gateway it is one of the credentials of (migration 0463); null for a key of the venue's own. */
+  gatewayId: number | null;
+  /** A gateway's occupancy key: the courts it reads, and no other; empty for every other key. */
+  courtIds: number[];
+  /**
+   * Reaches more than one device needs (ADR 0106): an occupancy key not a gateway's (it reads every court), or an entry key for
+   * any door. It keeps working; the screens say to replace it with a gateway's own keys.
+   */
+  broad: boolean;
 }
 
 const hash = (key: string) => crypto.createHash("sha256").update(key, "utf8").digest("hex");
@@ -86,9 +102,10 @@ interface Row {
   old_until_live?: string | null;
   test?: boolean;
   entry_court_id?: number | null;
+  gateway_id?: number | null;
 }
 
-const toKey = (r: Row): ApiKey => ({
+const toKey = (r: Row, courts: number[] = []): ApiKey => ({
   id: r.id,
   name: r.name,
   prefix: r.prefix,
@@ -106,7 +123,26 @@ const toKey = (r: Row): ApiKey => ({
   oldKeyUntil: r.old_until_live ?? null,
   test: r.test === true,
   entryCourtId: r.entry_court_id ?? null,
+  gatewayId: r.gateway_id ?? null,
+  courtIds: courts,
+  broad: (r.gateway_id ?? null) === null && (r.scope === "occupancy" || (r.scope === "entry" && (r.entry_court_id ?? null) === null)),
 });
+
+/** The courts each of a venue's gateway occupancy keys reads (migration 0463). */
+async function keyCourts(venueId: number): Promise<Map<number, number[]>> {
+  const rows = (await getDb()
+    .prepare("SELECT kc.key_id, kc.court_id FROM venue_api_key_courts kc JOIN venue_api_keys k ON k.id = kc.key_id WHERE k.venue_id = ? ORDER BY kc.court_id")
+    .all(venueId)) as { key_id: number; court_id: number }[];
+  const out = new Map<number, number[]>();
+  for (const r of rows) out.set(r.key_id, [...(out.get(r.key_id) ?? []), r.court_id]);
+  return out;
+}
+
+/** A new secret for a key of this scope: the key itself (shown once), the first characters it is listed by, and the hash kept. */
+export function mintKey(scope: ApiScope): { key: string; prefix: string; hash: string } {
+  const key = `ms_${LETTER[scope]}_${crypto.randomBytes(24).toString("base64url")}`;
+  return { key, prefix: key.slice(0, 10), hash: hash(key) };
+}
 
 /** The columns a key is listed with: who owns it, who made it, and whether its owner still has the authority. */
 const LISTED = `k.*, o.name AS owner_name, m.name AS made_by, (k.ownership = 'person' AND NOT ${OWNER_CURRENT("k")}) AS owner_lost,
@@ -117,7 +153,8 @@ export async function listApiKeys(venueId: number): Promise<ApiKey[]> {
   const rows = (await getDb()
     .prepare(`SELECT ${LISTED} FROM ${LISTED_FROM} WHERE k.venue_id = ? ORDER BY k.revoked_at IS NOT NULL, k.id DESC`)
     .all(venueId)) as Row[];
-  return rows.map(toKey);
+  const courts = await keyCourts(venueId);
+  return rows.map((r) => toKey(r, courts.get(r.id) ?? []));
 }
 
 /** A new key: the whole of it returned this once. */
@@ -128,6 +165,8 @@ export async function createApiKey(
 ): Promise<{ ok: true; key: string; record: ApiKey } | { ok: false; error: string }> {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, 60) : "";
   if (name.length < 2) return { ok: false, error: "Name the key after what will use it." };
+  // A health key is only ever one of a gateway's credentials (lib/venue-gateways.ts), made with the gateway.
+  if (input.scope === "health") return { ok: false, error: "A key that reports a gateway's health is made with the gateway, under Gateways." };
   const scope: ApiScope =
     input.scope === "write"
       ? "write"
@@ -150,18 +189,19 @@ export async function createApiKey(
     if (!court) return { ok: false, error: "That door is not one of this venue's courts or resources." };
     door = court.id;
   }
-  const live = (await getDb().prepare("SELECT COUNT(*) AS n FROM venue_api_keys WHERE venue_id = ? AND revoked_at IS NULL").get(venueId)) as {
+  // A gateway's keys are counted with its gateways (lib/venue-gateways.ts), not here.
+  const live = (await getDb().prepare("SELECT COUNT(*) AS n FROM venue_api_keys WHERE venue_id = ? AND revoked_at IS NULL AND gateway_id IS NULL").get(venueId)) as {
     n: number | string;
   };
   if (Number(live.n) >= MAX_KEYS) return { ok: false, error: `${MAX_KEYS} keys at most. Revoke one first.` };
-  const key = `ms_${LETTER[scope]}_${crypto.randomBytes(24).toString("base64url")}`;
+  const { key, prefix, hash: keyHash } = mintKey(scope);
   // A person's unless the manager says it is the venue's: a key nobody said anything about stops with the person who made it.
   const ownership: Ownership = input.ownership === "venue" || adminId === null ? "venue" : "person";
   const row = (await getDb()
     .prepare(
       "INSERT INTO venue_api_keys (venue_id, name, prefix, key_hash, scope, admin_id, ownership, owner_admin_id, test, entry_court_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id"
     )
-    .get(venueId, name, key.slice(0, 10), hash(key), scope, adminId, ownership, ownership === "person" ? adminId : null, test, door)) as { id: number };
+    .get(venueId, name, prefix, keyHash, scope, adminId, ownership, ownership === "person" ? adminId : null, test, door)) as { id: number };
   const listed = (await listApiKeys(venueId)).find((k) => k.id === row.id)!;
   return { ok: true, key, record: listed };
 }
@@ -184,6 +224,7 @@ export async function reassignApiKey(id: number, venueId: number, to: "venue" | 
   const db = getDb();
   const key = (await db.prepare(`SELECT ${LISTED} FROM ${LISTED_FROM} WHERE k.id = ? AND k.venue_id = ?`).get(id, venueId)) as Row | undefined;
   if (!key || key.revoked_at) return { ok: false, error: "Key not found.", status: 404 };
+  if (key.gateway_id) return { ok: false, error: "A gateway's key is the venue's, as the gateway is: it is not handed to a person.", status: 409 };
   if (key.owner_lost)
     return { ok: false, error: "That key's owner no longer manages this venue, so it stays stopped. Make a new key (rotate it) instead.", status: 409 };
   if (to !== "venue" && !(await mayHoldCredentialAt(to, venueId))) return { ok: false, error: "That person does not manage this venue.", status: 409 };
@@ -220,7 +261,7 @@ export async function rotateApiKey(
   const db = getDb();
   const old = (await db.prepare(`SELECT ${LISTED} FROM ${LISTED_FROM} WHERE k.id = ? AND k.venue_id = ? AND k.revoked_at IS NULL`).get(id, venueId)) as Row | undefined;
   if (!old) return { ok: false, error: "Key not found.", status: 404 };
-  const key = `ms_${LETTER[old.scope]}_${crypto.randomBytes(24).toString("base64url")}`;
+  const { key, prefix, hash: keyHash } = mintKey(old.scope);
   const overlap = !opts.stopOldNow && !old.owner_lost;
   const row = (await db
     .prepare(
@@ -229,7 +270,7 @@ export async function rotateApiKey(
               old_key_until = CASE WHEN ? THEN datetime('now', '+${ROTATION_OVERLAP_HOURS} hours') END
         WHERE k.id = ? AND k.venue_id = ? AND k.revoked_at IS NULL RETURNING k.old_key_until`
     )
-    .get(hash(key), key.slice(0, 10), old.ownership === "person" ? by.id : null, overlap, overlap, overlap, id, venueId)) as { old_key_until: string | null } | undefined;
+    .get(keyHash, prefix, old.ownership === "person" ? by.id : null, overlap, overlap, overlap, id, venueId)) as { old_key_until: string | null } | undefined;
   if (!row) return { ok: false, error: "Key not found.", status: 404 };
   const record = (await listApiKeys(venueId)).find((k) => k.id === id)!;
   const oldUntil = row.old_key_until;
@@ -266,6 +307,10 @@ export interface ApiCaller {
   test?: boolean;
   /** An entry key bound to one door (migration 0460): it answers for that court or resource only. */
   entryCourtId?: number | null;
+  /** A gateway's key (migration 0463): the gateway's id; null for the venue's own keys. */
+  gatewayId?: number | null;
+  /** A gateway's occupancy key: the only courts it reads (possibly none); null for a key that reads the venue's every court. */
+  courtIds?: number[] | null;
 }
 
 /**
@@ -277,21 +322,21 @@ export interface ApiCaller {
  * when it is calling too often (an entry key on its own, larger budget: a door
  * at a busy gym asks often).
  */
-export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Promise<ApiCaller | NextResponse> {
+export async function apiCaller(req: NextRequest, need: ApiScope = "read", opts: { courtScoped?: boolean } = {}): Promise<ApiCaller | NextResponse> {
   const header = req.headers.get("authorization") ?? "";
   const key = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!/^ms_[aorwe]_[A-Za-z0-9_-]{20,64}$/.test(key))
+  if (!/^ms_[aorweh]_[A-Za-z0-9_-]{20,64}$/.test(key))
     return NextResponse.json({ error: "Give an API key: Authorization: Bearer <key>." }, { status: 401 });
   // Who it belongs to, and the venue and business it is for, are read with the key on every request: a person's key whose owner no longer
   // manages the venue is no key at all, the moment that changed (ADR 0064), and a suspended venue's or business's keys may not write.
   const row = (await getDb()
     .prepare(
-      `SELECT k.id, k.venue_id, k.scope, k.last_used_at, k.test, k.entry_court_id, (v.suspended_at IS NOT NULL OR b.suspended_at IS NOT NULL) AS suspended
+      `SELECT k.id, k.venue_id, k.scope, k.last_used_at, k.test, k.entry_court_id, k.gateway_id, (v.suspended_at IS NOT NULL OR b.suspended_at IS NOT NULL) AS suspended
          FROM venue_api_keys k JOIN venues v ON v.id = k.venue_id LEFT JOIN businesses b ON b.id = v.business_id
         WHERE (k.key_hash = ? OR (k.old_key_hash = ? AND k.old_key_until > datetime('now'))) AND k.revoked_at IS NULL AND ${OWNER_CURRENT("k")}`
     )
     .get(hash(key), hash(key))) as
-    | { id: number; venue_id: number; scope: ApiScope; last_used_at: string | null; test: boolean; entry_court_id: number | null; suspended: boolean }
+    | { id: number; venue_id: number; scope: ApiScope; last_used_at: string | null; test: boolean; entry_court_id: number | null; gateway_id: number | null; suspended: boolean }
     | undefined;
   if (!row) return NextResponse.json({ error: "That API key is not valid, or was revoked." }, { status: 401 });
   if (row.suspended && need === "write")
@@ -301,7 +346,16 @@ export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Prom
     return NextResponse.json({ error: "This key is for a door or turnstile: it can only call the entry endpoints." }, { status: 403 });
   if (need === "entry" && row.scope !== "entry")
     return NextResponse.json({ error: "Only a key made For a door or turnstile can call the entry endpoints." }, { status: 403 });
-  if (RANK[row.scope] < RANK[need])
+  // A gateway's health key reports its health and reads nothing; a health report comes from a health key, or from the venue-wide
+  // occupancy key a gateway was registered with before gateways had keys of their own (ADR 0106).
+  if (row.scope === "health" && need !== "health")
+    return NextResponse.json({ error: "This key only reports its gateway's health: it reads nothing." }, { status: 403 });
+  if (need === "health" && row.scope !== "health" && (row.scope !== "occupancy" || row.gateway_id !== null))
+    return NextResponse.json({ error: "Only a gateway's health key, or a registered occupancy key, reports a gateway's health." }, { status: 403 });
+  // A gateway's occupancy key reads its own courts, so only where a route keeps to them.
+  if (row.gateway_id !== null && row.scope === "occupancy" && need !== "health" && !opts.courtScoped)
+    return NextResponse.json({ error: "This gateway's key reads what occupies its own courts: the venue, bookings, occupancy and the change feed." }, { status: 403 });
+  if (need !== "health" && RANK[row.scope] < RANK[need])
     return NextResponse.json(
       {
         error:
@@ -318,7 +372,20 @@ export async function apiCaller(req: NextRequest, need: ApiScope = "read"): Prom
   // Written at most once a minute, so a busy integration does not write on every call.
   if (!row.last_used_at || Date.parse(`${row.last_used_at.replace(" ", "T")}Z`) < Date.now() - 60_000)
     await getDb().prepare("UPDATE venue_api_keys SET last_used_at = datetime('now') WHERE id = ?").run(row.id);
-  return { keyId: row.id, venueId: row.venue_id, scope: row.scope, suspended: row.suspended === true, test: row.test === true, entryCourtId: row.entry_court_id ?? null };
+  const courtIds =
+    row.gateway_id !== null && row.scope === "occupancy"
+      ? ((await getDb().prepare("SELECT court_id FROM venue_api_key_courts WHERE key_id = ? ORDER BY court_id").all(row.id)) as { court_id: number }[]).map((c) => c.court_id)
+      : null;
+  return {
+    keyId: row.id,
+    venueId: row.venue_id,
+    scope: row.scope,
+    suspended: row.suspended === true,
+    test: row.test === true,
+    entryCourtId: row.entry_court_id ?? null,
+    gatewayId: row.gateway_id ?? null,
+    courtIds,
+  };
 }
 
 /** One person taking a place on a booking, as the API gives it. */

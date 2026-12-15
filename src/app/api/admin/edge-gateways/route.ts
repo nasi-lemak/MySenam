@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const denied = denyVenue(admin, venueId);
   if (denied) return denied;
   const gateways = await edgeGateways(venueId);
-  const availableKeys = (await listApiKeys(venueId)).filter(k => k.scope === "occupancy" && k.ownership === "venue" && !k.revokedAt && !k.ownerLost &&
+  const availableKeys = (await listApiKeys(venueId)).filter(k => k.scope === "occupancy" && k.gatewayId === null && k.ownership === "venue" && !k.revokedAt && !k.ownerLost &&
     !gateways.some(g => g.keyId === k.id)).map(k => ({ id: k.id, name: k.name }));
   return reply({ gateways, availableKeys });
 }

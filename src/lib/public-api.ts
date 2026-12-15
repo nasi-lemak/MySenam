@@ -23,6 +23,8 @@ export interface BookingsQuery {
   after?: string | null;
   /** Only this court's (one of the venue's). */
   courtId?: number | null;
+  /** Only these courts' (a gateway's occupancy key, ADR 0106): none is no booking at all. Null: every court's. */
+  courtIds?: number[] | null;
   /** Only confirmed, or only cancelled, bookings. */
   status?: "confirmed" | "cancelled" | null;
   /** False for a key that sees nobody (an occupancy key): each booking without anything personal (`apiBookingReduced`). */
@@ -56,6 +58,11 @@ export async function bookingsPage(venueId: number, q: BookingsQuery): Promise<{
   if (q.courtId) {
     where.push("b.court_id = ?");
     args.push(q.courtId);
+  }
+  if (q.courtIds) {
+    if (q.courtIds.length === 0) return { bookings: [], next: null };
+    where.push(`b.court_id IN (${q.courtIds.map(() => "?").join(",")})`);
+    args.push(...q.courtIds);
   }
   if (q.status) {
     where.push("b.status = ?");

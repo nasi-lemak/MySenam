@@ -255,6 +255,7 @@ interface VenueRow {
   suspended_at: string | null;
   suspended_by: "payment" | "owner" | null;
   suspended_reason: string | null;
+  suspension_kind?: "administrative" | "security" | null;
   closed_at?: string | null;
   closed_marked_at?: string | null;
   close_requested_at?: string | null;
@@ -291,6 +292,7 @@ function toVenue(r: VenueRow): Venue {
     suspendedAt: r.suspended_at,
     suspendedBy: r.suspended_by,
     suspendedReason: r.suspended_reason,
+    suspensionKind: r.suspension_kind ?? null,
     closedAt: r.closed_at ?? null,
     closedMarkedAt: r.closed_marked_at ?? null,
     closeRequestedAt: r.close_requested_at ?? null,

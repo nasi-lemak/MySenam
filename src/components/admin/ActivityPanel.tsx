@@ -79,6 +79,7 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "booking.extras_removed": "xa.act.removed",
   "entry.admitted": "nbk.act.admitted",
   "entry.checked_out": "nbk.act.checkedOut",
+  "entry.reversed": "nbk.act.reversed",
   "booking.concession": "act.a.bookingConcession",
   "waiver.signed": "act.a.waiverSigned",
   "enquiry.handled": "act.a.enquiryHandled",
