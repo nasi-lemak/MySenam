@@ -904,6 +904,8 @@ export const MS: Record<Phrase, string> = {
   "arrival.add": "Tambah destinasi",
   "arrival.invalid": "Berikan nama dan koordinat yang sah atau arahan untuk setiap destinasi.",
   "arrival.saved": "Maklumat ketibaan disimpan.",
+  "map.unavailable": "Peta tidak dapat dimuatkan sekarang. Alamat dan arah di halaman ini masih boleh digunakan.",
+  "map.unavailablePin": "Peta tidak dapat dimuatkan sekarang. Mencari alamat tetap meletakkan pin di situ; cuba peta sekali lagi sebentar lagi.",
   "plan.replacement": "Cari gelanggang ganti",
   "plan.replacementTerms": "Terma bayaran balik atau pembatalan anda kekal sama. Anda pilih sama ada mahu membuat tempahan baharu.",
   "poll.title": "Rancang {sport} dengan rakan",

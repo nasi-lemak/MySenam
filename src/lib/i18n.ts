@@ -972,6 +972,8 @@ const EN = {
   "arrival.add": "Add destination",
   "arrival.invalid": "Give each destination a name and valid coordinates or instructions.",
   "arrival.saved": "Arrival details saved.",
+  "map.unavailable": "The map couldn't load just now. The address and directions on this page still work.",
+  "map.unavailablePin": "The map couldn't load just now. Finding the address still puts the pin there; try the map again in a moment.",
   "plan.replacement": "Find a replacement court",
   "plan.replacementTerms": "Your refund or cancellation terms stay the same. You choose whether to make a new booking.",
   "poll.title": "Plan {sport} with friends",

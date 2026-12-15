@@ -137,8 +137,10 @@ async function bookAndOpenPayment(base, court) {
 
 async function browser() {
   const { chromium } = await import("playwright-core");
+  // The map's tiles, should a page show one, are answered locally, never asked of OpenStreetMap (lib/local-tiles.mjs).
+  const { withLocalTiles } = await import("./lib/local-tiles.mjs");
   const local = "/opt/pw-browsers/chromium";
-  return chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? (fs.existsSync(local) ? local : undefined), headless: true });
+  return withLocalTiles(await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? (fs.existsSync(local) ? local : undefined), headless: true }));
 }
 
 // ------------------------------------------------------------ Stripe

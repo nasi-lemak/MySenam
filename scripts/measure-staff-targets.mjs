@@ -26,6 +26,7 @@
  */
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
+import { withLocalTiles } from "./lib/local-tiles.mjs";
 
 /** The size a thumb needs (WCAG 2.5.5, Apple's and Google's guidance), and WCAG 2.2's minimum (2.5.8). */
 export const TOUCH_TARGET = 44;
@@ -266,7 +267,8 @@ async function main() {
   const password = opts.passwordStdin ? await readStdin() : (process.env.E2E_OWNER_PASSWORD ?? "");
   if (!password) throw new Error("No password: give it on standard input with --password-stdin, or in E2E_OWNER_PASSWORD");
   const { chromium } = await loadPlaywright();
-  const browser = await chromium.launch();
+  // The map's tiles (a venue's pin on its details) are answered locally, never asked of OpenStreetMap (lib/local-tiles.mjs).
+  const browser = withLocalTiles(await chromium.launch());
   const results = [];
   let small = 0;
   try {
