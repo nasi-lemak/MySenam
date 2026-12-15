@@ -76,6 +76,8 @@ export interface Venue {
   lng: number | null;
   /** Submission channel, not proof that a coordinate was independently sourced. */
   pinSource?: VenuePinSource;
+  /** Google listing identifier, not an independent coordinate or ownership proof. */
+  googlePlaceId?: string | null;
   /** Attribution for independent geocoder result used during onboarding; not proof the current pin is unchanged. */
   independentLocation?: IndependentLocation | null;
   /** What it offers besides its courts, from a fixed list (lib/facilities.ts). */

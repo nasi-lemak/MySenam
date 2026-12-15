@@ -1,3 +1,4 @@
+import { directionsUrl } from "@/lib/booking-links";
 import { sportsOf } from "@/lib/court-activities";
 import { isKnownActivity } from "@/lib/activity-registry";
 import { notFound } from "next/navigation";
@@ -343,11 +344,11 @@ export default async function VenuePage({
               </span>
             </>
           )}
-          {venue.lat !== null && venue.lng !== null && (
+          {directionsUrl(venue) && (
             <>
               {" · "}
               <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`}
+                href={directionsUrl(venue)!}
                 target="_blank"
                 rel="noopener"
                 className="font-medium text-brand-700 underline"
@@ -697,7 +698,7 @@ export default async function VenuePage({
       {/* What it has, and where it is, side by side on a wide screen. */}
       <div className="grid gap-4 md:grid-cols-2">
         <VenueFacilities t={t} venue={venue} />
-        <ArrivalMap venue={{ lat: venue.lat, lng: venue.lng, arrivalDetails: venue.arrivalDetails }} initiallyOpen />
+        <ArrivalMap venue={{ lat: venue.lat, lng: venue.lng, googlePlaceId: venue.googlePlaceId, address: venue.address, arrivalDetails: venue.arrivalDetails }} initiallyOpen />
         {venue.independentLocation && <p className="text-xs text-fg-muted">
           <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer" className="underline">Geoapify</a>
           {" · "}{venue.independentLocation.attribution}

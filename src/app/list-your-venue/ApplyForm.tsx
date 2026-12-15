@@ -8,6 +8,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { IndependentLocation } from "@/lib/independent-location";
 import { useT } from "@/components/Language";
 import PinPicker from "@/components/PinPicker";
+import { GoogleVenueMap } from "@/components/GoogleVenueMap";
+import GoogleListingPreview from "@/components/GoogleListingPreview";
 import VenueDiscovery, { discoveryCopy } from "@/components/VenueDiscovery";
 import type { MapPoint } from "@/components/PinMap";
 import { sportLabel, translateError } from "@/lib/i18n";
@@ -57,6 +59,11 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
     return () => { stale = true; controller.abort(); };
   }, [quickQuery, quickAttempt, discovering]);
   const [pin, setPin] = useState<MapPoint | null>(null);
+  const [showIndependent, setShowIndependent] = useState(false);
+  const optionalText = ({
+    en: "Add independent location (optional)", ms: "Tambah lokasi bebas (pilihan)",
+    zh: "添加独立来源位置（选填）", ta: "சுயாதீன இருப்பிடத்தைச் சேர்க்கவும் (விருப்பம்)",
+  } as const)[t.locale as "en" | "ms" | "zh" | "ta"];
   const [appliedQuickMatch, setAppliedQuickMatch] = useState<typeof quickMatch>(null);
   function applyQuickMatch() {
     if (!quickMatch) return;
@@ -84,7 +91,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!pin) {
+    if (!pin && !googlePlaceId) {
       setError(t("apply.needPin"));
       announce(t("apply.needPin"));
       return;
@@ -187,7 +194,9 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
         </section>
       )}
       {discovering ? <VenueDiscovery onSelect={(id, typedName) => {
+        if (id !== googlePlaceId) setPin(null);
         setGooglePlaceId(id);
+        setShowIndependent(false);
         setQuickMatch(null);
         setQuickQuery(typedName);
         // Reuse only what the manager typed, never the Google suggestion label.
@@ -198,6 +207,10 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
           {googlePlaceId && <span className="text-slate-600">{discoveryText.selected}</span>}
           <button type="button" className="min-h-11 text-brand-700 underline" onClick={() => setDiscovering(true)}>{googlePlaceId ? discoveryText.change : discoveryText.search}</button>
         </div>}
+        {googlePlaceId && <section className="space-y-2 rounded-lg border border-line p-3">
+          <GoogleListingPreview key={googlePlaceId} placeId={googlePlaceId} />
+          <GoogleVenueMap placeId={googlePlaceId} address={form.address} />
+        </section>}
         {field("businessName", t("apply.business"), { maxLength: 100 })}
         <div className="grid gap-4 sm:grid-cols-2">
           {field("area", t("apply.area"), { maxLength: 60 })}
@@ -215,7 +228,9 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
           <button type="button" className="min-h-11 rounded-md bg-brand-600 px-3 text-sm font-medium text-white" onClick={applyQuickMatch}>{quickText.use}</button>
         </section>}
         {appliedQuickMatch && <p className="text-xs text-slate-600">{quickText.credit}: Geoapify · {appliedQuickMatch.location.attribution}</p>}
-        <PinPicker
+        {googlePlaceId && <button type="button" className="min-h-11 text-sm font-medium text-brand-700 underline"
+          aria-expanded={showIndependent} onClick={() => setShowIndependent(v => !v)}>{optionalText}</button>}
+        {(!googlePlaceId || showIndependent) && <PinPicker
           query={[form.address, form.area].filter((v) => v.trim()).join(", ")}
           pin={pin}
           onPin={setPin}
@@ -232,7 +247,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
             pinned: t("apply.pinned"),
             locationFailed: t("apply.locationFailed"),
           }}
-        />
+        />}
         <div className="grid gap-4 sm:grid-cols-2">
           {field("contactName", t("apply.contactName"), { maxLength: 100, autoComplete: "name" })}
           {field("email", t("apply.email"), { type: "email", maxLength: 200, autoComplete: "email" })}

@@ -17,6 +17,7 @@
  * allowed: a style cannot run code.
  */
 import { VECTOR_MAP_ENABLED, vectorMapPolicy } from "./vector-map-config";
+import { GOOGLE_EMBED_ENABLED } from "./google-embed";
 
 export function contentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV !== "production"): string {
   const vector = vectorMapPolicy(VECTOR_MAP_ENABLED);
@@ -29,6 +30,7 @@ export function contentSecurityPolicy(nonce: string, dev = process.env.NODE_ENV 
     "font-src 'self' data:",
     `connect-src 'self'${vector.connect}${dev ? " ws: wss:" : ""}`,
     ...(vector.worker ? [vector.worker] : []),
+    ...(GOOGLE_EMBED_ENABLED ? ["frame-src 'self' https://www.google.com"] : []),
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

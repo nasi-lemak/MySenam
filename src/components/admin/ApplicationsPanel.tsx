@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { EmailCheck, VenueApplication } from "@/lib/applications";
 import { REVIEW_CHECKS, type ReviewCheck } from "@/lib/review-checks";
 import { googleMapsLink, streetViewLink } from "@/components/PinMap";
+import { GoogleVenueMap } from "@/components/GoogleVenueMap";
 import { money } from "@/lib/region";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
@@ -294,6 +295,7 @@ function Evidence({ a }: { a: VenueApplication }) {
           </p>
         )}
       </div>
+      {a.googlePlaceId && <GoogleVenueMap placeId={a.googlePlaceId} address={a.address} />}
       {a.pin && (
         <div>
           <PinMap pin={a.pin} found={a.found} height={200} />

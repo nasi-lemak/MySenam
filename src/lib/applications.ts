@@ -96,6 +96,7 @@ export interface VenueApplication {
   forBusiness: string | null;
   /** The pin the applicant dropped; null for applications from before pins. */
   pin: Point | null;
+  googlePlaceId?: string | null;
   /** Where the address they typed leads, if it could be found. */
   found: Point | null;
   /** What the map calls the place at the pin. */
@@ -158,6 +159,7 @@ function toApplication(r: Row): VenueApplication {
     businessId: r.business_id,
     forBusiness: r.for_business,
     pin: r.lat !== null && r.lng !== null ? { lat: r.lat, lng: r.lng } : null,
+    ...(r.google_place_id ? { googlePlaceId: readGooglePlaceId(r.google_place_id) } : {}),
     found: r.found_lat !== null && r.found_lng !== null ? { lat: r.found_lat, lng: r.found_lng } : null,
     pinPlace: r.pin_place,
     emailCheck: r.email_check,
@@ -177,7 +179,8 @@ function readPin(lat: unknown, lng: unknown): { ok: true; pin: Point } | { ok: f
  * Look the address up, and the place at the pin, while the applicant waits.
  * Either may come back empty; that is for the person approving to weigh.
  */
-async function lookUp(address: string, area: string, pin: Point) {
+async function lookUp(address: string, area: string, pin: Point | null) {
+  if (!pin) return { found: null, place: null };
   const found = (await findAddress(`${address}, ${area}`)) ?? (await findAddress(address));
   const place = await placeAt(pin);
   return { found, place };
@@ -315,12 +318,15 @@ export async function submitApplication(input: {
   if (input.password.length < MIN_PASSWORD || input.password.length > 200)
     return { ok: false, error: `Choose a password of at least ${MIN_PASSWORD} characters.` };
   if ((input.message ?? "").length > 2000) return { ok: false, error: "The message is too long." };
-  const pinned = readPin(input.lat, input.lng);
+  const googlePlaceId = readGooglePlaceId(input.googlePlaceId);
+  if (input.googlePlaceId != null && !googlePlaceId) return { ok: false, error: "Invalid venue listing reference." };
+  // A listing reference can replace an independent pin for onboarding, not owner verification.
+  // A partially supplied or invalid coordinate pair must still be rejected.
+  const pinned = googlePlaceId && input.lat == null && input.lng == null
+    ? { ok: true as const, pin: null } : readPin(input.lat, input.lng);
   if (!pinned.ok) return pinned;
   const independentLocation = input.quickFillToken == null ? null : verifyQuickFill(input.quickFillToken);
   if (input.quickFillToken != null && !independentLocation) return { ok: false, error: "Location lookup expired. Find the address again." };
-  const googlePlaceId = readGooglePlaceId(input.googlePlaceId);
-  if (input.googlePlaceId != null && !googlePlaceId) return { ok: false, error: "Invalid venue listing reference." };
   const fit = normaliseFit(input.fit);
   if (!fit.ok) return fit;
 
@@ -355,8 +361,8 @@ export async function submitApplication(input: {
       email,
       hashPassword(input.password),
       input.message?.trim() || null,
-      pinned.pin.lat,
-      pinned.pin.lng,
+      pinned.pin?.lat ?? null,
+      pinned.pin?.lng ?? null,
       found?.lat ?? null,
       found?.lng ?? null,
       place,
@@ -428,8 +434,8 @@ async function openAccount(id: number): Promise<{ ok: true; venueId: number } | 
       const business = await db.prepare("INSERT INTO businesses (name) VALUES (?)").run(row.business_name);
       const businessId = business.lastInsertRowid as number;
       await db
-        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ?, pin_source = 'application-submitted', google_place_id = ?, independent_location = ? WHERE id = ?")
-        .run(businessId, row.lat, row.lng, row.google_place_id ?? null, row.independent_location ?? null, venueId);
+        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ?, pin_source = ?, google_place_id = ?, independent_location = ? WHERE id = ?")
+        .run(businessId, row.lat, row.lng, row.lat == null || row.lng == null ? null : "application-submitted", row.google_place_id ?? null, row.independent_location ?? null, venueId);
       await db
         .prepare("INSERT INTO admins (name, email, password_hash, business_id) VALUES (?, ?, ?, ?)")
         .run(row.contact_name, row.email, row.password_hash, businessId);
@@ -566,8 +572,8 @@ export async function goLiveMissing(venueId: number): Promise<string[]> {
 /** The same, as phrases a staff screen says in the staff language. */
 async function goLiveNeeds(venueId: number): Promise<StaffText[]> {
   const db = getDb();
-  const venue = (await db.prepare("SELECT lat, lng FROM venues WHERE id = ?").get(venueId)) as
-    | { lat: number | null; lng: number | null }
+  const venue = (await db.prepare("SELECT lat, lng, google_place_id FROM venues WHERE id = ?").get(venueId)) as
+    | { lat: number | null; lng: number | null; google_place_id: string | null }
     | undefined;
   if (!venue) return [said("srv.app.gone")];
   const missing: StaffText[] = [];
@@ -575,7 +581,7 @@ async function goLiveNeeds(venueId: number): Promise<StaffText[]> {
     .prepare("SELECT COUNT(*)::int AS courts FROM courts WHERE venue_id = ?")
     .get(venueId)) as { courts: number };
   if (courts === 0) return [said("srv.app.addCourt")];
-  if (venue.lat === null || venue.lng === null) missing.push(said("srv.app.pin"));
+  if ((venue.lat === null || venue.lng === null) && !readGooglePlaceId(venue.google_place_id)) missing.push(said("srv.app.pin"));
   return missing;
 }
 
@@ -629,7 +635,7 @@ export async function requestGoLive(
     return { ok: false, error: "Ask your business's manager to send the venue to go live." };
   const db = getDb();
   const venue = (await db
-    .prepare("SELECT id, name, area, address, phone, lat, lng, published_at, business_id FROM venues WHERE id = ?")
+    .prepare("SELECT id, name, area, address, phone, lat, lng, google_place_id, published_at, business_id FROM venues WHERE id = ?")
     .get(venueId)) as
     | {
         id: number;
@@ -639,6 +645,7 @@ export async function requestGoLive(
         phone: string;
         lat: number | null;
         lng: number | null;
+        google_place_id: string | null;
         published_at: string | null;
         business_id: number | null;
       }
@@ -660,13 +667,13 @@ export async function requestGoLive(
   const paidTests = await paidStandingTests(venueId);
   if (paidTests.length > 0) return { ok: false, error: paidTestsBlockRequest(paidTests) };
 
-  const { found, place } = await lookUp(venue.address, venue.area, { lat: venue.lat!, lng: venue.lng! });
+  const { found, place } = await lookUp(venue.address, venue.area, venue.lat !== null && venue.lng !== null ? { lat: venue.lat, lng: venue.lng } : null);
   await db
     .prepare(
       `UPDATE venue_applications
           SET status = 'pending', reason = NULL, decided_at = NULL, decided_by = NULL,
               business_name = ?, area = ?, address = ?, venue_phone = ?, lat = ?, lng = ?,
-              found_lat = ?, found_lng = ?, pin_place = ?, created_at = datetime('now')
+              found_lat = ?, found_lng = ?, pin_place = ?, google_place_id = ?, created_at = datetime('now')
         WHERE id = ?`
     )
     .run(
@@ -679,6 +686,7 @@ export async function requestGoLive(
       found?.lat ?? null,
       found?.lng ?? null,
       place,
+      venue.google_place_id,
       row.id
     );
   const application = (await applicationById(row.id))!;
@@ -815,6 +823,8 @@ export async function approveApplication(
   if (!row) return { ok: false, error: "Application not found." };
   if (row.status !== "pending") return { ok: false, error: "That application has already been decided." };
   if (row.email_check === "waiting") return { ok: false, error: "They have not confirmed their email yet." };
+  if (checks === "auto" && (row.lat == null || row.lng == null))
+    return { ok: false, error: "A listing without independent coordinates requires manual location review." };
   if (row.venue_id === null) return await approveFromBefore(row, deciderId, checks);
 
   const venueId = row.venue_id;
