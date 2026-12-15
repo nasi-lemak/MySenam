@@ -31,6 +31,7 @@ import type { MapPoint } from "@/components/PinMap";
 import PinPicker, { type PinPickerText } from "@/components/PinPicker";
 import { FacilitiesEditor } from "./FacilitiesEditor";
 import { ArrivalDetailsEditor } from "./ArrivalDetailsEditor";
+import { VenueGoogleLocationEditor } from "./GoogleLocationChoice";
 import { PhotosEditor } from "./PhotosEditor";
 import { NoticesEditor } from "./NoticesEditor";
 import { AddonsEditor } from "./AddonsEditor";
@@ -674,6 +675,7 @@ function VenueRow({
         {t("c.save")}
       </button>
       <VenueStanding venue={venue} isOwner={isOwner} onSave={onSave} onRefresh={onRefresh} />
+      <VenueGoogleLocationEditor key={venue.id} venue={venue} isOwner={isOwner} onRefresh={onRefresh} />
       </ManagerOnly>
       {/* These open to be read, by front desk too: each is read-only inside for the desk (its own ManagerOnly). */}
       <FacilitiesEditor key={venue.amenities.join(",")} venue={venue} onSave={onSave} />

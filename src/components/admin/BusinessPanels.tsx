@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Admin } from "@/lib/admin-auth";
 import type { MapPoint } from "@/components/PinMap";
 import PinPicker, { type PinPickerText } from "@/components/PinPicker";
+import { GoogleLocationChoice } from "./GoogleLocationChoice";
 import type { StaffT } from "@/lib/staff-i18n";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
@@ -57,6 +58,7 @@ export function BranchRequestPanel({
   const [form, setForm] = useState({ name: "", area: "", address: "", phone: "", message: "" });
   const [copyFrom, setCopyFrom] = useState("");
   const [pin, setPin] = useState<MapPoint | null>(null);
+  const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   useAnnounce(error);
@@ -74,12 +76,12 @@ export function BranchRequestPanel({
     e.preventDefault();
     setError(null);
     setNotice(null);
-    if (!pin) return setError(t("biz.dropPin"));
+    if (!pin && !googlePlaceId) return setError(t("biz.dropPin"));
     const name = form.name.trim();
     const res = await fetch("/api/admin/branches", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, ...pin, ...(copyFrom ? { copyFrom: Number(copyFrom) } : {}) }),
+      body: JSON.stringify({ ...form, ...pin, googlePlaceId, ...(copyFrom ? { copyFrom: Number(copyFrom) } : {}) }),
     });
     const data = await readJson(res);
     if (!res.ok) return setError(t.err(data, t("biz.sendFailed")));
@@ -95,6 +97,7 @@ export function BranchRequestPanel({
     setForm({ name: "", area: "", address: "", phone: "", message: "" });
     setCopyFrom("");
     setPin(null);
+    setGooglePlaceId(null);
     await load();
     onChange();
   }
@@ -104,18 +107,26 @@ export function BranchRequestPanel({
       <h2 className="text-lg font-bold">{t("biz.addBranch")}</h2>
       <p className="mt-1 text-sm text-slate-500">{t("biz.addBranchIntro", { business: businessName })}</p>
       <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4">
+        <div className="w-full"><GoogleLocationChoice placeId={googlePlaceId} address={form.address}
+          onChange={(id, typedName) => {
+            if (id && id !== googlePlaceId) setPin(null);
+            setGooglePlaceId(id);
+            if (typedName) setForm(old => ({ ...old, name: old.name || typedName.slice(0, 100) }));
+          }} /></div>
         <input required minLength={2} placeholder={t("biz.branchName")} aria-label={t("biz.branchName")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`w-52 ${input}`} />
         <input required minLength={2} placeholder={t("biz.area")} aria-label={t("biz.area")} value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} className={`w-40 ${input}`} />
         <input required minLength={5} placeholder={t("biz.address")} aria-label={t("biz.address")} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={`w-64 ${input}`} />
         <input required placeholder={t("c.phone")} aria-label={t("c.phone")} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`w-40 ${input}`} />
         <input placeholder={t("biz.anything")} aria-label={t("biz.anything")} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`min-w-0 flex-1 ${input}`} />
         <div className="w-full">
-          <PinPicker
+          {googlePlaceId ? <details><summary className="min-h-11 cursor-pointer text-sm font-medium">{t("biz.pin.label")} (optional)</summary>
+            <PinPicker query={[form.address, form.area].filter(v => v.trim()).join(", ")} pin={pin} onPin={setPin} text={pinText(t)} />
+          </details> : <PinPicker
             query={[form.address, form.area].filter((v) => v.trim()).join(", ")}
             pin={pin}
             onPin={setPin}
             text={pinText(t)}
-          />
+          />}
         </div>
         {branches.length > 0 && (
           <div className="w-full">

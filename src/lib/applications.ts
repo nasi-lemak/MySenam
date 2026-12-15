@@ -478,7 +478,7 @@ export async function confirmApplicationEmail(token: string): Promise<ConfirmRes
  */
 export async function addBranch(
   admin: Admin,
-  input: { name: string; area: string; address: string; phone: string; message?: string; lat: unknown; lng: unknown; copyFrom?: number }
+  input: { name: string; area: string; address: string; phone: string; message?: string; lat: unknown; lng: unknown; copyFrom?: number; googlePlaceId?: unknown }
 ): Promise<SubmitResult & { venueId?: number; copied?: BranchCopy }> {
   if (admin.businessId === null) return { ok: false, error: "Only a business manager can add a branch." };
   const suspended = await businessSuspension(admin.businessId);
@@ -490,7 +490,10 @@ export async function addBranch(
   if (!/^\+?[0-9 -]{7,20}$/.test(input.phone.trim()))
     return { ok: false, error: "Give a phone number customers can call." };
   if ((input.message ?? "").length > 2000) return { ok: false, error: "The message is too long." };
-  const pinned = readPin(input.lat, input.lng);
+  const googlePlaceId = readGooglePlaceId(input.googlePlaceId);
+  if (input.googlePlaceId != null && !googlePlaceId) return { ok: false, error: "Invalid venue listing reference." };
+  const pinned = googlePlaceId && input.lat == null && input.lng == null
+    ? { ok: true as const, pin: null } : readPin(input.lat, input.lng);
   if (!pinned.ok) return pinned;
 
   const db = getDb();
@@ -524,8 +527,8 @@ export async function addBranch(
       if (!venue.ok) throw new Error(venue.error);
       venueId = venue.venue.id;
       await db
-        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ? WHERE id = ?")
-        .run(admin.businessId, pinned.pin.lat, pinned.pin.lng, venueId);
+        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ?, pin_source = ?, google_place_id = ? WHERE id = ?")
+        .run(admin.businessId, pinned.pin?.lat ?? null, pinned.pin?.lng ?? null, pinned.pin ? "application-submitted" : null, googlePlaceId, venueId);
       if (input.copyFrom !== undefined)
         try {
           copied = await copyBranchSetup(input.copyFrom, venueId, admin.id);
@@ -537,8 +540,8 @@ export async function addBranch(
         .prepare(`
           INSERT INTO venue_applications
             (business_name, area, address, venue_phone, contact_name, email, password_hash, message, business_id,
-             venue_id, lat, lng, email_check, status)
-          VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 'account', 'draft')
+             venue_id, lat, lng, email_check, status, google_place_id)
+          VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 'account', 'draft', ?)
         `)
         .run(
           input.name.trim(),
@@ -550,8 +553,9 @@ export async function addBranch(
           input.message?.trim() || null,
           admin.businessId,
           venueId,
-          pinned.pin.lat,
-          pinned.pin.lng
+          pinned.pin?.lat ?? null,
+          pinned.pin?.lng ?? null,
+          googlePlaceId
         );
       id = info.lastInsertRowid as number;
     })();

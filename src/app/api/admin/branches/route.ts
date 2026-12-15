@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
     message: typeof body.message === "string" ? body.message : undefined,
     lat: body.lat,
     lng: body.lng,
+    googlePlaceId: body.googlePlaceId,
     copyFrom,
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
