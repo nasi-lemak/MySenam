@@ -429,6 +429,7 @@ const en = {
   "pbk.att.markArrived": "Mark {name} arrived",
   "pbk.att.markNoShow": "Mark {name} a no-show",
   "pbk.att.clear": "Clear what was recorded for {name}",
+  "pbk.att.noShowQ": "{name}: no-show?",
   "pbk.counter.holderToo": "The number holder takes part too",
   "pbk.counter.note": "Each person ticked takes a place and is checked on their own. Only people whose guardian is on this number are shown.",
   "pbk.pp.title": "Participants: guardians and own logins",

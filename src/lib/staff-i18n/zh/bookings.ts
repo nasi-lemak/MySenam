@@ -415,6 +415,7 @@ const zh: Record<keyof typeof en, string> = {
   "pbk.att.markArrived": "标记 {name} 已到",
   "pbk.att.markNoShow": "标记 {name} 未到",
   "pbk.att.clear": "清除 {name} 的记录",
+  "pbk.att.noShowQ": "{name}：未到场？",
   "pbk.counter.holderToo": "号码持有人也参加",
   "pbk.counter.note": "每位勾选的人各占一个名额，并各自核查。只显示其监护人使用此号码的人。",
   "pbk.pp.title": "参与者：监护人与本人登录",

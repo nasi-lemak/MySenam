@@ -49,8 +49,11 @@ children booked by a parent; [booking for somebody else](booking.md#booking-for-
 the Attendance column also lists each of them, and staff mark who arrived,
 who did not, or clear it (`POST /api/admin/check-in` with `placeId` and
 `mark`; `markPlace` in `src/lib/store.ts`; `place_attendance`, migration
-0147). An arrival checks the booking in, within the same window; a no-show
-only once the booking has started, and never for somebody seen to arrive.
+0147). Pressing a person marks them arrived, or clears what was recorded; an
+arrival checks the booking in, within the same window. *no-show?* beside
+somebody not yet marked is offered only once the booking has started (as the
+booking's own *No-show?* is, and as the server holds to), and never for
+somebody seen to arrive: clear the arrival first.
 The booking is a no-show (a strike against its customer's number) only when
 everybody it names was one and nobody checked it in. Who recorded each is
 kept and logged. A class roster is already one person per enrolment. An

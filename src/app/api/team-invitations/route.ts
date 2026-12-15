@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readJsonObject, refusal } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
-import { acceptInvitation, pendingInvitationsFor, previewInvitation, type InvitationRef } from "@/lib/teams";
+import { acceptInvitation, declineInvitation, pendingInvitationsFor, previewInvitation, type InvitationRef } from "@/lib/teams";
 
 export const dynamic = "force-dynamic";
 
@@ -43,4 +43,18 @@ export async function POST(req: NextRequest) {
   const done = await acceptInvitation(user, refOf(body.token, body.invitationId), { participantId: body.participantId, birthDate: body.birthDate, gender: body.gender });
   if (!done.ok) return refusal(done, done.status ?? 409);
   return NextResponse.json({ team: done.value }, { status: 201 });
+}
+
+/**
+ * `{ token | invitationId }`: decline an invitation by email, as the account it was sent to (lib/teams.ts `declineInvitation`).
+ * Never rate-limited: saying no is never held back. Recorded; whatever cannot be declined is refused in the same words.
+ */
+export async function DELETE(req: NextRequest) {
+  const user = await getSessionUser(req);
+  if (!user) return NextResponse.json({ error: "Please sign in.", signIn: true }, { status: 401 });
+  const body = await readJsonObject(req);
+  if (body instanceof NextResponse) return body;
+  const done = await declineInvitation(user, refOf(body.token, body.invitationId));
+  if (!done.ok) return refusal(done, done.status ?? 404);
+  return NextResponse.json(done.value);
 }

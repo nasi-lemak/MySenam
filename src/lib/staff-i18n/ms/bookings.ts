@@ -415,6 +415,7 @@ const ms: Record<keyof typeof en, string> = {
   "pbk.att.markArrived": "Tandakan {name} sudah tiba",
   "pbk.att.markNoShow": "Tandakan {name} tidak hadir",
   "pbk.att.clear": "Kosongkan apa yang direkodkan untuk {name}",
+  "pbk.att.noShowQ": "{name}: tidak hadir?",
   "pbk.counter.holderToo": "Pemegang nombor turut menyertai",
   "pbk.counter.note": "Setiap orang yang ditanda mengambil satu tempat dan disemak secara berasingan. Hanya orang yang penjaganya menggunakan nombor ini ditunjukkan.",
   "pbk.pp.title": "Peserta: penjaga dan log masuk sendiri",
