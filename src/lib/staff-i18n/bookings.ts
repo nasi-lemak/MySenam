@@ -38,7 +38,7 @@ const en = {
   "bk.forgiveFailed": "Could not forgive the strikes",
   "bk.forgiven": "{phone}'s strikes at {venue} no longer count.",
   "bk.noShowTitle": "Mark {code} as a no-show?",
-  "bk.noShowBody": "If you count strikes (Venues & staff → Cancellations), this counts against their number.",
+  "bk.noShowBody": "If you count strikes ({place} → {section}), this counts against their number.",
   "bk.noShowGo": "Mark no-show",
   "bk.updateFailed": "Update failed",
   // Bookings: finding a booking, the day's totals

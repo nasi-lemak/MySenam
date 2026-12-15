@@ -16,7 +16,7 @@ import { isFeedIn, RANK_KEYS, type CompetitionRules, type OutReason, type RankKe
 import type { CompetitionTemplate, VenueTemplate } from "@/lib/competition-templates";
 import type { Competition } from "@/lib/competitions";
 import type { MatchReport, Official } from "@/lib/match-reports";
-import { currencySymbol, money } from "@/lib/region";
+import { currencySymbol, longDate, money } from "@/lib/region";
 import type { RefusalBody } from "@/lib/i18n";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
@@ -63,7 +63,9 @@ export function levelLabel(t: StaffT, level: string): string {
 }
 
 /** First and last day, or the one day. */
-const dates = (t: StaffT, from: string, to: string) => (to !== from ? t("tn.dateRange", { from, to }) : from);
+/** An event's days in words ("Thu, 31 Dec 2026"), as every staff screen writes a day. */
+const dates = (t: StaffT, from: string, to: string) =>
+  to !== from ? t("tn.dateRange", { from: longDate(from, t.locale), to: longDate(to, t.locale) }) : longDate(from, t.locale);
 
 const statusLabel = (t: StaffT, status: Tournament["status"] | Competition["status"]): string =>
   ({

@@ -113,6 +113,14 @@ describe("the hub's parts", () => {
     expect(fetched("/api/my/bookings")).toBe(0);
   });
 
+  it("sends the competitions entered and not over to Play, where they are listed (staging walk, decided 15 December 2026)", async () => {
+    await show(<AccountHub initial={accountSummaryOf([row()])} />);
+    const line = screen.getByTestId("competitions-on-play");
+    expect(line.closest("section#coming-up")).toBeTruthy();
+    expect(line.textContent).toContain("The tournaments, box leagues and ladders you have entered are on Play.");
+    expect(within(line).getByRole("link", { name: "Your competitions on Play" }).getAttribute("href")).toBe("/play#your-competitions");
+  });
+
   it("says when there is no money on the account, rather than nothing", async () => {
     await show(<AccountHub initial={accountSummaryOf([])} />);
     expect(screen.getByTestId("money-headline").textContent).toContain("No credit, passes or memberships on this account yet.");

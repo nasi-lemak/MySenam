@@ -369,6 +369,36 @@ describe("the /games page, signed in", () => {
     expect(posts("/api/games/15")[0].body).toEqual({ action: "close" });
   });
 
+  it("offers nothing the server would refuse on a game that has started: no answers, no stopping, folded with the past (staging walk, B228)", async () => {
+    const yesterday = addDays(todayISO(), -1);
+    const requested = { id: 101, userId: 21, name: "Nadia", level: "beginner" as const, status: "requested" as const, paid: false, noShow: false, expiresAt: null, invited: false, toConfirm: false };
+    mine.hosting = [game({ id: 15, yours: true, date: yesterday, players: [requested] }), game({ id: 16, yours: true, venueName: "Still To Come", players: [{ ...requested, id: 102 }] })];
+    mine.playing = [
+      game({ id: 17, date: yesterday, venueName: "Played Hall", mine: { playerId: 9, status: "requested", paid: false, expiresAt: null } }),
+      game({ id: 18, venueName: "Coming Hall", mine: { playerId: 10, status: "requested", paid: false, expiresAt: null } }),
+    ];
+    render(<GamesPage />);
+    await settle();
+    // Still to come: the request is answered as before; the game that has started is out of the way, not listed as waiting.
+    expect(within(screen.getByTestId("hosted-16")).getByRole("button", { name: "Accept" })).toBeTruthy();
+    expect(within(screen.getByTestId("playing-18")).getByText(/Asked: waiting for Aina/)).toBeTruthy();
+    expect(screen.queryByTestId("hosted-15")).toBeNull();
+    expect(screen.queryByTestId("playing-17")).toBeNull();
+    expect(screen.getByTestId("past-games").textContent).toBe("Show 2 past games");
+    await act(async () => fireEvent.click(screen.getByTestId("past-games")));
+    const hosted = screen.getByTestId("hosted-15");
+    expect(within(hosted).getByTestId("started-15").textContent).toBe("This game has started");
+    expect(within(hosted).queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(within(hosted).queryByRole("button", { name: "Decline" })).toBeNull();
+    expect(within(hosted).queryByRole("button", { name: "Stop taking players" })).toBeNull();
+    expect(within(hosted).getByText(/Nadia \(Beginner\) · The game started before this was answered/)).toBeTruthy();
+    const played = screen.getByTestId("playing-17");
+    expect(played.textContent).toContain("This game has started");
+    expect(played.textContent).not.toMatch(/Asked: waiting/);
+    expect(within(played).queryByRole("button", { name: "Withdraw" })).toBeNull();
+    expect(posts()).toEqual([]);
+  });
+
   it("tells a player in a game with no online payment to pay their share at the venue", async () => {
     mine.playing = [game({ id: 17, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null } })];
     render(<GamesPage />);

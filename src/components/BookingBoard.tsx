@@ -324,7 +324,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
   // What one of each row is called ("lane", "boat"), by court id, as the server resolved it (app/api/availability).
   const [nouns, setNouns] = useState<Record<number, string>>({});
   // Who is taking part, as chosen on the search page in this tab: each one's status beside what a court asks for.
-  const { chosen, people } = useTaking({ lazy: true });
+  const { chosen, people, read: takingRead } = useTaking({ lazy: true });
   const taking = takingParam(chosen);
   const [eligibility, setEligibility] = useState<Partial<Record<"signOff" | "certification", EligibilityLine[]>> | null>(null);
   const [closure, setClosure] = useState<VenueClosure | null>(null);
@@ -459,10 +459,12 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
     }
   }, [venueId, date, sport, taking, t, firstDay, nextDay]);
 
+  // Once the tab's choice of who is taking part has been read (components/WhoTakesPart.tsx), so the first load asks for them.
   useEffect(() => {
+    if (!takingRead) return;
     setSelection(null);
     loadAvailability();
-  }, [loadAvailability]);
+  }, [loadAvailability, takingRead]);
 
   // The choice, kept in the address (lib/booking-address.ts): a refresh, Back, a sign-in or a link sent on opens it again.
   // Replaced, not pushed, so no navigation and no scroll; left alone until something is chosen, or while a choice

@@ -38,7 +38,7 @@ const zh: Record<keyof typeof en, string> = {
   "bk.forgiveFailed": "无法免除违规记录",
   "bk.forgiven": "{phone} 在 {venue} 的违规记录已不再计算。",
   "bk.noShowTitle": "将 {code} 标记为未到场？",
-  "bk.noShowBody": "如您有计算违规次数（场馆与员工 → 取消、退款与未到场），这会记在该号码上。",
+  "bk.noShowBody": "如您有计算违规次数（{place} → {section}），这会记在该号码上。",
   "bk.noShowGo": "标记未到场",
   "bk.updateFailed": "更新失败",
   "bk.find": "查找预订",

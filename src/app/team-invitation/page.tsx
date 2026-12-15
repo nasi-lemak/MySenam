@@ -12,10 +12,14 @@ type Preview = { team: string; sport: string; by: string; canActFor: { participa
  * Where an invitation to a team lands (lib/teams.ts). Accepting needs an account that has said it is an adult, signed in
  * (for an invitation by email, with the address it was sent to); somebody signed out is sent to sign in and comes back
  * here. A guardian may put somebody they look after on the team instead of themself. Accepting waits for a deliberate tap.
+ * An invitation by email also opens by its number (`?invitation=`) from the invitee's own teams page, for the account
+ * whose proved address it was sent to, by the same rules.
  */
 export default function TeamInvitationPage() {
   const t = useT();
   const [token, setToken] = useState<string | null>(null);
+  // An invitation by email opened from the invitee's own teams page, by its number, instead of the link's token.
+  const [invitation, setInvitation] = useState("");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [who, setWho] = useState("");
@@ -26,14 +30,17 @@ export default function TeamInvitationPage() {
   const [done, setDone] = useState<{ teamId: number; name: string } | null>(null);
 
   useEffect(() => {
-    const tok = new URLSearchParams(window.location.search).get("token") ?? "";
-    setToken(tok);
+    const params = new URLSearchParams(window.location.search);
+    const number = /^\d+$/.test(params.get("invitation") ?? "") ? params.get("invitation")! : "";
+    const tok = params.get("token") ?? "";
+    setInvitation(number);
+    setToken(tok || number);
     void fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => readJson(r))
       .then(async (me: { user?: unknown }) => {
         setSignedIn(Boolean(me?.user));
-        if (me?.user && tok) {
-          const res = await fetch(`/api/team-invitations?token=${encodeURIComponent(tok)}`, { cache: "no-store" });
+        if (me?.user && (tok || number)) {
+          const res = await fetch(`/api/team-invitations?${tok ? `token=${encodeURIComponent(tok)}` : `invitation=${number}`}`, { cache: "no-store" });
           const data = await readJson(res);
           if (res.ok) setPreview(data.invitation);
           else setError(translateError(t, data) || data.error);
@@ -49,7 +56,7 @@ export default function TeamInvitationPage() {
       const res = await fetch("/api/team-invitations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, ...(who ? { participantId: Number(who) } : {}), birthDate: birthDate || undefined, gender: gender || undefined }),
+        body: JSON.stringify({ ...(invitation ? { invitationId: Number(invitation) } : { token }), ...(who ? { participantId: Number(who) } : {}), birthDate: birthDate || undefined, gender: gender || undefined }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || data.error);
@@ -61,7 +68,7 @@ export default function TeamInvitationPage() {
     }
   }
 
-  const back = token ? `/team-invitation?token=${encodeURIComponent(token)}` : "/team-invitation";
+  const back = invitation ? `/team-invitation?invitation=${invitation}` : token ? `/team-invitation?token=${encodeURIComponent(token)}` : "/team-invitation";
   const link = "block w-full rounded-lg bg-brand-600 py-2.5 text-center font-semibold text-white hover:bg-brand-700";
   const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
   return (

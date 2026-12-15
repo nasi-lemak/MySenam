@@ -45,7 +45,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     near: near ? { ...near, where: q.where?.slice(0, 80) || null } : null,
     ...readSearchExtras(q),
   };
-  return <SearchClient start={start} sports={sports} classes={classes} />;
+  // Nobody signed in: the page asks nothing of an account (no request that could only be refused).
+  const signedOut = !(await cookies()).get(SESSION_COOKIE)?.value;
+  return <SearchClient start={start} sports={sports} classes={classes} signedOut={signedOut} />;
 }
 
 /** A signed-in customer's usual activity (lib/usual.ts), where it can be booked here; nobody else has one. */

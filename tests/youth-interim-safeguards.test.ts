@@ -213,7 +213,10 @@ describe("the launch switch", () => {
     const groups = await import("../src/app/api/groups/[id]/youth/route");
     const ctx = { params: Promise.resolve({ id: String(w.g) }) };
     const state = await reply(await groups.GET(call(`http://localhost/api/groups/${w.g}/youth`, "GET", w.org.cookie), ctx));
-    expect(state).toMatchObject({ status: 409, body: { code: "YG_OFF" } });
+    // Read by the organiser's group page on every load: an answer, not an error, so nothing fails in the browser (B232).
+    expect(state).toMatchObject({ status: 200, body: { state: null, enabled: false, code: "YG_OFF" } });
+    const stranger = await reply(await groups.GET(call(`http://localhost/api/groups/${w.g}/youth`, "GET", w.other.cookie), ctx));
+    expect(stranger).toMatchObject({ status: 404, body: { code: "YG_NOT_FOUND" } });
     const mark = await reply(await groups.POST(call(`http://localhost/api/groups/${w.g}/youth`, "POST", w.org.cookie, { action: "mark" }), ctx));
     expect(mark).toMatchObject({ status: 409, body: { code: "YG_OFF" } });
     const guardians = await import("../src/app/api/my/people/messaging/route");

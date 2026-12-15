@@ -24,6 +24,7 @@ import {
   inviteByEmail,
   leaveTeam,
   myTeams,
+  pendingInvitationsFor,
   previewInvitation,
   proposeCaptain,
   removeMember,
@@ -238,6 +239,74 @@ describe("a team's life", () => {
     const second = await emailedLink(again.email);
     expect(await acceptInvitation(again, tokenOf(first))).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
     expect(await acceptInvitation(again, tokenOf(second))).toMatchObject({ ok: true });
+  });
+
+  it("by email waits on the invitee's own teams page, for the address their account has proved, and is accepted there by the same rules (B231)", async () => {
+    const cap = await adult({ name: "Hafiz" });
+    const t = await team(cap);
+    const holder = await adult();
+    const confirm = (u: User) => getDb().prepare("UPDATE users SET email_confirmed_at = datetime('now') WHERE id = ?").run(u.id);
+    expect((await inviteByEmail(cap.id, t.id, holder.email)).ok).toBe(true);
+    const id = ((await getDb().prepare("SELECT id FROM team_invitations WHERE team_id = ? AND kind = 'email' ORDER BY id DESC LIMIT 1").get(t.id)) as { id: number }).id;
+    // An address only typed in, never proved: nothing waits, and the number opens nothing.
+    expect(await pendingInvitationsFor(holder)).toEqual([]);
+    expect(await previewInvitation(holder, { invitationId: id })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+    expect(await acceptInvitation(holder, { invitationId: id })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+    await confirm(holder);
+    const waiting = await pendingInvitationsFor(holder);
+    expect(waiting).toEqual([{ id, team: t.name, sport: "badminton", by: "Hafiz", expiresAt: expect.any(String) }]);
+    expect(await previewInvitation(holder, { invitationId: id })).toMatchObject({ ok: true, value: { team: t.name, by: "Hafiz" } });
+    // Another account, proved or not, never sees it and cannot use its number; the captain neither.
+    const other = await adult();
+    await confirm(other);
+    expect(await pendingInvitationsFor(other)).toEqual([]);
+    expect(await acceptInvitation(other, { invitationId: id })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+    expect(await acceptInvitation(cap, { invitationId: id })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+    // A shared link names nobody: never listed, and its number opens nothing.
+    const link = await createInviteLink(cap.id, t.id);
+    if (!link.ok) throw new Error(link.error);
+    const linkId = ((await getDb().prepare("SELECT id FROM team_invitations WHERE team_id = ? AND kind = 'link' ORDER BY id DESC LIMIT 1").get(t.id)) as { id: number }).id;
+    expect(await acceptInvitation(holder, { invitationId: linkId })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+    for (const bad of ["1", -1, 1.5, null, undefined]) expect(await acceptInvitation(holder, { invitationId: bad })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+    // Accepted by its number: a member, the invitation spent, nothing left waiting.
+    expect(await acceptInvitation(holder, { invitationId: id })).toMatchObject({ ok: true, value: { teamId: t.id } });
+    expect(await pendingInvitationsFor(holder)).toEqual([]);
+    expect((await teamView(t.id, holder.id))!.mine?.length).toBe(1);
+
+    // The same rules as the link: an account that says it is under 18, or has not said, sees nothing and cannot accept;
+    // nor across a block; withdrawn, it is gone.
+    for (const who of [await adult({ adult: false }), await adult({ adult: null })]) {
+      await confirm(who);
+      await inviteByEmail(cap.id, t.id, who.email);
+      expect(await pendingInvitationsFor(who)).toEqual([]);
+    }
+    const blocked = await adult();
+    await confirm(blocked);
+    await inviteByEmail(cap.id, t.id, blocked.email);
+    expect(await pendingInvitationsFor(blocked)).toHaveLength(1);
+    await getDb().prepare("INSERT INTO player_blocks (blocker_id, blocked_id) VALUES (?, ?)").run(blocked.id, cap.id);
+    expect(await pendingInvitationsFor(blocked)).toEqual([]);
+    const later = await adult();
+    await confirm(later);
+    await inviteByEmail(cap.id, t.id, later.email);
+    const [out] = await pendingInvitationsFor(later);
+    expect((await withdrawInvitation(cap.id, t.id, out.id)).ok).toBe(true);
+    expect(await pendingInvitationsFor(later)).toEqual([]);
+    expect(await acceptInvitation(later, { invitationId: out.id })).toMatchObject({ ok: false, code: "TM_INVITE_INVALID" });
+  });
+
+  it("by email, opened from the guardian's own page, puts their child on the team through the guardian's account only", async () => {
+    const cap = await adult();
+    const t = await team(cap);
+    const parent = await adult({ name: "Priya" });
+    await getDb().prepare("UPDATE users SET email_confirmed_at = datetime('now') WHERE id = ?").run(parent.id);
+    const kid = await child(parent, "Arjun", Number(today.slice(0, 4)) - 11);
+    await inviteByEmail(cap.id, t.id, parent.email);
+    const [waiting] = await pendingInvitationsFor(parent);
+    expect(await previewInvitation(parent, { invitationId: waiting.id })).toMatchObject({ ok: true, value: { canActFor: [{ participantId: kid, name: "Arjun" }] } });
+    expect(await acceptInvitation(parent, { invitationId: waiting.id }, { participantId: kid })).toMatchObject({ ok: true });
+    const rows = (await getDb().prepare("SELECT user_id, participant_id, acting_user_id FROM team_members WHERE team_id = ? AND status = 'member' ORDER BY id").all(t.id)) as { user_id: number | null; participant_id: number | null; acting_user_id: number | null }[];
+    expect(rows.at(-1)).toEqual({ user_id: null, participant_id: kid, acting_user_id: parent.id });
   });
 
   it("is for declared adults only, never across a block, and invitations count toward the daily limit", async () => {
@@ -735,6 +804,36 @@ describe("the routes", () => {
     handler(new NextRequest(`http://localhost${url}`, { method, headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), {
       params: Promise.resolve(params),
     });
+
+  it("list the invitations by email waiting for an account, open one by its number and accept it, for the proved address only (B231)", async () => {
+    const cap = await adult({ name: "Hafiz" });
+    const t = await team(cap);
+    const nadia = await adult({ name: "Nadia" });
+    await getDb().prepare("UPDATE users SET email_confirmed_at = datetime('now') WHERE id = ?").run(nadia.id);
+    expect((await inviteByEmail(cap.id, t.id, nadia.email)).ok).toBe(true);
+    const cookie = await as(nadia);
+    expect((await call(invitationRoute.GET as never, "/api/team-invitations", "GET", undefined)).status).toBe(401);
+    const listed = await call(invitationRoute.GET as never, "/api/team-invitations", "GET", undefined, cookie);
+    expect(listed.status).toBe(200);
+    expect(listed.headers.get("Cache-Control")).toBe("no-store");
+    const { invitations } = (await listed.json()) as { invitations: { id: number; team: string; by: string }[] };
+    expect(invitations).toMatchObject([{ team: t.name, by: "Hafiz", sport: "badminton" }]);
+    // Nobody else can open it by its number.
+    const other = await adult();
+    await getDb().prepare("UPDATE users SET email_confirmed_at = datetime('now') WHERE id = ?").run(other.id);
+    const theirs = await call(invitationRoute.GET as never, `/api/team-invitations?invitation=${invitations[0].id}`, "GET", undefined, await as(other));
+    expect(theirs.status).toBe(404);
+    expect(await theirs.json()).toMatchObject({ code: "TM_INVITE_INVALID" });
+    const shown = await call(invitationRoute.GET as never, `/api/team-invitations?invitation=${invitations[0].id}`, "GET", undefined, cookie);
+    expect(await shown.json()).toMatchObject({ invitation: { team: t.name, by: "Hafiz" } });
+    expect((await call(invitationRoute.POST as never, "/api/team-invitations", "POST", { invitationId: invitations[0].id }, await as(other))).status).toBe(404);
+    const joined = await call(invitationRoute.POST as never, "/api/team-invitations", "POST", { invitationId: invitations[0].id }, cookie);
+    expect(joined.status).toBe(201);
+    expect(await joined.json()).toMatchObject({ team: { teamId: t.id } });
+    // Spent: no longer listed, and not accepted twice.
+    expect(await pendingInvitationsFor(nadia)).toEqual([]);
+    expect((await call(invitationRoute.POST as never, "/api/team-invitations", "POST", { invitationId: invitations[0].id }, cookie)).status).toBe(404);
+  });
 
   it("create, show, invite and accept, with refusals carrying their codes", async () => {
     const cap = await adult();

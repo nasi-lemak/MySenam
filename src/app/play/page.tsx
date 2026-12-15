@@ -129,7 +129,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
       : [];
 
   const findHref = mode === "games" ? "#play-discover" : `${playHref("games", inAddress)}#play-discover`;
-  const finder = <OpponentFinder sharedId={sharedId} sports={offered} />;
+  const finder = <OpponentFinder sharedId={sharedId} sports={offered} signedIn={signedIn} />;
 
   return (
     <div className="space-y-6 sm:space-y-8">

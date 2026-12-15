@@ -33,8 +33,10 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/groups/${groupId}/youth`, { cache: "no-store" });
-    if (res.ok) setState((await readJson(res)).state);
-    else if ((await readJson(res).catch(() => null))?.code === "YG_OFF") setOff(true);
+    const data = await readJson(res).catch(() => null);
+    // Off on this install: an answer the route gives the organiser, not an error (app/api/groups/[id]/youth/route.ts).
+    if (data?.code === "YG_OFF") setOff(true);
+    else if (res.ok) setState(data?.state ?? null);
   }, [groupId]);
   useEffect(() => {
     void load();

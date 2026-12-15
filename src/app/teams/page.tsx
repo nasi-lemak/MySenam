@@ -7,18 +7,21 @@ import { useT } from "@/components/Language";
 import { useOfferedSports } from "@/components/OfferedSports";
 import { ActivityGlyph } from "@/components/Glyph";
 import { sportLabel, translateError } from "@/lib/i18n";
-import type { Team } from "@/lib/teams";
+import { longDate, momentDay, region } from "@/lib/region";
+import type { PendingTeamInvitation, Team } from "@/lib/teams";
 import { EnterTeam } from "./EnterTeam";
 
 /**
  * The teams you are on, or look after a child on, where a team you captain can be entered, and starting one
  * (lib/teams.ts). A team is a name your players share from event to event; it holds no court and no money. A new
- * team's sport is chosen, never assumed.
+ * team's sport is chosen, never assumed. Above them, the invitations by email waiting for this account, to the address it
+ * has proved: each opens the same invitation page as the emailed link, by its number, under the same rules.
  */
 export default function TeamsPage() {
   const t = useT();
   const sports = useOfferedSports();
   const [teams, setTeams] = useState<Team[] | null>(null);
+  const [invitations, setInvitations] = useState<PendingTeamInvitation[]>([]);
   const [signedIn, setSignedIn] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", sport: "", published: false });
@@ -31,6 +34,9 @@ export default function TeamsPage() {
     }
     const data = await readJson(res);
     setTeams(data.teams ?? []);
+    // Signed in: invitations sent to this account's email, so one is answered without the email (staging sends none).
+    const inv = await fetch("/api/team-invitations", { cache: "no-store" }).catch(() => null);
+    if (inv?.ok) setInvitations(((await readJson(inv)) as { invitations?: PendingTeamInvitation[] }).invitations ?? []);
   }, []);
   useEffect(() => {
     void load();
@@ -67,7 +73,24 @@ export default function TeamsPage() {
             {t("tm.ui.signIn")}
           </Link>
         </p>
-      ) : teams === null ? null : teams.length === 0 ? (
+      ) : null}
+      {signedIn && invitations.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-brand-200 bg-brand-50/50 p-4 text-sm" data-testid="team-invitations">
+          <h2 className="font-semibold">{t("tm.inv.waiting")}</h2>
+          <p className="text-slate-600">{t("tm.inv.waitingIntro")}</p>
+          <ul className="space-y-2">
+            {invitations.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>{t("tm.inv.waitingLine", { by: i.by, team: i.team, sport: sportLabel(t, i.sport), date: longDate(momentDay(i.expiresAt, region().timeZone), t.locale) })}</span>
+                <Link href={`/team-invitation?invitation=${i.id}`} className="font-medium text-brand-700 underline">
+                  {t("tm.inv.see")}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {!signedIn ? null : teams === null ? null : teams.length === 0 ? (
         <p className="text-sm text-slate-500">{t("tm.ui.none")}</p>
       ) : (
         <ul className="space-y-2">

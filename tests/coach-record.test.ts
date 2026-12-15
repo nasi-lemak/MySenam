@@ -187,6 +187,10 @@ describe("at the coach's link", () => {
     expect(html).not.toContain(ids.ben.code);
     expect(html).not.toContain("Ben&#x27;s squad");
     expect(html).not.toContain("Pupil Long Ago");
+    // Every day on the page in words, never as an ISO date (staging walk of 15 December 2026, B230).
+    const text = html.replace(/<[^>]+>/g, " ");
+    expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(text).toMatch(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{1,2} \w{3} \d{4}/);
   });
 
   it("says one lesson still to come in the singular, in every language (B88)", () => {

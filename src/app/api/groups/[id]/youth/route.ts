@@ -26,6 +26,9 @@ const idOf = async (params: Promise<{ id: string }>): Promise<number | null> => 
  * A group's supervised-youth settings, for its organiser and its supervisors only (anybody else gets `404 YG_NOT_FOUND`, as for a group that
  * does not exist): whether it is marked, who supervises and which adults were let in (with what each said they are), the venue asked, the rest
  * hours, how many young members have every consent on, and who is muted. An advanced setting of a group, never part of anybody's setup.
+ * While youth messaging is not enabled on this install, the organiser's group page reads that plainly, as an answer and not an error:
+ * `200 { state: null, enabled: false, code: "YG_OFF" }`, as the guardian's `/api/my/people/messaging` does; everybody else still gets the 404.
+ * Changing anything while it is off is still refused (`POST`, 409 `YG_OFF`).
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser(req);
@@ -35,6 +38,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const limited = await rateLimit(req, "messageRead");
   if (limited) return limited;
   const state = await youthGroupState(user.id, id);
+  if ("ok" in state && state.code === "YG_OFF")
+    return NextResponse.json({ state: null, enabled: false, code: state.code }, { headers: { "Cache-Control": "no-store" } });
   if ("ok" in state) return NextResponse.json({ error: state.error, code: state.code }, { status: state.status });
   return NextResponse.json({ state }, { headers: { "Cache-Control": "no-store" } });
 }

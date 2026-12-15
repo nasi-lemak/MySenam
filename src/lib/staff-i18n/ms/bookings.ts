@@ -38,7 +38,7 @@ const ms: Record<keyof typeof en, string> = {
   "bk.forgiveFailed": "Tidak dapat memaafkan mata kesalahan",
   "bk.forgiven": "Mata kesalahan {phone} di {venue} tidak lagi dikira.",
   "bk.noShowTitle": "Tanda {code} sebagai tidak hadir?",
-  "bk.noShowBody": "Jika anda mengira mata kesalahan (Pusat & kakitangan → Pembatalan, bayaran balik dan tidak hadir), ini dikira terhadap nombor mereka.",
+  "bk.noShowBody": "Jika anda mengira mata kesalahan ({place} → {section}), ini dikira terhadap nombor mereka.",
   "bk.noShowGo": "Tanda tidak hadir",
   "bk.updateFailed": "Kemas kini gagal",
   "bk.find": "Cari tempahan",

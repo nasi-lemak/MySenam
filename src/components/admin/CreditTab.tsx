@@ -19,10 +19,10 @@ import { PlanClassesIncluded } from "./PlanClassesIncluded";
 import { PlanFreezeDays } from "./PlanFreezeDays";
 import { MembershipFreezeQueue } from "./MembershipFreezeQueue";
 import { todayLocal } from "./shared";
-import { clockOf, parseClock } from "@/lib/interval";
+import { parseClock } from "@/lib/interval";
 import { promoCopyForm, type PromoForm } from "@/lib/promo-math";
 import type { ManagedVenue } from "./shared";
-import { longDate, money, region } from "@/lib/region";
+import { clockRange, longDate, money, region } from "@/lib/region";
 import { sportLabel } from "@/lib/i18n";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
@@ -889,7 +889,7 @@ function promoWindowBody(form: { days: number[]; fromTime: string; untilTime: st
 /** " · Mon–Fri 09:00–17:00": when an off-peak code may be used. */
 function promoWindowChip(t: StaffT, p: PromoCode): string {
   const days = p.days && p.days.length > 0 ? WEEK.filter((d) => p.days!.includes(d)).map((d) => t(`pk.day.${d}`)).join(" ") : "";
-  const hours = p.fromMin != null && p.untilMin != null ? `${clockOf(p.fromMin)}–${clockOf(p.untilMin)}` : "";
+  const hours = p.fromMin != null && p.untilMin != null ? clockRange(p.fromMin, p.untilMin, t.locale) : "";
   return days || hours ? ` · ${t("cr.promoOnly", { when: [days, hours].filter(Boolean).join(" ") })}` : "";
 }
 
@@ -1358,7 +1358,8 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
                   {p.maxPerCustomer !== null && <span className="block text-xs text-slate-500">{t("cr.perCustomerCount", { n: p.maxPerCustomer })}</span>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-slate-600">
-                  {p.validFrom} → {p.validTo}
+                  {/* In words, as every staff screen writes a day: never 2026-12-15. */}
+                  {p.validFrom === p.validTo ? longDate(p.validFrom, t.locale) : `${longDate(p.validFrom, t.locale)} → ${longDate(p.validTo, t.locale)}`}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right">
                   {p.unusableReason ? (
