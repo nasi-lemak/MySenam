@@ -25,6 +25,7 @@ import Link from "next/link";
 import { ClassSession, Sport } from "@/lib/types";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { signedInUser } from "@/components/signed-in";
+import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
@@ -111,6 +112,7 @@ export default function ClassesPage() {
     if (start.level) setLevel(start.level);
     // A place, as the front page hands a search over (ADR 0096).
     if (start.near) setNear(start.near);
+    else if (q.get("area")) setArea(q.get("area")!.slice(0, 80));
     const a = q.get("age");
     if (a && /^\d{1,2}$/.test(a)) setAge(a);
     // What a coach teaches, as a shared link may give it (B142).
@@ -285,6 +287,7 @@ export default function ClassesPage() {
         )}
       </div>
 
+      {ready && <PlayerJourneyLinks page="classes" choice={{ sport, date, near, area }} />}
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("quick.sport")}>
           <button onClick={() => setSport("")} aria-pressed={sport === ""} className={chip(sport === "")}>
