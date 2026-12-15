@@ -9,7 +9,9 @@ import { HomeSearch } from "./HomeSearch";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
 import { SavedDiscovery } from "@/components/SavedDiscovery";
 import { UpcomingActivityPreview } from "@/components/UpcomingActivityPreview";
-import { readUpcomingPreview } from "@/lib/upcoming-preview-read";
+import { readUpcomingHome } from "@/lib/upcoming-preview-read";
+import { PreArrivalCard } from "@/components/PreArrivalCard";
+import { remainingUpcoming } from "@/lib/pre-arrival";
 import { ClassCards, DropInCards, GameCards, SectionHead, SportExplorer, type SportWays } from "@/components/home/HomeDiscovery";
 import { HomeLink } from "@/components/home/HomeLink";
 import { VenueCard } from "@/components/home/VenueCard";
@@ -76,7 +78,7 @@ export default async function HomePage({
     listClasses({ openOnly: true, venueIds, from: today, to: addDays(today, 13) }).catch(() => []),
     findGames({ venueIds, limit: 60 }).catch((): OpenGame[] => []),
     dropInOffer({ venueIds }).catch((): DropInOffer => ({ sports: [], places: [] })),
-    user && marketplace ? readUpcomingPreview(user.id, t, "all").catch(() => []) : Promise.resolve([]),
+    user && marketplace ? readUpcomingHome(user.id, t).catch(() => ({ rows: [], next: null })) : Promise.resolve({ rows: [], next: null }),
   ]);
 
   // The activity the whole page is about (decision D-2, option B; ADR 0096 as amended on 10 December 2026): the
@@ -255,7 +257,10 @@ export default async function HomePage({
       </section>
 
       {/* After the search, never above it: its space is kept from the first paint, so the search never moves (DSC-06). */}
-      {user && marketplace && <UpcomingActivityPreview rows={upcoming} />}
+      {user && marketplace && <>
+        <PreArrivalCard next={upcoming.next} renderedAt={Date.now()} />
+        <UpcomingActivityPreview rows={remainingUpcoming(upcoming.rows, upcoming.next)} />
+      </>}
       {usual.length > 0 && <YourUsual reserve />}
       <PlayerJourneyLinks page="home" knownSignedIn={!!user} />
       {user && marketplace && <SavedDiscovery />}
