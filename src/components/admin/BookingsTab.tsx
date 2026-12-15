@@ -40,6 +40,7 @@ import { SeriesEndingPanel } from "./SeriesEndingPanel";
 import { EntryDesk } from "./EntryDesk";
 import { memberWarningLines, QrCheckIn } from "./QrCheckIn";
 import { RegisterButton } from "./AttendancePanels";
+import { BookingLinkReissue } from "./BookingLinkReissue";
 import { SessionMessageButton } from "./SessionMessages";
 import { StatusPill } from "@/components/StatusPill";
 import { KitStillOut } from "./KitStillOut";
@@ -3229,6 +3230,8 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
           {t("r9e.sm.action")}
         </button>
       )}
+      {/* The booking's link again, for the customer in front of the counter once checked (ADR 0109). */}
+      <BookingLinkReissue code={b.code} hasEmail={!!b.email} />
       {may("blockNumber") && (
         <button
           onClick={() => act.blockNumber(b)}

@@ -14,7 +14,6 @@ import {
   staffSignIn,
   tappable,
 } from "./families";
-import { openFromEmailedLink } from "./uatc-support";
 
 /**
  * Children and other participants taking part apart from the account that
@@ -67,13 +66,12 @@ async function takingPart(page: Page | Locator, who: { me: boolean; children: st
 }
 
 /**
- * What the door says for a booking, asked on My booking as the customer would: from the account's list, or, for a booking
- * the account is not on (made at the counter), from its link in the email it sent (`email`), since the code and phone
- * alone only find a booking (S38).
+ * What the door says for a booking, asked on My booking as the customer would: from the account's list, which holds a
+ * child's booking the counter made through this guardian's relationship to them as well as the account's own (ADR 0109,
+ * B190), since the code and phone alone only find a booking (S38).
  */
-async function doorFor(page: Page, code: string, phone: string, email?: string): Promise<string> {
-  if (email) await openFromEmailedLink(page, email, code);
-  else await openOnMyBooking(page, code, phone);
+async function doorFor(page: Page, code: string, phone: string): Promise<string> {
+  await openOnMyBooking(page, code, phone);
   await page.getByRole("button", { name: "Show me the door code" }).click();
   const said = page.locator("p.text-red-700");
   await said.waitFor();
@@ -169,9 +167,7 @@ describe("participants: children apart from the account that books for them", ()
       await mp.getByRole("button", { name: /^Book unpaid · RM/ }).waitFor();
       await mp.getByLabel("Name", { exact: true }).fill(`${parent.name} Tester`);
       await mp.getByLabel("Phone", { exact: true }).fill(parent.phone);
-      // The parent's email, so the confirmation carries the booking's link: a counter booking with none is reached only
-      // through the venue (B190).
-      await mp.getByLabel(/^Email/).fill(parent.email);
+      // No email: the booking is on the parent's account through their relationship to Bilal (ADR 0109, B190).
       await mp.getByRole("button", { name: "For somebody on this number (a child)?" }).click();
       await mp.getByRole("checkbox", { name: /^Bilal/ }).check();
       await mp.getByLabel(/^Book outside this court's rules/).check();
@@ -183,7 +179,7 @@ describe("participants: children apart from the account that books for them", ()
       const alya = await doorFor(page, alyaCode, parent.phone);
       expect(alya).toMatch(/not paid yet/);
       expect(alya).not.toMatch(/sign-off/);
-      const bilal = await doorFor(page, bilalCode, parent.phone, parent.email);
+      const bilal = await doorFor(page, bilalCode, parent.phone);
       expect(bilal).toMatch(/needs a sign-off from the venue's staff before the door code is given/);
     });
 

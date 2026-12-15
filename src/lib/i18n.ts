@@ -1519,7 +1519,7 @@ const EN = {
   "hold.total": "{cur}{amount}: pay online to keep it",
   "hold.how": "{payMethods}, through {gateway}.",
   "done.body":
-    "Show this code at the counter. Save it — you'll need it (with your phone number) to view or cancel {what}.",
+    "Show this code at the counter. To see, change or cancel {what} later, keep its link: “View my booking” below opens it, and so does the link in any confirmation we send. The code and your phone number alone only find it.",
   "done.theSeries": "the series",
   "done.theBooking": "the booking",
   "done.venue": "Venue",
@@ -1710,13 +1710,18 @@ const EN = {
   // Looking up a booking
   "err.BOOKING_MANAGEMENT_REQUIRED": "Open your signed booking link or sign in to manage this booking.",
   "mine.recoveryTitle": "Booking found — verify access",
-  "mine.recoveryNote": "Open the link from your booking confirmation, sign in to the account that owns the booking, or request a fresh email. If you no longer have access to that email or never provided one, contact the venue.",
-  "mine.recoverySend": "Email my booking link",
-  "mine.recoverySent": "If an email address is recorded on the booking, a recovery link has been requested. Check your inbox and spam folder.",
-  "mine.recoverySubject": "Your {site} booking recovery link",
-  "mine.recoveryBody": "You requested access to your booking. Open this private link within 30 minutes: {link}. If you did not request this, ignore this email.",
+  "mine.recoveryNote": "Open the link in your booking confirmation, sign in to the account the booking is on, or have its link emailed again to the address on the booking. Never gave an email, or can no longer open it? The venue's staff can give you the link at the counter once they have checked it is you.",
+  "mine.recoverySend": "Email me my booking link again",
+  "mine.recoverySent": "If the booking has an email address, its link is on its way there. Check your inbox and spam folder.",
+  "mine.recoverySubject": "Your {site} booking link",
+  "mine.recoveryBody": "You asked for your booking's link again. This private link opens it: {link}. Keep it to yourself: whoever has it can change or cancel the booking. If you did not ask for it, ignore this email.",
+  "mine.claimButton": "Add it to my account",
+  "mine.claimNote": "For a booking made with the phone number your account has checked. Not for a booking made for a child.",
+  "mine.claimRefused": "This booking can't be added to your account. Open its link, or ask the venue.",
+  "err.BOOKING_CLAIM_UNCHECKED": "Check your phone number on your account first; then the booking can be added to it.",
+  "err.BOOKING_CLAIM_REFUSED": "This booking can't be added to your account. Open its link, or ask the venue.",
   "mine.title": "My Booking",
-  "mine.intro": "Enter your booking code and the phone number you booked with.",
+  "mine.intro": "Enter your booking code and the phone number you booked with to find it. To see it whole or change it, open the link from your confirmation, or sign in to the account it is on.",
   "mine.linkInvalid": "This link did not open a booking: it may be cut short or mistyped. Type the booking code and the phone number it was booked with.",
   "mine.code": "Booking code",
   "mine.phone": "Phone number",
@@ -2061,10 +2066,12 @@ const EN = {
     "Hi {name}, your booking is confirmed.\n\nCode: {code}\n{where}\n{when}\nTotal: {total}\n\nShow the code at the front desk. To see, pay or cancel it, open {link} and enter the code.",
   // The email's and the text message's own wording: the link opens the booking itself (lib/booking-access.ts); WhatsApp keeps the template Meta approved (msg.confirmed).
   "msg.confirmedLink":
-    "Hi {name}, your booking is confirmed.\n\nCode: {code}\n{where}\n{when}\nTotal: {total}\n\nShow the code at the front desk. This link opens the booking, to see, pay or cancel it:\n{link}\n\nWithout the link, find it on My Booking with this code and your phone number.",
+    "Hi {name}, your booking is confirmed.\n\nCode: {code}\n{where}\n{when}\nTotal: {total}\n\nShow the code at the front desk. This link opens the booking, to see, pay or cancel it:\n{link}\n\nKeep this message: its link is what opens the booking. With the code and your phone number, My Booking only finds it, and can email this link again to the address on the booking.",
   "msg.seriesSubject": "{weeks} weekly sessions booked — {venue}",
   "msg.series":
     "Hi {name}, your weekly sessions are booked.\n\nSeries code: {code}\n{where}\n{weeks} weeks from {when}\nTotal: {total}\n\nShow the code at the front desk. To see, pay or cancel, open {link} and enter the series code.",
+  // The email's and the text message's own wording, as msg.confirmedLink is; WhatsApp keeps the template Meta approved (msg.series).
+  "msg.seriesLink": "Hi {name}, your weekly sessions are booked.\n\nSeries code: {code}\n{where}\n{weeks} weeks from {when}\nTotal: {total}\n\nShow the code at the front desk. This link opens your first session, to see, pay or cancel the series:\n{link}\n\nKeep this message: its link is what opens the booking. With the code and your phone number, My Booking only finds it, and can email this link again to the address on the booking.",
   "msg.where": "{court} at {venue}",
   "msg.when": "{date}, {from} to {to}",
   "msg.total": "{cur}{amount}, {payment}",

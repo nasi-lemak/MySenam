@@ -30,7 +30,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { GET as lookup } from "../src/app/api/bookings/route";
 import { POST as cancel } from "../src/app/api/bookings/cancel/route";
 import { POST as recover } from "../src/app/api/bookings/recover/route";
-import { bookingLinkToken, bookingRecoveryPath, checkBookingLink } from "../src/lib/booking-access";
+import { bookingLinkToken, checkBookingLink } from "../src/lib/booking-access";
 import { GET as extras } from "../src/app/api/bookings/extras/route";
 import { GET as makeups } from "../src/app/api/bookings/makeups/route";
 import { GET as withdraw } from "../src/app/api/bookings/withdraw/route";
@@ -397,11 +397,16 @@ describe("S38 booking management proof", () => {
     expect(messages).toEqual([{ recipient: email }]);
   });
 
-  it("uses a thirty-minute recovery link, and malformed signatures are refused without throwing", () => {
+  it("sends the booking's own link again, which lasts as the booking's link does, and malformed signatures are refused without throwing", () => {
+    // D14 (ADR 0109): the link sent again is the booking's own, to 30 days after its day (14 days from now at least), not
+    // one that runs out in half an hour; it goes only where the first one went (tests/booking-recovery.test.ts).
     const now = Date.now();
-    const token = new URL(bookingRecoveryPath("MS-ABC123", now), "http://x").searchParams.get("t")!;
+    const day = addDays(todayISO(), 3);
+    const token = bookingLinkToken("MS-ABC123", day, now);
     expect(checkBookingLink("MS-ABC123", token, now)).toBe("ok");
-    expect(checkBookingLink("MS-ABC123", token, now + 31 * 60_000)).toBe("expired");
+    expect(checkBookingLink("MS-ABC123", token, now + 31 * 60_000)).toBe("ok");
+    expect(checkBookingLink("MS-ABC123", token, Date.parse(`${day}T00:00:00Z`) + 29 * 86_400_000)).toBe("ok");
+    expect(checkBookingLink("MS-ABC123", token, Date.parse(`${day}T23:59:59Z`) + 31 * 86_400_000)).toBe("expired");
     expect(checkBookingLink("MS-ABC123", token + ".extra", now)).toBe("invalid");
     expect(checkBookingLink("MS-ABC123", token.split(".")[0] + "." + "é".repeat(32), now)).toBe("invalid");
   });

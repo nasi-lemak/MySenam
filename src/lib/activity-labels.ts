@@ -20,6 +20,7 @@ export interface StaffAction {
 export const ACTION_LABELS: Record<string, string> = {
   "booking.created": "Booked",
   "booking.override": "Booked or moved outside a court's booking rules",
+  "booking.link_reissued": "Gave a customer their booking's link again, at the counter",
   "signoff.added": "Signed somebody off for an activity",
   "signoff.revoked": "Took a sign-off back",
   "approval.approved": "Approved an application for an activity",

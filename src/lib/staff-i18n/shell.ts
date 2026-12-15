@@ -190,6 +190,7 @@ const en = {
   "act.nothingInPeriod": "Nothing recorded in this period.",
   "act.a.bookingCreated": "Booked",
   "act.a.bookingOverride": "Booked or moved outside a court's booking rules",
+  "act.a.linkReissued": "Gave a customer their booking's link again, at the counter",
   "act.a.signoffAdded": "Signed somebody off for an activity",
   "act.a.signoffRevoked": "Took a sign-off back",
   "act.a.activityCreated": "Added an activity of the venue's own",

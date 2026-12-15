@@ -5870,15 +5870,42 @@ export interface UserBookingRow extends Booking {
 
 /**
  * The bookings an account sees as its own (two `?`: the account's id, twice):
- * those it made, and those made without an account under the address the
- * account has proved is its own (`users.email_confirmed_at`: by the sign-up
- * link, a reset link, or Google), which is where every message about them
- * went already. An address only typed in, never proved, shows nothing. The
- * booking is not moved: it keeps no account, and the venue's records stay
- * as they were (docs/features/booking.md#bookings-on-the-account).
+ * those it made, and three kinds made without an account
+ * (docs/features/booking.md#bookings-on-the-account, ADR 0109):
+ *
+ * - under the address the account has proved is its own
+ *   (`users.email_confirmed_at`: by the sign-up link, a reset link, or
+ *   Google), which is where every message about them went already. An
+ *   address only typed in, never proved, shows nothing;
+ * - one it claimed by its code, with the number it has checked being the
+ *   booking's (`claimed_by_user_id`, lib/booking-recovery.ts);
+ * - one the venue made for this account's children through its own live
+ *   relationship to each of them (`HELD_THROUGH_RELATIONSHIP`).
+ *
+ * A number that matches is never enough on its own. The booking is not
+ * moved: it keeps no account, and the venue's records stay as they were.
  */
-export const ACCOUNT_BOOKING = (b: string) => `(${b}.user_id = ? OR (${b}.user_id IS NULL AND ${b}.email IS NOT NULL AND EXISTS (
-  SELECT 1 FROM users u WHERE u.id = ? AND u.email_confirmed_at IS NOT NULL AND lower(u.email) = lower(${b}.email))))`;
+export const ACCOUNT_BOOKING = (b: string) => `(${b}.user_id = ? OR (${b}.user_id IS NULL AND ${b}.id IN (
+  SELECT ab.id FROM users u CROSS JOIN LATERAL (
+    SELECT gb.id FROM bookings gb WHERE gb.user_id IS NULL AND gb.email IS NOT NULL AND u.email_confirmed_at IS NOT NULL AND lower(gb.email) = lower(u.email)
+    UNION ALL SELECT cb.id FROM bookings cb WHERE cb.claimed_by_user_id = u.id
+    UNION ALL ${HELD_THROUGH_RELATIONSHIP("u.id")}
+  ) ab WHERE u.id = ?)))`;
+
+/**
+ * SQL, the ids of the bookings account `who` (an SQL expression, no parameter) holds through its relationships
+ * (ADR 0109): every child named on it was put there by the venue through this account's own relationship to them
+ * (`booking_participants.via_guardian_id`, lib/participants.ts `placeParticipants`), each still live (not revoked,
+ * paused for a review or archived). One child on it booked through anybody else, or another family's child, and it is
+ * not this account's: the child's other guardians see the session under *Your family's sessions*, never the booking.
+ */
+export const HELD_THROUGH_RELATIONSHIP = (who: string) => `SELECT bp.booking_id AS id FROM booking_participants bp
+      JOIN participant_guardians g ON g.id = bp.via_guardian_id AND g.participant_id = bp.participant_id
+     WHERE g.user_id = ${who} AND g.revoked_at IS NULL AND g.suspended_at IS NULL AND g.archived_at IS NULL AND bp.takes_part_as = 'participant'
+       AND NOT EXISTS (SELECT 1 FROM booking_participants o
+             LEFT JOIN participant_guardians og ON og.id = o.via_guardian_id AND og.participant_id = o.participant_id AND og.user_id = ${who}
+                  AND og.revoked_at IS NULL AND og.suspended_at IS NULL AND og.archived_at IS NULL
+            WHERE o.booking_id = bp.booking_id AND o.takes_part_as = 'participant' AND o.participant_id IS NOT NULL AND og.id IS NULL)`;
 
 /** Is this one of the account's bookings (`ACCOUNT_BOOKING`)? */
 export async function accountHasBooking(userId: number, bookingId: number): Promise<boolean> {

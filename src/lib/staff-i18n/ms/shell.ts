@@ -190,6 +190,7 @@ const ms: Record<keyof typeof en, string> = {
   "act.nothingInPeriod": "Tiada rekod dalam tempoh ini.",
   "act.a.bookingCreated": "Menempah",
   "act.a.bookingOverride": "Menempah atau memindah di luar peraturan tempahan gelanggang",
+  "act.a.linkReissued": "Memberikan semula pautan tempahan kepada pelanggan, di kaunter",
   "act.a.signoffAdded": "Mengesahkan seseorang layak untuk sesuatu aktiviti",
   "act.a.signoffRevoked": "Menarik balik pengesahan",
   "act.a.activityCreated": "Menambah aktiviti khas pusat",

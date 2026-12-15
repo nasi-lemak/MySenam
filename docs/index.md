@@ -178,6 +178,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0103 A booking attempt's bookings are linked to it as they are made, and a retry reads what became of it from them](architecture/decisions/0103-booking-attempts-linked-to-their-bookings.md) ·
 [0104 Special hours for one date, read by the same lookups as every other hours](architecture/decisions/0104-special-hours-for-one-date.md) ·
 [0107 Edge remembers sessions in progress across restarts, and may switch lighting on offline only from a commissioned schedule](architecture/decisions/0107-edge-offline-holds-and-an-on-only-schedule.md) ·
+[0109 A booking's link again, by email, at the counter or by a checked number; a child's counter booking on the guardian's account through their relationship](architecture/decisions/0109-booking-recovery-and-guardian-access.md) ·
 [0112 A group plan's voting modes, its calendar identity, its payment link's consent and its retention](architecture/decisions/0112-group-plans-voting-modes-calendar-identity-and-retention.md) ·
 [0114 The map's tiles come from one configuration, each with an origin-only referrer, and no test asks the provider for one](architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md)
 
