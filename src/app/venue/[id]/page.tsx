@@ -21,7 +21,7 @@ import Link from "next/link";
 import { listOutages } from "@/lib/outages";
 import { listDateHours } from "@/lib/date-hours";
 import { publishedWindows } from "@/lib/launch-worklist";
-import PinMap from "@/components/PinMap";
+import { ArrivalMap } from "@/components/ArrivalMap";
 import { VenueFacilities } from "@/components/VenueFacilities";
 import { VenueArrivalDetails } from "@/components/VenueArrivalDetails";
 import { VenueGallery } from "@/components/VenueGallery";
@@ -697,7 +697,7 @@ export default async function VenuePage({
       {/* What it has, and where it is, side by side on a wide screen. */}
       <div className="grid gap-4 md:grid-cols-2">
         <VenueFacilities t={t} venue={venue} />
-        {venue.lat !== null && venue.lng !== null && <PinMap pin={{ lat: venue.lat, lng: venue.lng }} height={180} />}
+        <ArrivalMap venue={venue} initiallyOpen />
       </div>
       {venue.arrivalDetails && <section className="rounded-xl border border-line p-4 space-y-3" aria-labelledby="venue-arrival-heading">
         <h2 id="venue-arrival-heading" className="font-bold">{t("arrival.title")}</h2>

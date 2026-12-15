@@ -12,6 +12,10 @@ export interface MapPoint {
   lng: number;
 }
 
+export interface MapDestination extends MapPoint {
+  label: string;
+}
+
 const STREET_ZOOM = 17;
 /** OpenStreetMap's tiles, which ask for credit (drawn under the map) and light use. */
 export const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -45,6 +49,7 @@ export default function PinMap({
   found,
   focus,
   height = 260,
+  destinations,
 }: {
   pin: MapPoint | null;
   onPin?: (p: MapPoint) => void;
@@ -52,6 +57,8 @@ export default function PinMap({
   /** Fly here whenever it changes — an address just looked up, say. */
   focus?: MapPoint | null;
   height?: number;
+  /** Numbered, read-only destinations, in the same order as the accessible list. */
+  destinations?: readonly MapDestination[];
 }) {
   const box = useRef<HTMLDivElement>(null);
   const lib = useRef<typeof Leaflet | null>(null);
@@ -66,7 +73,7 @@ export default function PinMap({
   const [near, setNear] = useState(false);
 
   // Where it opens: on the pin, on what the address found, or on the country.
-  const start = useRef(pin ?? focus ?? found ?? null);
+  const start = useRef(pin ?? focus ?? found ?? destinations?.[0] ?? null);
 
   useEffect(() => {
     if (near) return;
@@ -96,7 +103,8 @@ export default function PinMap({
         at ? [at.lat, at.lng] : region().map.center,
         at ? STREET_ZOOM : region().map.zoom
       );
-      L.tileLayer(TILES, { maxZoom: 19 }).addTo(m);
+      // Send the site origin, never a private booking path/query, to the tile service.
+      L.tileLayer(TILES, { maxZoom: 19, referrerPolicy: "origin" }).addTo(m);
       if (editable) m.on("click", (e: Leaflet.LeafletMouseEvent) => onPinNow.current?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
       map.current = m;
       setReady(true);
@@ -150,6 +158,27 @@ export default function PinMap({
     if (!editable && pinLat !== undefined && pinLng !== undefined)
       m.fitBounds(L.latLngBounds([pinLat, pinLng], [foundLat, foundLng]), { padding: [30, 30], maxZoom: STREET_ZOOM });
   }, [ready, foundLat, foundLng, pinLat, pinLng, editable]);
+
+  useEffect(() => {
+    const L = lib.current;
+    const m = map.current;
+    if (!ready || !L || !m || !destinations?.length || editable) return;
+    const layer = L.layerGroup().addTo(m);
+    const points: Leaflet.LatLngTuple[] = [];
+    destinations.forEach((destination, i) => {
+      const at: Leaflet.LatLngTuple = [destination.lat, destination.lng];
+      points.push(at);
+      const icon = L.divIcon({
+        html: String(i + 1),
+        className: "rounded-full bg-brand-700 text-white font-bold text-center leading-7 border-2 border-white shadow",
+        iconSize: [28, 28], iconAnchor: [14, 14],
+      });
+      L.marker(at, { icon, title: destination.label, alt: destination.label }).addTo(layer);
+    });
+    if (points.length === 1) m.setView(points[0], STREET_ZOOM);
+    else m.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: STREET_ZOOM });
+    return () => { layer.remove(); };
+  }, [ready, destinations, editable]);
 
   const [focusLat, focusLng] = [focus?.lat, focus?.lng];
   useEffect(() => {

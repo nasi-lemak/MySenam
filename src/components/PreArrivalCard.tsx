@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { useT } from "@/components/Language";
 import { PLAYER_LINK, PLAYER_PANEL, PLAYER_SECTION_TITLE } from "@/components/ui/player-surface";
 import { VenueArrivalDetails } from "@/components/VenueArrivalDetails";
+import { ArrivalMap } from "./ArrivalMap";
 import { arrivalDirections } from "@/lib/venue-arrival";
 import { arrivalPhase, type PreArrival } from "@/lib/pre-arrival";
 
@@ -66,6 +67,7 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
           <ul className="mt-1 flex flex-wrap gap-2 text-sm">{venue.amenities.map(a => <li key={a} className="rounded-lg border border-line px-2 py-1">{t(`fac.${a}`)}</li>)}</ul>
         </div>}
         <VenueArrivalDetails details={venue.arrivalDetails} />
+      <ArrivalMap venue={venue} />
         {!parkingKnown && <p className="text-sm text-fg-muted">{t("arrival.parkingUnknown")}</p>}
       </div>
     </details>}
