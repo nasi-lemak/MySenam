@@ -1,5 +1,7 @@
 "use client";
 
+import { PLAYER_PAGE, PLAYER_RECORD, PLAYER_PANEL, PLAYER_CLICKABLE, playerChip } from "@/components/ui/player-surface";
+import { PlayerHeading } from "@/components/ui/PlayerHeading";
 import { readJson } from "@/lib/read-response";
 import { activity, activityFilters, activityKeys, findActivities } from "@/lib/activity-registry";
 import { FavouriteButton } from "@/components/home/FavouriteButton";
@@ -39,10 +41,7 @@ import { AlternativeCourtSlots } from "@/components/AlternativeCourtSlots";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
-const chipClass = (on: boolean) =>
-  `rounded-full px-4 py-1.5 text-sm font-medium transition ${
-    on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
-  }`;
+const chipClass = playerChip;
 
 const HOURS = Array.from({ length: CLOSE_HOUR - OPEN_HOUR }, (_, i) => OPEN_HOUR + i);
 
@@ -268,17 +267,12 @@ export default function SearchClient({
     "mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("search.title")}</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          {t("search.intro")}
-        </p>
-      </div>
+    <div className={PLAYER_PAGE}>
+      <PlayerHeading title={t("search.title")} description={t("search.intro")} />
 
       {!host && <PlayerJourneyLinks page="search" choice={{ sport, date, near, area }} />}
       {!host && <SavedDiscovery choice={{ sport, area, near }} allowedSports={offered} onApply={(saved) => { if (sport !== saved.sport) setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
-      <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className={`${PLAYER_RECORD} space-y-4`}>
         <ActivityChooser t={t} offered={offered} classes={classes} sport={sport} onPick={setSport} />
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -447,11 +441,11 @@ export default function SearchClient({
       )}
 
       {!sport ? (
-        <p className="rounded-xl border border-slate-200 bg-white p-6 text-center text-slate-700" data-testid="search-choose">
+        <p className={`${PLAYER_PANEL} p-6 text-center text-fg-muted`} data-testid="search-choose">
           {t("search.choose")}
         </p>
       ) : loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
+        <div className={`${PLAYER_PANEL} p-8 text-center text-fg-muted`}>
           {t("search.working")}
         </div>
       ) : error ? null : needsArea ? (
@@ -534,7 +528,7 @@ function WalkInList({ t, walkIns, covers, date, nearQuery }: { t: T; walkIns: Wa
       <p className="mb-3 text-sm text-slate-600">{t("walkin.intro", { date: dateLabel(t, date) })}</p>
       <ul className="space-y-2" data-testid="walk-ins">
         {walkIns.map((w) => (
-          <li key={w.venue.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-400">
+          <li key={w.venue.id} className={`${PLAYER_RECORD} ${PLAYER_CLICKABLE} flex flex-wrap items-center gap-3`}>
             {covers[w.venue.id] && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -741,7 +735,7 @@ function VenueResults({
           const cover = covers[first.venue.id];
           const listId = `times-${first.venue.id}`;
           return (
-            <li key={first.venue.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid={`search-venue-${first.venue.id}`}>
+            <li key={first.venue.id} className={PLAYER_RECORD} data-testid={`search-venue-${first.venue.id}`}>
               <div className="flex flex-wrap items-start gap-3">
                 {cover && (
                   // eslint-disable-next-line @next/next/no-img-element
