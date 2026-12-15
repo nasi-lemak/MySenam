@@ -156,6 +156,27 @@ describe("focused account views", () => {
   });
 });
 
+describe("venue entry in account settings", () => {
+  it.each([
+    { listVenue: true, staffWorkspace: false, href: "/list-your-venue", name: "List your venue" },
+    { listVenue: true, staffWorkspace: true, href: "/admin", name: "Open venue workspace" },
+    { listVenue: false, staffWorkspace: true, href: "/admin", name: "Open venue workspace" },
+    { listVenue: false, staffWorkspace: false, href: null, name: "" },
+  ])("keeps the appropriate business entry in settings only: $href", async ({ listVenue, staffWorkspace, href, name }) => {
+    await show(<AccountHub initial={accountSummaryOf([])} listVenue={listVenue} staffWorkspace={staffWorkspace} />);
+    expect(screen.queryByTestId("account-venue-entry")).toBeNull();
+    await act(async () => {
+      window.location.hash = "settings";
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    await settle();
+    if (href) {
+      expect(within(screen.getByTestId("account-venue-entry")).getByRole("link", { name }).getAttribute("href")).toBe(href);
+      expect(within(screen.getByTestId("account-venue-entry")).getAllByRole("link")).toHaveLength(1);
+    } else expect(screen.queryByTestId("account-venue-entry")).toBeNull();
+  });
+});
+
 describe("a booking on the hub", () => {
   it("says who it is for, what it is and how it is paid", async () => {
     await show(
