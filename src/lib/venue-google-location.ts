@@ -1,6 +1,6 @@
 import { getDb } from "./db";
 import { readGooglePlaceId } from "./google-place-id";
-import { googleListingHealth, googleListingPreview } from "./google-listing-preview";
+import { googleListingPreview } from "./google-listing-preview";
 
 export async function venueGoogleLocation(venueId: number) {
   const row = await getDb().prepare("SELECT google_place_id, pending_google_place_id, published_at, lat, lng FROM venues WHERE id = ?").get(venueId) as
@@ -17,13 +17,8 @@ export async function changeVenueGoogleLocation(venueId: number, action: unknown
     return { ok: false as const, error: "Invalid listing request." };
   if (action !== "propose" && !owner) return { ok: false as const, error: "Only the platform owner can review a listing change." };
   // Validate a new listing through a transient country-restricted provider lookup. Existing location stays usable if unavailable.
-  if (action !== "reject" && !await googleListingPreview(id, "en"))
-    return { ok: false as const, error: "Could not verify the Google listing. Try again." };
-  if (action !== "reject") {
-    const health = await googleListingHealth(id);
-    if (["permanent-closure", "obsolete", "moved", "different-country", "unavailable"].includes(health.status))
-      return { ok: false as const, error: "The Google listing could not be confirmed as a current destination. Select a current listing or try again." };
-  }
+  if (action !== "reject" && !await googleListingPreview(id, "en", true))
+    return { ok: false as const, error: "Could not verify a current Google listing. Select a current listing or try again." };
   const db = getDb();
   return await db.transaction(async () => {
     const row = await db.prepare("SELECT google_place_id, pending_google_place_id, published_at FROM venues WHERE id = ? FOR UPDATE").get(venueId) as
