@@ -62,6 +62,7 @@ export const MS: Record<Phrase, string> = {
   "journey.altCaveat": "Kekosongan dan harga boleh berubah. Venue menyemak semula sebelum tempahan; syarat kemasukan masih terpakai.",
   "journey.altRefresh": "Semak semula",
   "journey.altCheck": "Cari alternatif yang tersedia",
+  "journey.browseClasses": "Terokai kelas",
   "journey.homeTitle": "Apa yang anda ingin lakukan hari ini?",
   "journey.playTitle": "Aktiviti sukan anda",
   "journey.playBody": "Cari permainan seterusnya, urus jemputan dan ikuti pertandingan anda.",
