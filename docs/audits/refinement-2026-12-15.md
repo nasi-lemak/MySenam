@@ -160,6 +160,188 @@ Collected as the workstreams report.
 | 15 Dec 2026 | each merge | `tsc --noEmit`, the documentation checks, and the merged workstream's own and neighbouring tests | All pass after each merge. The first-load budgets of `/venue/[id]`, `/login` and `/tournaments/[id]` are held 10 to 20 kB higher while the workstreams add English to the one dictionary; the split by page (L) restores them. The translation copy check now counts words, not placeholders |
 | 15 Dec 2026 | `293e1b8` (A to G, J, K, M merged) | The full suite on PGlite (906 files) | 9,869 passed, 15 skipped, 6 failed: five rules the separate workstreams broke between them (a staff write that announced nothing, a booking reference not checked at commit, a date field without words, the site's name in a phrase, an OpenAPI check that misread a route's options and an operation's alternative keys) and one backup test timing out with two suites sharing the machine, which passes alone. The five fixed in `8bfdb40` and the six files then pass |
 
+## Limitation classification
+
+Every open B and S identifier in [known limitations](../roadmap/known-limitations.md#suspected-defects)
+at `b7f6042` (brief §27): the rows of the two tables of suspected defects, the
+bullets S45, B209 to B211 and S55 under *Make It Happen and Fill My Empty
+Courts*, and B232 under *The staging walk*, 47 in all. Each is classed by what
+would close it: a row with something to work off (a defect, a workflow, a test)
+is classed by that, even where the rest of it is decided. *Decided* needs a
+traceable decision (an owner decision D-number, an ADR, or a dated owner
+instruction). Where the tracker still asks the owner about it (R1 to R15), or
+the row says the owner decides and nobody has, it is an *owner question*, not
+decided: neither a defect nor an accepted limitation. Read against the code
+and tests where the row was unclear; nothing in known limitations was changed
+here, since other workstreams are editing it.
+
+| Class | S | B | All |
+| --- | --- | --- | --- |
+| Defect (kind 1) | 0 | 2 | 2 |
+| Workflow not finished, or a missing test (kinds 2, 4) | 0 | 7 | 7 |
+| Technical limitation (kind 3) | 1 | 10 | 11 |
+| Decided (kind 5) | 2 | 6 | 8 |
+| Owner question, not decided | 4 | 9 | 13 |
+| External: service, partner, legal or commercial approval (kinds 6–8) | 1 | 4 | 5 |
+| Fixed in code, still listed open | 0 | 1 | 1 |
+| **Total** | **8** | **39** | **47** |
+
+| ID | Class | Severity | Reason | Next action |
+| --- | --- | --- | --- | --- |
+| S38 | Decided | P3 | Code and phone find a booking, the signed link or account manages it: D14 and D19 (*S38 kept*), ADR 0109; tests in `tests/booking-recovery.test.ts` | None; R7 (the emailed link's lifetime) stays open; the email integration's live check |
+| S45 | Owner question | not recorded | The demand band is suppression, not anonymity; *whether more is needed is the owner's decision*: R14 | The owner answers R14 |
+| S51 | Decided | P3 | The desk's re-issue rests on staff's check, logged: D14, ADR 0109; `tests/booking-recovery.test.ts` | None |
+| S52 | Owner question | P3 | Claim by code and checked number; the row says *kept as decided (D14)* but R6 asks the owner about exactly this | The owner answers R6; the row then cites it |
+| S53 | Owner question | P3 | Six digits and a lockout staff can trigger (ADR 0110); the venue's figure of 20 is R9 | R9; a real desk's mistype rate |
+| S55 | Technical limitation | P3 | *Both free to start* shows the shared hours; repeated requests can narrow another's window; the bound is not privacy-reviewed and no R question covers it | A privacy review of the bound; add it to the owner's questions |
+| S58 | Owner question | P3 | A manager may edit the area the demand band is read for: R14 (*whether to lock the venue's area*) | R14 |
+| S60 | External | P3 | OpenStreetMap's public tiles, no service commitment: provider choice D-10 of the product redesign audit, R5, not yet decided | The owner chooses a provider (ADR 0114) |
+| B120 | External (legal) | P3 | The privacy notice names no cookie; what it must say is a legal question; not in the legal review packet | Add the cookie question to the packet; a lawyer answers |
+| B129 | Technical limitation | P3 | Calendars subscribed before migration 0392 stop updating; a one-off, cannot be redirected | None; staff tell coaches |
+| B134 | Owner question | P3 | The demo's class and hire gaps wait on D-4 of the product redesign audit (roadmap row BLOCKED) and a minimum age on hire | The owner decides D-4 |
+| B150 | Missing test | P3 | What the app cannot safely finish is left to a person (owner, 11 December 2026, ADR 0103 amendment); the fence is tested on PGlite only | Two servers racing a step, and a review during recovery, on PostgreSQL |
+| B154 | Owner question | P3 | An opaque key from before 0410, or after its 400-day digest, for any court can book again; documented in [a booking sent twice](../features/booking.md#a-booking-sent-twice); the row leaves it to the owner, and no R question asks | Add to the owner's questions, or accept |
+| B158 | Owner question | P3 | Counter refund status shown as documented; no deadline exists *if the owner wants one*; no R question asks | Add to the owner's questions, or move to the roadmap as proposed |
+| B161 | Missing test | P3 | Codes on a single drop-in place only: deferred by the team on 23 November 2026 under the owner's delegation (roadmap row); a browser check of the class form and a refund of a discounted place are not written | The two tests; the row cites the roadmap decision |
+| B162 | Missing test | P3 | Narrowed by ADR 0110; the hand-over, the phone card and a real camera untried | A browser scenario with a camera, then a real desk in the pilot |
+| B163 | Technical limitation | P3 | An off-peak or one-person concession needs a finer server preview to get a weekly ceiling; the list of codes 0413 set aside is built (D15, migration 0506, `tests/promo-set-aside.test.ts`) | Remove the done action from the row |
+| B164 | Technical limitation | P3 | The 30-minute start, restricted resources and a past business date are fixed (`tests/next-free.test.ts`, three *B164* tests); left: members-only cards give no time, and a start after midnight of the day before is not offered (checkout refuses it) | Rewrite the row to what is left; a member's own request if wanted |
+| B165 | Technical limitation | P3 | A booking before migration 0412 has no lights time to show; not recoverable | None |
+| B167 | Missing test | Low | The bottom bar not measured in a browser | A phone run of `scripts/mobile-audit.mjs` with a slot picked |
+| B168 | Fixed in code, still listed open | P3 | The row's own test exists: `tests/membership-renewal-reminders.test.ts` (*does not infer an unpaid renewal before the resumed billing date, or when that date is unknown (B168)*), migration `0414_resumed_membership_billing.sql`; [where a renewal stands](../features/pricing.md#where-a-renewal-stands) describes it | Move to *fixed since the audit*; Stripe itself stays with the integration row |
+| B169 | External (legal) | P3 | Seven days decided (D13, ADR 0115); whether it meets consumer law is L17 for a lawyer; Stripe not verified | L17 answered; the Stripe test-mode check |
+| B170 | External | P3 | Stripe's cancellation reason read from its documentation, tested against a stand-in | The Stripe test-mode check |
+| B172 | Missing test | Low | Searches kept on the device as the owner's brief of 12 December 2026 (item 36) asked; `tests/uat/recent-searches.uat.ts` written, not run | Run the scenario in the release check; cite item 36 in the row |
+| B173 | Technical limitation | Low | Matching by another address needs proof it is the person's; a recycled number's earlier bookings counted | None planned |
+| B181 | Technical limitation | P3 | One English dictionary on every first load; budgets raised | Workstream L's split by page |
+| B182 | Decided | Low | Casual voting the default the owner kept (brief §8), verified voting built (ADR 0112) | None |
+| B191 | External | P3 | No door reports a passage; R13 | A real door or gateway, once chosen |
+| B193 | Decided | P3 | Broad keys keep working: ADR 0106 (*Backward compatible*) under D12 | A cut-off date if the owner sets one |
+| B195 | Decided | P3 | The offline schedule is a snapshot: D7, ADR 0107 (R2 asks about a server signature) | None; R2 |
+| B196 | Decided | P3 | Cached schedule only in its own boot: ADR 0107 under D7 | None |
+| B197 | Owner question | P3 | Four hours fixed after an untrusted hold file: recorded in ADR 0107, but R1 asks the owner | R1 |
+| B198 | Technical limitation | P3 | Overlapping meters not declared are summed on the operator's word; no remainder after sub-meters | Aligned intervals and a tolerance, if wanted |
+| B203 | Decided | P3 | A child's counter place only through the relationship booked: D19, ADR 0109 | None |
+| B206 | Owner question | P3 | Digits shown once: R9 | R9 (or keep the digits in the tab's session storage for ten minutes) |
+| B207 | Owner question | P3 | Two counter bookings at once both lose the first-time code: R9 | R9 |
+| B209 | Owner question | P3 | Two people only (ADR 0111); R10 asks the owner | R10 |
+| B210 | Decided | P3 | The suggested court is not held: joining books no court (ADR 0016, `AGENTS.md`), ADR 0111 | None |
+| B211 | Missing test | P3 | Bounds (50 read, four shown, three soonest requests) not measured at marketplace size; the three soonest are part of R10 | A measured run at marketplace size |
+| B213 | Technical limitation | Low | A Google Calendar link carries no event identity; the `.ics` keeps it (ADR 0112) | A subscribed feed per plan, if wanted |
+| B216 | Owner question | P3 | Unused court-hours count every minute a bookable start covers, as ADR 0113 defines; the row says the intended figure is to be decided first, and no R question asks | Add to the owner's questions (with R14) |
+| B217 | Technical limitation | P3 | Offers start on the hour (ADR 0113) | Offers at each start, once wanted |
+| B218 | Owner question | P3 | Each activity's figures are its own (ADR 0113); the intended limit for a shared floor is to be decided; no R question asks | Add to the owner's questions (with R14) |
+| B219 | Defect | P3 | Grey hints (`text-slate-500`) under 4.5:1 on tinted staff panels; `tests/accessibility-rules.test.ts` shows `fg-muted` passes on every pale ground | The fix below |
+| B224 | Workflow not finished | P3 | A late outbox email is no notice and is not corrected; no staff view of renewal records (R8) | A staff view; R8 |
+| B232 | Defect | P3 | Hydration error 418 on `/admin` and `/teams`, cause not proved (one cause on `/search` fixed) | A hydration check in the browser scenarios that names the component, then the fix |
+| B236 | Technical limitation | P3 | Edge cannot tell a gateway's occupancy key from a venue-wide one, takes a rotated key on restart only; not tried on a real gateway | A key that names its capability; a real gateway |
+
+**Defects safe to fix in this round.** Neither is small and local:
+
+- **B219** is safe: colour only, no business rule, and the ink it needs is
+  proven by `tests/accessibility-rules.test.ts`. But it is broad: 881 uses of
+  `text-slate-500` in 152 files under `src/components/admin`, files most
+  workstreams touch. The smallest fix is one mechanical commit, made after the
+  other workstreams merge: `text-slate-500` to `text-fg-muted` in
+  `src/components/admin`, with the guard test extended to refuse
+  `text-slate-500` there; or, narrower, only the hints axe finds on tinted
+  panels in the rendered review (§26).
+- **B232** is not safe to fix blind: no cause is proved. Its next step is the
+  test (a hydration check per page in the browser scenarios).
+
+The documentation corrections below (B168, B163, B164 and the summary table)
+are safe now and change no rule.
+
+### Inconsistencies found
+
+**(a) Identifiers.** Every open ID appears once as an open entry and none is
+reused: each open row's first appearance in the history describes the same
+subject (checked where the history shows it), and no open ID is also a row in
+*fixed since the audit*, except **B232**, which is both an open paragraph
+(*open in part*) and a fixed row *B232, in part*; that is deliberate, but the
+summary table does not name it. Numbers never assigned: B100 to B104, B155,
+and the unused parts of this round's ranges (B194, B199 to B202, B204, B205,
+B208, B220, B225, B226, B233 to B235, B240; S49, S50, S54, S56, S57, S59, S61,
+S62). They are gaps, not reuse, and must stay unused. The page's opening
+paragraph still says the defects found after the audit were fixed *all but
+B11*; B11 is in *fixed since the audit*.
+
+**(b) The summary table by kind.** Open IDs named in no summary row:
+**B120, B181, B182, B193, B195, B196, B197, B198, B213, B224, B232, B236**.
+Kinds that disagree with the classes above:
+
+- *What the product redesign left* says kind 1; none of its IDs is a defect
+  (S52, B134, B154 and B158 are owner questions, B150 a missing test, B129 a
+  technical limitation, S38, S51 and B203 decided). It names B156, which is
+  fixed, and calls S52 *kept as decided* though R6 is open.
+- *A phone's speed and the grid's names* says kind 1; B99 and B153 are fixed,
+  and only measuring outside a lab is left (kind 4).
+- *Make It Happen and Fill My Empty Courts* says kind 1 and *B216 to B218 each
+  by its test, then the fix*; none is a defect against ADR 0113, B216 and B218
+  wait on the intended figure, B217 is kind 3, B210 is decided. The section's
+  bullet *Fill My Empty Courts' own defects are S58 and B216 to B218* has the
+  same error.
+- *The next free time on a venue card* (B164) says kind 1 and *B164's test,
+  then the fix*: the tests exist and what is left is kind 3.
+- *Promo codes* says *kept as decided*; B206, B207 and S53 are R9, open.
+- *Renewal reminders* (B168 to B170) says 2 / 3 / 4 and *a minimum notice
+  before a changed renewal is the owner's decision*: B168 is fixed, the notice
+  was decided (D13, ADR 0115), and what is left is kinds 6 and 7.
+- *The map's tiles* calls D-10 *the owner's decision*; D-10 is still to be
+  taken (R5, the roadmap row is BLOCKED).
+
+**(c) Fixed but listed open, and fixed without a test.** **B168** is fixed
+with the test its row asks for (above). Parts of **B163** (the list of codes
+0413 set aside, D15) and **B164** (three *B164* tests) are fixed while their
+rows still ask for them. In *fixed since the audit*, three S rows have no
+automated test: **S6** (documented configuration), **S32** (the email check's
+DNS over HTTPS, `scripts/verify-integrations.mjs` run by hand on 31 October
+2026; `tests/verify-integrations.test.ts` does not cover DMARC or SPF) and
+**S36** (rehearsed by hand, as its row says). **B174**'s only test is an
+acceptance scenario, `tests/uat/matchmaking.uat.ts`, which runs in the
+release check. Every other S and B fixed row cites a test file that exists;
+the recent ones spot-checked (B214, B215, B222, B237 to B239, B157, S48) name
+tests that exist.
+
+**(d) Duplicate summary rows.** Two *What the product redesign left* rows:
+keep the second (S38, S51, S52, B129, B134, B150, B154, B158, B203), drop the
+first, take B156 out, and give its kinds as 2 / 3 / 4 / 5 with S52 and B134
+as owner questions. Two *A phone's speed and the grid's names* rows: merge
+into one *A phone's speed: measured only in a lab*, kind 4, naming no fixed
+ID.
+
+**Corrections recommended for known limitations** (for whoever edits it
+next; nothing changed here):
+
+1. Move B168 to *fixed since the audit* with
+   `tests/membership-renewal-reminders.test.ts` and migration 0414.
+2. B163: drop *a list for the venue of codes that lost a name to migration
+   0413* from its last column and cite D15 and `tests/promo-set-aside.test.ts`.
+3. B164: describe only what is left (members-only cards, a start after
+   midnight belonging to the day before), the fixed part going to *fixed since
+   the audit* with `tests/next-free.test.ts`.
+4. S52: replace *kept as decided (D14 …)* with *the default while the owner
+   answers R6*. The same for B197 (R1), B206 and B207 and S53 (R9), B209
+   (R10), S45 and S58 (R14), which cite no decision of their own but sit under
+   rows saying *kept as decided*.
+5. B161 and B172: cite the decisions they rest on (the roadmap's deferral of
+   23 November 2026; the owner's brief of 12 December 2026, item 36).
+6. The summary table: the kind corrections in (b), the merges in (d), and rows
+   for the IDs it misses: B120 with the terms and privacy row (7); B181 (3,
+   workstream L); a group plans row for B182 (5) and B213 (3); B193 in the
+   doors row (5); an Edge row for B195 and B196 (5), B197 (R1), B198 and B236
+   (3); B224 in the renewal row (2); B232 (1).
+7. The opening paragraph: B11 is fixed.
+8. Under *Make It Happen and Fill My Empty Courts*, *own defects* to *own
+   limitations*.
+
+**Owner questions not in R1 to R15** (for the next list): B154 (refuse an old
+opaque key's retry for any court?), B158 (a deadline for counter refunds?),
+B216 and B218 (the intended unused court-hours on fixed lengths and on a
+floor shared by two activities), S55 (the bound on *Both free to start*
+after a privacy review). B134 waits on D-4 of the redesign audit, already
+the owner's.
+
 ## Decisions still for the owner
 
 Each runs on the default shown until the owner says otherwise.
