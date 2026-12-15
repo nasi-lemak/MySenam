@@ -6,6 +6,8 @@ import { OpponentFinder } from "@/components/Opponents";
 import { minePlaces, PlayGames, PlayLadders, PlayLeagues, PlayTournaments } from "@/components/play/PlayDiscovery";
 import { PlayCommunity, PlayHero, PlayModes, YourPlay } from "@/components/play/PlayHub";
 import { PlaySportChips } from "@/components/play/PlaySportChips";
+import { PreArrivalCard } from "@/components/PreArrivalCard";
+import { readUpcomingHome } from "@/lib/upcoming-preview-read";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
 import { SavedDiscovery } from "@/components/SavedDiscovery";
 import Link from "next/link";
@@ -112,9 +114,10 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   const sport = chosen.sport;
   // A sport the address chose (all included) goes along to another activity; a default is worked out afresh there.
   const inAddress = chosen.source === "url" ? sport : undefined;
-  const [dashboard, view] = await Promise.all([
+  const [dashboard, view, upcoming] = await Promise.all([
     user ? playDashboard(user.id).catch(() => null) : Promise.resolve(null),
     loadMode(mode, venueIds, sport ?? undefined, user?.id),
+    user && !venueIds && sharedId === null ? readUpcomingHome(user.id, t).catch(() => null) : Promise.resolve(null),
   ]);
   const today = todayISO();
   const mine = minePlaces(dashboard?.competitions);
@@ -142,8 +145,9 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
           {finder}
         </div>
       )}
+      {upcoming?.next && <PreArrivalCard next={upcoming.next} renderedAt={Date.now()} />}
       {dashboard && <YourPlay t={t} dashboard={dashboard} today={today} />}
-      {dashboard && sharedId === null && !dashboard.items.length && !dashboard.waiting.length && !dashboard.competitions.length && !dashboard.lastHosted && (
+      {dashboard && sharedId === null && !upcoming?.next && !dashboard.items.length && !dashboard.waiting.length && !dashboard.competitions.length && !dashboard.lastHosted && (
         <section className={`${PLAYER_PANEL} p-4`} data-testid="your-play-empty">
           <h2 className={PLAYER_SECTION_TITLE}>{t("play.yours.title")}</h2>
           <p className="mt-1 text-sm text-fg-muted">{t("journey.playEmpty")}</p>
