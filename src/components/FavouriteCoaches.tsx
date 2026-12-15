@@ -1,5 +1,6 @@
 "use client";
 
+import { PLAYER_LIST, PLAYER_LINK, PLAYER_SECTION_TITLE } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -79,15 +80,15 @@ export function SavedCoaches({ favourites }: { favourites: CoachFavourites }) {
   const t = useT();
   if (!favourites.bookmarks || (!favourites.bookmarks.length && !favourites.failed)) return null;
   return <section id="saved-coaches" className="scroll-mt-20 space-y-2" aria-labelledby="saved-coaches-title" data-testid="saved-coaches">
-    <h2 id="saved-coaches-title" className="text-lg font-bold">{t("journey.savedCoaches")}</h2>
+    <h2 id="saved-coaches-title" className={PLAYER_SECTION_TITLE}>{t("journey.savedCoaches")}</h2>
     {favourites.failed && <p role="alert" className="text-sm text-red-700">{t("journey.coachSaveFailed")}</p>}
-    {favourites.bookmarks.length === 0 ? <p className="text-sm text-fg-muted">{t("journey.savedCoachesEmpty")}</p> : <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+    {favourites.bookmarks.length === 0 ? <p className="text-sm text-fg-muted">{t("journey.savedCoachesEmpty")}</p> : <ul className={PLAYER_LIST}>
       {favourites.bookmarks.map(({ id, coach }) => <li key={id} className="flex flex-wrap items-center justify-between gap-2 p-3">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{coach?.name ?? t("journey.coachUnavailable")}</p>
           {coach && <p className="text-sm text-fg-muted">{coach.venueName} · {coach.sports.map((s) => sportLabel(t, s)).join(", ")}</p>}
         </div>
-        {coach && <Link href={withSource(`/venue/${coach.venueId}/coach/${coach.id}`, "marketplace")} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("coach.book")}</Link>}
+        {coach && <Link href={withSource(`/venue/${coach.venueId}/coach/${coach.id}`, "marketplace")} className={PLAYER_LINK}>{t("coach.book")}</Link>}
         <button type="button" aria-label={coach ? t("journey.removeCoach", { name: coach.name }) : t("journey.removeUnavailableCoach")} disabled={favourites.busy} onClick={() => void favourites.toggle(id)} className="min-h-11 px-2 text-sm text-fg-muted hover:underline disabled:opacity-50">{t("journey.removeCoachShort")}</button>
       </li>)}
     </ul>}
