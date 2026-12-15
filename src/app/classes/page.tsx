@@ -27,6 +27,7 @@ import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { signedInUser } from "@/components/signed-in";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
 import { SavedDiscovery } from "@/components/SavedDiscovery";
+import { useFavouriteCoaches, CoachSaveButton, SavedCoaches, type CoachFavourites } from "@/components/FavouriteCoaches";
 import { UpcomingLearning } from "@/components/UpcomingActivityPreview";
 import { LearningSuggestions } from "@/components/LearningSuggestions";
 import { journeyHref } from "@/lib/player-journey";
@@ -69,6 +70,7 @@ function dateLabel(t: T, date: string): string {
  */
 export default function ClassesPage() {
   const t = useT();
+  const favourites = useFavouriteCoaches();
   const today = todayISO();
   const dates = Array.from({ length: 14 }, (_, i) => addDays(today, i));
   const [sport, setSport] = useState<Sport | "">("");
@@ -298,6 +300,7 @@ export default function ClassesPage() {
       </div>
 
       <UpcomingLearning enrolling={enrolling !== null} />
+      <SavedCoaches favourites={favourites} />
       {ready && <LearningSuggestions facets={!sport && !error && classes !== null ? sports : []} onPick={setSport} />}
       {ready && <PlayerJourneyLinks page="classes" choice={{ sport, date, near, area }} />}
       {ready && <SavedDiscovery choice={{ sport, area, near }} onApply={(saved) => { setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
@@ -480,6 +483,7 @@ export default function ClassesPage() {
         <CoachList
           t={t}
           coaches={coaches}
+          favourites={favourites}
           sport={sport}
           listed={listYourClasses}
           more={coachNext !== null ? { busy: coachMore, onMore: () => void moreCoaches() } : null}
@@ -528,6 +532,7 @@ function dayHeading(t: T, date: string, today: string): string {
 function CoachList({
   t,
   coaches,
+  favourites,
   sport,
   listed,
   more,
@@ -535,6 +540,7 @@ function CoachList({
 }: {
   t: T;
   coaches: PublicCoach[];
+  favourites: CoachFavourites;
   sport: Sport | "";
   listed: boolean;
   /** More coaches than shown match: the next page, added under these (B142). */
@@ -568,7 +574,7 @@ function CoachList({
       <ul className="grid gap-3 sm:grid-cols-2" data-testid="coach-cards">
         {coaches.map((c) => (
           <li key={c.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="coach-card">
-            <h3 className="font-semibold">{c.name}</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{c.name}</h3><CoachSaveButton coach={c} favourites={favourites} /></div>
             <p className="text-sm text-slate-700">
               {c.sports.map((s, i) => (
                 <span key={s}>
