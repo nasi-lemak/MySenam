@@ -7949,6 +7949,8 @@ export async function listClasses(filter: {
   openOnly?: boolean;
   /** Only within this distance of a point, each with how far it is. */
   near?: Near;
+  /** Optional bounded preview; applied after the distance filter when present. */
+  limit?: number;
 } = {}): Promise<ClassSession[]> {
   const from = filter.from ?? todayISO();
   const clauses = ["cl.date >= ?"];
@@ -7980,8 +7982,9 @@ export async function listClasses(filter: {
     params.push(...box.params);
   }
 
+  const limit = filter.limit === undefined ? undefined : Math.min(200, Math.max(1, Math.trunc(filter.limit) || 1));
   const rows = await getDb()
-    .prepare(`${CLASS_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY cl.date, cl.start_min, cl.id`)
+    .prepare(`${CLASS_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY cl.date, cl.start_min, cl.id${limit !== undefined && !filter.near ? ` LIMIT ${limit}` : ""}`)
     .all(...params) as ClassRow[];
   const near = filter.near;
   if (!near) return rows.map(toClass);
@@ -7992,7 +7995,7 @@ export async function listClasses(filter: {
     if (km > near.km) continue;
     found.push({ ...toClass(r), distanceKm: km });
   }
-  return found;
+  return limit === undefined ? found : found.slice(0, limit);
 }
 
 /**
