@@ -749,3 +749,12 @@ desk's tablet, add the site to its home screen and open it full screen in the
 brand's sky blue. The icon is drawn at `/app-icon/192` and `/app-icon/512` from the
 first letter of `SITE_NAME`, in ink on sky blue, so an install under its own name gets its own
 initial with no image files to make.
+
+
+## Signed-in player journey
+
+On the marketplace, the front page is the starting point for a player's next activity, not their account settings. Its existing search, usual bookings and favourites remain; signed-in players have contextual shortcuts to My Booking, Play and My activities, and the venue recruitment panel stays out of their home page (the footer remains available). Play uses a personal heading and the existing personal dashboard, with an explicit newcomer state only when that dashboard was successfully loaded and has no items, invitations, competition places or previous hosted game. A shared opponent link still takes precedence.
+
+Classes, court search and Play offer contextual alternatives. The handoff to the game list, class list or court search passes only supported discovery choices (sport, day and selected place where available); area is not passed to the game list. The destination validates its own available sports and date range. Booking codes, payment and access tokens, identities, eligibility and host intent are never carried by the handoff. A host-specific court search has no alternate-mode links. No new matching system or data store is introduced. My Booking leads with actual reservations, then entry pass, usual booking, discovery and a secondary account link. Direct booking links and guest lookup remain unchanged.
+
+The contextual shortcuts are marketplace-only; signed-in state comes from the server where already known or the existing shared session request. Guest or failed session checks do not reveal them. This is a first pass: unified upcoming class and game summaries, saved discovery preferences across visits, and authenticated persona/browser verification remain separate work.
