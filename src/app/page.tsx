@@ -1,3 +1,4 @@
+import { PLAYER_PAGE, PLAYER_PAGE_TITLE, PLAYER_SECTION_TITLE, PLAYER_PANEL } from "@/components/ui/player-surface";
 import { ActivityTile } from "@/components/Glyph";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -227,12 +228,12 @@ export default async function HomePage({
     `inline-flex min-h-11 items-center rounded-full border px-3 sm:min-h-9 pointer-coarse:min-h-11 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`;
 
   return (
-    <div className="space-y-10">
+    <div className={PLAYER_PAGE}>
       {/* The sky field with court lines (ADR 0081): ink on it, never white; compact, so the search is in view at once (ADR 0096). */}
       <section className="rounded-2xl bg-field px-3 pb-3 pt-5 text-on-field sm:bg-court-lines sm:px-5 sm:pb-5 sm:pt-6">
         <div className="flex items-start justify-between gap-4 px-1">
           <div>
-            <h1 className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">{storefront?.name ?? t(user && marketplace ? "journey.homeTitle" : "home.hero.title")}</h1>
+            <h1 className={PLAYER_PAGE_TITLE}>{storefront?.name ?? t(user && marketplace ? "journey.homeTitle" : "home.hero.title")}</h1>
             <p className="mt-1 max-w-xl text-sm font-medium sm:text-base">{storefront ? (storefront.tagline ?? t("home.hero.body")) : t("home.hero.body")}</p>
           </div>
           {heroSports.length > 0 && (
@@ -312,7 +313,7 @@ export default async function HomePage({
       )}
 
       <section aria-labelledby="home-venues-title">
-        <h2 id="home-venues-title" className="text-xl font-bold">{t("home.venuesTitle")}</h2>
+        <h2 id="home-venues-title" className={PLAYER_SECTION_TITLE}>{t("home.venuesTitle")}</h2>
         <p className="mt-1 text-sm text-slate-600">
           {t("home.venuesIntro")}{" "}
           <Link href={scope ? `/search?sport=${scope}` : "/search"} className="font-medium text-brand-700 underline">
@@ -446,7 +447,7 @@ export default async function HomePage({
         )}
       </section>
 
-      <section aria-labelledby="home-how-title" className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+      <section aria-labelledby="home-how-title" className={`${PLAYER_PANEL} p-5 sm:p-6`}>
         <h2 id="home-how-title" className="text-xl font-bold">{t("home.how.title")}</h2>
         <ol className="mt-3 grid gap-4 sm:grid-cols-3">
           {(["1", "2", "3"] as const).map((n) => (
