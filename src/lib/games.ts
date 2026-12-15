@@ -1128,6 +1128,14 @@ async function eligibility(user: { id: number; phone: string }, game: OpenGame):
   return null;
 }
 
+/** A discovery suggestion is not a reservation; repeat the ordinary join checks at the actual join. */
+export async function maySuggestOpenGame(user: { id: number; phone: string }, game: OpenGame): Promise<boolean> {
+  if (game.status !== "open" || game.visibility !== "public" || game.hostId === user.id || game.mine ||
+      game.joined + game.held >= game.spots || isPastSlot(game.date, game.startHour, game.timeZone)) return false;
+  if (await pendingMove(game.id)) return false;
+  return (await eligibility(user, game)) === null;
+}
+
 /**
  * Join, ask to join, or join the waiting list — or take up an invitation or
  * a place held for you. A private game needs an invitation, a held place, or
