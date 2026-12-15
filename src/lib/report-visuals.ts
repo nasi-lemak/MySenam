@@ -1,4 +1,13 @@
 /** Shared, dependency-free chart and opportunity calculations. */
+
+/**
+ * The mark an hour past midnight carries (B186): the report's hours belong to the day they started on, so 1 AM after
+ * a Friday is hour 25 of Friday, written *1 AM +1* in the chart, its table and the week grid alike, never as Friday's
+ * morning.
+ */
+export function overnightMark(hour: number): string {
+  return hour >= 24 ? " +1" : "";
+}
 export function chartDomain(values: readonly number[]): { min: number; max: number } {
   const finite = values.filter(Number.isFinite);
   const min = Math.min(0, ...finite);

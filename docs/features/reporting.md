@@ -33,9 +33,9 @@ column.
 
   | Figure | Definition |
   | --- | --- |
-  | **Booked** (`expected`) | The price of confirmed bookings played in the period, as booked, with any time added after a booking was paid ([more time on a booking](venue-operations.md#more-time-on-a-booking)); every breakdown of it (by activity, court, month, channel, tag and promotion) uses the same sum (`bookedValue` in `src/lib/accounting.ts`), so they add up to it. A manager's later adjustment does not change it (it is shown as *given back*). |
+  | **Booked** (`expected`) | The price of standing bookings played in the period (confirmed, and not an unpaid hold: [definitions](#definitions)), as booked, with any time added after a booking was paid ([more time on a booking](venue-operations.md#more-time-on-a-booking)); every breakdown of it (by activity, court, month, channel, tag and promotion) uses the same sum (`bookedValue` in `src/lib/accounting.ts`), so they add up to it. A manager's later adjustment does not change it (it is shown as *given back*). |
   | **Collected** (`collected`) | The money the venue holds for the bookings played in the period, as the sales journal has it: each booking's own receipt (the price less what friends paid on their own receipts) when it is paid and not paid with a pass; plus the deposit paid online and the friends' shares paid on it, and time added after it was paid, on their own receipts; less the credit notes taken off them (a goodwill price adjustment on a booking that stays confirmed, a place taken off, a cheaper coach, a refund); plus what the venue kept of bookings cancelled late (*kept*, below). The same figure, by how it was paid (`collectedBy`: a deposit or a share is *online*; time added, by the method it was taken), by activity and by month. |
-  | **Still owed** (`outstanding`) | For confirmed bookings not paid in full, the price less the deposit and shares already paid on it (not the whole price). A booking paid in full, or with a pass, owes nothing. |
+  | **Still owed** (`outstanding`) | For standing bookings not paid in full, the price less the deposit and shares already paid on it (not the whole price). A booking paid in full, or with a pass, owes nothing. The headline says how many bookings it is across: only those with a balance above zero (`owingBookings`), never a booking given free or paid down to nothing, and no count at all when nothing is owed. The *Outstanding payments* list under *Money* names them (below). |
   | **Kept from late cancellations** (`lateKept`) | What the venue kept of a booking in the period cancelled late: its receipt, and the deposit and friends' shares paid on it, less the credit notes that gave the rest back (a late-cancellation fee, or all of it where late cancelling is not allowed; a deposit forfeited by one never paid in full). Inside *collected*. The tax on the fee is worked out on the fee itself, the credit note taking the rest of the receipt's. |
   | **Given back after payment** (`adjusted`) | Credit notes taken off the receipts of confirmed bookings in the period: price adjustments, places taken off, a cheaper coach. Inside no other figure; it bridges *booked* to *collected*. |
   | **Paid with a pass** (`passPaid`) | Confirmed bookings in the period paid with a pass, and what they came to at their price. **Not takings and not in *collected*:** the pass sale was the money (taken and taxed when the pass was sold, a row of the journal, *Passes*), and the booking is the pass being used. It is shown beside *collected* so the figures bridge. |
@@ -80,11 +80,16 @@ column.
   number (`tests/reports-week-grid.test.ts`,
   `tests/components/reports-weeks.test.tsx`).
 - **Utilisation** measures against hours that could *actually* have been sold —
-  the trading day times capacity, less whole-day closures and any places staff
-  took out of service. Marking a court out for maintenance should not make the
-  venue look idle.
+  the trading day times capacity, less whole-day closures, any places staff
+  took out of service and the time classes and competitions take
+  ([definitions](#definitions)). Marking a court out for maintenance should not
+  make the venue look idle, and an empty class is not an unsold hour.
 - **Hours sold by time of day** is the one chart that changes a decision:
   it shows where peak really is, which is a question about the peak rate.
+  An hour past midnight is labelled by the clock and *+1* (*1:00 AM +1*), in
+  the chart, its busiest-hour line and its table, as the week grid's rows are,
+  with a note saying the hours belong to the day they started on
+  (`tests/components/report-answers.test.tsx`).
 - **How full each hour of the
   week was** is the other side of it: a grid of weekdays (Monday first) by
   hours, each cell the court-hours booked over the court-hours open in that
@@ -186,6 +191,77 @@ deuteranopia and tritanopia the two stay at least ΔE 90 apart, against 58 for
 the teal they replaced; [ADR 0081](../architecture/decisions/0081-the-brand-sky-blue-and-volt-lime-from-one-set-of-tokens.md)), both are direct-labelled and legended, and
 every figure is also available as a number, so nothing is readable by colour
 alone.
+
+### Definitions
+
+Each term the report uses has one written definition, here, and one in code
+(`REPORT_DEFINITIONS` in `src/lib/report-definitions.ts`, which the management
+CSV writes beside each figure); the SQL that decides which bookings a figure
+counts is in the same file (`standingBooking`, `runningHold`, `lapsedHold`,
+`staffCancelled`), so no query has its own reading
+([ADR 0108](../architecture/decisions/0108-one-definition-per-report-term.md)).
+Money and capacity are kept apart: a booking held for an online payment that
+has not come is never money, and what it does now, take its slot, is shown
+with capacity and beside *still owed*, not in it.
+
+| Term | Definition |
+| --- | --- |
+| **Collected revenue** | Money the venue holds for bookings played in the period, as the sales journal has it: receipts less credit notes, with what was kept of late cancellations; never a pass's use and never an unpaid hold. |
+| **Booked value** | The price of standing bookings played in the period (confirmed, not a test, not an unpaid hold), with time added after payment. |
+| **Outstanding payments** | For standing bookings not paid in full and not paid with a pass, the price less the deposit and friends' shares already paid on them; the bookings it is across are those with a balance above zero. |
+| **Active unpaid holds** | Bookings held now for an online payment that has not come (hold running, nothing paid): they take their slot, and are no money. |
+| **Expired unpaid holds** | Bookings whose hold for an online payment ran out unpaid: let go, or about to be; neither booked nor cancelled. |
+| **Customer cancellations** | Cancelled bookings in the period that the staff activity log does not record as cancelled by staff, the venue's API key or an AI assistant: by the customer, or by the app on their behalf. |
+| **Staff cancellations** | Cancelled bookings in the period recorded in the staff activity log as cancelled by staff, the venue's API key or an AI assistant acting for staff (one by one, a day closed, a class called off). |
+| **Physical occupancy** | Court-floor hours of standing bookings on finished days with a check-in recorded, over the sellable court-floor hours of those days; a floor, not a headcount, as only what was recorded counts. |
+| **Reserved capacity** | Sellable court-floor hours taken by a booking that stands or is held now, whether priced or free. |
+| **Revenue-generating utilisation** | Sellable court-floor hours taken by a standing booking with a price, over the sellable court-floor hours. |
+| **Capacity occupied by classes and competitions** | Open court-floor hours taken by a class session (with or without enrolments) or a competition's court booking: occupied, not sellable and not paid utilisation. |
+| **Unavailable capacity** | Open court-floor hours taken out of sale by an outage or a block staff set. |
+| **Genuinely sellable court-hours** | Each piece of court floor's open hours on each date (its own, special hours for the date and hours from a date included), less unavailable and programme hours. |
+
+What follows from them:
+
+- **A hold.** A hold still running is not in *booked*, *still owed* or
+  *collected*, and not counted as confirmed; the headline says apart how many
+  are held now, at what price and for how many court-floor hours (*held for
+  payment now*). Paid, it is booked and collected like any booking; run out,
+  it is counted with the holds let go (*released*), whether or not the sweep
+  has let it go yet. So the money reads the same whether the report is run
+  during the hold or after it (`tests/report-definitions.test.ts`).
+- **Cancellations** are split by who cancelled (*cancelled by*): a cancellation
+  is the staff's where the activity log records it (a cancellation at the
+  counter, a day closed, an outage, a rain-out, a class called off, the venue's
+  API key, an AI assistant acting for staff), and the customer's otherwise. A
+  customer's cancellation at a class-move link is logged for staff to read and
+  stays the customer's. The [activity log](#staff-activity-log) is kept two
+  years, so for a period older than that every cancellation reads as the
+  customer's.
+- **The capacity account** under *Capacity* adds up to the floor's open hours:
+  open = unavailable + programme + sellable, and of the sellable hours, those
+  reserved (paid, free or held now) and those not booked. Every piece of
+  court floor is counted once on each date, by its own hours, special hours
+  for one date and hours from a date included; an outage takes the whole day.
+  In-use hours are clipped to the open hours, so no court and no floor reads
+  over 100%. A staff booking outside opening hours is counted apart, *outside
+  opening hours*, on the account and on its court's line, and in no
+  utilisation figure; the hours booked (in all, by month and by hour of the
+  day) still count each standing booking's whole length, as volume. A class session takes its court's floor for its time, with or
+  without enrolments, as programme capacity; its enrolments are not bookings
+  of the court. A competition's court booking is programme capacity too.
+  Shared facilities keep their places and are not in the account.
+- **Physical occupancy** counts only finished days, by the venue's own
+  calendar, and says how many of those days' bookings have an arrival
+  recorded, so a venue that does not check people in reads *not recorded*
+  rather than empty.
+
+Every date is the venue's own: periods, *today*, the counter's sales and the
+journal are taken in the venue's time zone (`tests/report-definitions.test.ts`,
+*dates on the venue's own calendar*). The same test reconciles the figures:
+collected by method adds to *collected*, the booked identity holds, every
+breakdown (activity, court, month, channel) adds to its total, the
+outstanding list adds to *still owed*, and the two kinds of cancellation add
+to *cancelled*.
 
 ### Where bookings came from
 
@@ -319,7 +395,8 @@ its last, as the accountant asks for at the start of the next) and *Last 3
 months*; the exports below take the same period.
 
 **Spreadsheets for the accountant.** *Reports* has *Bookings (CSV)*,
-*Online payments (CSV)*, *Sales journal* and *Sales summary* for the period shown (`src/lib/export.ts`): every
+*Online payments (CSV)*, *Sales journal* and *Sales summary* for the period shown, its dates written in words on
+the download line (*1 Oct 2026 to 30 Oct 2026*; the files' own date columns stay ISO for spreadsheets) (`src/lib/export.ts`): every
 booking with its price, whether and how it was paid, promo discount, extras,
 a manager's price adjustment, check-in and no-show, and
 [where it came from](#where-bookings-came-from); and every payment taken
@@ -465,6 +542,43 @@ there is no generic advice and no estimate of what a change would earn.
 These are observations, not causes or forecasts. Their thresholds are the
 product's starting values, to be revisited with venues' data.
 
+### The answer-first sentences
+
+Each section that measures something opens with one sentence, in its summary
+under the title, so it reads while the section is folded
+(`ReportDisclosure`'s `answer`; `src/lib/report-answers.ts`, written in each
+staff language by `src/components/admin/ReportAnswer.tsx`). The sentence is
+worked out from the period's figures by fixed rules, never by a language model:
+it compares with a real figure or says there is none, names no cause, and says
+plainly when the data is missing.
+
+| Section | The sentence | Without a comparison or data |
+| --- | --- | --- |
+| Money | Collected revenue against the period of the same length just before: rose, fell, or level (a change under half a percent is level), with both figures | Says what was collected and that the days before collected nothing to compare with; with nothing booked or collected, that there is no money to report |
+| Capacity | The part of the week (weekday or weekend; morning to noon, afternoon to 5 p.m., evening, and after midnight) with the most sellable court-floor hours not booked, of those sellable; a tie goes to the earlier part | Every sellable hour booked; or no floor could be sold |
+| Demand | The channel that brought the most bookings, of all of them | Not recorded (bookings made before channels were kept); or none played |
+| Programmes | Class places filled of those offered; without classes, coached lessons; without either, competitions started and their entries | No classes, lessons or competitions |
+| Customers | Identified customers who booked on the period's finished days, against those of the days before it, by number | No finished day yet; no customers; or nobody booked before to compare with |
+| All branches | Collected revenue against the period before, for the total; and the branch with the most bookings, of all branches' | As above |
+
+The administration section is tools, not a measure, and has no sentence.
+`tests/report-answers.test.ts` covers every branch of every sentence (up,
+down, flat, no comparison, missing) and that every language fills each one;
+`tests/components/report-answers.test.tsx` that each reads in its folded
+summary.
+
+**Outstanding payments.** Under *Money*, the standing bookings not paid in
+full, played or to come, by date, with the court, time (*+1* past midnight),
+code, name, price and what is still owed, each date opening that day's unpaid
+bookings; at most 50 rows, then how many more. It opens with which to follow up:
+how many already played owe and how much, or, with none, how many still to be
+played owe. A booking with nothing left to pay (given free, or paid down by a
+deposit and shares) is hidden until staff ask to see it, and hidden again on
+the same button (`tests/components/report-answers.test.tsx`).
+
+No section adds a chart, a figure card or a colour for its sentence: amber is
+still only money owed.
+
 **Charts.** Every chart answers one question, starts its bars at zero, uses
 the brand's tokens, fits 390 px without scrolling sideways, and has the same
 figures as text or a table, so none is read by colour alone. The month trend
@@ -508,7 +622,12 @@ byes and void fixtures are left out, administrative outcomes kept apart from
 results played. Check-ins on confirmed non-test bookings to yesterday say at
 least one person arrived, not how many; a no-show flag wins; a register's marks
 are declarations, apart from customers' absence notices, and a missing mark is
-not an absence. No names, minors' details or rosters are returned.
+not an absence. No names, minors' details or rosters are returned. The SQL is
+tested against a database (`tests/competition-report.test.ts`): entries and
+withdrawals, no-shows, cancelled and void fixtures, administrative outcomes,
+several competitions of each kind in and out of the period, check-ins and
+register marks to yesterday by the venue's calendar, and another venue's
+events, bookings and registers, the same in every respect, left out.
 
 **The management CSV and print summary** (`src/lib/management-report.ts`,
 `src/lib/management-report-csv.ts`, `ManagementPrint`): one aggregate row per

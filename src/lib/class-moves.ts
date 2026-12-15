@@ -36,6 +36,7 @@ import type { ClassSession, Court, Refusal } from "./types";
 import { coachById } from "./coaching";
 import { membersOnlyRefusal } from "./entitlements";
 import { bookingPlaces } from "./participants";
+import { CUSTOMER_AT_CLASS_MOVE } from "./report-definitions";
 
 /**
  * Moving a class: staff put one session, one and the rest of its weekly series, or the whole term (every session not yet
@@ -655,6 +656,6 @@ export async function cancelMovedPlace(token: string, bookingId: number): Promis
   const locale = ((await db.prepare("SELECT locale FROM bookings WHERE id = ?").get(booking.id)) as { locale: string | null } | undefined)?.locale;
   await notifyBookingCancelled({ ...booking, status: "cancelled" }, locale === "ms" || locale === "zh" || locale === "ta" ? locale : "en", { refunds });
   const venueId = (await getCourt(booking.courtId))?.venueId ?? null;
-  await logCancelledBookings({ id: null, name: "Customer, at the class-move link" }, venueId ?? 0, [booking], "cancelled by the customer after the venue moved the class; everything back");
+  await logCancelledBookings({ id: null, name: CUSTOMER_AT_CLASS_MOVE }, venueId ?? 0, [booking], "cancelled by the customer after the venue moved the class; everything back");
   return { ok: true, refunds };
 }

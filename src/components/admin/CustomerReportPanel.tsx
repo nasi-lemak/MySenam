@@ -1,7 +1,7 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CustomerReport } from "@/lib/customer-report";
 import { money, intlTag } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
@@ -12,17 +12,27 @@ import { CustomerRetentionPanel } from "./CustomerRetentionPanel";
  * how many new, the best ones, the regulars who have stopped coming, and how
  * often people did not turn up.
  */
-export function CustomerReportPanel({ venueId, from, to }: { venueId: number; from: string; to: string }) {
+export function CustomerReportPanel({ venueId, from, to, onReport }: { venueId: number; from: string; to: string; onReport?: (report: CustomerReport) => void }) {
   const t = useStaffT();
   const [response, setResponse] = useState<{ key: string; report: CustomerReport } | null>(null);
   const key = `${venueId}:${from}:${to}`;
   const report = response?.key === key ? response.report : null;
+  // The latest callback, so a parent passing a new one each render does not read the report again.
+  const tell = useRef(onReport);
+  useEffect(() => {
+    tell.current = onReport;
+  }, [onReport]);
 
   useEffect(() => {
     let live = true;
     fetch(`/api/admin/reports/customers?venueId=${venueId}&from=${from}&to=${to}`, { cache: "no-store" })
       .then((res) => (res.ok ? readJson(res) : null))
-      .then((data) => live && setResponse(data?.report ? { key, report: data.report } : null))
+      .then((data) => {
+        if (!live) return;
+        setResponse(data?.report ? { key, report: data.report } : null);
+        // The section's answer is read from the same figures, so it shows while the section is folded.
+        if (data?.report) tell.current?.(data.report);
+      })
       .catch(() => live && setResponse(null));
     return () => {
       live = false;

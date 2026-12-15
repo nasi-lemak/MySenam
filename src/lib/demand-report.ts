@@ -1,5 +1,6 @@
 import { getDb } from "./db";
 import { bookedValue } from "./accounting";
+import { standingBooking } from "./report-definitions";
 
 /** Attribution to standing promo uses, not an accounting or causal measure. */
 export interface PromotionActivity {
@@ -30,9 +31,10 @@ export interface DemandReport {
 /**
  * A booking a promo use stands on (SQL, for the booking aliased `b`): confirmed, not a test, and not held waiting for
  * an online payment (lib/holds.ts; a hold let go gives its use back). The one definition for the period report's
- * promotions and Fill My Empty Courts' offer history (lib/court-fill.ts), so the two never count differently.
+ * promotions and Fill My Empty Courts' offer history (lib/court-fill.ts), so the two never count differently; and the
+ * report's own standing booking (lib/report-definitions.ts `standingBooking`), so a promotion counts as booked value does.
  */
-export const STANDING_PROMO_USE = "b.status = 'confirmed' AND NOT b.test AND b.hold_until IS NULL";
+export const STANDING_PROMO_USE = `NOT b.test AND ${standingBooking("b")}`;
 
 /** What one promo code's standing uses at a venue came to: bookings, recorded discount and booked value (`bookedValue`). */
 export interface PromoOutcome {
