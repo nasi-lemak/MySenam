@@ -181,3 +181,7 @@ they are touched, then a dark value for each token and tile tone checked by `tes
 - **Motion** is 150 ms or less and stops under `prefers-reduced-motion`.
 - **Every changed screen is checked** for WCAG 2.2 AA with axe (no serious or critical findings), 24 px targets, 200%
   text and 320 px width, in every language it is offered in; [testing](testing.md) says how.
+
+### Player discovery and booking surfaces
+
+Home, Play, Classes, Search and My Booking share `ui/player-surface.ts` (role-token card, panel, list, heading, focus and chip recipes) and `ui/PlayerHeading.tsx` (page and section headings). Home and Play keep the distinctive sky field; task pages have plain headings. Use shared record surfaces for venues, games, classes, coaches and bookings. Avoid wrapping an entire utility section in another card; reserve borders for actual records, forms or dividers. Search places controls and results before secondary navigation, with checked alternatives beside the empty result. Classes provides a direct jump to discovery when personal sections are present. The signed-in booking list uses more desktop width than the single-booking and guest lookup flow; booking card status can wrap below content on narrow screens. Existing booking actions, prices, status and eligibility semantics are unchanged. Filter chips use 44 px minimum height and existing focus/motion tokens. This is a source-level first visual alignment pass; verify actual layouts and touch targets at 320, 390, 768 and 1280 px, zoom and all four locales before merging.
