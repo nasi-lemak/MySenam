@@ -9,6 +9,9 @@ import { getDb } from "@/lib/db";
 import { todayISO } from "@/lib/time";
 import { directionsUrl } from "@/lib/booking-links";
 import BookingShareActions from "@/components/BookingShareActions";
+import { ArrivalMap } from "@/components/ArrivalMap";
+import { VenueArrivalDetails } from "@/components/VenueArrivalDetails";
+import { arrivalVenue, showArrival } from "@/lib/venue-arrival";
 import type { Booking } from "@/lib/types";
 import PayOnline from "@/components/PayOnline";
 import { receiptOfPayment } from "@/lib/documents";
@@ -480,6 +483,13 @@ export default async function PaymentReturnPage({
             }}
             directions={directionsUrl(venue)}
           />
+        )}
+        {venue && confirmed.some(b => showArrival(b, Date.now(), venue.timeZone)) && (
+          <section className="mt-4 space-y-3 rounded-xl border border-line p-3 text-left" data-testid="return-arrival">
+            <h2 className="font-semibold">{t("arrival.title")}</h2>
+            <VenueArrivalDetails details={arrivalVenue(venue).arrivalDetails} />
+            <ArrivalMap venue={arrivalVenue(venue)} />
+          </section>
         )}
         {outcome !== "paid" && booked.length > 0 && (
           <div className="mt-4 rounded-xl bg-brand-50 py-3 font-mono text-xl font-bold tracking-widest text-brand-700" data-testid="return-codes">

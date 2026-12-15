@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { VenueArrivalDetails } from "./VenueArrivalDetails";
 import { ArrivalMap } from "./ArrivalMap";
+import { hasParkingGuidance } from "@/lib/arrival-details";
 import { useT } from "@/components/Language";
 import { PLAYER_LINK, PLAYER_PANEL } from "@/components/ui/player-surface";
 import { arrivalDirections, showArrival, type ArrivalVenue } from "@/lib/venue-arrival";
@@ -41,7 +42,7 @@ export function VenueArrival({ booking, venue, timeZone, entryAvailable }: {
       )}
       <VenueArrivalDetails details={venue.arrivalDetails} />
       <ArrivalMap venue={venue} />
-      {!parkingKnown && !venue.arrivalDetails?.parkingName && !venue.arrivalDetails?.parkingCharges && !venue.arrivalDetails?.parkingInstructions && !venue.arrivalDetails?.parkingPin && <p className="text-sm text-fg-muted">{t("arrival.parkingUnknown")}</p>}
+      {!parkingKnown && !hasParkingGuidance(venue.arrivalDetails) && <p className="text-sm text-fg-muted">{t("arrival.parkingUnknown")}</p>}
       {entryAvailable && <a href="#booking-entry" className={PLAYER_LINK + " block"}>{t("arrival.entry")}</a>}
     </section>
   );

@@ -9,6 +9,7 @@ import { useT } from "@/components/Language";
 import { PLAYER_LINK, PLAYER_PANEL, PLAYER_SECTION_TITLE } from "@/components/ui/player-surface";
 import { VenueArrivalDetails } from "@/components/VenueArrivalDetails";
 import { ArrivalMap } from "./ArrivalMap";
+import { hasParkingGuidance } from "@/lib/arrival-details";
 import { arrivalDirections } from "@/lib/venue-arrival";
 import { arrivalPhase, type PreArrival } from "@/lib/pre-arrival";
 
@@ -36,7 +37,7 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
   const { row, venue } = next;
   const directions = venue && arrivalDirections(venue);
   const parkingKnown = venue && (venue.amenities.some(a => a === "free_parking" || a === "paid_parking") ||
-    venue.arrivalDetails?.parkingPin || venue.arrivalDetails?.parkingName || venue.arrivalDetails?.parkingCharges || venue.arrivalDetails?.parkingInstructions);
+    hasParkingGuidance(venue.arrivalDetails));
   return <section aria-labelledby="next-session-title" data-testid="pre-arrival-card" data-phase={phase}
     className={PLAYER_PANEL + " space-y-3 p-4 " + (phase === "later" ? "" : "ring-2 ring-brand-500")}>
     <div className="flex flex-wrap items-center justify-between gap-2">

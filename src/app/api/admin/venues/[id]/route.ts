@@ -1,4 +1,4 @@
-import { ARRIVAL_PIN_FIELDS, parseArrivalDetails } from "@/lib/arrival-details";
+import { arrivalPoints, parseArrivalDetails } from "@/lib/arrival-details";
 import { NextRequest, NextResponse } from "next/server";
 import { changedVenueFields, venueChangeDetail } from "@/lib/venue-changes";
 import { readMinute } from "@/lib/api";
@@ -45,7 +45,7 @@ export async function PATCH(
     if (Object.keys(input).length !== 1)
       return NextResponse.json({ error: "Save arrival details separately." }, { status: 400 });
     const details = parseArrivalDetails(input.arrivalDetails);
-    if (details === undefined || (details && ARRIVAL_PIN_FIELDS.some(field => details[field] && !inCountry(details[field]!))))
+    if (details === undefined || (details && arrivalPoints(details).some(p => p.lat !== null && p.lng !== null && !inCountry({ lat: p.lat, lng: p.lng }))))
       return NextResponse.json({ error: "Invalid arrival details or pin outside the country." }, { status: 400 });
     const before = await getVenue(venueId);
     if (!before) return NextResponse.json({ error: "Venue not found." }, { status: 404 });
