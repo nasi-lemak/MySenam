@@ -205,7 +205,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
         </section>
       )}
       {discovering ? <VenueDiscovery onSelect={(id, typedName) => {
-        if (id !== googlePlaceId) setPin(null);
+        if (id !== googlePlaceId) { setPin(null); setAppliedQuickMatch(null); setAddressDetails({}); }
         setGooglePlaceId(id);
         setShowIndependent(false);
         setQuickMatch(null);

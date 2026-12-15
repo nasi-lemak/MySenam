@@ -116,7 +116,7 @@ export function BranchRequestPanel({
       <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4">
         {googleEnabled && <div className="w-full"><GoogleLocationChoice placeId={googlePlaceId} address={form.address}
           onChange={(id, typedName) => {
-            if (id && id !== googlePlaceId) setPin(null);
+            if (id && id !== googlePlaceId) { setPin(null); setAddressDetails({}); }
             setGooglePlaceId(id);
             setShowPin(false);
             if (typedName) setForm(old => ({ ...old, name: old.name || typedName.slice(0, 100) }));

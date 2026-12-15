@@ -517,3 +517,22 @@ describe("Google-only venue onboarding", () => {
     expect((await apply({ lat: null, lng: null, googlePlaceId: "https://example.com" })).ok).toBe(false);
   });
 });
+
+
+describe("supplemental venue addresses", () => {
+  it("preserves optional details from a Google-only application through publication", async () => {
+    const details = { building: "Example Sports Complex", unit: "#02-05", floor: "Level 2", postcode: "50000" };
+    const asked = await askToGoLive({ lat: null, lng: null, googlePlaceId: "ChIJAddressExample", addressDetails: details });
+    expect(asked.addressDetails).toEqual(details);
+    expect((await approveApplication(asked.id, ownerId, ALL_CHECKS)).ok).toBe(true);
+    const venue = (await listVenues()).find(v => v.id === asked.venueId)!;
+    expect(venue.addressDetails).toEqual(details);
+    expect(venue.address).toBe(asked.address);
+    await getDb().prepare("UPDATE venues SET address = ? WHERE id = ?").run("14 Jalan Example", venue.id);
+    expect((await listVenues()).find(v => v.id === venue.id)?.addressDetails).toBeNull();
+  });
+  it("rejects invalid optional postcodes and provider payloads", async () => {
+    expect((await apply({ addressDetails: { postcode: "123456" } })).ok).toBe(false);
+    expect((await apply({ addressDetails: { googlePlaceId: "ChIJWrong" } })).ok).toBe(false);
+  });
+});

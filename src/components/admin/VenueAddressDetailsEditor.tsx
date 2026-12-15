@@ -12,7 +12,7 @@ export function VenueAddressDetailsEditor({ venue, onRefresh }: { venue: Managed
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const parsed = parseAddressDetails(value, region().country);
-  const dirty = JSON.stringify(parsed ?? null) !== JSON.stringify(venue.addressDetails ?? null);
+  const dirty = parsed === undefined || JSON.stringify(parsed ?? null) !== JSON.stringify(venue.addressDetails ?? null);
   async function save() {
     if (parsed === undefined || !dirty) return;
     setBusy(true); setMessage("");
