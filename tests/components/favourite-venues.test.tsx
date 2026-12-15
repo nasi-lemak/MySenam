@@ -149,7 +149,7 @@ describe("the favourite heart", () => {
     await show(<FavouriteSignIn venueId={7} venueName="Laman Sukan" />, "ms");
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe("/login?next=%2Fvenue%2F7");
-    expect(link.getAttribute("aria-label")).toBe("Log masuk untuk menyimpan Laman Sukan sebagai kegemaran");
+    expect(link.getAttribute("aria-label")).toBe("Simpan Laman Sukan sebagai kegemaran: log masuk dahulu");
   });
 });
 

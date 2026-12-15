@@ -6,6 +6,7 @@ import { OWNER } from "../e2e/server";
 import { bookCourt, dayAhead, fitsScreen, freeSlot, gone, openDashboardTab, openMoreSettings, openOnMyBooking, openReportSection, scenario, signInOwner, signUp, url, type Actor, type Device, type Scenario } from "./harness";
 import { clockedServer, instantOfDay, rebase, type ClockedServer } from "./day-support";
 import { STAFF_PASSWORD, staffApi, staffSignIn } from "./families";
+import { longDate } from "../../src/lib/region";
 import { addCoach } from "./guide-support";
 
 /**
@@ -617,7 +618,8 @@ describe.skipIf(!serverLog)("a customer's problem reported to the platform", () 
 
 /** A coach's register of one lesson on their page, opened by its Roll call. */
 async function rollCall(p: Page, date: string, who: string) {
-  const day = p.locator("section").filter({ has: p.getByRole("heading", { name: date, exact: true }) });
+  // Each day's heading is in words, as the page writes it ("Wed, 16 Dec 2026").
+  const day = p.locator("section").filter({ has: p.getByRole("heading", { name: longDate(date, "en"), exact: true }) });
   const lesson = day.locator("li").filter({ hasText: who }).first();
   await lesson.getByRole("button", { name: "Roll call" }).click();
   const register = lesson.getByTestId("register");
@@ -669,6 +671,8 @@ async function emergency(s: Scenario, server: ClockedServer): Promise<void> {
   await s.step(mother, "on her account, under the people she manages, reads that medical needs are told to the coach, and gives Aisyah's aunt as her emergency contact", async () => {
     const p = mother.page;
     await customerSignIn(mother, base);
+    // Family is drawn when it comes near the screen, as she scrolls down to it.
+    await p.locator("#family").scrollIntoViewIfNeeded();
     const panel = p.getByTestId("emergency-contact-panel").filter({ hasText: child });
     await panel.getByText("Tell the coach directly about any medical needs; MySenam does not keep medical details.").waitFor();
     await panel.locator("summary").tap();
@@ -781,8 +785,8 @@ async function coachPay(s: Scenario, server: ClockedServer): Promise<void> {
     const lines = past.locator("li");
     await expect.poll(() => lines.count()).toBe(2);
     // Newest first.
-    expect(await lines.nth(0).textContent()).toMatch(new RegExp(`^${dates[1]} .* · Lesson · Court 1Register not taken$`));
-    expect(await lines.nth(1).textContent()).toMatch(new RegExp(`^${dates[0]} .* · Lesson · Court 1Register: 1 of 1 came$`));
+    expect(await lines.nth(0).textContent()).toMatch(new RegExp(`^${longDate(dates[1], "en")} .* · Lesson · Court 1Register not taken$`));
+    expect(await lines.nth(1).textContent()).toMatch(new RegExp(`^${longDate(dates[0], "en")} .* · Lesson · Court 1Register: 1 of 1 came$`));
     expect(await past.textContent()).not.toContain("Kumar");
     const section = p.locator("section").filter({ has: p.getByRole("heading", { name: "What you are owed" }) });
     expect(await section.getByLabel("Month").inputValue()).toBe(month);
