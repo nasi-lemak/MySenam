@@ -67,7 +67,7 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
   const onDashboard = pathname.startsWith("/admin");
   const [open, setOpen] = useState(false);
   // Only a confirmed signed-out customer sees business acquisition in the header. A pending or failed
-  // lookup hides it, and an old route\'s answer cannot flash the links after sign-in.
+  // lookup hides it, and an old route's answer cannot flash the links after sign-in.
   const [guestPath, setGuestPath] = useState<string | null>(null);
   useEffect(() => {
     if (!listVenue || onDashboard) return;
