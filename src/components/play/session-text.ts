@@ -1,14 +1,14 @@
 import type { Phrase, T } from "@/lib/i18n";
 import { formatHour } from "@/lib/time";
 import { money, shortDate } from "@/lib/region";
-import type { PairReason } from "@/lib/session-proposals";
+import type { ShownReason } from "@/lib/session-proposals";
 import type { Change } from "@/lib/make-it-happen-alternatives";
 
 /** A level's or an intensity's name, lower-case where the language has case ("Both intermediate"). */
 const named = (t: T, key: string) => t(key as Phrase).toLocaleLowerCase(t.locale);
 
 /** A reason two players were put together, in the reader's language: no more than the rule that was met. */
-export function reasonText(t: T, r: PairReason): string {
+export function reasonText(t: T, r: ShownReason): string {
   const v = r.vars ?? {};
   switch (r.code) {
     case "BOTH_FREE":

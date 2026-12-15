@@ -1365,7 +1365,12 @@ helped to make one session happen, built on open games, not beside them
   Only a player's three soonest requests with proposals on are read on the page.
 - **What each sees of the other:** a first name and initial (*Bee L.*), their level,
   the distance band or the area, and the reasons, the hours both are free among
-  them; never their own window, point, phone number or email.
+  them; never their own window, point, phone number or email. The points behind
+  the reasons stay on the server: the page, the proposal kept and its view carry
+  each rule met and the distance band only, since the points for being close are
+  worked from the exact distance and would give it away (B241). What moving one's
+  own point or widening one's own window can still tell is S64
+  ([known limitations](../roadmap/known-limitations.md)).
 - **The session suggested** is a court from court search as anybody sees it now,
   in the hours both are free, cheapest first: a public ordinary court (no sign-off,
   not sold by the game or by lane) whose half (to the 50 sen) fits each one's
