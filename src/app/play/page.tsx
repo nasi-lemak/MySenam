@@ -8,6 +8,7 @@ import { PlayCommunity, PlayHero, PlayModes, YourPlay } from "@/components/play/
 import { PlaySportChips } from "@/components/play/PlaySportChips";
 import { playerPreferences } from "@/lib/player-preferences-read";
 import { defaultPreferences } from "@/lib/player-preferences";
+import { compactPlayDashboard } from "@/lib/journey-priority";
 import { PreferenceShortcuts } from "@/components/PreferenceShortcuts";
 import { YourUsual } from "@/components/YourUsual";
 import { isMarketplace } from "@/lib/mode";
@@ -129,6 +130,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   ]);
   const today = todayISO();
   const mine = minePlaces(dashboard?.competitions);
+  const compactDashboard = dashboard ? compactPlayDashboard(dashboard, upcoming?.next, upcoming?.recent) : null;
 
   // Only sports this activity has something for, and the one shown (so it can be undone); none while it has nothing.
   const have = orderSports(view.sports, offered);
@@ -154,12 +156,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         </div>
       )}
       {upcoming?.next && <PreArrivalCard next={upcoming.next} renderedAt={Date.now()} />}
-      {dashboard && <YourPlay t={t} dashboard={dashboard} today={today} />}
-      {upcoming?.recent && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
-      {signedIn && !venueIds && isMarketplace() && sharedId === null && prefs.enabled && <>
-        <YourUsual continuity />
-        <PreferenceShortcuts t={t} preferences={prefs} offered={offered} />
-      </>}
+      {compactDashboard && <YourPlay t={t} dashboard={compactDashboard} today={today} />}
       {dashboard && sharedId === null && !upcoming?.next && !upcoming?.recent && !dashboard.items.length && !dashboard.waiting.length && !dashboard.competitions.length && !dashboard.lastHosted && (
         <section className={`${PLAYER_PANEL} p-4`} data-testid="your-play-empty">
           <h2 className={PLAYER_SECTION_TITLE}>{t("play.yours.title")}</h2>
@@ -182,6 +179,11 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         )}
       </div>
 
+      {upcoming?.recent && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
+      {signedIn && !venueIds && isMarketplace() && sharedId === null && prefs.enabled && <>
+        <YourUsual continuity />
+        <PreferenceShortcuts t={t} preferences={prefs} offered={offered} />
+      </>}
       <section className={`${PLAYER_PANEL} px-4 py-3`} aria-label={t("games.code.title")} data-testid="play-invite-code">
         <InviteCodeEntry />
       </section>
