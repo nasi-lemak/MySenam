@@ -1555,6 +1555,8 @@ const EN = {
   "arrival.longitude": "Longitude",
   "arrival.invalid": "Enter valid latitude and longitude together, or leave both empty.",
   "arrival.saved": "Arrival guidance saved.",
+  "routine.reason": "Based on your previous bookings. Suggested times avoid activities already on your MySenam agenda; availability and entry rules can change.",
+  "routine.game": "Open game near your usual time",
   "followup.title": "After your session",
   "followup.dismiss": "Dismiss",
   "followup.keepLearning": "Keep learning",
