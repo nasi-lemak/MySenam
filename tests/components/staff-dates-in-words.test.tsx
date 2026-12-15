@@ -46,7 +46,7 @@ describe("days on the staff screens", () => {
     expect(empty.textContent).not.toMatch(ISO);
   });
 
-  it("the promo codes: their days and their hours", async () => {
+  it("the promo codes: the days they run, their hours as before", async () => {
     const promo = {
       id: 1, code: "FILL-6F42", venueId: 1, venueName: "Arena", sport: null, description: "An empty hour", kind: "percent", value: 20, minHours: 1,
       validFrom: "2026-12-15", validTo: "2026-12-15", maxUses: 1, maxPerCustomer: null, used: 0, status: "active", combinable: false,
@@ -57,11 +57,10 @@ describe("days on the staff screens", () => {
     render(<PromosPanel venues={[VENUE]} />);
     await act(async () => {});
     const table = screen.getByRole("table");
-    expect(table.textContent).toContain("only 3:00 PM–4:00 PM");
+    expect(table.textContent).toContain("only 15:00–16:00");
     expect(table.textContent).toContain("Tue, 15 Dec 2026");
     expect(table.textContent).toContain("Sun, 20 Dec 2026 → Thu, 31 Dec 2026");
     expect(table.textContent).not.toMatch(ISO);
-    expect(table.textContent).not.toContain("15:00");
   });
 
   it("the box leagues listed, forming and under way", async () => {

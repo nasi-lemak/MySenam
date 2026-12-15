@@ -78,6 +78,13 @@ describe("the Play page's Find an opponent", () => {
     expect(screen.queryByTestId("opp-listing-7")).toBeNull();
   });
 
+  it("asks nothing of the server when the page knows nobody is signed in, and asks them to sign in (B232)", async () => {
+    render(<OpponentFinder sharedId={7} sports={["futsal"]} signedIn={false} />);
+    await settle();
+    expect(calls.filter((c) => c.url.startsWith("/api/opponents"))).toEqual([]);
+    expect(screen.getByTestId("opp-sign-in").textContent).toContain("Sign in to see it.");
+  });
+
   it("tells an account not declared 18 or over that it is for adults, and shows nothing", async () => {
     routes["/api/opponents"] = { status: 403, body: { code: "OPP_ADULT" } };
     render(<OpponentFinder sports={["futsal"]} />);

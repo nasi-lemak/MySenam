@@ -726,6 +726,14 @@ ordinary request. Nobody is ever moved into a game without saying yes. The
 scheduler expires invitations and held places and passes each freed place on;
 each such notice carries a key, so a job run twice sends it once.
 
+Once a game has started, nobody's place changes by an answer: the server
+refuses accepting, declining, joining and stopping it, so `/games` offers none
+of them. The host's card says *This game has started* where *Stop the game*
+was, a request, invitation or held place left unanswered reads *The game
+started before this was answered*, and a game one plays in that has started
+is under the past games with the host's, not among those to come (staging walk
+of 15 December 2026, B228; `tests/components/games-screens.test.tsx`).
+
 ## Invitations, links and private games
 
 The host can invite a player suggested to them, or anybody by email address;

@@ -35,7 +35,12 @@ in. Tests: `tests/booking-extensions.test.ts` (the route),
 
 Check-in and no-show are mutually exclusive and self-correcting: a customer who
 the desk checked in cannot be flagged a no-show, and checking someone in at the
-desk clears a no-show it had already recorded when they turn up late. **A
+desk clears a no-show it had already recorded when they turn up late. A
+booking is a no-show only once it has started: the server refuses one before
+(`setNoShow`), so the day list offers *No-show?* only from the booking's start,
+and its question names where strikes are counted as the account's menu shows
+it (*Venue details → Cancellations, refunds and no-shows* for a branch's staff;
+staging walk of 15 December 2026, B229; `tests/components/bookings-tab.test.tsx`). **A
 customer's own check-in is not that**: see [self check-in is not verified
 attendance](#self-check-in-is-not-verified-attendance).
 

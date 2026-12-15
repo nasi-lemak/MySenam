@@ -2710,7 +2710,11 @@ The account page (`/account`) is the customer's hub, in four parts with a menu o
   counter*, held until paid online, free, or on a company or school account; `src/lib/booking-words.ts`), and whether it
   carries an open game; then *Book again* for the latest of what they played (one per venue and activity, three at most),
   *Your usual* and their venues, the family's sessions, make-ups, matches, waiting lists and the entry code. Past and cancelled
-  bookings are folded below.
+  bookings are folded below. The competitions themselves (entries, places, a league forming) are on
+  [Play](matchmaking.md#play-the-hub), not here: under the matches a line says *Your competitions are on Play* and links
+  to them (`hub.competitionsOnPlay`; decided 15 December 2026 after the staging walk found a competitor's account page
+  silent about her entries: the account keeps matches and past competitions, as before, and points to Play rather than
+  repeat it; `tests/components/account-hub.test.tsx`).
 - **Money**: a headline of credit by venue (*Arena credit RM35*), passes and memberships, or that there is none; then the
   credit, passes (each saying whose place it pays: *Pays Arjun's place only*, *Pays your own place only*, *Pays for a whole
   booking*), memberships (each saying what it gives, from the benefits it was sold with: *10% off courts · book 14 days ahead*,

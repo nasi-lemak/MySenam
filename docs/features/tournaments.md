@@ -1549,6 +1549,19 @@ event. A team may carry a group's name and a venue as labels (`group_id`,
   signs in and accepts; only a declared adult, and nobody across a block, can
   (ADR 0016): every invitation that cannot be used, for any reason, is refused in
   the same words (`TM_INVITE_INVALID`). A captain may withdraw one not yet used.
+  An invitation by email also waits on the invitee's own `/teams` page
+  (*Invitations waiting for you*: who invited them, to which team, until when),
+  for an account whose email is **confirmed** and the same as the address it
+  went to, compared by its keyed hash; the address is still never looked up for
+  the captain, who is told nothing more. Opening one goes to the invitation page
+  by its number (`/team-invitation?invitation=`), where it is accepted by the
+  same rules as the link, a child only for a child the account acts for; one the
+  rules would refuse (the account not a declared adult, a block, withdrawn, run
+  out, used, the team archived or its captain changed) is not listed, and one
+  shared as a link is never listed, since nobody but its holder knows where it
+  went (`pendingInvitationsFor`, `GET /api/team-invitations`; staging walk of
+  15 December 2026, B231). There is no *Decline*: an invitation left alone runs
+  out.
 - **Children** never have an account here and are never invited. A child is a
   [participant](../architecture/decisions/0023-participants-apart-from-accounts.md)
   their guardian manages ([ADR 0022](../architecture/decisions/0022-children-managed-from-an-adults-account.md)):
