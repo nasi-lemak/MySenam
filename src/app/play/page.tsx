@@ -10,7 +10,7 @@ import { playerPreferences } from "@/lib/player-preferences-read";
 import { defaultPreferences } from "@/lib/player-preferences";
 import { compactPlayDashboard } from "@/lib/journey-priority";
 import { PreferenceShortcuts } from "@/components/PreferenceShortcuts";
-import { YourUsual } from "@/components/YourUsual";
+import { PlayRecommendations } from "@/components/PlayRecommendations";
 import { isMarketplace } from "@/lib/mode";
 import { PostSessionCard } from "@/components/PostSessionCard";
 import { PreArrivalCard } from "@/components/PreArrivalCard";
@@ -181,7 +181,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
 
       {upcoming?.recent && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
       {signedIn && !venueIds && isMarketplace() && sharedId === null && prefs.enabled && <>
-        <YourUsual continuity />
+        <PlayRecommendations />
         <PreferenceShortcuts t={t} preferences={prefs} offered={offered} />
       </>}
       <section className={`${PLAYER_PANEL} px-4 py-3`} aria-label={t("games.code.title")} data-testid="play-invite-code">
