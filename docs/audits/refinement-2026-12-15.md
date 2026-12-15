@@ -335,6 +335,15 @@ next; nothing changed here):
 8. Under *Make It Happen and Fill My Empty Courts*, *own defects* to *own
    limitations*.
 
+*Applied* in the commit that adds this line, each checked against its code
+or tests first: all eight, with the fixes of (b) and (d), except B181's
+summary row (item 6), left to workstream L, which moves B181 itself. Two
+departures: the product redesign row's kinds are 3 / 4 / 5, not 2 / 3 / 4 / 5,
+since none of its IDs is kind 2 and an owner question takes no kind (it is
+named with its R question instead); and the Make It Happen row also names
+S64 (R16), B216 and B218 (R18) and S55 (R19), asked since. The roadmap's
+delivered rows 88 and 92 now say what B164 and B168 leave.
+
 **Owner questions not in R1 to R15** (for the next list): B154 (refuse an old
 opaque key's retry for any court?), B158 (a deadline for counter refunds?),
 B216 and B218 (the intended unused court-hours on fixed lengths and on a
