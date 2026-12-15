@@ -6,6 +6,7 @@ import type { ErrorGroup } from "@/lib/error-log";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /**
  * Errors by kind, for the platform owner: what failed, how often, where last
@@ -70,7 +71,7 @@ export function ErrorsPanel() {
             </p>
             {refused?.id === e.id && <p className="mt-1 text-xs font-medium text-red-700">{refused.message}</p>}
             {open === e.id && e.stack && (
-              <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap text-xs text-slate-700">{e.stack}</pre>
+              <ScrollRegion label={`${e.name}: ${e.message}`} as="pre" className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap text-xs text-slate-700">{e.stack}</ScrollRegion>
             )}
           </li>
         ))}

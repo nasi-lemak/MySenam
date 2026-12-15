@@ -161,6 +161,7 @@ const ms: Record<keyof typeof en, string> = {
   "rpt.layout.paymentDetails": "Kaedah bayaran dan pelarasan",
   "rpt.layout.sharedHeadline": "Penggunaan kapasiti dikongsi",
   "rpt.layout.finance": "Kewangan dan baki",
+  "rpt.bySportTable": "Tempahan mengikut aktiviti",
   "rpt.layout.financeNote": "Trend bulanan, amaun dipegang untuk pelanggan dan nilai tempahan mengikut sukan.",
   "rpt.layout.capacity": "Kapasiti dan sumber",
   "rpt.layout.capacityNote": "Penggunaan, corak mengikut jam dan perbandingan sumber.",

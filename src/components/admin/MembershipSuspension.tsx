@@ -114,17 +114,17 @@ export function MembershipSuspension({ membership, onChanged }: { membership: Me
         {may("membershipSuspend") && membership.status === "active" && membership.expiresOn >= today && (
           <form onSubmit={suspend} className="mt-2 flex flex-wrap items-end gap-2 whitespace-normal">
             <span className="w-full font-medium text-slate-600">{t("ms7.cr.suspendTitle")}</span>
-            <label className="flex flex-col text-slate-500">
+            <label className="flex flex-col text-fg-muted">
               {t("ms7.cr.from")}
               <input type="date" required min={today} max={membership.expiresOn} value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} className={inputClass} />
               <StaffDateWords value={form.from} />
             </label>
-            <label className="flex flex-col text-slate-500">
+            <label className="flex flex-col text-fg-muted">
               {t("ms7.cr.until")}
               <input type="date" min={form.from} value={form.until} onChange={(e) => setForm({ ...form, until: e.target.value })} className={inputClass} />
               <StaffDateWords value={form.until} />
             </label>
-            <label className="flex flex-col text-slate-500">
+            <label className="flex flex-col text-fg-muted">
               {t("ms7.cr.reason")}
               <input required minLength={3} maxLength={300} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={`${inputClass} w-56`} />
             </label>
@@ -135,7 +135,7 @@ export function MembershipSuspension({ membership, onChanged }: { membership: Me
         )}
         {live && may("membershipSuspend") && (
           <form onSubmit={reactivate} className="mt-2 flex flex-wrap items-end gap-2 whitespace-normal">
-            <label className="flex flex-col text-slate-500">
+            <label className="flex flex-col text-fg-muted">
               {t("ms7.cr.reactivateReason")}
               <input required minLength={3} maxLength={300} value={liftReason} onChange={(e) => setLiftReason(e.target.value)} className={`${inputClass} w-56`} />
             </label>

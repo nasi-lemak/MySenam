@@ -162,6 +162,7 @@ const en = {
   "rpt.layout.paymentDetails": "Payment methods and adjustments",
   "rpt.layout.sharedHeadline": "Shared capacity utilisation",
   "rpt.layout.finance": "Finance and balances",
+  "rpt.bySportTable": "Booked by activity",
   "rpt.layout.financeNote": "Monthly trends, amounts held for customers and booked value by sport.",
   "rpt.layout.capacity": "Capacity and resources",
   "rpt.layout.capacityNote": "Occupancy, time-of-day patterns and individual resource comparisons.",

@@ -216,7 +216,7 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
               </div>
               <Evidence a={a} />
               <fieldset className="mt-3 space-y-1.5 border-t border-slate-100 pt-3">
-                <legend className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <legend className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
                   {t("app.beforeApproving")}
                 </legend>
                 {REVIEW_CHECKS.map((c) => (

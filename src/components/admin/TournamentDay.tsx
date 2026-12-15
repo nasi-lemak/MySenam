@@ -315,11 +315,11 @@ function DaySettings({ board, may, save }: { board: DayBoard; may: boolean; save
           setSaved(await save({ minRestMinutes: Number(f.rest), callWaitMinutes: Number(f.wait), announceNext: f.announce, liveNames: f.names }));
         }}
       >
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("dy1.rest")}
           <input type="number" min={0} max={240} value={f.rest} onChange={(e) => setF({ ...f, rest: e.target.value })} className={input} />
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("dy1.callWait")}
           <input type="number" min={1} max={60} value={f.wait} onChange={(e) => setF({ ...f, wait: e.target.value })} className={input} />
         </label>
@@ -327,7 +327,7 @@ function DaySettings({ board, may, save }: { board: DayBoard; may: boolean; save
           <input type="checkbox" checked={f.announce} onChange={(e) => setF({ ...f, announce: e.target.checked })} />
           {t("dy1.announce")}
         </label>
-        <label className="flex flex-col text-xs font-medium text-slate-500">
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("dy1.liveNames")}
           <select value={f.names} onChange={(e) => setF({ ...f, names: e.target.value })} className="rounded-md border border-slate-300 px-2 py-1">
             <option value="full">{t("dy1.liveNames.full")}</option>

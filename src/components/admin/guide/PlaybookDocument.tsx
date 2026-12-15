@@ -10,6 +10,7 @@ import { placeParam, setPlaceParams } from "../place";
 import { useStaffT } from "../StaffLanguage";
 import { useTabWords } from "../TabNames";
 import { STAFF_TAP } from "@/components/ui/Button";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /**
  * The operating playbook as a document (docs/features/venue-guide.md, "The
@@ -367,7 +368,7 @@ export function BlockView({ block, speaker, onGo }: { block: Block; speaker: Spe
       return <LinkButton link={block.link} speaker={speaker} onGo={onGo} />;
     case "table":
       return (
-        <div className="overflow-x-auto">
+        <ScrollRegion label={block.head.map((h) => say(speaker, h)).join(", ")}>
           <table className="w-full min-w-[20rem] border-collapse text-left text-sm">
             <thead>
               <tr>
@@ -390,7 +391,7 @@ export function BlockView({ block, speaker, onGo }: { block: Block; speaker: Spe
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       );
   }
 }

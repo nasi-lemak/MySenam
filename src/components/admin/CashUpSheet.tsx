@@ -2,6 +2,7 @@ import type { CashUp, CashUpPart } from "@/lib/cash-up";
 import { money, roundMoney } from "@/lib/region";
 import type { StaffT } from "@/lib/staff-i18n";
 import { CATEGORY_PHRASES, methodText, OWED_CAUSE_PHRASES } from "./cash-up-words";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /**
  * A day's cash-up as a sheet (lib/cash-up.ts): what was taken and given
@@ -20,17 +21,18 @@ export function CashUpSheet({ data, t, time }: { data: CashUp; t: StaffT; time: 
         <section className="space-y-3 rounded-lg border border-slate-300 bg-slate-50 p-3" aria-label={t("r10a.cash.testTitle")}>
           <h4 className="font-semibold">{t("r10a.cash.testTitle")}</h4>
           <p className="text-xs text-slate-600">{t("r10a.cash.testNote")}</p>
-          <Part part={data.test} t={t} time={time} />
+          <Part part={data.test} t={t} time={time} scope={t("r10a.cash.testTitle")} />
         </section>
       )}
     </div>
   );
 }
 
-function Part({ part, t, time, empty = false }: { part: CashUpPart; t: StaffT; time: (at: string) => string; empty?: boolean }) {
+/** `scope` names a part that is not the day's own (the test bookings), so its tables are not named as the day's are. */
+function Part({ part, t, time, empty = false, scope }: { part: CashUpPart; t: StaffT; time: (at: string) => string; empty?: boolean; scope?: string }) {
   return (
     <>
-      <div className="overflow-x-auto">
+      <ScrollRegion label={scope ? `${scope}: ${t("p8b.cash.byMethodTable")}` : t("p8b.cash.byMethodTable")}>
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -70,10 +72,10 @@ function Part({ part, t, time, empty = false }: { part: CashUpPart; t: StaffT; t
           </tr>
         </tfoot>
       </table>
-      </div>
+      </ScrollRegion>
 
       {part.entries.length > 0 && (
-        <div className="overflow-x-auto">
+        <ScrollRegion label={scope ? `${scope}: ${t("p8b.cash.entriesTable")}` : t("p8b.cash.entriesTable")}>
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="border-b border-slate-200 text-left uppercase tracking-wide text-slate-500">
@@ -103,7 +105,7 @@ function Part({ part, t, time, empty = false }: { part: CashUpPart; t: StaffT; t
             ))}
           </tbody>
         </table>
-        </div>
+        </ScrollRegion>
       )}
     </>
   );
@@ -123,7 +125,7 @@ function TillsAndDeposits({ data, t, time }: { data: CashUp; t: StaffT; time: (a
       {data.expected.length > 0 && (
         <section aria-label={t("fx4.cash.expectedTitle")}>
           <h4 className="font-semibold">{t("fx4.cash.expectedTitle")}</h4>
-          <div className="overflow-x-auto">
+          <ScrollRegion label={t("fx4.cash.expectedTitle")}>
           <table className="mt-1 w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -162,7 +164,7 @@ function TillsAndDeposits({ data, t, time }: { data: CashUp; t: StaffT; time: (a
               })}
             </tbody>
           </table>
-          </div>
+          </ScrollRegion>
         </section>
       )}
       <section aria-label={t("fx4.cash.depositsTitle")}>
@@ -172,7 +174,7 @@ function TillsAndDeposits({ data, t, time }: { data: CashUp; t: StaffT; time: (a
           <p className="mt-1 text-sm text-slate-500">{t("fx4.cash.dep.none")}</p>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <ScrollRegion label={t("fx4.cash.depositsTitle")}>
             <table className="mt-1 w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -193,8 +195,8 @@ function TillsAndDeposits({ data, t, time }: { data: CashUp; t: StaffT; time: (a
                 ))}
               </tbody>
             </table>
-            </div>
-            <div className="overflow-x-auto">
+            </ScrollRegion>
+            <ScrollRegion label={t("fx4.cash.dep.entriesTable")}>
             <table className="mt-2 w-full border-collapse text-xs">
               <tbody>
                 {dep.entries.map((e, i) => (
@@ -217,7 +219,7 @@ function TillsAndDeposits({ data, t, time }: { data: CashUp; t: StaffT; time: (a
                 ))}
               </tbody>
             </table>
-            </div>
+            </ScrollRegion>
           </>
         )}
         {dep.heldTotal > 0 && (
@@ -248,7 +250,7 @@ function Refunds({ data, t, time }: { data: CashUp; t: StaffT; time: (at: string
         {r.handed.length === 0 ? (
           <p className="mt-1 text-sm text-slate-500">{t("cu75.handedNone")}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <ScrollRegion label={t("cu75.handedTitle")}>
           <table className="mt-1 w-full border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-left uppercase tracking-wide text-slate-500">
@@ -277,7 +279,7 @@ function Refunds({ data, t, time }: { data: CashUp; t: StaffT; time: (at: string
               ))}
             </tbody>
           </table>
-          </div>
+          </ScrollRegion>
         )}
       </div>
       <div>
@@ -287,7 +289,7 @@ function Refunds({ data, t, time }: { data: CashUp; t: StaffT; time: (at: string
           <p className="mt-1 text-sm text-slate-500">{t("cu75.owedNone")}</p>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <ScrollRegion label={t("cu75.owedTitle")}>
             <table className="mt-1 w-full border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-left uppercase tracking-wide text-slate-500">
@@ -313,7 +315,7 @@ function Refunds({ data, t, time }: { data: CashUp; t: StaffT; time: (at: string
                 ))}
               </tbody>
             </table>
-            </div>
+            </ScrollRegion>
             <p className="mt-1 text-sm font-medium">{t("cu75.owedTotal", { amount: money(r.owedTotal) })}</p>
           </>
         )}

@@ -18,6 +18,7 @@ import type { FixtureView, TeamLeagueDetail } from "@/lib/team-leagues";
 import { MessagesLink } from "@/components/MessagesLink";
 import { scoreExample } from "@/lib/result-text";
 import { useScrollToHash } from "@/components/useScrollToHash";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 type Captained = { id: number; name: string; sport: string; members: number };
 type RosterMember = { id: number; name: string | null; junior: boolean; role: string };
@@ -148,9 +149,9 @@ export default function TeamLeaguePage() {
         ))}
 
       {x.standings.length > 0 && (
-        <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="font-semibold">{t("tml.table")}</h2>
-          <table className="mt-2 w-full text-sm [&_td]:px-1.5 [&_th]:px-1.5">
+          <ScrollRegion label={t("tml.table")}><table className="mt-2 w-full text-sm [&_td]:px-1.5 [&_th]:px-1.5">
             <thead>
               <tr className="text-left text-xs text-slate-500">
                 <th scope="col" className="pr-2">
@@ -184,7 +185,7 @@ export default function TeamLeaguePage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></ScrollRegion>
           <p className="mt-2 text-xs text-slate-500">{t("tml.tableNote")}</p>
         </section>
       )}

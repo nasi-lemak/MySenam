@@ -159,7 +159,7 @@ export function ParticipantPicker({
         </button>
       ) : (
         <fieldset className="space-y-1">
-          <legend className="text-xs font-medium text-slate-500">{t("ptc.pick.whoFor")}</legend>
+          <legend className="text-xs font-medium text-fg-muted">{t("ptc.pick.whoFor")}</legend>
           {many ? (
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={many.holderTakesPart} onChange={(e) => many.onChange(many.values, e.target.checked)} />

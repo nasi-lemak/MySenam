@@ -6,6 +6,7 @@ import { isMarketplace } from "@/lib/mode";
 import { siteName } from "@/lib/site";
 import { BROAD_MONTHS } from "@/lib/public-name-consents";
 import type { Phrase, T } from "@/lib/i18n";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await serverT();
@@ -94,7 +95,7 @@ export default async function PrivacyPage() {
 
       <section>
         <h2 className="text-lg font-bold">{t("privacy.heldTitle")}</h2>
-        <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <ScrollRegion label={t("privacy.heldTitle")} className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full min-w-[560px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -115,7 +116,7 @@ export default async function PrivacyPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
         <p className="mt-3 text-sm text-slate-600">
           {t("privacy.anonAfter")}{" "}
           <strong>

@@ -91,7 +91,7 @@ export function MembershipCovers({ membership, venueId, onChanged }: { membershi
       {covers.length > 0 && mayCorrect && (
         <form onSubmit={correct} className="mt-2 flex flex-wrap items-end gap-2 whitespace-normal">
           <span className="w-full font-medium text-slate-600">{t("mb6.cr.correctTitle")}</span>
-          <label className="flex flex-col text-slate-500">
+          <label className="flex flex-col text-fg-muted">
             {t("mb6.cr.takeOff")}
             <select value={remove} onChange={(e) => setRemove(Number(e.target.value))} className="mt-0.5 rounded border border-slate-300 px-1 py-0.5">
               {covers.map((c) => (
@@ -105,7 +105,7 @@ export function MembershipCovers({ membership, venueId, onChanged }: { membershi
             {t("mb6.cr.putOn")}
             <ParticipantPicker venueId={venueId} phone={membership.holderPhone} guardianName={membership.holderName} value={add} onChange={setAdd} />
           </div>
-          <label className="flex flex-col text-slate-500">
+          <label className="flex flex-col text-fg-muted">
             {t("mb6.cr.reason")}
             <input required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} className="mt-0.5 w-56 rounded border border-slate-300 px-1 py-0.5" />
           </label>

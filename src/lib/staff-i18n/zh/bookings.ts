@@ -267,6 +267,7 @@ const zh: Record<keyof typeof en, string> = {
   "sch.wayOutage": "停用的场地",
   "sch.wayOutageWhy": "停用的场地（{reason}）",
   "sch.cell": "{court}，{time}，{state}",
+  "sch.cellShown": "{shown} — {court}，{time}，{state}",
   "sch.cell.free": "空闲",
   "sch.cell.blocked": "已封场",
   "sch.cell.past": "已过",

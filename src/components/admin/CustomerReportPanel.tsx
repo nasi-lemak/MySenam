@@ -6,6 +6,7 @@ import type { CustomerReport } from "@/lib/customer-report";
 import { money, intlTag } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
 import { CustomerRetentionPanel } from "./CustomerRetentionPanel";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /**
  * Who the customers were in the period (lib/customer-report.ts): how many,
@@ -77,7 +78,7 @@ export function CustomerReportPanel({ venueId, from, to, onReport }: { venueId: 
       {report.top.length > 0 && (
         <div>
           <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("cust.best")}</h4>
-          <div className="overflow-x-auto"><table className="mt-1 w-full min-w-[480px] text-sm">
+          <ScrollRegion label={t("cust.best")}><table className="mt-1 w-full min-w-[480px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
                 <th className="py-1 pr-2 font-medium">{t("cust.col.customer")}</th>
@@ -100,7 +101,7 @@ export function CustomerReportPanel({ venueId, from, to, onReport }: { venueId: 
                 </tr>
               ))}
             </tbody>
-          </table></div>
+          </table></ScrollRegion>
         </div>
       )}
 

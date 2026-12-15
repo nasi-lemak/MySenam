@@ -6,6 +6,7 @@ import { ACTION_LABELS, type StaffAction } from "@/lib/activity-labels";
 import { retellVenueChange } from "@/lib/venue-changes";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /** Each kind of entry's words in the staff dictionary; a kind not listed shows as lib/activity-labels.ts says it. */
 const ACTION_PHRASES: Record<string, StaffPhrase> = {
@@ -441,7 +442,7 @@ export function ActivityPanel({ venueId, from, to }: { venueId: number; from: st
           )}
         </form>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <ScrollRegion label={t("act.title")} className="rounded-xl border border-slate-200 bg-white">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs uppercase text-slate-500">
             <tr>
@@ -480,7 +481,7 @@ export function ActivityPanel({ venueId, from, to }: { venueId: number; from: st
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </section>
   );
 }

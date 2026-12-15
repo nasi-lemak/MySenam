@@ -7,6 +7,7 @@ import Dialog from "@/components/Dialog";
 import { RegisterPanel, type RegisterKey } from "@/components/RegisterPanel";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /** The staff's own words for a register (the `clsb.s.` phrases), for `RegisterPanel`. */
 function useRegisterSay() {
@@ -116,7 +117,7 @@ export function AttendanceReport({ venueId, classId, seriesCode }: { venueId: nu
           {report.people.length === 0 ? (
             <p className="text-xs text-slate-500">{t("clsb.s.rep.none")}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <ScrollRegion label={t("clsb.s.rep.title")}>
               <table className="w-full min-w-[420px] text-xs">
                 <thead>
                   <tr className="text-left uppercase tracking-wide text-slate-500">
@@ -145,7 +146,7 @@ export function AttendanceReport({ venueId, classId, seriesCode }: { venueId: nu
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
           )}
           <p className="text-xs text-slate-500">{t("clsb.s.rep.suggest")}</p>
           <a href={`/api/admin/attendance/report?${query}&format=csv`} className="inline-block text-xs font-semibold text-brand-700 underline">

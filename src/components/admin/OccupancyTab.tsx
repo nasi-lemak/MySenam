@@ -11,6 +11,7 @@ import type { OccupancyReport } from "@/lib/store";
 import { intlTag } from "@/lib/region";
 import { occupancyPercent } from "@/lib/report-visuals";
 import { useStaffT } from "./StaffLanguage";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /* ---------------- Occupancy tab ---------------- */
 
@@ -85,7 +86,7 @@ export function OccupancyTab({
         >
           {t("mgr.occ.earlier")}
         </button>
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
+        <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">
           {t("mgr.occ.weekFrom")}
           <input
             type="date"
@@ -122,7 +123,7 @@ export function OccupancyTab({
       )}
 
       {report && (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <ScrollRegion label={t("sh.tab.occupancy")} className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full min-w-[700px] text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left">
@@ -193,7 +194,7 @@ export function OccupancyTab({
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
     </div>
   );

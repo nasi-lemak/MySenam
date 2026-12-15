@@ -15,6 +15,7 @@ import { ManagementPrint } from "./ManagementPrint";
 import { ReportDisclosure } from "./ReportDisclosure";
 import { ReportAnswer } from "./ReportAnswer";
 import { branchAnswer, financeAnswer } from "@/lib/report-answers";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const ringgit = (n: number) => {
   const r = Math.round(n * 100) / 100;
@@ -188,7 +189,7 @@ export function AllBranchesReport({
             </div>
           </div>
           <ReportDisclosure id="report-branch-details" title={t("rpt.layout.branchDetails")} description={t("rpt.layout.branchDetailsNote")} answer={<ReportAnswer answer={financeAnswer({ from: data.from, to: data.to, bookings: data.total.bookings, revenue: data.total.revenue }, data.total.previous)} />}>
-            <div className="overflow-x-auto">
+            <ScrollRegion label={t("brx.total")}>
               <table className="w-full min-w-[520px] text-sm" aria-label={t("brx.total")}>
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -231,7 +232,7 @@ export function AllBranchesReport({
                   </tbody>
                 ))}
               </table>
-            </div>
+            </ScrollRegion>
           </ReportDisclosure>
 
           {data.branches.length > 1 && (
@@ -270,7 +271,7 @@ export function AllBranchesReport({
           )}
 
           {data.total.bySport.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <ScrollRegion label={t("brx.bySport")} className="rounded-xl border border-slate-200 bg-white">
               <table className="w-full min-w-[520px] text-sm" aria-label={t("brx.bySport")}>
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -295,7 +296,7 @@ export function AllBranchesReport({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
           )}
 
           <BookingSources bySource={data.total.bySource ?? []} byTag={data.total.byTag ?? []} all />

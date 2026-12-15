@@ -10,6 +10,7 @@ import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { StatusPill, type StatusTone } from "@/components/StatusPill";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const STATUS_TONES: Record<string, StatusTone> = {
   sent: "success",
@@ -219,7 +220,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
       {error && <p className="mt-3 text-sm font-medium text-red-700">{error}</p>}
       {notice && <p className="mt-3 text-sm font-medium text-emerald-700">{notice}</p>}
 
-      <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <ScrollRegion label={t("msg.title")} className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm">
         {messages === null ? (
           <p className="p-8 text-center text-slate-500">{t("c.loading")}</p>
         ) : messages.length === 0 ? (
@@ -328,7 +329,7 @@ export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenu
             </tbody>
           </table>
         )}
-      </div>
+      </ScrollRegion>
     </section>
   );
 }

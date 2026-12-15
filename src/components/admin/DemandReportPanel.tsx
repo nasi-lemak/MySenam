@@ -3,6 +3,7 @@
 import type { DemandReport, QueueActivity } from "@/lib/demand-report";
 import { intlTag, money } from "@/lib/region";
 import { useStaffT } from "./StaffLanguage";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const total = (r: QueueActivity) => r.waiting + r.offered + r.claimed + r.expired + r.cancelled;
 
@@ -19,7 +20,7 @@ export function DemandReportPanel({ demand, venueId }: { demand: DemandReport; v
       <h3 className="text-sm font-semibold">{t("rpt.demand.promotions")}</h3>
       <p className="mt-1 text-xs text-slate-500">{t("rpt.demand.promoNote")}</p>
       {!demand.promotions.length ? <p className="mt-3 text-sm text-slate-500">{t("rpt.demand.noPromos")}</p> : <>
-        <div className="mt-3 overflow-x-auto">
+        <ScrollRegion label={t("rpt.demand.promotions")} className="mt-3">
           <table className="w-full text-sm tabular-nums">
             <thead><tr className="border-b border-slate-200 text-xs text-slate-500">
               <th scope="col" className="py-2 text-left">{t("rpt.demand.code")}</th>
@@ -34,7 +35,7 @@ export function DemandReportPanel({ demand, venueId }: { demand: DemandReport; v
               <td className="py-2 pl-3 text-right">{cash(p.bookedValue)}</td>
             </tr>)}</tbody>
           </table>
-        </div>
+        </ScrollRegion>
         {demand.promotionCount > demand.promotions.length && <p className="mt-2 text-xs text-slate-500">{t("rpt.demand.topCodes", { shown: demand.promotions.length, total: demand.promotionCount })}</p>}
       </>}
     </div>
@@ -42,7 +43,7 @@ export function DemandReportPanel({ demand, venueId }: { demand: DemandReport; v
       <h3 className="text-sm font-semibold">{t("rpt.demand.queues")}</h3>
       <p className="mt-1 text-xs text-slate-500">{t("rpt.demand.queueNote")}</p>
       {count === 0 ? <p className="mt-3 text-sm text-slate-500">{t("rpt.demand.noQueues")}</p> : <>
-        <div className="mt-3 overflow-x-auto">
+        <ScrollRegion label={t("rpt.demand.queues")} className="mt-3">
           <table className="w-full text-xs tabular-nums">
             <caption className="sr-only">{t("rpt.demand.queues")}</caption>
             <thead><tr className="border-b border-slate-200 text-slate-500">
@@ -61,7 +62,7 @@ export function DemandReportPanel({ demand, venueId }: { demand: DemandReport; v
               <td className="py-2 text-right">{n(count)}</td>
             </tr></tfoot>}
           </table>
-        </div>
+        </ScrollRegion>
         {candidate && <div className="mt-4 border-t border-slate-200 pt-3 text-sm">
           <p className="font-medium">{t("rpt.demand.investigate")}</p>
           <p className="mt-1 text-xs text-slate-600">{t("rpt.demand.evidence", { resource: candidate.courtName, entries: candidate.expired, dates: candidate.expiredDates })}</p>

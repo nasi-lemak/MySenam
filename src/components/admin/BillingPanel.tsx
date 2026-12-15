@@ -12,6 +12,7 @@ import { StaffDateWords } from "./StaffDateWords";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /**
  * What a marketplace venue owes the platform, month by month.
@@ -190,7 +191,7 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
       )}
 
       {isOwner && state.plans && (
-        <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <ScrollRegion label={t("bill.plansTable")} className="mt-3 rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -275,13 +276,13 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
 
       {state.invoices.length === 0 ? (
         <p className="mt-3 text-sm text-slate-500">{t("bill.noInvoices")}</p>
       ) : (
-        <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <ScrollRegion label={t("bill.title")} className="mt-3 rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -426,7 +427,7 @@ export function BillingPanel({ isOwner }: { isOwner: boolean }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
       {askDialog}
     </section>

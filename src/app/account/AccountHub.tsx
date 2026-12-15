@@ -57,6 +57,7 @@ import { FormError } from "@/components/ui/FormError";
 import { announce } from "@/components/ui/Announcer";
 import { LazySection, SectionNav, useHashTarget, type HubSection } from "./sections";
 import { Agenda } from "./Agenda";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 /** Past the free-cancellation cutoff, and what cancelling online does then: the share kept, all of it (giving the court back), or nothing to do online. */
 function lateNow(b: UserBookingRow): { late: boolean; keep: number | null; giveBack: boolean } {
@@ -533,7 +534,7 @@ function PastBookings({ t, past, counterRefunds }: { t: T; past: AccountBooking[
       <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold text-fg">
         {t("hub.pastCount", { n: past.length })}
       </summary>
-      <div className="mt-2 overflow-x-auto pb-2">
+      <ScrollRegion label={t("hub.pastCount", { n: past.length })} className="mt-2 pb-2">
         {/* On a phone each row stacks as a small card (no sideways scrolling to find the status or Book again); from the
             small breakpoint it is a table. One set of rows either way. */}
         <table className="block w-full text-sm sm:table sm:min-w-[560px]" data-testid="past-bookings">
@@ -601,7 +602,7 @@ function PastBookings({ t, past, counterRefunds }: { t: T; past: AccountBooking[
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </details>
   );
 }

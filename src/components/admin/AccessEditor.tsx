@@ -12,6 +12,7 @@ import { StaffDateWords } from "./StaffDateWords";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const modes = (t: StaffT): { value: VenueAccess; label: string; note: string }[] => [
   { value: "public", label: t("acs.public"), note: t("acs.publicNote") },
@@ -200,7 +201,7 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                 </p>
               )}
               {s.list.length > 0 && (
-                <div className="max-h-72 overflow-auto rounded-lg border border-slate-200">
+                <ScrollRegion label={t("acs.listCount", { n: s.list.length })} className="max-h-72 overflow-auto rounded-lg border border-slate-200">
                   <table className="w-full text-left text-xs">
                     <thead className="sticky top-0 bg-slate-50 uppercase text-slate-500">
                       <tr>
@@ -317,7 +318,7 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </ScrollRegion>
               )}
               <div className="flex flex-wrap items-end gap-2">
                 <input aria-label={t("c.phone")} placeholder={t("c.phone")} value={person.phone} onChange={(e) => setPerson({ ...person, phone: e.target.value })} className={`${input} w-36`} />

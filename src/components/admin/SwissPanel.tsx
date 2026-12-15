@@ -9,6 +9,7 @@ import { useStaffT } from "./StaffLanguage";
 import { bakuNote, showPoints } from "@/lib/swiss-columns";
 import { SwissTiebreaks } from "./SwissTiebreaks";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 type Call = (url: string, body: object) => Promise<{ ok: boolean; data: Record<string, unknown> }>;
 
@@ -89,7 +90,7 @@ export function SwissPanel({ tn, names, base, call }: { tn: TournamentDetail; na
           </ManagerOnly>
         </div>
       )}
-      <div className="overflow-x-auto">
+      <ScrollRegion label={t("sw.title")}>
         <table className="w-full min-w-[22rem]">
           <thead className="text-xs text-slate-500">
             <tr>
@@ -120,7 +121,7 @@ export function SwissPanel({ tn, names, base, call }: { tn: TournamentDetail; na
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       <SwissTiebreaks tn={tn} names={names} base={base} call={call} />
       {[...s.rounds].reverse().map((r) => {
         const matches = tn.matches.filter((m) => m.stage === "group" && m.round === r.round).sort((a, b) => a.position - b.position);

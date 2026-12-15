@@ -738,7 +738,15 @@ blocking times vary by about ±100 ms on a shared machine, sizes and request
 counts do not. The [mobile audit of 25 November 2026](../audits/mobile-speed-and-accessibility-2026-11-25.md)
 holds its results before and after the fixes it led to;
 `tests/page-weight.test.ts`, `tests/accessibility-rules.test.ts` and the
-component tests it names hold those fixes without a build.
+component tests it names hold those fixes without a build;
+`tests/accessibility-rules.test.ts` also holds the UI review's (B187, B189):
+every scrolling box on a staff screen, and every one round a table, is a
+`ScrollRegion` with a name, and staff field labels are in a colour checked
+against every pale ground the staff screens draw. `tests/components/scroll-region.test.tsx` runs
+axe-core's ARIA rules in jsdom on the box; rules that need layout or colour
+(*scrollable-region-focusable*, *label-content-name-mismatch*, *color-contrast*)
+need a browser, so `tests/components/schedule-cell-names.test.tsx` checks the
+cells' names with the word test the label-in-name rule uses.
 `tests/page-weight.test.ts` also holds each main route to a script budget:
 it follows the route's static imports from its layouts and page, keeps the
 modules at or below a `"use client"` boundary, points the dictionaries where
