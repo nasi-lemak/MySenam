@@ -11,6 +11,8 @@ import type { Phrase } from "@/lib/i18n";
 /** Marketplace-only contextual shortcuts. Storefront navigation remains controlled by its own catalogue. */
 const MarketplaceJourney = createContext(false);
 
+export function useMarketplaceJourney(): boolean { return useContext(MarketplaceJourney); }
+
 export function PlayerJourneyScope({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   return <MarketplaceJourney.Provider value={enabled}>{children}</MarketplaceJourney.Provider>;
 }
