@@ -127,6 +127,8 @@ const ms: Record<keyof typeof en, string> = {
   "cr.alsoAtHint": "Cawangan lain perniagaan ini di mana kod ini juga boleh digunakan. Penggunaan dan hadnya dikira merentas semuanya.",
   "cr.alsoAtChip": "juga di {names}",
   "cr.promoFromBranch": "dibuat di {name}",
+  "cr.promoSetAsideHere": "Tidak digunakan di sini: {code} lain sudah meliputi cawangan ini sebelum nama dikhaskan, jadi pelanggan di sini diberi kod itu. Tempahan di sini yang menggunakan kod ini sebelum ini kekal dengan diskaunnya ({n}).",
+  "cr.promoSetAsideAt": "Tidak digunakan di {name}: {code} lain sudah meliputinya sebelum nama dikhaskan, jadi pelanggan di sana diberi kod itu. Tempahan di sana yang menggunakan kod ini sebelum ini kekal dengan diskaunnya ({n}).",
   "cr.takesOff": "Potongan",
   "cr.used": "Digunakan",
   "cr.runs": "Tempoh",

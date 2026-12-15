@@ -180,7 +180,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0107 Edge remembers sessions in progress across restarts, and may switch lighting on offline only from a commissioned schedule](architecture/decisions/0107-edge-offline-holds-and-an-on-only-schedule.md) ·
 [0109 A booking's link again, by email, at the counter or by a checked number; a child's counter booking on the guardian's account through their relationship](architecture/decisions/0109-booking-recovery-and-guardian-access.md) ·
 [0112 A group plan's voting modes, its calendar identity, its payment link's consent and its retention](architecture/decisions/0112-group-plans-voting-modes-calendar-identity-and-retention.md) ·
-[0114 The map's tiles come from one configuration, each with an origin-only referrer, and no test asks the provider for one](architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md)
+[0114 The map's tiles come from one configuration, each with an origin-only referrer, and no test asks the provider for one](architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md) ·
+[0115 Changed benefits apply to an automatic renewal only after seven days' notice, and what decided each renewal is kept](architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md)
 
 ## Integrations
 
@@ -220,7 +221,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 | What the pilot-completion round did after that, and the owner's open actions | [Pilot completion record](operations/pilot-completion-2026-11-08.md) |
 | The final bounded housekeeping round before the pilot: historical counter refunds, the owners' summary, email health, and two owner decisions traced | [Housekeeping record](audits/final-bounded-housekeeping-2026-11-09.md) |
 | What must be proven against the real services before the pilot (SES, B2, Billplz): the checks, the proof, today's results | [Pilot provider verification](operations/pilot-provider-verification.md) |
-| The questions for a Malaysian lawyer and, separately, the venue's tax adviser before the pilot takes a real customer: terms, privacy, payments and refunds, stored value, closure, retention, erasure, backups abroad, breach notification, providers, cancellation terms, liability, youth (pointer), and the unresolved MyInvois treatment of stored value; each item NOT REVIEWED | [Legal and tax review packet](operations/legal-review-packet-2026-11-08.md) |
+| The questions for a Malaysian lawyer and, separately, the venue's tax adviser before the pilot takes a real customer: terms, privacy, payments and refunds, stored value, closure, retention, erasure, backups abroad, breach notification, providers, cancellation terms, liability, youth (pointer), the unresolved MyInvois treatment of stored value, and automatic renewal with changed membership benefits in Malaysia and Singapore; each item NOT REVIEWED | [Legal and tax review packet](operations/legal-review-packet-2026-11-08.md) |
 | What the named pilot operator does each day and week, the incident procedures (application down, email failing, paid with no booking, not refunded, double claim, venue closing, provider failing, backup failing, breach, lost access), the start and end of day sheet and the escalation table; support cases (customers' *Report a problem*, venues' *Contact MySenam*, the owner's queue) and the platform overview | [Pilot daily operations](operations/pilot-daily-operations.md) |
 | Installs from before Postgres or before the rename from MudahTempah, and outages from before migration 0090 | [Legacy installs](archive/migrations/legacy-installs.md) |
 

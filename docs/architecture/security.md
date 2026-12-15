@@ -174,7 +174,7 @@ log) keep. One small helper does it for every page and route
   query and none of its headers (`src/instrumentation.ts`,
   `src/lib/error-log.ts`), and the deploy kit's proxy keeps no access log.
 
-The staff dashboard does the same (B153): the counter's customer lookup, participants by a guardian's number, a
+The staff dashboard does the same (B153, as the owner decided on 15 December 2026): the counter's customer lookup, participants by a guardian's number, a
 customer's note history, the personal data export and entry with no set time send the number in that header, and
 taking a booker off a company account sends it in the `DELETE` body; the routes read it from there only. The export is
 fetched and saved from the answer, never followed as a link, so the browser's history keeps no number. Staff scope,
@@ -183,10 +183,8 @@ the lookup limit and the activity log are as before. A proxy put in front of the
 Checked in `tests/booking-phone.test.ts` (every read: a phone in the address
 not read; the header found, answered privately, a wrong number not found; the
 link and the account still accepted; the limit shared; an error filed without
-the header; no page's request address in `src` carrying `phone=` but staff
-routes'), with each page's request in its component test. Staff routes under
-`/api/admin` still take a customer's phone in their query string (B153,
-[known limitations](../roadmap/known-limitations.md#booking-and-availability-b)).
+the header; no page's request address in `src`, a customer's or staff's,
+carrying `phone=`), with each page's request in its component test.
 
 ## Private links and who decides approvals
 

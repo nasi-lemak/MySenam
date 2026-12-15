@@ -248,8 +248,8 @@ player and one friend, never a group (`joinWithFriend` in `src/lib/games.ts`,
   and a phone number are checked for the friend when they accept, as for any
   invitation, and so is who may be invited, except that a declared adult who
   accepts a declared adult's invitation sent to their own address has agreed
-  to that one (B175): it changes nothing of whether they can be found or
-  invited otherwise. A child is invited only within a community group both
+  to that one (B175; the owner's decision of 15 December 2026): it changes
+  nothing of whether they can be found or invited otherwise. A child is invited only within a community group both
   belong to. An acceptance the rules refuse ends the invitation and passes
   the kept place on at once, and the player is not told why (B176); a phone
   number still to check, or a move of the game being decided, leaves it to

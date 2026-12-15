@@ -269,7 +269,7 @@ describe("changed automatic renewal benefits (B169)", () => {
     };
     const firstKey = renewalTermsKey(first.id, first.expiresOn, benefitsOf(current));
     await notice(first, firstKey, null);
-    expect((await benefitsForRenewal("sub_notice", u.id, current, instant(0))).benefits.ratePercent).toBe(60);
+    expect((await benefitsForRenewal("sub_notice", u.id, current, instant(0), addDays(first.expiresOn, 1))).benefits.ratePercent).toBe(60);
     // A notice sent eight days before webhook arrival, but only one day before Stripe actually charged.
     await getDb().prepare("UPDATE messages SET status = 'sent', sent_at = ? WHERE dedupe_key = ?").run(instant(8), firstKey);
     const db = getDb();
@@ -283,11 +283,11 @@ describe("changed automatic renewal benefits (B169)", () => {
     expect(second.benefits?.version).toBe(first.benefits?.version);
     const secondKey = renewalTermsKey(second.id, second.expiresOn, benefitsOf(current));
     await notice(second, secondKey, 9);
-    expect((await benefitsForRenewal("sub_notice", u.id, current, null)).benefits.ratePercent).toBe(60);
-    expect((await benefitsForRenewal("sub_notice", u.id, current, instant(0))).benefits.ratePercent).toBe(80);
+    expect((await benefitsForRenewal("sub_notice", u.id, current, null, addDays(second.expiresOn, 1))).benefits.ratePercent).toBe(60);
+    expect((await benefitsForRenewal("sub_notice", u.id, current, instant(0), addDays(second.expiresOn, 1))).benefits.ratePercent).toBe(80);
     const conflictingKey = renewalTermsKey(second.id, second.expiresOn, { ...benefitsOf(current), ratePercent: 90 });
     await notice(second, conflictingKey, 8);
-    expect((await benefitsForRenewal("sub_notice", u.id, current, instant(0))).benefits.ratePercent).toBe(60);
+    expect((await benefitsForRenewal("sub_notice", u.id, current, instant(0), addDays(second.expiresOn, 1))).benefits.ratePercent).toBe(60);
     await getDb().prepare("UPDATE messages SET sent_at = ? WHERE dedupe_key = ?").run(instant(10), conflictingKey);
     expect((await post(invoice("in_notice_timely", 0))).status).toBe(200);
     const third = (await listMembershipsFor(u.id)).find((m) => m.startsOn === addDays(second.expiresOn, 1))!;
@@ -295,5 +295,50 @@ describe("changed automatic renewal benefits (B169)", () => {
     expect(third.benefits?.version).toBe(current.version);
     expect((await post(invoice("in_notice_timely", 0))).status).toBe(200);
     expect(await listMembershipsFor(u.id)).toHaveLength(3);
+
+    // What decided each renewal is kept with its term (migration 0505), after the outbox forgets the emails.
+    const terms = await db
+      .prepare("SELECT membership_id, previous_membership_id, applied, reason, plan_version, benefits_version, notice_key, notice_sent_at, paid_at FROM membership_renewal_terms WHERE membership_id IN (?, ?) ORDER BY membership_id")
+      .all(second.id, third.id) as { membership_id: number; previous_membership_id: number; applied: string; reason: string; plan_version: number; benefits_version: number; notice_key: string | null; notice_sent_at: Date | string | null; paid_at: Date | string | null }[];
+    expect(terms).toHaveLength(2);
+    expect(terms[0]).toMatchObject({ membership_id: second.id, previous_membership_id: first.id, applied: "previous", reason: "late_notice", plan_version: current.version, benefits_version: first.benefits?.version, notice_key: firstKey });
+    expect(new Date(terms[0].notice_sent_at!).toISOString()).toBe(instant(8));
+    expect(new Date(terms[0].paid_at!).getTime()).toBe(Math.floor((now - 7 * 86_400_000) / 1000) * 1000);
+    expect(terms[1]).toMatchObject({ membership_id: third.id, previous_membership_id: second.id, applied: "plan", reason: "notice", benefits_version: current.version, notice_key: secondKey });
+    expect(new Date(terms[1].notice_sent_at!).toISOString()).toBe(instant(9));
+    await db.prepare("DELETE FROM messages WHERE dedupe_key LIKE 'renewing:%'").run();
+    expect(((await db.prepare("SELECT COUNT(*)::int AS n FROM membership_renewal_terms WHERE membership_id IN (?, ?)").get(second.id, third.id)) as { n: number }).n).toBe(2);
+  });
+
+  it("keeps the previous benefits when the notice came within seven days of the day the new term starts, however late the charge", async () => {
+    const plan = await createPlan(venueId, { name: "Late charge plan", months: 1, price: 120, ratePercent: 50 });
+    if (!plan.ok) throw new Error(plan.error);
+    const made = await registerUser({ name: "Late Charge", email: "late-charge@example.sg", phone: "91230009", password: "a long enough password" });
+    if (!made.ok) throw new Error(made.error);
+    fakeStripe();
+    expect((await startMembershipPayment(made.user, plan.plan.id, { autoRenew: true })).ok).toBe(true);
+    await post(completed(`cs_test_member${n}`, "sub_late_charge"));
+    const [term] = await listMembershipsFor(made.user.id);
+    expect((await setPlanBenefits(venueId, plan.plan.id, { ratePercent: 70 })).ok).toBe(true);
+    const current = (await planById(plan.plan.id))!;
+    const key = renewalTermsKey(term.id, term.expiresOn, benefitsOf(current));
+    await enqueue({
+      venueId, kind: "customer_notice", channel: "email", recipient: made.user.email, locale: "en",
+      subject: "msg.programmeSubject", body: "msg.programmeBody", vars: { subject: "Renewal", text: "Changed" }, dedupeKey: key,
+    });
+    // Sent six days before the new term starts; the provider's charge comes ten days after the sending.
+    const startsOn = addDays(term.expiresOn, 1);
+    const sentAt = new Date(Date.parse(`${startsOn}T00:00:00+08:00`) - 6 * 86_400_000);
+    await getDb().prepare("UPDATE messages SET status = 'sent', sent_at = ? WHERE dedupe_key = ?").run(sentAt.toISOString(), key);
+    const late = await benefitsForRenewal("sub_late_charge", made.user.id, current, new Date(sentAt.getTime() + 10 * 86_400_000).toISOString(), startsOn);
+    expect(late.benefits.ratePercent).toBe(50);
+    expect(late.decision).toMatchObject({ applied: "previous", reason: "late_notice", previousId: term.id });
+    // Sent eight days before: it applies.
+    await getDb().prepare("UPDATE messages SET sent_at = ? WHERE dedupe_key = ?").run(new Date(sentAt.getTime() - 2 * 86_400_000).toISOString(), key);
+    const timely = await benefitsForRenewal("sub_late_charge", made.user.id, current, new Date(sentAt.getTime() + 10 * 86_400_000).toISOString(), startsOn);
+    expect(timely.benefits.ratePercent).toBe(70);
+    expect(timely.decision).toMatchObject({ applied: "plan", reason: "notice", notice: { key } });
+    // No payment time from the provider: no notice.
+    expect((await benefitsForRenewal("sub_late_charge", made.user.id, current, null, startsOn)).decision).toMatchObject({ applied: "previous", reason: "no_payment_time" });
   });
 });

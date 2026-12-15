@@ -2919,7 +2919,8 @@ match says *The venue settles the result* (staff enter it or decide it; *dispute
 partners, is still its to answer. In a league of teams a captain reports and answers for their own team only, so where
 the account captains one team and its child is on the other, it reports for its team and the other team's captain
 confirms. No act of one account decides such a match with no answer from the other side
-([B156](../roadmap/known-limitations.md#fixed-since-the-audit)): a ladder challenge between two places it holds is
+([B156](../roadmap/known-limitations.md#fixed-since-the-audit); the owner decided on 15 December 2026 that such acts are
+refused rather than arranged by the venue): a ladder challenge between two places it holds is
 refused (*Both places are represented by your account. Ask the venue to handle this match.*) and not offered on the
 ladder page, one made before lapses on its last day to answer without a forfeit, and a result reported on one never
 stands by itself, so staff decide it; accepting a team's captaincy that would make it captain two teams entered in a

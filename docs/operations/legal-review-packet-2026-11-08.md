@@ -36,6 +36,7 @@ customers. **Every item remains NOT REVIEWED.***
 | Security incidents | L10, L3 | [incident response: a suspected breach of personal data](incident-response.md#a-suspected-breach-of-personal-data); [privacy: where personal data is kept](../architecture/privacy.md#where-personal-data-is-kept); [daily operations: a suspected privacy breach](pilot-daily-operations.md#a-suspected-privacy-breach) | NOT REVIEWED |
 | Business closure | L6, L5, L13 | [marketplace: running the marketplace](../product/marketplace.md#running-the-marketplace); [hardening record, section 5](../audits/hardening-2026-11-07.md#5-restricted-pilot-operating-policy-for-a-venue-that-cannot-yet-leave-a5--h8); [business decisions](../audits/business-decisions-2026-11-06.md), DEC-02 and DEC-03; [daily operations: a venue closes unexpectedly](pilot-daily-operations.md#a-venue-closes-unexpectedly); [payments: owed back after the venue cancels](../features/payments-and-credit.md#owed-back-after-the-venue-cancels) | NOT REVIEWED |
 | Youth restrictions | L14 | [the youth-messaging checklist](legal-review-youth-messaging.md); [ADR 0052](../architecture/decisions/0052-youth-messaging-interim-safeguards-pending-legal-review.md); [player messages: interim safeguards](../features/player-messages.md#interim-safeguards-pending-legal-review); [privacy](../architecture/privacy.md): [participants](../architecture/privacy.md#participants), [people an adult manages](../architecture/privacy.md#people-an-adult-manages), [minors' names on public pages](../architecture/privacy.md#minors-names-on-public-pages), [youth messaging evidence](../architecture/privacy.md#youth-messaging-evidence) | NOT REVIEWED |
+| Automatic renewals | L17 | [pricing: where a renewal stands](../features/pricing.md#where-a-renewal-stands); [ADR 0115](../architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md); [ADR 0071](../architecture/decisions/0071-a-membership-keeps-the-benefits-it-was-sold-with.md); the email and account wording (`rn.mail.*`, `rn.acct.*` in `src/lib/i18n.ts`) | NOT REVIEWED |
 | E-invoicing and taxes | L15, L16 | [the memo for the tax adviser: the questions](einvoice-stored-credit-memo.md#the-questions-for-a-qualified-malaysian-tax-adviser); [MyInvois](../integrations/myinvois.md); [regions and tax](../product/regions-and-tax.md); [reporting](../features/reporting.md) (*What the venue owes*); [final operational hardening record](../audits/final-operational-hardening-2026-11-07.md) (section 2, remaining risk); [privacy: e-invoice records](../architecture/privacy.md#e-invoice-records) | NOT REVIEWED; **L15 (C2) UNRESOLVED** |
 
 **C2 stays UNRESOLVED.** Whether refundable stored credit, gift vouchers and other prepaid products are treated alike or
@@ -70,6 +71,7 @@ holds no alternative to describe, item 4 says so rather than inventing one.
 | L14 | Youth functionality | NOT REVIEWED | Yes: disabled |
 | L15 | MyInvois treatment of stored value (audit C2) | NOT REVIEWED, **UNRESOLVED**, for the tax adviser | Yes: e-invoicing is disabled |
 | L16 | The venue's other tax treatments the app suggests | NOT REVIEWED, for the tax adviser | No: provisional markers stay on |
+| L17 | Automatic renewal and changed membership benefits (Malaysia and Singapore; added 15 December 2026) | NOT REVIEWED | Yes: gateway auto-renewal is off for the pilot |
 
 ---
 
@@ -518,6 +520,40 @@ adviser's review is recorded, not assumed.
 4. **Consequences.** A different treatment is a code and decision-record change for each (the memo's implementation
    notes cover only L15); until the adviser answers, the provisional markers stay on screens and in reports.
 5. **Can it stay off?** No: receipts are written for every sale. The mitigation is that nothing is presented as verified.
+
+## L17. Automatic renewal and changed membership benefits
+
+*Added 15 December 2026, after the owner adopted the seven-day rule as product policy. It needs a lawyer in each
+country; the policy alone does not establish compliance, and nothing here says it does.*
+
+1. **Today.** A membership bought online can renew by itself through the venue's Stripe, charged the plan's price each
+   period until the member presses *Stop renewing* (any time before the renewal day) or the venue stops it. Within 14
+   days of the end the member is emailed the renewal day, the amount, how to stop it and the venue's phone. A term keeps
+   the benefits it was sold with; where the venue has changed the plan, the next term takes the new benefits only if an
+   email naming them was sent seven full days or more before the renewal (and before the charge), for better and worse
+   changes alike; otherwise it keeps the old ones, and the email and account page say which. The price cannot be changed
+   on a plan. What each email said and what each renewal was given are kept with the membership (migration 0505).
+   Gateway auto-renewal is off for the pilot (L5).
+2. **Question.** For **Malaysia**, under the Consumer Protection Act 1999 and the Consumer Protection (Electronic Trade
+   Transactions) Regulations 2012 (and any later amendment): what must be disclosed before an automatic renewal is
+   agreed to and before each renewal; whether seven days' email notice of a change, applied to every change, is enough,
+   or a longer period, a fresh agreement or a right to cancel and be refunded is needed for a change for the worse;
+   whether an email is a sufficient channel, and what follows when it does not reach the member. For **Singapore**,
+   under the Consumer Protection (Fair Trading) Act 2003 (including its provisions and guidance on subscriptions and
+   automatic renewal, and any regulations made since): the same questions, and whether a reminder before each renewal
+   is required regardless of a change. For both: whether the terms (`/terms`) must describe renewal and changes, and
+   whether the venue, as seller, or the platform carries the obligation.
+3. **Documents.** [Pricing: where a renewal stands](../features/pricing.md#where-a-renewal-stands),
+   [ADR 0115](../architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md),
+   [ADR 0071](../architecture/decisions/0071-a-membership-keeps-the-benefits-it-was-sold-with.md),
+   [known limitations](../roadmap/known-limitations.md#booking-and-availability-b) (B169, B224), `src/app/terms/page.tsx`.
+4. **Consequences.** *Seven days enough:* nothing changes. *A longer period:* a constant (`CHANGED_RENEWAL_NOTICE_DAYS`)
+   and the wording change. *Agreement needed for a worse change:* the next term would keep the old benefits until the
+   member agrees, which is new work (an agreement step and its record). *A reminder before every renewal required:* one is
+   already sent within 14 days, but only to an account with an address; a member without one is not reminded. *Terms to
+   be changed:* `/terms` changes (L1).
+5. **Can it stay off?** Yes: auto-renewal is off while gateway payments are off for the pilot; memberships are then
+   renewed by buying again.
 
 ---
 

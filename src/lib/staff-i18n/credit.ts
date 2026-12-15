@@ -124,6 +124,8 @@ const en = {
   "cr.alsoAtHint": "Other branches of this business where the code also works. Its uses and limits are counted across all of them.",
   "cr.alsoAtChip": "also at {names}",
   "cr.promoFromBranch": "made at {name}",
+  "cr.promoSetAsideHere": "Not used here: another {code} already covered this branch before names were reserved, so customers here are given that one. Bookings here that used this one before keep their discount ({n}).",
+  "cr.promoSetAsideAt": "Not used at {name}: another {code} already covered it before names were reserved, so customers there are given that one. Bookings there that used this one before keep their discount ({n}).",
   "cr.takesOff": "Takes off",
   "cr.used": "Used",
   "cr.runs": "Runs",

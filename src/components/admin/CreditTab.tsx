@@ -21,6 +21,7 @@ import { MembershipFreezeQueue } from "./MembershipFreezeQueue";
 import { todayLocal } from "./shared";
 import { clockOf, parseClock } from "@/lib/interval";
 import { promoCopyForm, type PromoForm } from "@/lib/promo-math";
+import type { SetAsideName } from "@/lib/promo-names";
 import type { ManagedVenue } from "./shared";
 import { longDate, money, region } from "@/lib/region";
 import { sportLabel } from "@/lib/i18n";
@@ -906,6 +907,8 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
     return may("promos") && day !== null && hour !== null && /^\d+$/.test(day) && /^\d+$/.test(hour) && target === venueId && venues.some((v) => v.id === target) ? opportunityPromoWindow(Number(day), Number(hour)) : null;
   });
   const [promos, setPromos] = useState<PromoCode[]>([]);
+  // Codes migration 0413 set aside where two already shared a name at a branch (lib/promo-names.ts): said beside each.
+  const [setAside, setSetAside] = useState<SetAsideName[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   useAnnounce(error);
@@ -962,6 +965,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
     setPromos(data.promos);
     setStacking(data.stacking === "promotion" ? "promotion" : "never");
     setBranches(Array.isArray(data.branches) ? data.branches : []);
+    setSetAside(Array.isArray(data.setAside) ? data.setAside : []);
   }, [venueId]);
 
   /** A new code's form filled from this one, for checking before it is created (lib/promo-math.ts `promoCopyForm`). */
@@ -1348,6 +1352,13 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
                         ? ` · ${t("cr.alsoAtChip", { names: p.branches!.map((b) => b.name).join(", ") })}`
                         : ""}
                   </span>
+                  {setAside.filter((x) => x.setAsidePromoId === p.id).map((x) => (
+                    <span key={x.venueId} className="mt-1 block text-xs text-amber-900" data-testid="promo-set-aside">
+                      {x.venueId === venueId
+                        ? t("cr.promoSetAsideHere", { code: x.code, n: x.usesThere })
+                        : t("cr.promoSetAsideAt", { code: x.code, name: x.venueName, n: x.usesThere })}
+                    </span>
+                  ))}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 font-semibold">
                   {p.kind === "percent" ? `${p.value}%` : `${money(p.value)}`}

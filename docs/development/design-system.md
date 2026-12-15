@@ -165,8 +165,9 @@ menu; the menu keeps the four with the venue's pages and the language.
 
 ## Dark mode
 
-There is none: customer and staff screens and printed documents are light. A dark version of the customer pages
-waits on its blockers, counted on 12 December 2026 ([roadmap](../roadmap/roadmap.md)): of 257 customer screen files
+There is none: customer and staff screens and printed documents are light, and stay light under a dark preference.
+The owner decided on 15 December 2026 that the product is light only, with no dark theme. Were a dark version of the
+customer pages ever reopened ([roadmap](../roadmap/roadmap.md)), its blockers, counted on 12 December 2026, are: of 257 customer screen files
 (outside the dashboard, posters, receipts and invoices), 220 write about 4,300 colours straight from Tailwind's
 palette (`text-slate-600`, `bg-white`, `bg-amber-50` …) against about 270 uses of the role tokens in 41 files.
 Following `prefers-color-scheme` on the tokens alone would turn a third of each screen dark and leave the rest light;

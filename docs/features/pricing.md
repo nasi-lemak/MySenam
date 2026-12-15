@@ -564,7 +564,9 @@ It is a long string to copy from the customer's phone to the desk
 
 ### A code for several branches
 
-**One name at each venue (B163).** The database holds each code's name, as written in capitals, at every venue it covers, its own included (`promo_venue_names`, migration 0413). Of two codes made at once that would share a name at one venue, one is made with every venue it covers and the other refused as a duplicate name. A withdrawn or ended code keeps its name, as before. Where codes already shared a name at a venue before migration 0413, the name there stays with the code a customer typing it was already given (the venue's own, else the oldest), and the other keeps its other venues (`tests/promo-branches.test.ts`, `tests/promo-venue-names-migration.test.ts`).
+**One name at each venue (B163).** The database holds each code's name, as written in capitals, at every venue it covers, its own included (`promo_venue_names`, migration 0413). Of two codes made at once that would share a name at one venue, one is made with every venue it covers and the other refused as a duplicate name. A withdrawn or ended code keeps its name, as before. Where codes already shared a name at a venue before migration 0413, the name there stays with the code a customer typing it was already given (the venue's own, else the oldest), and the other keeps its other venues, its uses and the discount on every booking it gave (the owner's decision of 15 December 2026). Taking a branch off the code that holds its name passes the name, in the same statement, to the code that branch then gives (B223).
+
+**What staff see after the upgrade** (migration 0506, `src/lib/promo-names.ts`). Each code 0413 set aside is recorded once (`promo_name_reconciliations`: the branch, the name, the code kept, the code set aside, and how many bookings at that branch had used it), and while it still names that branch and another code holds the name there, the list of codes says so beside it, in English, Malay and Chinese: at that branch *Not used here: another RAYA10 already covered this branch before names were reserved, so customers here are given that one. Bookings here that used this one before keep their discount (3).*, and at the branch that made it *Not used at East: …*. To use the set-aside code's terms there, a manager duplicates it under a new name. Nothing is changed for them: no code, branch, use or booking (`tests/promo-branches.test.ts`, `tests/promo-venue-names-migration.test.ts`, `tests/promo-name-reconciliation-migration.test.ts`, `tests/promo-set-aside.test.ts`, `tests/components/promo-set-aside.test.tsx`).
 
 A manager of more than one branch of a business may make a code that is also
 good at other branches they manage (*Also good at*, `promo_code_branches`,
@@ -1459,7 +1461,7 @@ plan or a charge.
 
 | Where it stands | What the member reads | What they can do |
 | --------------- | --------------------- | ---------------- |
-| **Renews by itself** | *Renews by itself on 23 Dec 2026: RM120 by card. Nothing to do.* The day after it ends, and the plan's price (a plan's price cannot be edited, so it is what Stripe charges). Where the venue has changed the plan's benefits since this term was sold, also what the next term gives (*From 23 Dec 2026 it gives: 20% off courts*), subject to the advance notice protection described below ([ADR 0071](../architecture/decisions/0071-a-membership-keeps-the-benefits-it-was-sold-with.md)) | *Stop or change it on the venue's page* |
+| **Renews by itself** | *Renews by itself on 23 Dec 2026: RM120 by card. Nothing to do.* The day after it ends, and the plan's price (a plan's price cannot be edited, so it is what Stripe charges). Where the venue has changed the plan's benefits since this term was sold, whether the next term takes them, by the seven days' notice below: *From 23 Dec 2026, your next term gives: 20% off courts. We emailed you about it on 10 Dec 2026*; *… too close to your renewal to apply to it: your next term from 23 Dec 2026 keeps the benefits you have now*; or, before any email has gone, both outcomes ([ADR 0115](../architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md)) | *Stop or change it on the venue's page* |
 | **Renewal paused** | The venue is suspended, so its renewal is paused at the gateway and nothing is charged meanwhile ([ADR 0063](../architecture/decisions/0063-a-suspended-venue-tells-its-customers-sells-nothing-new-and-an-overdue-one-can-be-given-time.md)) | Nothing |
 | **Not paid yet** (action required) | It renews by itself, ended two days or more ago (`RENEWAL_LATE_DAYS`), and no charge has made the next term: *Renewal not paid yet… Ask the venue if it does not come through.* Shown for 30 days after it ended, with the card in amber | The venue's page |
 | **Failed** | Stripe ended its renewal because the card payment kept failing; nothing more is charged. Shown while it runs and for 30 days after | Renew by hand, as below |
@@ -1479,11 +1481,16 @@ by email, to an adult account holder with an address, in their language,
 never at a suspended or closing venue; each once under a key of its own.
 
 - **Before it renews by itself**, within 14 days of its end: the date, the
-  amount the card is charged, that nothing needs doing, and how to stop it.
-  Where the plan has changed since the term was sold, the proposed benefits,
-  subject to the advance notice protection below. One more only if the venue changes the plan's benefits again before
-  then (the key carries what the next term gives); none for a term under a
-  week old or suspended today.
+  amount the card is charged, that nothing needs doing, how to stop it before
+  the renewal day, and the venue's phone for questions. Where the plan has
+  changed since the term was sold, what changes and when: written seven days
+  and an hour or more before the renewal day begins, *What changes: … From
+  (the day), your next term gives: … This email is your notice of it*;
+  written later, that the change does not apply to this renewal, the next
+  term keeps the benefits the member has now, and they will be told again
+  before the renewal after. One more only if the venue changes the plan's
+  benefits again before then (the key carries what the next term gives);
+  none for a term under a week old or suspended today.
 - **Not paid yet**: once, from two days after it ended until 14 days after.
 - **Failed**: once, when Stripe stops it after its payments kept failing
   (within 14 days of the stop), with where to renew by hand.
@@ -1492,20 +1499,27 @@ never at a suspended or closing venue; each once under a key of its own.
   names the venue's page to renew it on where the venue sells a plan for it
   online, and asks the venue otherwise.
 
-**Seven days' notice of changed renewal benefits (B169).** For automatic renewals with a known
-sold or backfilled benefits snapshot, a changed snapshot is applied only when
-the most recent notice sent to the account before the actual provider-reported
-payment matches the exact proposed benefits and was sent at least seven days
-before that payment. Otherwise the previous snapshot and its version carry
-into the next term. This includes improvements as well as reductions, so mixed
-changes cannot be silently imposed. A queued notice is not enough; missing
-payment time, old notice keys and removed evidence fail closed to the previous
-snapshot. A historical term without a snapshot cannot be reconstructed. No
-Stripe charge is paused or altered; family-limit and replacement policies are
-separate from this snapshot and not changed by it. The date shown on
-the account is an estimate, not the actual charge time. Seven days and
-treating every change alike are a default awaiting the owner's decision
-(`tests/membership-renewal.test.ts`).
+**Seven days' notice of changed renewal benefits (B169; the owner's decision of 15 December 2026,
+[ADR 0115](../architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md)).** For automatic
+renewals with a known sold or backfilled benefits snapshot, a changed snapshot is applied only when the latest renewal
+email sent to the account before the provider's own time of payment names exactly the new benefits and was sent seven
+full days or more before the earlier of that payment and the start of the day the new term begins (in the venue's
+time). Otherwise the previous snapshot and its version carry into the next term. Improvements count as well as
+reductions, so a mixed change is never imposed silently. A queued email is not enough; a missing payment time, an
+address the account no longer has, old notice keys and removed evidence keep the previous snapshot. A historical term
+without a snapshot cannot be reconstructed. No charge is paused or altered; family limits and replacements are kept
+apart from this snapshot. This is product policy: whether it meets consumer law in Malaysia and Singapore is for a
+lawyer ([legal review, L17](../operations/legal-review-packet-2026-11-08.md#l17-automatic-renewal-and-changed-membership-benefits)).
+
+**What is kept** (migration 0505): every renewal email written, with the benefits it named (none where the plan was
+unchanged), the plan and its version, the renewal day, whether it said the change applies, and whether and when it was
+sent, copied from the outbox at the next run of the reminders and kept after the outbox deletes the email at 90 days
+(`membership_renewal_notices`); and for every term a renewal's charge makes, whether it took the plan's benefits or kept
+the previous ones and why (`same`, `notice`, `no_notice`, `late_notice`, `other_terms`, `no_payment_time`,
+`no_address`, `no_snapshot`, `no_previous`), the provider's payment time and the email that counted or the latest one
+found (`membership_renewal_terms`). The terms given are the term's own `benefits` and `benefits_version`. Neither table
+holds a name or an address; renewals before migration 0505 have none (B224). Read in the database: no screen shows them
+yet (`tests/membership-renewal.test.ts`, `tests/membership-renewal-reminders.test.ts`).
 
 Tested in `tests/membership-renewal-reminders.test.ts` (the states and the
 reminders, on PGlite) and `tests/membership-renewal.test.ts` (why it stopped,
