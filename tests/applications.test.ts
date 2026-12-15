@@ -496,3 +496,24 @@ describe("the routes", () => {
     expect(approved.status).toBe(200);
   });
 });
+
+
+describe("Google-only venue onboarding", () => {
+  it("can register, set up courts, request publication and be manually approved without coordinates", async () => {
+    const asked = await askToGoLive({ lat: null, lng: null, googlePlaceId: "ChIJGoogleOnlyExample" });
+    expect(asked.pin).toBeNull();
+    expect(asked.googlePlaceId).toBe("ChIJGoogleOnlyExample");
+    expect(asked.status).toBe("pending");
+    expect((await approveApplication(asked.id, ownerId, "auto")).ok).toBe(false);
+    expect((await approveApplication(asked.id, ownerId, ALL_CHECKS)).ok).toBe(true);
+    const venue = (await listVenues()).find(v => v.id === asked.venueId)!;
+    expect(venue).toMatchObject({ lat: null, lng: null, googlePlaceId: "ChIJGoogleOnlyExample" });
+    expect((await goLiveStatus(venue.id))?.state).toBe("live");
+    expect((await listVenuePage({ pageSize: 100 })).venues.some(v => v.id === venue.id)).toBe(true);
+  });
+  it("rejects incomplete or invalid coordinate pairs even with a listing ID", async () => {
+    expect((await apply({ lat: null, lng: 101.7, googlePlaceId: "ChIJExample" })).ok).toBe(false);
+    expect((await apply({ lat: 51.5, lng: -0.12, googlePlaceId: "ChIJExample" })).ok).toBe(false);
+    expect((await apply({ lat: null, lng: null, googlePlaceId: "https://example.com" })).ok).toBe(false);
+  });
+});
