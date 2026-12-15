@@ -17,11 +17,12 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
   const refreshed = useRef<string | null>(null);
   const [now, setNow] = useState(renderedAt);
   useEffect(() => {
+    if (!next) return;
     const tick = () => setNow(Date.now());
     tick();
     const timer = window.setInterval(tick, 60_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [next]);
   useEffect(() => {
     if (next && now >= next.endsAt && refreshed.current !== next.row.key) {
       refreshed.current = next.row.key;
