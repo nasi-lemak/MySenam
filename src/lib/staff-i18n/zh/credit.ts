@@ -127,6 +127,8 @@ const zh: Record<keyof typeof en, string> = {
   "cr.alsoAtHint": "本企业中此优惠码同样适用的其他分店。使用次数和限额在所有分店合并计算。",
   "cr.alsoAtChip": "也适用于 {names}",
   "cr.promoFromBranch": "由 {name} 创建",
+  "cr.promoSetAsideHere": "本分店不使用此代码：在名称保留之前，另一个 {code} 已适用于本分店，因此本店顾客获得的是那一个。此前在本店使用过此代码的预订保留其折扣（{n}）。",
+  "cr.promoSetAsideAt": "{name} 不使用此代码：在名称保留之前，另一个 {code} 已适用于该分店，因此那里的顾客获得的是那一个。此前在那里使用过此代码的预订保留其折扣（{n}）。",
   "cr.takesOff": "优惠",
   "cr.used": "已使用",
   "cr.runs": "有效期",

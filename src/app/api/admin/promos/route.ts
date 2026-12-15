@@ -7,6 +7,7 @@ import { MAX_HOURS_PER_BOOKING, PromoKind, Sport } from "@/lib/types";
 import { logAction } from "@/lib/activity";
 import { clockOf } from "@/lib/interval";
 import { getDb } from "@/lib/db";
+import { setAsideNames } from "@/lib/promo-names";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +21,15 @@ export async function GET(req: NextRequest) {
   const denied = denyVenue(admin, venueId);
   if (denied) return denied;
 
-  // With the venue's rule on a concession and a code together (lib/discounts.ts), and the other branches of its business
-  // this member of staff manages, which a new code may also cover.
-  return NextResponse.json({ promos: await listPromoCodes(venueId), stacking: await discountStacking(venueId), branches: (await otherBranches(venueId)).filter((b) => canAccessVenue(admin, b.id)) });
+  // With the venue's rule on a concession and a code together (lib/discounts.ts), the other branches of its business
+  // this member of staff manages, which a new code may also cover, and the codes migration 0413 set aside here or at a
+  // branch its own codes name (lib/promo-names.ts).
+  return NextResponse.json({
+    promos: await listPromoCodes(venueId),
+    stacking: await discountStacking(venueId),
+    branches: (await otherBranches(venueId)).filter((b) => canAccessVenue(admin, b.id)),
+    setAside: await setAsideNames(venueId),
+  });
 }
 
 /** The business's other branches, by name. */

@@ -17,6 +17,17 @@ why not TimescaleDB is [ADR 0004](decisions/0004-plain-postgres-not-timescaledb.
   data (`IF NOT EXISTS`, backfills in the same file).
 - There is no down-migration. Take a backup before deploying a version with
   new migrations ([deployment](../operations/deployment.md#upgrading)).
+- **A migration that settles existing rows says what it settled,** in a table
+  an operator can read, never by rewriting what customers hold. Migration 0413
+  gave each branch's promo name to the code its customers were already given
+  and recorded nothing; migration 0506 records each code it set aside
+  (`promo_name_reconciliations`: the branch, the name, the code kept, the code
+  set aside and its earlier uses at that branch), and changes no code, branch,
+  use or booking. After the upgrade an operator reads that table, and staff see
+  each one still in force beside the code on the list of codes
+  ([promo codes](../features/pricing.md#promo-codes)). A failed attempt rolls
+  back whole and a repeat records nothing twice
+  (`tests/promo-name-reconciliation-migration.test.ts`).
 
 ## Conventions that matter
 
