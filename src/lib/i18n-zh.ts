@@ -7398,8 +7398,10 @@ export const ZH: Record<Phrase, string> = {
   "msg.accountOverdue": "您好，\n\n{venue} 开给 {account} 的账单 {number} 应于 {due} 付款，现已逾期 {days} 天：仍有 {total} 未付。\n\n查看、打印或另存为 PDF：{link}\n\n如您已付款，谢谢，请忽略此邮件。\n\n{site}",
   "receipt.why.movedCheaper": "预订已改到费用较低的场地或时间，差额已记入账户。",
   "fx11.mail.subject": "{venue} 暂时无法在 {site} 使用",
-  "fx11.mail.body":
-    "您好，\n\n{venue} 已暂时从 {site} 下架，因此无法预订或在线付款，也不能在那里购买任何新的项目。这不是您造成的。\n\n您在 {venue} 拥有：{what}。\n\n保持不变的部分：您已预订的内容均未被取消。如果您不想等待，可以像往常一样取消预订并获得退款，请到这里办理：{link}\n\n在 {venue} 恢复之前，套票、会员资格和储值无法使用，但不会丢失。如需了解可以怎么处理，请联系 {venue}，电话 {phone}。",
+  "fx11.mail.bodyOpen":
+    "您好，\n\n{venue} 已暂时从 {site} 下架，因此无法预订或在线付款，也不能在那里购买任何新的项目。这不是您造成的。\n\n您在 {venue} 拥有：{what}。\n\n保持不变的部分：您已预订的内容均未被取消，您的预订、套票和会员资格仍可像往常一样在 {venue} 入场。如果您不想前往，可以像往常一样取消预订并获得退款，请到这里办理：{link}\n\n在 {venue} 恢复之前，储值无法使用，但不会丢失。如有任何问题，请联系 {venue}，电话 {phone}。",
+  "fx11.mail.bodySecurity":
+    "您好，\n\n{venue} 已暂时从 {site} 下架，因此无法预订或在线付款，也不能在那里购买任何新的项目。这不是您造成的。\n\n您在 {venue} 拥有：{what}。\n\n下架期间，任何人都无法凭预订、套票或会员资格从 {venue} 的门禁或前台入场。您已预订的内容均未被取消：如果您不想等待，可以像往常一样取消预订并获得退款，请到这里办理：{link}\n\n在 {venue} 恢复之前，套票、会员资格和储值无法使用，但不会丢失。如需了解可以怎么处理，请联系 {venue}，电话 {phone}。",
   "fx11.has.bookings": "即将到来的预订",
   "fx11.has.pass": "套票",
   "fx11.has.membership": "会员资格",

@@ -66,7 +66,9 @@ feedback) are not shown and are recorded as a limitation (B191) rather than infe
 
 ## Consequences
 
-- B178 is fixed. The suspension notice customers are emailed (ADR 0063) still says passes
-  and memberships cannot be used until the venue is back, which is now true only under a
-  security suspension (B192).
+- B178 is fixed. The suspension notice customers are emailed (ADR 0063) says what the
+  kind does: under a commercial or administrative suspension what they hold still lets them
+  in and only stored credit waits; under a security one nobody is let in at the doors or
+  desk. A suspension made security after its customers were told is told again, once
+  (migration 0515; B192, fixed).
 - Occupancy reads, webhooks and the heartbeat behave as before under every kind.

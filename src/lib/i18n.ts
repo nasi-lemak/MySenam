@@ -7580,8 +7580,10 @@ const EN = {
   "receipt.why.movedCheaper": "The booking was moved to a court or time that costs less, and the difference was credited to the account.",
   // Audit 9 (FX11): a venue taken off the marketplace, and the customers who hold something there
   "fx11.mail.subject": "{venue} is not available on {site} for now",
-  "fx11.mail.body":
-    "Hello,\n\n{venue} has been taken off {site} for now, so it cannot be booked or paid online and nothing new can be bought there. This is not something you did.\n\nYou have this at {venue}: {what}.\n\nWhat stands: nothing you have booked has been cancelled. If you would rather not wait, you can cancel a booking and be refunded as usual here: {link}\n\nPasses, memberships and stored credit cannot be used until {venue} is back. They are not lost. To ask what can be done, contact {venue} on {phone}.",
+  "fx11.mail.bodyOpen":
+    "Hello,\n\n{venue} has been taken off {site} for now, so it cannot be booked or paid online and nothing new can be bought there. This is not something you did.\n\nYou have this at {venue}: {what}.\n\nWhat stands: nothing you have booked has been cancelled, and your bookings, passes and memberships still let you in at {venue} as usual. If you would rather not go, you can cancel a booking and be refunded as usual here: {link}\n\nStored credit cannot be spent until {venue} is back. It is not lost. To ask anything, contact {venue} on {phone}.",
+  "fx11.mail.bodySecurity":
+    "Hello,\n\n{venue} has been taken off {site} for now, so it cannot be booked or paid online and nothing new can be bought there. This is not something you did.\n\nYou have this at {venue}: {what}.\n\nWhile it is off, nobody can be let in at {venue}'s doors or desk with a booking, a pass or a membership. Nothing you have booked has been cancelled: if you would rather not wait, you can cancel a booking and be refunded as usual here: {link}\n\nPasses, memberships and stored credit cannot be used until {venue} is back. They are not lost. To ask what can be done, contact {venue} on {phone}.",
   "fx11.has.bookings": "upcoming bookings",
   "fx11.has.pass": "a pass",
   "fx11.has.membership": "a membership",

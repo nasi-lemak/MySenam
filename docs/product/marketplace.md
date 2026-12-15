@@ -81,7 +81,8 @@ independent venues, players booking across them.
 - **What a suspension, or a hold for an invoice, does for customers**
   ([ADR 0063](../architecture/decisions/0063-a-suspended-venue-tells-its-customers-sells-nothing-new-and-an-overdue-one-can-be-given-time.md)).
   Customers with an upcoming booking, class or lesson, a pass, a membership or stored credit there are
-  emailed once ([messaging](../integrations/messaging.md#a-venue-taken-off-the-marketplace)); bookings stand and
+  emailed once ([messaging](../integrations/messaging.md#a-venue-taken-off-the-marketplace)), by the suspension's kind
+  ([doors](../features/venue-operations.md#doors-and-turnstiles)); bookings stand and
   can be cancelled and refunded as usual. Nothing new is sold: passes, memberships, credit and gift
   vouchers are refused at the counter and online until it is back. A membership that renews itself is
   paused at the gateway meanwhile (nothing is charged for the time) and carried on after; this is built and
