@@ -2674,7 +2674,7 @@ The account page (`/account`) is the customer's hub, in five focused views with 
   guardian*, each asked in a dialog. Adding a person and *Have a code?* are folded until asked for. Then guardian messaging,
   guests and attendance.
 - **Settings & data**: the account's details and phone check, the password, approvals, news from venues, a copy of their data
-  and closing the account. Sign out is here rather than the page header.
+  and closing the account. Sign out is here rather than the page header. In the marketplace outside a storefront, a quiet *List your venue* link is available here, rather than the signed-in header. If the browser also holds a valid separate staff session, the card instead links to the venue workspace (`/admin`), including on a single-business install. This is only a navigation shortcut: staff authentication, branch selection and authorisation remain unchanged; matching email addresses never grant staff access.
 
 The top is drawn on the server from one summary (`GET /api/my/summary`, `src/lib/account-summary.ts`): the account, its
 bookings, its agenda, and the money and family headlines, so nothing on the page waits for "who is signed in" or another request first.
