@@ -1487,18 +1487,43 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
   says when they want to play, but it is not a formal guarantee, and the
   threshold and bands are constants nobody has reviewed for privacy.
 - **Make It Happen shows a taste, not every option:** up to four games, classes
-  and courts, the courts from one search read in its own limit; areas come
-  from the area list only (no point or distance); passes, day passes and
-  promotions are not part of it. A guest's games are only those anybody may
+  and courts, the courts from one search read in its own limit, and with nothing
+  found at most four alternatives (two hours either side, an area within 15 km);
+  areas come from the area list only (no point or distance); passes, day passes,
+  walk-ins and promotions are not part of it, nor alternatives. A guest's games are only those anybody may
   join; a class's own rules (ages, who, level) are checked on enrolling, so a
   class shown may turn out not to be for the player.
-- **No pairing of players who have no booking:** two people who each want a
-  game find each other only through a hosted game (players suggested to hosts,
-  invitations, open games) or the emails of suggested games; a saved request is
-  never shown to, or matched with, anybody. A proposal engine that paired saved
-  requests was written in December 2026 and not kept: it was a second
-  matchmaking system beside open games, with a consent of its own besides being
-  discoverable ([ADR 0016](../architecture/decisions/0016-matchmaking-on-open-games.md)).
+- **B209: sessions are proposed between two people only, each on a request for
+  one** ([sessions proposed between two players](../features/matchmaking.md#sessions-proposed-between-two-players),
+  [ADR 0111](../architecture/decisions/0111-sessions-proposed-between-two-players.md)).
+  A request for two or more is never proposed to anybody, and three or more people
+  with compatible requests are not brought together, because the game a proposal
+  becomes takes the other by one invitation by name; an existing open game is never
+  proposed to two people at once (one that suits is shown instead). Small groups
+  would need the game's lifecycle to take a party by invitation first (P3).
+- **B210: the court a proposal suggests is not held.** It is court search's free
+  court at its price when proposed (lights and fees included); by the time both said
+  yes and the proposer books, it may be taken or priced differently (a peak change,
+  a promotion ending). The booking page checks again, and the proposer may book
+  another court of the activity in the area starting in the hours both are free; the
+  price both saw is not promised (P3).
+- **B211: proposals are read in bounds.** One ranking reads at most 50 other
+  requests (the oldest first) and shows four; the Make It Happen page reads players
+  for a person's three soonest requests with proposals on, each a court search.
+  Not measured at marketplace size; somebody beyond the bound is not shown that time
+  (P3).
+- **B212: simultaneous proposals and answers are tested on PGlite only.** Two
+  proposing to each other at once and two answers at once are tested in
+  `tests/session-proposals.test.ts`, where PGlite runs one transaction at a time;
+  the partial unique index and the row locks that settle them on Postgres are not
+  raced there by separate connections (P2).
+- **S55: the reason *Both free to start* shows part of the other's window.** Two
+  people with proposals on see the hours their windows share, never either whole
+  window, point or contact. Somebody who saves requests with different windows for
+  the same day (ten active, ten saves an hour) could narrow down when another
+  opted-in adult wants to play that day. Both must have turned proposals on, as
+  declared adults with confirmed emails, and blocking ends it; the bound is not
+  reviewed for privacy (P3).
 - **Fill My Empty Courts reads hours on the hour and one-hour bookings only**,
   for ordinary courts (held whole, staffed, no sign-off, not sold by the game or
   by lane); a court whose board columns do not make up an hour is counted free
@@ -1510,8 +1535,11 @@ Releases are verified on PostgreSQL 19 from 21 November 2026
   booking value, not bookings that would not have happened anyway; nothing
   compares hours with and without a code.
 - **Not checked in a browser scenario:** the libraries are tested on PGlite
-  and on Postgres 19; the Make It Happen page, the save and demand buttons and the staff
-  panel have no component, browser or acceptance test. Handing a code out goes
+  and on Postgres 19 (sessions proposed between two players and the alternatives on
+  PGlite only); the components of proposals and alternatives have component tests
+  (`tests/components/session-proposals.test.tsx`), but the Make It Happen page itself,
+  the save and demand buttons and the staff panel have no browser or acceptance
+  test, so the phone layout is checked by class names, not rendered at 390 pixels. Handing a code out goes
   through the venue's marketing email, whose live delivery is the email
   [integration](#integrations-awaiting-live-verification-or-a-partner).
 

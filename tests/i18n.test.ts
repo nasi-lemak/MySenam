@@ -29,7 +29,9 @@ describe.each(OTHERS)("%s against English", (locale) => {
   it("was actually translated, not copied", () => {
     // Proper nouns, codes and a handful of loanwords are the same either way;
     // anything beyond a few words should not be.
-    const copied = keys.filter((k) => EN[k] === OTHER[k] && EN[k].split(" ").length > 3);
+    // Placeholders and separators are not words: "{venue} · {court} · {when}" has nothing to translate.
+    const words = (text: string) => text.replace(/\{[^}]*\}/g, " ").split(/\s+/).filter((w) => /\p{L}/u.test(w));
+    const copied = keys.filter((k) => EN[k] === OTHER[k] && words(EN[k]).length > 3);
     expect(copied, `these are still English: ${copied.join(", ")}`).toEqual([]);
   });
 

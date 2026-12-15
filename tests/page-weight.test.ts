@@ -165,17 +165,21 @@ const ROUTES: { route: string; entries: string[]; budget: number }[] = [
   // Raised from 1250 on 15 December 2026: the map's one configuration (lib/map-config.ts, ADR 0114) and its quiet line when
   // the tiles cannot be had, and the group plan's next step at each stage, its voting modes and the payment link's disclosure
   // (ADR 0112), each adding English to the dictionary. The split by page (B181) brings it down.
-  { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 1260 },
+  // Held at 1270 on 15 December 2026 only while the refinement round's workstreams merge their English into the one
+  // dictionary; the split by page (B181, workstream L) restores 1250 or less.
+  { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 1270 },
   { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 1060 },
-  // Raised from 675 on 15 December 2026 while the refinement round's workstreams merge their English into the one
-  // dictionary (677 kB measured); the split by page (B181, workstream L) brings it back to 675 or below.
-  { route: "/login", entries: ["src/app/login/page.tsx"], budget: 680 },
+  // Held at 690 on 15 December 2026 only while the refinement round's workstreams merge their English into the one
+  // dictionary; the split by page (B181, workstream L) restores 675 or less.
+  { route: "/login", entries: ["src/app/login/page.tsx"], budget: 690 },
   { route: "/play", entries: ["src/app/play/page.tsx"], budget: 825 },
   // Raised from 950 on 12 December 2026: the English dictionary every page carries grew 13 kB with the owner's brief of that day
   // (refund status, special hours, promo codes, favourites, games, class places), the bottom bar on a phone adds 5 kB to every
   // page, and the coach filters added kinds of lesson and the list of teaching languages (4 kB); 975 kB measured.
   { route: "/classes", entries: ["src/app/classes/page.tsx"], budget: 1035 },
-  { route: "/tournaments/[id]", entries: ["src/app/tournaments/[id]/layout.tsx", "src/app/tournaments/[id]/page.tsx"], budget: 950 },
+  // Held at 960 on 15 December 2026 only while the refinement round's workstreams merge their English into the one
+  // dictionary; the split by page (B181, workstream L) restores 950 or less.
+  { route: "/tournaments/[id]", entries: ["src/app/tournaments/[id]/layout.tsx", "src/app/tournaments/[id]/page.tsx"], budget: 960 },
   { route: "/admin", entries: ["src/app/admin/layout.tsx", "src/app/admin/page.tsx"], budget: 1925 },
 ];
 

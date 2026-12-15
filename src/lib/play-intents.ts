@@ -41,11 +41,17 @@ export async function savePlayIntent(userId: number, intent: PlayIntent): Promis
   });
 }
 
+/** Removing a request withdraws the sessions proposed on it still waiting or agreed, the other told where they had said yes (lib/session-proposals.ts). */
 export async function removePlayIntent(userId: number, id: string): Promise<void> {
   if (!validPlanToken(id)) return;
-  await getDb().prepare("DELETE FROM play_intents WHERE id = ? AND user_id = ?").run(id, userId);
+  await withTransaction(async () => {
+    await (await import("./session-proposals")).endProposalsOfIntent(userId, id);
+    await getDb().prepare("DELETE FROM play_intents WHERE id = ? AND user_id = ?").run(id, userId);
+  });
 }
 
+/** Requests past their latest start are deleted; so are proposals for sessions a month gone, and those past their time marked so. */
 export async function prunePlayIntents(): Promise<void> {
+  await (await import("./session-proposals")).pruneProposals();
   await getDb().prepare("DELETE FROM play_intents WHERE expires_at <= now()").run();
 }

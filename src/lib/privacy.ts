@@ -733,6 +733,8 @@ export interface CustomerExport {
   groupPlanBallots: unknown[];
   /** The account’s saved play requests, without internal identifiers. */
   playIntents: unknown[];
+  /** Sessions it proposed or was proposed (lib/session-proposals.ts): what, where, when and how it stands, never the other person. */
+  sessionProposals: unknown[];
   /** Ratings earned from results at rated events: where it stands at each venue, sport and format, and each result that moved it (lib/ratings.ts). */
   ratings: unknown;
   /** Receipts and credit notes issued to this account. */
@@ -1016,6 +1018,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     // The account's own ballots on plans that count one vote per account: the dates and the one chosen, not the link.
     groupPlanBallots: await all("SELECT p.dates, v.option_index, p.expires_at FROM group_plan_votes v JOIN group_plans p ON p.id = v.plan_id WHERE v.user_id = ? ORDER BY p.expires_at", userId),
     playIntents: await all("SELECT sport, area, play_date, from_hour, to_hour, minutes, people, max_share, expires_at, created_at, venue_demand_opted_at FROM play_intents WHERE user_id = ?", userId),
+    sessionProposals: await (await import("./session-proposals")).proposalsExport(userId),
     ratings: await (await import("./ratings")).ratingsExport(userId),
     receipts: await all(
       `SELECT r.kind, r.number, r.issued_at, r.total, r.lines, r.paid_via, r.customer_name, r.customer_phone, v.name AS venue
@@ -1486,6 +1489,8 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await forgetPlayer(userId);
     // Requests to play another team's booking withdrawn (a match ended, its booker told, a half paid owed back), listings ended (lib/opponents.ts).
     await (await import("./opponents")).forgetOpponentsOfUser(userId);
+    // Sessions proposed with them, still waiting or agreed, withdrawn, the other told where they had said yes (lib/session-proposals.ts).
+    await (await import("./session-proposals")).forgetProposalsOfUser(userId);
     // What they wrote to people they play with becomes "message removed"; the other side's stays for them (lib/message-privacy.ts).
     await (await import("./message-privacy")).forgetMessagesOfUser(userId);
     // Off every waiting list. A place they were waiting for, or were offered,
