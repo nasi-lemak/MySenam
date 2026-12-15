@@ -108,7 +108,7 @@ export async function usualFor(userId: number, opts: { limit?: number; venueIds?
  * the activity, the usual length, the nearest start to the usual on each day,
  * as search finds them (its rules, buffers and notice), at most `max`.
  */
-export async function usualOptions(u: Usual, max = 3, busy: readonly BusyInterval[] = []): Promise<UsualOption[]> {
+export async function usualOptions(u: Usual, max = 3, busy: readonly BusyInterval[] = [], maxPrice: number | null = null): Promise<UsualOption[]> {
   const out: UsualOption[] = [];
   for (let i = 0; i <= USUAL_AHEAD_DAYS && out.length < max; i++) {
     const date = addDays(todayISO(), i);
@@ -121,7 +121,7 @@ export async function usualOptions(u: Usual, max = 3, busy: readonly BusyInterva
       toMin: u.startMin + USUAL_NEAR_MINUTES,
       minutes: u.minutes,
     });
-    const nearest = found.filter(o => fitsAgenda(date, o.startHour, o.endHour, o.venue.timeZone ?? undefined, busy)).sort((a, b) => Math.abs(a.startMin - u.startMin) - Math.abs(b.startMin - u.startMin) || a.totalPrice - b.totalPrice)[0];
+    const nearest = found.filter(o => (maxPrice === null || o.totalPrice <= maxPrice) && fitsAgenda(date, o.startHour, o.endHour, o.venue.timeZone ?? undefined, busy)).sort((a, b) => Math.abs(a.startMin - u.startMin) - Math.abs(b.startMin - u.startMin) || a.totalPrice - b.totalPrice)[0];
     if (nearest) out.push({ date, startMin: nearest.startMin, endMin: nearest.endMin, courtId: nearest.court.id, totalPrice: nearest.totalPrice });
   }
   return out;
