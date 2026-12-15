@@ -1,3 +1,4 @@
+import { readPostSession } from "./post-session-read";
 import { readPreArrival } from "./pre-arrival-read";
 import { accountAgenda } from "./agenda-reads";
 import { customerCourtName } from "./lanes";
@@ -21,6 +22,9 @@ export async function readUpcomingPreview(userId: number, t: T, mode: PreviewMod
 
 export async function readUpcomingHome(userId: number, t: T) {
   const { bookings, items } = await readAgenda(userId, t);
-  const next = await readPreArrival(t, items, bookings).catch(() => null);
-  return { rows: upcomingPreview(t, items, "all"), next };
+  const [next, recent] = await Promise.all([
+    readPreArrival(t, items, bookings).catch(() => null),
+    readPostSession(userId, t).catch(() => null),
+  ]);
+  return { rows: upcomingPreview(t, items, "all"), next, recent };
 }
