@@ -14,7 +14,9 @@ export function journeyHref(destination: JourneyDestination, choice: JourneyChoi
   if (choice.date && /^\d{4}-\d{2}-\d{2}$/.test(choice.date)) q.set("date", choice.date);
   const near = choice.near;
   if (near && Number.isFinite(near.lat) && Math.abs(near.lat) <= 90 && Number.isFinite(near.lng) && Math.abs(near.lng) <= 180) {
-    q.set("near", near.lat.toFixed(5) + "," + near.lng.toFixed(5));
+    // Match the game-list sharing rule: a device position is approximate, a named place is rounded to three decimals.
+    const precision = near.where ? 3 : 2;
+    q.set("near", near.lat.toFixed(precision) + "," + near.lng.toFixed(precision));
     q.set("km", String([5, 10, 25, 50].includes(near.km) ? near.km : 10));
     if (near.where) q.set("where", near.where.slice(0, 80));
   } else if (choice.area && destination !== "/games") {
