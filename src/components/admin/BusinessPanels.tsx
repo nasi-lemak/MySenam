@@ -6,6 +6,8 @@ import type { Admin } from "@/lib/admin-auth";
 import type { MapPoint } from "@/components/PinMap";
 import PinPicker, { type PinPickerText } from "@/components/PinPicker";
 import { GoogleLocationChoice } from "./GoogleLocationChoice";
+import { AddressDetailsFields } from "@/components/AddressDetailsFields";
+import type { AddressDetails } from "@/lib/venue-address";
 import type { StaffT } from "@/lib/staff-i18n";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
@@ -57,6 +59,7 @@ export function BranchRequestPanel({
   const [requests, setRequests] = useState<BranchRequest[]>([]);
   const [form, setForm] = useState({ name: "", area: "", address: "", phone: "", message: "" });
   const [copyFrom, setCopyFrom] = useState("");
+  const [addressDetails, setAddressDetails] = useState<AddressDetails>({});
   const [pin, setPin] = useState<MapPoint | null>(null);
   const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
@@ -83,7 +86,7 @@ export function BranchRequestPanel({
     const res = await fetch("/api/admin/branches", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, ...pin, googlePlaceId, ...(copyFrom ? { copyFrom: Number(copyFrom) } : {}) }),
+      body: JSON.stringify({ ...form, ...pin, googlePlaceId, addressDetails, ...(copyFrom ? { copyFrom: Number(copyFrom) } : {}) }),
     });
     const data = await readJson(res);
     if (!res.ok) return setError(t.err(data, t("biz.sendFailed")));
@@ -98,6 +101,7 @@ export function BranchRequestPanel({
     );
     setForm({ name: "", area: "", address: "", phone: "", message: "" });
     setCopyFrom("");
+    setAddressDetails({});
     setPin(null);
     setGooglePlaceId(null);
     setShowPin(false);
@@ -120,6 +124,7 @@ export function BranchRequestPanel({
         <input required minLength={2} placeholder={t("biz.branchName")} aria-label={t("biz.branchName")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`w-52 ${input}`} />
         <input required minLength={2} placeholder={t("biz.area")} aria-label={t("biz.area")} value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} className={`w-40 ${input}`} />
         <input required minLength={5} placeholder={t("biz.address")} aria-label={t("biz.address")} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={`w-64 ${input}`} />
+        <AddressDetailsFields value={addressDetails} onChange={setAddressDetails} />
         <input required placeholder={t("c.phone")} aria-label={t("c.phone")} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`w-40 ${input}`} />
         <input placeholder={t("biz.anything")} aria-label={t("biz.anything")} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`min-w-0 flex-1 ${input}`} />
         <div className="w-full">

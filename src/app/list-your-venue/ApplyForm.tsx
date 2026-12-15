@@ -8,6 +8,9 @@ import { useEffect, useMemo, useState } from "react";
 import type { IndependentLocation } from "@/lib/independent-location";
 import { useT } from "@/components/Language";
 import PinPicker from "@/components/PinPicker";
+import { AddressDetailsFields } from "@/components/AddressDetailsFields";
+import type { AddressDetails } from "@/lib/venue-address";
+import { region } from "@/lib/region";
 import { GoogleVenueMap } from "@/components/GoogleVenueMap";
 import GoogleListingPreview from "@/components/GoogleListingPreview";
 import VenueDiscovery, { discoveryCopy } from "@/components/VenueDiscovery";
@@ -36,6 +39,7 @@ const EMPTY = {
 export default function ApplyForm({ paymentUnverified = false, googleDiscovery = false }: { paymentUnverified?: boolean; googleDiscovery?: boolean }) {
   const t = useT();
   const [form, setForm] = useState(EMPTY);
+  const [addressDetails, setAddressDetails] = useState<AddressDetails>({});
   const [discovering, setDiscovering] = useState(googleDiscovery);
   const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
   const discoveryText = discoveryCopy(t.locale);
@@ -69,6 +73,12 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
     if (!quickMatch) return;
     const loc = quickMatch.location;
     setForm(old => ({ ...old, businessName: loc.name || old.businessName, address: loc.address, area: loc.area }));
+    setAddressDetails(old => ({
+      ...old,
+      ...(old.city || !loc.city ? {} : { city: loc.city.slice(0, 80) }),
+      ...(old.state || !loc.state ? {} : { state: loc.state.slice(0, 80) }),
+      ...(old.postcode || !(region().country === "SG" ? /^\d{6}$/ : /^\d{5}$/).test(loc.postcode) ? {} : { postcode: loc.postcode }),
+    }));
     setPin({ lat: loc.lat, lng: loc.lng });
     setAppliedQuickMatch(quickMatch);
     setQuickMatch(null);
@@ -101,7 +111,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
       const res = await fetch("/api/venue-applications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, ...pin, googlePlaceId, quickFillToken: appliedQuickMatch?.token, ...(sendFit ? { fit: sendFit } : {}) }),
+        body: JSON.stringify({ ...form, ...pin, googlePlaceId, addressDetails, quickFillToken: appliedQuickMatch?.token, ...(sendFit ? { fit: sendFit } : {}) }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("apply.failed"));
@@ -109,6 +119,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
       setSent({ to: form.email, confirm });
       announce(`${t(confirm ? "apply.checkTitle" : "apply.doneTitle")} ${t(confirm ? "apply.checkBody" : "apply.doneBody", { email: form.email })}`);
       setForm(EMPTY);
+      setAddressDetails({});
       setPin(null);
       setGooglePlaceId(null);
       setAppliedQuickMatch(null);
@@ -217,6 +228,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
           {field("venuePhone", t("apply.venuePhone"), { type: "tel", maxLength: 20 })}
         </div>
         {field("address", t("apply.address"), { maxLength: 200 })}
+        <AddressDetailsFields value={addressDetails} onChange={setAddressDetails} />
         <button type="button" disabled={quickBusy || form.address.trim().length < 3} className="min-h-11 text-sm text-brand-700 underline disabled:opacity-50"
           onClick={() => { setQuickMatch(null); setQuickQuery([form.address, form.area].filter(Boolean).join(", ")); setQuickAttempt(n => n + 1); }}>{quickText.find}</button>
         {quickBusy && <p aria-live="polite" className="text-sm text-slate-600">{quickText.finding}</p>}

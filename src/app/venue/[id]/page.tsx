@@ -1,3 +1,4 @@
+import { displayVenueAddress } from "@/lib/venue-address";
 import { directionsUrl } from "@/lib/booking-links";
 import { sportsOf } from "@/lib/court-activities";
 import { isKnownActivity } from "@/lib/activity-registry";
@@ -335,7 +336,7 @@ export default async function VenuePage({
       <div>
         <h1 className="text-2xl font-bold">{venue.name}</h1>
         <p className="mt-1 text-sm text-slate-600">
-          📍 {venue.address} · ☎ {venue.phone}
+          📍 {displayVenueAddress(venue.address, venue.addressDetails)} · ☎ {venue.phone}
           {awayKm !== null && (
             <>
               {" · "}

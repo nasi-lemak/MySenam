@@ -1,3 +1,4 @@
+import type { AddressDetails } from "./venue-address";
 import type { HoursChange, WeekHours } from "./week-hours";
 import type { ErrorCode } from "./i18n";
 import type { LaunchReason } from "./launch-day";
@@ -80,6 +81,8 @@ export interface Venue {
   googlePlaceId?: string | null;
   /** Attribution for independent geocoder result used during onboarding; not proof the current pin is unchanged. */
   independentLocation?: IndependentLocation | null;
+  /** Optional public address components, not the primary street address. */
+  addressDetails?: AddressDetails | null;
   /** What it offers besides its courts, from a fixed list (lib/facilities.ts). */
   amenities: Amenity[];
   /** Optional public parking and entrance guidance, authored by the venue. */

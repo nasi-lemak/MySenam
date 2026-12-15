@@ -1,4 +1,5 @@
 "use client";
+import { displayVenueAddress } from "@/lib/venue-address";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -62,7 +63,7 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
     {venue && <details className="rounded-xl border border-line px-3 py-2">
       <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-fg">{t("arrival.parkingEntrance")}</summary>
       <div className="space-y-3 pb-2">
-        {venue.address && <p className="text-sm text-fg-muted">{venue.address}</p>}
+        {venue.address && <p className="text-sm text-fg-muted">{displayVenueAddress(venue.address, venue.addressDetails)}</p>}
         {venue.amenities.length > 0 && <div>
           <p className="text-sm text-fg-muted">{t("arrival.reported")}</p>
           <ul className="mt-1 flex flex-wrap gap-2 text-sm">{venue.amenities.map(a => <li key={a} className="rounded-lg border border-line px-2 py-1">{t(`fac.${a}`)}</li>)}</ul>

@@ -1,4 +1,5 @@
 "use client";
+import { displayVenueAddress } from "@/lib/venue-address";
 
 import { readJson } from "@/lib/read-response";
 import dynamic from "next/dynamic";
@@ -164,7 +165,7 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
                     )}
                   </div>
                   <div className="text-sm text-slate-600">
-                    {a.area} · {a.address} ·{" "}
+                    {a.area} · {displayVenueAddress(a.address, a.addressDetails)} ·{" "}
                     <a href={`tel:${a.venuePhone.replace(/[^+\d]/g, "")}`} className="underline">
                       {a.venuePhone}
                     </a>

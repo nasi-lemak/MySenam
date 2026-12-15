@@ -1,3 +1,4 @@
+import { parseAddressDetails, encodeAddressDetails, storedAddressDetails, type AddressDetails } from "./venue-address";
 import { verifyQuickFill } from "./independent-quick-fill";
 import { readGooglePlaceId } from "./google-place-id";
 import crypto from "crypto";
@@ -82,6 +83,7 @@ export interface VenueApplication {
   businessName: string;
   area: string;
   address: string;
+  addressDetails?: AddressDetails | null;
   venuePhone: string;
   contactName: string;
   email: string;
@@ -136,6 +138,7 @@ interface Row {
   review_checks: string | null;
   google_place_id?: string | null;
   independent_location?: string | null;
+  address_details?: string | null;
 }
 
 /** Applications with the name of the business a branch is for. */
@@ -147,6 +150,7 @@ function toApplication(r: Row): VenueApplication {
     businessName: r.business_name,
     area: r.area,
     address: r.address,
+    ...(r.address_details ? { addressDetails: storedAddressDetails(r.address_details, r.address, r.area, region().country) } : {}),
     venuePhone: r.venue_phone,
     contactName: r.contact_name,
     email: r.email,
@@ -304,6 +308,7 @@ export async function submitApplication(input: {
   fit?: unknown;
   googlePlaceId?: unknown;
   quickFillToken?: unknown;
+  addressDetails?: unknown;
 }): Promise<SubmitResult & { emailSent?: boolean }> {
   const text = (v: string, min: number, max: number) => v.trim().length >= min && v.trim().length <= max;
   if (!text(input.businessName, 2, 100)) return { ok: false, error: "Give the venue's name." };
@@ -318,6 +323,9 @@ export async function submitApplication(input: {
   if (input.password.length < MIN_PASSWORD || input.password.length > 200)
     return { ok: false, error: `Choose a password of at least ${MIN_PASSWORD} characters.` };
   if ((input.message ?? "").length > 2000) return { ok: false, error: "The message is too long." };
+  const addressDetails = parseAddressDetails(input.addressDetails, region().country);
+  if (addressDetails === undefined) return { ok: false, error: "Invalid optional address details or postcode." };
+  const encodedAddress = encodeAddressDetails(addressDetails, input.address, input.area);
   const googlePlaceId = readGooglePlaceId(input.googlePlaceId);
   if (input.googlePlaceId != null && !googlePlaceId) return { ok: false, error: "Invalid venue listing reference." };
   // A listing reference can replace an independent pin for onboarding, not owner verification.
@@ -349,8 +357,8 @@ export async function submitApplication(input: {
     .prepare(`
       INSERT INTO venue_applications
         (business_name, area, address, venue_phone, contact_name, email, password_hash, message,
-         lat, lng, found_lat, found_lng, pin_place, email_check, email_token, status, fit, google_place_id, independent_location)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting', ?, 'draft', ?, ?, ?)
+         lat, lng, found_lat, found_lng, pin_place, email_check, email_token, status, fit, google_place_id, independent_location, address_details)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting', ?, 'draft', ?, ?, ?, ?)
     `)
     .run(
       input.businessName.trim(),
@@ -369,7 +377,8 @@ export async function submitApplication(input: {
       sha256(token),
       fit.fit ? JSON.stringify(fit.fit) : null,
       googlePlaceId,
-      independentLocation ? JSON.stringify(independentLocation) : null
+      independentLocation ? JSON.stringify(independentLocation) : null,
+      encodedAddress
     );
   const id = info.lastInsertRowid as number;
 
@@ -434,8 +443,8 @@ async function openAccount(id: number): Promise<{ ok: true; venueId: number } | 
       const business = await db.prepare("INSERT INTO businesses (name) VALUES (?)").run(row.business_name);
       const businessId = business.lastInsertRowid as number;
       await db
-        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ?, pin_source = ?, google_place_id = ?, independent_location = ? WHERE id = ?")
-        .run(businessId, row.lat, row.lng, row.lat == null || row.lng == null ? null : "application-submitted", row.google_place_id ?? null, row.independent_location ?? null, venueId);
+        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ?, pin_source = ?, google_place_id = ?, independent_location = ?, address_details = ? WHERE id = ?")
+        .run(businessId, row.lat, row.lng, row.lat == null || row.lng == null ? null : "application-submitted", row.google_place_id ?? null, row.independent_location ?? null, row.address_details ?? null, venueId);
       await db
         .prepare("INSERT INTO admins (name, email, password_hash, business_id) VALUES (?, ?, ?, ?)")
         .run(row.contact_name, row.email, row.password_hash, businessId);
@@ -478,7 +487,7 @@ export async function confirmApplicationEmail(token: string): Promise<ConfirmRes
  */
 export async function addBranch(
   admin: Admin,
-  input: { name: string; area: string; address: string; phone: string; message?: string; lat: unknown; lng: unknown; copyFrom?: number; googlePlaceId?: unknown }
+  input: { name: string; area: string; address: string; phone: string; message?: string; lat: unknown; lng: unknown; copyFrom?: number; googlePlaceId?: unknown; addressDetails?: unknown }
 ): Promise<SubmitResult & { venueId?: number; copied?: BranchCopy }> {
   if (admin.businessId === null) return { ok: false, error: "Only a business manager can add a branch." };
   const suspended = await businessSuspension(admin.businessId);
@@ -490,6 +499,9 @@ export async function addBranch(
   if (!/^\+?[0-9 -]{7,20}$/.test(input.phone.trim()))
     return { ok: false, error: "Give a phone number customers can call." };
   if ((input.message ?? "").length > 2000) return { ok: false, error: "The message is too long." };
+  const addressDetails = parseAddressDetails(input.addressDetails, region().country);
+  if (addressDetails === undefined) return { ok: false, error: "Invalid optional address details or postcode." };
+  const encodedAddress = encodeAddressDetails(addressDetails, input.address, input.area);
   const googlePlaceId = readGooglePlaceId(input.googlePlaceId);
   if (input.googlePlaceId != null && !googlePlaceId) return { ok: false, error: "Invalid venue listing reference." };
   const pinned = googlePlaceId && input.lat == null && input.lng == null
@@ -527,8 +539,8 @@ export async function addBranch(
       if (!venue.ok) throw new Error(venue.error);
       venueId = venue.venue.id;
       await db
-        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ?, pin_source = ?, google_place_id = ? WHERE id = ?")
-        .run(admin.businessId, pinned.pin?.lat ?? null, pinned.pin?.lng ?? null, pinned.pin ? "application-submitted" : null, googlePlaceId, venueId);
+        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ?, pin_source = ?, google_place_id = ?, address_details = ? WHERE id = ?")
+        .run(admin.businessId, pinned.pin?.lat ?? null, pinned.pin?.lng ?? null, pinned.pin ? "application-submitted" : null, googlePlaceId, encodedAddress, venueId);
       if (input.copyFrom !== undefined)
         try {
           copied = await copyBranchSetup(input.copyFrom, venueId, admin.id);
@@ -540,8 +552,8 @@ export async function addBranch(
         .prepare(`
           INSERT INTO venue_applications
             (business_name, area, address, venue_phone, contact_name, email, password_hash, message, business_id,
-             venue_id, lat, lng, email_check, status, google_place_id)
-          VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 'account', 'draft', ?)
+             venue_id, lat, lng, email_check, status, google_place_id, address_details)
+          VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 'account', 'draft', ?, ?)
         `)
         .run(
           input.name.trim(),
@@ -555,7 +567,8 @@ export async function addBranch(
           venueId,
           pinned.pin?.lat ?? null,
           pinned.pin?.lng ?? null,
-          googlePlaceId
+          googlePlaceId,
+          encodedAddress
         );
       id = info.lastInsertRowid as number;
     })();
@@ -639,7 +652,7 @@ export async function requestGoLive(
     return { ok: false, error: "Ask your business's manager to send the venue to go live." };
   const db = getDb();
   const venue = (await db
-    .prepare("SELECT id, name, area, address, phone, lat, lng, google_place_id, published_at, business_id FROM venues WHERE id = ?")
+    .prepare("SELECT id, name, area, address, phone, lat, lng, google_place_id, address_details, published_at, business_id FROM venues WHERE id = ?")
     .get(venueId)) as
     | {
         id: number;
@@ -650,6 +663,7 @@ export async function requestGoLive(
         lat: number | null;
         lng: number | null;
         google_place_id: string | null;
+        address_details: string | null;
         published_at: string | null;
         business_id: number | null;
       }
@@ -677,7 +691,7 @@ export async function requestGoLive(
       `UPDATE venue_applications
           SET status = 'pending', reason = NULL, decided_at = NULL, decided_by = NULL,
               business_name = ?, area = ?, address = ?, venue_phone = ?, lat = ?, lng = ?,
-              found_lat = ?, found_lng = ?, pin_place = ?, google_place_id = ?, created_at = datetime('now')
+              found_lat = ?, found_lng = ?, pin_place = ?, google_place_id = ?, address_details = ?, created_at = datetime('now')
         WHERE id = ?`
     )
     .run(
@@ -691,6 +705,7 @@ export async function requestGoLive(
       found?.lng ?? null,
       place,
       venue.google_place_id,
+      venue.address_details,
       row.id
     );
   const application = (await applicationById(row.id))!;
@@ -886,7 +901,7 @@ async function approveFromBefore(row: Row, deciderId: number, checks: readonly s
       });
       if (!venue.ok) throw new Error(venue.error);
       venueId = venue.venue.id;
-      await db.prepare("UPDATE venues SET lat = ?, lng = ?, pin_source = ?, google_place_id = ?, independent_location = ? WHERE id = ?").run(row.lat, row.lng, row.lat == null || row.lng == null ? null : "application-submitted", row.google_place_id ?? null, row.independent_location ?? null, venueId);
+      await db.prepare("UPDATE venues SET lat = ?, lng = ?, pin_source = ?, google_place_id = ?, independent_location = ?, address_details = ? WHERE id = ?").run(row.lat, row.lng, row.lat == null || row.lng == null ? null : "application-submitted", row.google_place_id ?? null, row.independent_location ?? null, row.address_details ?? null, venueId);
       if (branch) {
         await db.prepare("UPDATE venues SET business_id = ? WHERE id = ?").run(row.business_id, venueId);
       } else {

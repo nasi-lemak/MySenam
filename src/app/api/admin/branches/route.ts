@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
     lat: body.lat,
     lng: body.lng,
     googlePlaceId: body.googlePlaceId,
+    addressDetails: body.addressDetails,
     copyFrom,
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });

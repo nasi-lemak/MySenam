@@ -1,3 +1,4 @@
+import { storedAddressDetails } from "./venue-address";
 import { readGooglePlaceId } from "./google-place-id";
 import { storedIndependentLocation } from "./independent-location";
 import { readVenuePinSource } from "./coordinate-provenance";
@@ -266,6 +267,7 @@ interface VenueRow {
   arrival_details?: string | null;
   pin_source?: string | null;
   independent_location?: string | null;
+  address_details?: string | null;
   google_place_id?: string | null;
   access?: "public" | "members" | "private";
 }
@@ -305,6 +307,7 @@ function toVenue(r: VenueRow): Venue {
     amenities: cleanAmenities(r.amenities),
     arrivalDetails: storedArrivalDetails(r.arrival_details),
     ...(readGooglePlaceId(r.google_place_id) ? { googlePlaceId: readGooglePlaceId(r.google_place_id) } : {}),
+    ...(r.address_details ? { addressDetails: storedAddressDetails(r.address_details, r.address, r.area, region().country) } : {}),
     ...(r.independent_location ? { independentLocation: storedIndependentLocation(r.independent_location) } : {}),
     ...(r.lat != null && r.lng != null ? { pinSource: readVenuePinSource(r.pin_source) } : {}),
     access: r.access ?? "public",
