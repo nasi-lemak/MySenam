@@ -13,7 +13,7 @@ import type { RoutineGame } from "@/lib/routine-games";
 import { journeyHref } from "@/lib/player-journey";
 import type { Usual, UsualOption } from "@/lib/usual";
 
-type Place = Usual & { options: UsualOption[]; game?: RoutineGame };
+type Place = Usual & { options: UsualOption[]; game?: RoutineGame; showCourts?: boolean; showLearning?: boolean; preferred?: boolean };
 
 /** A weekday's short name (0 Sunday), from a week known to start on a Sunday. */
 function weekdayName(day: number, locale: string): string {
@@ -65,7 +65,7 @@ export function YourUsual({ className = "", reserve = false, continuity = false 
       <h2 id="your-usual-title" className="text-lg font-bold">
         {t("usual.title")}
       </h2>
-      {continuity && <p className="mt-1 text-sm text-fg-muted">{t("routine.reason")}</p>}
+      {continuity && <p className="mt-1 text-sm text-fg-muted">{t("sportPrefs.routineReason")}</p>}
       <ul className={list}>
         {places.map((p) => (
           <li key={`${p.venueId}:${p.sport}`} className={`${reserve ? `${RESERVED_CARD} ` : ""}rounded-xl border border-slate-200 bg-white p-4 shadow-sm`} data-testid={`usual-${p.venueId}-${p.sport}`}>
@@ -73,7 +73,7 @@ export function YourUsual({ className = "", reserve = false, continuity = false 
               <ActivityGlyph sport={p.sport} /> {p.venueName}
             </p>
             <p className="text-sm text-slate-600">{pattern(t, p)}</p>
-            {p.options.length > 0 ? (
+            {p.showCourts !== false && (p.options.length > 0 ? (
               <div className="mt-3 flex flex-wrap gap-2">
                 {p.options.map((o) => (
                   <Link
@@ -88,7 +88,7 @@ export function YourUsual({ className = "", reserve = false, continuity = false 
               </div>
             ) : (
               <p className="mt-3 text-sm text-slate-600">{t("usual.none")}</p>
-            )}
+            ))}
             {continuity && p.game && <div className="mt-3 border-t border-line pt-2">
               <p className="text-xs font-semibold text-fg-muted">{t("routine.game")}</p>
               <Link href={`/games?game=${p.game.id}`} prefetch={false} className="inline-flex min-h-11 flex-col justify-center text-sm font-medium text-brand-700 hover:underline">
@@ -96,10 +96,10 @@ export function YourUsual({ className = "", reserve = false, continuity = false 
                 <span>{shortDate(p.game.date, t.locale, true)} · {formatMinute(Math.round(p.game.startHour * 60), t.locale)}</span>
               </Link>
             </div>}
-            {continuity && p.times >= 2 && <Link href={journeyHref("/classes", { sport: p.sport, area: p.venueArea })} prefetch={false} className="mr-3 inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline">{t("followup.keepLearning")} →</Link>}
-            <Link href={`/venue/${p.venueId}?sport=${p.sport}`} className="mt-2 inline-flex min-h-9 items-center text-sm font-medium text-brand-700 hover:underline">
+            {continuity && p.showLearning !== false && p.times >= 2 && <Link href={journeyHref("/classes", { sport: p.sport, area: p.venueArea })} prefetch={false} className="mr-3 inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline">{t("followup.keepLearning")} →</Link>}
+            {p.showCourts !== false && <Link href={`/venue/${p.venueId}?sport=${p.sport}`} className="mt-2 inline-flex min-h-9 items-center text-sm font-medium text-brand-700 hover:underline">
               {t("usual.otherTimes")} →
-            </Link>
+            </Link>}
           </li>
         ))}
       </ul>
@@ -111,6 +111,7 @@ export function YourUsual({ className = "", reserve = false, continuity = false 
 function pattern(t: T, p: Place): string {
   const time = formatMinute(p.startMin, t.locale);
   const length = lengthLabel(t, p.minutes);
+  if (p.preferred) return [t("sportPrefs.title"), p.weekdays.map(d => weekdayName(d, t.locale)).join(", "), time, length].filter(Boolean).join(" · ");
   return p.weekdays.length > 0
     ? t("usual.pattern", { days: p.weekdays.map((d) => weekdayName(d, t.locale)).join(", "), time, length })
     : t("usual.patternAnyDay", { time, length });
