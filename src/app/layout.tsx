@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import SiteNav from "@/components/SiteNav";
+import { PlayerJourneyScope } from "@/components/PlayerJourneyLinks";
 import BottomNav from "@/components/BottomNav";
 import { LanguageProvider } from "@/components/Language";
 import { catalogue } from "@/lib/activities";
@@ -94,7 +95,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <SiteNav listVenue={isMarketplace() && !storefront} classes={classes} />
             </div>
           </header>
-          <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 focus:outline-none">{children}</main>
+          <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 focus:outline-none"><PlayerJourneyScope enabled={isMarketplace() && !storefront}>{children}</PlayerJourneyScope></main>
           {/* Its links are not fetched ahead (`prefetch={false}`): on a short page the footer is in view at once, and each
               link's page was fetched over mobile data nobody had asked for (mobile audit, 25 November 2026). */}
           <footer className="print:hidden border-t border-slate-200 py-6 text-center text-sm text-slate-500">
