@@ -44,7 +44,7 @@ export function accountSectionForHash(hash: string): AccountSection {
   if (matches("saved-venues") || matches("favourites") || matches("your-usual")) return "saved-venues";
   if (matches("money")) return "money";
   if ((matches("family") && !matches("family-session")) || matches("people") || matches("attendance") || matches("pmy-guardian")) return "family";
-  if (matches("settings") || matches("profile")) return "settings";
+  if (matches("settings") || matches("profile") || matches("sporting-preferences")) return "settings";
   return "coming-up";
 }
 
