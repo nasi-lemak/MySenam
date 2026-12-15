@@ -1,4 +1,5 @@
 "use client";
+import { PLAYER_LINK } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -44,7 +45,7 @@ export function SavedDiscovery({ choice, onApply, allowedSports }: { choice?: Jo
   }
   const same = !!(current && saved && saved.sport === current.sport && saved.area === current.area);
   return (
-    <details className="rounded-xl border border-line bg-surface px-4 py-2" data-testid="saved-discovery">
+    <details className="border-t border-line pt-1" data-testid="saved-discovery">
       <summary className="min-h-11 cursor-pointer py-2 font-semibold text-fg">{t("journey.savedDiscovery")}{saved ? " · " + sportLabel(t, saved.sport) : ""}</summary>
       <p className="text-sm text-fg-muted">{t("journey.savedDiscoveryNote")}</p>
       {saved && (
@@ -52,9 +53,9 @@ export function SavedDiscovery({ choice, onApply, allowedSports }: { choice?: Jo
           <p className="text-sm font-semibold text-fg">{sportLabel(t, saved.sport)}{saved.area ? " · " + saved.area : ""}</p>
           <div className="flex flex-wrap gap-x-3">
             {onApply && (!allowedSports || allowedSports.includes(saved.sport)) && <button type="button" className="min-h-11 font-semibold text-brand-700 text-sm hover:underline" onClick={() => onApply(saved)}>{t("journey.applyDiscovery")}</button>}
-            {path !== "/search" && <Link prefetch={false} href={journeyHref("/search", saved)} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("home.mode.venue")}</Link>}
-            {path !== "/classes" && <Link prefetch={false} href={journeyHref("/classes", saved)} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("home.mode.class")}</Link>}
-            {!saved.area && <Link prefetch={false} href={journeyHref("/games", saved)} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("home.mode.game")}</Link>}
+            {path !== "/search" && <Link prefetch={false} href={journeyHref("/search", saved)} className={PLAYER_LINK}>{t("home.mode.venue")}</Link>}
+            {path !== "/classes" && <Link prefetch={false} href={journeyHref("/classes", saved)} className={PLAYER_LINK}>{t("home.mode.class")}</Link>}
+            {!saved.area && <Link prefetch={false} href={journeyHref("/games", saved)} className={PLAYER_LINK}>{t("home.mode.game")}</Link>}
             <button type="button" onClick={() => write(null)} className="min-h-11 text-sm font-medium text-fg-muted hover:underline">{t("journey.clearDiscovery")}</button>
           </div>
         </div>
