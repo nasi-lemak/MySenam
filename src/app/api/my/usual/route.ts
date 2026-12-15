@@ -9,6 +9,8 @@ import { routineGame } from "@/lib/routine-games";
 import { playerPreferences } from "@/lib/player-preferences-read";
 import { applyRoutinePreferences, defaultPreferences, wantsActivity } from "@/lib/player-preferences";
 import { favouriteIds } from "@/lib/favourites";
+import { readStarterOpportunities } from "@/lib/starter-opportunities-read";
+import type { StarterResult } from "@/lib/starter-opportunities";
 import { usualFor, usualOptions } from "@/lib/usual";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +28,14 @@ export async function GET(req: NextRequest) {
   const marketplace = isMarketplace() && !venueIds;
   const prefs = marketplace ? await playerPreferences(user.id).catch(() => ({ ...defaultPreferences(), enabled: false })) : defaultPreferences();
   if (!prefs.enabled) return NextResponse.json({ usual: [] }, { headers });
-  const favourites = prefs.favouriteOnly ? await favouriteIds(user.id) : [];
+  const starterRequested = marketplace && req.nextUrl.searchParams.get("opportunities") === "1";
+  const favourites = prefs.favouriteOnly || starterRequested ? await favouriteIds(user.id) : [];
   const places = applyRoutinePreferences(await usualFor(user.id, { venueIds, limit: marketplace ? 100 : 3 }), prefs, favourites).slice(0, 3);
-  if (places.length === 0) return NextResponse.json({ usual: [] }, { headers });
+  if (places.length === 0 && !starterRequested) return NextResponse.json({ usual: [] }, { headers });
+  if (places.length === 0 && !prefs.sports.length && !favourites.length) {
+    const starter: StarterResult = { status: prefs.favouriteOnly ? "none" : "setup", rows: [], sports: [] };
+    return NextResponse.json({ usual: [], starter }, { headers });
+  }
   // Account agenda includes family, games and scheduled competitions. Fail closed if it cannot be read.
   const busy = await listUserBookings(user.id, { confirmedSince: addDays(todayISO(), -1) })
     .then(bookings => accountAgenda(user.id, bookings)).catch(() => null);
@@ -42,5 +49,8 @@ export async function GET(req: NextRequest) {
     const preferred = prefs.startMin !== null || prefs.minutes !== null || prefs.weekdays.length > 0;
     usual.push({ ...u, options, showCourts, showLearning, preferred, ...(game ? { game } : {}) });
   }
-  return NextResponse.json({ usual }, { headers });
+  const hasConcreteRoutine = usual.some(u => u.options.length > 0 || "game" in u);
+  const starter = starterRequested && !hasConcreteRoutine ? await readStarterOpportunities(user, prefs, favourites, busy)
+    .catch((): StarterResult => ({ status: "unavailable", rows: [], sports: prefs.sports.slice(0, 2) })) : undefined;
+  return NextResponse.json({ usual, ...(starter ? { starter } : {}) }, { headers });
 }
