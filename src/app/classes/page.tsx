@@ -26,6 +26,7 @@ import { ClassSession, Sport } from "@/lib/types";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { signedInUser } from "@/components/signed-in";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import { SavedDiscovery } from "@/components/SavedDiscovery";
 import { UpcomingLearning } from "@/components/UpcomingActivityPreview";
 import { LearningSuggestions } from "@/components/LearningSuggestions";
 import { journeyHref } from "@/lib/player-journey";
@@ -299,6 +300,7 @@ export default function ClassesPage() {
       <UpcomingLearning enrolling={enrolling !== null} />
       {ready && <LearningSuggestions facets={!sport && !error && classes !== null ? sports : []} onPick={setSport} />}
       {ready && <PlayerJourneyLinks page="classes" choice={{ sport, date, near, area }} />}
+      {ready && <SavedDiscovery choice={{ sport, area, near }} onApply={(saved) => { setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("quick.sport")}>
           <button onClick={() => setSport("")} aria-pressed={sport === ""} className={chip(sport === "")}>
