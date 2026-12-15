@@ -296,10 +296,6 @@ export default function ClassesPage() {
       </PlayerHeading>
 
       <UpcomingLearning enrolling={enrolling !== null} />
-      <SavedCoaches favourites={favourites} />
-      {ready && <LearningSuggestions facets={!sport && !error && classes !== null ? sports : []} onPick={setSport} />}
-      {ready && <PlayerJourneyLinks page="classes" choice={{ sport, date, near, area }} />}
-      {ready && <SavedDiscovery choice={{ sport, area, near }} onApply={(saved) => { setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
       <div id="class-discovery" className={`${PLAYER_RECORD} scroll-mt-20 space-y-3`}>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("quick.sport")}>
           <button onClick={() => setSport("")} aria-pressed={sport === ""} className={chip(sport === "")}>
@@ -325,6 +321,8 @@ export default function ClassesPage() {
           </div>
         )}
         <NearPicker value={near} onChange={setNear} />
+        {ready && <LearningSuggestions facets={!sport && !error && classes !== null ? sports : []} onPick={setSport} />}
+        {ready && <SavedDiscovery choice={{ sport, area, near }} onApply={(saved) => { setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
         {/* A level, and an age a class suits, offered only where some class says one (ADR 0082). */}
         {levelChips.length > 0 && (
           <div className="flex flex-wrap gap-2" role="group" aria-label={t("cdt.filter.level")} data-testid="class-levels">
@@ -356,6 +354,7 @@ export default function ClassesPage() {
         )}
       </div>
 
+      <SavedCoaches favourites={favourites} />
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
