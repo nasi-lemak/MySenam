@@ -1,5 +1,6 @@
 "use client";
 
+import { PLAYER_SECTION_TITLE, PLAYER_PANEL, PLAYER_RECORD, PLAYER_CLICKABLE } from "@/components/ui/player-surface";
 import { ActivityGlyph } from "@/components/Glyph";
 import { isHeld } from "@/components/BookingPayment";
 import type { T } from "@/lib/i18n";
@@ -31,9 +32,9 @@ export function MyBookingsList({ t, bookings, onOpen }: { t: T; bookings: UserBo
   return (
     <div className="space-y-4" data-testid="my-bookings">
       <section className="space-y-2">
-        <h2 className="text-lg font-bold">{t("acct.upcoming")}</h2>
+        <h2 className={PLAYER_SECTION_TITLE}>{t("acct.upcoming")}</h2>
         {upcoming.length === 0 ? (
-          <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+          <p className={`${PLAYER_PANEL} p-5 text-sm text-fg-muted`}>
             {t("acct.noneUpcoming")}{" "}
             <a href="/search" className="font-medium text-brand-700 underline">
               {t("acct.bookOne")}
@@ -50,8 +51,8 @@ export function MyBookingsList({ t, bookings, onOpen }: { t: T; bookings: UserBo
         )}
       </section>
       {earlier.length > 0 && (
-        <details className="rounded-xl border border-slate-200 bg-white px-4 py-2">
-          <summary className="min-h-9 cursor-pointer py-1.5 font-semibold text-slate-800">{t("acct.pastTitle")}</summary>
+        <details className="border-t border-line pt-2">
+          <summary className="min-h-11 cursor-pointer py-2 font-semibold text-fg">{t("acct.pastTitle")}</summary>
           <ul className="mt-2 space-y-2 pb-2">
             {earlier.map((b) => (
               <li key={b.id}>
@@ -72,11 +73,11 @@ function Row({ t, b, onOpen }: { t: T; b: UserBookingRow; onOpen: (b: UserBookin
     <button
       type="button"
       onClick={() => onOpen(b)}
-      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-brand-400"
+      className={`${PLAYER_RECORD} ${PLAYER_CLICKABLE} flex w-full flex-wrap items-center gap-3 text-left`}
       data-testid={`my-booking-${b.code}`}
     >
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <div className="font-semibold text-slate-900">
+      <div className="min-w-0 basis-full space-y-0.5 sm:flex-1 sm:basis-auto">
+        <div className="font-semibold text-fg">
           {shortDate(b.date, t.locale, true)} · {formatHour(b.startHour, t.locale)}–{formatHour(b.endHour, t.locale)}
         </div>
         {who && <div className="text-sm font-semibold text-fg">{who}</div>}
@@ -97,7 +98,7 @@ function Row({ t, b, onOpen }: { t: T; b: UserBookingRow; onOpen: (b: UserBookin
           <StatusPill tone="neutral">{t("mine.cancelled")}</StatusPill>
         )}
       </span>
-      <span aria-hidden className="shrink-0 text-slate-500">
+      <span aria-hidden className="ml-auto shrink-0 text-fg-subtle sm:ml-0">
         ›
       </span>
     </button>
