@@ -159,8 +159,8 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
       )}
 
       <h3 className="mt-4 font-semibold">{t("int.keys")}</h3>
-        {/* A gateway's own keys are listed with their gateway, under Gateways (ADR 0106). */}
-        {/* A gateway's own keys are listed with their gateway (GatewaysPanel); null or absent: one of the venue's own. */}
+      <ul className="mt-1 divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
+        {/* A gateway's own keys are listed with their gateway, under Gateways (ADR 0106); null or absent: one of the venue's own. */}
         {keys.filter((k) => k.gatewayId == null).length === 0 && <li className="p-2 text-slate-500">{t("int.noneYet")}</li>}
         {keys.filter((k) => k.gatewayId == null).map((k) => (
           <li key={k.id} className={`flex flex-wrap items-center justify-between gap-2 p-2 ${k.revokedAt ? "text-slate-500" : ""}`}>
