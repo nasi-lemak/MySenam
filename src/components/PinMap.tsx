@@ -6,6 +6,7 @@ import "leaflet/dist/leaflet.css";
 import { region } from "@/lib/region";
 import { BRAND } from "@/lib/brand-colours";
 import { TAP } from "@/components/ui/Button";
+import { RASTER_TILES } from "@/lib/map-tiles";
 
 export interface MapPoint {
   lat: number;
@@ -18,7 +19,7 @@ export interface MapDestination extends MapPoint {
 
 const STREET_ZOOM = 17;
 /** OpenStreetMap's tiles, which ask for credit (drawn under the map) and light use. */
-export const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+export const TILES = RASTER_TILES?.url ?? "";
 /** How near the screen the map is before its script and tiles are fetched, in pixels: about a phone's screen. */
 const NEAR_PX = 600;
 
@@ -104,7 +105,7 @@ export default function PinMap({
         at ? STREET_ZOOM : region().map.zoom
       );
       // Send the site origin, never a private booking path/query, to the tile service.
-      L.tileLayer(TILES, { maxZoom: 19, referrerPolicy: "origin" }).addTo(m);
+      if (TILES) L.tileLayer(TILES, { maxZoom: 19, referrerPolicy: "origin" }).addTo(m);
       if (editable) m.on("click", (e: Leaflet.LeafletMouseEvent) => onPinNow.current?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
       map.current = m;
       setReady(true);
@@ -196,9 +197,9 @@ export default function PinMap({
         data-state={ready ? "shown" : "waiting"}
       />
       <p className="text-right text-xs text-fg-muted">
-        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className={`inline-flex items-center underline ${TAP}`} data-testid="map-credit">
-          &copy; OpenStreetMap
-        </a>
+        {RASTER_TILES && <a href={RASTER_TILES.creditUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center underline ${TAP}`} data-testid="map-credit">
+          &copy; {RASTER_TILES.name}
+        </a>}
       </p>
     </div>
   );

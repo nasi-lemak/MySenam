@@ -6,12 +6,10 @@ import { region } from "./region";
  * Where things are: the pin a venue drops on the map, where its address
  * leads, and how far apart those are.
  *
- * Addresses are looked up with Nominatim, OpenStreetMap's geocoder. The public
- * server is free and needs no key, and asks in return for no more than one
- * request a second and a User-Agent that says who is asking — both kept here.
- * An install expecting more than a handful of lookups a minute runs its own
- * Nominatim and points MYSENAM_GEOCODER at it; MYSENAM_GEOCODER=off looks
- * nothing up, and every check that needs a lookup then says it was not done.
+ * Address lookup uses an explicitly configured Nominatim-compatible service.
+ * No default public endpoint: automatic address lookups require an
+ * operator-controlled or appropriately licensed service.
+ * Unconfigured/off lookups return no answer, not a fabricated location.
  *
  * Nothing here decides anything. A lookup is evidence for the person
  * approving a venue, set beside the map; an address OpenStreetMap does not
@@ -23,7 +21,7 @@ export interface Point {
   lng: number;
 }
 
-const PUBLIC_NOMINATIM = "https://nominatim.openstreetmap.org";
+const PUBLIC_NOMINATIM = "nominatim.openstreetmap.org";
 
 /** Inside the install's country, roughly: its bounding box (lib/region.ts). */
 export function inCountry(p: Point): boolean {
@@ -83,23 +81,18 @@ export function areaMatches(area: string, place: string): boolean {
 /** The geocoder to ask, or null when this install looks nothing up. */
 function geocoder(): string | null {
   const setting = process.env.MYSENAM_GEOCODER?.trim();
-  if (setting === "off") return null;
-  return (setting || PUBLIC_NOMINATIM).replace(/\/+$/, "");
+  if (!setting || setting === "off") return null;
+  try {
+    const url = new URL(setting);
+    if (!["http:", "https:"].includes(url.protocol) || url.hostname.replace(/\.$/, "") === PUBLIC_NOMINATIM || url.username || url.password || url.search || url.hash) return null;
+    return url.href.replace(/\/+$/, "");
+  } catch { return null; }
 }
 
 export function geocoderOn(): boolean {
   return geocoder() !== null;
 }
 
-// One request a second to the public server, from this process.
-let nextSlot = 0;
-async function takeTurn(url: string): Promise<void> {
-  if (!url.startsWith(PUBLIC_NOMINATIM)) return;
-  const now = Date.now();
-  const at = Math.max(now, nextSlot);
-  nextSlot = at + 1100;
-  if (at > now) await new Promise((resolve) => setTimeout(resolve, at - now));
-}
 
 // The same address is looked up as the applicant types and again when they
 // send the form; the answer will not have changed.
@@ -111,7 +104,6 @@ async function ask(path: string, params: Record<string, string>): Promise<unknow
   if (!base) return null;
   const url = `${base}${path}?${new URLSearchParams({ format: "jsonv2", "accept-language": "en", ...params })}`;
   if (cache.has(url)) return cache.get(url);
-  await takeTurn(url);
   try {
     const res = await fetch(url, {
       headers: { "User-Agent": `${siteName()} venue check (${baseUrl()})` },
@@ -136,7 +128,7 @@ export async function findAddress(query: string): Promise<(Point & { label: stri
   const first = Array.isArray(found) ? (found[0] as { lat?: string; lon?: string; display_name?: string }) : null;
   if (!first?.lat || !first.lon) return null;
   const point = { lat: Number(first.lat), lng: Number(first.lon) };
-  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return null;
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng) || !inCountry(point)) return null;
   return { ...point, label: first.display_name ?? q };
 }
 
@@ -148,8 +140,7 @@ export async function placeAt(p: Point): Promise<string | null> {
   return found?.display_name ?? null;
 }
 
-/** For tests: forget earlier answers and the public server's queue. */
+/** For tests: forget earlier answers. */
 export function resetGeocoder(): void {
   cache.clear();
-  nextSlot = 0;
 }

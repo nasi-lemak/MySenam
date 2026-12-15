@@ -119,14 +119,14 @@ describe("asking the map", () => {
     quiet.mockRestore();
   });
 
-  it("keeps to one request a second on OpenStreetMap's own server", async () => {
+  it("does not use the public Nominatim instance by default or as an explicit endpoint", async () => {
     delete process.env.MYSENAM_GEOCODER;
-    expect(geocoderOn()).toBe(true);
     answer({ display_name: "Somewhere" });
-    const started = Date.now();
-    await placeAt({ lat: 3, lng: 101 });
-    await placeAt({ lat: 3.1, lng: 101 });
-    expect(Date.now() - started).toBeGreaterThanOrEqual(1000);
-    expect(asked[0]).toMatch(/^https:\/\/nominatim\.openstreetmap\.org\/reverse\?/);
+    expect(geocoderOn()).toBe(false);
+    expect(await placeAt({ lat: 3, lng: 101 })).toBeNull();
+    process.env.MYSENAM_GEOCODER = "https://nominatim.openstreetmap.org";
+    expect(geocoderOn()).toBe(false);
+    expect(await findAddress("Jalan Cheras")).toBeNull();
+    expect(asked).toEqual([]);
   });
 });
