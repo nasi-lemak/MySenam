@@ -1292,10 +1292,12 @@ contacts nobody.
 separately, a declared adult with a confirmed email may let it count in the
 band venues see in
 [Fill My Empty Courts](pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour):
-only as one of at least five distinct accounts for that area, activity and
-date, never with a name, contact, times or budget (`src/lib/court-fill-demand.ts`).
-Turning it off, removing the request or the request ending takes it out. It is
-not consent to marketing, which stays each venue's own.
+only as one of at least ten distinct accounts for that area, activity and
+date, as a coarse band, from the day after it is let count, never with a name,
+contact, times or budget (`src/lib/court-fill-demand.ts`;
+[the privacy review](../architecture/privacy.md#venues-demand-the-privacy-review)).
+Turning it off, removing the request or the request ending takes it out at
+once. It is not consent to marketing, which stays each venue's own.
 
 The page is private: never cached, indexed or sent as a referrer.
 

@@ -1043,12 +1043,11 @@ migrations 0424 and 0426).
   an earliest and latest start, a length, how many are coming, the most each
   will pay if given, when it ends, and whether it counts in venues' demand. No
   point, address, contact, free text or other person.
-- **Who sees what:** only the account. A venue's manager sees a band of how many
-  distinct accounts let a request count for its area, activity and date
-  (nothing under five), never which, nor their times or budgets
+- **Who sees what:** only the account. A venue's manager sees a coarse band of
+  how many distinct accounts let a request count for its area, one activity
+  and one date (nothing under ten), never which, nor their times or budgets
   ([Fill My Empty Courts](../features/pricing.md#fill-my-empty-courts-a-code-for-an-empty-hour));
-  that band is suppression, not anonymity (S45 in
-  [known limitations](../roadmap/known-limitations.md#make-it-happen-and-fill-my-empty-courts)).
+  how and why is the [review below](#venues-demand-the-privacy-review).
   Counting is a separate yes per request, for declared adults with a confirmed
   email; it is not consent to marketing.
 - **Export:** in *Download my data* (`playIntents`).
@@ -1057,6 +1056,60 @@ migrations 0424 and 0426).
   request or withdrawing it from venues' demand is never refused by a rate
   limit; only saving and agreeing are counted
   ([rate limiting](security.md#rate-limiting); `tests/play-intents.test.ts`).
+
+#### Venues' demand: the privacy review
+
+Reviewed on 15 December 2026 for the owner's direction D6
+([ADR 0113](decisions/0113-fill-my-empty-courts-by-unused-court-hours.md));
+the code is `venueDemandBand` in `src/lib/court-fill-demand.ts`, the tests are
+in `tests/court-fill.test.ts` (*the privacy of demand*). Withholding small
+numbers alone is not anonymity, so the band is built to give as little as it
+can and still say something to a venue. It is not a formal guarantee
+(nothing here is differential privacy), and what remains is S45 and S58 in
+[known limitations](../roadmap/known-limitations.md#make-it-happen-and-fill-my-empty-courts).
+
+- **What goes in:** for each request that counts, only its account, area,
+  activity and date, and when it was let count. Its times, length, party size
+  and budget are held for the player and never read for demand. Only declared
+  adults with a confirmed email can let one count.
+- **What comes out:** one band for one fixed bucket (the venue's own area, one
+  activity, one date in the next seven days), to the venue's managers on the
+  marketplace, on screen only: 10–24, 25–49 or 50+ distinct accounts, nothing
+  under ten. No count, name, id, time, budget or contact. Two requests by one
+  account count once.
+- **Small cohorts and individuals:** nothing under ten, and the bands are wide
+  and fixed, so a reading says "between 10 and 24", never which ten or more,
+  and never that a known person is among them.
+- **Overlapping filters and differencing between them:** the buckets never
+  overlap or nest. The area is the venue's own, never a parameter; the activity
+  is exactly one (no "every activity"); the date is exactly one (no range, no
+  hour). There is no larger bucket to subtract a smaller one from, so two
+  readings cannot be differenced to a finer number. A business's branches in
+  one area read the same bucket.
+- **Repeated queries and differencing over time:** agreements enter once a
+  day, all together: a request counts from the start of the venue's day after
+  it was let count (re-agreeing too, never back-dated), so reading the band
+  before and after one person agrees shows nothing on the day, and the next
+  day's band holds everybody who agreed that day. A venue reads at most 40
+  bands a day whoever reads them (`courtFillDemand`, [rate limiting](security.md#rate-limiting)),
+  so a bucket cannot be watched hour by hour across a week; past that the band
+  is withheld and the hours still shown.
+- **Withdrawal:** turning it off, removing the request, the request ending at
+  its latest start, or erasing the account takes it out of the very next
+  reading, and is never refused by a rate limit. A withdrawal that takes a
+  bucket across a band's edge can therefore be seen when it happens by
+  somebody watching, within the venue's 40 readings a day; withdrawal leaving
+  at once is the owner's rule, and outranks hiding it.
+- **Marketing:** letting a request count is not consent to hear from any venue.
+  A code reaches customers only through the venue's own marketing email, which
+  goes only to those who agreed to hear from that venue and confirmed it
+  ([news from venues](../integrations/messaging.md#news-from-venues-marketing-email)); demand is not a list, and nobody in it can
+  be written to.
+- **Retention:** no reading of the band, and no count, is stored. When a
+  request was let count is held on the request and goes with it (at its latest
+  start, by its owner, with the account). The rate limit's counter holds the
+  venue's id only. The activity log records offers, never demand.
+- **Leaving the country:** nothing; it is read from the install's own database.
 
 ### Ratings
 

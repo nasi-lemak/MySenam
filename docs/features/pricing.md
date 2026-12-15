@@ -594,52 +594,106 @@ until *Create code*; the activity log says which code it was copied from
 
 On *Occupancy* a manager (never the desk; on the marketplace only; for a
 branch they may act for, after the dashboard's own two-factor and branch
-checks) chooses a publicly listed venue, an activity and a date in the next
-seven days (`GET /api/admin/court-fill`, `src/lib/court-fill.ts`). What it shows
-is read from the booking board itself (`getAvailability`: opening and special
-hours, outages, linked courts, holds, notice and rosters):
+checks) chooses a publicly listed venue, one activity and a date in the next
+seven days (`GET /api/admin/court-fill`, `src/lib/court-fill.ts`; the
+arithmetic in `src/lib/court-fill-capacity.ts`;
+[ADR 0113](../architecture/decisions/0113-fill-my-empty-courts-by-unused-court-hours.md)).
+Everything it shows is read from the booking board customers book from
+(`getAvailability`): the opening hours, hours from a date and special hours
+for one date, a court out of service, blocks, a competition's and a class's
+time, bookings and temporary holds (a lapsed hold is let go before the read),
+notice, rosters, and each court's booking rules (when bookings start, their
+lengths, buffers). Only ordinary courts count: held whole, staffed, needing no
+sign-off, not sold by the game or by lane.
 
-- **Free court-hours.** For each hour on the hour, how many of the venue's
-  ordinary courts for the activity (held whole, staffed, needing no sign-off,
-  not sold by the game or by lane) a one-hour booking could take now, and in
-  all against the hours those courts are open: the day's unused capacity, not a
-  sample. A date further ahead than the venue takes bookings has none, and says
-  so.
-- **The cheapest free court's price for that hour**, as the board prices it
-  (mandatory lights in), and whether the hour is off-peak on every court of the
-  activity by each court's rates on that date.
-- **Consented demand** for the venue's area, activity and date: distinct
-  accounts that let a saved [Make It Happen](matchmaking.md#make-it-happen)
-  request count, declared adults with a confirmed email, shown only as a band
-  (5–9, 10–19, 20–49, 50+) and nothing under five. No name, id, exact count,
-  time, budget or contact reaches the venue, and nothing narrows it beyond
-  area, activity and date. It says some people want to play that day, not at
-  which hour, and not that they will book.
+- **Unused court-hours.** The time on those courts a customer could still
+  book (from each start the board offers, as long as the court lets a booking
+  run from it), against the time they are open (inside their hours, not closed
+  by staff, out of service or held for a competition). A gap shorter than the
+  court's shortest booking, or before its first start, is not unused time.
+  Courts that share a floor are never counted twice: at each moment the figure
+  is the most of the free courts that could be booked at once (`court_spaces`,
+  the rows the database refuses a double booking by), so a free pitch over two
+  free halves is two court-hours an hour, not three. Each activity's figures
+  are its own; a floor sold for two activities appears in each. A date further
+  ahead than the venue takes bookings has none, and says so.
+- **Hours a code could fill**, one for each hour on the hour a booking can
+  start: the offer is for the shortest booking of an hour or more the courts
+  take from there (an hour; 90 minutes where the rules start at 90; where courts
+  differ, the length most of them can be booked for at once), how many of them
+  could be booked for it together now, and the cheapest of them at what a
+  customer is charged for it now, as the quote prices it (mandatory lights,
+  setup and cleanup fees and a minimum charge in), with the part a code comes
+  off (the court time; never lights or fees). An hour cannot have an offer when
+  it is at peak rates on a court that could take it (each court's own peak
+  hours that day), when a last-minute price applies, when it starts sooner than
+  the venue's lead time, or when it has no price.
+- **Consented demand** for the venue's own area, the activity and the date:
+  distinct declared adults with a confirmed email who let a saved
+  [Make It Happen](matchmaking.md#make-it-happen) request count, shown only as
+  a band (10–24, 25–49, 50+), nothing under ten. It is counted once a day:
+  somebody who agrees today counts from tomorrow; somebody who withdraws, or
+  whose request ends or is removed, leaves at once. A venue reads at most 40
+  bands a day, whoever reads them; past that the hours are still shown and the
+  band is not. It says some people want to play that day, not at which hour,
+  and not that they will book. Why it is built so is the
+  [privacy review](../architecture/privacy.md#venues-demand-the-privacy-review).
 
-On a free off-peak hour the manager may review and approve one code (the review
-opens under the hour chosen, as does a social session's draft), ticking
-that they approve it (`POST /api/admin/court-fill`). It is an ordinary
-[promo code](#promo-codes), checked at checkout like any other: 5–30% off, this
-venue and activity, exactly that date and hour, one booking per customer, never
-with another discount, good for as many bookings as courts were free when it
-was approved. Approval checks again, under the venue's lock, that the hour is
-still free, off-peak and at the price shown, allows one code per venue,
-activity, date and hour, and is logged like any code's creation. Base rates do
-not change and nothing is held; a code is withdrawn under promo codes like any
-other.
+**A venue's own limits** (*Your limits for these offers*, managers;
+`PUT /api/admin/court-fill`, `court_fill_settings`, migration 0500): the
+largest discount (20% unless changed, 5–30%), the most bookings one offer is
+good for (10, 1–20) and the latest an offer may be made before its start
+(3 hours, 1–48). The system's bounds are fixed; the demand band's threshold and
+bands are not a venue's to change. Each change is logged (`settings.changed`).
+
+On an hour that can have one, the manager may review and approve one code (the
+review opens under the hour chosen, as does a social session's draft): it says
+what a customer pays with the discount chosen and for how many bookings it is
+good, and the manager ticks that they approve it (`POST /api/admin/court-fill`).
+It is an ordinary [promo code](#promo-codes), checked at checkout like any
+other: up to the venue's largest discount, this venue and activity, exactly
+that date and time, one booking per customer, never with another discount,
+good for as many bookings as courts are free when it is approved, up to the
+venue's limit. Approval reads the board, the prices, the peak hours and the
+venue's limits again under the venue's lock and refuses, saying what changed:
+no court free any more, peak now, a last-minute price, too soon, above the
+venue's limit, the price changed (with the price now), or an offer already
+made for that time (one per venue, activity, date and hour). It is logged like
+any code's creation. Base rates do not change and nothing is held; a code is
+withdrawn under promo codes like any other.
+
+**Checked again when a customer uses it** (`src/lib/court-fill-redeem.ts`,
+in `quotePromo` and so in the booking's claim): the code keeps, for each of the
+activity's ordinary courts off-peak at that time when approved, what its court
+time cost then. It goes only on court time on one of those courts (not a class
+place, a lane or a court needing a sign-off), at a time still off-peak there
+by the peak hours now, at a price no higher than when approved. A price that has
+gone down takes the percent off the lower price. A price gone up, or the time
+made peak, refuses the code and says why; the booking is then refused with the
+price now rather than charged quietly
+([ADR 0054](../architecture/decisions/0054-money-paid-never-above-price-and-no-silent-price.md)).
+That a court is still free is the booking's own check: a code never books a
+court that has sold. Offers approved before migration 0500 kept nothing to
+check against and are checked as any code is.
 
 Giving the code out is the manager's: the panel links to the venue's marketing
-email, which goes only to customers who agreed to hear from that venue, within
-its own limits; demand is not a list of people and nobody in it can be written
-to. The panel can also draft the text of a social session to copy; nothing is
+email, which goes only to customers who agreed to hear from that venue and
+confirmed it, within its own limits; demand is not a list of people, nobody in
+it can be written to, and letting a request count is not agreeing to a venue's
+news. The panel can also draft the text of a social session to copy; nothing is
 scheduled or sent.
 
-The history lists the venue's codes for the last 30 days and the next week (100
-at most) with their uses and the bookings that stand on each code, their
-recorded discount and booked value (time added included), read by the same rule
-and query as the period report's promotions (`promoOutcomes` in
-`src/lib/demand-report.ts`, [reporting](reporting.md)): what happened with each
-code, not bookings it caused. Nothing here measures bookings that would not have happened anyway.
+**What the offers came to.** The history lists the venue's offers for the last
+30 days and the next week (100 at most), and their totals: how many were made;
+how many went out in a venue email (one whose subject or text carried the
+code) and to how many people; how many were used; the bookings that stand on
+each code (confirmed, not a test, not still held), what they are charged after
+the code (time added included), the discount given, and the same bookings at
+full price, read by the same rule and query as the period report's promotions
+(`promoOutcomes` in `src/lib/demand-report.ts`, [reporting](reporting.md)). It
+says plainly that a booking on a code might have been made anyway at full price:
+nothing here measures bookings a code won or money it earned, and nothing
+compares hours with and without one.
 
 ## Discounts together
 
