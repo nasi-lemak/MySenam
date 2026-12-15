@@ -355,6 +355,14 @@ export default function AccountHub({ initial = null, playIntentEnabled = false }
         <MyMakeups />
         {/* Their matches in tournaments, leagues, ladders and team leagues, soonest first (components/MyMatches.tsx). */}
         <MyMatches />
+        {/* Competitions entered and not over (a tournament entry, a box league or ladder place) are on Play, under *Your
+            play*; here are their matches once drawn, and below the past ones (docs/features/booking.md#bookings-on-the-account). */}
+        <p className="text-sm text-fg-muted" data-testid="competitions-on-play">
+          {t("hub.competitionsOnPlay")}{" "}
+          <Link href="/play#your-competitions" className="font-medium text-primary underline">
+            {t("hub.competitionsOnPlayLink")}
+          </Link>
+        </p>
         <MyWaitlist phone={user.phone} />
 
         {past.length > 0 && <PastBookings t={t} past={past} counterRefunds={counterRefunds} />}

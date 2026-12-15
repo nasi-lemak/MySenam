@@ -921,18 +921,21 @@ function MyGames({
   // each, opened on a tap; games that have started out of the way, shown on asking (a no-show is marked there).
   const upcoming = mine.hosting.filter((g) => !started(g));
   const past = mine.hosting.filter(started);
+  // The games they play in the same way: one that has started is no longer waiting for anybody, so it is folded with the past.
+  const playingNow = mine.playing.filter((g) => !started(g));
+  const playedPast = mine.playing.filter(started);
   const nextOfSeries = new Map<number, number>();
   for (const g of upcoming) if (g.seriesId !== null && g.status !== "cancelled" && !nextOfSeries.has(g.seriesId)) nextOfSeries.set(g.seriesId, g.id);
   const [opened, setOpened] = useState<Set<number>>(() => new Set(focus !== null ? [focus] : []));
-  const [showPast, setShowPast] = useState(() => focus !== null && past.some((g) => g.id === focus));
+  const [showPast, setShowPast] = useState(() => focus !== null && [...past, ...playedPast].some((g) => g.id === focus));
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
   // A game picked out in the address (a roll call shared, a reminder's link) is opened wherever it is.
   useEffect(() => {
     if (focus === null) return;
     setOpened((o) => (o.has(focus) ? o : new Set(o).add(focus)));
-    if (mine.hosting.some((g) => g.id === focus && started(g))) setShowPast(true);
-  }, [focus, mine.hosting]);
+    if ([...mine.hosting, ...mine.playing].some((g) => g.id === focus && started(g))) setShowPast(true);
+  }, [focus, mine.hosting, mine.playing]);
   const folded = (g: OpenGame) => g.seriesId !== null && nextOfSeries.get(g.seriesId) !== g.id && g.id !== focus;
   const hostedCard = (g: OpenGame) => (
         <div
@@ -948,7 +951,12 @@ function MyGames({
               {g.waiting > 0 && ` · ${t("games.waitingCount", { n: g.waiting })}`}
               {g.visibility === "private" && ` · ${t("games.private")}`}
             </span>
-            {g.status === "open" ? (
+            {/* A game that has started takes no answers, so nothing is offered that the server would refuse. */}
+            {started(g) && g.status !== "cancelled" ? (
+              <span className="text-xs text-slate-500" data-testid={`started-${g.id}`}>
+                {t("games.glance.started")}
+              </span>
+            ) : g.status === "open" ? (
               <button onClick={() => void act(`/api/games/${g.id}`, { action: "close" })} className={small}>
                 {t("games.close")}
               </button>
@@ -977,7 +985,9 @@ function MyGames({
                         ((g.players ?? []).some((q) => q.pairOf === p.id) || (g.emailInvites ?? []).some((x) => x.pairOf === p.id && !x.withdrawn)) &&
                         ` · ${t("games.pair.plusFriend")}`}{" "}
                       ·{" "}
-                      {p.status === "requested"
+                      {(p.status === "requested" || p.status === "waitlisted" || p.status === "invited" || p.status === "offered") && started(g)
+                        ? t("games.glance.startedUnanswered")
+                        : p.status === "requested"
                         ? t("games.wantsToJoin")
                         : p.status === "invited" || p.status === "waitlisted" || p.status === "offered"
                           ? t(`games.status.${p.status}`)
@@ -990,7 +1000,7 @@ function MyGames({
                       {(p.noShowStatus === "reversed" || p.noShowStatus === "withdrawn") && ` · ${t("ppl.host.off")}`}
                       {p.toConfirm && ` · ${t("move.toConfirm")}`}
                     </span>
-                    {(p.status === "requested" || (p.status === "waitlisted" && g.joined + g.held < g.spots)) && (
+                    {!started(g) && (p.status === "requested" || (p.status === "waitlisted" && g.joined + g.held < g.spots)) && (
                       <>
                         <button onClick={() => void act(`/api/games/${g.id}/players/${p.id}`, { action: "accept" })} className={answer("primary")}>
                           {t("games.accept")}
@@ -1086,47 +1096,7 @@ function MyGames({
           {g.status !== "cancelled" && <MessagesLink kind="game" id={g.id} what="game" />}
         </div>
   );
-  return (
-    <section className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4">
-      <h2 className="font-semibold text-brand-900">{t("games.mineTitle")}</h2>
-      {mine.noShows > 0 && (
-        <p className="text-sm text-amber-800">{t("games.noShowWarning", { n: mine.noShows, max: mine.maxNoShows })}</p>
-      )}
-      {(mine.marks ?? []).length > 0 && <MyMarks t={t} marks={mine.marks} act={act} max={mine.maxNoShows} />}
-      {upcoming.filter((g) => !folded(g)).map(hostedCard)}
-      {upcoming.some(folded) && (
-        <div className="space-y-1" data-testid="later-dates">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("games.glance.later")}</h3>
-          {upcoming.filter(folded).map((g) =>
-            opened.has(g.id) ? (
-              hostedCard(g)
-            ) : (
-              <button
-                key={g.id}
-                onClick={() => setOpened((o) => new Set(o).add(g.id))}
-                aria-expanded={false}
-                className="flex w-full items-center justify-between rounded-lg bg-white px-3 py-2 text-left text-sm shadow-sm hover:ring-1 hover:ring-brand-300"
-                data-testid={`hosted-line-${g.id}`}
-              >
-                <span>
-                  {t("games.glance.line", { when: `${shortDate(g.date, t.locale, true)} ${formatHour(g.startHour, t.locale)}`, in: gamePlaces(g).playing, spots: gamePlaces(g).of })}
-                  {g.status === "cancelled" && ` · ${t("games.cancelled")}`}
-                </span>
-                <span aria-hidden="true" className="text-slate-500">›</span>
-              </button>
-            )
-          )}
-        </div>
-      )}
-      {past.length > 0 && (
-        <div className="space-y-2">
-          <button onClick={() => setShowPast((on) => !on)} aria-expanded={showPast} className="text-xs font-medium text-brand-700 underline" data-testid="past-games">
-            {showPast ? t("games.glance.hidePast") : t.plural("games.glance.showPast", past.length)}
-          </button>
-          {showPast && past.map(hostedCard)}
-        </div>
-      )}
-      {mine.playing.map((g) => (
+  const playingCard = (g: OpenGame) => (
         <div
           key={g.id}
           id={`game-${g.id}`}
@@ -1135,7 +1105,10 @@ function MyGames({
         >
           <span>
             {t("games.playing")}: {g.venueName}, {g.courtName}, {when(g)} · {t("games.hostedBy", { name: g.hostName })} ·{" "}
-            {g.mine?.status === "requested"
+            {/* Started: no longer waiting for an answer, whatever it was asked. */}
+            {g.mine?.status !== "accepted" && started(g)
+              ? t("games.glance.started")
+              : g.mine?.status === "requested"
               ? t("games.asked", { name: g.hostName })
               : g.mine?.status === "waitlisted"
                 ? t("games.waitlisted")
@@ -1215,7 +1188,49 @@ function MyGames({
             </div>
           )}
         </div>
-      ))}
+  );
+  return (
+    <section className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4">
+      <h2 className="font-semibold text-brand-900">{t("games.mineTitle")}</h2>
+      {mine.noShows > 0 && (
+        <p className="text-sm text-amber-800">{t("games.noShowWarning", { n: mine.noShows, max: mine.maxNoShows })}</p>
+      )}
+      {(mine.marks ?? []).length > 0 && <MyMarks t={t} marks={mine.marks} act={act} max={mine.maxNoShows} />}
+      {upcoming.filter((g) => !folded(g)).map(hostedCard)}
+      {upcoming.some(folded) && (
+        <div className="space-y-1" data-testid="later-dates">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("games.glance.later")}</h3>
+          {upcoming.filter(folded).map((g) =>
+            opened.has(g.id) ? (
+              hostedCard(g)
+            ) : (
+              <button
+                key={g.id}
+                onClick={() => setOpened((o) => new Set(o).add(g.id))}
+                aria-expanded={false}
+                className="flex w-full items-center justify-between rounded-lg bg-white px-3 py-2 text-left text-sm shadow-sm hover:ring-1 hover:ring-brand-300"
+                data-testid={`hosted-line-${g.id}`}
+              >
+                <span>
+                  {t("games.glance.line", { when: `${shortDate(g.date, t.locale, true)} ${formatHour(g.startHour, t.locale)}`, in: gamePlaces(g).playing, spots: gamePlaces(g).of })}
+                  {g.status === "cancelled" && ` · ${t("games.cancelled")}`}
+                </span>
+                <span aria-hidden="true" className="text-slate-500">›</span>
+              </button>
+            )
+          )}
+        </div>
+      )}
+      {playingNow.map(playingCard)}
+      {past.length + playedPast.length > 0 && (
+        <div className="space-y-2">
+          <button onClick={() => setShowPast((on) => !on)} aria-expanded={showPast} className="text-xs font-medium text-brand-700 underline" data-testid="past-games">
+            {showPast ? t("games.glance.hidePast") : t.plural("games.glance.showPast", past.length + playedPast.length)}
+          </button>
+          {showPast && past.map(hostedCard)}
+          {showPast && playedPast.map(playingCard)}
+        </div>
+      )}
       {confirmDialog}
       {askDialog}
     </section>

@@ -1094,6 +1094,22 @@ expires after fourteen need the clock and are tested below the browser; and
 a swap during a day's first round is refused where the swapped match feeds a
 next-round fixture scheduled right after it.
 
+### The staging walk of 15 December 2026
+
+**B232 (open in part). React hydration error 418 now and then on `/admin`, `/teams` and `/search`.** The walk of
+build `3cafbeb` saw it about five times (`/admin` twice in about twenty loads, `/teams` twice in four, `/search` once),
+each while the page was loading, and a repeat of `/teams` in either time zone showed none. One cause was found and
+fixed: the search page and a venue's grid drew the tab's stored choice of who is taking part in their first drawing,
+which the server, having no tab, cannot do; they now read it once in the browser and search after it
+(`src/components/WhoTakesPart.tsx`; `tests/components/who-takes-part.test.tsx`). Whether that was the walk's `/search`
+error is not proved. For `/teams` and `/admin` nothing was reproduced, and these are the candidates still to rule out,
+none of them proved: the dashboard's sign-in placeholder reading the address (`window.location.search`) where the server
+cannot; `useAddressed` reading the address when its state is first made; `use(loadDictionary)` in `WithDictionary` and
+`useStaffT` for a page in a language other than English (a dictionary resolved on one side and not the other); and
+`todayISO()` drawn on the search page within moments of midnight. Next step: a hydration check in the browser
+scenarios that fails on error 418 and names the component (React's development build), on each of these pages.
+The walk's other console errors are fixed (below, *fixed since the audit*).
+
 ### Forfeits, officials and ladders
 
 ([Team league forfeits](../features/tournaments.md#team-leagues), [officials and
@@ -2859,6 +2875,12 @@ IDs are not reused. Each fix came with the test recommended above.
 | B184 | Found in the reporting review of 14 December 2026 and fixed on 15 December 2026: `competitionAttendanceReport`'s SQL is tested against a database, with entries and withdrawals, no-shows, cancelled and void fixtures, several competitions of each kind in and out of the period, and another venue's identical data left out | `tests/competition-report.test.ts` |
 | B185 | Found in the reporting review of 14 December 2026 and fixed on 15 December 2026 as the owner decided (D16): in-use hours are clipped to each piece of floor's open hours (special hours and hours from a date included), so no court reads over 100%; a staff booking outside them is counted apart (*outside opening hours*); a class session's time, with or without enrolments, and a competition's court booking are programme capacity, neither sellable nor paid utilisation (`measureUse` in `src/lib/reports.ts`) | `tests/report-definitions.test.ts` (*capacity: every court-floor hour accounted for once*) |
 | B186 | Found in the reporting review of 14 December 2026 and fixed on 15 December 2026: the *hours sold by time of day* chart, its busiest-hour line and its table label an hour past midnight *1:00 AM +1*, as the week grid does, with a note saying what *+1* means | `tests/components/report-answers.test.tsx` (*marks hours past midnight +1*, *the week grid past midnight*) |
+| B227 | Found by the staging walk of 15 December 2026 and fixed the same day: the *Test accounts* card made its games, Nadia's request, the tournament and the box league once, at dates that then passed, so a walk a few days later found nothing to come. Every press now keeps them current: a fresh game for Hafiz and Siti where theirs has started or been cancelled (with Nadia's request to join his), a fresh tournament where the last has closed its entries, a fresh league where the last has started; while one is still to come nothing is made twice (`keepCurrent` in `src/lib/personas.ts`) | `tests/personas.test.ts` (*pressed again weeks later*, the clock moved on four weeks) |
+| B228 | Found by the staging walk of 15 December 2026 and fixed the same day: on `/games`, a game that had started still offered *Accept*, *Decline* and *Stop the game*, which the server refuses, and was listed among the player's games to come or waiting. It now says *This game has started*, offers no answer, says a request left unanswered was not answered before the start, and is folded with the past games | `tests/components/games-screens.test.tsx` (*offers nothing the server would refuse on a game that has started*) |
+| B229 | Found by the staging walk of 15 December 2026 and fixed the same day: the day list offered *No-show?* on a booking not yet started (the server refuses it), and its question named a menu that is not there (*Venues & staff → Cancellations*). It is offered from the booking's start, and the question names the tab as the account's menu shows it | `tests/components/bookings-tab.test.tsx` (*offers no-show only once the booking has started*, *names where strikes are counted*) |
+| B230 | Found by the staging walk of 15 December 2026 and fixed the same day: dates were shown as ISO dates (`2026-12-29`) on the day list's empty day, the tournaments and leagues lists, staff promo codes, a team's invitations, history and fixtures, and the coach's private page and time off. They are in words through `longDate` (`src/lib/region.ts`) | `tests/components/staff-dates-in-words.test.tsx`, `tests/components/teams-ui.test.tsx`, `tests/coach-record.test.ts` |
+| B231 | Found by the staging walk of 15 December 2026 and fixed the same day: an invitation to a team by email could only be opened from the email's link, so an invitee signed in on another device saw nothing waiting. It is now listed on the invitee's `/teams` page, for an account whose confirmed address is the one it went to, and accepted there by the same rules (both sides agree, a declared adult, a child only through a guardian's account) ([teams](../features/tournaments.md#teams)) | `tests/teams.test.ts` (*by email waits on the invitee's own teams page*, *list the invitations by email waiting for an account*), `tests/components/teams-ui.test.tsx` |
+| B232, in part | Found by the staging walk of 15 December 2026 and fixed the same day, except the hydration errors still open ([above](#the-staging-walk-of-15-december-2026)): the organiser's group page logged a `409` from `GET /api/groups/:id/youth` on every load while youth messaging is off (now `200` with `enabled: false`; still `404` to anybody else, and changing anything still `409`); signed-out pages asked `/api/opponents` and `/api/my/people` and logged `401`s (they no longer ask); the search page drew a stored choice of who is taking part on its first drawing | `tests/youth-interim-safeguards.test.ts`, `tests/components/who-takes-part.test.tsx`, `tests/components/opponents.test.tsx` |
 
 #### Business-process audit, 6 November 2026
 

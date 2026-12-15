@@ -12,7 +12,9 @@ import { ADMIN_SESSION_COOKIE, authenticateAdmin, createAdminSession, ensureBoot
 import { authenticate } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { holdStrandedBookings, releaseExpiredHolds } from "../src/lib/holds";
+import { gameById, myGames } from "../src/lib/games";
 import { makePersonas, personaState, PERSONA_DOMAIN } from "../src/lib/personas";
+import { addDays, isPastSlot, todayISO } from "../src/lib/time";
 import { POST as personasPost } from "../src/app/api/admin/personas/route";
 
 let adminId: number;
@@ -145,5 +147,78 @@ describe("test accounts for a staging install", () => {
     expect(logged[0]).toMatchObject({ action: "personas.renewed", admin_id: adminId });
     expect(logged[0].detail).toContain("6 test accounts");
     expect(logged.some((l) => l.detail.includes(password))).toBe(false);
+  }, MAKING);
+
+  it("pressed again weeks later, make fresh games, a request, a tournament and a box league still to come, and nothing twice that day (B227)", async () => {
+    process.env.MYSENAM_SYNTHETIC_DATA = "on";
+    const id = async (key: string) => ((await getDb().prepare("SELECT id FROM users WHERE email = ?").get(`persona-${key}@${PERSONA_DOMAIN}`)) as { id: number }).id;
+    const [nadia, hafiz, siti] = [await id("newcomer"), await id("regular"), await id("competitor")];
+    const games = () => count("SELECT COUNT(*)::int AS n FROM open_games WHERE host_id IN (?, ?)", hafiz, siti);
+    const tournaments = () => count("SELECT COUNT(*)::int AS n FROM tournaments WHERE name LIKE 'Staging Open%'");
+    const leagues = () => count("SELECT COUNT(*)::int AS n FROM leagues WHERE name = 'Staging box league'");
+    const ladders = () => count("SELECT COUNT(*)::int AS n FROM ladders WHERE name = 'Staging ladder'");
+    const before = { games: await games(), tournaments: await tournaments(), leagues: await leagues(), ladders: await ladders() };
+    expect(before).toEqual({ games: 2, tournaments: 1, leagues: 1, ladders: 1 });
+
+    // Four weeks on: the games have been played, the tournament has begun, the league's season is under way or past.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Date.now() + 28 * 86_400_000));
+    try {
+      const today = todayISO();
+      const upcoming = async (host: number) => (await myGames(host)).hosting.filter((g) => g.status === "open" && !isPastSlot(g.date, g.startHour, g.timeZone));
+      expect(await upcoming(hafiz)).toEqual([]);
+      expect(await upcoming(siti)).toEqual([]);
+
+      const result = await makePersonas({ adminId });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.again).toBe(true);
+      expect(result.missed).toEqual([]);
+      expect(result.made).toEqual(
+        expect.arrayContaining([
+          "Hafiz's open game (he decides who joins)",
+          "Nadia asking to join Hafiz's game",
+          "Siti's open game (anybody may join at once)",
+          "A badminton tournament taking entries",
+          "Siti Lim entered in the tournament",
+          "Hafiz Hamid entered in the tournament",
+          "A badminton box league",
+          "Siti in the box league",
+        ])
+      );
+      // A game of each still to come, Nadia's request waiting on Hafiz's: the past ones are kept as history.
+      const [his] = await upcoming(hafiz);
+      const [hers] = await upcoming(siti);
+      expect(his && hers).toBeTruthy();
+      expect(his.date >= today && hers.date >= today).toBe(true);
+      expect((await gameById(his.id))?.autoAccept).toBe(false);
+      expect(await count("SELECT COUNT(*)::int AS n FROM open_game_players WHERE game_id = ? AND user_id = ? AND status = 'requested'", his.id, nadia)).toBe(1);
+      expect((await myGames(nadia)).playing.map((g) => g.id)).toContain(his.id);
+      // The tournament takes entries and has not begun; the league's season is still to start; the ladder is the same.
+      const open = (await getDb()
+        .prepare("SELECT id, starts_on, entries_close_on FROM tournaments WHERE name LIKE 'Staging Open%' AND status = 'open' AND starts_on > ? ORDER BY id DESC")
+        .all(today)) as { id: number; starts_on: string; entries_close_on: string }[];
+      expect(open).toHaveLength(1);
+      expect(open[0].entries_close_on >= today).toBe(true);
+      expect(open[0].starts_on).toBe(addDays(today, 21));
+      expect(await count("SELECT COUNT(*)::int AS n FROM tournament_entries WHERE tournament_id = ? AND user_id IN (?, ?)", open[0].id, hafiz, siti)).toBe(2);
+      expect(
+        await count(
+          "SELECT COUNT(*)::int AS n FROM league_players p JOIN leagues l ON l.id = p.league_id JOIN league_seasons s ON s.league_id = l.id WHERE l.name = 'Staging box league' AND p.user_id = ? AND s.status = 'forming' AND s.starts_on > ?",
+          siti,
+          today
+        )
+      ).toBe(1);
+      const after = { games: await games(), tournaments: await tournaments(), leagues: await leagues(), ladders: await ladders() };
+      expect(after).toEqual({ games: 4, tournaments: 2, leagues: 2, ladders: 1 });
+
+      // Pressed again the same day: everything is still to come, so nothing is made twice.
+      const again = await makePersonas({ adminId });
+      expect(again.ok && again.missed).toEqual([]);
+      expect({ games: await games(), tournaments: await tournaments(), leagues: await leagues(), ladders: await ladders() }).toEqual(after);
+      expect(await count("SELECT COUNT(*)::int AS n FROM open_game_players WHERE game_id = ? AND user_id = ?", his.id, nadia)).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   }, MAKING);
 });

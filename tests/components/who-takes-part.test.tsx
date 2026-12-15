@@ -7,7 +7,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 import SearchClient from "../../src/app/search/SearchClient";
 import BookingBoard from "../../src/components/BookingBoard";
 import { LanguageProvider } from "../../src/components/Language";
-import { NeedsLabel } from "../../src/components/WhoTakesPart";
+import { renderToString } from "react-dom/server";
+import { NeedsLabel, useTaking } from "../../src/components/WhoTakesPart";
 import { translator as makeT } from "../../src/lib/i18n";
 import { addDays, todayISO } from "../../src/lib/time";
 
@@ -130,6 +131,31 @@ describe("choosing who is taking part on the search page", () => {
     expect(searches()[0]).toContain("taking=self");
     expect(screen.getByRole("button", { name: "Myself" }).getAttribute("aria-pressed")).toBe("true");
     expect(badge().textContent).toBe("You: in-person assessment due");
+  });
+
+  it("asks nothing of an account when the page knows nobody is signed in, and forgets a kept choice", async () => {
+    window.sessionStorage.setItem("mysenam.taking", "self");
+    signedIn = false;
+    render(<SearchClient sports={["archery"]} start={{ sport: "archery", date: DATE }} signedOut />);
+    await act(async () => {});
+    expect(fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.startsWith("/api/my/"))).toEqual([]);
+    expect(screen.queryByTestId("taking-picker")).toBeNull();
+    expect(window.sessionStorage.getItem("mysenam.taking")).toBeNull();
+    expect(searches()).toHaveLength(1);
+    expect(searches()[0]).not.toContain("taking=");
+  });
+
+  it("is first drawn as the server draws it, the tab's choice read once in the browser (no hydration mismatch, B232)", async () => {
+    window.sessionStorage.setItem("mysenam.taking", `self,${AISHA}`);
+    function Probe() {
+      const { chosen, read } = useTaking({ lazy: true });
+      return <span data-testid="probe">{`${read ? "read" : "unread"}:${chosen.join(",") || "nobody"}`}</span>;
+    }
+    // The server has no tab: what it draws, and so the browser's first drawing, has nobody chosen.
+    expect(renderToString(<Probe />)).toContain("unread:nobody");
+    render(<Probe />);
+    await act(async () => {});
+    expect(screen.getByTestId("probe").textContent).toBe(`read:self,${AISHA}`);
   });
 
   it("forgets a choice once the account is signed out", async () => {

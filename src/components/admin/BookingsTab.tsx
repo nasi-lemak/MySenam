@@ -10,7 +10,7 @@ import { EnquiriesPanel } from "./EnquiriesPanel";
 import { ChangeTime } from "@/components/ChangeTime";
 import { LessonCoach } from "./LessonCoach";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { addDays, formatHour, todayISO } from "@/lib/time";
+import { addDays, formatHour, isPastSlot, todayISO } from "@/lib/time";
 import { COUNTER_METHODS, HIRE_CONDITIONS, hireOverdue, MAX_DEPOSIT, MAX_HIRE_NOTE, MAX_VENUE_AHEAD_DAYS, PAID_VIA_LABELS } from "@/lib/types";
 import type { BookingStatus, CounterMethod, PaidVia } from "@/lib/types";
 import type { Court, HireCondition, HireRecord } from "@/lib/types";
@@ -19,7 +19,7 @@ import type { DeductionReason, DeductionTreatment } from "@/lib/deposit-deductio
 import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
 import { todayLocal } from "./shared";
 import { isDay, placeParam, setPlaceParams, UpdatedNote, useAddressed, useAutoRefresh } from "./place";
-import { clockTime, money, region } from "@/lib/region";
+import { clockTime, longDate, money, region } from "@/lib/region";
 import { isConcessionPreset } from "@/lib/concessions-shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useTabName } from "./TabNames";
@@ -1105,7 +1105,8 @@ export function BookingsTab({
 
   async function toggleNoShow(code: string, noShow: boolean) {
     // A no-show can cost the customer: past the venue's strike limit, they pay online to book.
-    if (noShow && !(await ask({ title: t("bk.noShowTitle", { code }), body: t("bk.noShowBody"), confirmLabel: t("bk.noShowGo"), cancelLabel: t("c.neverMind") }))) return;
+    // The dialog names where strikes are set by this account's own tab bar (B92): *Venue details* to a branch's staff.
+    if (noShow && !(await ask({ title: t("bk.noShowTitle", { code }), body: t("bk.noShowBody", { place: tabName("venues"), section: t("cxl.title") }), confirmLabel: t("bk.noShowGo"), cancelLabel: t("c.neverMind") }))) return;
     setError(null);
     try {
       const res = await fetch("/api/admin/no-show", {
@@ -1907,7 +1908,7 @@ export function BookingsTab({
         </div>
       ) : bookings && bookings.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
-          {t("bk.noBookings", { date })}
+          {t("bk.noBookings", { date: longDate(date, t.locale) })}
         </div>
       ) : bookings && shown.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">{t("p8a.day.noneMatch")}</div>
@@ -2911,6 +2912,9 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
   const clock = useStaffClock();
   if (b.status !== "confirmed") return <span className="text-xs text-slate-500">—</span>;
+  // A no-show is marked once the booking has started, as the server holds to (lib/store.ts setNoShow); one marked stays
+  // offered, to clear. The list is read again as the day goes on, so it appears when the start time comes.
+  const noShowOffered = b.noShow || isPastSlot(b.date, b.startHour, clock.zone(b.venueId));
   // A check-in or no-show sent and not yet answered: said so until the list is read again (OPS-11).
   if (act.pending === `in:${b.code}` || act.pending === `noshow:${b.code}`)
     return (
@@ -2929,13 +2933,15 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
         >
           {t(b.checkInSource === "door" ? "fx9.bk.door" : b.checkInSource === "device" ? "fx9.bk.device" : "fx9.bk.self", { time: clock.time(b.checkedInAt, b.venueId) })} · {t("fx9.bk.confirm")}
         </button>
-        <button
-          onClick={() => act.toggleNoShow(b.code, !b.noShow)}
-          title={b.noShow ? t("bk.clearNoShow") : t("bk.markNoShow")}
-          className={`${CHIP} ${b.noShow ? "bg-red-100 text-red-700 hover:bg-red-200" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-        >
-          {b.noShow ? t("bk.noShow") : t("bk.noShowQ")}
-        </button>
+        {noShowOffered && (
+          <button
+            onClick={() => act.toggleNoShow(b.code, !b.noShow)}
+            title={b.noShow ? t("bk.clearNoShow") : t("bk.markNoShow")}
+            className={`${CHIP} ${b.noShow ? "bg-red-100 text-red-700 hover:bg-red-200" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+          >
+            {b.noShow ? t("bk.noShow") : t("bk.noShowQ")}
+          </button>
+        )}
       </span>
     );
   if (b.checkedInAt)
@@ -2977,17 +2983,19 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
       >
         {t("bk.checkIn")}
       </button>
-      <button
-        onClick={() => act.toggleNoShow(b.code, !b.noShow)}
-        title={b.noShow ? t("bk.clearNoShow") : t("bk.markNoShow")}
-        className={`${CHIP} ${
-          b.noShow
-            ? "bg-red-100 text-red-700 hover:bg-red-200"
-            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-        }`}
-      >
-        {b.noShow ? t("bk.noShow") : t("bk.noShowQ")}
-      </button>
+      {noShowOffered && (
+        <button
+          onClick={() => act.toggleNoShow(b.code, !b.noShow)}
+          title={b.noShow ? t("bk.clearNoShow") : t("bk.markNoShow")}
+          className={`${CHIP} ${
+            b.noShow
+              ? "bg-red-100 text-red-700 hover:bg-red-200"
+              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+          }`}
+        >
+          {b.noShow ? t("bk.noShow") : t("bk.noShowQ")}
+        </button>
+      )}
     </span>
   );
 }

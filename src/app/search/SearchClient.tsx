@@ -79,8 +79,11 @@ export default function SearchClient({
   start = {},
   sports = activityKeys(),
   classes = [],
+  signedOut = false,
 }: {
   start?: SearchStart;
+  /** The page knows nobody is signed in (no session cookie): nothing of an account is asked for. */
+  signedOut?: boolean;
   /** The sports somebody here offers, so nobody searches for one nobody has. */
   sports?: Sport[];
   /** Activities offered only as classes: found on the Classes page, not here. */
@@ -150,7 +153,7 @@ export default function SearchClient({
     opened.current = window.location.pathname;
   }, []);
   // Who is taking part, for an account signed in: this tab only (components/WhoTakesPart.tsx).
-  const { chosen, setChosen, signedIn, people } = useTaking();
+  const { chosen, setChosen, signedIn, people, read: takingRead } = useTaking({ signedOut });
   const taking = takingParam(chosen);
   // Who is taking part, where chosen, says how many; otherwise the count asked.
   const howMany = taking ? taking.split(",").length : counted ? party : 1;
@@ -204,9 +207,10 @@ export default function SearchClient({
     }
   }, [sport, date, fromHour, toHour, duration, area, near, has, sort, taking, howMany, t]);
 
+  // Once the tab's choice of who is taking part has been read (components/WhoTakesPart.tsx), so the first search is the right one.
   useEffect(() => {
-    search();
-  }, [search]);
+    if (takingRead) search();
+  }, [search, takingRead]);
 
   // Every choice into the address as it is made, so Back from a venue, a
   // refresh or a link shared opens this same search (page.tsx reads it back).

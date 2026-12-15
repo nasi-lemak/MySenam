@@ -1369,7 +1369,8 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
                   {p.maxPerCustomer !== null && <span className="block text-xs text-slate-500">{t("cr.perCustomerCount", { n: p.maxPerCustomer })}</span>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-slate-600">
-                  {p.validFrom} → {p.validTo}
+                  {/* In words, as every staff screen writes a day: never 2026-12-15. */}
+                  {p.validFrom === p.validTo ? longDate(p.validFrom, t.locale) : `${longDate(p.validFrom, t.locale)} → ${longDate(p.validTo, t.locale)}`}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right">
                   {p.unusableReason ? (

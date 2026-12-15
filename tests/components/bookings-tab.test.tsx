@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { BookingsTab } from "../../src/components/admin/BookingsTab";
+import { TabNamesProvider } from "../../src/components/admin/TabNames";
+import { addDays, todayISO } from "../../src/lib/time";
 
 /**
  * A booking shows up twice — as a card on a phone and as a table row on a
@@ -63,6 +65,35 @@ describe("a booking at the counter", () => {
       expect(within(card as HTMLElement).getByText(name), `card is missing "${name}"`).toBeTruthy();
       expect(within(row as HTMLElement).getByText(name), `row is missing "${name}"`).toBeTruthy();
     }
+  });
+
+  it("offers no-show only once the booking has started, as the server holds to (staging walk, B229)", async () => {
+    fetchMock.mockImplementation(async () => ({
+      ok: true,
+      json: async () => ({ bookings: [{ ...booking, date: addDays(todayISO(), 1) }], revenue: 25, collected: 25, outstanding: 0 }),
+    }));
+    await show();
+    const card = screen.getByRole("list").querySelector("li")! as HTMLElement;
+    const row = screen.getByRole("table").querySelector("tbody tr")! as HTMLElement;
+    for (const where of [card, row]) {
+      expect(within(where).getByText("check in")).toBeTruthy();
+      expect(within(where).queryByText("no-show?")).toBeNull();
+    }
+  });
+
+  it("names where strikes are counted by this account's own tab bar in the no-show dialog", async () => {
+    render(
+      <TabNamesProvider names={{ venues: "Venue details" }}>
+        <BookingsTab />
+      </TabNamesProvider>
+    );
+    await act(async () => {});
+    const card = screen.getByRole("list").querySelector("li")! as HTMLElement;
+    await act(async () => within(card).getByText("no-show?").click());
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("If you count strikes (Venue details → Cancellations, refunds and no-shows), this counts against their number.");
+    expect(dialog.textContent).not.toContain("Venues & staff → Cancellations)");
+    await act(async () => within(dialog).getByRole("button", { name: "Never mind" }).click());
   });
 
   it("makes the number callable on the card, where a phone is what you are holding", async () => {

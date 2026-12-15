@@ -9,7 +9,7 @@ import { addDays } from "@/lib/time";
 import { type Sport } from "@/lib/types";
 import type { League, LeagueDetail, LeagueMatch, MatchStatus, SeasonStatus } from "@/lib/leagues";
 import type { CompetitionTemplate } from "@/lib/competition-templates";
-import { money, currencySymbol } from "@/lib/region";
+import { longDate, money, currencySymbol } from "@/lib/region";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
@@ -165,8 +165,8 @@ export function LeaguesTab({ venues }: { venues: ManagedVenue[] }) {
                           ? t("lg.stopped")
                           : l.current
                             ? l.current.status === "forming"
-                              ? t("lg.seasonStarts", { n: l.current.number, date: l.current.startsOn })
-                              : t("lg.seasonEnds", { n: l.current.number, date: l.current.endsOn })
+                              ? t("lg.seasonStarts", { n: l.current.number, date: longDate(l.current.startsOn, t.locale) })
+                              : t("lg.seasonEnds", { n: l.current.number, date: longDate(l.current.endsOn, t.locale) })
                             : ""}
                       </span>
                     </span>
@@ -366,7 +366,7 @@ function Manage({
 
         {current?.status === "forming" && (
           <div className="flex flex-wrap items-end gap-3 rounded-lg bg-slate-50 p-3 text-sm">
-            <span className="flex-1">{withStrong(t, "lg.formingNote", { n: current.number, players: l.players }, "date", current.startsOn)}</span>
+            <span className="flex-1">{withStrong(t, "lg.formingNote", { n: current.number, players: l.players }, "date", longDate(current.startsOn, t.locale))}</span>
             {runs && (
               <>
                 <input aria-label={t("q8b.l.startsOn")} type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} className={input} />
@@ -388,7 +388,7 @@ function Manage({
         )}
         {current?.status === "running" && (
           <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 p-3 text-sm">
-            <span className="flex-1">{withStrong(t, "lg.runningNote", { n: current.number, from: current.startsOn }, "to", current.endsOn)}</span>
+            <span className="flex-1">{withStrong(t, "lg.runningNote", { n: current.number, from: longDate(current.startsOn, t.locale) }, "to", longDate(current.endsOn, t.locale))}</span>
             {runs && (
             <button
               onClick={async () => {
