@@ -1,5 +1,6 @@
 "use client";
 
+import { PLAYER_SECTION_TITLE, PLAYER_LIST } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/components/Language";
@@ -43,8 +44,8 @@ export function AlternativeCourtSlots({ query, href, people }: {
     }
   }
   return (
-    <section aria-labelledby="alternative-courts-title" className="space-y-3 rounded-xl border border-line bg-surface p-4" data-testid="alternative-courts">
-      <h2 id="alternative-courts-title" className="text-lg font-bold">{t("journey.altTitle")}</h2>
+    <section aria-labelledby="alternative-courts-title" className="space-y-3" data-testid="alternative-courts">
+      <h2 id="alternative-courts-title" className={PLAYER_SECTION_TITLE}>{t("journey.altTitle")}</h2>
       <p className="text-sm text-fg-muted">{t("journey.altIntro")}</p>
       <div aria-live="polite" className="space-y-2">
         {state.status === "loading" && <p className="text-sm text-fg-muted">{t("journey.altChecking")}</p>}
@@ -53,7 +54,7 @@ export function AlternativeCourtSlots({ query, href, people }: {
         {state.status === "done" && (state.slots.length === 0
           ? <p className="text-sm text-fg-muted">{t("journey.altNone")}</p>
           : <>
-              <ul className="divide-y divide-line rounded-lg border border-line">
+              <ul className={PLAYER_LIST}>
                 {state.slots.map(({ window, result }, i) => (
                   <li key={window.date + ":" + window.kind + ":" + i} className="flex flex-wrap items-center justify-between gap-3 p-3">
                     <div className="min-w-0 flex-1">
