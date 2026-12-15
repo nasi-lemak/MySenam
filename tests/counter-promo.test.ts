@@ -299,6 +299,27 @@ describe("looking a code up at the desk", () => {
     // Withdrawing is never locked: the customer can still cancel.
     expect((await call(customerRoute.DELETE, req(`/api/me/counter-promo?venueId=${hall}`, "DELETE", me.cookie))).body).toEqual({ cancelled: true });
   });
+
+  it("holds wrong codes sent all at once to the same five an account and twenty a venue (S63)", async () => {
+    const me = await customer("0171120022");
+    const got = await issued(me.id, hall, "HELLO5");
+    const wrong = (d: number) => String((Number(got.code) + d) % 1_000_000).padStart(6, "0");
+    const ask = (cookie: string, code: string) => call(deskRoute.POST, req("/api/admin/counter-promo", "POST", cookie, { venueId: hall, code }));
+    // Thirty guesses from one account at the same moment: five are looked up, the rest refused unread.
+    const burst = await Promise.all(Array.from({ length: 30 }, (_, i) => ask(deskCookie, wrong(i + 1))));
+    expect(burst.filter((a) => a.status === 404)).toHaveLength(5);
+    expect(burst.filter((a) => a.status === 429).every((a) => a.body.code === "PROMO_COUNTER_LOCKED")).toBe(true);
+    expect(burst.filter((a) => a.status === 429)).toHaveLength(25);
+    // A code found is not counted as wrong: another desk looks up the right one, then a few wrong, and is not locked early.
+    expect((await ask(desk2Cookie, got.code)).status).toBe(200);
+    for (let i = 40; i < 44; i++) expect((await ask(desk2Cookie, wrong(i))).status).toBe(404);
+    expect((await ask(desk2Cookie, got.code)).status).toBe(200);
+    // The venue's staff together, all at once: twenty wrong in all (five already), then locked.
+    const more = await Promise.all(Array.from({ length: 6 }, (_, i) => staff(`Burst Desk ${i}`, hall, "desk")));
+    const venueBurst = await Promise.all(more.flatMap((s, k) => Array.from({ length: 5 }, (_, i) => ask(s.cookie, wrong(100 + k * 10 + i)))));
+    expect(venueBurst.filter((a) => a.status === 404)).toHaveLength(20 - 5 - 4);
+    expect(await ask(desk2Cookie, got.code)).toMatchObject({ status: 429, body: { code: "PROMO_COUNTER_LOCKED" } });
+  });
 });
 
 describe("quoting and booking with it", () => {

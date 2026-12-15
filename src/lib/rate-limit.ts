@@ -160,7 +160,8 @@ export const POLICIES = {
   counterPromoLookup: { limit: 120, windowMs: 60 * MINUTE },
   /**
    * Wrong counter codes (six digits no permission at the venue holds), per staff account: a few mistypes, then locked out
-   * for the window. Only wrong codes count. ADR 0110.
+   * for the window. Only wrong codes count: each lookup is counted before it is made and given back once it finds a code
+   * (`forgiveFor`), so lookups sent at once cannot pass the five together (S63). ADR 0110.
    */
   counterPromoFailures: { limit: 5, windowMs: 15 * MINUTE },
   /** The same, all the venue's staff together, so several accounts do not each get the allowance. */
@@ -328,6 +329,21 @@ export async function failedFor(name: PolicyName, subject: string): Promise<void
   const key = `${name}:${subject.trim().toLowerCase()}`;
   if (sharedLimits()) await checkSharedRateLimit(key, POLICIES[name]);
   else checkRateLimit(key, POLICIES[name]);
+}
+
+/**
+ * Gives back one use counted by `rateLimitSubject`, for a count that only failures should keep: a route counts each
+ * attempt before it is made, so that requests sent at once are each counted before any is answered and no burst passes
+ * the allowance (S63), and gives the use back once the attempt turned out not to be a failure. Never below nothing.
+ */
+export async function forgiveFor(name: PolicyName, subject: string): Promise<void> {
+  const key = `${name}:${subject.trim().toLowerCase()}`;
+  if (sharedLimits()) {
+    await getDb().prepare("UPDATE rate_limits SET count = GREATEST(count - 1, 0) WHERE key = ? AND reset_at > ?").run(key, Date.now());
+    return;
+  }
+  const win = windows.get(key);
+  if (win && win.resetAt > Date.now() && win.count > 0) win.count--;
 }
 
 /**
