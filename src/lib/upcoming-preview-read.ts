@@ -20,11 +20,11 @@ export async function readUpcomingPreview(userId: number, t: T, mode: PreviewMod
   return upcomingPreview(t, items, mode);
 }
 
-export async function readUpcomingHome(userId: number, t: T) {
+export async function readUpcomingHome(userId: number, t: T, followUp = true) {
   const { bookings, items } = await readAgenda(userId, t);
   const [next, recent] = await Promise.all([
     readPreArrival(t, items, bookings).catch(() => null),
-    readPostSession(userId, t).catch(() => null),
+    followUp ? readPostSession(userId, t).catch(() => null) : Promise.resolve(null),
   ]);
   return { rows: upcomingPreview(t, items, "all"), next, recent };
 }
