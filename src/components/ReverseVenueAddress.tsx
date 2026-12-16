@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useT } from "./Language";
 import { LocationAttribution } from "./LocationAttribution";
 import type { IndependentLocation } from "@/lib/independent-location";
@@ -20,7 +20,7 @@ export function ReverseVenueAddress({ pin, onAccept }: { pin: { lat: number; lng
   const [busy, setBusy] = useState(false);
   const [empty, setEmpty] = useState(false);
   const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
+  useLayoutEffect(() => () => request.current?.abort(), [pin.lat, pin.lng]);
   async function lookup() {
     request.current?.abort();
     const controller = new AbortController();
