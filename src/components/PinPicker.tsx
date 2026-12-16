@@ -68,6 +68,8 @@ export default function PinPicker({
   const q = query.trim();
   const pinKey = pin ? pin.lat + ":" + pin.lng : "";
   const ownPin = useRef<string | null>(null);
+  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelDebounce = useCallback(() => { if (debounce.current !== null) clearTimeout(debounce.current); debounce.current = null; }, []);
   const lastQuery = useRef(q);
   const lastPin = useRef(pinKey);
   const callbacks = useRef({ onPin, onPlace });
@@ -75,7 +77,7 @@ export default function PinPicker({
     callbacks.current = { onPin, onPlace };
     const externalPin = lastPin.current !== pinKey && ownPin.current !== pinKey;
     if (lastQuery.current !== q || externalPin) {
-      gate.cancel();
+      gate.cancel(); cancelDebounce();
       setStatus("idle");
       setFound(null);
       if (externalPin) setFromAddress(false);
@@ -83,8 +85,8 @@ export default function PinPicker({
     lastQuery.current = q;
     lastPin.current = pinKey;
     ownPin.current = null;
-  }, [q, pinKey, onPin, onPlace, gate]);
-  useLayoutEffect(() => () => gate.cancel(), [gate]);
+  }, [q, pinKey, onPin, onPlace, gate, cancelDebounce]);
+  useLayoutEffect(() => () => { gate.cancel(); cancelDebounce(); }, [gate, cancelDebounce]);
 
   const publishPin = useCallback((p: MapPoint | null) => {
     ownPin.current = p ? p.lat + ":" + p.lng : "";
@@ -116,20 +118,22 @@ export default function PinPicker({
   const [manual, setManual] = useState(false);
   useEffect(() => {
     if (manual || (pin && !fromAddress) || q.length < 8 || q === lookedUp) return;
-    const timer = setTimeout(() => {
+    debounce.current = setTimeout(() => {
+      debounce.current = null;
       setLookedUp(q);
       void lookUp(q);
     }, 1200);
-    return () => clearTimeout(timer);
-  }, [q, pin, fromAddress, lookedUp, lookUp, manual]);
+    return cancelDebounce;
+  }, [q, pin, fromAddress, lookedUp, lookUp, manual, cancelDebounce]);
 
   function find() {
+    cancelDebounce();
     setManual(false);
     setLookedUp(q);
     void lookUp(q);
   }
   function byHand(p: MapPoint | null) {
-    gate.cancel();
+    gate.cancel(); cancelDebounce();
     setManual(true);
     setFromAddress(false);
     setFound(null);
@@ -138,6 +142,7 @@ export default function PinPicker({
   }
 
   function here() {
+    cancelDebounce();
     const request = gate.begin();
     setManual(true);
     setFromAddress(false);
