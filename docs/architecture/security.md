@@ -84,7 +84,7 @@ carry it (`password_reset_requests.next`, migration 0351, kept as long as the
 request), and the page a sign-up link opens, from the browser's own storage)
 goes only to a page on this site, by one check, checked again at each step,
 `safePath` (`src/lib/safe-path.ts`; `safeNext` in `src/lib/oauth.ts` is the
-same). It refuses, for the account page instead: anything not starting with
+same validation). Customer sign-in, Google sign-in, sign-up and password reset default to the home page (`/`) when no valid destination is supplied; profile and phone flows keep their own fallback. A direct visit to the protected account page asks sign-in to return there. The validator refuses anything not starting with
 one `/`; a backslash anywhere (`/\elsewhere` is `//elsewhere` to a browser);
 control characters anywhere (the URL parser drops a tab or a newline, so
 `/<TAB>/elsewhere` is `//elsewhere`); the same percent-encoded, however many

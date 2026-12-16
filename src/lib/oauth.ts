@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { getDb } from "./db";
 import { baseUrl } from "./outbox";
-import { safePath, type SignInError } from "./safe-path";
+import { customerNext, type SignInError } from "./safe-path";
 
 /**
  * Signing in with Google, for customers.
@@ -67,7 +67,7 @@ export function googleOfferedAt(host: string | null): boolean {
 
 /** Only a path on this site: never somewhere else (lib/safe-path.ts, the one check every page uses). */
 export function safeNext(next: string | null | undefined): string {
-  return safePath(next);
+  return customerNext(next);
 }
 
 const b64url = (buf: Buffer) => buf.toString("base64url");

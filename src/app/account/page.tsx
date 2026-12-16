@@ -20,6 +20,6 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function AccountPage() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = token ? await getUserByToken(token).catch(() => null) : null;
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?next=%2Faccount");
   return <AccountHub initial={await accountSummary(user)} playIntentEnabled={isMarketplace() && !(await currentStorefront())} />;
 }

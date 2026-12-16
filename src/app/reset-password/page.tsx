@@ -4,7 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
-import { safePath } from "@/lib/safe-path";
+import { customerNext, safePath } from "@/lib/safe-path";
 import { invalidProps } from "@/components/ui/FormError";
 import { Button } from "@/components/ui/Button";
 import "@/lib/phrases/auth";
@@ -55,7 +55,7 @@ export default function ResetPasswordPage() {
     }
   }
 
-  const home = kind === "user" ? next || "/account" : "/admin";
+  const home = kind === "user" ? customerNext(next) : "/admin";
   const invite = kind === "invite";
   return (
     <div className="mx-auto max-w-sm space-y-6">

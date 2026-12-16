@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { REGISTRATION_MINUTES, SIGN_UP_NEXT } from "@/lib/registration-shared";
-import { safePath, signInError } from "@/lib/safe-path";
+import { customerNext, safePath, signInError } from "@/lib/safe-path";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { Button } from "@/components/ui/Button";
 import "@/lib/phrases/auth";
@@ -47,7 +47,7 @@ export default function LoginPage() {
   }, [t]);
   const nextParam = () => {
     // Only a page on this site (lib/safe-path.ts).
-    return safePath(new URLSearchParams(window.location.search).get("next"));
+    return customerNext(new URLSearchParams(window.location.search).get("next"));
   };
 
   async function submit(e: React.FormEvent) {
@@ -194,6 +194,6 @@ function rememberNext(next: string): void {
   try {
     window.localStorage.setItem(SIGN_UP_NEXT, next);
   } catch {
-    // No storage (a private window): the account page, then.
+    // No storage (a private window): the homepage, then.
   }
 }

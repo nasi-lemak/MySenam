@@ -104,9 +104,9 @@ describe("signing in (X2-1)", () => {
   it("goes on only to a page on this site after signing in", async () => {
     route = (u) => (u.includes("/api/auth/login") ? json({ user: { id: 1 } }) : u.includes("/api/auth/providers") ? json({ google: false }) : undefined);
     for (const [next, to] of [
-      ["/%5Cevil.example/x", "/account"],
-      ["/%09/evil.example", "/account"],
-      ["//evil.example", "/account"],
+      ["/%5Cevil.example/x", "/"],
+      ["/%09/evil.example", "/"],
+      ["//evil.example", "/"],
       ["/venue/4?date=2030-05-01", "/venue/4?date=2030-05-01"],
     ]) {
       push.mockReset();
