@@ -496,3 +496,53 @@ describe("booking again", () => {
     expect((await GET(new NextRequest(`http://localhost/api/bookings/again?code=${b.code}`))).status).toBe(404);
   });
 });
+
+describe("fair-use limits during customer rescheduling", () => {
+  it("checks the destination day's limit in the shared move engine, including game callers and previews", async () => {
+    const venueId = (await listVenues())[0].id;
+    const made = await createCourt({ venueId, name: "Reschedule Fair Use Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const { houseRules, setHouseRules } = await import("../src/lib/house-rules");
+    const saved = await houseRules(venueId);
+    const first = weekday(2), target = weekday(3), who = phone();
+    const a = await book(made.court.id, [10], first, who);
+    await book(made.court.id, [10], target, who);
+    try {
+      expect(await setHouseRules(venueId, { ...saved, perDay: 1 })).toMatchObject({ ok: true });
+      const to = { date: target, startHour: 14, courtId: made.court.id };
+      expect(await rescheduleBooking(a.code, { ...to, preview: true }, "customer")).toMatchObject({ ok: false, code: "LIMIT_DAY" });
+      expect(await rescheduleBooking(a.code, { ...to, game: true }, "customer")).toMatchObject({ ok: false, code: "LIMIT_DAY" });
+      expect(await rescheduleBooking(a.code, to, "customer")).toMatchObject({ ok: false, code: "LIMIT_DAY" });
+      expect(await rescheduleOptions(a.code, target, { customer: true })).toEqual([]);
+      expect((await slotsOf(a.id))[0]).toMatchObject({ date: first });
+      // Staff can still correct the venue's own bookings.
+      expect(await rescheduleBooking(a.code, to, "staff")).toMatchObject({ ok: true });
+    } finally {
+      await setHouseRules(venueId, saved);
+    }
+  });
+
+  it("does not allow simultaneous moves to consume the same household's last daily place", async () => {
+    const venueId = (await listVenues())[0].id;
+    const made = await createCourt({ venueId, name: "Concurrent Fair Use Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const { houseRules, setHouseRules } = await import("../src/lib/house-rules");
+    const saved = await houseRules(venueId);
+    const who = phone(), target = weekday(4);
+    const a = await book(made.court.id, [10], weekday(2), who);
+    const b = await book(made.court.id, [10], weekday(3), who);
+    try {
+      expect(await setHouseRules(venueId, { ...saved, perDay: 1 })).toMatchObject({ ok: true });
+      const results = await Promise.all([
+        rescheduleBooking(a.code, { date: target, startHour: 12, courtId: made.court.id }, "customer"),
+        rescheduleBooking(b.code, { date: target, startHour: 14, courtId: made.court.id }, "customer"),
+      ]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      expect(results.filter((r) => !r.ok)).toEqual([expect.objectContaining({ ok: false, code: "LIMIT_DAY" })]);
+      const rows = await getDb().prepare("SELECT date FROM bookings WHERE id IN (?, ?)").all(a.id, b.id) as { date: string }[];
+      expect(rows.filter((r) => r.date === target)).toHaveLength(1);
+    } finally {
+      await setHouseRules(venueId, saved);
+    }
+  });
+});
