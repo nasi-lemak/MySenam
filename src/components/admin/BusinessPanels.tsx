@@ -146,11 +146,12 @@ export function BranchRequestPanel({
             onPin={setPin}
             text={pinText(t)}
           />}
-          {reverseEnabled && pin && (!googlePlaceId || showPin) && ((!form.address.trim() || !form.area.trim()) && !reverseMatch || lookupExpired) && <ReverseVenueAddress key={pin.lat + ":" + pin.lng} pin={pin} onAccept={match => {
+          {reverseEnabled && pin && (!googlePlaceId || showPin) && ((!form.address.trim() || !form.area.trim()) && !reverseMatch || lookupExpired) && <ReverseVenueAddress key={JSON.stringify([pin.lat, pin.lng, form.address, form.area, googlePlaceId])} pin={pin} onAccept={match => {
             setForm(old => ({ ...old, address: old.address.trim() ? old.address : match.location.address, area: old.area.trim() ? old.area : match.location.area }));
             setReverseMatch(match); setLookupExpired(false); setPinVersion(n => n + 1);
           }} />}
           {reverseMatch && <LocationAttribution source={reverseMatch.location} />}
+          {lookupExpired && <p role="status" className="text-sm text-fg-muted">{({ en: "Your form is intact. Use the independent pin to refresh the location suggestion.", ms: "Borang anda masih lengkap. Gunakan pin bebas untuk memuat semula cadangan.", zh: "表单资料已保留。请使用独立坐标更新位置建议。", ta: "உங்கள் படிவம் மாறவில்லை. சுயாதீன இருப்பிடத்திலிருந்து பரிந்துரையைப் புதுப்பிக்கவும்." } as const)[t.locale as "en" | "ms" | "zh" | "ta"]}</p>}
         </div>
         {branches.length > 0 && (
           <div className="w-full">
