@@ -66,6 +66,7 @@ export function BranchRequestPanel({
   const [pin, setPin] = useState<MapPoint | null>(null);
   const [pinVersion, setPinVersion] = useState(0);
   const [reverseEnabled, setReverseEnabled] = useState(false);
+  const [lookupExpired, setLookupExpired] = useState(false);
   const [reverseMatch, setReverseMatch] = useState<{ location: IndependentLocation; token: string } | null>(null);
   const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
@@ -95,7 +96,10 @@ export function BranchRequestPanel({
       body: JSON.stringify({ ...form, ...pin, googlePlaceId, addressDetails, quickFillToken: reverseMatch?.token, ...(copyFrom ? { copyFrom: Number(copyFrom) } : {}) }),
     });
     const data = await readJson(res);
-    if (!res.ok) return setError(t.err(data, t("biz.sendFailed")));
+    if (!res.ok) {
+      if (data.code === "LOCATION_LOOKUP_EXPIRED") setLookupExpired(true);
+      return setError(t.err(data, t("biz.sendFailed")));
+    }
     const copied = data.copied as { courts: number; skippedCourts: string[] } | null;
     const from = branches.find((b) => String(b.id) === copyFrom)?.name ?? "";
     setNotice(
@@ -109,7 +113,7 @@ export function BranchRequestPanel({
     setCopyFrom("");
     setAddressDetails({});
     setPin(null);
-    setReverseMatch(null);
+    setReverseMatch(null); setLookupExpired(false);
     setGooglePlaceId(null);
     setShowPin(false);
     await load();
@@ -123,7 +127,7 @@ export function BranchRequestPanel({
       <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4">
         {googleEnabled && <div className="w-full"><GoogleLocationChoice placeId={googlePlaceId} address={form.address}
           onChange={(id, typedName) => {
-            if (id && id !== googlePlaceId) { setPin(null); setReverseMatch(null); setAddressDetails({}); }
+            if (id && id !== googlePlaceId) { setPin(null); setPinVersion(n => n + 1); }
             setGooglePlaceId(id);
             setShowPin(false);
             if (typedName) setForm(old => ({ ...old, name: old.name || typedName.slice(0, 100) }));
@@ -142,9 +146,9 @@ export function BranchRequestPanel({
             onPin={setPin}
             text={pinText(t)}
           />}
-          {reverseEnabled && pin && (!googlePlaceId || showPin) && (!form.address.trim() || !form.area.trim()) && !reverseMatch && <ReverseVenueAddress key={pin.lat + ":" + pin.lng} pin={pin} onAccept={match => {
+          {reverseEnabled && pin && (!googlePlaceId || showPin) && ((!form.address.trim() || !form.area.trim()) && !reverseMatch || lookupExpired) && <ReverseVenueAddress key={pin.lat + ":" + pin.lng} pin={pin} onAccept={match => {
             setForm(old => ({ ...old, address: old.address.trim() ? old.address : match.location.address, area: old.area.trim() ? old.area : match.location.area }));
-            setReverseMatch(match); setPinVersion(n => n + 1);
+            setReverseMatch(match); setLookupExpired(false); setPinVersion(n => n + 1);
           }} />}
           {reverseMatch && <LocationAttribution source={reverseMatch.location} />}
         </div>
