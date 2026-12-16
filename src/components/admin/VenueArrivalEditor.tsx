@@ -6,6 +6,7 @@ import { ARRIVAL_KINDS, ARRIVAL_NAME_LIMIT, ARRIVAL_NOTE_LIMIT, MAX_ARRIVAL_POIN
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
+import "@/lib/phrases/dashboard";
 
 type DraftPoint = Omit<ArrivalPoint, "lat" | "lng"> & { coordinates: string };
 const field = "w-full rounded-md border border-slate-300 px-2 py-2 text-sm";

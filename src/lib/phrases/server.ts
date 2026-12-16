@@ -2298,4 +2298,8 @@ export default english({
   "cf1.pay.entryBack": "Back to the tournament",
   "cf1.pay.leagueBack": "Back to the league",
   "cf1.pay.shareBack": "Back to the game",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "journey.homeTitle": "What would you like to do today?",
+  "journey.playEmpty": "Your games, invitations and competitions will appear here once you get involved.",
 });

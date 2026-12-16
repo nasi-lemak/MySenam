@@ -577,6 +577,23 @@ const ZH: Record<keyof typeof venue, string> = {
   "cfx.nextDay": "后一天",
   "cfx.wider": "扩大范围：{km} 公里",
   "cfx.tryAgain": "重试",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "journey.alternativeNote": "你也可以探索课程或公开球局，名额和参加条件可能不同。",
+  "journey.adjustParty": "请检查参加人员或所需名额数量。",
+  "journey.altTitle": "其他可用时段",
+  "journey.altIntro": "在保持运动项目、地点、时长和其他要求不变的情况下，查询当天其他时段及之后两天的相同时段。",
+  "journey.altChecking": "正在查询其他时段…",
+  "journey.altFailed": "无法查询其他时段，请重试。",
+  "journey.altLimited": "请缩小搜索范围以查询其他时段。",
+  "journey.altNone": "在已查询的时间范围内未找到其他可用时段。",
+  "journey.altEarlier": "当天较早时段",
+  "journey.altLater": "当天较晚时段",
+  "journey.altAnotherDay": "其他日期",
+  "journey.altView": "查看时段",
+  "journey.altCaveat": "名额和价格可能变化。预约前场馆将重新确认，入场要求仍然适用。",
+  "journey.altRefresh": "重新查询",
+  "journey.altCheck": "查找可用替代时段",
 };
 
 export default ZH;

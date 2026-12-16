@@ -2,7 +2,6 @@ import type competitions from "../competitions";
 
 /** Malay for lib/phrases/competitions.ts: typed against its English, so a phrase missing here does not compile. */
 const MS: Record<keyof typeof competitions, string> = {
-  "nav.tournaments": "Kejohanan",
   "tour.title": "Kejohanan",
   "tour.none": "Tiada kejohanan akan datang.",
   "tour.singles": "Perseorangan",

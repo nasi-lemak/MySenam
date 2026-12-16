@@ -382,7 +382,6 @@ const ZH: Record<keyof typeof games, string> = {
   "prefs.notify.none": "从不",
   "prefs.notify.digest": "每天一次",
   "prefs.notify.each": "一开放就发送",
-  "prefs.save": "保存",
   "prefs.saved": "已保存。",
   "prefs.blocks": "您屏蔽的人",
   "prefs.noBlocks": "没有。",
@@ -589,6 +588,9 @@ const ZH: Record<keyof typeof games, string> = {
   "cfx.endPlayers_other": "将通知其中的 {n} 位球友。",
   "cfx.endCourts": "您的场地预订仍归您所有。",
   "cfx.endYes": "结束",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "routine.reason": "根据您以往的预订推荐。建议时段避开 MySenam 日程中的活动；余位及参加条件可能变化。",
 };
 
 export default ZH;

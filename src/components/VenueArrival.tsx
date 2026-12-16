@@ -4,7 +4,8 @@ import { LocationAttribution } from "@/components/LocationAttribution";
 import { GettingHere } from "@/components/GettingHere";
 import { useT } from "@/components/Language";
 import { PLAYER_LINK } from "@/components/ui/player-surface";
-import { hasParkingGuidance, type ArrivalVenue, type VenueArrival as ArrivalGuidance } from "@/lib/venue-arrival";
+import { hasParkingGuidance } from "@/lib/directions-url";
+import type { ArrivalVenue, VenueArrival as ArrivalGuidance } from "@/lib/venue-arrival";
 
 /**
  * Getting to a booking's venue on My Booking: the venue's own directions and destinations (components/GettingHere.tsx),
@@ -13,7 +14,7 @@ import { hasParkingGuidance, type ArrivalVenue, type VenueArrival as ArrivalGuid
  * fetches tiles from another site (ADR 0114).
  */
 export function VenueArrival({ venue, entryAvailable }: {
-  venue: Partial<ArrivalVenue> & { name: string; address: string; lat?: number | null; lng?: number | null; arrival?: ArrivalGuidance | null };
+  venue: Omit<Partial<ArrivalVenue>, "arrival"> & { name: string; address: string; lat?: number | null; lng?: number | null; arrival?: ArrivalGuidance | null };
   entryAvailable: boolean;
 }) {
   const t = useT();

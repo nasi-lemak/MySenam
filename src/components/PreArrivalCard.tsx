@@ -1,6 +1,5 @@
 "use client";
 import { LocationAttribution } from "@/components/LocationAttribution";
-import { displayVenueAddress } from "@/lib/venue-address";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,16 +8,19 @@ import { ActivityGlyph } from "@/components/Glyph";
 import { StatusPill } from "@/components/StatusPill";
 import { useT } from "@/components/Language";
 import { PLAYER_LINK, PLAYER_PANEL, PLAYER_SECTION_TITLE } from "@/components/ui/player-surface";
-import { ArrivalGuidance } from "@/components/GettingHere";
-import { ArrivalMap } from "./ArrivalMap";
-import { arrivalDirections, hasParkingGuidance } from "@/lib/venue-arrival";
+import dynamic from "next/dynamic";
+import { hasParkingGuidance, venueDirectionsUrl } from "@/lib/directions-url";
 import { arrivalPhase, type PreArrival } from "@/lib/pre-arrival";
+
+// The parking and entrance details (and their map) are behind a closed fold, so they load only once it is opened.
+const PreArrivalDetails = dynamic(() => import("./PreArrivalDetails"), { ssr: false });
 
 export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; renderedAt: number }) {
   const t = useT();
   const router = useRouter();
   const refreshed = useRef<string | null>(null);
   const [now, setNow] = useState(renderedAt);
+  const [opened, setOpened] = useState(false);
   useEffect(() => {
     if (!next) return;
     const tick = () => setNow(Date.now());
@@ -36,7 +38,7 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
   const phase = arrivalPhase(next, now);
   if (!phase) return null;
   const { row, venue } = next;
-  const directions = venue && arrivalDirections(venue);
+  const directions = venue && venueDirectionsUrl(venue);
   const parkingKnown = venue && (venue.amenities.some(a => a === "free_parking" || a === "paid_parking") ||
     hasParkingGuidance(venue.arrival));
   return <section aria-labelledby="next-session-title" data-testid="pre-arrival-card" data-phase={phase}
@@ -61,18 +63,9 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
       {next.entryHref && <Link href={next.entryHref} prefetch={false} className={PLAYER_LINK + " inline-flex min-h-11 items-center px-2"}>{t("arrival.entry")}</Link>}
     </div>
     {venue && <LocationAttribution source={venue.locationCredit} />}
-    {venue && <details className="rounded-xl border border-line px-3 py-2">
+    {venue && <details className="rounded-xl border border-line px-3 py-2" onToggle={e => { if (e.currentTarget.open) setOpened(true); }}>
       <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-fg">{t("arrival.parkingEntrance")}</summary>
-      <div className="space-y-3 pb-2">
-        {venue.address && <p className="text-sm text-fg-muted">{displayVenueAddress(venue.address, venue.addressDetails)}</p>}
-        {venue.amenities.length > 0 && <div>
-          <p className="text-sm text-fg-muted">{t("arrival.reported")}</p>
-          <ul className="mt-1 flex flex-wrap gap-2 text-sm">{venue.amenities.map(a => <li key={a} className="rounded-lg border border-line px-2 py-1">{t(`fac.${a}`)}</li>)}</ul>
-        </div>}
-        <ArrivalGuidance t={t} arrival={venue.arrival} />
-        <ArrivalMap venue={venue} />
-        {!parkingKnown && <p className="text-sm text-fg-muted">{t("arrival.parkingUnknown")}</p>}
-      </div>
+      {opened && <PreArrivalDetails venue={venue} parkingKnown={!!parkingKnown} />}
     </details>}
   </section>;
 }

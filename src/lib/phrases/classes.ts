@@ -8,7 +8,6 @@ import { english } from "./english";
  */
 export default english({
   "quick.sport": "Sport",
-  "home.allAreas": "All areas",
 
   // Classes
   "classes.title": "Classes and coaching",
@@ -182,4 +181,17 @@ export default english({
   "cfx.classWhen": "{date}, {from}–{to} at {venue}",
   "cfx.addToCalendar": "Add to calendar",
   "cfx.viewBooking": "View my booking",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "journey.learningSuggestions": "Try learning a sport you play",
+  "journey.learningReason": "Based on your recent sporting activity. Choose a sport to see matching classes.",
+  "journey.savedCoaches": "Saved instructors",
+  "journey.savedCoachesEmpty": "Save instructors you want to return to.",
+  "journey.coachUnavailable": "Instructor no longer available",
+  "journey.removeCoach": "Remove {name} from saved instructors",
+  "journey.removeUnavailableCoach": "Remove unavailable instructor",
+  "journey.removeCoachShort": "Remove",
+  "journey.coachSaveFailed": "Could not refresh or change your saved instructors. Please try again.",
+  "journey.browseClasses": "Browse classes",
+  "sportPrefs.learningReason": "Based on your preferences or recent sporting activity. Choose a sport to see matching classes.",
 });

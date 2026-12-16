@@ -12,6 +12,7 @@ import { sportLabel } from "@/lib/i18n";
 import { withSource } from "@/lib/booking-source";
 import type { PublicCoach } from "@/lib/coach-finder";
 import type { CoachBookmark } from "@/lib/favourite-coaches";
+import "@/lib/phrases/classes";
 
 export function useFavouriteCoaches() {
   const enabled = useMarketplaceJourney();
@@ -23,6 +24,8 @@ export function useFavouriteCoaches() {
   const version = useRef(0);
   const pending = useRef(false);
   useEffect(() => {
+    // Answers still on their way when this effect is left are ignored (the cleanup moves the version on).
+    const versions = version;
     const v = ++version.current;
     setBookmarks(null);
     setGuestPath(null);
@@ -37,7 +40,7 @@ export function useFavouriteCoaches() {
       const data = await readJson(res);
       if (version.current === v && Array.isArray(data?.bookmarks)) setBookmarks(data.bookmarks);
     }).catch(() => {});
-    return () => { version.current++; };
+    return () => { versions.current++; };
   }, [enabled, path]);
   async function toggle(id: number, coach?: PublicCoach) {
     if (!bookmarks || pending.current) return;

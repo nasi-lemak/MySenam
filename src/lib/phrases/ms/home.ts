@@ -3,11 +3,8 @@ import type home from "../home";
 /** Malay for lib/phrases/home.ts: typed against its English, so a phrase missing here does not compile. */
 const MS: Record<keyof typeof home, string> = {
   "home.mode.label": "Apa yang anda mahu buat?",
-  "home.mode.venue": "Tempah tempat",
   "home.mode.venueBody": "Tempah gelanggang & kemudahan",
-  "home.mode.class": "Sertai kelas",
   "home.mode.classBody": "Belajar, berlatih & tingkatkan diri",
-  "home.mode.game": "Cari permainan",
   "home.mode.gameBody": "Kenali orang baharu & main bersama",
   "home.mode.dropin": "Datang terus",
   "home.mode.dropinBody": "Masuk terus & mula bergerak",

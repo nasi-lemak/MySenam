@@ -68,7 +68,6 @@ const MS: Record<keyof typeof booking, string> = {
   "door.partly": "Kaunter dibuka untuk sebahagian tempahan anda: kod ini membolehkan anda masuk, atau masuk semula, selepas ia ditutup.",
   "door.counter": "Ada petugas di kaunter sepanjang tempahan anda. Tanya di kaunter dan mereka akan membenarkan anda masuk.",
   "door.counterStays": "Petugas akan berada di kaunter sehingga tempahan anda tamat. Tanya di kaunter dan mereka akan membenarkan anda masuk.",
-  "acct.upcoming": "Tempahan akan datang",
   "acct.pastTitle": "Lepas & dibatalkan",
   "bw.what": "Apa",
   "mine.depositPaid": "Deposit {cur}{amount} dibayar dalam talian; {cur}{rest} lagi dibayar di pusat.",

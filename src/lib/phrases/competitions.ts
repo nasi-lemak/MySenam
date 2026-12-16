@@ -9,7 +9,6 @@ import { english } from "./english";
  * (which part a phrase goes in: docs/product/regions-and-tax.md, *Languages*).
  */
 export default english({
-  "nav.tournaments": "Tournaments",
   "tour.title": "Tournaments",
   "tour.none": "No tournaments coming up.",
   "tour.singles": "Singles",

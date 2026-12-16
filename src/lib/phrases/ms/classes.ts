@@ -3,7 +3,6 @@ import type classes from "../classes";
 /** Malay for lib/phrases/classes.ts: typed against its English, so a phrase missing here does not compile. */
 const MS: Record<keyof typeof classes, string> = {
   "quick.sport": "Sukan",
-  "home.allAreas": "Semua kawasan",
 
   // Kelas
   "classes.title": "Kelas dan kejurulatihan",
@@ -177,6 +176,19 @@ const MS: Record<keyof typeof classes, string> = {
   "cfx.classWhen": "{date}, {from}–{to} di {venue}",
   "cfx.addToCalendar": "Tambah ke kalendar",
   "cfx.viewBooking": "Lihat tempahan saya",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "journey.learningSuggestions": "Cuba belajar sukan yang anda mainkan",
+  "journey.learningReason": "Berdasarkan aktiviti sukan terkini anda. Pilih sukan untuk melihat kelas yang sepadan.",
+  "journey.savedCoaches": "Jurulatih tersimpan",
+  "journey.savedCoachesEmpty": "Simpan jurulatih yang ingin anda temui lagi.",
+  "journey.coachUnavailable": "Jurulatih tidak lagi tersedia",
+  "journey.removeCoach": "Buang {name} daripada jurulatih tersimpan",
+  "journey.removeUnavailableCoach": "Buang jurulatih yang tidak tersedia",
+  "journey.removeCoachShort": "Buang",
+  "journey.coachSaveFailed": "Tidak dapat mengemas kini atau menukar jurulatih tersimpan. Sila cuba lagi.",
+  "journey.browseClasses": "Terokai kelas",
+  "sportPrefs.learningReason": "Berdasarkan pilihan atau aktiviti sukan terkini anda. Pilih sukan untuk melihat kelas yang sepadan.",
 };
 
 export default MS;

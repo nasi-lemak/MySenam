@@ -603,4 +603,21 @@ export default english({
   "cfx.nextDay": "Next day",
   "cfx.wider": "Wider area: {km} km",
   "cfx.tryAgain": "Try again",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "journey.alternativeNote": "You can also explore classes or open games. Their availability and entry requirements may differ.",
+  "journey.adjustParty": "Review who is taking part or the number of places needed.",
+  "journey.altTitle": "Other available times",
+  "journey.altIntro": "Check other times on this day and the same time window over the next two days, keeping your sport, place, duration and other requirements.",
+  "journey.altChecking": "Checking other times…",
+  "journey.altFailed": "Could not check other times. Please try again.",
+  "journey.altLimited": "Choose a smaller search area to check alternative times.",
+  "journey.altNone": "No alternative times were found in the windows checked.",
+  "journey.altEarlier": "Earlier that day",
+  "journey.altLater": "Later that day",
+  "journey.altAnotherDay": "Another day",
+  "journey.altView": "View slot",
+  "journey.altCaveat": "Availability and prices can change. The venue checks again before booking; entry requirements still apply.",
+  "journey.altRefresh": "Check again",
+  "journey.altCheck": "Find available alternatives",
 });

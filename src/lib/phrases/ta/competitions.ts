@@ -2,7 +2,6 @@ import type competitions from "../competitions";
 
 /** Tamil for lib/phrases/competitions.ts: typed against its English, so a phrase missing here does not compile. */
 const TA: Record<keyof typeof competitions, string> = {
-  "nav.tournaments": "போட்டிகள்",
   "tour.title": "போட்டிகள்",
   "tour.none": "வரவிருக்கும் போட்டிகள் எதுவும் இல்லை.",
   "tour.singles": "ஒற்றையர்",

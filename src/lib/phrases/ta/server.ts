@@ -2241,6 +2241,10 @@ const TA: Record<keyof typeof server, string> = {
   "cf1.pay.entryBack": "இந்தப் போட்டிக்குத் திரும்பு",
   "cf1.pay.leagueBack": "இந்த லீக்குக்குத் திரும்பு",
   "cf1.pay.shareBack": "இந்த ஆட்டத்துக்குத் திரும்பு",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "journey.homeTitle": "இன்று என்ன செய்ய விரும்புகிறீர்கள்?",
+  "journey.playEmpty": "நீங்கள் பங்கேற்கத் தொடங்கியதும் உங்கள் விளையாட்டுகள், அழைப்புகள் மற்றும் போட்டிகள் இங்கே தோன்றும்.",
 };
 
 export default TA;

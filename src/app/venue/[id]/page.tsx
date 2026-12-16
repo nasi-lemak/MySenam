@@ -720,7 +720,7 @@ export default async function VenuePage({
         {/* The venue's pin, with its arrival destinations numbered beside it; a venue known only by its Google listing
             shows that listing's map where an embed key is configured, and its directions link either way. */}
         {venue.lat !== null && venue.lng !== null ? (
-          <PinMap pin={{ lat: venue.lat, lng: venue.lng }} destinations={arrivalMapDestinations({ arrival: venue.arrival }).map((p, i) => ({ ...p, label: `${i + 1}. ${p.name ?? t(`arrival.${p.kind}`)}` }))} height={180} />
+          <PinMap pin={{ lat: venue.lat, lng: venue.lng }} destinations={arrivalMapDestinations({ arrival: venue.arrival }).map((p, i) => ({ ...p, label: `${i + 1}. ${p.name ?? t(p.kind === "venue" ? "arrival.mapVenue" : `arrival.${p.kind}`)}` }))} height={180} />
         ) : venue.googlePlaceId ? (
           <GoogleVenueMap placeId={venue.googlePlaceId} address={venue.address} />
         ) : null}

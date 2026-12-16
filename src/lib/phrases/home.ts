@@ -8,11 +8,8 @@ import { english } from "./english";
  */
 export default english({
   "home.mode.label": "What do you want to do?",
-  "home.mode.venue": "Book a venue",
   "home.mode.venueBody": "Reserve courts & facilities",
-  "home.mode.class": "Join a class",
   "home.mode.classBody": "Learn, train & improve",
-  "home.mode.game": "Find a game",
   "home.mode.gameBody": "Meet people & play together",
   "home.mode.dropin": "Drop in",
   "home.mode.dropinBody": "Walk in & get active",

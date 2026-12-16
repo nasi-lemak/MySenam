@@ -3,11 +3,8 @@ import type home from "../home";
 /** Tamil for lib/phrases/home.ts: typed against its English, so a phrase missing here does not compile. */
 const TA: Record<keyof typeof home, string> = {
   "home.mode.label": "நீங்கள் என்ன செய்ய விரும்புகிறீர்கள்?",
-  "home.mode.venue": "இடத்தை முன்பதிவு செய்யுங்கள்",
   "home.mode.venueBody": "கோர்ட்கள் மற்றும் வசதிகளை முன்பதிவு செய்யுங்கள்",
-  "home.mode.class": "வகுப்பில் சேருங்கள்",
   "home.mode.classBody": "கற்றுக்கொள்ளுங்கள், பயிற்சி பெறுங்கள், மேம்படுங்கள்",
-  "home.mode.game": "விளையாட்டைக் கண்டறியுங்கள்",
   "home.mode.gameBody": "புதியவர்களைச் சந்தித்து சேர்ந்து விளையாடுங்கள்",
   "home.mode.dropin": "நேரடியாக வாருங்கள்",
   "home.mode.dropinBody": "நேரடியாக நுழைந்து சுறுசுறுப்பாகுங்கள்",

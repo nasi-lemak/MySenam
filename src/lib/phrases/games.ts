@@ -387,7 +387,6 @@ export default english({
   "prefs.notify.none": "Never",
   "prefs.notify.digest": "Once a day",
   "prefs.notify.each": "As they open",
-  "prefs.save": "Save",
   "prefs.saved": "Saved.",
   "prefs.blocks": "People you have blocked",
   "prefs.noBlocks": "Nobody.",
@@ -595,4 +594,7 @@ export default english({
   "cfx.endPlayers_other": "{n} players in them will be told.",
   "cfx.endCourts": "Your court bookings stay yours.",
   "cfx.endYes": "End it",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "routine.reason": "Based on your previous bookings. Suggested times avoid activities already on your MySenam agenda; availability and entry rules can change.",
 });

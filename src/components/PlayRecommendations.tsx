@@ -1,13 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { useT } from "@/components/Language";
-import { YourUsual } from "@/components/YourUsual";
 import { PLAYER_PANEL } from "@/components/ui/player-surface";
 
 /** Home shows recommendations directly. Play is a task/discovery page:
  * don't start a potentially expensive availability preview until requested.
  * After opening once, keep the result mounted for this visit. */
+// Its script with it: fetched when opened, not with Play's first load.
+const YourUsual = dynamic(() => import("@/components/YourUsual").then(m => m.YourUsual), { ssr: false });
+
 export function PlayRecommendations() {
   const t = useT();
   const [opened, setOpened] = useState(false);

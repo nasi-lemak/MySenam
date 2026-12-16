@@ -3,11 +3,8 @@ import type home from "../home";
 /** Chinese for lib/phrases/home.ts: typed against its English, so a phrase missing here does not compile. */
 const ZH: Record<keyof typeof home, string> = {
   "home.mode.label": "你想做什么？",
-  "home.mode.venue": "预订场地",
   "home.mode.venueBody": "预订球场与设施",
-  "home.mode.class": "参加课程",
   "home.mode.classBody": "学习、训练、进步",
-  "home.mode.game": "找人一起玩",
   "home.mode.gameBody": "认识新朋友，一起运动",
   "home.mode.dropin": "随到随玩",
   "home.mode.dropinBody": "直接入场，动起来",

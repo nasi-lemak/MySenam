@@ -10,6 +10,7 @@ import { sportLabel } from "@/lib/i18n";
 import { readJson } from "@/lib/read-response";
 import { suggestedLearningSports } from "@/lib/discovery-guidance";
 import type { Sport } from "@/lib/types";
+import "@/lib/phrases/classes";
 
 /** Suggestions from the current class facets, so date/area/level/age restrictions remain in force. */
 export function LearningSuggestions({ facets, onPick }: { facets: { sport: Sport; count: number }[]; onPick: (sport: Sport) => void }) {

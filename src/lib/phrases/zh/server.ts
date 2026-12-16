@@ -2241,6 +2241,10 @@ const ZH: Record<keyof typeof server, string> = {
   "cf1.pay.entryBack": "返回该比赛",
   "cf1.pay.leagueBack": "返回该联赛",
   "cf1.pay.shareBack": "返回该球局",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "journey.homeTitle": "今天想做什么运动？",
+  "journey.playEmpty": "参加活动后，你的球局、邀请和比赛会显示在这里。",
 };
 
 export default ZH;

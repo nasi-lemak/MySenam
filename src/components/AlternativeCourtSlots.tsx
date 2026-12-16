@@ -11,6 +11,7 @@ import type { AlternativeSlot } from "@/lib/alternative-slots";
 import { formatMinute } from "@/lib/interval";
 import { shortDate } from "@/lib/region";
 import { readJson } from "@/lib/read-response";
+import "@/lib/phrases/venue";
 
 type State = { status: "idle" | "loading" | "failed" | "limited" } | { status: "done"; slots: AlternativeSlot[] };
 

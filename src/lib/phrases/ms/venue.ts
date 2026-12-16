@@ -598,6 +598,23 @@ const MS: Record<keyof typeof venue, string> = {
   "cfx.nextDay": "Hari berikutnya",
   "cfx.wider": "Kawasan lebih luas: {km} km",
   "cfx.tryAgain": "Cuba lagi",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "journey.alternativeNote": "Anda juga boleh meneroka kelas atau permainan terbuka. Kekosongan dan syarat penyertaan mungkin berbeza.",
+  "journey.adjustParty": "Semak siapa yang mengambil bahagian atau jumlah tempat yang diperlukan.",
+  "journey.altTitle": "Waktu lain yang tersedia",
+  "journey.altIntro": "Semak waktu lain pada hari ini dan julat waktu yang sama dalam dua hari berikutnya, tanpa mengubah sukan, tempat, tempoh dan keperluan lain anda.",
+  "journey.altChecking": "Menyemak waktu lain…",
+  "journey.altFailed": "Waktu lain tidak dapat disemak. Sila cuba lagi.",
+  "journey.altLimited": "Pilih kawasan carian yang lebih kecil untuk menyemak waktu alternatif.",
+  "journey.altNone": "Tiada waktu alternatif ditemui dalam julat yang disemak.",
+  "journey.altEarlier": "Lebih awal pada hari itu",
+  "journey.altLater": "Lebih lewat pada hari itu",
+  "journey.altAnotherDay": "Hari lain",
+  "journey.altView": "Lihat slot",
+  "journey.altCaveat": "Kekosongan dan harga boleh berubah. Venue menyemak semula sebelum tempahan; syarat kemasukan masih terpakai.",
+  "journey.altRefresh": "Semak semula",
+  "journey.altCheck": "Cari alternatif yang tersedia",
 };
 
 export default MS;

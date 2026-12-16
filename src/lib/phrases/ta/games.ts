@@ -382,7 +382,6 @@ const TA: Record<keyof typeof games, string> = {
   "prefs.notify.none": "ஒருபோதும் இல்லை",
   "prefs.notify.digest": "நாளுக்கு ஒருமுறை",
   "prefs.notify.each": "திறந்தவுடன்",
-  "prefs.save": "சேமி",
   "prefs.saved": "சேமிக்கப்பட்டது.",
   "prefs.blocks": "நீங்கள் தடுத்தவர்கள்",
   "prefs.noBlocks": "யாரும் இல்லை.",
@@ -589,6 +588,9 @@ const TA: Record<keyof typeof games, string> = {
   "cfx.endPlayers_other": "அவற்றில் உள்ள {n} வீரர்களுக்குத் தெரிவிக்கப்படும்.",
   "cfx.endCourts": "உங்கள் கோர்ட் முன்பதிவுகள் உங்களுடையதாகவே இருக்கும்.",
   "cfx.endYes": "முடி",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "routine.reason": "உங்கள் முந்தைய முன்பதிவுகளின் அடிப்படையில். பரிந்துரைக்கப்படும் நேரங்கள் MySenam அட்டவணையுடன் மோதாது; இடங்களும் நுழைவு விதிகளும் மாறலாம்.",
 };
 
 export default TA;

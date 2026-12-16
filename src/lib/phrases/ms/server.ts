@@ -2287,6 +2287,10 @@ const MS: Record<keyof typeof server, string> = {
   "cf1.pay.entryBack": "Kembali ke kejohanan ini",
   "cf1.pay.leagueBack": "Kembali ke liga ini",
   "cf1.pay.shareBack": "Kembali ke permainan ini",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "journey.homeTitle": "Apa yang anda ingin lakukan hari ini?",
+  "journey.playEmpty": "Permainan, jemputan dan pertandingan anda akan dipaparkan di sini selepas anda menyertainya.",
 };
 
 export default MS;

@@ -3,7 +3,6 @@ import type classes from "../classes";
 /** Chinese for lib/phrases/classes.ts: typed against its English, so a phrase missing here does not compile. */
 const ZH: Record<keyof typeof classes, string> = {
   "quick.sport": "运动",
-  "home.allAreas": "所有地区",
   "classes.title": "课程与教练课",
   "classes.intro": "可报名参加的课程，以及提供一对一课程的教练，遍及这里的场馆。",
   "classes.perPerson": "每人 {price}",
@@ -172,6 +171,19 @@ const ZH: Record<keyof typeof classes, string> = {
   "cfx.classWhen": "{date}，{from}–{to}，{venue}",
   "cfx.addToCalendar": "添加到日历",
   "cfx.viewBooking": "查看我的预订",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "journey.learningSuggestions": "试试你常玩的运动课程",
+  "journey.learningReason": "根据你近期的运动活动推荐。选择运动以查看符合条件的课程。",
+  "journey.savedCoaches": "已收藏的教练",
+  "journey.savedCoachesEmpty": "收藏你想再次预约的教练。",
+  "journey.coachUnavailable": "教练已不可用",
+  "journey.removeCoach": "取消收藏{name}",
+  "journey.removeUnavailableCoach": "移除不可用的教练",
+  "journey.removeCoachShort": "移除",
+  "journey.coachSaveFailed": "无法刷新或更改收藏的教练，请重试。",
+  "journey.browseClasses": "浏览课程",
+  "sportPrefs.learningReason": "根据您的偏好或近期运动记录推荐。选择运动以查看相关课程。",
 };
 
 export default ZH;

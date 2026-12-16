@@ -274,8 +274,10 @@ export default function ClassesPage() {
     if (ready) loadCoaches();
   }, [loadCoaches, ready]);
   useEffect(() => {
+    // Answers still on their way when this effect is left are ignored (the cleanup moves the version on).
+    const versions = classVersion;
     if (ready) load();
-    return () => { classVersion.current++; };
+    return () => { versions.current++; };
   }, [load, ready]);
   const coachFiltered = coachLanguage !== "" || coachLevel !== "" || coachAges !== "" || coachFormat !== "";
 

@@ -216,8 +216,10 @@ export default function SearchClient({
 
   // Once the tab's choice of who is taking part has been read (components/WhoTakesPart.tsx), so the first search is the right one.
   useEffect(() => {
+    // Answers still on their way when this effect is left are ignored (the cleanup moves the version on).
+    const versions = searchVersion;
     if (takingRead) search();
-    return () => { searchVersion.current++; };
+    return () => { versions.current++; };
   }, [search, takingRead]);
 
   // Every choice into the address as it is made, so Back from a venue, a

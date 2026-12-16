@@ -1,5 +1,6 @@
 // Directions links, apart from lib/venue-arrival.ts's checks of what staff save, so the pages that draw them
-// (components/GettingHere.tsx, on My Booking in the browser) carry only this.
+// (components/GettingHere.tsx, on My Booking in the browser) carry only this. The next-session card's single button is
+// lib/directions-url.ts.
 
 function degrees(value: unknown, limit: number): value is number {
   return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= limit;

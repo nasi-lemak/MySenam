@@ -74,7 +74,6 @@ export default english({
   "door.partly": "The desk is open for part of your booking: the code lets you in, or back in, once it shuts.",
   "door.counter": "Someone is on the desk for all of your booking. Ask at the counter and they will let you in.",
   "door.counterStays": "Someone stays on the desk until your booking ends. Ask at the counter and they will let you in.",
-  "acct.upcoming": "Upcoming bookings",
   "acct.pastTitle": "Past & cancelled",
   "bw.what": "What",
   "mine.depositPaid": "{cur}{amount} deposit paid online; {cur}{rest} still to pay at the venue.",

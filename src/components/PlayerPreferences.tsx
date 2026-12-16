@@ -8,6 +8,7 @@ import { formatMinute } from "@/lib/interval";
 import { intlTag } from "@/lib/region";
 import { defaultPreferences, parsePreferences, PREFERENCE_ACTIVITIES, type PlayerPreferences as Preferences, type PreferenceActivity } from "@/lib/player-preferences";
 import { PLAYER_LINK, PLAYER_PANEL } from "@/components/ui/player-surface";
+import "@/lib/phrases/account";
 
 const field = "rounded-lg border border-line bg-surface px-3 py-2 text-sm min-h-11";
 const labels = { court: "home.mode.venue", social: "home.mode.game", learning: "home.mode.class", competitive: "nav.tournaments" } as const;

@@ -109,10 +109,7 @@ export function arrivalWithProvenance(next: VenueArrival | null, previous?: Venu
   };
 }
 
-/** Whether the venue said anything about parking: a parking destination. */
-export function hasParkingGuidance(arrival?: VenueArrival | null): boolean {
-  return !!arrival?.points.some(p => p.kind === "parking");
-}
+export { hasParkingGuidance } from "./directions-url";
 
 // The directions links to a destination are `arrivalDirections` (lib/arrival-directions.ts).
 

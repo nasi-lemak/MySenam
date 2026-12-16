@@ -3,7 +3,6 @@ import type classes from "../classes";
 /** Tamil for lib/phrases/classes.ts: typed against its English, so a phrase missing here does not compile. */
 const TA: Record<keyof typeof classes, string> = {
   "quick.sport": "விளையாட்டு",
-  "home.allAreas": "எல்லாப் பகுதிகளும்",
   "classes.title": "வகுப்புகளும் பயிற்சியும்",
   "classes.intro": "சேரக்கூடிய வகுப்புகளும், தனிப்பட்ட பயிற்சிக்கான பயிற்றுநர்களும், இங்குள்ள மையங்களில்.",
   "classes.perPerson": "ஒருவருக்கு {price}",
@@ -172,6 +171,19 @@ const TA: Record<keyof typeof classes, string> = {
   "cfx.classWhen": "{venue} — {date}, {from}–{to}",
   "cfx.addToCalendar": "நாட்காட்டியில் சேர்",
   "cfx.viewBooking": "என் முன்பதிவைப் பார்",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "journey.learningSuggestions": "நீங்கள் விளையாடும் விளையாட்டைக் கற்றுக்கொள்ளுங்கள்",
+  "journey.learningReason": "உங்கள் அண்மைய விளையாட்டு செயல்பாடுகளின் அடிப்படையில். பொருத்தமான வகுப்புகளைக் காண விளையாட்டைத் தேர்ந்தெடுக்கவும்.",
+  "journey.savedCoaches": "சேமித்த பயிற்றுநர்கள்",
+  "journey.savedCoachesEmpty": "மீண்டும் சந்திக்க விரும்பும் பயிற்றுநர்களைச் சேமிக்கவும்.",
+  "journey.coachUnavailable": "பயிற்றுநர் தற்போது கிடைக்கவில்லை",
+  "journey.removeCoach": "சேமித்த பயிற்றுநர்களிலிருந்து {name} ஐ நீக்கவும்",
+  "journey.removeUnavailableCoach": "கிடைக்காத பயிற்றுநரை நீக்கவும்",
+  "journey.removeCoachShort": "நீக்கு",
+  "journey.coachSaveFailed": "சேமித்த பயிற்றுநர்களைப் புதுப்பிக்கவோ மாற்றவோ முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+  "journey.browseClasses": "வகுப்புகளை உலாவுங்கள்",
+  "sportPrefs.learningReason": "உங்கள் விருப்பங்கள் அல்லது சமீபத்திய விளையாட்டு செயல்பாட்டின் அடிப்படையில். பொருத்தமான வகுப்புகளைக் காண விளையாட்டைத் தேர்ந்தெடுக்கவும்.",
 };
 
 export default TA;

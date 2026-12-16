@@ -382,7 +382,6 @@ const MS: Record<keyof typeof games, string> = {
   "prefs.notify.none": "Tidak sama sekali",
   "prefs.notify.digest": "Sekali sehari",
   "prefs.notify.each": "Sebaik dibuka",
-  "prefs.save": "Simpan",
   "prefs.saved": "Disimpan.",
   "prefs.blocks": "Orang yang anda sekat",
   "prefs.noBlocks": "Tiada.",
@@ -589,6 +588,9 @@ const MS: Record<keyof typeof games, string> = {
   "cfx.endPlayers_other": "{n} pemain di dalamnya akan dimaklumkan.",
   "cfx.endCourts": "Tempahan gelanggang anda kekal milik anda.",
   "cfx.endYes": "Tamatkan",
+
+  // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "routine.reason": "Berdasarkan tempahan terdahulu anda. Masa yang dicadangkan tidak bertindih dengan aktiviti dalam agenda MySenam anda; ketersediaan dan syarat penyertaan boleh berubah.",
 };
 
 export default MS;

@@ -61,7 +61,6 @@ const ZH: Record<keyof typeof booking, string> = {
   "door.partly": "您预订期间前台只开放一部分时间：前台关闭后，可用此密码进入或再次进入。",
   "door.counter": "您预订的整段时间前台都有人值班。请到前台，工作人员会为您开门。",
   "door.counterStays": "前台会有人值班直到您的预订结束。请到前台，工作人员会为您开门。",
-  "acct.upcoming": "即将到来的预订",
   "acct.pastTitle": "过往及已取消",
   "bw.what": "内容",
   "mine.depositPaid": "已在线支付订金 {cur}{amount}；尚需在场馆支付 {cur}{rest}。",

@@ -2,7 +2,6 @@ import type competitions from "../competitions";
 
 /** Chinese for lib/phrases/competitions.ts: typed against its English, so a phrase missing here does not compile. */
 const ZH: Record<keyof typeof competitions, string> = {
-  "nav.tournaments": "比赛",
   "tour.title": "比赛",
   "tour.none": "暂无即将举行的比赛。",
   "tour.singles": "单打",

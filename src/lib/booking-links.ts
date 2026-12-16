@@ -1,5 +1,4 @@
 import { locationCredit, type LocationCredit } from "./independent-location";
-import { readGooglePlaceId } from "./google-place-id";
 // Client-safe helpers for sharing/exporting a booking. Court times are local
 // to the install (lib/region.ts); calendar formats want UTC.
 import { DEFAULT_SITE_NAME } from "./site";
@@ -162,12 +161,4 @@ export function whatsappShareUrl(b: BookingShareInfo, t?: T): string {
   return `https://wa.me/?text=${encodeURIComponent(text + where + addressCredit(b))}`;
 }
 
-/** Directions to a venue in Google Maps: by its pin where it has one, else by its address; null with neither. */
-export function directionsUrl(venue: { lat?: number | null; lng?: number | null; address?: string | null; googlePlaceId?: string | null }): string | null {
-  const id = readGooglePlaceId(venue.googlePlaceId);
-  if (id) return "https://www.google.com/maps/dir/?" + new URLSearchParams({ api: "1", destination: venue.address?.trim() || "Venue", destination_place_id: id });
-  if (typeof venue.lat === "number" && typeof venue.lng === "number")
-    return `https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`;
-  const address = venue.address?.trim();
-  return address ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}` : null;
-}
+export { directionsUrl } from "./directions-url";
