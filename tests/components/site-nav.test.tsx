@@ -7,7 +7,8 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 // Signing in has its own tests; here it is only in the way.
 vi.mock("@/components/AuthNav", () => ({ default: () => null }));
 const { signedInUser } = vi.hoisted(() => ({ signedInUser: vi.fn() }));
-vi.mock("@/components/signed-in", () => ({ signedInUser }));
+// tests/setup-dom.ts forgets the signed-in user after each test, so the mock offers that too.
+vi.mock("@/components/signed-in", () => ({ signedInUser, forgetSignedInUser: () => {} }));
 
 import SiteNav, { currentNav } from "../../src/components/SiteNav";
 import { LanguageProvider } from "../../src/components/Language";
