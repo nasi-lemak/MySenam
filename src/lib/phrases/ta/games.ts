@@ -590,7 +590,7 @@ const TA: Record<keyof typeof games, string> = {
   "cfx.endYes": "முடி",
 
   // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
-  "routine.reason": "உங்கள் முந்தைய முன்பதிவுகளின் அடிப்படையில். பரிந்துரைக்கப்படும் நேரங்கள் MySenam அட்டவணையுடன் மோதாது; இடங்களும் நுழைவு விதிகளும் மாறலாம்.",
+  "routine.reason": "உங்கள் முந்தைய முன்பதிவுகளின் அடிப்படையில். பரிந்துரைக்கப்படும் நேரங்கள் {site} அட்டவணையுடன் மோதாது; இடங்களும் நுழைவு விதிகளும் மாறலாம்.",
 };
 
 export default TA;

@@ -303,6 +303,14 @@ const MS: Record<keyof typeof dashboard, string> = {
   "gcap.club-ladders.blurb": "Senarai bertingkat yang dinaiki pemain dengan mencabar seseorang beberapa tingkat di atas dan menang, dengan tempoh rehat, penurunan kerana tidak aktif, pembekuan dan musim.",
   "gcap.earned-levels.title": "Pemadanan mengikut tahap yang diperoleh",
   "gcap.earned-levels.blurb": "Pemain boleh memilih untuk dipadankan mengikut tahap yang diperoleh daripada keputusan mereka dan bukan tahap yang dinyatakan; cadangan menunjukkan nombornya, dan tiada sesiapa ditemui atau diberi kedudukan jika tidak memilih untuk itu.",
+
+  // Drafts #82, #86, #94: the location editors' headings (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "location.healthNote": "Status Google sahaja. Tempahan dan butiran {site} tidak berubah.",
+  "location.enrichTitle": "Tingkatkan carian berdekatan (pilihan)",
+  "location.reverseTitle": "Isi butiran alamat kosong daripada pin tersimpan",
+  "location.reverseHint": "Hanya bandar, negeri dan poskod yang kosong boleh diisi. Alamat jalan, pin pintu masuk dan penyenaraian Google tidak berubah.",
+  "location.listingSaved": "Penyenaraian Google dikemas kini.",
+  "location.reverseSaved": "Butiran alamat yang kosong disimpan.",
 };
 
 export default MS;

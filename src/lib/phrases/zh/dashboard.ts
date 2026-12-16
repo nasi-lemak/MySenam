@@ -303,6 +303,14 @@ const ZH: Record<keyof typeof dashboard, string> = {
   "gcap.club-ladders.blurb": "按名次排列的名单，球员挑战高几位的对手并获胜即可上升；设有冷却期、不活跃降位、冻结和赛季。",
   "gcap.earned-levels.title": "按积累水平匹配",
   "gcap.earned-levels.blurb": "球员可以选择按比赛结果积累的水平而不是自己填写的水平来匹配；建议会显示数字，且没有选择加入的人不会被找到或排名。",
+
+  // Drafts #82, #86, #94: the location editors' headings (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "location.healthNote": "仅为 Google 商家状态；{site} 预订及场馆资料不变。",
+  "location.enrichTitle": "改善附近搜索（选填）",
+  "location.reverseTitle": "使用已保存坐标补充地址",
+  "location.reverseHint": "仅补充空白的城市、州和邮编。街道地址、入口坐标及 Google 商家列表保持不变。",
+  "location.listingSaved": "Google 商家已更新。",
+  "location.reverseSaved": "已保存缺失的地址资料。",
 };
 
 export default ZH;

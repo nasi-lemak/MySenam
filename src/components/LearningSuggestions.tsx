@@ -1,9 +1,8 @@
 "use client";
 import { PLAYER_SECTION_TITLE, playerChip } from "@/components/ui/player-surface";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
-import { signedInUser } from "@/components/signed-in";
+import { pagePath, signedInUser } from "@/components/signed-in";
 import { ActivityGlyph } from "@/components/Glyph";
 import { useT } from "@/components/Language";
 import { sportLabel } from "@/lib/i18n";
@@ -15,7 +14,7 @@ import "@/lib/phrases/classes";
 /** Suggestions from the current class facets, so date/area/level/age restrictions remain in force. */
 export function LearningSuggestions({ facets, onPick }: { facets: { sport: Sport; count: number }[]; onPick: (sport: Sport) => void }) {
   const enabled = useMarketplaceJourney();
-  const path = usePathname() ?? "";
+  const path = pagePath();
   const t = useT();
   const [history, setHistory] = useState<string[]>([]);
   useEffect(() => {

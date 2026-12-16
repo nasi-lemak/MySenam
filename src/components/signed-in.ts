@@ -42,3 +42,12 @@ export function signedInUser(path?: string | null): Promise<User | null> {
 export function forgetSignedInUser(): void {
   page = null;
 }
+
+/**
+ * The path of the page a component is on, for asking `signedInUser` for that page: read from the browser (empty while
+ * drawn on the server, where nothing that asks is shown yet). Used where `usePathname` would tie a card shown on many
+ * pages to the router.
+ */
+export function pagePath(): string {
+  return typeof window === "undefined" ? "" : window.location.pathname;
+}

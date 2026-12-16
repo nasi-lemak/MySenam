@@ -1,4 +1,5 @@
 "use client";
+import { readJson } from "@/lib/read-response";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useT } from "./Language";
 import { LocationAttribution } from "./LocationAttribution";
@@ -29,7 +30,7 @@ export function ReverseVenueAddress({ pin, onAccept }: { pin: { lat: number; lng
     try {
       const res = await fetch("/api/venue-reverse-fill", { method: "POST", cache: "no-store", signal: controller.signal,
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lat: pin.lat, lng: pin.lng }) });
-      const data = res.ok ? await res.json() : null;
+      const data = res.ok ? await readJson(res) : null;
       if (!controller.signal.aborted) {
         if (data?.match?.location && typeof data.match.token === "string") setMatch(data.match);
         else setEmpty(true);

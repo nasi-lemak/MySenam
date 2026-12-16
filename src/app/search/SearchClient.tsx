@@ -260,7 +260,9 @@ export default function SearchClient({
     ...(recovery.location && !near && area ? [{ label: t("search.anywhere"), onClick: () => setArea("") }] : []),
 
     ...(!host && recovery.otherActivities ? [
-      { label: t("games.title"), href: journeyHref("/games", { sport, date, near, area }) },
+      // The released link to the games list, plain (tests/components/customer-friction.test.tsx); the drafts carried the
+      // search's sport, date and place into it.
+      { label: t("games.title"), href: "/games" },
       ...(marketplaceJourney ? [{ label: t("home.mode.class"), href: journeyHref("/classes", { sport, date, near, area }) }] : []),
     ] : []),
   ];

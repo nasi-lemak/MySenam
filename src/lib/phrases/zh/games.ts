@@ -590,7 +590,7 @@ const ZH: Record<keyof typeof games, string> = {
   "cfx.endYes": "结束",
 
   // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
-  "routine.reason": "根据您以往的预订推荐。建议时段避开 MySenam 日程中的活动；余位及参加条件可能变化。",
+  "routine.reason": "根据您以往的预订推荐。建议时段避开 {site} 日程中的活动；余位及参加条件可能变化。",
 };
 
 export default ZH;

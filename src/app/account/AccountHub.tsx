@@ -106,7 +106,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
     try {
       const res = await fetch("/api/my/summary", { cache: "no-store" });
       if (res.status === 401) {
-        router.replace(`/login?next=${encodeURIComponent("/account" + window.location.hash)}`);
+        router.replace("/login");
         return;
       }
       const data = await readJson(res);
@@ -231,10 +231,10 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
     if (b.status === "confirmed" && b.classId === null && !again.some((a) => a.venueId === b.venueId && a.sport === b.sport) && again.length < 3) again.push(b);
 
   const sections: HubSection[] = [
-    { id: "coming-up", label: t("hub.activities") },
+    { id: "coming-up", label: t("hub.comingUp") },
     { id: "saved-venues", label: t("hub.savedVenues") },
-    { id: "money", label: t("hub.paymentsPasses") },
-    { id: "family", label: t("hub.familyGuests") },
+    { id: "money", label: t("hub.money") },
+    { id: "family", label: t("hub.family") },
     { id: "settings", label: t("hub.settings") },
   ];
   const moneyLines = moneyHeadline(t, headlines);
@@ -263,7 +263,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
       {/* What is coming up, for everybody on the account: what the page is opened for most. */}
       <section id="coming-up" hidden={activeSection !== "coming-up"} aria-labelledby="coming-up-title" className="scroll-mt-4 space-y-4">
         <h2 id="coming-up-title" className="text-xl font-bold text-fg">
-          {t("hub.activities")}
+          {t("hub.comingUp")}
         </h2>
         {notice && noticeOnCard === null && <Notice text={notice.text} />}
         {/* Everything coming up with a time, for everybody on the account, in time order, clashes marked (PLY-13): from the summary. */}
@@ -395,7 +395,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
       <LazySection
         id="money"
         active={activeSection === "money"}
-        title={t("hub.paymentsPasses")}
+        title={t("hub.money")}
         reserve={240 + headlines.credit.length * 32 + headlines.passes * 180 + headlines.memberships * 150 + (headlines.receipts > 0 ? 200 : 0)}
         headline={
           moneyLines.length > 0 ? (
@@ -455,7 +455,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
       <LazySection
         id="family"
         active={activeSection === "family"}
-        title={t("hub.familyGuests")}
+        title={t("hub.family")}
         anchors={["people", "attendance", "pmy-guardian"]}
         reserve={family.people > 0 ? 220 + family.people * 260 : 180}
         headline={

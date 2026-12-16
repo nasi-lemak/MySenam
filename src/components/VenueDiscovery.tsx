@@ -1,4 +1,5 @@
 "use client";
+import { readJson } from "@/lib/read-response";
 
 import { useEffect, useState } from "react";
 import type { GoogleVenuePrediction } from "@/lib/google-venue-discovery";
@@ -29,7 +30,7 @@ export default function VenueDiscovery({ onSelect, onManual }: { onSelect: (id: 
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: input, language: t.locale }) })
         .then(async res => {
           if (!res.ok) throw new Error("unavailable");
-          const data = await res.json();
+          const data = await readJson(res);
           if (!stale) {
             setResults(data.status === "ok" && Array.isArray(data.predictions) ? data.predictions : []);
             setStatus(data.status === "ok" ? "ok" : "unavailable");

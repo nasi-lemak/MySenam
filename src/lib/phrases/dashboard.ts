@@ -310,4 +310,12 @@ export default english({
   "gcap.club-ladders.blurb": "A ranked list players move up by challenging someone a few places above and winning, with cooldowns, inactivity drops, freezes and seasons.",
   "gcap.earned-levels.title": "Matchmaking on earned levels",
   "gcap.earned-levels.blurb": "Players can choose to be matched on the level their results earn instead of the one they declared; suggestions show the numbers, and nobody is found or ranked who did not opt in.",
+
+  // Drafts #82, #86, #94: the location editors' headings (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
+  "location.healthNote": "Google listing status only. {site} bookings and venue details are unchanged.",
+  "location.enrichTitle": "Improve nearby discovery (optional)",
+  "location.reverseTitle": "Fill missing address details from saved pin",
+  "location.reverseHint": "Only missing city, state and postcode can be filled. Your street address, entrance pin and Google listing stay unchanged.",
+  "location.listingSaved": "Google listing updated.",
+  "location.reverseSaved": "Missing address details saved.",
 });

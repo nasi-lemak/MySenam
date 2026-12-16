@@ -72,7 +72,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
       headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: quickQuery }) })
       .then(async res => {
         if (!res.ok) return;
-        const data = await res.json();
+        const data = await readJson(res);
         if (!stale && !controller.signal.aborted && data.match?.location && typeof data.match.token === "string") setQuickMatch(data.match);
       }).catch(() => undefined).finally(() => { if (!stale && !controller.signal.aborted) setQuickBusy(false); });
     return () => { stale = true; controller.abort(); };

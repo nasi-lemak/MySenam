@@ -99,10 +99,10 @@ describe("the hub's parts", () => {
     expect(parts).toEqual(["coming-up", "money", "family", "settings"]);
     const menu = within(screen.getByRole("navigation", { name: "Parts of this page" }));
     expect(menu.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["My activities", "#coming-up"],
+      ["Coming up", "#coming-up"],
       ["Saved venues", "#saved-venues"],
-      ["Payments & passes", "#money"],
-      ["Family & guests", "#family"],
+      ["Money", "#money"],
+      ["Family", "#family"],
       ["Settings & data", "#settings"],
     ]);
     // The headlines come from the summary, before any section's own detail.
@@ -131,7 +131,7 @@ describe("the hub's parts", () => {
     route = (u) => (u.startsWith("/api/my/summary") ? json({ error: "Please sign in." }, 401) : undefined);
     await show(<AccountHub />);
     expect(fetched("/api/my/summary")).toBe(1);
-    expect(router.replace).toHaveBeenCalledWith("/login?next=%2Faccount");
+    expect(router.replace).toHaveBeenCalledWith("/login");
   });
 });
 
@@ -157,7 +157,7 @@ describe("focused account views", () => {
       window.dispatchEvent(new Event("hashchange"));
     });
     await settle();
-    expect(screen.getByRole("link", { name: "Payments & passes" }).getAttribute("aria-current")).toBe("location");
+    expect(screen.getByRole("link", { name: "Money" }).getAttribute("aria-current")).toBe("location");
     expect(screen.getByTestId("hub-money").hasAttribute("hidden")).toBe(false);
     expect(document.getElementById("coming-up")?.hidden).toBe(true);
     expect(fetched("/api/my/wallet")).toBeGreaterThan(0);

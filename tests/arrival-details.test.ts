@@ -47,7 +47,9 @@ describe("arrival coordinate submission provenance", () => {
   it("assigns the server submission channel to a changed pin, preserving the reported editing method only", () => {
     const result = arrivalWithProvenance(one({ ...point, lat: 3.1, coordinateOrigin: { source: "unknown", reportedMethod: "manual" } }), one(point));
     expect(result?.points[0].coordinateOrigin).toEqual({ source: "venue-submitted", reportedMethod: "manual" });
-    expect(storedVenueArrival(JSON.stringify(result))).toEqual(result);
+    expect(storedVenueArrival(JSON.stringify(result), { withOrigins: true })).toEqual(result);
+    // What the venue reads as leaves the origin out: shown and edited as before.
+    expect(storedVenueArrival(JSON.stringify(result))?.points[0]).not.toHaveProperty("coordinateOrigin");
   });
   it("preserves saved provenance across destination reordering and note edits", () => {
     const saved = { ...point, coordinateOrigin: { source: "venue-submitted", reportedMethod: "map" } } as const;

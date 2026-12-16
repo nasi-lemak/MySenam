@@ -386,7 +386,7 @@ export default function ClassesPage() {
           title={sport ? t("classes.noneFor", { sport: sportLabel(t, sport).toLowerCase() }) : t("classes.none")}
           sport={sport || undefined}
           glyph="category/studio"
-          body={!filtered && listYourClasses && favourites.confirmedGuest ? t("classes.hostBody") : undefined}
+          body={!filtered && listYourClasses ? t("classes.hostBody") : undefined}
           actions={
             filtered
               ? [
@@ -397,7 +397,7 @@ export default function ClassesPage() {
               : [
                   { label: t("acct.bookOne"), href: "/search" },
                   { label: t("games.title"), href: "/games" },
-                  ...(listYourClasses && favourites.confirmedGuest ? [{ label: t("classes.hostAction"), href: "/list-your-venue" }] : []),
+                  ...(listYourClasses ? [{ label: t("classes.hostAction"), href: "/list-your-venue" }] : []),
                 ]
           }
         />

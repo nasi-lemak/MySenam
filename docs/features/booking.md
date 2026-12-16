@@ -2717,9 +2717,9 @@ first booking.
 
 ### Bookings on the account
 
-The account page (`/account`) is the customer's hub, in five focused views with responsive navigation (a sidebar on desktop, compact links on mobile). *My activities* is the default; the active view follows the URL fragment and browser history. Legacy deep links select their containing view (`src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
+The account page (`/account`) is the customer's hub, in five focused views with responsive navigation (a sidebar on desktop, compact links on mobile). *Coming up* is the default; the active view follows the URL fragment and browser history. Legacy deep links select their containing view (`src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
 
-- **My activities**: first [*Your agenda*](#your-agenda), everything with a time in one list; then the bookings, classes and
+- **Coming up**: first [*Your agenda*](#your-agenda), everything with a time in one list; then the bookings, classes and
   lessons of everybody on the account, soonest first, each saying who it is for
   (*For Arjun*, the account's own saying nothing), what it is (*Junior swim · Pool 1*, *Lesson with Ravi · Court 2*, or the
   court) and how it is paid (*Paid with credit*, *Paid with a pass*, *Paid online*, *Paid at the counter*, *RM15 to pay at the
@@ -2734,12 +2734,12 @@ The account page (`/account`) is the customer's hub, in five focused views with 
   repeat it; `tests/components/account-hub.test.tsx`). Above the views, links to *My plans* and, in the marketplace
   outside a storefront, the saved plays of *Make it happen*.
 - **Saved venues**: favourites, *Your usual* and venues previously used, in their own view.
-- **Payments & passes**: a headline of credit by venue (*Arena credit RM35*), passes and memberships, or that there is none; then the
+- **Money**: a headline of credit by venue (*Arena credit RM35*), passes and memberships, or that there is none; then the
   credit, passes (each saying whose place it pays: *Pays Arjun's place only*, *Pays your own place only*, *Pays for a whole
   booking*), memberships (each saying what it gives, from the benefits it was sold with: *10% off courts · book 14 days ahead*,
   entry, classes included, or that none are recorded), freezes, receipts and refunds. Read again after a cancellation, so the
   credit given back shows at once.
-- **Family & guests**: one card per person the account manages, with their details, links and the contact for emergencies; *Edit* and
+- **Family**: one card per person the account manages, with their details, links and the contact for emergencies; *Edit* and
   *More for Arjun*, a sheet holding inviting another guardian, the link and claim codes, *Stop managing* and *Stop being their
   guardian*, each asked in a dialog. Adding a person and *Have a code?* are folded until asked for. Then guardian messaging,
   guests and attendance.
@@ -2748,7 +2748,7 @@ The account page (`/account`) is the customer's hub, in five focused views with 
 
 The top is drawn on the server from one summary (`GET /api/my/summary`, `src/lib/account-summary.ts`): the account, its
 bookings, its agenda, and the money and family headlines, so nothing on the page waits for "who is signed in" or another request first.
-Saved venues, Payments & passes, Family & guests and Settings fetch detail when opened (including
+Saved venues, Money, Family and Settings & data fetch detail when opened (including
 `/account#money`, `#favourites`, `#people`, `#attendance-12`), keeping loaded detail and reserving space as it fills: kept
 after the detail is drawn, while its parts ask for what they show, until it reaches the space or has stayed still for 1.5
 seconds (B137); a link to a

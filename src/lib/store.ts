@@ -825,6 +825,12 @@ export async function courtsOfVenues(ids: number[]): Promise<Court[]> {
   return ((await getDb().prepare("SELECT * FROM courts WHERE venue_id = ANY(?::int[]) ORDER BY id").all(ids)) as CourtRow[]).map(toCourt);
 }
 
+/** A venue's arrival record with each pin's submission origin, which `getVenue` leaves out (lib/venue-arrival.ts). */
+export async function venueArrivalWithOrigins(id: number): Promise<VenueArrival | null> {
+  const row = await getDb().prepare("SELECT arrival FROM venues WHERE id = ?").get(id) as { arrival: string | null } | undefined;
+  return storedVenueArrival(row?.arrival, { withOrigins: true });
+}
+
 export async function getVenue(id: number): Promise<(Venue & { courts: Court[] }) | null> {
   const db = getDb();
   const row = await db.prepare("SELECT * FROM venues WHERE id = ?").get(id) as VenueRow | undefined;

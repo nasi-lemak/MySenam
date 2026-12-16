@@ -69,10 +69,21 @@ export function readVenueArrival(value: unknown): VenueArrival | null | undefine
   return note || points.length ? { note, points } : null;
 }
 
-export function storedVenueArrival(value: string | null | undefined): VenueArrival | null {
+/** The arrival record as the venue shows it: without each pin's submission origin. */
+export function arrivalWithoutOrigins(arrival: VenueArrival | null): VenueArrival | null {
+  return arrival && { note: arrival.note, points: arrival.points.map(({ coordinateOrigin: _origin, ...point }) => point) };
+}
+
+/**
+ * The stored arrival record. Each pin's `coordinateOrigin` (how it was submitted) is kept with it in the column but
+ * left out of what the venue reads as (`Venue.arrival`, shown and edited as before); `withOrigins` reads it too, for
+ * the save that carries it forward (`arrivalWithProvenance`, lib/store.ts's `venueArrivalWithOrigins`).
+ */
+export function storedVenueArrival(value: string | null | undefined, { withOrigins = false }: { withOrigins?: boolean } = {}): VenueArrival | null {
   if (!value) return null;
   try {
-    return readVenueArrival(JSON.parse(value)) ?? null;
+    const arrival = readVenueArrival(JSON.parse(value)) ?? null;
+    return withOrigins ? arrival : arrivalWithoutOrigins(arrival);
   } catch {
     return null;
   }

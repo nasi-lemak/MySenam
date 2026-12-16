@@ -5,13 +5,13 @@ import { isMinute } from "@/lib/interval";
 import { denyVenue, isOwner, requireAdmin } from "@/lib/admin-auth";
 import { tellOwnersEach } from "@/lib/owner-alerts";
 import { markDetailsChecked } from "@/lib/setup";
-import { getVenue, setVenueAmenities, setVenuePin, updateVenue } from "@/lib/store";
+import { getVenue, setVenueAmenities, setVenuePin, updateVenue, venueArrivalWithOrigins } from "@/lib/store";
 import { isAmenity } from "@/lib/facilities";
 import { distanceM, formatDistance, inCountry, readPoint } from "@/lib/geo";
 import { FAR_FROM_ADDRESS_M } from "@/lib/applications";
 import { MAX_CANCEL_CUTOFF_HOURS, MAX_EMERGENCY_INFO } from "@/lib/types";
 import { logFromRequest } from "@/lib/activity";
-import { ARRIVAL_POINT_MAX_M, arrivalPointsTooFar, arrivalWithProvenance, readVenueArrival, type VenueArrival } from "@/lib/venue-arrival";
+import { ARRIVAL_POINT_MAX_M, arrivalPointsTooFar, arrivalWithoutOrigins, arrivalWithProvenance, readVenueArrival, type VenueArrival } from "@/lib/venue-arrival";
 import { region } from "@/lib/region";
 
 export const dynamic = "force-dynamic";
@@ -167,11 +167,11 @@ export async function PATCH(
 
   const before = await getVenue(venueId);
   // Each pin keeps how it was first submitted; a new or moved one is the venue's (lib/venue-arrival.ts).
-  if (changes.arrival !== undefined) changes.arrival = arrivalWithProvenance(changes.arrival, before?.arrival);
+  if (changes.arrival !== undefined) changes.arrival = arrivalWithProvenance(changes.arrival, await venueArrivalWithOrigins(venueId));
   const result = await updateVenue(venueId, changes);
   // Only what is not as it was, by the names staff know (lib/venue-changes.ts): a save of the whole form that changed the
   // hours alone says the hours. A save that changed nothing writes no entry.
-  if (result.ok && changes.arrival !== undefined && JSON.stringify(before?.arrival ?? null) !== JSON.stringify(changes.arrival))
+  if (result.ok && changes.arrival !== undefined && JSON.stringify(before?.arrival ?? null) !== JSON.stringify(arrivalWithoutOrigins(changes.arrival)))
     await logFromRequest(req, { venueId, action: "settings.changed", detail: "Venue details: getting here" });
   const changed = result.ok && before ? changedVenueFields(before, changes, { pin, amenities }) : Object.keys(changes).length > 0 ? null : [];
   if (result.ok && (changed === null || changed.length > 0))

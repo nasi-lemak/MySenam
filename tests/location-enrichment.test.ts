@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 process.env.MYSENAM_DB = ":memory:";
-import { createVenue, listVenuePage } from "../src/lib/store";
+import { createCourt, createVenue, listVenuePage } from "../src/lib/store";
 import { getDb } from "../src/lib/db";
 import { enrichmentStatus, lookupVenueEnrichment, saveVenueEnrichment } from "../src/lib/location-enrichment";
 
@@ -11,6 +11,8 @@ async function venue() {
   const result = await createVenue({ name: "Enrichment hall " + ++n, address, area, phone: "0391110000", draft: true });
   if (!result.ok) throw new Error(result.error);
   const id = result.venue.id;
+  // Public lists show only venues with something to book (lib/store.ts venueFilter).
+  if (!(await createCourt({ venueId: id, name: "Court 1", sport: "badminton", offPeakRate: 10, peakRate: 10 })).ok) throw new Error("court");
   await getDb().prepare("UPDATE venues SET lat = NULL, lng = NULL, google_place_id = ?, published_at = datetime('now') WHERE id = ?").run("ChIJEnrichment" + n, id);
   return id;
 }

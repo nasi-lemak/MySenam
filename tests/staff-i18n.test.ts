@@ -101,7 +101,7 @@ describe("the staff dictionaries", () => {
 
 const ROOTS = ["src/components/admin", "src/app/admin"];
 /** Names and marks that read the same in every language. */
-const SAME_EVERYWHERE = new Set(["WhatsApp", "Billplz", "Stripe", "MyInvois", "DuitNow", "PayNow", "Google", "Backblaze", "QR", "SST", "GST", "PDF", "CSV", "iCal", "OK", "ID", "TIN", "URL", "API", "SMS", "MySenam"]);
+const SAME_EVERYWHERE = new Set(["WhatsApp", "Billplz", "Stripe", "MyInvois", "DuitNow", "PayNow", "Google", "Google Maps", "Backblaze", "QR", "SST", "GST", "PDF", "CSV", "iCal", "OK", "ID", "TIN", "URL", "API", "SMS", "MySenam"]);
 const USER_ATTRIBUTES = new Set(["placeholder", "title", "aria-label", "alt", "label"]);
 const USER_PROPERTIES = new Set(["label", "title", "hint", "help", "description", "placeholder", "text", "note", "summary", "message", "notice", "heading", "blurb", "explain", "why"]);
 const USER_CALLS = /^(confirm|alert|prompt|set(Error|Notice|Message|Info|Warning|Done|Result|Status|Saved|Flash|Feedback|Problem|Hint))$/;

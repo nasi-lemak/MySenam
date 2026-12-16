@@ -2,10 +2,9 @@
 
 import { PLAYER_LINK } from "@/components/ui/player-surface";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useT } from "@/components/Language";
-import { signedInUser } from "@/components/signed-in";
+import { pagePath, signedInUser } from "@/components/signed-in";
 import { journeyHref, type JourneyChoice, type JourneyDestination } from "@/lib/player-journey";
 import { additionalJourneyLinks } from "@/lib/journey-priority";
 import type { Phrase } from "@/lib/i18n";
@@ -30,7 +29,7 @@ export function PlayerJourneyLinks({ page, choice = {}, knownSignedIn, alreadyOf
   page: Page; choice?: JourneyChoice; knownSignedIn?: boolean; alreadyOffered?: readonly string[];
 }) {
   const enabled = useContext(MarketplaceJourney);
-  const path = usePathname() ?? "";
+  const path = pagePath();
   const t = useT();
   const [confirmedPath, setConfirmedPath] = useState<string | null>(null);
   useEffect(() => {
@@ -45,7 +44,7 @@ export function PlayerJourneyLinks({ page, choice = {}, knownSignedIn, alreadyOf
   if (!enabled || !(knownSignedIn ?? (confirmedPath === path))) return null;
 
   const links: { href: string; label: Phrase }[] = page === "home"
-    ? [{ href: "/my-booking", label: "nav.myBooking" }, { href: "/play", label: "journey.playTitle" }, { href: "/account", label: "hub.activities" }]
+    ? [{ href: "/my-booking", label: "nav.myBooking" }, { href: "/play", label: "journey.playTitle" }, { href: "/account", label: "hub.comingUp" }]
     : [
         ...discovery.filter((item) => item.page !== page).map((item) => ({ href: journeyHref(item.href, choice), label: item.label })),
         ...(page === "booking" ? [] : [{ href: "/my-booking", label: "nav.myBooking" as const }]),

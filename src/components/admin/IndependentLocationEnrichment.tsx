@@ -1,15 +1,18 @@
 "use client";
+import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
+import { useAnnounce } from "./useAnnounce";
+import "@/lib/phrases/dashboard";
 import type { ManagedVenue } from "./shared";
 import { LocationAttribution } from "@/components/LocationAttribution";
 import type { IndependentLocation } from "@/lib/independent-location";
 
 const COPY = {
-  en: { title: "Improve nearby discovery (optional)", intro: "Your venue can operate without independent coordinates. Add them to enable more precise nearby searches.", lookup: "Find using venue address", gps: "Use GPS at the venue", manual: "Use venue-owned coordinates", confirm: "I confirm this is the venue's location, independently obtained, not copied from Google Maps.", save: "Save independent location", none: "No suitable independent match. Your venue remains usable.", failed: "Could not add location. Try again or leave this for later.", done: "Independent location saved.", lat: "Latitude", lng: "Longitude", accuracy: "Estimated GPS accuracy" },
-  ms: { title: "Tingkatkan carian berdekatan (pilihan)", intro: "Venue anda boleh beroperasi tanpa koordinat bebas. Tambah koordinat untuk carian jarak yang lebih tepat.", lookup: "Cari menggunakan alamat venue", gps: "Gunakan GPS di venue", manual: "Gunakan koordinat milik venue", confirm: "Saya mengesahkan lokasi venue ini diperoleh secara bebas, bukan disalin daripada Google Maps.", save: "Simpan lokasi bebas", none: "Tiada padanan yang sesuai. Venue masih boleh digunakan.", failed: "Lokasi tidak dapat ditambah. Cuba lagi atau buat kemudian.", done: "Lokasi bebas disimpan.", lat: "Latitud", lng: "Longitud", accuracy: "Anggaran ketepatan GPS" },
-  zh: { title: "改善附近搜索（选填）", intro: "无需独立坐标即可运营场馆。添加坐标可提高附近搜索的精确度。", lookup: "使用场馆地址查找", gps: "在场馆使用 GPS", manual: "使用场馆自有坐标", confirm: "我确认此位置为独立获取的场馆位置，并非复制自 Google 地图。", save: "保存独立位置", none: "未找到合适的独立匹配。场馆仍可正常使用。", failed: "无法添加位置，请重试或稍后处理。", done: "独立位置已保存。", lat: "纬度", lng: "经度", accuracy: "GPS 估计精度" },
-  ta: { title: "அருகிலுள்ள தேடலை மேம்படுத்தவும் (விருப்பம்)", intro: "சுயாதீன ஆயத்தொலைவுகள் இல்லாமலும் அரங்கை இயக்கலாம். துல்லியமான அருகாமைத் தேடலுக்கு அவற்றைச் சேர்க்கவும்.", lookup: "அரங்கின் முகவரியைப் பயன்படுத்தித் தேடவும்", gps: "அரங்கில் GPS பயன்படுத்தவும்", manual: "அரங்கின் சொந்த ஆயத்தொலைவுகளைப் பயன்படுத்தவும்", confirm: "இது Google Maps இலிருந்து நகலெடுக்கப்படாத, சுயாதீனமாகப் பெறப்பட்ட அரங்கின் இருப்பிடம் என உறுதிப்படுத்துகிறேன்.", save: "இருப்பிடத்தைச் சேமிக்கவும்", none: "பொருத்தமான இருப்பிடம் கிடைக்கவில்லை. அரங்கை தொடர்ந்து பயன்படுத்தலாம்.", failed: "இருப்பிடத்தைச் சேர்க்க முடியவில்லை. மீண்டும் முயலவும் அல்லது பின்னர் செய்யவும்.", done: "இருப்பிடம் சேமிக்கப்பட்டது.", lat: "அட்சரேகை", lng: "தீர்க்கரேகை", accuracy: "மதிப்பிடப்பட்ட GPS துல்லியம்" },
+  en: { intro: "Your venue can operate without independent coordinates. Add them to enable more precise nearby searches.", lookup: "Find using venue address", gps: "Use GPS at the venue", manual: "Use venue-owned coordinates", confirm: "I confirm this is the venue's location, independently obtained, not copied from Google Maps.", save: "Save independent location", none: "No suitable independent match. Your venue remains usable.", failed: "Could not add location. Try again or leave this for later.", done: "Independent location saved.", lat: "Latitude", lng: "Longitude", accuracy: "Estimated GPS accuracy" },
+  ms: { intro: "Venue anda boleh beroperasi tanpa koordinat bebas. Tambah koordinat untuk carian jarak yang lebih tepat.", lookup: "Cari menggunakan alamat venue", gps: "Gunakan GPS di venue", manual: "Gunakan koordinat milik venue", confirm: "Saya mengesahkan lokasi venue ini diperoleh secara bebas, bukan disalin daripada Google Maps.", save: "Simpan lokasi bebas", none: "Tiada padanan yang sesuai. Venue masih boleh digunakan.", failed: "Lokasi tidak dapat ditambah. Cuba lagi atau buat kemudian.", done: "Lokasi bebas disimpan.", lat: "Latitud", lng: "Longitud", accuracy: "Anggaran ketepatan GPS" },
+  zh: { intro: "无需独立坐标即可运营场馆。添加坐标可提高附近搜索的精确度。", lookup: "使用场馆地址查找", gps: "在场馆使用 GPS", manual: "使用场馆自有坐标", confirm: "我确认此位置为独立获取的场馆位置，并非复制自 Google 地图。", save: "保存独立位置", none: "未找到合适的独立匹配。场馆仍可正常使用。", failed: "无法添加位置，请重试或稍后处理。", done: "独立位置已保存。", lat: "纬度", lng: "经度", accuracy: "GPS 估计精度" },
+  ta: { intro: "சுயாதீன ஆயத்தொலைவுகள் இல்லாமலும் அரங்கை இயக்கலாம். துல்லியமான அருகாமைத் தேடலுக்கு அவற்றைச் சேர்க்கவும்.", lookup: "அரங்கின் முகவரியைப் பயன்படுத்தித் தேடவும்", gps: "அரங்கில் GPS பயன்படுத்தவும்", manual: "அரங்கின் சொந்த ஆயத்தொலைவுகளைப் பயன்படுத்தவும்", confirm: "இது Google Maps இலிருந்து நகலெடுக்கப்படாத, சுயாதீனமாகப் பெறப்பட்ட அரங்கின் இருப்பிடம் என உறுதிப்படுத்துகிறேன்.", save: "இருப்பிடத்தைச் சேமிக்கவும்", none: "பொருத்தமான இருப்பிடம் கிடைக்கவில்லை. அரங்கை தொடர்ந்து பயன்படுத்தலாம்.", failed: "இருப்பிடத்தைச் சேர்க்க முடியவில்லை. மீண்டும் முயலவும் அல்லது பின்னர் செய்யவும்.", done: "இருப்பிடம் சேமிக்கப்பட்டது.", lat: "அட்சரேகை", lng: "தீர்க்கரேகை", accuracy: "மதிப்பிடப்பட்ட GPS துல்லியம்" },
 } as const;
 type Status = { available: boolean; lookupEnabled: boolean; address: string; area: string };
 type Candidate = { method: "geoapify"; location: IndependentLocation; token: string } |
@@ -24,13 +27,14 @@ export function IndependentLocationEnrichment({ venue, onRefresh }: { venue: Man
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  useAnnounce(message);
   const url = "/api/admin/venues/" + venue.id + "/location-enrichment";
   useEffect(() => {
     let stale = false;
     setCandidate(null); setConfirmed(false);
     if (venue.lat != null || venue.lng != null) return;
     void fetch(url, { cache: "no-store" }).then(async res => {
-      if (res.ok && !stale) { const data = await res.json(); if (!stale) setStatus(data); }
+      if (res.ok && !stale) { const data = await readJson(res); if (!stale) setStatus(data); }
     }).catch(() => undefined);
     return () => { stale = true; };
   }, [url, venue.lat, venue.lng, venue.address, venue.area]);
@@ -40,7 +44,7 @@ export function IndependentLocationEnrichment({ venue, onRefresh }: { venue: Man
     try {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "lookup" }) });
       if (!res.ok) throw new Error();
-      const data = await res.json();
+      const data = await readJson(res);
       if (data.match) select({ method: "geoapify", ...data.match }); else setMessage(c.none);
     } catch { setMessage(c.failed); } finally { setBusy(false); }
   }
@@ -72,7 +76,7 @@ export function IndependentLocationEnrichment({ venue, onRefresh }: { venue: Man
   }
   if (venue.lat != null || venue.lng != null || !status?.available) return null;
   return <details className="w-full rounded-lg border border-line p-3">
-    <summary className="min-h-11 cursor-pointer font-medium">{c.title}</summary>
+    <summary className="min-h-11 cursor-pointer font-medium">{t("location.enrichTitle")}</summary>
     <p className="mb-2 text-sm text-slate-600">{c.intro}</p>
     <p className="text-sm">{status.address}, {status.area}</p>
     <div className="flex flex-wrap gap-3">
@@ -91,6 +95,6 @@ export function IndependentLocationEnrichment({ venue, onRefresh }: { venue: Man
       <button type="button" disabled={busy || !confirmed || (candidate.method === "manual" && (!manual.lat.trim() || !manual.lng.trim()))}
         className="min-h-11 rounded bg-brand-600 px-3 text-sm text-white disabled:opacity-40" onClick={() => void save()}>{c.save}</button>
     </div>}
-    {message && <p role="status" className="text-sm">{message}</p>}
+    {message && <p className="text-sm">{message}</p>}
   </details>;
 }

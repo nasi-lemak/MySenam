@@ -3,12 +3,11 @@
 import { PLAYER_LIST, PLAYER_LINK, PLAYER_SECTION_TITLE } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { ActivityGlyph } from "@/components/Glyph";
 import { StatusPill } from "@/components/StatusPill";
 import { useT } from "@/components/Language";
 import { useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
-import { signedInUser } from "@/components/signed-in";
+import { pagePath, signedInUser } from "@/components/signed-in";
 import { readJson } from "@/lib/read-response";
 import type { UpcomingPreviewRow } from "@/lib/upcoming-preview";
 
@@ -19,7 +18,7 @@ export function UpcomingActivityPreview({ rows, learning = false }: { rows: Upco
     <section aria-labelledby="upcoming-preview-title" className="space-y-2" data-testid="upcoming-activity-preview">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h2 id="upcoming-preview-title" className={PLAYER_SECTION_TITLE}>{t(learning ? "journey.nextClasses" : "journey.nextActivities")}</h2>
-        <Link href="/account#coming-up" prefetch={false} className={PLAYER_LINK}>{t("hub.activities")} →</Link>
+        <Link href="/account#coming-up" prefetch={false} className={PLAYER_LINK}>{t("hub.comingUp")} →</Link>
       </div>
       <ul className={PLAYER_LIST}>
         {rows.map((row) => (
@@ -45,7 +44,7 @@ export function UpcomingActivityPreview({ rows, learning = false }: { rows: Upco
  * Refresh after an enrolment dialog closes, as a new booking may have been made. */
 export function UpcomingLearning({ enrolling }: { enrolling: boolean }) {
   const enabled = useMarketplaceJourney();
-  const path = usePathname() ?? "";
+  const path = pagePath();
   const t = useT();
   const [rows, setRows] = useState<UpcomingPreviewRow[]>([]);
   useEffect(() => {

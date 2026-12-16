@@ -3,9 +3,8 @@
 import { PLAYER_LIST, PLAYER_LINK, PLAYER_SECTION_TITLE } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
 import { useT } from "@/components/Language";
-import { signedInUser } from "@/components/signed-in";
+import { pagePath, signedInUser } from "@/components/signed-in";
 import { useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
 import { readJson } from "@/lib/read-response";
 import { sportLabel } from "@/lib/i18n";
@@ -16,7 +15,7 @@ import "@/lib/phrases/classes";
 
 export function useFavouriteCoaches() {
   const enabled = useMarketplaceJourney();
-  const path = usePathname() ?? "";
+  const path = pagePath();
   const [bookmarks, setBookmarks] = useState<CoachBookmark[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [guestPath, setGuestPath] = useState<string | null>(null);

@@ -1,4 +1,5 @@
 "use client";
+import { readJson } from "@/lib/read-response";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -25,7 +26,7 @@ export function PlayerPreferences() {
     const controller = new AbortController();
     fetch("/api/my/player-preferences", { cache: "no-store", signal: controller.signal }).then(async res => {
       if (!res.ok) throw Error();
-      const data = await res.json();
+      const data = await readJson(res);
       const value = parsePreferences(data.preferences);
       if (!value || !Array.isArray(data.sports)) throw Error();
       setSports(data.sports.filter((s: unknown): s is string => typeof s === "string"));
@@ -41,7 +42,7 @@ export function PlayerPreferences() {
     try {
       const res = await fetch("/api/my/player-preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) });
       if (!res.ok) throw Error();
-      const data = await res.json();
+      const data = await readJson(res);
       const saved = parsePreferences(data.preferences);
       if (!saved) throw Error();
       setP(saved); setState("saved");

@@ -2,9 +2,8 @@
 import { PLAYER_LINK } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { useT } from "@/components/Language";
-import { signedInUser } from "@/components/signed-in";
+import { pagePath, signedInUser } from "@/components/signed-in";
 import { useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
 import { sportLabel } from "@/lib/i18n";
 import { journeyHref, type JourneyChoice } from "@/lib/player-journey";
@@ -12,7 +11,7 @@ import { discoveryStorageKey, readSavedDiscovery, type SavedDiscovery as Shortcu
 
 export function SavedDiscovery({ choice, onApply, allowedSports }: { choice?: JourneyChoice; onApply?: (saved: Shortcut) => void; allowedSports?: readonly string[] }) {
   const enabled = useMarketplaceJourney();
-  const path = usePathname() ?? "";
+  const path = pagePath();
   const t = useT();
   const [session, setSession] = useState<{ path: string; key: string; saved: Shortcut | null } | null>(null);
   const [failed, setFailed] = useState(false);

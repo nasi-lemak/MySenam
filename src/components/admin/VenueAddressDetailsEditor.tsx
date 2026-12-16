@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useT } from "@/components/Language";
+import { useAnnounce } from "./useAnnounce";
 import { AddressDetailsFields, addressCopy } from "@/components/AddressDetailsFields";
 import { parseAddressDetails, type AddressDetails } from "@/lib/venue-address";
 import { region } from "@/lib/region";
@@ -12,6 +13,7 @@ export function VenueAddressDetailsEditor({ venue, onRefresh }: { venue: Managed
   const [value, setValue] = useState<AddressDetails>(venue.addressDetails ?? {});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  useAnnounce(message);
   const parsed = parseAddressDetails(value, region().country);
   const dirty = parsed === undefined || JSON.stringify(parsed ?? null) !== JSON.stringify(venue.addressDetails ?? null);
   async function save() {
@@ -30,6 +32,6 @@ export function VenueAddressDetailsEditor({ venue, onRefresh }: { venue: Managed
     <AddressDetailsFields value={value} onChange={setValue}/>
     {dirty && <button type="button" disabled={busy || parsed === undefined} className="min-h-11 rounded bg-brand-600 px-3 text-sm text-white disabled:opacity-40" onClick={() => void save()}>{c.save}</button>}
     {!dirty && <VenueReverseAddress key={JSON.stringify([venue.id, venue.address, venue.area, venue.lat, venue.lng, venue.googlePlaceId, venue.independentLocation, venue.addressDetails])} venue={venue} onRefresh={onRefresh} />}
-    {message && <p role="status" className="text-sm">{message}</p>}
+    {message && <p className="text-sm">{message}</p>}
   </div>;
 }

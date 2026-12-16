@@ -596,5 +596,5 @@ export default english({
   "cfx.endYes": "End it",
 
   // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
-  "routine.reason": "Based on your previous bookings. Suggested times avoid activities already on your MySenam agenda; availability and entry rules can change.",
+  "routine.reason": "Based on your previous bookings. Suggested times avoid activities already on your {site} agenda; availability and entry rules can change.",
 });

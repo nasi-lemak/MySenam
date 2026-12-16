@@ -590,7 +590,7 @@ const MS: Record<keyof typeof games, string> = {
   "cfx.endYes": "Tamatkan",
 
   // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
-  "routine.reason": "Berdasarkan tempahan terdahulu anda. Masa yang dicadangkan tidak bertindih dengan aktiviti dalam agenda MySenam anda; ketersediaan dan syarat penyertaan boleh berubah.",
+  "routine.reason": "Berdasarkan tempahan terdahulu anda. Masa yang dicadangkan tidak bertindih dengan aktiviti dalam agenda {site} anda; ketersediaan dan syarat penyertaan boleh berubah.",
 };
 
 export default MS;
