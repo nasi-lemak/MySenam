@@ -195,9 +195,16 @@ describe("customer rescheduling limits sold with the booking", () => {
       expect(await rescheduleBooking(b.code, { date: addDays(date, 1), startHour: 15 }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_HORIZON" });
       expect(await rescheduleBooking(b.code, { date, startHour: 16, preview: true }, "customer")).toMatchObject({ ok: true });
       expect(await rescheduleBooking(b.code, { date, startHour: 16 }, "customer")).toMatchObject({ ok: true });
+      const list = () => customerGet(withLink(withPhone(new NextRequest("http://localhost/api/bookings/reschedule?code=" + b.code + "&date=" + date), b.phone), b.code));
+      const listed = await list();
+      expect(listed.status).toBe(200);
+      expect((await listed.json()).allowance).toEqual({ maxCustomerChanges: 2, remainingChanges: 1, latestDate: date });
       expect(await rescheduleBooking(b.code, { date, startHour: 17 }, "staff")).toMatchObject({ ok: true });
       expect(await rescheduleBooking(b.code, { date, startHour: 18 }, "customer")).toMatchObject({ ok: true });
       expect(await rescheduleBooking(b.code, { date, startHour: 19 }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_LIMIT" });
+      const exhausted = await list();
+      expect(exhausted.status).toBe(409);
+      expect(await exhausted.json()).toMatchObject({ code: "RESCHEDULE_LIMIT", allowance: { remainingChanges: 0 } });
       expect(await db.prepare("SELECT reschedule_original_date, reschedule_customer_changes FROM bookings WHERE id = ?").get(b.id))
         .toMatchObject({ reschedule_original_date: date, reschedule_customer_changes: 2 });
     } finally {
