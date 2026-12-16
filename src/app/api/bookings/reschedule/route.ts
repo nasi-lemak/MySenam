@@ -76,11 +76,11 @@ export async function POST(req: NextRequest) {
   if (preview === true) {
     const seen = await rescheduleBooking(booking.code, { date, start, preview: true }, "customer");
     if (!seen.ok) return refusal(seen);
-    return NextResponse.json({ preview: { from: seen.from, to: seen.to, priceChange: seen.priceChange, money: seen.money } });
+    return NextResponse.json({ preview: { from: seen.from, to: seen.to, priceChange: seen.priceChange, money: seen.money } }, { headers: PRIVATE_ANSWER });
   }
   const result = await rescheduleBooking(booking.code, { date, start }, "customer");
   if (!result.ok) return refusal(result);
   await notifyRescheduled(result.booking, "customer", result.priceChange, booking, result.money.settles === "refund" ? result.money.refund : null);
   await tickOutbox();
-  return NextResponse.json({ booking: result.booking, priceChange: result.priceChange, money: result.money });
+  return NextResponse.json({ booking: result.booking, priceChange: result.priceChange, money: result.money }, { headers: PRIVATE_ANSWER });
 }
