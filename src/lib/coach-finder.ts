@@ -1,3 +1,4 @@
+import { locationCredit, storedIndependentLocation, type LocationCredit } from "./independent-location";
 import { allActivities } from "./activity-registry";
 import { teachingOf, type CoachTeaching } from "./coach-teaching";
 import {
@@ -39,6 +40,7 @@ import type { Sport } from "./types";
 export const MOST_COACHES = 60;
 
 export interface PublicCoach {
+  locationCredit?: LocationCredit | null;
   id: number;
   name: string;
   bio: string | null;
@@ -114,6 +116,7 @@ interface Row {
   venue_id: number;
   venue_name: string;
   venue_area: string;
+  independent_location?: string | null;
   distance_km: number | string | null;
   lesson_coach_choice: string;
 }
@@ -168,7 +171,7 @@ function reachSql(filter: CoachFilter): { sql: string; params: unknown[] } {
   }
   return {
     sql: `WITH reach AS (
-            SELECT co.id, co.name, co.bio, co.rate, v.id AS venue_id, v.name AS venue_name, COALESCE(v.area, '') AS venue_area,
+            SELECT co.id, co.name, co.bio, co.rate, v.id AS venue_id, v.name AS venue_name, COALESCE(v.area, '') AS venue_area, v.independent_location,
                    v.lesson_coach_choice, co.teaching_languages AS languages, ${distance} AS distance_km,
                    ARRAY(SELECT s FROM unnest(string_to_array(co.sports, ',')) WITH ORDINALITY AS x(s, i)
                           WHERE s = ANY(?::text[]) ORDER BY i) AS sports
@@ -302,6 +305,7 @@ export async function findCoaches(filter: CoachFilter = {}, from = 0, size = MOS
       venueId: r.venue_id,
       venueName: r.venue_name,
       venueArea: r.venue_area,
+      ...(r.independent_location ? { locationCredit: locationCredit(storedIndependentLocation(r.independent_location)) } : {}),
       venueAssigns: r.lesson_coach_choice === "venue",
     };
     if (filter.near && r.distance_km !== null) coach.distanceKm = Number(r.distance_km);
