@@ -4680,8 +4680,10 @@ async function rescheduleBookingOnce(
     // What the transaction gave back of a paid, cheaper booking, if it did.
     const gave: { back: { amount: number; how: "online" | "counter" | "credit" } | null } = { back: null };
     let owedBack = 0;
+    let feeReceipt: { number: string; path: string } | undefined;
     try {
       await withTransaction(async () => {
+        feeReceipt = undefined;
         owedBack = 0;
         gave.back = null;
         // Nothing changed since it was read: the game first, then the booking,
@@ -4825,7 +4827,7 @@ async function rescheduleBookingOnce(
               if (!sale.ok || !sale.sale.receipt) throw new MoveRefused(refuse("RESCHEDULE_FEE_SALE_FAILED"));
               await db.prepare("INSERT INTO reschedule_fee_sales (booking_id, change_number, sale_id, fee_cents) VALUES (?, ?, ?, ?)")
                 .run(booking.id, fee.expectedChanges + 1, sale.sale.id, soldFee);
-              money.rescheduleFeeReceipt = sale.sale.receipt;
+              feeReceipt = sale.sale.receipt;
             }
             if (by === "customer" && !to.preview) {
               await (await import("./reschedule-observations")).recordCustomerReschedule(booking.id, (instantOf(booking.date, booking.startMin, zone).getTime() - Date.now()) / 60_000, to.date !== booking.date);
@@ -4943,6 +4945,7 @@ async function rescheduleBookingOnce(
             )
             .run(booking.date, booking.startMin, booking.endMin, fromCourt.id, booking.id);
         }
+        if (soldFee > 0) money = { ...money, rescheduleFee: soldFee / 100, ...(feeReceipt ? { rescheduleFeeReceipt: feeReceipt } : {}) };
         if (to.preview) throw new PreviewOnly();
       });
     } catch (err) {

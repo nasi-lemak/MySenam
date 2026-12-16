@@ -31,6 +31,7 @@ function moneyLines(t: ReturnType<typeof useT>, m: MoveMoney): string[] {
   else if (m.settles === "pass") lines.push(t("mv67.pass"));
   else if (m.settles === "account") lines.push(t("mv67.account", { amount: p(m.account ?? 0) }));
   if (m.lastMinuteLost) lines.push(t("mv67.lastMinuteLost"));
+  if (m.rescheduleFee) lines.push(t("resched.feeSeparate", { amount: p(m.rescheduleFee) }));
   return lines;
 }
 
@@ -193,13 +194,14 @@ export function ChangeTime({
   const bookingWindowEnd = lastDate ?? addDays(todayISO(), MAX_ADVANCE_DAYS);
   const latest = !staff && allowance?.latestDate && allowance.latestDate < bookingWindowEnd ? allowance.latestDate : bookingWindowEnd;
   const exhausted = !staff && (deadlinePassed || allowance?.remainingChanges === 0 || latest < todayISO());
-  const allowanceNotice = !staff && allowance && (allowance.remainingChanges !== null || allowance.latestDate !== null || allowance.noticeHours !== undefined) ? (
+  const allowanceNotice = !staff && allowance && (allowance.remainingChanges !== null || allowance.latestDate !== null || allowance.noticeHours !== undefined || allowance.feeDueCents !== undefined) ? (
     <div className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700" data-testid="reschedule-allowance" aria-live="polite">
       {allowance.remainingChanges !== null && (
         <p className="font-medium">{t("resched.remaining", { n: allowance.remainingChanges, total: allowance.maxCustomerChanges ?? 0 })}</p>
       )}
       {allowance.latestDate && <p>{t("resched.latest", { date: allowance.latestDate })}</p>}
       {allowance.noticeHours !== undefined && <p>{t("resched.notice", { n: allowance.noticeHours })}</p>}
+      {!!allowance.feeDueCents && <p>{t("resched.feeCounter", { amount: money(allowance.feeDueCents / 100) })}</p>}
       {exhausted && <p className="mt-1">{t("resched.askVenue")}</p>}
     </div>
   ) : null;

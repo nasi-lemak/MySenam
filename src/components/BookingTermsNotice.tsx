@@ -1,5 +1,7 @@
 "use client";
 
+import { money } from "@/lib/region";
+
 import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
@@ -112,6 +114,7 @@ export default function BookingTermsNotice({ venueId, sport, memo }: { venueId: 
     ...(terms.maxPostponementDays !== undefined && terms.maxCustomerChanges !== 0 ? [t("terms.rescheduleHorizon", { n: terms.maxPostponementDays })] : []),
     ...(terms.rescheduleCutoffHours !== undefined && terms.maxCustomerChanges !== 0 ? [t("terms.rescheduleNotice", { n: terms.rescheduleCutoffHours })] : []),
     ...(terms.rescheduleKeepPromoWindow && terms.maxCustomerChanges !== 0 ? [t("terms.reschedulePromoWindow")] : []),
+    ...(terms.rescheduleFeeCents && terms.maxCustomerChanges !== 0 ? [t("terms.rescheduleFee", { amount: money(terms.rescheduleFeeCents / 100), n: terms.rescheduleFreeChanges ?? 0 })] : []),
     t("terms.noShow"),
     ...(terms.strikeLimit !== null
       ? [t(terms.struckOutPays ? "terms.strikes" : "terms.strikesCounter", { n: terms.strikeLimit, days: terms.strikeDays })]
