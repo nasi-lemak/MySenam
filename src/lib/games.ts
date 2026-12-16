@@ -1,3 +1,4 @@
+import { locationCredit, storedIndependentLocation, type LocationCredit } from "./independent-location";
 import crypto from "node:crypto";
 import { getDb, withTransaction } from "./db";
 import { hoursOf } from "./interval";
@@ -158,6 +159,7 @@ export interface GameMove {
 }
 
 export interface OpenGame {
+  locationCredit?: LocationCredit | null;
   id: number;
   bookingId: number;
   bookingCode: string;
@@ -246,6 +248,7 @@ export interface OpenGame {
 }
 
 interface GameRow {
+  independent_location?: string | null;
   id: number;
   booking_id: number;
   booking_code: string;
@@ -319,7 +322,7 @@ const GAME_FROM_LINE = "\n    FROM open_games g\n";
 
 const GAME_SELECT = `
   SELECT g.id, g.booking_id, b.code AS booking_code, g.host_id, u.name AS host_name, hl.level AS host_level,
-         v.id AS venue_id, v.name AS venue_name, v.area, v.lat, v.lng, v.time_zone, COALESCE(wc.name, c.name) AS court_name, b.sport,
+         v.id AS venue_id, v.name AS venue_name, v.area, v.lat, v.lng, v.time_zone, v.independent_location, COALESCE(wc.name, c.name) AS court_name, b.sport,
          COALESCE(g.was_date, b.date) AS date, COALESCE(g.was_start_min, b.start_min) AS start_min,
          COALESCE(g.was_end_min, b.end_min) AS end_min, g.level, g.who, ${OPEN_SPOTS_SQL} AS spots,
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'accepted') AS joined,
@@ -348,6 +351,7 @@ function toGame(r: GameRow): OpenGame {
     hostLevel: r.host_level,
     venueId: r.venue_id,
     venueName: r.venue_name,
+    ...(r.independent_location ? { locationCredit: locationCredit(storedIndependentLocation(r.independent_location)) } : {}),
     area: r.area,
     timeZone: venueZoneOf(r),
     courtName: r.court_name,
