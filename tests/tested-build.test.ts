@@ -329,6 +329,14 @@ describe("previews for staging (ADR 0117)", () => {
     expect(commitOnRemote(src, origin, local)).toBe(true);
     expect(commitOnRemote(src, origin, pushed)).toBe(true); // an ancestor of a branch's head
     run(origin, "update-ref", "-d", `refs/heads/${previewBranch(local)}`);
+
+    // A working branch whose name only starts like a preview's (claude/preview-drafts) is source, and counts.
+    write(path.join(src, "src", "page.ts"), "export const page = 'drafts';\n");
+    const drafts = commitAll(src, "on a working branch");
+    expect(commitOnRemote(src, origin, drafts)).toBe(false);
+    run(src, "push", "-q", origin, `${drafts}:refs/heads/claude/preview-drafts`);
+    expect(commitOnRemote(src, origin, drafts)).toBe(true);
+    run(origin, "update-ref", "-d", "refs/heads/claude/preview-drafts");
   });
 });
 
