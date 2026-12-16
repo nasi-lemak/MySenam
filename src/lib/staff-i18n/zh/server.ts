@@ -91,6 +91,7 @@ const zh: Record<keyof typeof en, string> = {
   "srv.ret.doorCodes": "已显示的门禁码",
   "srv.ret.deviceEvents": "给场馆门禁和闸机的答复记录",
   "srv.ret.arrivals": "前台签到记录",
+  "srv.ret.rescheduleObservations": "客户改期观察记录",
   "srv.ret.waitlist": "已了结的候补记录",
   "srv.ret.messages": "发给顾客的消息",
   "srv.ret.webhooks": "发往场馆系统的 Webhook 推送",

@@ -50,6 +50,8 @@ export const RETENTION = {
   checkInDays: 365,
   /** Queue entries that were claimed, expired or cancelled. */
   waitlistDays: 90,
+  /** Short-lived operational observations, not customer strikes. */
+  rescheduleObservationDays: 90,
   /**
    * WhatsApp and email messages, once sent or given up on. Each one carries a
    * phone number or address and a body that names the customer, and there is
@@ -251,6 +253,13 @@ const RULES: Rule[] = [
     action: "deleted",
     table: "entries",
     where: "admitted_at < ?::timestamptz",
+  },
+  {
+    what: said("srv.ret.rescheduleObservations"),
+    days: RETENTION.rescheduleObservationDays,
+    action: "deleted",
+    table: "customer_reschedule_events",
+    where: "moved_at < ?::timestamptz",
   },
   {
     what: said("srv.ret.waitlist"),
@@ -917,7 +926,10 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     signIns: await all("SELECT provider, email, created_at FROM user_identities WHERE user_id = ?", userId),
     bookings: await all(
       `SELECT b.code, b.date, b.start_min, b.end_min, b.total_price, b.status,
-              b.payment_status, b.created_at, c.name AS court, v.name AS venue, b.participant_name AS booked_for
+              b.payment_status, b.created_at, c.name AS court, v.name AS venue, b.participant_name AS booked_for,
+              b.reschedule_customer_changes, b.reschedule_original_date,
+              (SELECT json_agg(json_build_object('moved_at', e.moved_at, 'notice_minutes', e.notice_minutes, 'date_changed', e.date_changed) ORDER BY e.id)
+                 FROM customer_reschedule_events e WHERE e.booking_id = b.id) AS reschedule_observations
        FROM bookings b
        JOIN courts c ON c.id = b.court_id
        JOIN venues v ON v.id = c.venue_id
@@ -1220,7 +1232,9 @@ export async function exportPhoneData(venueIds: number[], phone: string): Promis
     bookings: await all(
       `SELECT b.code, b.date, b.start_min, b.end_min, b.name, b.phone, b.email, b.total_price, b.status, b.payment_status,
               b.paid_via, b.no_show, b.late_cancelled, b.created_at, c.name AS court, v.name AS venue,
-              ci.checked_in_at, ci.checked_out_at
+              ci.checked_in_at, ci.checked_out_at, b.reschedule_customer_changes, b.reschedule_original_date,
+              (SELECT json_agg(json_build_object('moved_at', e.moved_at, 'notice_minutes', e.notice_minutes, 'date_changed', e.date_changed) ORDER BY e.id)
+                 FROM customer_reschedule_events e WHERE e.booking_id = b.id) AS reschedule_observations
          FROM bookings b JOIN courts c ON c.id = b.court_id JOIN venues v ON v.id = c.venue_id
          LEFT JOIN check_ins ci ON ci.booking_id = b.id
         WHERE c.venue_id IN (${marks}) AND b.phone_key = phone_key(?)
@@ -1590,6 +1604,7 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     await db
       .prepare("UPDATE addon_purchases SET name = ?, phone = NULL WHERE user_id = ? OR booking_id IN (SELECT id FROM bookings WHERE user_id = ?)")
       .run(ANONYMOUS, userId, userId);
+    await db.prepare("DELETE FROM customer_reschedule_events WHERE booking_id IN (SELECT id FROM bookings WHERE user_id = ?)").run(userId);
     const result = await db
       .prepare(
         `UPDATE bookings SET name = ?, phone = '', email = NULL, check_in_token = NULL, user_id = NULL

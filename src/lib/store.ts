@@ -4795,6 +4795,9 @@ async function rescheduleBookingOnce(
           if (movesSession) {
             await db.prepare("UPDATE bookings SET reschedule_original_date = COALESCE(reschedule_original_date, ?), reschedule_customer_changes = reschedule_customer_changes + ? WHERE id = ?")
               .run(booking.date, by === "customer" ? 1 : 0, booking.id);
+            if (by === "customer" && !to.preview) {
+              await (await import("./reschedule-observations")).recordCustomerReschedule(booking.id, (instantOf(booking.date, booking.startMin, zone).getTime() - Date.now()) / 60_000, to.date !== booking.date);
+            }
           }
           // A manager's override of an advisory window, with its reason, in this same transaction (lib/window-overrides.ts).
           if (windowPast && to.windowOverride && day.launch)

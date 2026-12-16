@@ -39,6 +39,7 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   // Letting customers move their own class place to another session (lib/class-place-moves.ts): a manager's.
   { path: /^\/api\/admin\/classes\/\d+\/place-moves$/, methods: ["POST"] },
   { path: /^\/api\/admin\/go-live$/, methods: ["POST"] },
+  { path: /^\/api\/admin\/reschedule-observations$/, methods: "all" },
   { path: /^\/api\/admin\/(hold-policy|house-rules|venue-access|venue-tax|booking-alerts|peak-rules|booking-policies|venue-time-zone|cancel-policy|reschedule-policy|calendar-feed|court-links|sport-rules)$/, methods: ["POST"] },
   { path: /^\/api\/admin\/holidays$/, methods: ["POST", "DELETE"] },
   { path: /^\/api\/admin\/loyalty$/, methods: ["POST"] },

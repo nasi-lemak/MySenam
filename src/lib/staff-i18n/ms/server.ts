@@ -91,6 +91,7 @@ const ms: Record<keyof typeof en, string> = {
   "srv.ret.doorCodes": "Kod pintu yang dipaparkan",
   "srv.ret.deviceEvents": "Jawapan yang diberi kepada pintu dan pagar putar pusat",
   "srv.ret.arrivals": "Ketibaan di kaunter",
+  "srv.ret.rescheduleObservations": "Pemerhatian perubahan tempahan pelanggan",
   "srv.ret.waitlist": "Entri senarai menunggu yang selesai",
   "srv.ret.messages": "Mesej yang dihantar kepada pelanggan",
   "srv.ret.webhooks": "Penghantaran webhook ke sistem tempat",
