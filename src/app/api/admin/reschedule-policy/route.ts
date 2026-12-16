@@ -26,8 +26,9 @@ export async function POST(req: NextRequest) {
   if (denied) return denied;
   if (roleAt(admin, venueId) !== "manager") return NextResponse.json({ error: "Ask a manager.", code: "MANAGER_ONLY" }, { status: 403 });
   const policy = parseReschedulePolicy(body);
-  if (!policy) return NextResponse.json({ error: "Changes: 0–20 or null; postponement: 0–365 days or null." }, { status: 400 });
+  if (!policy) return NextResponse.json({ error: "Changes: 0–20 or null; postponement: 0–365 days or null; notice: 0–168 hours or null." }, { status: 400 });
   await setVenueReschedulePolicy(venueId, policy);
-  await logFromRequest(req, { venueId, action: "settings.changed", detail: "Customer rescheduling for new bookings: " + (policy.maxCustomerChanges ?? "unlimited") + " changes, " + (policy.maxPostponementDays ?? "unlimited") + " days from original date" });
-  return NextResponse.json({ policy });
+  const saved = await venueReschedulePolicy(venueId);
+  await logFromRequest(req, { venueId, action: "settings.changed", detail: "Customer rescheduling for new bookings: " + (policy.maxCustomerChanges ?? "unlimited") + " changes, " + (policy.maxPostponementDays ?? "unlimited") + " days from original date; minimum notice: " + (saved.minNoticeHours ?? "same as cancellation") });
+  return NextResponse.json({ policy: saved });
 }

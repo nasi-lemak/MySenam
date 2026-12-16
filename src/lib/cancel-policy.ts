@@ -76,6 +76,8 @@ export async function cancelPolicyFor(venueId: number, sport: string): Promise<C
  */
 export interface BookingCancelTerms extends CancelPolicy {
   cutoffHours: number;
+  /** Optional effective reschedule notice sold with this booking. */
+  rescheduleCutoffHours?: number;
   source: "booked" | "current";
   /** The digest of the terms shown at booking (the terms endpoint's `version`), where snapshotted. */
   version: string | null;
@@ -98,6 +100,7 @@ export interface StoredCancelTerms {
   refundsAsCredit: boolean;
   maxCustomerChanges?: number;
   maxPostponementDays?: number;
+  rescheduleCutoffHours?: number;
 }
 
 /** A stored snapshot, if what is there is one this code wrote; anything malformed is no snapshot (the current terms then apply). */
@@ -143,6 +146,8 @@ export async function bookingCancelTerms(bookingId: number): Promise<BookingCanc
     lateKeep: stored.lateKeep,
     giveBack: stored.giveBack,
     cutoffHours: stored.cutoffHours,
+    ...(typeof stored.rescheduleCutoffHours === "number" && Number.isInteger(stored.rescheduleCutoffHours) && stored.rescheduleCutoffHours >= 0
+      ? { rescheduleCutoffHours: Math.max(stored.cutoffHours, stored.rescheduleCutoffHours) } : {}),
     source: "booked",
     version: typeof stored.version === "string" ? stored.version : null,
   };

@@ -3441,13 +3441,19 @@ export async function cancelCutoffForBooking(bookingId: number): Promise<number>
   return (await bookingCancelTerms(bookingId))?.cutoffHours ?? 0;
 }
 
+/** The notice sold for a customer move; never shorter than free cancellation notice. */
+export async function rescheduleCutoffForBooking(bookingId: number): Promise<number> {
+  const terms = await bookingCancelTerms(bookingId);
+  return Math.max(terms?.cutoffHours ?? 0, terms?.rescheduleCutoffHours ?? 0);
+}
+
 /**
  * Why a customer may no longer change this booking's time, if they may not:
- * it is inside the venue's cancellation cutoff, or has started. Asked before
+ * it is inside the effective rescheduling cutoff, or has started. Asked before
  * any time is offered, and again when one is chosen.
  */
 export async function customerChangeRefusal(booking: Booking): Promise<Refusal | null> {
-  const cutoff = await cancelCutoffForBooking(booking.id);
+  const cutoff = await rescheduleCutoffForBooking(booking.id);
   const { zone } = await courtVenueHours(booking.courtId);
   if (isWithinCancelWindow(booking.date, booking.startHour, cutoff, zone)) return null;
   return cutoff === 0 ? refuse("RESCHEDULE_STARTED") : refuse("RESCHEDULE_CUTOFF", { n: cutoff });
@@ -3469,6 +3475,8 @@ export async function customerRescheduleAllowance(bookingId: number): Promise<Re
     maxCustomerChanges,
     remainingChanges: maxCustomerChanges === null ? null : Math.max(0, maxCustomerChanges - row.reschedule_customer_changes),
     latestDate,
+    ...(typeof terms?.rescheduleCutoffHours === "number" && Number.isInteger(terms.rescheduleCutoffHours) && terms.rescheduleCutoffHours >= 0
+      ? { noticeHours: Math.max(terms.cutoffHours, terms.rescheduleCutoffHours) } : {}),
   };
 }
 
@@ -3482,11 +3490,11 @@ export async function customerRescheduleLimitRefusal(bookingId: number, targetDa
   return null;
 }
 
-/** The last moment a booking's customer may still change it: its start, less the venue's cancellation cutoff. */
+/** The last moment a booking's customer may still change it: its start, less the effective rescheduling cutoff. */
 export async function changeDeadline(bookingId: number): Promise<Date | null> {
   const row = (await getDb().prepare("SELECT starts_at FROM bookings WHERE id = ?").get(bookingId)) as { starts_at: string | Date | null } | undefined;
   if (!row?.starts_at) return null;
-  return new Date(new Date(row.starts_at).getTime() - (await cancelCutoffForBooking(bookingId)) * 3_600_000);
+  return new Date(new Date(row.starts_at).getTime() - (await rescheduleCutoffForBooking(bookingId)) * 3_600_000);
 }
 
 function cutoffMessage(hours: number): string {
@@ -4598,9 +4606,9 @@ async function rescheduleBookingOnce(
     // The part of a cheaper move the account is credited for (a lesson keeps its agreed price, so nothing).
     const accountCredit = invoiced && !keepsAgreed && delta < 0 ? roundMoney(Math.min(-delta, booking.totalPrice)) : 0;
     // A paid booking moved to a cheaper time: the difference goes back the way it was paid (lib/move-money.ts), unless staff keep it. Staff's
-    // move past the time the customer could still have changed it themselves keeps it by default, as every staff move did.
+    // move past the free cancellation deadline keeps it by default, as before. A stricter customer move rule does not alter staff money handling.
     const cheaperPaid = paid && !invoiced && !keepsAgreed && !coachChanging && !to.hold && delta < -0.005;
-    const beforeCutoff = by === "customer" || (await customerChangeRefusal(booking)) === null;
+    const beforeCutoff = by === "customer" || isWithinCancelWindow(booking.date, booking.startHour, await cancelCutoffForBooking(booking.id), zone);
     const choice: DifferenceChoice = by === "customer" ? "refund" : (to.difference ?? (beforeCutoff ? "refund" : "keep"));
     const from = { date: booking.date, startMin: booking.startMin, endMin: booking.endMin, startHour: booking.startHour, endHour: booking.endHour, courtId: fromCourt.id };
     const where = { date: to.date, startMin: span.start, endMin: span.end, courtId: court.id, courtName: court.name };

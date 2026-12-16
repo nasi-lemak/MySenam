@@ -5,7 +5,7 @@ import { gameById } from "@/lib/games";
 import { hostMove, previewMove, withdrawMove } from "@/lib/game-moves";
 import { isMinute, parseClock } from "@/lib/interval";
 import { rateLimit } from "@/lib/rate-limit";
-import { customerRescheduleAllowance, customerRescheduleLimitRefusal, rescheduleOptions } from "@/lib/store";
+import { customerChangeRefusal, customerRescheduleAllowance, customerRescheduleLimitRefusal, getBookingById, rescheduleOptions } from "@/lib/store";
 import { PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 
@@ -28,8 +28,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (host instanceof NextResponse) return host;
   const date = req.nextUrl.searchParams.get("date") ?? "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NextResponse.json({ error: "date is required." }, { status: 400 });
-  const allowance = await customerRescheduleAllowance(host.game.bookingId);
-  const limited = await customerRescheduleLimitRefusal(host.game.bookingId, date);
+  const booking = await getBookingById(host.game.bookingId);
+  if (!booking) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const allowance = await customerRescheduleAllowance(booking.id);
+  const limited = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, date));
   if (limited) return NextResponse.json({ error: limited.error, code: limited.code, vars: limited.vars, allowance }, { status: 409, headers: PRIVATE_ANSWER });
   return NextResponse.json({ options: await rescheduleOptions(host.game.bookingCode, date), allowance }, { headers: PRIVATE_ANSWER });
 }
