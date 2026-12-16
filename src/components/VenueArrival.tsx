@@ -1,4 +1,5 @@
 "use client";
+import { LocationAttribution } from "@/components/LocationAttribution";
 import { displayVenueAddress } from "@/lib/venue-address";
 
 import { useEffect, useState } from "react";
@@ -29,6 +30,7 @@ export function VenueArrival({ booking, venue, timeZone, entryAvailable }: {
     <section aria-labelledby="booking-arrival-title" className={PLAYER_PANEL + " mt-4 space-y-2 p-4"} data-testid="booking-arrival">
       <h2 id="booking-arrival-title" className="font-bold text-fg">{t("arrival.title")}</h2>
       {venue.address && <p className="text-sm text-fg-muted">{displayVenueAddress(venue.address, venue.addressDetails)}</p>}
+      <LocationAttribution source={venue.locationCredit} />
       {directions && (
         <a href={directions} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className={PLAYER_LINK}>
           {t("arrival.directions")}
