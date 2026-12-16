@@ -183,6 +183,28 @@ describe("changing a booking's time", () => {
 });
 
 describe("customer rescheduling limits sold with the booking", () => {
+  it("requires a manager session and rejects invalid setting values", async () => {
+    const [court] = await badminton();
+    const { POST, GET } = await import("../src/app/api/admin/reschedule-policy/route");
+    const { venueReschedulePolicy, setVenueReschedulePolicy } = await import("../src/lib/reschedule-policy");
+    const saved = await venueReschedulePolicy(court.venueId);
+    const url = "http://localhost/api/admin/reschedule-policy";
+    const post = (body: unknown, signedIn: boolean) => POST(new NextRequest(url, {
+      method: "POST",
+      headers: signedIn ? { cookie: ownerCookie } : {},
+      body: JSON.stringify(body),
+    }));
+    const settings = { venueId: court.venueId, maxCustomerChanges: 2, maxPostponementDays: 30 };
+    try {
+      expect((await post(settings, false)).status).toBe(401);
+      expect((await post({ ...settings, maxCustomerChanges: 21 }, true)).status).toBe(400);
+      expect((await post(settings, true)).status).toBe(200);
+      const got = await GET(new NextRequest(url + "?venueId=" + court.venueId, { headers: { cookie: ownerCookie } }));
+      expect(await got.json()).toEqual({ policy: { maxCustomerChanges: 2, maxPostponementDays: 30 } });
+    } finally {
+      await setVenueReschedulePolicy(court.venueId, saved);
+    }
+  });
   it("preserves original date and count across staff moves and previews; settings edits do not reset sold terms", async () => {
     const [court] = await badminton();
     const db = getDb();

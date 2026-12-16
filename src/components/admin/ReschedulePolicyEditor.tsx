@@ -72,19 +72,19 @@ export function ReschedulePolicyEditor({ venueId }: { venueId: number }) {
               {t("cxl.rescheduleCount")}
             </label>
             <input type="number" min={0} max={20} step={1} aria-label={t("cxl.rescheduleCountValue")}
-              disabled={busy || policy.maxCustomerChanges === null} value={policy.maxCustomerChanges ?? ""}
+              disabled={busy || policy.maxCustomerChanges === null} value={policy.maxCustomerChanges === null || Number.isNaN(policy.maxCustomerChanges) ? "" : policy.maxCustomerChanges}
               onChange={(e) => { setNotice(null); setPolicy({ ...policy, maxCustomerChanges: e.target.value === "" ? NaN : Number(e.target.value) }); }}
               className={input} />
           </div>
           <p className="mt-1 text-xs text-slate-500">{t("cxl.rescheduleCountNote")}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <label className="inline-flex items-center gap-2">
-              <input type="checkbox" checked={policy.maxPostponementDays !== null} disabled={busy || policy.maxCustomerChanges === 0}
+              <input type="checkbox" checked={policy.maxPostponementDays !== null} disabled={busy}
                 onChange={(e) => { setNotice(null); setPolicy({ ...policy, maxPostponementDays: e.target.checked ? 30 : null }); }} />
               {t("cxl.rescheduleDays")}
             </label>
             <input type="number" min={0} max={365} step={1} aria-label={t("cxl.rescheduleDaysValue")}
-              disabled={busy || policy.maxPostponementDays === null || policy.maxCustomerChanges === 0} value={policy.maxPostponementDays ?? ""}
+              disabled={busy || policy.maxPostponementDays === null} value={policy.maxPostponementDays === null || Number.isNaN(policy.maxPostponementDays) ? "" : policy.maxPostponementDays}
               onChange={(e) => { setNotice(null); setPolicy({ ...policy, maxPostponementDays: e.target.value === "" ? NaN : Number(e.target.value) }); }}
               className={input} />
           </div>
