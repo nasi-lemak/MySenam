@@ -16,7 +16,7 @@ export interface RescheduleObservations {
 }
 
 /** Venue-local descriptive signals, not fraud findings. A shared or unverified number is not an identity.
- * No names, phone numbers or booking identifiers leave this query. Exclude erased numbers and test bookings.
+ * No names, phone numbers or booking identifiers leave this query. Exclude erased numbers from grouping, and test bookings from the report.
  * Count changes, not released inventory: a move can overlap its previous slot or a shared resource.
  */
 export async function rescheduleObservations(venueId: number): Promise<RescheduleObservations> {
@@ -32,8 +32,8 @@ export async function rescheduleObservations(venueId: number): Promise<Reschedul
         GROUP BY phone_key HAVING COUNT(*) >= 3 AND COUNT(DISTINCT booking_id) >= 2
      )
      SELECT COUNT(*)::int AS changes, COUNT(DISTINCT booking_id)::int AS bookings,
-            COUNT(*) FILTER (WHERE notice_minutes < 1440)::int AS short_notice,
-            COUNT(*) FILTER (WHERE date_changed)::int AS date_changes,
+            (COUNT(*) FILTER (WHERE notice_minutes < 1440))::int AS short_notice,
+            (COUNT(*) FILTER (WHERE date_changed))::int AS date_changes,
             (SELECT COUNT(*)::int FROM repeated) AS repeated_numbers
        FROM recent`
   ).get(venueId) as { changes: number; bookings: number; short_notice: number; date_changes: number; repeated_numbers: number };
