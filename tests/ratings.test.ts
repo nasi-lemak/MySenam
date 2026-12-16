@@ -642,8 +642,9 @@ describe("what each reader may see", () => {
     expect(row).toMatchObject({ kind: "person", games: 9, rank: expect.any(Number) });
     expect(row.form.length).toBeLessThanOrEqual(R.formLength);
     expect(row.games).toBe(row.wins + row.draws + row.losses);
-    // A season filter shows the year's results; another year has none.
-    const year = Number(today.slice(0, 4));
+    // A season filter shows the year's results; another year has none. The year the games were played, which is next year
+    // when the tournaments before this one have pushed it past the end of December.
+    const year = Number(all.find((s) => s.id === listed.id)!.lastPlayedOn!.slice(0, 4));
     const thisYear = await venueBoard(venueId, "badminton", "singles", { season: year });
     const other = await venueBoard(venueId, "badminton", "singles", { season: year - 5 });
     expect(thisYear!.rows.map((r) => r.name)).toContain("Lena L");
