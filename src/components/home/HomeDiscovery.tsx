@@ -126,8 +126,8 @@ export function ClassCards({ t, classes }: { t: T; classes: ClassSession[] }) {
       {classes.map((c) => {
         const left = Math.max(0, c.capacity - c.enrolled);
         return (
-          <li key={c.id}>
-            <Link href={`/classes?class=${c.id}`} className={`${card} h-full`}>
+          <li key={c.id} className="flex min-w-0 flex-col">
+            <Link href={`/classes?class=${c.id}`} className={`${card} flex-1`}>
               <div className="flex items-center gap-2 text-sm font-bold">
                 <ActivityGlyph sport={c.sport} /> <span className="min-w-0 break-words">{c.name}</span>
               </div>
@@ -160,8 +160,8 @@ export function DropInCards({ t, places, marketplace }: { t: T; places: DropInOf
   return (
     <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="home-dropins">
       {places.map((w) => (
-        <li key={w.venue.id}>
-          <Link href={`/venue/${w.venue.id}?date=${w.date}&sport=${w.sport}${marketplace ? `&${sourceQuery("marketplace")}` : ""}#entry`} className={`${card} h-full`}>
+        <li key={w.venue.id} className="flex min-w-0 flex-col">
+          <Link href={`/venue/${w.venue.id}?date=${w.date}&sport=${w.sport}${marketplace ? `&${sourceQuery("marketplace")}` : ""}#entry`} className={`${card} flex-1`}>
             <div className="flex items-center gap-2 text-sm font-bold">
               <ActivityGlyph sport={w.sport} /> {w.venue.name}
             </div>
