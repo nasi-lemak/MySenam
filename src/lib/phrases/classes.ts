@@ -192,6 +192,8 @@ export default english({
   "journey.removeUnavailableCoach": "Remove unavailable instructor",
   "journey.removeCoachShort": "Remove",
   "journey.coachSaveFailed": "Could not refresh or change your saved instructors. Please try again.",
+  "journey.coachSaved": "Saved to your instructors.",
+  "journey.coachRemoved": "Removed from your instructors.",
   "journey.browseClasses": "Browse classes",
   "sportPrefs.learningReason": "Based on your preferences or recent sporting activity. Choose a sport to see matching classes.",
 });

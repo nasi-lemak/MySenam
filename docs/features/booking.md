@@ -2717,7 +2717,7 @@ first booking.
 
 ### Bookings on the account
 
-The account page (`/account`) is the customer's hub, in five focused views with responsive navigation (a sidebar on desktop, compact links on mobile). *Coming up* is the default; the active view follows the URL fragment and browser history. Legacy deep links select their containing view (`src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
+The account page (`/account`) is the customer's hub, in five parts on one page with a menu of them (a column beside the parts on a wide screen, links above them on a phone): *Coming up*, *Saved venues*, *Money*, *Family*, *Settings & data*. Each menu entry is a plain link to its part; the part a link or the URL fragment names is marked in the menu, and an older link to something inside a part (`#favourites`, `#profile`) goes to that part (`src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
 
 - **Coming up**: first [*Your agenda*](#your-agenda), everything with a time in one list; then the bookings, classes and
   lessons of everybody on the account, soonest first, each saying who it is for
@@ -2731,9 +2731,9 @@ The account page (`/account`) is the customer's hub, in five focused views with 
   [Play](matchmaking.md#play-the-hub), not here: under the matches a line says *Your competitions are on Play* and links
   to them (`hub.competitionsOnPlay`; decided 15 December 2026 after the staging walk found a competitor's account page
   silent about her entries: the account keeps matches and past competitions, as before, and points to Play rather than
-  repeat it; `tests/components/account-hub.test.tsx`). Above the views, links to *My plans* and, in the marketplace
+  repeat it; `tests/components/account-hub.test.tsx`). Above the parts, links to *My plans* and, in the marketplace
   outside a storefront, the saved plays of *Make it happen*.
-- **Saved venues**: favourites, *Your usual* and venues previously used, in their own view.
+- **Saved venues**: favourites, *Your usual* and venues previously used.
 - **Money**: a headline of credit by venue (*Arena credit RM35*), passes and memberships, or that there is none; then the
   credit, passes (each saying whose place it pays: *Pays Arjun's place only*, *Pays your own place only*, *Pays for a whole
   booking*), memberships (each saying what it gives, from the benefits it was sold with: *10% off courts · book 14 days ahead*,
@@ -2748,8 +2748,8 @@ The account page (`/account`) is the customer's hub, in five focused views with 
 
 The top is drawn on the server from one summary (`GET /api/my/summary`, `src/lib/account-summary.ts`): the account, its
 bookings, its agenda, and the money and family headlines, so nothing on the page waits for "who is signed in" or another request first.
-Saved venues, Money, Family and Settings & data fetch detail when opened (including
-`/account#money`, `#favourites`, `#people`, `#attendance-12`), keeping loaded detail and reserving space as it fills: kept
+Saved venues, Money, Family and Settings & data fetch their own detail only when they come within a screen of being seen, or a link asks for them
+(`/account#money`, `#favourites`, `#people`, `#attendance-12`), in space kept for them so what follows does not jump as they fill: kept
 after the detail is drawn, while its parts ask for what they show, until it reaches the space or has stayed still for 1.5
 seconds (B137); a link to a
 place inside one lands on it once it is drawn (`tests/components/account-hub.test.tsx`,

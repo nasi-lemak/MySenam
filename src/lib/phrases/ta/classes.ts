@@ -182,6 +182,8 @@ const TA: Record<keyof typeof classes, string> = {
   "journey.removeUnavailableCoach": "கிடைக்காத பயிற்றுநரை நீக்கவும்",
   "journey.removeCoachShort": "நீக்கு",
   "journey.coachSaveFailed": "சேமித்த பயிற்றுநர்களைப் புதுப்பிக்கவோ மாற்றவோ முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+  "journey.coachSaved": "உங்கள் பயிற்றுநர்களில் சேமிக்கப்பட்டது.",
+  "journey.coachRemoved": "உங்கள் பயிற்றுநர்களிலிருந்து நீக்கப்பட்டது.",
   "journey.browseClasses": "வகுப்புகளை உலாவுங்கள்",
   "sportPrefs.learningReason": "உங்கள் விருப்பங்கள் அல்லது சமீபத்திய விளையாட்டு செயல்பாட்டின் அடிப்படையில். பொருத்தமான வகுப்புகளைக் காண விளையாட்டைத் தேர்ந்தெடுக்கவும்.",
 };

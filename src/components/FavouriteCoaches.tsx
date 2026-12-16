@@ -4,6 +4,7 @@ import { PLAYER_LIST, PLAYER_LINK, PLAYER_SECTION_TITLE } from "@/components/ui/
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/components/Language";
+import { announce } from "@/components/ui/Announcer";
 import { pagePath, signedInUser } from "@/components/signed-in";
 import { useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
 import { readJson } from "@/lib/read-response";
@@ -15,6 +16,7 @@ import "@/lib/phrases/classes";
 
 export function useFavouriteCoaches() {
   const enabled = useMarketplaceJourney();
+  const t = useT();
   const path = pagePath();
   const [bookmarks, setBookmarks] = useState<CoachBookmark[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,6 +56,7 @@ export function useFavouriteCoaches() {
       if (!res.ok) throw new Error("Failed");
       if (v !== version.current) return;
       setBookmarks((old) => old ? (saved ? old.filter((b) => b.id !== id) : [{ id, coach: coach ?? null }, ...old]) : old);
+      announce(t(saved ? "journey.coachRemoved" : "journey.coachSaved"));
       // Revalidate visibility and ordering using the authoritative list.
       const list = await fetch("/api/my/favourite-coaches", { cache: "no-store" });
       if (!list.ok) throw new Error("Failed");

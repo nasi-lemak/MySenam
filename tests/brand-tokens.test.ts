@@ -84,6 +84,7 @@ describe("the brand's colours", () => {
 // Colours a page may still write itself, each for its reason: other companies' marks, which their own rules fix, and example codes shown to staff.
 const ALLOWED: Record<string, string[]> = {
   "src/components/ChatLink.tsx": ["#25d366"], // WhatsApp's green
+  "src/components/VenueDiscovery.tsx": ["#5e5e5e"], // Google's grey for its "Google Maps" attribution
   "src/app/account/phone/page.tsx": ["#25d366"], // WhatsApp's green
   "src/app/login/page.tsx": ["#ffc107", "#ff3d00", "#4caf50", "#1976d2"], // Google's mark
   "src/components/admin/StorefrontsPanel.tsx": ["#1d4ed8"], // an example colour code

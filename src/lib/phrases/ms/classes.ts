@@ -187,6 +187,8 @@ const MS: Record<keyof typeof classes, string> = {
   "journey.removeUnavailableCoach": "Buang jurulatih yang tidak tersedia",
   "journey.removeCoachShort": "Buang",
   "journey.coachSaveFailed": "Tidak dapat mengemas kini atau menukar jurulatih tersimpan. Sila cuba lagi.",
+  "journey.coachSaved": "Disimpan ke jurulatih anda.",
+  "journey.coachRemoved": "Dikeluarkan daripada jurulatih anda.",
   "journey.browseClasses": "Terokai kelas",
   "sportPrefs.learningReason": "Berdasarkan pilihan atau aktiviti sukan terkini anda. Pilih sukan untuk melihat kelas yang sepadan.",
 };

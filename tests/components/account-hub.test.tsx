@@ -146,21 +146,20 @@ describe("focused account views", () => {
     ]) expect(accountSectionForHash(hash)).toBe(view);
   });
 
-  it("keeps a new customer's first screen focused on discovery, then opens payments on demand", async () => {
+  it("keeps a new customer's first screen on discovery, every part on the one page, the menu marking the part asked for", async () => {
+    // The released hub: its parts on one page (the drafts' focused views, one part shown at a time, were not kept;
+    // docs/audits/draft-reconciliation-2026-12-16.md).
     await show(<AccountHub initial={accountSummaryOf([])} />);
     expect(screen.getByTestId("account-activity-empty").textContent).toContain("Ready for your first activity?");
     expect(screen.getByRole("link", { name: "Book a court" }).getAttribute("href")).toBe("/");
-    expect(screen.getByTestId("hub-money").hasAttribute("hidden")).toBe(true);
-    expect(fetched("/api/my/wallet")).toBe(0);
+    expect(screen.getByTestId("hub-money").hasAttribute("hidden")).toBe(false);
     await act(async () => {
       window.location.hash = "money";
       window.dispatchEvent(new Event("hashchange"));
     });
     await settle();
     expect(screen.getByRole("link", { name: "Money" }).getAttribute("aria-current")).toBe("location");
-    expect(screen.getByTestId("hub-money").hasAttribute("hidden")).toBe(false);
-    expect(document.getElementById("coming-up")?.hidden).toBe(true);
-    expect(fetched("/api/my/wallet")).toBeGreaterThan(0);
+    expect(document.getElementById("coming-up")?.hidden).toBe(false);
   });
 });
 
@@ -172,7 +171,6 @@ describe("venue entry in account settings", () => {
     { listVenue: false, staffWorkspace: false, href: null, name: "" },
   ])("keeps the appropriate business entry in settings only: $href", async ({ listVenue, staffWorkspace, href, name }) => {
     await show(<AccountHub initial={accountSummaryOf([])} listVenue={listVenue} staffWorkspace={staffWorkspace} />);
-    expect(screen.queryByTestId("account-venue-entry")).toBeNull();
     await act(async () => {
       window.location.hash = "settings";
       window.dispatchEvent(new Event("hashchange"));
@@ -181,6 +179,9 @@ describe("venue entry in account settings", () => {
     if (href) {
       expect(within(screen.getByTestId("account-venue-entry")).getByRole("link", { name }).getAttribute("href")).toBe(href);
       expect(within(screen.getByTestId("account-venue-entry")).getAllByRole("link")).toHaveLength(1);
+      // In Settings & data, and nowhere else on the page.
+      expect(screen.getAllByTestId("account-venue-entry")).toHaveLength(1);
+      expect(screen.getByTestId("account-venue-entry").closest("section")?.id).toBe("settings");
     } else expect(screen.queryByTestId("account-venue-entry")).toBeNull();
   });
 });

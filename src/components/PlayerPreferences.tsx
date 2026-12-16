@@ -93,7 +93,8 @@ export function PlayerPreferences() {
           <button type="submit" disabled={busy} className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-white disabled:opacity-50">{t(busy ? "owe.saving" : "prefs.save")}</button>
           <button type="button" disabled={busy} onClick={() => void save(defaultPreferences())} className={PLAYER_LINK}>{t("sportPrefs.reset")}</button>
         </div>
-        {state !== "idle" && <p role={state === "error" ? "alert" : "status"} className="text-sm">{t(state === "error" ? "fav.failed" : "sportPrefs.saved")}</p>}
+        {state === "error" && <p role="alert" className="text-sm">{t("fav.failed")}</p>}
+        {state === "saved" && <p role="status" className="text-sm">{t("sportPrefs.saved")}</p>}
       </form>}
   </section>;
 }

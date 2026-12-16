@@ -36,6 +36,9 @@ const ALLOWED: Record<string, string> = {
   "src/components/BookingTermsNotice.tsx": "folding the terms away records, in the background, that they were read",
   "src/components/ClassIncluded.tsx": "a POST that only reads which places a pass or membership covers",
   "src/components/HoldAgreement.tsx": "a POST that only previews a court hold; a refusal is an alert, and the action itself is the caller's",
+  "src/components/VenueDiscovery.tsx": "a POST that only searches Google listings for a venue signing up; its results, or none, are in an aria-live region",
+  "src/components/GoogleListingPreview.tsx": "a POST that only reads a Google listing's name and address to show, never stored",
+  "src/components/ReverseVenueAddress.tsx": "a POST that only looks up a suggested address for a pin; applying it is the form's own, local step",
   "src/components/ErrorReporter.tsx": "reports a crash to the server in the background; the error page says what the person needs",
 };
 

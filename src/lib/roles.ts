@@ -140,6 +140,9 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   { path: /^\/api\/admin\/venues\/\d+$/, methods: ["PATCH"] },
   { path: /^\/api\/admin\/venues\/\d+\/(closures|blocked-phones)$/, methods: ["POST", "DELETE"] },
   { path: /^\/api\/admin\/venues\/\d+\/payment-settings$/, methods: "all" },
+  // A venue's location tools (its Google listing, an independent lookup, the address read back from the pin, structured address details):
+  // a manager's, reading included, since a look-up may call a paid service. The desk reads the venue's address on its details.
+  { path: /^\/api\/admin\/venues\/\d+\/(google-location|location-enrichment|reverse-address|address-details)$/, methods: "all" },
   { path: /^\/api\/admin\/venues\/\d+\/photos(\/\d+)?$/, methods: ["POST", "PATCH", "DELETE"] },
   { path: /^\/api\/admin\/whatsapp$/, methods: ["POST"] },
   { path: /^\/api\/admin\/storefronts$/, methods: ["POST", "DELETE"] },

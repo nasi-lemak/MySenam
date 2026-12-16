@@ -182,6 +182,8 @@ const ZH: Record<keyof typeof classes, string> = {
   "journey.removeUnavailableCoach": "移除不可用的教练",
   "journey.removeCoachShort": "移除",
   "journey.coachSaveFailed": "无法刷新或更改收藏的教练，请重试。",
+  "journey.coachSaved": "已保存到您的教练。",
+  "journey.coachRemoved": "已从您的教练中移除。",
   "journey.browseClasses": "浏览课程",
   "sportPrefs.learningReason": "根据您的偏好或近期运动记录推荐。选择运动以查看相关课程。",
 };

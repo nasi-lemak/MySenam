@@ -446,6 +446,8 @@ function VenueRow({
   ) => Promise<void>;
 }) {
   const t = useStaffT();
+  // The location tools read and look up through manager-only routes, so the desk is not shown them (nothing to read there it lacks).
+  const managesDetails = useStaffMay()("venueDetails");
   const dayNames = [t("vn.sunday"), t("vn.monday"), t("vn.tuesday"), t("vn.wednesday"), t("vn.thursday"), t("vn.friday"), t("vn.saturday")];
   const [fields, setFields] = useState({
     name: venue.name,
@@ -680,9 +682,13 @@ function VenueRow({
       </button>
       <VenueStanding venue={venue} isOwner={isOwner} onSave={onSave} onRefresh={onRefresh} />
       <LocationAttribution source={venue.independentLocation} />
-      <VenueGoogleLocationEditor key={venue.id} venue={venue} isOwner={isOwner} onRefresh={onRefresh} />
-      <IndependentLocationEnrichment key={venue.id + ":enrichment"} venue={venue} onRefresh={onRefresh} />
-      <VenueAddressDetailsEditor key={JSON.stringify([venue.id, venue.address, venue.area, venue.addressDetails])} venue={venue} onRefresh={onRefresh} />
+      {managesDetails && (
+        <>
+          <VenueGoogleLocationEditor key={venue.id} venue={venue} isOwner={isOwner} onRefresh={onRefresh} />
+          <IndependentLocationEnrichment key={venue.id + ":enrichment"} venue={venue} onRefresh={onRefresh} />
+          <VenueAddressDetailsEditor key={JSON.stringify([venue.id, venue.address, venue.area, venue.addressDetails])} venue={venue} onRefresh={onRefresh} />
+        </>
+      )}
       </ManagerOnly>
       {/* These open to be read, by front desk too: each is read-only inside for the desk (its own ManagerOnly). */}
       <FacilitiesEditor key={venue.amenities.join(",")} venue={venue} onSave={onSave} />
