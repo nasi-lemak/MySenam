@@ -224,6 +224,8 @@ const ms: Record<keyof typeof en, string> = {
   "cxl.rescheduleNotice": "Tetapkan notis awal berasingan untuk perubahan",
   "cxl.rescheduleNoticeValue": "Notis minimum perubahan (jam)",
   "cxl.rescheduleNoticeNote": "Tanpa tanda: gunakan tarikh akhir pembatalan. Notis berasingan boleh lebih ketat, tetapi tidak boleh lebih pendek daripada notis pembatalan bagi sukan tersebut.",
+  "cxl.reschedulePromoWindow": "Hadkan perubahan tempahan promosi kepada tawaran asal",
+  "cxl.reschedulePromoWindowNote": "Tempahan promosi baharu hanya boleh ditukar kepada tarikh, masa dan gelanggang yang layak. Tempahan sedia ada mengekalkan syarat asal. Kakitangan boleh membuat pengecualian; diskaun tidak dibuang secara senyap.",
   "cxl.rescheduleTitle": "Perubahan tempahan oleh pelanggan",
   "cxl.rescheduleIntro": "Tetapan ini hanya terpakai pada tempahan baharu. Perubahan oleh kakitangan, pratonton dan cubaan gagal tidak menggunakan baki perubahan pelanggan. Tarikh akhir pembatalan masih terpakai.",
   "cxl.rescheduleCount": "Hadkan perubahan pelanggan bagi setiap tempahan",

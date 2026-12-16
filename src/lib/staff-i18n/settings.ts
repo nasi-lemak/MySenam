@@ -226,6 +226,8 @@ const en = {
   "cxl.rescheduleNotice": "Require separate advance notice for changes",
   "cxl.rescheduleNoticeValue": "Minimum rescheduling notice (hours)",
   "cxl.rescheduleNoticeNote": "Unticked: use the cancellation deadline. A separate notice can be stricter, never shorter than the cancellation notice for that sport.",
+  "cxl.reschedulePromoWindow": "Keep promotional reschedules within the offer",
+  "cxl.reschedulePromoWindowNote": "New discounted bookings may only move to eligible dates, times and courts. Existing bookings keep their original terms. Staff can make exceptions; no discount is silently removed.",
   "cxl.rescheduleTitle": "Customer rescheduling",
   "cxl.rescheduleIntro": "These settings apply to new bookings only. Staff changes, previews and failed attempts do not use a customer's allowance. The existing cancellation deadline still applies.",
   "cxl.rescheduleCount": "Limit customer changes per booking",

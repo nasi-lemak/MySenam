@@ -292,6 +292,7 @@ const ZH: Record<keyof typeof venue, string> = {
   "coach.minutes": "{n} 分钟",
   "terms.title": "预订前须知",
   "terms.reopen": "本场馆预订规则",
+  "terms.reschedulePromoWindow": "若使用优惠，自助改期必须符合优惠适用的日期、时段和场地。",
   "terms.rescheduleStaff": "如需更改预订，请联系场馆。",
   "terms.rescheduleLimit": "您可在允许的改期时间内更改预订，最多 {n} 次。",
   "terms.rescheduleNotice": "更改预订须至少在场次开始前 {n} 小时提出。",

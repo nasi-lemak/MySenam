@@ -317,6 +317,7 @@ export default english({
   "coach.minutes": "{n} min",
   "terms.title": "Before you book",
   "terms.reopen": "Booking rules at this venue",
+  "terms.reschedulePromoWindow": "If you use a promotion, customer changes must stay within its eligible dates, times and courts.",
   "terms.rescheduleStaff": "Contact the venue to change your booking.",
   "terms.rescheduleLimit": "You can change a booking up to {n} times within the permitted change window.",
   "terms.rescheduleNotice": "Changes require at least {n} hours of notice before the session starts.",

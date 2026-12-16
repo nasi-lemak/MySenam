@@ -54,7 +54,7 @@ export function ReschedulePolicyEditor({ venueId }: { venueId: number }) {
     }
   }
 
-  const dirty = !!policy && (policy.maxCustomerChanges !== saved?.maxCustomerChanges || policy.maxPostponementDays !== saved?.maxPostponementDays || (policy.minNoticeHours ?? null) !== (saved?.minNoticeHours ?? null));
+  const dirty = !!policy && (policy.maxCustomerChanges !== saved?.maxCustomerChanges || policy.maxPostponementDays !== saved?.maxPostponementDays || (policy.minNoticeHours ?? null) !== (saved?.minNoticeHours ?? null) || !!policy.keepPromoWindow !== !!saved?.keepPromoWindow);
   const valid = (n: number | null, max: number) => n === null || (Number.isInteger(n) && n >= 0 && n <= max);
   const invalid = !!policy && (!valid(policy.maxCustomerChanges, 20) || !valid(policy.maxPostponementDays, 365) || !valid(policy.minNoticeHours ?? null, 168));
   const input = "w-20 rounded-md border border-slate-300 px-2 py-1 text-sm disabled:opacity-50";
@@ -101,6 +101,12 @@ export function ReschedulePolicyEditor({ venueId }: { venueId: number }) {
               className={input} />
           </div>
           <p className="mt-1 text-xs text-slate-500">{t("cxl.rescheduleNoticeNote")}</p>
+          <label className="mt-3 flex items-center gap-2">
+            <input type="checkbox" checked={!!policy.keepPromoWindow} disabled={busy}
+              onChange={(e) => { setNotice(null); setPolicy({ ...policy, keepPromoWindow: e.target.checked }); }} />
+            {t("cxl.reschedulePromoWindow")}
+          </label>
+          <p className="mt-1 text-xs text-slate-500">{t("cxl.reschedulePromoWindowNote")}</p>
           <button type="button" disabled={busy} onClick={() => { setNotice(null); setPolicy({ ...policy, maxCustomerChanges: 2, maxPostponementDays: 30 }); }}
             className="mt-3 mr-3 text-xs font-medium text-brand-700 underline">
             {t("cxl.rescheduleRecommended")}

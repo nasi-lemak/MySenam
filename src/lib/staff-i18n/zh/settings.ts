@@ -224,6 +224,8 @@ const zh: Record<keyof typeof en, string> = {
   "cxl.rescheduleNotice": "设置独立的改期提前通知时间",
   "cxl.rescheduleNoticeValue": "改期最短提前通知时间（小时）",
   "cxl.rescheduleNoticeNote": "不勾选则沿用取消截止时间。单独设置的通知时间可更严格，但不得短于该运动的取消通知时间。",
+  "cxl.reschedulePromoWindow": "改期须符合原优惠条件",
+  "cxl.reschedulePromoWindowNote": "新的优惠预订只能改至符合条件的日期、时段和场地。现有预订保留原条款。员工可作例外处理；不会在未告知的情况下取消折扣。",
   "cxl.rescheduleTitle": "客户自助改期",
   "cxl.rescheduleIntro": "这些设置仅适用于新预订。员工改期、预览和失败的尝试不占用客户的更改次数。原有的取消截止时间仍适用。",
   "cxl.rescheduleCount": "限制每次预订的自助更改次数",
