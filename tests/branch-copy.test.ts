@@ -383,3 +383,14 @@ describe("Google listing disconnection", () => {
     expect(await venueGoogleLocation(id)).toMatchObject({ placeId: input.placeId, pendingUnlinkId: null });
   });
 });
+
+describe("location-later branch setup", () => {
+  it("copies setup into a private address-only branch without copying the source location", async () => {
+    const result = await addBranch(manager, { ...branch("Address-only branch"), lat: null, lng: null, locationLater: true, copyFrom: source });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.application.pin).toBeNull();
+    expect(result.application.status).toBe("draft");
+    expect(await venueGoogleLocation(result.venueId!)).toMatchObject({ placeId: null, independent: false, live: false });
+    expect(await goLiveMissing(result.venueId!)).not.toHaveLength(0);
+  });
+});
