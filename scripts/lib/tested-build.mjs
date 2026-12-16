@@ -133,9 +133,13 @@ export function previewsToPrune(branches, { keep = PREVIEWS_KEPT, current } = {}
  * `work` without the packages themselves where the remote allows it.
  */
 function listPreviews(work) {
-  const listed = git(work, ["ls-remote", "--heads", "origin", `refs/heads/${PREVIEW_PREFIX}*`], { encoding: "utf8" }).trim();
-  if (!listed) return [];
-  git(work, ["fetch", "-q", "--no-tags", "--filter=blob:none", "origin", `+refs/heads/${PREVIEW_PREFIX}*:refs/heads/${PREVIEW_PREFIX}*`], {
+  // Only packages (`claude/preview-<whole commit id>`): a working branch whose name merely starts the same way is no preview.
+  const listed = git(work, ["ls-remote", "--heads", "origin", `refs/heads/${PREVIEW_PREFIX}*`], { encoding: "utf8" })
+    .split("\n")
+    .map((line) => line.split("\t")[1]?.replace(/^refs\/heads\//, ""))
+    .filter((branch) => branch && PREVIEW_NAME.test(branch));
+  if (listed.length === 0) return [];
+  git(work, ["fetch", "-q", "--no-tags", "--filter=blob:none", "origin", ...listed.map((b) => `+refs/heads/${b}:refs/heads/${b}`)], {
     stdio: ["ignore", "ignore", "ignore"],
   });
   return git(work, ["for-each-ref", "--format=%(refname:lstrip=2) %(committerdate:unix)", `refs/heads/${PREVIEW_PREFIX}*`], { encoding: "utf8" })
@@ -177,7 +181,8 @@ export function commitOnRemote(root, remote, commit) {
     .split("\n")
     .filter(Boolean)
     .map((line) => line.split("\t"))
-    .filter(([, ref]) => !ref.startsWith("refs/heads/claude/build-") && !ref.startsWith(`refs/heads/${PREVIEW_PREFIX}`));
+    // Not the packages (a build or preview package holds no source); any other branch, `claude/preview-drafts` included, counts.
+    .filter(([, ref]) => !ref.startsWith("refs/heads/claude/build-") && !PREVIEW_NAME.test(ref.replace(/^refs\/heads\//, "")));
   for (const [sha] of heads) {
     if (sha === commit) return true;
     try {
