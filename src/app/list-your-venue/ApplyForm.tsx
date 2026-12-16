@@ -255,6 +255,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
           <button type="button" className="min-h-11 rounded-md bg-brand-600 px-3 text-sm font-medium text-white" onClick={applyQuickMatch}>{quickText.use}</button>
         </section>}
         {appliedQuickMatch && <LocationAttribution source={appliedQuickMatch.location} />}
+        {lookupExpired && <p role="status" className="text-sm text-fg-muted">{({ en: "Your form is intact. Find the address again or use the independent pin to refresh the location suggestion.", ms: "Borang anda masih lengkap. Cari alamat semula atau gunakan pin bebas untuk memuat semula cadangan.", zh: "表单资料已保留。请重新查找地址，或使用独立坐标更新位置建议。", ta: "உங்கள் படிவம் மாறவில்லை. முகவரியை மீண்டும் தேடவும் அல்லது சுயாதீன இருப்பிடத்திலிருந்து பரிந்துரையைப் புதுப்பிக்கவும்." } as const)[t.locale as "en" | "ms" | "zh" | "ta"]}</p>}
         {googlePlaceId && <button type="button" className="min-h-11 text-sm font-medium text-brand-700 underline"
           aria-expanded={showIndependent} onClick={() => setShowIndependent(v => !v)}>{optionalText}</button>}
         {(!googlePlaceId || showIndependent) && <PinPicker key={pinVersion}
@@ -276,7 +277,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
           }}
         />}
         {reverseEnabled && pin && (!googlePlaceId || showIndependent) && ((!form.address.trim() || !form.area.trim()) && !appliedQuickMatch || lookupExpired) &&
-          <ReverseVenueAddress key={pin.lat + ":" + pin.lng} pin={pin} onAccept={match => {
+          <ReverseVenueAddress key={JSON.stringify([pin.lat, pin.lng, form.address, form.area, googlePlaceId])} pin={pin} onAccept={match => {
             setForm(old => ({ ...old, address: old.address.trim() ? old.address : match.location.address, area: old.area.trim() ? old.area : match.location.area }));
             setAppliedQuickMatch(match); setLookupExpired(false); invalidateQuick(); setPinVersion(n => n + 1);
           }} />}
