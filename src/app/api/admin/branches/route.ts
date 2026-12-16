@@ -43,6 +43,7 @@ export async function POST(req: NextRequest) {
     googlePlaceId: body.googlePlaceId,
     addressDetails: body.addressDetails,
     quickFillToken: body.quickFillToken,
+    locationLater: body.locationLater,
     copyFrom,
   });
   if (!result.ok) return NextResponse.json({ error: result.error, ...(result.code === "LOCATION_LOOKUP_EXPIRED" ? { code: result.code } : {}) }, { status: 400 });
