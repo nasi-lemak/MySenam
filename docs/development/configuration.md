@@ -23,9 +23,10 @@ Everything is an environment variable; there is nothing else to configure.
 | `OPERATOR_NAME`, `OPERATOR_REG_NO`, `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` | — | Who runs the site, for the terms at `/terms`; name, address and email are also the contact in the privacy notice at `/privacy` |
 | `MYSENAM_GEOCODER` | `off` | Explicit operator-controlled/licensed Nominatim-compatible URL. Public Nominatim is not accepted. |
 | `MYSENAM_GEOAPIFY_API_KEY` | unset | Server-only autocomplete discovery key. Do not activate for customers until attribution and save provenance are integrated. |
-| `NEXT_PUBLIC_MYSENAM_RASTER_TILES` | OSM raster development/default | HTTPS raster URL template containing z/x/y placeholders; production should use an appropriately licensed provider. |
-| `NEXT_PUBLIC_MYSENAM_TILE_CREDIT` | OpenStreetMap | Required provider and underlying data-source credit for custom tiles. |
-| `NEXT_PUBLIC_MYSENAM_TILE_CREDIT_URL` | OSM copyright | Required HTTPS attribution link for custom tiles. |
+| `MYSENAM_GEOAPIFY_PERSISTENCE` | — | `on` to let an accepted Geoapify result be saved with its provider, credit and licence (quick-fill, enrichment, reverse address); only after the licence is reviewed ([map provider migration](../architecture/map-provider-migration.md)) |
+| `MYSENAM_GOOGLE_PLACES_API_KEY` | unset | Server-only Google Places key for finding, previewing and checking a venue's Google listing; nothing calls Google without it. A paid service |
+| `NEXT_PUBLIC_MYSENAM_GOOGLE_EMBED_KEY` | unset | A separate, website-restricted Maps Embed key for showing a venue's Google listing as a map; no embed without it |
+| `NEXT_PUBLIC_MYSENAM_MAP_RENDERER` | Leaflet | `maplibre`, at build time, to draw maps with MapLibre from OpenFreeMap's vector tiles, falling back to Leaflet; experimental |
 | `MYSENAM_AUTO_APPROVE_BRANCHES` | — | `on` to approve a business's new branch without the platform owner, when its location checks pass |
 | `MYSENAM_TRUST_FORWARDED_HOST` | — | `on` only behind a proxy that rewrites Host: read the storefront domain from `X-Forwarded-Host` |
 | `MYSENAM_COUNTRY` | `MY` | The country this install serves, `MY` or `SG` — currency, phone numbers, time zone, languages, map, default gateway and the laws the terms cite. See *Countries* |
