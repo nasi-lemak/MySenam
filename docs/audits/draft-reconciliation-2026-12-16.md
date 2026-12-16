@@ -177,7 +177,7 @@ None of it is CI, and none of it is a release check.
 | ----- | ------ |
 | `npx tsc --noEmit` | Clean |
 | `npx eslint . --max-warnings 0` | Clean |
-| `npx vitest run` on PGlite (four shards, `--shard=i/4`) | 934 files passed, 1 failed, 3 skipped; 10,169 tests passed, 1 failed, 18 skipped. The failure is the page-weight budget of `/` (below) |
+| `npx vitest run` on PGlite (four shards, `--shard=i/4`) | 934 files passed, 1 failed, 3 skipped; 10,169 tests passed, 1 failed, 18 skipped. The failure was the page-weight budget of `/`, fixed afterwards: the file passes, 18 of 18 (below) |
 | `npm run docs:check` | 232 of 232 passed |
 | `npm run build` | Succeeded (MapLibre off, no Google or Geoapify key set) |
 
@@ -186,12 +186,13 @@ any call to Google, Geoapify or a tile server (no test calls one; the suite stub
 
 ## Open problems
 
-- **`/` is over its script budget**: `tests/page-weight.test.ts` measures 380 kB of the application's own source
-  against a budget of 365 kB (the released code carried about 331). The budget was not raised. The drafts' cards
-  on Home (next session, the session just played, starter opportunities, saved discovery, the journey links) and
-  the phrases they say, now in `common`, are the growth; a fix loads them later or is a decision to raise the
-  budget with its reason. `/play` is at 389.9 kB of its 390, and passes narrowly; `/my-booking` 594 of 615,
-  `/classes` 574 of 585, `/venue/[id]` 914 of 980 (B255 in [known limitations](../roadmap/known-limitations.md)).
+- **`/` was over its script budget**, fixed: `tests/page-weight.test.ts` measured 380 kB of the application's own
+  source against a budget of 365 kB (the released code carried about 331), from the drafts' cards on Home and the
+  phrases they say, now in `common`. The four cards only a signed-in customer is shown (next session, what is still
+  coming up, the session just played, saved discovery) are now loaded when one is on the page (`next/dynamic` in
+  `src/app/page.tsx`, still rendered on the server): 350 kB, the budget not raised. `/play` is at 389.9 kB of its 390,
+  and passes narrowly; `/my-booking` 594 of 615, `/classes` 574 of 585, `/venue/[id]` 914 of 980 (B255 in
+  [known limitations](../roadmap/known-limitations.md#fixed-since-the-audit)).
 - **Unauthenticated paid lookups**: `/api/venue-discovery`, `/api/venue-quick-fill` and `/api/venue-reverse-fill`
   answer anybody (rate limited per visitor) and, once `MYSENAM_GOOGLE_PLACES_API_KEY` or `MYSENAM_GEOAPIFY_API_KEY`
   is set, each answer can cost a call to Google or Geoapify. Whether a signed-up applicant should be required, or a

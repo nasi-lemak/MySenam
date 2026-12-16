@@ -2,16 +2,13 @@ import { PLAYER_PAGE, PLAYER_PAGE_TITLE, PLAYER_SECTION_TITLE, PLAYER_PANEL } fr
 import { ActivityTile } from "@/components/Glyph";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import lazy from "next/dynamic";
 import { listAreaCounts, listVenuePage, listVenuesByIds, readNear, activitiesByPopularity, listClasses, dropInOffer, sportsOfferedAt, type DropInOffer } from "@/lib/store";
 import { findGames, type OpenGame } from "@/lib/games";
 import { HomeNear } from "./HomeNear";
 import { HomeSearch } from "./HomeSearch";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
-import { SavedDiscovery } from "@/components/SavedDiscovery";
-import { UpcomingActivityPreview } from "@/components/UpcomingActivityPreview";
 import { readUpcomingHome } from "@/lib/upcoming-preview-read";
-import { PostSessionCard } from "@/components/PostSessionCard";
-import { PreArrivalCard } from "@/components/PreArrivalCard";
 import { remainingUpcoming } from "@/lib/pre-arrival";
 import { ClassCards, DropInCards, GameCards, SectionHead, SportExplorer, type SportWays } from "@/components/home/HomeDiscovery";
 import { HomeLink } from "@/components/home/HomeLink";
@@ -38,6 +35,13 @@ import { YourUsual } from "@/components/YourUsual";
 import { favouriteIds } from "@/lib/favourites";
 import { courtSports } from "@/lib/court-activities";
 import { MAX_COURT_HOURS } from "@/lib/types";
+
+// Cards only a signed-in customer is shown: rendered on the server as before, their scripts fetched only when one is on
+// the page, so a visitor signed out downloads none of them (tests/page-weight.test.ts, B255).
+const PreArrivalCard = lazy(() => import("@/components/PreArrivalCard").then((m) => m.PreArrivalCard));
+const UpcomingActivityPreview = lazy(() => import("@/components/UpcomingActivityPreview").then((m) => m.UpcomingActivityPreview));
+const PostSessionCard = lazy(() => import("@/components/PostSessionCard").then((m) => m.PostSessionCard));
+const SavedDiscovery = lazy(() => import("@/components/SavedDiscovery").then((m) => m.SavedDiscovery));
 
 export const dynamic = "force-dynamic";
 
