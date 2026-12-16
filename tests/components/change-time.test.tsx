@@ -77,6 +77,15 @@ describe("customer rescheduling allowance", () => {
     expect(screen.getByTestId("reschedule-allowance").textContent).toContain(DAY);
     expect(document.querySelector('input[type="date"]')?.getAttribute("max")).toBe(DAY);
   });
+  it("shows the independent notice and disables date selection when the deadline has passed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: false, json: async () => ({ error: "Contact the venue.", code: "RESCHEDULE_CUTOFF", vars: { n: 72 }, allowance: { maxCustomerChanges: null, remainingChanges: null, latestDate: null, noticeHours: 72 } }),
+    })));
+    render(<ChangeTime booking={booking} optionsUrl={(d) => "/options?date=" + d} submit={submit as never} onDone={() => {}} onClose={() => {}} />);
+    await act(async () => {});
+    expect(screen.getByTestId("reschedule-allowance").textContent).toContain("Minimum advance notice: 72 hours");
+    expect((document.querySelector('input[type="date"]') as HTMLInputElement).disabled).toBe(true);
+  });
   it("shows an exhausted allowance even when the options endpoint refuses", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: false, json: async () => ({ error: "Contact the venue.", code: "RESCHEDULE_LIMIT", allowance: { maxCustomerChanges: 2, remainingChanges: 0, latestDate: DAY } }),

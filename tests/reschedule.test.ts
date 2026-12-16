@@ -194,17 +194,53 @@ describe("customer rescheduling limits sold with the booking", () => {
       headers: signedIn ? { cookie: ownerCookie } : {},
       body: JSON.stringify(body),
     }));
-    const settings = { venueId: court.venueId, maxCustomerChanges: 2, maxPostponementDays: 30 };
+    const settings = { venueId: court.venueId, maxCustomerChanges: 2, maxPostponementDays: 30, minNoticeHours: 24 };
     try {
       expect((await post(settings, false)).status).toBe(401);
       expect((await post({ ...settings, maxCustomerChanges: 21 }, true)).status).toBe(400);
+      expect((await post({ ...settings, minNoticeHours: 169 }, true)).status).toBe(400);
       expect((await post(settings, true)).status).toBe(200);
       const got = await GET(new NextRequest(url + "?venueId=" + court.venueId, { headers: { cookie: ownerCookie } }));
-      expect(await got.json()).toEqual({ policy: { maxCustomerChanges: 2, maxPostponementDays: 30 } });
+      expect(await got.json()).toEqual({ policy: { maxCustomerChanges: 2, maxPostponementDays: 30, minNoticeHours: 24 } });
     } finally {
       await setVenueReschedulePolicy(court.venueId, saved);
     }
   });
+  it("snapshots independent notice, never weakens cancellation, and leaves staff moves available", async () => {
+    const venueId = (await listVenues())[0].id;
+    const made = await createCourt({ venueId, name: "Notice Test Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const { venueReschedulePolicy, setVenueReschedulePolicy } = await import("../src/lib/reschedule-policy");
+    const { bookingTerms } = await import("../src/lib/booking-terms");
+    const { cancelCutoffForBooking, rescheduleCutoffForBooking, changeDeadline } = await import("../src/lib/store");
+    const saved = await venueReschedulePolicy(venueId);
+    const date = addDays(todayISO(), 1);
+    const unrestricted = { maxCustomerChanges: null, maxPostponementDays: null };
+    try {
+      await setVenueReschedulePolicy(venueId, { ...unrestricted, minNoticeHours: 0 });
+      const old = await book(made.court.id, [10], date);
+      const cancellation = await cancelCutoffForBooking(old.id);
+      expect(await rescheduleCutoffForBooking(old.id)).toBe(cancellation);
+      await setVenueReschedulePolicy(venueId, { ...unrestricted, minNoticeHours: 72 });
+      const shown = await bookingTerms(venueId, "badminton");
+      expect(shown?.rescheduleCutoffHours).toBe(72);
+      const newer = await book(made.court.id, [12], date);
+      await setVenueReschedulePolicy(venueId, { ...unrestricted, minNoticeHours: null });
+      expect(await rescheduleCutoffForBooking(old.id)).toBe(cancellation);
+      expect(await cancelCutoffForBooking(newer.id)).toBe(cancellation);
+      expect(await rescheduleCutoffForBooking(newer.id)).toBe(72);
+      const deadline = await changeDeadline(newer.id);
+      expect(deadline?.getTime()).toBeLessThan(Date.now());
+      const listed = await customerGet(withLink(withPhone(new NextRequest("http://localhost/api/bookings/reschedule?code=" + newer.code + "&date=" + date), newer.phone), newer.code));
+      expect(listed.status).toBe(409);
+      expect(await listed.json()).toMatchObject({ code: "RESCHEDULE_CUTOFF", vars: { n: 72 }, allowance: { noticeHours: 72 } });
+      expect(await rescheduleBooking(newer.code, { date, startHour: 14, courtId: made.court.id }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_CUTOFF" });
+      expect(await rescheduleBooking(newer.code, { date, startHour: 14, courtId: made.court.id }, "staff")).toMatchObject({ ok: true });
+    } finally {
+      await setVenueReschedulePolicy(venueId, saved);
+    }
+  });
+
   it("preserves original date and count across staff moves and previews; settings edits do not reset sold terms", async () => {
     const [court] = await badminton();
     const db = getDb();

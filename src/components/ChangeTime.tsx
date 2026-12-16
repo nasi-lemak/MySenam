@@ -74,6 +74,7 @@ export function ChangeTime({
   const [date, setDate] = useState(booking.date < todayISO() ? todayISO() : booking.date);
   const [options, setOptions] = useState<RescheduleOption[] | null>(null);
   const [allowance, setAllowance] = useState<RescheduleAllowance | null>(null);
+  const [deadlinePassed, setDeadlinePassed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The time chosen, and what moving there would do, before anything changes.
@@ -95,7 +96,10 @@ export function ChangeTime({
     fetch(optionsUrl(date), optionsPhone === undefined ? { cache: "no-store" } : withBookingPhone(optionsPhone))
       .then(async (res) => {
         const data = await readJson(res);
-        if (live) setAllowance(staff ? null : (data.allowance as RescheduleAllowance | undefined) ?? null);
+        if (live) {
+          setAllowance(staff ? null : (data.allowance as RescheduleAllowance | undefined) ?? null);
+          setDeadlinePassed(!staff && !res.ok && (data.code === "RESCHEDULE_CUTOFF" || data.code === "RESCHEDULE_STARTED"));
+        }
         if (!res.ok) throw new Error(translateError(t, data) || "Could not load times");
         if (live) setOptions(data.options as RescheduleOption[]);
       })
@@ -188,13 +192,14 @@ export function ChangeTime({
   const shown = (options ?? []).filter((o) => !paidLimit || o.difference <= 0);
   const bookingWindowEnd = lastDate ?? addDays(todayISO(), MAX_ADVANCE_DAYS);
   const latest = !staff && allowance?.latestDate && allowance.latestDate < bookingWindowEnd ? allowance.latestDate : bookingWindowEnd;
-  const exhausted = !staff && (allowance?.remainingChanges === 0 || latest < todayISO());
-  const allowanceNotice = !staff && allowance && (allowance.remainingChanges !== null || allowance.latestDate !== null) ? (
+  const exhausted = !staff && (deadlinePassed || allowance?.remainingChanges === 0 || latest < todayISO());
+  const allowanceNotice = !staff && allowance && (allowance.remainingChanges !== null || allowance.latestDate !== null || allowance.noticeHours !== undefined) ? (
     <div className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700" data-testid="reschedule-allowance" aria-live="polite">
       {allowance.remainingChanges !== null && (
         <p className="font-medium">{t("resched.remaining", { n: allowance.remainingChanges, total: allowance.maxCustomerChanges ?? 0 })}</p>
       )}
       {allowance.latestDate && <p>{t("resched.latest", { date: allowance.latestDate })}</p>}
+      {allowance.noticeHours !== undefined && <p>{t("resched.notice", { n: allowance.noticeHours })}</p>}
       {exhausted && <p className="mt-1">{t("resched.askVenue")}</p>}
     </div>
   ) : null;

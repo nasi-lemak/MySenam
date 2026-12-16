@@ -248,6 +248,7 @@ const ZH: Record<keyof typeof common, string> = {
   "again.failed": "找不到可订日期，请在场馆页面预订。",
   "resched.button": "更改日期或时间",
   "resched.remaining": "剩余更改次数：{n}/{total}",
+  "resched.notice": "最短提前通知时间：{n} 小时",
   "resched.latest": "最晚可改至：{date}",
   "resched.askVenue": "如需再次更改，请联系场馆。",
   "resched.title": "改到什么时候？",

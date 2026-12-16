@@ -248,6 +248,7 @@ const TA: Record<keyof typeof common, string> = {
   "again.failed": "கண்டறிய முடியவில்லை. மையத்தின் பக்கத்திலிருந்து முன்பதிவு செய்யுங்கள்.",
   "resched.button": "தேதி அல்லது நேரத்தை மாற்று",
   "resched.remaining": "மீதமுள்ள மாற்றங்கள்: {total} இல் {n}",
+  "resched.notice": "குறைந்தபட்ச முன் அறிவிப்பு: {n} மணிநேரம்",
   "resched.latest": "மாற்றக்கூடிய கடைசி தேதி: {date}",
   "resched.askVenue": "மீண்டும் மாற்ற வேண்டுமெனில் மையத்தைத் தொடர்புகொள்ளுங்கள்.",
   "resched.title": "எப்போதுக்கு மாற்ற வேண்டும்?",

@@ -20,13 +20,18 @@ describe("venue rescheduling settings", () => {
     expect((screen.getByLabelText("Maximum customer changes") as HTMLInputElement).value).toBe("2");
     expect((screen.getByLabelText("Maximum postponement days") as HTMLInputElement).value).toBe("30");
     expect(fetcher).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByLabelText("Require separate advance notice for changes"));
+    expect((screen.getByLabelText("Minimum rescheduling notice (hours)") as HTMLInputElement).value).toBe("24");
+    fireEvent.change(screen.getByLabelText("Minimum rescheduling notice (hours)"), { target: { value: "169" } });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Minimum rescheduling notice (hours)"), { target: { value: "48" } });
     fireEvent.change(screen.getByLabelText("Maximum customer changes"), { target: { value: "21" } });
     expect(save.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Maximum customer changes"), { target: { value: "0" } });
     expect(save.disabled).toBe(false);
     await act(async () => { fireEvent.click(save); });
     expect(fetcher).toHaveBeenLastCalledWith("/api/admin/reschedule-policy", expect.objectContaining({
-      method: "POST", body: JSON.stringify({ venueId: 7, maxCustomerChanges: 0, maxPostponementDays: 30 }),
+      method: "POST", body: JSON.stringify({ venueId: 7, maxCustomerChanges: 0, maxPostponementDays: 30, minNoticeHours: 48 }),
     }));
     expect(save.disabled).toBe(true);
   });

@@ -248,6 +248,7 @@ const MS: Record<keyof typeof common, string> = {
   "again.failed": "Tidak dapat mencarinya. Sila tempah dari halaman pusat.",
   "resched.button": "Tukar tarikh atau masa",
   "resched.remaining": "Baki perubahan: {n} daripada {total}",
+  "resched.notice": "Notis awal minimum: {n} jam",
   "resched.latest": "Tarikh gantian terakhir: {date}",
   "resched.askVenue": "Hubungi pusat jika anda perlu membuat perubahan lagi.",
   "resched.title": "Tukar ke bila?",

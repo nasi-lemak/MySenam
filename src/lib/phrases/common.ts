@@ -257,6 +257,7 @@ export default english({
   "again.failed": "Could not find it. Please book from the venue page.",
   "resched.button": "Change date or time",
   "resched.remaining": "Changes remaining: {n} of {total}",
+  "resched.notice": "Minimum advance notice: {n} hours",
   "resched.latest": "Latest replacement date: {date}",
   "resched.askVenue": "Contact the venue if you need another change.",
   "resched.title": "Change to when?",
