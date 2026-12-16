@@ -7,7 +7,7 @@ process.env.MYSENAM_GEOCODER = "off";
 import { NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE, authenticateAdmin, createAdmin, createAdminSession, type Admin } from "../src/lib/admin-auth";
 import { listActivity } from "../src/lib/activity";
-import { addBranch, submitApplication } from "../src/lib/applications";
+import { addBranch, goLiveMissing, submitApplication } from "../src/lib/applications";
 import { createAddon } from "../src/lib/addons";
 import { updatePolicy } from "../src/lib/booking-policy";
 import { COPIED_TABLES, VENUE_SETTINGS } from "../src/lib/branch-copy";
@@ -23,7 +23,8 @@ import { setSportRules } from "../src/lib/sport-rules";
 import { createBooking, createCourt, getAvailability, getCourt, issuePass, quoteFor, setPaymentStatus } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { setWaiver } from "../src/lib/waivers";
-import { changeVenueGoogleLocation, venueGoogleLocation } from "../src/lib/venue-google-location";
+import { changeVenueGoogleLocation, disconnectVenueGoogleLocation, venueGoogleLocation } from "../src/lib/venue-google-location";
+import { directionsUrl } from "../src/lib/booking-links";
 import { POST as googleLocationPost } from "../src/app/api/admin/venues/[id]/google-location/route";
 import { POST as branchesPost } from "../src/app/api/admin/branches/route";
 
@@ -308,5 +309,77 @@ describe("Google listing health is diagnostic only", () => {
       expect(res.headers.get("cache-control")).toBe("private, no-store");
       expect(await venueGoogleLocation(source)).toEqual(before);
     } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
+  });
+});
+
+describe("Google listing disconnection", () => {
+  async function setup(name: string, live: boolean, hasPin: boolean) {
+    const result = await addBranch(manager, branch(name, { googlePlaceId: "ChIJDisconnect", ...(hasPin ? {} : { lat: null, lng: null }) }));
+    if (!result.ok) throw new Error(result.error);
+    const id = result.venueId!;
+    if (live) await getDb().prepare("UPDATE venues SET published_at = datetime('now') WHERE id = ?").run(id);
+    const status = (await venueGoogleLocation(id))!;
+    return { id, input: { ...status, confirmed: true } };
+  }
+  it("lets a manager disconnect a pinless draft offline and keeps it a draft", async () => {
+    const { id, input } = await setup("Unlink draft", false, false);
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    try {
+      expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: true, pending: false });
+      expect(await venueGoogleLocation(id)).toMatchObject({ placeId: null, pendingUnlinkId: null, live: false, independent: false });
+      expect(await getDb().prepare("SELECT google_place_id FROM venue_applications WHERE venue_id = ?").get(id)).toEqual({ google_place_id: null });
+      expect(f).not.toHaveBeenCalled();
+      const court = await createCourt({ venueId: id, name: "Unlink court", sport: "badminton", offPeakRate: 20, peakRate: 30 });
+      expect(court.ok).toBe(true);
+      expect(await goLiveMissing(id)).not.toHaveLength(0);
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it("requires owner approval for live venues and retains the independent pin", async () => {
+    const { id, input } = await setup("Unlink pinned", true, true);
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: true, pending: true });
+    expect(await venueGoogleLocation(id)).toMatchObject({ placeId: input.placeId, pendingUnlinkId: input.placeId, live: true });
+    expect(await disconnectVenueGoogleLocation(id, "approve-unlink", input, false)).toMatchObject({ ok: false });
+    expect(await disconnectVenueGoogleLocation(id, "approve-unlink", { ...input, lat: 4 }, true)).toMatchObject({ ok: false });
+    expect(await disconnectVenueGoogleLocation(id, "approve-unlink", input, true)).toMatchObject({ ok: true, pending: false });
+    const status = (await venueGoogleLocation(id))!;
+    expect(status).toMatchObject({ placeId: null, pendingUnlinkId: null, live: true, lat: pin.lat, lng: pin.lng });
+    expect(directionsUrl(status)).toContain("destination=3.15,101.6");
+  });
+  it("permits an explicitly reviewed address-only fallback without GPS", async () => {
+    const { id, input } = await setup("Unlink address", true, false);
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", { ...input, confirmed: false }, false)).toMatchObject({ ok: false });
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: true, pending: true });
+    expect(await disconnectVenueGoogleLocation(id, "approve-unlink", input, true)).toMatchObject({ ok: true });
+    const status = (await venueGoogleLocation(id))!;
+    expect(status).toMatchObject({ placeId: null, independent: false, live: true });
+    const url = new URL(directionsUrl(status)!);
+    expect(url.searchParams.get("destination")).toBe(input.address);
+    expect(url.searchParams.has("destination_place_id")).toBe(false);
+  });
+  it("allows withdrawal without deleting the live destination and rejects stale approval", async () => {
+    const { id, input } = await setup("Unlink withdrawn", true, true);
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: true });
+    expect(await disconnectVenueGoogleLocation(id, "cancel-unlink", input, false)).toMatchObject({ ok: true });
+    expect(await disconnectVenueGoogleLocation(id, "approve-unlink", input, true)).toMatchObject({ ok: false });
+    expect(await venueGoogleLocation(id)).toMatchObject({ placeId: input.placeId, pendingUnlinkId: null });
+  });
+  it("blocks removal during replacement or publication review", async () => {
+    const { id, input } = await setup("Unlink blocked", false, true);
+    await getDb().prepare("UPDATE venues SET pending_google_place_id = 'ChIJPending' WHERE id = ?").run(id);
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: false });
+    await getDb().prepare("UPDATE venues SET pending_google_place_id = NULL WHERE id = ?").run(id);
+    await getDb().prepare("UPDATE venue_applications SET status = 'pending' WHERE venue_id = ?").run(id);
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: false });
+    expect(await venueGoogleLocation(id)).toMatchObject({ placeId: input.placeId });
+  });
+  it("rejects desk and out-of-scope manager requests before mutating", async () => {
+    const { id, input } = await setup("Unlink desk", true, true);
+    const post = (cookie: string, venueId: number) => googleLocationPost(new NextRequest("http://localhost/api/admin/venues/" + venueId + "/google-location", {
+      method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ ...input, action: "request-unlink" }),
+    }), { params: Promise.resolve({ id: String(venueId) }) });
+    expect((await post(asDesk, id)).status).toBe(403);
+    expect((await post(asManager, 99999999)).status).toBe(403);
+    expect(await venueGoogleLocation(id)).toMatchObject({ placeId: input.placeId, pendingUnlinkId: null });
   });
 });
