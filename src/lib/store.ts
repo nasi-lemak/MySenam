@@ -7883,6 +7883,7 @@ interface ClassRow {
   venue_id: number;
   venue_name: string;
   venue_area: string;
+  venue_independent_location?: string | null;
   venue_lat?: number | null;
   venue_lng?: number | null;
   enrolled: number;
@@ -7904,7 +7905,7 @@ interface ClassRow {
 
 const CLASS_SELECT = `
   SELECT cl.*, c.name AS court_name, k.name AS instructor_name,
-         v.id AS venue_id, v.name AS venue_name, v.area AS venue_area, v.lat AS venue_lat, v.lng AS venue_lng,
+         v.id AS venue_id, v.name AS venue_name, v.area AS venue_area, v.lat AS venue_lat, v.lng AS venue_lng, v.independent_location AS venue_independent_location,
          (SELECT COUNT(*) FROM bookings b
             WHERE b.class_id = cl.id AND b.status = 'confirmed') AS enrolled
   FROM classes cl
@@ -7921,6 +7922,7 @@ function toClass(r: ClassRow): ClassSession {
     venueId: r.venue_id,
     venueName: r.venue_name,
     venueArea: r.venue_area,
+    ...(r.venue_independent_location ? { locationCredit: locationCredit(storedIndependentLocation(r.venue_independent_location)) } : {}),
     sport: r.sport,
     name: r.name,
     // A coach's own (public) name where the instructor is one of the venue's coaches.
