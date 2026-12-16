@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isManager, requireAdmin } from "@/lib/admin-auth";
 import { readJsonObject } from "@/lib/api";
 import { logAction } from "@/lib/activity";
+import { quickFillEnabled } from "@/lib/independent-quick-fill";
 import { googleDiscoveryEnabled } from "@/lib/google-venue-discovery";
 import { addBranch, listBranchRequests } from "@/lib/applications";
 
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
   if (!isManager(admin)) return NextResponse.json({ requests: [] });
-  return NextResponse.json({ requests: await listBranchRequests(admin.businessId!), googleDiscovery: googleDiscoveryEnabled() });
+  return NextResponse.json({ requests: await listBranchRequests(admin.businessId!), googleDiscovery: googleDiscoveryEnabled(), reverseEnabled: quickFillEnabled() });
 }
 
 /**
@@ -41,6 +42,7 @@ export async function POST(req: NextRequest) {
     lng: body.lng,
     googlePlaceId: body.googlePlaceId,
     addressDetails: body.addressDetails,
+    quickFillToken: body.quickFillToken,
     copyFrom,
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
