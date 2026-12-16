@@ -37,6 +37,39 @@ export function chooseIndependentLocation(raw: unknown): IndependentLocation | n
   return candidates[0];
 }
 
+/** A reverse result is a nearby address suggestion, never a replacement for the selected pin.
+ * Conservative bounds: accept only attributed building/amenity results within 100m.
+ * The existing confidence and ambiguity filters still apply.
+ */
+export function chooseReverseLocation(raw: unknown, point: { lat: number; lng: number }): IndependentLocation | null {
+  if (!inCountry(point) || !raw || typeof raw !== "object") return null;
+  const results = (raw as { results?: unknown }).results;
+  if (!Array.isArray(results)) return null;
+  return chooseIndependentLocation({ results: results.slice(0, 5).filter(item => {
+    if (!item || typeof item !== "object") return false;
+    const p = item as Record<string, unknown>;
+    const candidate = readPoint(p.lat, p.lon);
+    return !!candidate && inCountry(candidate) && distanceM(point, candidate) <= 100;
+  }) });
+}
+
+export async function independentReverseFill(point: { lat: number; lng: number }): Promise<QuickFill | null> {
+  const pin = readPoint(point.lat, point.lng);
+  if (!quickFillEnabled() || !pin || !inCountry(pin)) return null;
+  const params = new URLSearchParams({ lat: String(pin.lat), lon: String(pin.lng), format: "json", limit: "5",
+    countrycodes: region().country.toLowerCase(), apiKey: process.env.MYSENAM_GEOAPIFY_API_KEY!.trim() });
+  try {
+    const response = await fetch("https://api.geoapify.com/v1/geocode/reverse?" + params, {
+      cache: "no-store", signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return null;
+    const location = chooseReverseLocation(await response.json(), pin);
+    if (!location) return null;
+    return { location, token: seal(JSON.stringify({ purpose: "venue-quick-fill", country: region().country,
+      expires: Date.now() + 2 * 60 * 60 * 1000, location })) };
+  } catch { return null; }
+}
+
 export async function independentQuickFill(query: string): Promise<QuickFill | null> {
   const q = query.trim();
   if (!quickFillEnabled() || q.length < 3 || q.length > 300) return null;
@@ -56,7 +89,7 @@ export async function independentQuickFill(query: string): Promise<QuickFill | n
 
 /** Authenticated server-issued result; no client-supplied attribution accepted. */
 export function verifyQuickFill(token: unknown, now = Date.now()): IndependentLocation | null {
-  if (typeof token !== "string" || token.length > 12000) return null;
+  if (!quickFillEnabled() || typeof token !== "string" || token.length > 12000) return null;
   const plain = unseal(token);
   if (!plain) return null;
   try {
