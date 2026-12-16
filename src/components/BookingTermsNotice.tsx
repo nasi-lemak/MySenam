@@ -110,6 +110,7 @@ export default function BookingTermsNotice({ venueId, sport, memo }: { venueId: 
       : []),
     ...(terms.maxCustomerChanges !== undefined ? [terms.maxCustomerChanges === 0 ? t("terms.rescheduleStaff") : t("terms.rescheduleLimit", { n: terms.maxCustomerChanges })] : []),
     ...(terms.maxPostponementDays !== undefined && terms.maxCustomerChanges !== 0 ? [t("terms.rescheduleHorizon", { n: terms.maxPostponementDays })] : []),
+    ...(terms.rescheduleCutoffHours !== undefined && terms.maxCustomerChanges !== 0 ? [t("terms.rescheduleNotice", { n: terms.rescheduleCutoffHours })] : []),
     t("terms.noShow"),
     ...(terms.strikeLimit !== null
       ? [t(terms.struckOutPays ? "terms.strikes" : "terms.strikesCounter", { n: terms.strikeLimit, days: terms.strikeDays })]

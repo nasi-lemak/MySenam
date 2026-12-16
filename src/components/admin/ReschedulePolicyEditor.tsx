@@ -54,9 +54,9 @@ export function ReschedulePolicyEditor({ venueId }: { venueId: number }) {
     }
   }
 
-  const dirty = !!policy && (policy.maxCustomerChanges !== saved?.maxCustomerChanges || policy.maxPostponementDays !== saved?.maxPostponementDays);
+  const dirty = !!policy && (policy.maxCustomerChanges !== saved?.maxCustomerChanges || policy.maxPostponementDays !== saved?.maxPostponementDays || (policy.minNoticeHours ?? null) !== (saved?.minNoticeHours ?? null));
   const valid = (n: number | null, max: number) => n === null || (Number.isInteger(n) && n >= 0 && n <= max);
-  const invalid = !!policy && (!valid(policy.maxCustomerChanges, 20) || !valid(policy.maxPostponementDays, 365));
+  const invalid = !!policy && (!valid(policy.maxCustomerChanges, 20) || !valid(policy.maxPostponementDays, 365) || !valid(policy.minNoticeHours ?? null, 168));
   const input = "w-20 rounded-md border border-slate-300 px-2 py-1 text-sm disabled:opacity-50";
 
   return (
@@ -89,7 +89,19 @@ export function ReschedulePolicyEditor({ venueId }: { venueId: number }) {
               className={input} />
           </div>
           <p className="mt-1 text-xs text-slate-500">{t("cxl.rescheduleDaysNote")}</p>
-          <button type="button" disabled={busy} onClick={() => { setNotice(null); setPolicy({ maxCustomerChanges: 2, maxPostponementDays: 30 }); }}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-2">
+              <input type="checkbox" checked={policy.minNoticeHours != null} disabled={busy}
+                onChange={(e) => { setNotice(null); setPolicy({ ...policy, minNoticeHours: e.target.checked ? 24 : null }); }} />
+              {t("cxl.rescheduleNotice")}
+            </label>
+            <input type="number" min={0} max={168} step={1} aria-label={t("cxl.rescheduleNoticeValue")}
+              disabled={busy || policy.minNoticeHours == null} value={policy.minNoticeHours == null || Number.isNaN(policy.minNoticeHours) ? "" : policy.minNoticeHours}
+              onChange={(e) => { setNotice(null); setPolicy({ ...policy, minNoticeHours: e.target.value === "" ? NaN : Number(e.target.value) }); }}
+              className={input} />
+          </div>
+          <p className="mt-1 text-xs text-slate-500">{t("cxl.rescheduleNoticeNote")}</p>
+          <button type="button" disabled={busy} onClick={() => { setNotice(null); setPolicy({ ...policy, maxCustomerChanges: 2, maxPostponementDays: 30 }); }}
             className="mt-3 mr-3 text-xs font-medium text-brand-700 underline">
             {t("cxl.rescheduleRecommended")}
           </button>
