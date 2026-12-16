@@ -1,4 +1,5 @@
 "use client";
+import { LocationAttribution } from "@/components/LocationAttribution";
 
 import { readJson } from "@/lib/read-response";
 import { useManagedPeople, useStartingWho, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
@@ -440,6 +441,7 @@ export default function ClassesPage() {
                           })}
                           {session.distanceKm !== undefined && ` · ${t("near.away", { km: session.distanceKm })}`}
                         </div>
+                        <LocationAttribution source={session.locationCredit} />
                         <ClassFacts t={t} session={session} today={today} />
                       </div>
                       </div>
@@ -577,6 +579,7 @@ function CoachList({
               {c.venueArea && ` (${c.venueArea})`}
               {c.distanceKm !== undefined && ` · ${t("near.away", { km: c.distanceKm })}`}
             </p>
+            <LocationAttribution source={c.locationCredit} />
             {/* The coach's own fee, and the court or space apart from it: a lesson's total is both (B141). */}
             <p className="mt-1 text-sm font-semibold text-brand-700" data-testid="coach-rate">
               {t("coach.cardFee", { amount: money(c.rate) })}
