@@ -2,7 +2,8 @@
 
 import { readJson } from "@/lib/read-response";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { LatestLocationRequest } from "@/lib/latest-location-request";
 import type { MapPoint } from "./PinMap";
 
 const PinMap = dynamic(() => import("./PinMap"), { ssr: false });
@@ -63,63 +64,102 @@ export default function PinPicker({
   // The pin was put where the typed address leads, not by their own hand: a changed address moves it again.
   const [fromAddress, setFromAddress] = useState(false);
 
-  const lookUp = useCallback(async (q: string) => {
+  const [gate] = useState(() => new LatestLocationRequest());
+  const q = query.trim();
+  const pinKey = pin ? pin.lat + ":" + pin.lng : "";
+  const ownPin = useRef<string | null>(null);
+  const lastQuery = useRef(q);
+  const lastPin = useRef(pinKey);
+  const callbacks = useRef({ onPin, onPlace });
+  useLayoutEffect(() => {
+    callbacks.current = { onPin, onPlace };
+    const externalPin = lastPin.current !== pinKey && ownPin.current !== pinKey;
+    if (lastQuery.current !== q || externalPin) {
+      gate.cancel();
+      setStatus("idle");
+      setFound(null);
+      if (externalPin) setFromAddress(false);
+    }
+    lastQuery.current = q;
+    lastPin.current = pinKey;
+    ownPin.current = null;
+  }, [q, pinKey, onPin, onPlace, gate]);
+  useLayoutEffect(() => () => gate.cancel(), [gate]);
+
+  const publishPin = useCallback((p: MapPoint | null) => {
+    ownPin.current = p ? p.lat + ":" + p.lng : "";
+    callbacks.current.onPin(p);
+  }, []);
+
+  const lookUp = useCallback(async (query: string) => {
+    const request = gate.begin();
     setStatus("looking");
     try {
-      const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`, { signal: request.signal });
       const data = (await readJson(res)) as { found?: MapPoint | null };
+      if (!gate.current(request)) return;
       if (res.ok && data.found) {
         const at = { lat: data.found.lat, lng: data.found.lng };
         setFound(at);
         setView(at);
-        onPin(at);
         setFromAddress(true);
+        publishPin(at);
         setStatus("found");
       } else setStatus("notFound");
     } catch {
-      setStatus("notFound");
+      if (gate.current(request)) setStatus("notFound");
     }
-  }, [onPin]);
+  }, [gate, publishPin]);
 
-  // Once they have typed an address and paused, pin it on the map, and again whenever the address changes, until they have
-  // put the pin down themselves.
-  const q = query.trim();
+  // A manual pin or GPS request cancels both the pending debounce and in-flight lookup.
   const [lookedUp, setLookedUp] = useState("");
+  const [manual, setManual] = useState(false);
   useEffect(() => {
-    if ((pin && !fromAddress) || q.length < 8 || q === lookedUp) return;
+    if (manual || (pin && !fromAddress) || q.length < 8 || q === lookedUp) return;
     const timer = setTimeout(() => {
       setLookedUp(q);
       void lookUp(q);
     }, 1200);
     return () => clearTimeout(timer);
-  }, [q, pin, fromAddress, lookedUp, lookUp]);
+  }, [q, pin, fromAddress, lookedUp, lookUp, manual]);
 
-  /** A tap or a drag on the map: theirs, so the address no longer moves it. */
-  const byHand = (p: MapPoint | null) => {
+  function find() {
+    setManual(false);
+    setLookedUp(q);
+    void lookUp(q);
+  }
+  function byHand(p: MapPoint | null) {
+    gate.cancel();
+    setManual(true);
     setFromAddress(false);
-    onPin(p);
-  };
+    setFound(null);
+    setStatus("idle");
+    publishPin(p);
+  }
 
   function here() {
+    const request = gate.begin();
+    setManual(true);
+    setFromAddress(false);
+    setFound(null);
     if (!navigator.geolocation) return setStatus("locationFailed");
     setStatus("looking");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (!gate.current(request)) return;
         const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setFound(null);
         setView(p);
-        byHand(p);
+        publishPin(p);
         setStatus("idle");
-        // What the map calls this place, for the address field; nothing is lost if it cannot say.
-        if (onPlace)
-          void fetch(`/api/geocode?lat=${p.lat}&lng=${p.lng}`)
+        if (callbacks.current.onPlace)
+          void fetch(`/api/geocode?lat=${p.lat}&lng=${p.lng}`, { signal: request.signal })
             .then((res) => (res.ok ? (readJson(res) as Promise<{ place?: string | null }>) : null))
             .then((data) => {
-              if (data?.place) onPlace(data.place);
+              if (gate.current(request) && data?.place) callbacks.current.onPlace?.(data.place);
             })
             .catch(() => undefined);
       },
-      () => setStatus("locationFailed"),
+      () => { if (gate.current(request)) setStatus("locationFailed"); },
       { enableHighAccuracy: true, timeout: 10_000 }
     );
   }
@@ -132,7 +172,7 @@ export default function PinPicker({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium text-slate-700">{text.label}</span>
         <span className="flex gap-2">
-          <button type="button" className={button} disabled={q.length < 3 || status === "looking"} onClick={() => void lookUp(q)}>
+          <button type="button" className={button} disabled={q.length < 3 || status === "looking"} onClick={find}>
             {text.find}
           </button>
           <button type="button" className={button} onClick={here}>
