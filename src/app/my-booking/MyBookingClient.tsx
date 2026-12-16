@@ -757,6 +757,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                     courtName: result.court.name,
                     venueName: result.venue.name,
                     venueAddress: result.venue.address,
+                    locationCredit: result.venue.arrival?.locationCredit,
                     timeZone: result.venue.timeZone,
                     totalPrice: b.totalPrice,
                   };
