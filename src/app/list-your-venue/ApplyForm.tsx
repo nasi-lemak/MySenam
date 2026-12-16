@@ -5,6 +5,8 @@ import { announce } from "@/components/ui/Announcer";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { LocationLater, RestoreManualLocation } from "@/components/ManualLocationRecovery";
+import { manualLocationSnapshot, sameLocationEvidence, type ManualLocationSnapshot } from "@/lib/manual-location-recovery";
 import { LocationAttribution } from "@/components/LocationAttribution";
 import type { IndependentLocation } from "@/lib/independent-location";
 import { useT } from "@/components/Language";
@@ -51,13 +53,16 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
   const [quickBusy, setQuickBusy] = useState(false);
   const quickController = useRef<AbortController | null>(null);
   const [lookupExpired, setLookupExpired] = useState(false);
+  const [locationLater, setLocationLater] = useState(false);
+  const [manualSnapshot, setManualSnapshot] = useState<ManualLocationSnapshot | null>(null);
+  const [sourceMismatch, setSourceMismatch] = useState(false);
   function invalidateQuick() {
     quickController.current?.abort();
     setQuickQuery(""); setQuickMatch(null); setQuickBusy(false);
   }
   // The search term comes only from the manager's input, never the Google prediction.
   useEffect(() => {
-    if (!quickQuery || discovering) return;
+    if (!quickQuery || discovering || locationLater || !reverseEnabled) return;
     const controller = new AbortController();
     quickController.current = controller;
     let stale = false;
@@ -70,7 +75,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
         if (!stale && !controller.signal.aborted && data.match?.location && typeof data.match.token === "string") setQuickMatch(data.match);
       }).catch(() => undefined).finally(() => { if (!stale && !controller.signal.aborted) setQuickBusy(false); });
     return () => { stale = true; controller.abort(); };
-  }, [quickQuery, quickAttempt, discovering]);
+  }, [quickQuery, quickAttempt, discovering, locationLater, reverseEnabled]);
   useLayoutEffect(() => () => quickController.current?.abort(), []);
   const [pin, setPin] = useState<MapPoint | null>(null);
   const [pinVersion, setPinVersion] = useState(0);
@@ -80,8 +85,27 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
     zh: "添加独立来源位置（选填）", ta: "சுயாதீன இருப்பிடத்தைச் சேர்க்கவும் (விருப்பம்)",
   } as const)[t.locale as "en" | "ms" | "zh" | "ta"];
   const [appliedQuickMatch, setAppliedQuickMatch] = useState<typeof quickMatch>(null);
+  function captureOriginal() {
+    if (!manualSnapshot) setManualSnapshot(manualLocationSnapshot({ name: form.businessName, address: form.address, area: form.area, details: addressDetails, pin }));
+  }
+  function refreshAccepted(match: NonNullable<typeof quickMatch>): boolean {
+    if (!appliedQuickMatch) return false;
+    if (sameLocationEvidence(appliedQuickMatch.location, match.location)) {
+      setAppliedQuickMatch(match); setLookupExpired(false); setSourceMismatch(false); setError(null);
+    } else setSourceMismatch(true);
+    invalidateQuick();
+    return true;
+  }
+  function restoreOriginal() {
+    if (!manualSnapshot) return;
+    setForm(old => ({ ...old, businessName: manualSnapshot.name, address: manualSnapshot.address, area: manualSnapshot.area }));
+    setAddressDetails(manualSnapshot.details); setPin(manualSnapshot.pin); setPinVersion(n => n + 1);
+    setAppliedQuickMatch(null); setManualSnapshot(null); setLookupExpired(false); setSourceMismatch(false); setError(null);
+    invalidateQuick(); setLocationLater(!manualSnapshot.pin && !googlePlaceId);
+  }
   function applyQuickMatch() {
-    if (!quickMatch) return;
+    if (!quickMatch || refreshAccepted(quickMatch)) return;
+    captureOriginal();
     const loc = quickMatch.location;
     setForm(old => ({ ...old, businessName: loc.name || old.businessName, address: loc.address, area: loc.area }));
     setAddressDetails(old => ({
@@ -91,7 +115,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
       ...(old.postcode || !(region().country === "SG" ? /^\d{6}$/ : /^\d{5}$/).test(loc.postcode) ? {} : { postcode: loc.postcode }),
     }));
     setPin({ lat: loc.lat, lng: loc.lng });
-    setAppliedQuickMatch(quickMatch); setLookupExpired(false);
+    setAppliedQuickMatch(quickMatch); setLookupExpired(false); setSourceMismatch(false); setLocationLater(false);
     invalidateQuick(); setPinVersion(n => n + 1);
   }
   const quickText = ({
@@ -112,7 +136,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!pin && !googlePlaceId) {
+    if (!pin && !googlePlaceId && !locationLater) {
       setError(t("apply.needPin"));
       announce(t("apply.needPin"));
       return;
@@ -122,7 +146,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
       const res = await fetch("/api/venue-applications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, ...pin, googlePlaceId, addressDetails, quickFillToken: appliedQuickMatch?.token, ...(sendFit ? { fit: sendFit } : {}) }),
+        body: JSON.stringify({ ...form, ...pin, googlePlaceId, addressDetails, locationLater, quickFillToken: appliedQuickMatch?.token, ...(sendFit ? { fit: sendFit } : {}) }),
       });
       const data = await readJson(res);
       if (!res.ok) {
@@ -136,7 +160,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
       setAddressDetails({});
       setPin(null);
       setGooglePlaceId(null);
-      setAppliedQuickMatch(null);
+      setAppliedQuickMatch(null); setManualSnapshot(null); setLocationLater(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : t("apply.failed");
       setError(message);
@@ -222,6 +246,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
         invalidateQuick();
         if (id !== googlePlaceId) { setPin(null); setPinVersion(n => n + 1); }
         setGooglePlaceId(id);
+        setLocationLater(false);
         setShowIndependent(false);
         setQuickMatch(null);
         setQuickQuery(typedName);
@@ -244,8 +269,8 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
         </div>
         {field("address", t("apply.address"), { maxLength: 200 })}
         <AddressDetailsFields value={addressDetails} onChange={setAddressDetails} />
-        <button type="button" disabled={quickBusy || form.address.trim().length < 3} className="min-h-11 text-sm text-brand-700 underline disabled:opacity-50"
-          onClick={() => { invalidateQuick(); setQuickQuery([form.address, form.area].filter(Boolean).join(", ")); setQuickAttempt(n => n + 1); }}>{quickText.find}</button>
+        {reverseEnabled && !locationLater && <button type="button" disabled={quickBusy || form.address.trim().length < 3} className="min-h-11 text-sm text-brand-700 underline disabled:opacity-50"
+          onClick={() => { invalidateQuick(); setQuickQuery([form.address, form.area].filter(Boolean).join(", ")); setQuickAttempt(n => n + 1); }}>{quickText.find}</button>}
         {quickBusy && <p aria-live="polite" className="text-sm text-slate-600">{quickText.finding}</p>}
         {quickMatch && <section className="space-y-2 rounded-lg border border-slate-200 p-3">
           <p className="font-semibold">{quickText.found}</p>
@@ -254,11 +279,12 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
           <LocationAttribution source={quickMatch.location} />
           <button type="button" className="min-h-11 rounded-md bg-brand-600 px-3 text-sm font-medium text-white" onClick={applyQuickMatch}>{quickText.use}</button>
         </section>}
-        {appliedQuickMatch && <LocationAttribution source={appliedQuickMatch.location} />}
+        {appliedQuickMatch && <><LocationAttribution source={appliedQuickMatch.location} /><RestoreManualLocation onRestore={restoreOriginal} mismatch={sourceMismatch} /></>}
         {lookupExpired && <p role="status" className="text-sm text-fg-muted">{({ en: "Your form is intact. Find the address again or use the independent pin to refresh the location suggestion.", ms: "Borang anda masih lengkap. Cari alamat semula atau gunakan pin bebas untuk memuat semula cadangan.", zh: "表单资料已保留。请重新查找地址，或使用独立坐标更新位置建议。", ta: "உங்கள் படிவம் மாறவில்லை. முகவரியை மீண்டும் தேடவும் அல்லது சுயாதீன இருப்பிடத்திலிருந்து பரிந்துரையைப் புதுப்பிக்கவும்." } as const)[t.locale as "en" | "ms" | "zh" | "ta"]}</p>}
+        {!pin && !googlePlaceId && <LocationLater checked={locationLater} onChange={value => { invalidateQuick(); setLocationLater(value); }} />}
         {googlePlaceId && <button type="button" className="min-h-11 text-sm font-medium text-brand-700 underline"
           aria-expanded={showIndependent} onClick={() => setShowIndependent(v => !v)}>{optionalText}</button>}
-        {(!googlePlaceId || showIndependent) && <PinPicker key={pinVersion}
+        {!locationLater && (!googlePlaceId || showIndependent) && <PinPicker key={pinVersion}
           query={[form.address, form.area].filter((v) => v.trim()).join(", ")}
           pin={pin}
           onPin={p => { invalidateQuick(); setPin(p); }}
@@ -276,10 +302,12 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
             locationFailed: t("apply.locationFailed"),
           }}
         />}
-        {reverseEnabled && pin && (!googlePlaceId || showIndependent) && ((!form.address.trim() || !form.area.trim()) && !appliedQuickMatch || lookupExpired) &&
+        {!locationLater && reverseEnabled && pin && (!googlePlaceId || showIndependent) && ((!form.address.trim() || !form.area.trim()) && !appliedQuickMatch || lookupExpired) &&
           <ReverseVenueAddress key={JSON.stringify([pin.lat, pin.lng, form.address, form.area, googlePlaceId])} pin={pin} onAccept={match => {
+            if (refreshAccepted(match)) return;
+            captureOriginal();
             setForm(old => ({ ...old, address: old.address.trim() ? old.address : match.location.address, area: old.area.trim() ? old.area : match.location.area }));
-            setAppliedQuickMatch(match); setLookupExpired(false); invalidateQuick(); setPinVersion(n => n + 1);
+            setAppliedQuickMatch(match); setLookupExpired(false); setSourceMismatch(false); invalidateQuick(); setPinVersion(n => n + 1);
           }} />}
         <div className="grid gap-4 sm:grid-cols-2">
           {field("contactName", t("apply.contactName"), { maxLength: 100, autoComplete: "name" })}
