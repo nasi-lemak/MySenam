@@ -303,10 +303,10 @@ live, with the evidence in front of them.
   checks flag anything; otherwise it waits like any other, with the flags in
   the email to the owner. A business may have 5 branches in draft at once.
 
-Lookups go to OpenStreetMap's public Nominatim server by default, at most
-one a second as its usage policy asks, cached, and rate limited per visitor.
-A busy install should run its own Nominatim and set `MYSENAM_GEOCODER` to its
-address; `MYSENAM_GEOCODER=off` looks nothing up, and the panel says so.
+Lookups go only to a Nominatim-compatible service the operator runs or has
+licensed and names in `MYSENAM_GEOCODER`, cached and rate limited per visitor.
+Unset, `off`, or set to OpenStreetMap's public server, nothing is looked up
+and the panel says so (`src/lib/geo.ts`, `tests/geo.test.ts`).
 
 ## The map
 

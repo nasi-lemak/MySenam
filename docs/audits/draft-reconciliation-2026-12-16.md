@@ -77,7 +77,14 @@ drafts' alternative is recorded here.
 | MapLibre | The drafts' renderer, off unless `NEXT_PUBLIC_MYSENAM_MAP_RENDERER=maplibre` is set at build; `PinMap` switches to it and falls back to Leaflet. Its tile requests send the origin only (`strict-origin`), as the raster tiles do; the lockfile now carries `maplibre-gl` 5.24.2 | The drafts' `no-referrer` for the vector tiles |
 | Directions links | The released `arrivalDirections` (Google Maps, Apple Maps' `daddr`, Waze); the drafts' single Google button (`directionsUrl`, listing first, then pin, then address) moved to `src/lib/directions-url.ts` | The drafts' `arrivalNavigation` with Apple Maps' `destination` |
 | Search page | The released rule that a search runs only while the results are read (`takingRead`), with the drafts' cancelling of an outdated answer | — |
-| Account hub | The drafts' focused views and navigation, with the released *My plans* and *Make it happen* links and competitions on Play | — |
+| Account hub | The released one page with every part on it, under the released names (*Coming up*, *Money*, *Family*, *Settings & data*), with the drafts' *Saved venues* part, their menu (a column on a wide screen) marking the part a link names, their first-use discovery actions, and the released *My plans* and *Make it happen* links and competitions on Play. A signed-out visitor is sent to the released `/login` | The drafts' focused views, one part shown at a time, under the names *Activities*, *Payments & passes*, *Family & guests*, *Settings*, and their `/login?next=…` |
+| My Booking | The released order: the panel to the account first (DSC-12), then the entry pass, *Your usual* always, then the bookings | The drafts' links to the account at the bottom and *Your usual* only in the marketplace journey |
+| Classes page | The released invitation to list classes, for every visitor | The drafts' invitation shown only to a confirmed guest |
+| Search with nothing found | The released plain link to `/games` | The drafts' link carrying the sport, date and place searched |
+| Pin provenance in the read model | Kept in the `venues.arrival` column and read only by the dashboard's save (`venueArrivalWithOrigins`); `Venue.arrival`, which pages and the API serve, carries no `coordinateOrigin` | The drafts' `coordinateOrigin` on every reader's arrival |
+| The venue's location tools (Google listing, independent lookup, address from the pin, structured address) | A manager's, reading included (`MANAGER_ONLY` in `src/lib/roles.ts`, as the routes already refused front desk); the dashboard does not show them to front desk | The drafts showed them to front desk read-only, which asked routes that refuse it |
+| Sporting preferences route | A stranger is answered 401, as every `/api/my/` route is; outside the marketplace or on a storefront 403 | The drafts' 403 for both |
+| Cards on Home, Play and Search | Read the current path from the window (`pagePath()` in `src/components/signed-in.ts`) | The drafts' `usePathname()`, which the released tests' router mocks do not offer |
 
 Paid and external services stay off by default: Google Places only with `MYSENAM_GOOGLE_PLACES_API_KEY`, the
 Google embed only with `NEXT_PUBLIC_MYSENAM_GOOGLE_EMBED_KEY`, Geoapify only with `MYSENAM_GEOAPIFY_API_KEY` (and
@@ -132,11 +139,19 @@ Chinese and Tamil, none changed or removed.
   `competitions`), `prefs.save` (from `games`), `home.allAreas` (from `classes`). Values unchanged.
 - Part imports added: `FavouriteCoaches` and `LearningSuggestions` (classes), `AlternativeCourtSlots` (venue),
   `PlayerPreferences` (account), `VenueArrivalEditor` (dashboard).
+- **Placed after the checks:** the released `hub.comingUp` moved to `common` (the next-session links say it);
+  `hub.activities`, `hub.paymentsPasses` and `hub.familyGuests` dropped with the drafts' part names; the drafts'
+  five phrases that wrote the site's name (`hub.venueOwnerHint`, `starter.reason`, `sportPrefs.routineReason`,
+  `routine.reason`, `location.healthNote`) now say `{site}`, as `tests/site.test.ts` asks; the location editors'
+  headings and results (`location.healthNote`, `enrichTitle`, `reverseTitle`, `reverseHint`, `listingSaved`,
+  `reverseSaved`) added to `dashboard`, and `journey.coachSaved`, `journey.coachRemoved` to `classes`, in all four
+  languages. The Tamil of the drafts' phrases has not been read by a native speaker.
 
 ## Tests adapted
 
-Only tests the drafts added were changed, and only where they asserted behaviour this reconciliation deliberately
-did not keep; no released test was changed.
+Tests the drafts added were changed only where they asserted behaviour this reconciliation deliberately did not
+keep. Released tests were changed only to list what the drafts added (a route's class, an allowed colour, a
+read-only form) or to offer what a released helper calls; no released assertion was removed or weakened.
 
 | Test | Change |
 | ---- | ------ |
@@ -144,6 +159,14 @@ did not keep; no released test was changed.
 | `tests/arrival-map.test.ts` | Input in the released shape (`arrival: { note, points }`); navigation through the released `arrivalDirections`, so Apple Maps is asserted with `daddr`, not `destination`; a point keeps its name in the destinations |
 | `tests/location-discovery.test.ts` | The cases for the drafts' configurable raster tiles removed with that module |
 | `tests/components/site-nav.test.tsx` | Its mock of `@/components/signed-in` also offers `forgetSignedInUser`, which the released `tests/setup-dom.ts` calls after every test; no assertion changed |
+| `tests/arrival-details.test.ts` (again) | Provenance is read with `storedVenueArrival(…, { withOrigins: true })`, and a new assertion holds that the plain read carries none |
+| `tests/location-enrichment.test.ts` | Its venue is given a court, since a venue without courts is not listed (released `venueFilter`) |
+| `tests/components/account-hub.test.tsx` | The drafts' changes to released labels and the sign-in redirect undone (back to *Coming up*, *Money*, *Family*, *Settings & data*, `/login`); the drafts' test of a new customer's first screen rewritten for one page (every part present, the menu marking the part a link names) and its venue-entry test checks one entry inside *Settings & data* |
+| `tests/geo.test.ts` | The drafts replaced the released case that public Nominatim is asked at most once a second with one that it is never asked, which the brief requires (paid and external services off by default); kept, and `docs/product/marketplace.md` now says so |
+| `tests/staff-i18n.test.ts` | "Google Maps" added to what reads the same in every language (Google's attribution) |
+| `tests/announced-results-customer.test.ts` | Three read-only searches the drafts added (`VenueDiscovery`, `GoogleListingPreview`, `ReverseVenueAddress`) listed with their reasons |
+| `tests/brand-tokens.test.ts` | Google's grey for its "Google Maps" attribution allowed in `VenueDiscovery` |
+| `tests/admin-route-classes.test.ts` | The drafts' seven location-tool handlers classified `manager` |
 
 ## Checks run
 
