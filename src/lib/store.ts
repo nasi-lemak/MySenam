@@ -1,6 +1,6 @@
 import { storedAddressDetails } from "./venue-address";
 import { readGooglePlaceId } from "./google-place-id";
-import { storedIndependentLocation } from "./independent-location";
+import { locationCredit, storedIndependentLocation, type LocationCredit } from "./independent-location";
 import { readVenuePinSource } from "./coordinate-provenance";
 import { storedArrivalDetails, type ArrivalDetails } from "./arrival-details";
 import { activity, activityName, activityKeys } from "./activity-registry";
@@ -1499,6 +1499,7 @@ async function classNamesFor(ids: number[]): Promise<Map<number, string>> {
 
 export interface SearchResult {
   venue: Venue;
+  locationCredit?: LocationCredit | null;
   /** How far away, when the search was near somewhere. */
   distanceKm?: number;
   /** The cheapest court free at this venue for this time. */
@@ -1931,7 +1932,7 @@ async function searchRows(input: Pick<SearchInput, "sport" | "area" | "venueIds"
   const params: (string | number)[] = [input.sport];
   let sql = `
     SELECT c.*, v.id AS v_id, v.name AS v_name, v.area AS v_area,
-           v.address AS v_address, v.phone AS v_phone,
+           v.address AS v_address, v.phone AS v_phone, v.independent_location AS v_independent_location,
            v.cancel_cutoff_hours AS v_cutoff,
            v.open_min AS v_open, v.close_min AS v_close, v.week_hours AS v_week_hours, v.time_zone AS v_time_zone,
            v.staffed_from_min AS v_staffed_from_min, v.staffed_to_min AS v_staffed_to_min, v.partly_unstaffed AS v_partly_unstaffed,
@@ -1967,6 +1968,7 @@ async function searchRows(input: Pick<SearchInput, "sport" | "area" | "venueIds"
     v_area: string;
     v_address: string;
     v_phone: string;
+    v_independent_location: string | null;
     v_cutoff: number;
     v_open: number;
     v_close: number;
@@ -2086,6 +2088,7 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
       shownUpTo = start;
       results.push({
         venue,
+        ...(row.v_independent_location ? { locationCredit: locationCredit(storedIndependentLocation(row.v_independent_location)) } : {}),
         court,
         startMin: start,
         endMin: start + held1,
@@ -2200,6 +2203,7 @@ export async function searchAvailability(input: SearchInput): Promise<SearchResu
  * time to choose, so search shows it for the day alone.
  */
 export interface WalkInResult {
+  locationCredit?: LocationCredit | null;
   venue: { id: number; name: string; area: string; access: Venue["access"] };
   /** How far away, when the search was near somewhere. */
   distanceKm?: number;
@@ -2308,6 +2312,7 @@ export async function searchShape(
     if (!seen) {
       byVenue.set(row.v_id, {
         venue: { id: row.v_id, name: row.v_name, area: row.v_area, access: row.v_access },
+        ...(row.v_independent_location ? { locationCredit: locationCredit(storedIndependentLocation(row.v_independent_location)) } : {}),
         ...(distanceKm !== undefined ? { distanceKm } : {}),
         sport: day.court.sport,
         names: [day.court.name],
