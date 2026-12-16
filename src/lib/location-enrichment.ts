@@ -4,14 +4,14 @@ import { independentQuickFill, quickFillEnabled, verifyQuickFill } from "./indep
 import { seal, unseal } from "./secrets";
 import type { IndependentLocation } from "./independent-location";
 
-type Row = { address: string; area: string; lat: number | null; lng: number | null; google_place_id: string | null; pending_google_place_id: string | null; independent_location: string | null; reviewing: boolean };
+type Row = { address: string; area: string; lat: number | null; lng: number | null; google_place_id: string | null; pending_google_place_id: string | null; pending_google_unlink_id: string | null; independent_location: string | null; reviewing: boolean };
 async function snapshot(id: number): Promise<Row | undefined> {
-  return await getDb().prepare(`SELECT address, area, lat, lng, google_place_id, pending_google_place_id, independent_location,
+  return await getDb().prepare(`SELECT address, area, lat, lng, google_place_id, pending_google_place_id, pending_google_unlink_id, independent_location,
     EXISTS (SELECT 1 FROM venue_applications a WHERE a.venue_id = venues.id AND a.status = 'pending') AS reviewing
     FROM venues WHERE id = ?`).get(id) as Row | undefined;
 }
 function eligible(r: Row): boolean {
-  return r.lat === null && r.lng === null && !r.pending_google_place_id && !r.reviewing && !r.independent_location;
+  return r.lat === null && r.lng === null && !r.pending_google_place_id && !r.pending_google_unlink_id && !r.reviewing && !r.independent_location;
 }
 export async function enrichmentStatus(id: number) {
   const r = await snapshot(id);
@@ -61,7 +61,7 @@ export async function saveVenueEnrichment(id: number, adminId: number, input: Re
   const result = await getDb().prepare(`UPDATE venues SET lat = ?, lng = ?, pin_source = 'venue-submitted', independent_location = ?
     WHERE id = ? AND lat IS NULL AND lng IS NULL AND independent_location IS NULL
       AND address = ? AND area = ? AND google_place_id IS NOT DISTINCT FROM ?::text
-      AND pending_google_place_id IS NULL
+      AND pending_google_place_id IS NULL AND pending_google_unlink_id IS NULL
       AND NOT EXISTS (SELECT 1 FROM venue_applications a WHERE a.venue_id = venues.id AND a.status = 'pending')`)
     .run(pin.lat, pin.lng, location ? JSON.stringify(location) : null, id, r.address, r.area, r.google_place_id);
   if (result.changes !== 1) return refuse("The venue location changed. Refresh before trying again.");
