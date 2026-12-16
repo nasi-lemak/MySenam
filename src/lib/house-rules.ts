@@ -265,3 +265,12 @@ export async function houseRuleRefusal(input: {
   }
   return null;
 }
+
+/** Authorised rescheduling option lists use the booking's actual owner, not a caller-supplied account. */
+export async function houseRuleRefusalForMove(bookingId: number, date: string): Promise<Refusal | null> {
+  const row = await getDb().prepare(
+    "SELECT c.venue_id, b.phone, b.user_id FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.id = ?"
+  ).get(bookingId) as { venue_id: number; phone: string; user_id: number | null } | undefined;
+  if (!row) return null;
+  return houseRuleRefusal({ venueId: row.venue_id, phone: row.phone, userId: row.user_id, dates: [date], excluding: bookingId, online: true });
+}

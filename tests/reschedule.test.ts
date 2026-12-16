@@ -182,6 +182,184 @@ describe("changing a booking's time", () => {
   });
 });
 
+describe("counter-assisted rescheduling fees", () => {
+  it("snapshots fees, permits the free change, and records one separate sale only on a successful paid change", async () => {
+    const { venueReschedulePolicy, setVenueReschedulePolicy, rescheduleFeeDue, parseReschedulePolicy } = await import("../src/lib/reschedule-policy");
+    const { GET, POST } = await import("../src/app/api/admin/reschedule-counter-fee/route");
+    const { bookingTerms } = await import("../src/lib/booking-terms");
+    const venueId = (await listVenues())[0].id;
+    const made = await createCourt({ venueId, name: "Fee Test Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const courtId = made.court.id;
+    const date = addDays(todayISO(), 5);
+    const saved = await venueReschedulePolicy(venueId);
+    const settings = { maxCustomerChanges: 4, maxPostponementDays: null, minNoticeHours: null, keepPromoWindow: false, feeCents: 500, freeChanges: 1 };
+    const url = "http://localhost/api/admin/reschedule-counter-fee";
+    const headers = { cookie: ownerCookie };
+    const db = getDb();
+    try {
+      expect(parseReschedulePolicy({ ...settings, feeCents: 1.5 })).toBeNull();
+      expect(parseReschedulePolicy({ ...settings, freeChanges: -1 })).toBeNull();
+      expect(rescheduleFeeDue({ rescheduleFeeCents: 500, rescheduleFreeChanges: 1 }, 0)).toBe(0);
+      expect(rescheduleFeeDue({ rescheduleFeeCents: 500, rescheduleFreeChanges: 1 }, 1)).toBe(500);
+      await setVenueReschedulePolicy(venueId, settings);
+      expect(await bookingTerms(venueId, "badminton")).toMatchObject({ rescheduleFeeCents: 500, rescheduleFreeChanges: 1 });
+      const b = await book(courtId, [10], date);
+      await setVenueReschedulePolicy(venueId, { ...settings, feeCents: 0, freeChanges: 0 });
+      expect(await rescheduleBooking(b.code, { date, startHour: 11, courtId }, "customer")).toMatchObject({ ok: true });
+      expect(await rescheduleBooking(b.code, { date, startHour: 12, courtId }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_FEE_COUNTER" });
+      const status = await GET(new NextRequest(url + "?code=" + b.code, { headers }));
+      expect(status.status).toBe(200);
+      const source = (await status.json()).source;
+      expect(source).toMatchObject({ expectedCents: 500, expectedChanges: 1, expectedStart: 660 });
+      const target = { code: b.code, date, start: 720, courtId, ...source };
+      const post = (body: unknown, authenticated = true) => POST(new NextRequest(url, { method: "POST", headers: authenticated ? headers : {}, body: JSON.stringify(body) }));
+      const sales = () => db.prepare("SELECT COUNT(*)::int AS n FROM reschedule_fee_sales WHERE booking_id = ?").get(b.id);
+      expect((await post({ ...target, preview: true }, false)).status).toBe(401);
+      const preview = await post({ ...target, preview: true });
+      expect(preview.status).toBe(200);
+      const quoted = await preview.json();
+      expect(quoted.preview.money.rescheduleFee).toBe(5);
+      expect(await sales()).toMatchObject({ n: 0 });
+      expect((await post({ ...target, via: "cash", expectedMoney: quoted.expectedMoney })).status).toBe(400);
+      expect((await post({ ...target, via: "cash", received: true, expectedMoney: { ...quoted.expectedMoney, newPrice: 999 } })).status).toBe(409);
+      expect(await sales()).toMatchObject({ n: 0 });
+      const confirmed = { ...target, via: "cash", received: true, expectedMoney: quoted.expectedMoney };
+      const done = await post(confirmed);
+      expect(done.status).toBe(200);
+      const result = await done.json();
+      expect(result.booking).toMatchObject({ startMin: 720, totalPrice: b.totalPrice });
+      expect(result.money.rescheduleFeeReceipt.number).toBeTruthy();
+      expect(await db.prepare("SELECT f.fee_cents, s.total::float AS total FROM reschedule_fee_sales f JOIN counter_sales s ON s.id = f.sale_id WHERE f.booking_id = ?").get(b.id)).toMatchObject({ fee_cents: 500, total: 5 });
+      expect((await post(confirmed)).status).toBe(409);
+      expect(await sales()).toMatchObject({ n: 1 });
+      expect(await rescheduleBooking(b.code, { date, startHour: 13, courtId }, "staff")).toMatchObject({ ok: true });
+      expect(await sales()).toMatchObject({ n: 1 });
+    } finally {
+      await setVenueReschedulePolicy(venueId, { ...saved, feeCents: saved.feeCents ?? 0, freeChanges: saved.freeChanges ?? 0 });
+    }
+  });
+});
+
+describe("customer rescheduling observations", () => {
+  it("counts completed moves across bookings, not previews, failures or staff changes", async () => {
+    const { rescheduleObservations } = await import("../src/lib/reschedule-observations");
+    const venueId = (await listVenues())[0].id;
+    const made = await createCourt({ venueId, name: "Observation Test Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const courtId = made.court.id;
+    const date = addDays(todayISO(), 3);
+    const who = phone();
+    const before = await rescheduleObservations(venueId);
+    const a = await book(courtId, [10], date, who);
+    const b = await book(courtId, [14], date, who);
+    expect(await rescheduleBooking(a.code, { date, startHour: 11, courtId, preview: true }, "customer")).toMatchObject({ ok: true });
+    expect(await rescheduleBooking(a.code, { date, startHour: 11, courtId }, "customer")).toMatchObject({ ok: true });
+    expect(await rescheduleBooking(a.code, { date, startHour: 12, courtId }, "customer")).toMatchObject({ ok: true });
+    expect(await rescheduleBooking(b.code, { date: addDays(date, 1), startHour: 14, courtId }, "customer")).toMatchObject({ ok: true });
+    expect(await rescheduleBooking(b.code, { date, startHour: 16, courtId }, "staff")).toMatchObject({ ok: true });
+    expect(await rescheduleBooking(a.code, { date, startHour: 12, courtId }, "customer")).toMatchObject({ ok: false });
+    const after = await rescheduleObservations(venueId);
+    expect(after).toMatchObject({ changes: before.changes + 3, bookings: before.bookings + 2, dateChanges: before.dateChanges + 1, repeatedNumbers: before.repeatedNumbers + 1, shortNotice: before.shortNotice });
+    const { GET } = await import("../src/app/api/admin/reschedule-observations/route");
+    const url = "http://localhost/api/admin/reschedule-observations?venueId=" + venueId;
+    expect((await GET(new NextRequest(url))).status).toBe(401);
+    const result = await GET(new NextRequest(url, { headers: { cookie: ownerCookie } }));
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({ observations: after });
+  });
+});
+
+describe("customer rescheduling limits sold with the booking", () => {
+  it("requires a manager session and rejects invalid setting values", async () => {
+    const [court] = await badminton();
+    const { POST, GET } = await import("../src/app/api/admin/reschedule-policy/route");
+    const { venueReschedulePolicy, setVenueReschedulePolicy } = await import("../src/lib/reschedule-policy");
+    const saved = await venueReschedulePolicy(court.venueId);
+    const url = "http://localhost/api/admin/reschedule-policy";
+    const post = (body: unknown, signedIn: boolean) => POST(new NextRequest(url, {
+      method: "POST",
+      headers: signedIn ? { cookie: ownerCookie } : {},
+      body: JSON.stringify(body),
+    }));
+    const settings = { venueId: court.venueId, maxCustomerChanges: 2, maxPostponementDays: 30, minNoticeHours: 24 };
+    try {
+      expect((await post(settings, false)).status).toBe(401);
+      expect((await post({ ...settings, maxCustomerChanges: 21 }, true)).status).toBe(400);
+      expect((await post({ ...settings, minNoticeHours: 169 }, true)).status).toBe(400);
+      expect((await post(settings, true)).status).toBe(200);
+      const got = await GET(new NextRequest(url + "?venueId=" + court.venueId, { headers: { cookie: ownerCookie } }));
+      expect(await got.json()).toMatchObject({ policy: { maxCustomerChanges: 2, maxPostponementDays: 30, minNoticeHours: 24, keepPromoWindow: saved.keepPromoWindow ?? false } });
+      expect((await post({ ...settings, keepPromoWindow: "true" }, true)).status).toBe(400);
+    } finally {
+      await setVenueReschedulePolicy(court.venueId, saved);
+    }
+  });
+  it("snapshots independent notice, never weakens cancellation, and leaves staff moves available", async () => {
+    const venueId = (await listVenues())[0].id;
+    const made = await createCourt({ venueId, name: "Notice Test Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const { venueReschedulePolicy, setVenueReschedulePolicy } = await import("../src/lib/reschedule-policy");
+    const { bookingTerms } = await import("../src/lib/booking-terms");
+    const { cancelCutoffForBooking, rescheduleCutoffForBooking, changeDeadline } = await import("../src/lib/store");
+    const saved = await venueReschedulePolicy(venueId);
+    const date = addDays(todayISO(), 1);
+    const unrestricted = { maxCustomerChanges: null, maxPostponementDays: null };
+    try {
+      await setVenueReschedulePolicy(venueId, { ...unrestricted, minNoticeHours: 0 });
+      const old = await book(made.court.id, [10], date);
+      const cancellation = await cancelCutoffForBooking(old.id);
+      expect(await rescheduleCutoffForBooking(old.id)).toBe(cancellation);
+      await setVenueReschedulePolicy(venueId, { ...unrestricted, minNoticeHours: 72 });
+      const shown = await bookingTerms(venueId, "badminton");
+      expect(shown?.rescheduleCutoffHours).toBe(72);
+      const newer = await book(made.court.id, [12], date);
+      await setVenueReschedulePolicy(venueId, { ...unrestricted, minNoticeHours: null });
+      expect(await rescheduleCutoffForBooking(old.id)).toBe(cancellation);
+      expect(await cancelCutoffForBooking(newer.id)).toBe(cancellation);
+      expect(await rescheduleCutoffForBooking(newer.id)).toBe(72);
+      const deadline = await changeDeadline(newer.id);
+      expect(deadline?.getTime()).toBeLessThan(Date.now());
+      const listed = await customerGet(withLink(withPhone(new NextRequest("http://localhost/api/bookings/reschedule?code=" + newer.code + "&date=" + date), newer.phone), newer.code));
+      expect(listed.status).toBe(409);
+      expect(await listed.json()).toMatchObject({ code: "RESCHEDULE_CUTOFF", vars: { n: 72 }, allowance: { noticeHours: 72 } });
+      expect(await rescheduleBooking(newer.code, { date, startHour: 14, courtId: made.court.id }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_CUTOFF" });
+      expect(await rescheduleBooking(newer.code, { date, startHour: 14, courtId: made.court.id }, "staff")).toMatchObject({ ok: true });
+    } finally {
+      await setVenueReschedulePolicy(venueId, saved);
+    }
+  });
+
+  it("preserves original date and count across staff moves and previews; settings edits do not reset sold terms", async () => {
+    const [court] = await badminton();
+    const db = getDb();
+    const { setVenueReschedulePolicy } = await import("../src/lib/reschedule-policy");
+    const date = weekday(1);
+    try {
+      await setVenueReschedulePolicy(court.venueId, { maxCustomerChanges: 2, maxPostponementDays: 0 });
+      const b = await book(court.id, [15], date);
+      await setVenueReschedulePolicy(court.venueId, { maxCustomerChanges: null, maxPostponementDays: null });
+      expect(await rescheduleBooking(b.code, { date: addDays(date, 1), startHour: 15 }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_HORIZON" });
+      expect(await rescheduleBooking(b.code, { date, startHour: 16, preview: true }, "customer")).toMatchObject({ ok: true });
+      expect(await rescheduleBooking(b.code, { date, startHour: 16 }, "customer")).toMatchObject({ ok: true });
+      const list = () => customerGet(withLink(withPhone(new NextRequest("http://localhost/api/bookings/reschedule?code=" + b.code + "&date=" + date), b.phone), b.code));
+      const listed = await list();
+      expect(listed.status).toBe(200);
+      expect((await listed.json()).allowance).toEqual({ maxCustomerChanges: 2, remainingChanges: 1, latestDate: date });
+      expect(await rescheduleBooking(b.code, { date, startHour: 17 }, "staff")).toMatchObject({ ok: true });
+      expect(await rescheduleBooking(b.code, { date, startHour: 18 }, "customer")).toMatchObject({ ok: true });
+      expect(await rescheduleBooking(b.code, { date, startHour: 19 }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_LIMIT" });
+      const exhausted = await list();
+      expect(exhausted.status).toBe(409);
+      expect(await exhausted.json()).toMatchObject({ code: "RESCHEDULE_LIMIT", allowance: { remainingChanges: 0 } });
+      expect(await db.prepare("SELECT reschedule_original_date, reschedule_customer_changes FROM bookings WHERE id = ?").get(b.id))
+        .toMatchObject({ reschedule_original_date: date, reschedule_customer_changes: 2 });
+    } finally {
+      await setVenueReschedulePolicy(court.venueId, { maxCustomerChanges: null, maxPostponementDays: null });
+    }
+  });
+});
+
 describe("telling the customer", () => {
   it("emails a customer who changed it themselves, and asks one the venue changed it for to acknowledge", async () => {
     const date = weekday(7);
@@ -316,5 +494,55 @@ describe("booking again", () => {
     expect((await res.json()).url).toBe(url);
     expect((await GET(withPhone(new NextRequest(`http://localhost/api/bookings/again?code=${b.code}`), "0100000000"))).status).toBe(404);
     expect((await GET(new NextRequest(`http://localhost/api/bookings/again?code=${b.code}`))).status).toBe(404);
+  });
+});
+
+describe("fair-use limits during customer rescheduling", () => {
+  it("checks the destination day's limit in the shared move engine, including game callers and previews", async () => {
+    const venueId = (await listVenues())[0].id;
+    const made = await createCourt({ venueId, name: "Reschedule Fair Use Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const { houseRules, setHouseRules } = await import("../src/lib/house-rules");
+    const saved = await houseRules(venueId);
+    const first = weekday(2), target = weekday(3), who = phone();
+    const a = await book(made.court.id, [10], first, who);
+    await book(made.court.id, [10], target, who);
+    try {
+      expect(await setHouseRules(venueId, { ...saved, perDay: 1 })).toMatchObject({ ok: true });
+      const to = { date: target, startHour: 14, courtId: made.court.id };
+      expect(await rescheduleBooking(a.code, { ...to, preview: true }, "customer")).toMatchObject({ ok: false, code: "LIMIT_DAY" });
+      expect(await rescheduleBooking(a.code, { ...to, game: true }, "customer")).toMatchObject({ ok: false, code: "LIMIT_DAY" });
+      expect(await rescheduleBooking(a.code, to, "customer")).toMatchObject({ ok: false, code: "LIMIT_DAY" });
+      expect(await rescheduleOptions(a.code, target, { customer: true })).toEqual([]);
+      expect((await slotsOf(a.id))[0]).toMatchObject({ date: first });
+      // Staff can still correct the venue's own bookings.
+      expect(await rescheduleBooking(a.code, to, "staff")).toMatchObject({ ok: true });
+    } finally {
+      await setHouseRules(venueId, saved);
+    }
+  });
+
+  it("does not allow simultaneous moves to consume the same household's last daily place", async () => {
+    const venueId = (await listVenues())[0].id;
+    const made = await createCourt({ venueId, name: "Concurrent Fair Use Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const { houseRules, setHouseRules } = await import("../src/lib/house-rules");
+    const saved = await houseRules(venueId);
+    const who = phone(), target = weekday(4);
+    const a = await book(made.court.id, [10], weekday(2), who);
+    const b = await book(made.court.id, [10], weekday(3), who);
+    try {
+      expect(await setHouseRules(venueId, { ...saved, perDay: 1 })).toMatchObject({ ok: true });
+      const results = await Promise.all([
+        rescheduleBooking(a.code, { date: target, startHour: 12, courtId: made.court.id }, "customer"),
+        rescheduleBooking(b.code, { date: target, startHour: 14, courtId: made.court.id }, "customer"),
+      ]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      expect(results.filter((r) => !r.ok)).toEqual([expect.objectContaining({ ok: false, code: "LIMIT_DAY" })]);
+      const rows = await getDb().prepare("SELECT date FROM bookings WHERE id IN (?, ?)").all(a.id, b.id) as { date: string }[];
+      expect(rows.filter((r) => r.date === target)).toHaveLength(1);
+    } finally {
+      await setHouseRules(venueId, saved);
+    }
   });
 });

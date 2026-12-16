@@ -6,6 +6,7 @@ import type { CancelPolicy } from "@/lib/cancel-policy";
 import { useStaffT } from "./StaffLanguage";
 import { HelpTip } from "./guide/HelpTip";
 import { useAnnounce } from "./useAnnounce";
+import { ReschedulePolicyEditor } from "./ReschedulePolicyEditor";
 
 /**
  * What a late cancellation or a no-show costs here: whether customers may
@@ -156,6 +157,7 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
       </button>
       {error && <p className="mt-2 text-xs font-medium text-red-700">{error}</p>}
       {notice && <p className="mt-2 text-xs text-emerald-700">{notice}</p>}
+      <ReschedulePolicyEditor key={venueId} venueId={venueId} />
     </div>
   );
 }

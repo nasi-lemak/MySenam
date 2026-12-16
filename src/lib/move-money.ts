@@ -31,6 +31,9 @@ export type MoveHow = "online" | "counter" | "credit";
 
 /** What the move does to the money, as quoted before it is made and as it was made (a preview changes nothing). */
 export interface MoveMoney {
+  /** Separately receipted counter fee, never part of the booking price or its refunds. */
+  rescheduleFee?: number;
+  rescheduleFeeReceipt?: { number: string; path: string };
   /** What the booking costs as it stands (paid: what was paid for it), what it costs at the new time, and the difference (below nought: cheaper). */
   oldPrice: number;
   newPrice: number;

@@ -1,0 +1,2 @@
+-- Optional restrictions sold with new bookings; existing redeemed discounts retain their terms.
+ALTER TABLE venues ADD COLUMN reschedule_keep_promo_window BOOLEAN NOT NULL DEFAULT FALSE;

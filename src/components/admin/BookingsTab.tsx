@@ -8,6 +8,7 @@ import { AttentionPanel } from "./AttentionPanel";
 import { supervisorsText } from "./RosterPanel";
 import { EnquiriesPanel } from "./EnquiriesPanel";
 import { ChangeTime } from "@/components/ChangeTime";
+import { CounterRescheduleFee } from "./CounterRescheduleFee";
 import { LessonCoach } from "./LessonCoach";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { addDays, formatHour, isPastSlot, todayISO } from "@/lib/time";
@@ -215,6 +216,7 @@ export function BookingsTab({
   const [paying, setPaying] = useState<string | null>(null);
   // The booking being changed to another day or time.
   const [changing, setChanging] = useState<AdminBookingRow | null>(null);
+  const mayCounterFee = useStaffMay()("rescheduleCounterFee");
   // A lesson being changed: the coach it goes with (its own unless staff choose another).
   const [changeCoach, setChangeCoach] = useState<number | null>(null);
   const otherCoach = changing?.coachId && changeCoach !== null && changeCoach !== changing.coachId ? changeCoach : null;
@@ -1705,6 +1707,9 @@ export function BookingsTab({
           onClose={() => setChanging(null)}
         />
       )}
+      {mayCounterFee && !changing.test && <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-brand-700">{t("cxl.rescheduleFeePanel")}</summary>
+        <CounterRescheduleFee key={changing.code} booking={changing} onDone={(notice) => { setChanging(null); setNotice(notice); void load(); window.dispatchEvent(new Event("attention:refresh")); }} />
+      </details>}
         </FocusPanel>
       )}
 

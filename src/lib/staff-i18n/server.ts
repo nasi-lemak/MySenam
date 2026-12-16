@@ -91,6 +91,7 @@ const en = {
   "srv.ret.doorCodes": "Door codes shown",
   "srv.ret.deviceEvents": "Answers given to the venue's doors and turnstiles",
   "srv.ret.arrivals": "Arrivals at the desk",
+  "srv.ret.rescheduleObservations": "Customer rescheduling observations",
   "srv.ret.waitlist": "Settled waiting-list entries",
   "srv.ret.messages": "Messages sent to customers",
   "srv.ret.webhooks": "Webhook deliveries to venues' systems",

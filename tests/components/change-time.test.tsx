@@ -66,6 +66,38 @@ async function choose(outcome: "move" | "proposal" | "venue") {
   return screen.getByTestId("move-preview");
 }
 
+describe("customer rescheduling allowance", () => {
+  it("shows the remaining count and limits the date picker to the sold horizon", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true, json: async () => ({ options: [option], allowance: { maxCustomerChanges: 2, remainingChanges: 1, latestDate: DAY } }),
+    })));
+    render(<ChangeTime booking={booking} optionsUrl={(d) => "/options?date=" + d} submit={submit as never} onDone={() => {}} onClose={() => {}} />);
+    await act(async () => {});
+    expect(screen.getByTestId("reschedule-allowance").textContent).toContain("Changes remaining: 1 of 2");
+    expect(screen.getByTestId("reschedule-allowance").textContent).toContain(DAY);
+    expect(document.querySelector('input[type="date"]')?.getAttribute("max")).toBe(DAY);
+  });
+  it("shows the independent notice and disables date selection when the deadline has passed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: false, json: async () => ({ error: "Contact the venue.", code: "RESCHEDULE_CUTOFF", vars: { n: 72 }, allowance: { maxCustomerChanges: null, remainingChanges: null, latestDate: null, noticeHours: 72 } }),
+    })));
+    render(<ChangeTime booking={booking} optionsUrl={(d) => "/options?date=" + d} submit={submit as never} onDone={() => {}} onClose={() => {}} />);
+    await act(async () => {});
+    expect(screen.getByTestId("reschedule-allowance").textContent).toContain("Minimum advance notice: 72 hours");
+    expect((document.querySelector('input[type="date"]') as HTMLInputElement).disabled).toBe(true);
+  });
+  it("shows an exhausted allowance even when the options endpoint refuses", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: false, json: async () => ({ error: "Contact the venue.", code: "RESCHEDULE_LIMIT", allowance: { maxCustomerChanges: 2, remainingChanges: 0, latestDate: DAY } }),
+    })));
+    render(<ChangeTime booking={booking} optionsUrl={(d) => "/options?date=" + d} submit={submit as never} onDone={() => {}} onClose={() => {}} />);
+    await act(async () => {});
+    expect(screen.getByTestId("reschedule-allowance").textContent).toContain("Changes remaining: 0 of 2");
+    expect((document.querySelector('input[type="date"]') as HTMLInputElement).disabled).toBe(true);
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
+
 describe("changing the time with a preview", () => {
   it("shows a game's players, who else hears, the clashes and the shares before anything changes", async () => {
     const panel = await choose("proposal");
@@ -99,5 +131,44 @@ describe("changing the time with a preview", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.queryByTestId("move-preview")).toBeNull();
     expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe("rescheduling request races", () => {
+  it("keeps the chosen date frozen while the preview is outstanding", async () => {
+    let finish!: (response: Response) => void;
+    const previewCall = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }));
+    render(<ChangeTime booking={booking} optionsUrl={(d) => "/options?date=" + d} preview={previewCall} submit={submit as never} onDone={() => {}} onClose={() => {}} />);
+    await act(async () => {});
+    const pick = screen.getByRole("button", { name: /8:00 PM–9:00 PM/ });
+    const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.click(pick);
+    expect(dateInput.disabled).toBe(true);
+    fireEvent.change(dateInput, { target: { value: addDays(DAY, 1) } });
+    expect(previewCall).toHaveBeenCalledTimes(1);
+    expect(previewCall).toHaveBeenCalledWith(option, DAY);
+    await act(async () => {
+      finish({ ok: true, json: async () => ({ preview: preview("move") }) } as Response);
+    });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Confirm" })); });
+    expect(submit).toHaveBeenCalledWith(option, DAY, undefined);
+  });
+
+  it("prevents going back or confirming twice while the move is being submitted", async () => {
+    let finish!: (response: Response) => void;
+    submit.mockImplementation(() => new Promise<Response>((resolve) => { finish = resolve; }));
+    await choose("move");
+    const confirm = screen.getByRole("button", { name: "Confirm" }) as HTMLButtonElement;
+    const back = screen.getByRole("button", { name: "Back" }) as HTMLButtonElement;
+    fireEvent.click(confirm);
+    expect(confirm.disabled).toBe(true);
+    expect(back.disabled).toBe(true);
+    fireEvent.click(confirm);
+    fireEvent.click(back);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("move-preview")).toBeTruthy();
+    await act(async () => {
+      finish({ ok: true, json: async () => ({ booking }) } as Response);
+    });
   });
 });

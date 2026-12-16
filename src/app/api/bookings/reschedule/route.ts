@@ -7,8 +7,8 @@ import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { mayManageBooking, managementRequired } from "@/lib/booking-management";
-import { customerChangeRefusal, findBooking, getVenueIdForBookingCode, rescheduleBooking, rescheduleOptions } from "@/lib/store";
-import { houseRuleRefusal } from "@/lib/house-rules";
+import { customerChangeRefusal, customerRescheduleAllowance, customerRescheduleFeeRefusal, customerRescheduleLimitRefusal, findBooking, getVenueIdForBookingCode, rescheduleBooking, rescheduleOptions } from "@/lib/store";
+import { houseRuleRefusal, houseRuleRefusalForMove } from "@/lib/house-rules";
 import { getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -27,14 +27,15 @@ export async function GET(req: NextRequest) {
   if (!booking) return NextResponse.json({ error: "Booking not found. Check the code and phone number.", code: "BOOKING_NOT_FOUND_CODE" }, { status: 404 });
   if (!(await mayManageBooking(req, booking))) return managementRequired();
   // Offer nothing that choosing would be refused for.
-  const tooLate = await customerChangeRefusal(booking);
-  if (tooLate) return refusal(tooLate);
+  const allowance = await customerRescheduleAllowance(booking.id);
+  const tooLate = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, date)) ?? (await customerRescheduleFeeRefusal(booking.id)) ?? (await houseRuleRefusalForMove(booking.id, date));
+  if (tooLate) return NextResponse.json({ error: tooLate.error, code: tooLate.code, vars: tooLate.vars, allowance }, { status: 409, headers: PRIVATE_ANSWER });
   // A lane given on arrival is not named before check-in (lib/lanes.ts): every option is "a lane".
-  const options = await rescheduleOptions(booking.code, date);
-  if (!laneHidden(booking)) return NextResponse.json({ options }, { headers: PRIVATE_ANSWER });
+  const options = await rescheduleOptions(booking.code, date, { customer: true });
+  if (!laneHidden(booking)) return NextResponse.json({ options, allowance }, { headers: PRIVATE_ANSWER });
   const locale = await currentLocale();
   return NextResponse.json(
-    { options: options.map((o) => ({ ...o, courtId: booking.courtId, courtName: customerCourtName(o.courtName, booking, locale) })) },
+    { options: options.map((o) => ({ ...o, courtId: booking.courtId, courtName: customerCourtName(o.courtName, booking, locale) })), allowance },
     { headers: PRIVATE_ANSWER }
   );
 }
@@ -75,11 +76,11 @@ export async function POST(req: NextRequest) {
   if (preview === true) {
     const seen = await rescheduleBooking(booking.code, { date, start, preview: true }, "customer");
     if (!seen.ok) return refusal(seen);
-    return NextResponse.json({ preview: { from: seen.from, to: seen.to, priceChange: seen.priceChange, money: seen.money } });
+    return NextResponse.json({ preview: { from: seen.from, to: seen.to, priceChange: seen.priceChange, money: seen.money } }, { headers: PRIVATE_ANSWER });
   }
   const result = await rescheduleBooking(booking.code, { date, start }, "customer");
   if (!result.ok) return refusal(result);
   await notifyRescheduled(result.booking, "customer", result.priceChange, booking, result.money.settles === "refund" ? result.money.refund : null);
   await tickOutbox();
-  return NextResponse.json({ booking: result.booking, priceChange: result.priceChange, money: result.money });
+  return NextResponse.json({ booking: result.booking, priceChange: result.priceChange, money: result.money }, { headers: PRIVATE_ANSWER });
 }

@@ -131,8 +131,9 @@ import { mayGoPastWindow, recordWindowOverride, windowOverridesFor, type Booking
 import type { WindowCode } from "./restriction-strength";
 import { coachSupervising, recordSupervisors, supervisionRefusal, supervisorsOf, unsupervisedOn, type Supervisor } from "./rosters";
 import { utilisationByDay, type UseSplit } from "./reports";
-import { bookingCancelTerms, cancelPolicy, lateCancelTerms } from "./cancel-policy";
-import { seriesWeeks, venueAheadDays } from "./house-rules";
+import { bookingCancelTerms, cancelPolicy, lateCancelTerms, readStoredTerms } from "./cancel-policy";
+import { rescheduleFeeDue, sameRescheduleCounterQuote, type RescheduleAllowance } from "./reschedule-policy";
+import { houseRuleRefusal, seriesWeeks, venueAheadDays } from "./house-rules";
 import { creditBooking, creditReceipt, documentFor, issueReceipt, paidVia as paidViaLabel, saidLine, WHO } from "./documents";
 import { gatewayFor } from "./gateways";
 import { venueTax } from "./tax";
@@ -3440,23 +3441,88 @@ export async function cancelCutoffForBooking(bookingId: number): Promise<number>
   return (await bookingCancelTerms(bookingId))?.cutoffHours ?? 0;
 }
 
+/** The notice sold for a customer move; never shorter than free cancellation notice. */
+export async function rescheduleCutoffForBooking(bookingId: number): Promise<number> {
+  const terms = await bookingCancelTerms(bookingId);
+  return Math.max(terms?.cutoffHours ?? 0, terms?.rescheduleCutoffHours ?? 0);
+}
+
 /**
  * Why a customer may no longer change this booking's time, if they may not:
- * it is inside the venue's cancellation cutoff, or has started. Asked before
+ * it is inside the effective rescheduling cutoff, or has started. Asked before
  * any time is offered, and again when one is chosen.
  */
 export async function customerChangeRefusal(booking: Booking): Promise<Refusal | null> {
-  const cutoff = await cancelCutoffForBooking(booking.id);
+  const cutoff = await rescheduleCutoffForBooking(booking.id);
   const { zone } = await courtVenueHours(booking.courtId);
   if (isWithinCancelWindow(booking.date, booking.startHour, cutoff, zone)) return null;
   return cutoff === 0 ? refuse("RESCHEDULE_STARTED") : refuse("RESCHEDULE_CUTOFF", { n: cutoff });
 }
 
-/** The last moment a booking's customer may still change it: its start, less the venue's cancellation cutoff. */
+/** The customer's allowance as sold, not the venue's current settings. Keep this out of public game and booking payloads. */
+export async function customerRescheduleAllowance(bookingId: number): Promise<RescheduleAllowance | null> {
+  const row = (await getDb().prepare(
+    "SELECT cancel_terms, date, reschedule_original_date, reschedule_customer_changes FROM bookings WHERE id = ?"
+  ).get(bookingId)) as { cancel_terms: unknown; date: string; reschedule_original_date: string | null; reschedule_customer_changes: number } | undefined;
+  if (!row) return null;
+  const terms = readStoredTerms(row.cancel_terms);
+  const count = terms?.maxCustomerChanges;
+  const days = terms?.maxPostponementDays;
+  const maxCustomerChanges = typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : null;
+  const latestDate = typeof days === "number" && Number.isInteger(days) && days >= 0
+    ? addDays(row.reschedule_original_date ?? row.date, days) : null;
+  return {
+    maxCustomerChanges,
+    remainingChanges: maxCustomerChanges === null ? null : Math.max(0, maxCustomerChanges - row.reschedule_customer_changes),
+    latestDate,
+    ...(rescheduleFeeDue(terms, row.reschedule_customer_changes) > 0 ? { feeDueCents: rescheduleFeeDue(terms, row.reschedule_customer_changes) } : {}),
+    ...(typeof terms?.rescheduleCutoffHours === "number" && Number.isInteger(terms.rescheduleCutoffHours) && terms.rescheduleCutoffHours >= 0
+      ? { noticeHours: Math.max(terms.cutoffHours, terms.rescheduleCutoffHours) } : {}),
+  };
+}
+
+/** Check before offering times and again under the booking lock. */
+export async function customerRescheduleLimitRefusal(bookingId: number, targetDate: string): Promise<Refusal | null> {
+  const allowance = await customerRescheduleAllowance(bookingId);
+  if (!allowance) return refuse("BOOKING_NOT_FOUND");
+  if (allowance.remainingChanges === 0) return refuse("RESCHEDULE_LIMIT");
+  if (allowance.latestDate !== null && targetDate > allowance.latestDate)
+    return refuse("RESCHEDULE_HORIZON", { date: allowance.latestDate });
+  return null;
+}
+
+/** A fee-bearing change cannot go through any unattended customer path. */
+export async function customerRescheduleFeeRefusal(bookingId: number): Promise<Refusal | null> {
+  const cents = (await customerRescheduleAllowance(bookingId))?.feeDueCents ?? 0;
+  return cents > 0 ? refuse("RESCHEDULE_FEE_COUNTER", { amount: money((cents / 100).toFixed(2)) }) : null;
+}
+
+/** A redeemed promotion is not a fresh redemption: no new use, no expiry of its redemption entitlement,
+ * and no first-time or quota check. Only the booked promotion's session eligibility is checked, when sold on that rule. */
+async function restrictedMovePromo(bookingId: number): Promise<PromoCode | null> {
+  const row = (await getDb().prepare(
+    "SELECT b.cancel_terms, u.promo_id FROM bookings b JOIN promo_uses u ON u.booking_id = b.id WHERE b.id = ?"
+  ).get(bookingId)) as { cancel_terms: unknown; promo_id: number } | undefined;
+  if (!row || readStoredTerms(row.cancel_terms)?.rescheduleKeepPromoWindow !== true) return null;
+  return promoById(row.promo_id);
+}
+
+async function movePromoRefusal(promo: PromoCode | null, date: string, span: Span, court: Court, sport: Sport, price: number): Promise<Refusal | null> {
+  if (!promo) return null;
+  if (date < promo.validFrom || date > promo.validTo || promoWindowRefusal(promo, date, span))
+    return refuse("RESCHEDULE_PROMO_WINDOW");
+  if (promo.code.startsWith("FILL-")) {
+    const blocked = await (await import("./court-fill-redeem")).fillRedeemRefusal(promo, { courtId: court.id, sport, date, startMin: span.start, endMin: span.end, price });
+    if (blocked) return refuse("RESCHEDULE_PROMO_WINDOW");
+  }
+  return null;
+}
+
+/** The last moment a booking's customer may still change it: its start, less the effective rescheduling cutoff. */
 export async function changeDeadline(bookingId: number): Promise<Date | null> {
   const row = (await getDb().prepare("SELECT starts_at FROM bookings WHERE id = ?").get(bookingId)) as { starts_at: string | Date | null } | undefined;
   if (!row?.starts_at) return null;
-  return new Date(new Date(row.starts_at).getTime() - (await cancelCutoffForBooking(bookingId)) * 3_600_000);
+  return new Date(new Date(row.starts_at).getTime() - (await rescheduleCutoffForBooking(bookingId)) * 3_600_000);
 }
 
 function cutoffMessage(hours: number): string {
@@ -4348,6 +4414,8 @@ async function rescheduleBookingOnce(
     changedBy?: { adminId: number | null; name: string };
     /** A lesson's coach told by the caller instead, once for several weeks moved together (lib/series-moves.ts). */
     quietCoach?: boolean;
+    /** Internal manager-authorised counter flow only; never accepted from customer routes. */
+    counterFee?: { adminId: number; expectedCents: number; expectedDate: string; expectedStart: number; expectedCourtId: number; expectedChanges: number; via?: import("./types").CounterMethod; expectedMoney?: unknown };
   },
   by: "staff" | "customer"
 ): Promise<RescheduleResult> {
@@ -4359,6 +4427,16 @@ async function rescheduleBookingOnce(
     .get(code.trim())) as BookingRow | undefined;
   if (!row) return refuse("BOOKING_NOT_FOUND");
   const booking = toBooking(row);
+  const fee = to.counterFee;
+  const feeState = row as BookingRow & { reschedule_customer_changes: number; cancel_terms: unknown };
+  const soldFee = by === "customer" ? rescheduleFeeDue(readStoredTerms(feeState.cancel_terms), feeState.reschedule_customer_changes) : 0;
+  const matchesFee = (changes: number, cents: number) => !!fee && by === "customer" && !to.hold && to.fromHold === undefined && !to.game &&
+    cents > 0 && fee.expectedCents === cents && fee.expectedChanges === changes && fee.expectedDate === booking.date &&
+    fee.expectedStart === booking.startMin && fee.expectedCourtId === booking.courtId && (to.preview || !!fee.via);
+  // Test bookings never generate real counter takings. A paid change for one stays staff-assisted without collection.
+  if (fee && booking.test) return refuse("RESCHEDULE_FEE_SALE_FAILED");
+  if (fee && !matchesFee(feeState.reschedule_customer_changes, soldFee)) return refuse("RESCHEDULE_CHANGED");
+  if (soldFee > 0 && !fee) return refuse("RESCHEDULE_FEE_COUNTER", { amount: money((soldFee / 100).toFixed(2)) });
   if (booking.status === "cancelled") return refuse("BOOKING_WAS_CANCELLED");
   if (booking.classId !== null) return refuse("RESCHEDULE_CLASS");
   if (booking.checkedInAt) return refuse("RESCHEDULE_CHECKED_IN");
@@ -4404,6 +4482,8 @@ async function rescheduleBookingOnce(
   if (by === "customer") {
     const tooLate = await customerChangeRefusal(booking);
     if (tooLate) return tooLate;
+    const limited = await customerRescheduleLimitRefusal(booking.id, to.date);
+    if (limited) return limited;
   } else if (minutesUntil(booking.date, booking.endMin, zone) <= 0) {
     return { ok: false, error: "That booking has already finished." };
   } else if (booking.coachId) {
@@ -4412,6 +4492,10 @@ async function rescheduleBookingOnce(
     if (await (await import("./attendance")).attendanceTaken({ kind: "lesson", id: booking.id })) return refuse("LESSON_ATTENDED");
   }
   if (by === "customer" && !isBookableDate(to.date, zone, await venueAheadDays(fromCourt.venueId))) return refuse("DATE_OUT_OF_WINDOW");
+  if (by === "customer") {
+    const house = await houseRuleRefusal({ venueId: fromCourt.venueId, phone: booking.phone, userId: row.user_id, dates: [to.date], excluding: booking.id, online: true });
+    if (house) return house;
+  }
   if (minutesUntil(to.date, span.start, zone) <= 0) return refuse("SLOT_PAST");
   if (await getVenueClosure(fromCourt.venueId, to.date)) return refuse("VENUE_CLOSED");
   // A lesson: its coach (or the one staff chose) takes lessons through the new time; whether they are free is the claim's to say.
@@ -4465,6 +4549,7 @@ async function rescheduleBookingOnce(
   // A booking given a last-minute price keeps it where its terms still hold at the new time (the minutes of it that start within the
   // window from when it was made), and not otherwise; one never given it never earns one by moving (pricing.md, last-minute prices).
   const lastMinuteAt = (row as { last_minute?: number | boolean }).last_minute ? bookedAtOf(booking) : undefined;
+  const movePromo = by === "customer" ? await restrictedMovePromo(booking.id) : null;
   const oldPrice = quoteBooking(fromCourt, fromPolicy, booking.date, { start: booking.startMin, end: booking.endMin }, await member(booking.date), rules, lastMinuteAt, players, booking.games ?? null).total;
   const newMember = await member(to.date);
   let firstRefusal: Refusal | null = null;
@@ -4544,6 +4629,8 @@ async function rescheduleBookingOnce(
     const feeChange = lesson ? lesson.fee - (booking.coachFee ?? 0) : 0;
     const newQuoted = quoteBooking(court, day.policy, to.date, span, newMember, rules, lastMinuteAt, players, booking.games ?? null);
     const newQuote = newQuoted.total;
+    const promoRefusal = await movePromoRefusal(movePromo, to.date, span, court, booking.sport, newQuote);
+    if (promoRefusal) { firstRefusal ??= promoRefusal; continue; }
     const delta = Math.round((newQuote - oldPrice + feeChange) * 100) / 100;
     const paid = booking.paymentStatus === "paid";
     // On an account's invoice already issued: its price stands as invoiced, as a paid booking's does (a move is never a
@@ -4566,9 +4653,9 @@ async function rescheduleBookingOnce(
     // The part of a cheaper move the account is credited for (a lesson keeps its agreed price, so nothing).
     const accountCredit = invoiced && !keepsAgreed && delta < 0 ? roundMoney(Math.min(-delta, booking.totalPrice)) : 0;
     // A paid booking moved to a cheaper time: the difference goes back the way it was paid (lib/move-money.ts), unless staff keep it. Staff's
-    // move past the time the customer could still have changed it themselves keeps it by default, as every staff move did.
+    // move past the free cancellation deadline keeps it by default, as before. A stricter customer move rule does not alter staff money handling.
     const cheaperPaid = paid && !invoiced && !keepsAgreed && !coachChanging && !to.hold && delta < -0.005;
-    const beforeCutoff = by === "customer" || (await customerChangeRefusal(booking)) === null;
+    const beforeCutoff = by === "customer" || isWithinCancelWindow(booking.date, booking.startHour, await cancelCutoffForBooking(booking.id), zone);
     const choice: DifferenceChoice = by === "customer" ? "refund" : (to.difference ?? (beforeCutoff ? "refund" : "keep"));
     const from = { date: booking.date, startMin: booking.startMin, endMin: booking.endMin, startHour: booking.startHour, endHour: booking.endHour, courtId: fromCourt.id };
     const where = { date: to.date, startMin: span.start, endMin: span.end, courtId: court.id, courtName: court.name };
@@ -4579,6 +4666,7 @@ async function rescheduleBookingOnce(
       difference: settled ? delta : priceChange,
       settles: invoiced ? (accountCredit > 0 ? "account" : "kept") : paid ? "kept" : priceChange === 0 ? "none" : "price",
       ...(accountCredit > 0 ? { account: accountCredit } : {}),
+      ...(soldFee > 0 ? { rescheduleFee: soldFee / 100 } : {}),
       // The booking was given a last-minute price at its first time, and none of the new time still qualifies for one.
       ...(lastMinuteAt !== undefined && !keepsAgreed && quoteBooking(court, day.policy, to.date, span, newMember, rules, undefined, players, booking.games ?? null).total - newQuote < 0.005
         ? { lastMinuteLost: true }
@@ -4598,8 +4686,10 @@ async function rescheduleBookingOnce(
     // What the transaction gave back of a paid, cheaper booking, if it did.
     const gave: { back: { amount: number; how: "online" | "counter" | "credit" } | null } = { back: null };
     let owedBack = 0;
+    let feeReceipt: { number: string; path: string } | undefined;
     try {
       await withTransaction(async () => {
+        feeReceipt = undefined;
         owedBack = 0;
         gave.back = null;
         // Nothing changed since it was read: the game first, then the booking,
@@ -4607,24 +4697,41 @@ async function rescheduleBookingOnce(
         const g = live ? ((await db.prepare("SELECT status FROM open_games WHERE id = ? FOR UPDATE").get(game.id)) as { status: string }) : null;
         const now = (await db
           .prepare(
-            `SELECT status, date, start_min, end_min, court_id, coach_id, payment_status, paid_via, user_id, total_price::float AS total_price,
+            `SELECT status, date, start_min, end_min, court_id, coach_id, payment_status, paid_via, user_id, phone, total_price::float AS total_price,
                     shares_paid::float AS shares_paid, deposit_paid::float AS deposit_paid, account_invoice_id
                FROM bookings WHERE id = ? FOR UPDATE`
           )
           .get(booking.id)) as {
           status: string; date: string; start_min: number; end_min: number; court_id: number; coach_id: number | null; payment_status: string; paid_via: string | null;
-          user_id: number | null; total_price: number; shares_paid: number; deposit_paid: number; account_invoice_id: number | null;
+          user_id: number | null; phone: string; total_price: number; shares_paid: number; deposit_paid: number; account_invoice_id: number | null;
         };
         if (now.status !== booking.status || now.date !== booking.date || now.start_min !== booking.startMin || now.end_min !== booking.endMin || now.court_id !== booking.courtId)
           throw new BookingChanged();
         if ((now.coach_id ?? null) !== (booking.coachId ?? null)) throw new BookingChanged();
+        if (by === "customer") {
+          const limited = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, to.date));
+          if (limited) throw new MoveRefused(limited);
+          // Every customer path (including open game holds and their completion) obeys the same household limits.
+          // Read the target-day bookings in the serializable move transaction, so concurrent moves cannot both exceed the limit.
+          const house = await houseRuleRefusal({ venueId: court.venueId, phone: now.phone, userId: now.user_id, dates: [to.date], excluding: booking.id, online: true });
+          if (house) throw new MoveRefused(house);
+          // Recheck attendance for every customer move, not only fee-bearing ones.
+          if (await db.prepare("SELECT booking_id FROM check_ins WHERE booking_id = ? AND checked_in_at IS NOT NULL").get(booking.id)) throw new MoveRefused(refuse("RESCHEDULE_CHECKED_IN"));
+          const liveFee = (await db.prepare("SELECT cancel_terms, reschedule_customer_changes FROM bookings WHERE id = ?").get(booking.id)) as { cancel_terms: unknown; reschedule_customer_changes: number };
+          const cents = rescheduleFeeDue(readStoredTerms(liveFee.cancel_terms), liveFee.reschedule_customer_changes);
+          if (fee ? !matchesFee(liveFee.reschedule_customer_changes, cents) : cents > 0) throw new MoveRefused(refuse("RESCHEDULE_CHANGED"));
+          const promoRefusal = await movePromoRefusal(await restrictedMovePromo(booking.id), to.date, span, court, booking.sport, newQuote);
+          if (promoRefusal) throw new MoveRefused(promoRefusal);
+        }
         // Paid, part-paid, re-priced or put on an invoice meanwhile: what was decided about the money no longer holds, and the move is
         // refused rather than settled on figures that are not the booking's now.
         if (
           now.payment_status !== booking.paymentStatus ||
+          (now.paid_via ?? null) !== (row.paid_via ?? null) ||
+          Math.abs(Number(now.deposit_paid ?? 0) - Number(booking.depositPaid ?? 0)) > 0.005 ||
           Math.abs(Number(now.shares_paid) - booking.sharesPaid) > 0.005 ||
           Math.abs(Number(now.total_price) - booking.totalPrice) > 0.005 ||
-          (now.account_invoice_id !== null) !== ((row as { account_invoice_id?: number | null }).account_invoice_id != null)
+          (now.account_invoice_id ?? null) !== ((row as { account_invoice_id?: number | null }).account_invoice_id ?? null)
         )
           throw new BookingChanged();
         if (g && g.status !== "cancelled" && !to.game) {
@@ -4722,6 +4829,24 @@ async function rescheduleBookingOnce(
           if (to.fromHold !== undefined) await unclaim({ kind: "move", moveId: to.fromHold });
           // The claims are what decide: a booking, class, block, waiting-list offer or held move there refuses it.
           await reclaimBooking(booking, court, to.date, span, zone, day.policy);
+          if (movesSession) {
+            await db.prepare("UPDATE bookings SET reschedule_original_date = COALESCE(reschedule_original_date, ?), reschedule_customer_changes = reschedule_customer_changes + ? WHERE id = ?")
+              .run(booking.date, by === "customer" ? 1 : 0, booking.id);
+            if (fee && !to.preview) {
+              const sale = await (await import("./counter-sales")).sellAtCounter({
+                venueId: court.venueId, adminId: fee.adminId, customerName: booking.name,
+                customerPhone: booking.phone || undefined, via: fee.via,
+                items: [{ name: "Rescheduling fee " + booking.code, price: soldFee / 100, quantity: 1 }],
+              });
+              if (!sale.ok || !sale.sale.receipt) throw new MoveRefused(refuse("RESCHEDULE_FEE_SALE_FAILED"));
+              await db.prepare("INSERT INTO reschedule_fee_sales (booking_id, change_number, sale_id, fee_cents) VALUES (?, ?, ?, ?)")
+                .run(booking.id, fee.expectedChanges + 1, sale.sale.id, soldFee);
+              feeReceipt = sale.sale.receipt;
+            }
+            if (by === "customer" && !to.preview) {
+              await (await import("./reschedule-observations")).recordCustomerReschedule(booking.id, (instantOf(booking.date, booking.startMin, zone).getTime() - Date.now()) / 60_000, to.date !== booking.date);
+            }
+          }
           // A manager's override of an advisory window, with its reason, in this same transaction (lib/window-overrides.ts).
           if (windowPast && to.windowOverride && day.launch)
             await recordWindowOverride(to.windowOverride, {
@@ -4834,6 +4959,8 @@ async function rescheduleBookingOnce(
             )
             .run(booking.date, booking.startMin, booking.endMin, fromCourt.id, booking.id);
         }
+        if (fee && !to.preview && (!feeReceipt || !sameRescheduleCounterQuote(fee.expectedMoney, money))) throw new MoveRefused(refuse("RESCHEDULE_CHANGED"));
+        if (soldFee > 0) money = { ...money, rescheduleFee: soldFee / 100, ...(feeReceipt ? { rescheduleFeeReceipt: feeReceipt } : {}) };
         if (to.preview) throw new PreviewOnly();
       });
     } catch (err) {
@@ -4889,7 +5016,7 @@ export interface RescheduleOption {
   difference: number;
 }
 
-export async function rescheduleOptions(code: string, date: string, opts: { coachId?: number } = {}): Promise<RescheduleOption[]> {
+export async function rescheduleOptions(code: string, date: string, opts: { coachId?: number; customer?: boolean } = {}): Promise<RescheduleOption[]> {
   const booking = await bookingByCode(code);
   if (!booking || booking.status === "cancelled" || booking.classId !== null) return [];
   if (opts.coachId !== undefined && !booking.coachId) return [];
@@ -4897,6 +5024,10 @@ export async function rescheduleOptions(code: string, date: string, opts: { coac
   if (!court) return [];
   const { zone } = await venueHours(court.venueId);
   if (!isBookableDate(date, zone, await venueAheadDays(court.venueId)) || (await getVenueClosure(court.venueId, date))) return [];
+  if (opts.customer) {
+    const owner = await getDb().prepare("SELECT user_id FROM bookings WHERE id = ?").get(booking.id) as { user_id: number | null } | undefined;
+    if (await houseRuleRefusal({ venueId: court.venueId, phone: booking.phone, userId: owner?.user_id ?? null, dates: [date], excluding: booking.id, online: true })) return [];
+  }
   const length = booking.endMin - booking.startMin;
   // A lesson: when its coach (or the one chosen) is free to take it, its own time counting as free.
   let coachFree: Span[] | null = null;
@@ -4929,6 +5060,7 @@ export async function rescheduleOptions(code: string, date: string, opts: { coac
   const held = await occupantsOn(courts, date, zone);
   // Its own time counts as free: it is what is being moved.
   const own = (o: Occupant) => o.bookingId === booking.id;
+  const movePromo = opts.customer ? await restrictedMovePromo(booking.id) : null;
   const options = new Map<number, RescheduleOption>();
   for (const c of courts) {
     const day = days.get(c.id)!;
@@ -4942,6 +5074,7 @@ export async function rescheduleOptions(code: string, date: string, opts: { coac
       if (day.unsupervised?.some((g) => overlaps(g, span))) continue;
       if (!fits(held.get(c.id)!, c.capacity, span, policyBuffers(day.policy), own, players)) continue;
       const price = quoteBooking(c, day.policy, date, span, member, rules, lastMinuteAt, players, booking.games ?? null).total;
+      if (await movePromoRefusal(movePromo, date, span, c, booking.sport, price)) continue;
       options.set(start, {
         startMin: start,
         startHour: hoursOf(start),

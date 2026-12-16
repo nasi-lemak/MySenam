@@ -3,6 +3,7 @@ import { cancelPolicy, cancelPolicyFor, strikesFor, type StoredCancelTerms } fro
 import { cutoffFor } from "./sport-rules";
 import type { Sport } from "./types";
 import { getDb } from "./db";
+import { venueReschedulePolicy } from "./reschedule-policy";
 import { holdPolicy } from "./holds";
 import { takesPaymentOnline } from "./payments";
 
@@ -34,6 +35,12 @@ export interface BookingTerms {
   refundsAsCredit: boolean;
   /** No late cancelling for a share back, but the court may be given back late, nothing refunded (lib/cancel-policy.ts). Left out when not. */
   giveBack?: true;
+  maxCustomerChanges?: number;
+  maxPostponementDays?: number;
+  rescheduleCutoffHours?: number;
+  rescheduleKeepPromoWindow?: true;
+  rescheduleFeeCents?: number;
+  rescheduleFreeChanges?: number;
   version: string;
 }
 
@@ -52,6 +59,7 @@ export async function bookingTerms(venueId: number, sport?: Sport): Promise<Book
   const policy = sport ? await cancelPolicyFor(venueId, sport) : await cancelPolicy(venueId);
   if (sport) row.cancel_cutoff_hours = await cutoffFor(venueId, sport, row.cancel_cutoff_hours);
   const hold = await holdPolicy(venueId);
+  const reschedule = await venueReschedulePolicy(venueId);
   const terms = {
     venueId,
     cutoffHours: row.cancel_cutoff_hours,
@@ -63,6 +71,11 @@ export async function bookingTerms(venueId: number, sport?: Sport): Promise<Book
     refundsAsCredit: policy.onlineRefunds === "credit" && (await takesPaymentOnline(venueId)),
     ...(hold.active && hold.depositPercent ? { depositPercent: hold.depositPercent } : {}),
     ...(policy.lateKeep === null && policy.giveBack ? { giveBack: true as const } : {}),
+    ...(reschedule.maxCustomerChanges !== null ? { maxCustomerChanges: reschedule.maxCustomerChanges } : {}),
+    ...(reschedule.maxPostponementDays !== null ? { maxPostponementDays: reschedule.maxPostponementDays } : {}),
+    ...((reschedule.feeCents ?? 0) > 0 ? { rescheduleFeeCents: reschedule.feeCents, rescheduleFreeChanges: reschedule.freeChanges ?? 0 } : {}),
+    ...(reschedule.keepPromoWindow ? { rescheduleKeepPromoWindow: true as const } : {}),
+    ...(reschedule.minNoticeHours != null ? { rescheduleCutoffHours: Math.max(row.cancel_cutoff_hours, reschedule.minNoticeHours) } : {}),
   };
   const version = crypto.createHash("sha256").update(JSON.stringify(terms)).digest("hex").slice(0, 16);
   return { ...terms, version };
@@ -92,6 +105,11 @@ export async function cancelTermsSnapshot(venueId: number, sport: Sport, now: Da
     holdMinutes: shown.holdMinutes,
     depositPercent: shown.depositPercent ?? null,
     refundsAsCredit: shown.refundsAsCredit,
+    ...(shown.maxCustomerChanges !== undefined ? { maxCustomerChanges: shown.maxCustomerChanges } : {}),
+    ...(shown.maxPostponementDays !== undefined ? { maxPostponementDays: shown.maxPostponementDays } : {}),
+    ...(shown.rescheduleFeeCents !== undefined ? { rescheduleFeeCents: shown.rescheduleFeeCents, rescheduleFreeChanges: shown.rescheduleFreeChanges ?? 0 } : {}),
+    ...(shown.rescheduleKeepPromoWindow ? { rescheduleKeepPromoWindow: true as const } : {}),
+    ...(shown.rescheduleCutoffHours !== undefined ? { rescheduleCutoffHours: shown.rescheduleCutoffHours } : {}),
   };
 }
 
