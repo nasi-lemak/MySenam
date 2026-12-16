@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { Admin } from "@/lib/admin-auth";
 import type { MapPoint } from "@/components/PinMap";
 import { ReverseVenueAddress } from "@/components/ReverseVenueAddress";
+import { LocationLater, RestoreManualLocation } from "@/components/ManualLocationRecovery";
+import { manualLocationSnapshot, sameLocationEvidence, type ManualLocationSnapshot } from "@/lib/manual-location-recovery";
 import { LocationAttribution } from "@/components/LocationAttribution";
 import type { IndependentLocation } from "@/lib/independent-location";
 import PinPicker, { type PinPickerText } from "@/components/PinPicker";
@@ -67,6 +69,9 @@ export function BranchRequestPanel({
   const [pinVersion, setPinVersion] = useState(0);
   const [reverseEnabled, setReverseEnabled] = useState(false);
   const [lookupExpired, setLookupExpired] = useState(false);
+  const [locationLater, setLocationLater] = useState(false);
+  const [manualSnapshot, setManualSnapshot] = useState<ManualLocationSnapshot | null>(null);
+  const [sourceMismatch, setSourceMismatch] = useState(false);
   const [reverseMatch, setReverseMatch] = useState<{ location: IndependentLocation; token: string } | null>(null);
   const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
@@ -84,16 +89,24 @@ export function BranchRequestPanel({
     void load();
   }, [load]);
 
+  function restoreOriginal() {
+    if (!manualSnapshot) return;
+    setForm(old => ({ ...old, address: manualSnapshot.address, area: manualSnapshot.area }));
+    setAddressDetails(manualSnapshot.details); setPin(manualSnapshot.pin); setPinVersion(n => n + 1);
+    setReverseMatch(null); setManualSnapshot(null); setLookupExpired(false); setSourceMismatch(false); setError(null);
+    setLocationLater(!manualSnapshot.pin && !googlePlaceId);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setNotice(null);
-    if (!pin && !googlePlaceId) return setError(t("biz.dropPin"));
+    if (!pin && !googlePlaceId && !locationLater) return setError(t("biz.dropPin"));
     const name = form.name.trim();
     const res = await fetch("/api/admin/branches", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, ...pin, googlePlaceId, addressDetails, quickFillToken: reverseMatch?.token, ...(copyFrom ? { copyFrom: Number(copyFrom) } : {}) }),
+      body: JSON.stringify({ ...form, ...pin, googlePlaceId, addressDetails, locationLater, quickFillToken: reverseMatch?.token, ...(copyFrom ? { copyFrom: Number(copyFrom) } : {}) }),
     });
     const data = await readJson(res);
     if (!res.ok) {
@@ -113,7 +126,7 @@ export function BranchRequestPanel({
     setCopyFrom("");
     setAddressDetails({});
     setPin(null);
-    setReverseMatch(null); setLookupExpired(false);
+    setReverseMatch(null); setLookupExpired(false); setManualSnapshot(null); setLocationLater(false); setSourceMismatch(false);
     setGooglePlaceId(null);
     setShowPin(false);
     await load();
@@ -129,6 +142,7 @@ export function BranchRequestPanel({
           onChange={(id, typedName) => {
             if (id && id !== googlePlaceId) { setPin(null); setPinVersion(n => n + 1); }
             setGooglePlaceId(id);
+            if (id) setLocationLater(false);
             setShowPin(false);
             if (typedName) setForm(old => ({ ...old, name: old.name || typedName.slice(0, 100) }));
           }} /></div>}
@@ -140,17 +154,24 @@ export function BranchRequestPanel({
         <input placeholder={t("biz.anything")} aria-label={t("biz.anything")} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`min-w-0 flex-1 ${input}`} />
         <div className="w-full">
           {googlePlaceId && <button type="button" className="min-h-11 text-sm underline" aria-expanded={showPin} onClick={() => setShowPin(v => !v)}>{t("biz.pin.label")}</button>}
-          {(!googlePlaceId || showPin) && <PinPicker key={pinVersion}
+          {!pin && !googlePlaceId && <LocationLater checked={locationLater} onChange={setLocationLater} />}
+          {!locationLater && (!googlePlaceId || showPin) && <PinPicker key={pinVersion}
             query={[form.address, form.area].filter((v) => v.trim()).join(", ")}
             pin={pin}
             onPin={setPin}
             text={pinText(t)}
           />}
-          {reverseEnabled && pin && (!googlePlaceId || showPin) && ((!form.address.trim() || !form.area.trim()) && !reverseMatch || lookupExpired) && <ReverseVenueAddress key={JSON.stringify([pin.lat, pin.lng, form.address, form.area, googlePlaceId])} pin={pin} onAccept={match => {
+          {!locationLater && reverseEnabled && pin && (!googlePlaceId || showPin) && ((!form.address.trim() || !form.area.trim()) && !reverseMatch || lookupExpired) && <ReverseVenueAddress key={JSON.stringify([pin.lat, pin.lng, form.address, form.area, googlePlaceId])} pin={pin} onAccept={match => {
+            if (reverseMatch) {
+              if (sameLocationEvidence(reverseMatch.location, match.location)) { setReverseMatch(match); setLookupExpired(false); setSourceMismatch(false); setError(null); }
+              else setSourceMismatch(true);
+              return;
+            }
+            if (!manualSnapshot) setManualSnapshot(manualLocationSnapshot({ name: form.name, address: form.address, area: form.area, details: addressDetails, pin }));
             setForm(old => ({ ...old, address: old.address.trim() ? old.address : match.location.address, area: old.area.trim() ? old.area : match.location.area }));
             setReverseMatch(match); setLookupExpired(false); setPinVersion(n => n + 1);
           }} />}
-          {reverseMatch && <LocationAttribution source={reverseMatch.location} />}
+          {reverseMatch && <><LocationAttribution source={reverseMatch.location} /><RestoreManualLocation onRestore={restoreOriginal} mismatch={sourceMismatch} /></>}
           {lookupExpired && <p role="status" className="text-sm text-fg-muted">{({ en: "Your form is intact. Use the independent pin to refresh the location suggestion.", ms: "Borang anda masih lengkap. Gunakan pin bebas untuk memuat semula cadangan.", zh: "表单资料已保留。请使用独立坐标更新位置建议。", ta: "உங்கள் படிவம் மாறவில்லை. சுயாதீன இருப்பிடத்திலிருந்து பரிந்துரையைப் புதுப்பிக்கவும்." } as const)[t.locale as "en" | "ms" | "zh" | "ta"]}</p>}
         </div>
         {branches.length > 0 && (
