@@ -66,6 +66,29 @@ async function choose(outcome: "move" | "proposal" | "venue") {
   return screen.getByTestId("move-preview");
 }
 
+describe("customer rescheduling allowance", () => {
+  it("shows the remaining count and limits the date picker to the sold horizon", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true, json: async () => ({ options: [option], allowance: { maxCustomerChanges: 2, remainingChanges: 1, latestDate: DAY } }),
+    })));
+    render(<ChangeTime booking={booking} optionsUrl={(d) => "/options?date=" + d} submit={submit as never} onDone={() => {}} onClose={() => {}} />);
+    await act(async () => {});
+    expect(screen.getByTestId("reschedule-allowance").textContent).toContain("Changes remaining: 1 of 2");
+    expect(screen.getByTestId("reschedule-allowance").textContent).toContain(DAY);
+    expect(document.querySelector('input[type="date"]')?.getAttribute("max")).toBe(DAY);
+  });
+  it("shows an exhausted allowance even when the options endpoint refuses", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: false, json: async () => ({ error: "Contact the venue.", code: "RESCHEDULE_LIMIT", allowance: { maxCustomerChanges: 2, remainingChanges: 0, latestDate: DAY } }),
+    })));
+    render(<ChangeTime booking={booking} optionsUrl={(d) => "/options?date=" + d} submit={submit as never} onDone={() => {}} onClose={() => {}} />);
+    await act(async () => {});
+    expect(screen.getByTestId("reschedule-allowance").textContent).toContain("Changes remaining: 0 of 2");
+    expect((document.querySelector('input[type="date"]') as HTMLInputElement).disabled).toBe(true);
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
+
 describe("changing the time with a preview", () => {
   it("shows a game's players, who else hears, the clashes and the shares before anything changes", async () => {
     const panel = await choose("proposal");

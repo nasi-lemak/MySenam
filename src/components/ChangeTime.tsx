@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import type { RescheduleOption } from "@/lib/store";
+import type { RescheduleAllowance } from "@/lib/reschedule-policy";
 import { addDays, todayISO } from "@/lib/time";
 import { formatMinute } from "@/lib/interval";
 import type { Booking } from "@/lib/types";
@@ -72,6 +73,7 @@ export function ChangeTime({
   const t = useT();
   const [date, setDate] = useState(booking.date < todayISO() ? todayISO() : booking.date);
   const [options, setOptions] = useState<RescheduleOption[] | null>(null);
+  const [allowance, setAllowance] = useState<RescheduleAllowance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The time chosen, and what moving there would do, before anything changes.
@@ -93,6 +95,7 @@ export function ChangeTime({
     fetch(optionsUrl(date), optionsPhone === undefined ? { cache: "no-store" } : withBookingPhone(optionsPhone))
       .then(async (res) => {
         const data = await readJson(res);
+        if (live) setAllowance(staff ? null : (data.allowance as RescheduleAllowance | undefined) ?? null);
         if (!res.ok) throw new Error(translateError(t, data) || "Could not load times");
         if (live) setOptions(data.options as RescheduleOption[]);
       })
@@ -100,7 +103,7 @@ export function ChangeTime({
     return () => {
       live = false;
     };
-  }, [date, optionsUrl, optionsPhone, t]);
+  }, [date, optionsUrl, optionsPhone, staff, t]);
 
   const when = (o: RescheduleOption) => `${date}, ${formatMinute(o.startMin, t.locale)}–${formatMinute(o.startMin + length, t.locale)}`;
 
@@ -183,6 +186,18 @@ export function ChangeTime({
   }
 
   const shown = (options ?? []).filter((o) => !paidLimit || o.difference <= 0);
+  const bookingWindowEnd = lastDate ?? addDays(todayISO(), MAX_ADVANCE_DAYS);
+  const latest = !staff && allowance?.latestDate && allowance.latestDate < bookingWindowEnd ? allowance.latestDate : bookingWindowEnd;
+  const exhausted = !staff && (allowance?.remainingChanges === 0 || latest < todayISO());
+  const allowanceNotice = !staff && allowance && (allowance.remainingChanges !== null || allowance.latestDate !== null) ? (
+    <div className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700" data-testid="reschedule-allowance" aria-live="polite">
+      {allowance.remainingChanges !== null && (
+        <p className="font-medium">{t("resched.remaining", { n: allowance.remainingChanges, total: allowance.maxCustomerChanges ?? 0 })}</p>
+      )}
+      {allowance.latestDate && <p>{t("resched.latest", { date: allowance.latestDate })}</p>}
+      {exhausted && <p className="mt-1">{t("resched.askVenue")}</p>}
+    </div>
+  ) : null;
   if (checking) {
     const p = checking.preview;
     const span = (x: { date: string; startMin: number; endMin: number; courtName: string }) =>
@@ -192,6 +207,7 @@ export function ChangeTime({
     return (
       <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3" data-testid="move-preview">
         <p className="text-sm font-semibold">{t("move.previewTitle")}</p>
+        {allowanceNotice}
         <p className="mt-1 text-sm">{t("move.fromTo", { from: span(p.from), to: span(p.to) })}</p>
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-700">
           {p.priceChange > 0 && <li>{t("move.dearer", { amount: money(p.priceChange.toFixed(2)) })}</li>}
@@ -270,6 +286,7 @@ export function ChangeTime({
     return (
       <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3" data-testid="move-quote">
         <p className="text-sm font-semibold">{t("mv67.title")}</p>
+        {allowanceNotice}
         <p className="mt-1 text-sm">{t("resched.confirm", { code: booking.code, when: when(quoted.option) })}</p>
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-700">
           {moneyLines(t, quoted.money).map((line) => (
@@ -296,6 +313,7 @@ export function ChangeTime({
     <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3">
       <p className="text-sm font-semibold">{t("resched.title")}</p>
       <p className="mt-0.5 text-xs text-slate-600">{t("resched.intro")}</p>
+      {allowanceNotice}
       {paidLimit && <p className="mt-1 text-xs text-slate-600">{t("resched.paidNote")}</p>}
       <label className="mt-3 block text-xs font-medium text-slate-700">
         {t("resched.day")}{" "}
@@ -303,7 +321,8 @@ export function ChangeTime({
           type="date"
           value={date}
           min={todayISO()}
-          max={lastDate ?? addDays(todayISO(), MAX_ADVANCE_DAYS)}
+          max={latest}
+          disabled={exhausted}
           onChange={(e) => e.target.value && setDate(e.target.value)}
           className="ml-1 rounded-md border border-slate-300 px-2 py-1 text-sm"
         />
@@ -315,7 +334,7 @@ export function ChangeTime({
         {shown.map((o) => (
           <button
             key={`${o.startMin}-${o.courtId}`}
-            disabled={busy}
+            disabled={busy || exhausted}
             onClick={() => choose(o)}
             className="rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-left text-xs font-semibold text-brand-700 hover:bg-brand-100 disabled:opacity-50"
           >

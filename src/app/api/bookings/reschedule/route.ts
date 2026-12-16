@@ -7,7 +7,7 @@ import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { mayManageBooking, managementRequired } from "@/lib/booking-management";
-import { customerChangeRefusal, customerRescheduleLimitRefusal, findBooking, getVenueIdForBookingCode, rescheduleBooking, rescheduleOptions } from "@/lib/store";
+import { customerChangeRefusal, customerRescheduleAllowance, customerRescheduleLimitRefusal, findBooking, getVenueIdForBookingCode, rescheduleBooking, rescheduleOptions } from "@/lib/store";
 import { houseRuleRefusal } from "@/lib/house-rules";
 import { getDb } from "@/lib/db";
 
@@ -27,16 +27,15 @@ export async function GET(req: NextRequest) {
   if (!booking) return NextResponse.json({ error: "Booking not found. Check the code and phone number.", code: "BOOKING_NOT_FOUND_CODE" }, { status: 404 });
   if (!(await mayManageBooking(req, booking))) return managementRequired();
   // Offer nothing that choosing would be refused for.
-  const tooLate = await customerChangeRefusal(booking);
-  if (tooLate) return refusal(tooLate);
-  const changeLimit = await customerRescheduleLimitRefusal(booking.id, date);
-  if (changeLimit) return refusal(changeLimit);
+  const allowance = await customerRescheduleAllowance(booking.id);
+  const tooLate = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, date));
+  if (tooLate) return NextResponse.json({ error: tooLate.error, code: tooLate.code, vars: tooLate.vars, allowance }, { status: 409, headers: PRIVATE_ANSWER });
   // A lane given on arrival is not named before check-in (lib/lanes.ts): every option is "a lane".
   const options = await rescheduleOptions(booking.code, date);
-  if (!laneHidden(booking)) return NextResponse.json({ options }, { headers: PRIVATE_ANSWER });
+  if (!laneHidden(booking)) return NextResponse.json({ options, allowance }, { headers: PRIVATE_ANSWER });
   const locale = await currentLocale();
   return NextResponse.json(
-    { options: options.map((o) => ({ ...o, courtId: booking.courtId, courtName: customerCourtName(o.courtName, booking, locale) })) },
+    { options: options.map((o) => ({ ...o, courtId: booking.courtId, courtName: customerCourtName(o.courtName, booking, locale) })), allowance },
     { headers: PRIVATE_ANSWER }
   );
 }

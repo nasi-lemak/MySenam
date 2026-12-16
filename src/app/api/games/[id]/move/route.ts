@@ -5,7 +5,8 @@ import { gameById } from "@/lib/games";
 import { hostMove, previewMove, withdrawMove } from "@/lib/game-moves";
 import { isMinute, parseClock } from "@/lib/interval";
 import { rateLimit } from "@/lib/rate-limit";
-import { rescheduleOptions } from "@/lib/store";
+import { customerRescheduleAllowance, customerRescheduleLimitRefusal, rescheduleOptions } from "@/lib/store";
+import { PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (host instanceof NextResponse) return host;
   const date = req.nextUrl.searchParams.get("date") ?? "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NextResponse.json({ error: "date is required." }, { status: 400 });
-  return NextResponse.json({ options: await rescheduleOptions(host.game.bookingCode, date) });
+  const allowance = await customerRescheduleAllowance(host.game.bookingId);
+  const limited = await customerRescheduleLimitRefusal(host.game.bookingId, date);
+  if (limited) return NextResponse.json({ error: limited.error, code: limited.code, vars: limited.vars, allowance }, { status: 409, headers: PRIVATE_ANSWER });
+  return NextResponse.json({ options: await rescheduleOptions(host.game.bookingCode, date), allowance }, { headers: PRIVATE_ANSWER });
 }
 
 /**

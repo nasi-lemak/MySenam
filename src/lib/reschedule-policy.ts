@@ -1,5 +1,12 @@
 import { getDb } from "./db";
 
+/** Public to the booking's authorised customer only. Null limits mean unlimited. */
+export interface RescheduleAllowance {
+  maxCustomerChanges: number | null;
+  remainingChanges: number | null;
+  latestDate: string | null;
+}
+
 export interface ReschedulePolicy {
   maxCustomerChanges: number | null;
   maxPostponementDays: number | null;

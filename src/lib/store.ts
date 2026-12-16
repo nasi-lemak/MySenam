@@ -132,6 +132,7 @@ import type { WindowCode } from "./restriction-strength";
 import { coachSupervising, recordSupervisors, supervisionRefusal, supervisorsOf, unsupervisedOn, type Supervisor } from "./rosters";
 import { utilisationByDay, type UseSplit } from "./reports";
 import { bookingCancelTerms, cancelPolicy, lateCancelTerms, readStoredTerms } from "./cancel-policy";
+import type { RescheduleAllowance } from "./reschedule-policy";
 import { seriesWeeks, venueAheadDays } from "./house-rules";
 import { creditBooking, creditReceipt, documentFor, issueReceipt, paidVia as paidViaLabel, saidLine, WHO } from "./documents";
 import { gatewayFor } from "./gateways";
@@ -3452,19 +3453,32 @@ export async function customerChangeRefusal(booking: Booking): Promise<Refusal |
   return cutoff === 0 ? refuse("RESCHEDULE_STARTED") : refuse("RESCHEDULE_CUTOFF", { n: cutoff });
 }
 
-/** Limits sold with the booking; check before offering times and again under its lock. */
-export async function customerRescheduleLimitRefusal(bookingId: number, targetDate: string): Promise<Refusal | null> {
+/** The customer's allowance as sold, not the venue's current settings. Keep this out of public game and booking payloads. */
+export async function customerRescheduleAllowance(bookingId: number): Promise<RescheduleAllowance | null> {
   const row = (await getDb().prepare(
     "SELECT cancel_terms, date, reschedule_original_date, reschedule_customer_changes FROM bookings WHERE id = ?"
   ).get(bookingId)) as { cancel_terms: unknown; date: string; reschedule_original_date: string | null; reschedule_customer_changes: number } | undefined;
-  if (!row) return refuse("BOOKING_NOT_FOUND");
+  if (!row) return null;
   const terms = readStoredTerms(row.cancel_terms);
   const count = terms?.maxCustomerChanges;
-  if (typeof count === "number" && Number.isInteger(count) && count >= 0 && row.reschedule_customer_changes >= count)
-    return refuse("RESCHEDULE_LIMIT");
   const days = terms?.maxPostponementDays;
-  if (typeof days === "number" && Number.isInteger(days) && days >= 0 && targetDate > addDays(row.reschedule_original_date ?? row.date, days))
-    return refuse("RESCHEDULE_HORIZON", { date: addDays(row.reschedule_original_date ?? row.date, days) });
+  const maxCustomerChanges = typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : null;
+  const latestDate = typeof days === "number" && Number.isInteger(days) && days >= 0
+    ? addDays(row.reschedule_original_date ?? row.date, days) : null;
+  return {
+    maxCustomerChanges,
+    remainingChanges: maxCustomerChanges === null ? null : Math.max(0, maxCustomerChanges - row.reschedule_customer_changes),
+    latestDate,
+  };
+}
+
+/** Check before offering times and again under the booking lock. */
+export async function customerRescheduleLimitRefusal(bookingId: number, targetDate: string): Promise<Refusal | null> {
+  const allowance = await customerRescheduleAllowance(bookingId);
+  if (!allowance) return refuse("BOOKING_NOT_FOUND");
+  if (allowance.remainingChanges === 0) return refuse("RESCHEDULE_LIMIT");
+  if (allowance.latestDate !== null && targetDate > allowance.latestDate)
+    return refuse("RESCHEDULE_HORIZON", { date: allowance.latestDate });
   return null;
 }
 
