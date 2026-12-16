@@ -11,6 +11,7 @@ import { money } from "@/lib/region";
 import { todayISO, addDays } from "@/lib/time";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
+import { StaffDateWords } from "./StaffDateWords";
 
 type Source = { expectedCents: number; expectedDate: string; expectedStart: number; expectedCourtId: number; expectedChanges: number };
 const endpoint = "/api/admin/reschedule-counter-fee";
@@ -73,6 +74,7 @@ export function CounterRescheduleFee({ booking, onDone }: { booking: Booking; on
         {t("cxl.rescheduleFeeDate")}
         <input type="date" min={todayISO()} max={addDays(todayISO(), 90)} value={date} disabled={busy} className={input}
           onChange={(e) => { if (e.target.value) { setDate(e.target.value); setSource(null); setOptions([]); setSelected(""); reset(); } }} />
+        <StaffDateWords value={date} />
       </label>
       <button type="button" className="mt-2 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium" disabled={busy} onClick={() => void load()}>{t("cxl.rescheduleFeeLoad")}</button>
       {source && source.expectedCents === 0 && <p className="mt-2">{t("cxl.rescheduleFeeNoDue")}</p>}

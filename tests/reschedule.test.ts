@@ -331,7 +331,10 @@ describe("customer rescheduling limits sold with the booking", () => {
   });
 
   it("preserves original date and count across staff moves and previews; settings edits do not reset sold terms", async () => {
-    const [court] = await badminton();
+    // A court of its own, as the tests above have: its moves would otherwise take an hour the tests below book.
+    const made = await createCourt({ venueId: (await listVenues())[0].id, name: "Allowance Test Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const court = made.court;
     const db = getDb();
     const { setVenueReschedulePolicy } = await import("../src/lib/reschedule-policy");
     const date = weekday(1);

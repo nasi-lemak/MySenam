@@ -105,7 +105,8 @@ describe("the sign-up form", () => {
       fireEvent.click(screen.getAllByRole("button", { name: en("auth.signIn") }).at(-1)!);
     });
     expect(sentBody("/api/auth/login")).toEqual({ email: "aina@example.my", password: "a password" });
-    expect(router.push).toHaveBeenCalledWith("/account");
+    // No destination given: customer sign-in goes to the home page (docs/architecture/security.md, customerNext).
+    expect(router.push).toHaveBeenCalledWith("/");
   });
 });
 
@@ -135,7 +136,7 @@ describe("the page the emailed link opens", () => {
     expect(window.localStorage.getItem(SIGN_UP_NEXT)).toBeNull();
   });
 
-  it("goes to the account page when it is opened in another browser", async () => {
+  it("goes to the home page when it is opened in another browser", async () => {
     window.history.replaceState({}, "", `/register?token=${token}`);
     replies["POST /api/auth/register/link"] = { status: 200, body: { email: "aina@example.my" } };
     replies["POST /api/auth/register/complete"] = { status: 201, body: { user: { id: 9 } } };
@@ -151,7 +152,8 @@ describe("the page the emailed link opens", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: en("auth.creating") }));
     });
-    expect(router.push).toHaveBeenCalledWith("/account");
+    // Nothing kept in this browser of where it started: the home page, as every customer sign-in with no destination.
+    expect(router.push).toHaveBeenCalledWith("/");
   });
 
   it("gives the one neutral answer for a link that cannot be used, with sign-in and a new link", async () => {
