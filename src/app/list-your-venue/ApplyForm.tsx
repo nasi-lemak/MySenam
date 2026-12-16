@@ -5,6 +5,7 @@ import { announce } from "@/components/ui/Announcer";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { LocationAttribution } from "@/components/LocationAttribution";
 import type { IndependentLocation } from "@/lib/independent-location";
 import { useT } from "@/components/Language";
 import PinPicker from "@/components/PinPicker";
@@ -236,10 +237,10 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
           <p className="font-semibold">{quickText.found}</p>
           <p className="text-sm">{quickMatch.location.name || form.businessName}</p>
           <p className="text-sm">{quickMatch.location.address}</p>
-          <p className="text-xs text-slate-600">Geoapify · {quickMatch.location.attribution}</p>
+          <LocationAttribution source={quickMatch.location} />
           <button type="button" className="min-h-11 rounded-md bg-brand-600 px-3 text-sm font-medium text-white" onClick={applyQuickMatch}>{quickText.use}</button>
         </section>}
-        {appliedQuickMatch && <p className="text-xs text-slate-600">{quickText.credit}: Geoapify · {appliedQuickMatch.location.attribution}</p>}
+        {appliedQuickMatch && <LocationAttribution source={appliedQuickMatch.location} />}
         {googlePlaceId && <button type="button" className="min-h-11 text-sm font-medium text-brand-700 underline"
           aria-expanded={showIndependent} onClick={() => setShowIndependent(v => !v)}>{optionalText}</button>}
         {(!googlePlaceId || showIndependent) && <PinPicker
