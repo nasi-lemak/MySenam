@@ -210,7 +210,7 @@ export function GameCard({
       </div>
     </>
   );
-  const box = `${PLAYER_RECORD} flex h-full flex-col`;
+  const box = `${PLAYER_RECORD} flex flex-col ${g.locationCredit ? "flex-1" : "h-full"}`;
   const card = href ? (
     <Link href={href} className={`${box} ${PLAYER_CLICKABLE}`} data-testid={testId}>
       {body}
