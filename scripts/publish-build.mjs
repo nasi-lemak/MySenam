@@ -13,7 +13,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT } from "./lib/source.mjs";
-import { BUILD_FILE, MANIFEST_FILE, buildDigest, publishBuild } from "./lib/tested-build.mjs";
+import { BUILD_FILE, MANIFEST_FILE, buildBranch, buildDigest, publishBuild } from "./lib/tested-build.mjs";
 
 const fail = (why) => {
   console.error(`Not published: ${why}.`);
@@ -53,8 +53,9 @@ let branch = null;
 for (let attempt = 1; attempt <= 4 && !branch; attempt++) {
   try {
     branch = publishBuild({ packDir, commit, remote, identity, message });
-  } catch (err) {
-    if (attempt === 4) fail(`the push failed: ${err instanceof Error ? err.message.split("\n")[0] : err}`);
+  } catch {
+    // Not err.message: it repeats the git command, remote URL and all, which can hold a credential.
+    if (attempt === 4) fail(`the push to ${buildBranch(commit)} failed (git's message is above)`);
     const wait = 2 ** attempt;
     console.log(`  push failed; trying again in ${wait} s`);
     execFileSync("sleep", [String(wait)]);
