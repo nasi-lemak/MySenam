@@ -4,6 +4,7 @@ import { useT } from "@/components/Language";
 import { AddressDetailsFields, addressCopy } from "@/components/AddressDetailsFields";
 import { parseAddressDetails, type AddressDetails } from "@/lib/venue-address";
 import { region } from "@/lib/region";
+import { VenueReverseAddress } from "./VenueReverseAddress";
 import type { ManagedVenue } from "./shared";
 
 export function VenueAddressDetailsEditor({ venue, onRefresh }: { venue: ManagedVenue; onRefresh: () => void }) {
@@ -28,6 +29,7 @@ export function VenueAddressDetailsEditor({ venue, onRefresh }: { venue: Managed
   return <div className="w-full space-y-2">
     <AddressDetailsFields value={value} onChange={setValue}/>
     {dirty && <button type="button" disabled={busy || parsed === undefined} className="min-h-11 rounded bg-brand-600 px-3 text-sm text-white disabled:opacity-40" onClick={() => void save()}>{c.save}</button>}
+    {!dirty && <VenueReverseAddress key={JSON.stringify([venue.id, venue.address, venue.area, venue.lat, venue.lng, venue.googlePlaceId, venue.independentLocation, venue.addressDetails])} venue={venue} onRefresh={onRefresh} />}
     {message && <p role="status" className="text-sm">{message}</p>}
   </div>;
 }
