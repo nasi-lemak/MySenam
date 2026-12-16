@@ -1,4 +1,5 @@
 import { parseAddressDetails, encodeAddressDetails, storedAddressDetails, type AddressDetails } from "./venue-address";
+import { locationCredit, storedIndependentLocation, type LocationCredit } from "./independent-location";
 import { verifyQuickFill } from "./independent-quick-fill";
 import { readGooglePlaceId } from "./google-place-id";
 import crypto from "crypto";
@@ -99,6 +100,7 @@ export interface VenueApplication {
   /** The pin the applicant dropped; null for applications from before pins. */
   pin: Point | null;
   googlePlaceId?: string | null;
+  locationCredit?: LocationCredit | null;
   /** Where the address they typed leads, if it could be found. */
   found: Point | null;
   /** What the map calls the place at the pin. */
@@ -163,6 +165,7 @@ function toApplication(r: Row): VenueApplication {
     businessId: r.business_id,
     forBusiness: r.for_business,
     pin: r.lat !== null && r.lng !== null ? { lat: r.lat, lng: r.lng } : null,
+    ...(r.independent_location ? { locationCredit: locationCredit(storedIndependentLocation(r.independent_location)) } : {}),
     ...(r.google_place_id ? { googlePlaceId: readGooglePlaceId(r.google_place_id) } : {}),
     found: r.found_lat !== null && r.found_lng !== null ? { lat: r.found_lat, lng: r.found_lng } : null,
     pinPlace: r.pin_place,
@@ -652,7 +655,7 @@ export async function requestGoLive(
     return { ok: false, error: "Ask your business's manager to send the venue to go live." };
   const db = getDb();
   const venue = (await db
-    .prepare("SELECT id, name, area, address, phone, lat, lng, google_place_id, address_details, published_at, business_id FROM venues WHERE id = ?")
+    .prepare("SELECT id, name, area, address, phone, lat, lng, google_place_id, independent_location, address_details, published_at, business_id FROM venues WHERE id = ?")
     .get(venueId)) as
     | {
         id: number;
@@ -663,6 +666,7 @@ export async function requestGoLive(
         lat: number | null;
         lng: number | null;
         google_place_id: string | null;
+        independent_location: string | null;
         address_details: string | null;
         published_at: string | null;
         business_id: number | null;
@@ -688,14 +692,14 @@ export async function requestGoLive(
   const { found, place } = await lookUp(venue.address, venue.area, venue.lat !== null && venue.lng !== null ? { lat: venue.lat, lng: venue.lng } : null);
   // Lock the venue during the final evidence snapshot; a listing editor may have changed it while lookup was running.
   const requested = await db.transaction(async () => {
-    const current = await db.prepare("SELECT name, area, address, phone, lat, lng, google_place_id, address_details, published_at FROM venues WHERE id = ? FOR UPDATE").get(venueId) as typeof venue | undefined;
-    if (!current || current.published_at !== null || current.name !== venue.name || current.area !== venue.area || current.address !== venue.address || current.phone !== venue.phone || current.lat !== venue.lat || current.lng !== venue.lng || current.google_place_id !== venue.google_place_id || JSON.stringify(current.address_details) !== JSON.stringify(venue.address_details)) return false;
+    const current = await db.prepare("SELECT name, area, address, phone, lat, lng, google_place_id, independent_location, address_details, published_at FROM venues WHERE id = ? FOR UPDATE").get(venueId) as typeof venue | undefined;
+    if (!current || current.published_at !== null || current.name !== venue.name || current.area !== venue.area || current.address !== venue.address || current.phone !== venue.phone || current.lat !== venue.lat || current.lng !== venue.lng || current.google_place_id !== venue.google_place_id || JSON.stringify(current.independent_location) !== JSON.stringify(venue.independent_location) || JSON.stringify(current.address_details) !== JSON.stringify(venue.address_details)) return false;
     const updated = await db
     .prepare(
       `UPDATE venue_applications
           SET status = 'pending', reason = NULL, decided_at = NULL, decided_by = NULL,
               business_name = ?, area = ?, address = ?, venue_phone = ?, lat = ?, lng = ?,
-              found_lat = ?, found_lng = ?, pin_place = ?, google_place_id = ?, address_details = ?, created_at = datetime('now')
+              found_lat = ?, found_lng = ?, pin_place = ?, google_place_id = ?, independent_location = ?, address_details = ?, created_at = datetime('now')
         WHERE id = ? AND status IN ('draft','rejected')`
     )
     .run(
@@ -709,6 +713,7 @@ export async function requestGoLive(
       found?.lng ?? null,
       place,
       venue.google_place_id,
+      venue.independent_location,
       venue.address_details,
       row.id
     );
