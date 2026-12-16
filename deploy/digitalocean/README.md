@@ -170,6 +170,13 @@ Each published build is a branch of about 21 MB: delete old `claude/build-…`
 branches on GitHub (*Branches*, the bin) from time to time; a rollback uses the
 versions kept on the server, not the branches.
 
+On a staging server only (its `/etc/mysenam/env` says
+`MYSENAM_SYNTHETIC_DATA=on`), a commit with no tested build may instead use its
+untested preview from `claude/preview-<commit>`, published with `npm run preview`;
+the deploy then says plainly that it is deploying an UNTESTED preview build.
+Production ignores previews ([a staging server](#a-staging-server),
+[ADR 0117](../../docs/architecture/decisions/0117-preview-builds-for-staging.md)).
+
 **The deploy script itself** is the copy setup installed as
 `/usr/local/sbin/mysenam-deploy`. When the version being deployed has a
 different one, the deploy says so; install it after the deploy with
@@ -233,6 +240,23 @@ mysenam-reset-staging       # asks for the site's address, then wipes the databa
 It refuses on an install without `MYSENAM_SYNTHETIC_DATA=on`. A server set up
 before it existed installs it with
 `install -m 750 /srv/mysenam/current/deploy/digitalocean/reset-staging.sh /usr/local/sbin/mysenam-reset-staging`.
+
+**A preview, within minutes.** For a pushed commit not yet through the release
+check, run `npm run preview` at it on the development machine, then on staging
+`mysenam-deploy <commit>`. With no tested build for the commit, staging unpacks
+the preview after the same checks as a tested build (checksum, the same code,
+the same major Node, only files under `.next/`) and says it is deploying an
+UNTESTED preview build, staging only; production, without the setting, ignores
+it and builds the commit itself. At most the newest three `claude/preview-…`
+branches are kept: `npm run preview` deletes older ones, or says to delete them
+on GitHub when it may not. A staging server whose `mysenam-deploy` was installed
+before previews never uses one, and builds instead (which a 2 GB Droplet does
+only with extra swap); install the new script once, after any deploy of a
+version that has it (the deploy prints this line when they differ):
+`install -m 750 /srv/mysenam/current/deploy/digitalocean/deploy.sh /usr/local/sbin/mysenam-deploy`.
+A preview of a draft may leave migrations in the database that later code
+does not have, or has under another number: then reset staging after the
+deploy ([migrations from a draft](../../docs/operations/deployment.md#staging-before-a-release)).
 
 ## Storefront domains
 
