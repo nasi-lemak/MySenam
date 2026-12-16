@@ -4433,6 +4433,8 @@ async function rescheduleBookingOnce(
   const matchesFee = (changes: number, cents: number) => !!fee && by === "customer" && !to.hold && to.fromHold === undefined && !to.game &&
     cents > 0 && fee.expectedCents === cents && fee.expectedChanges === changes && fee.expectedDate === booking.date &&
     fee.expectedStart === booking.startMin && fee.expectedCourtId === booking.courtId && (to.preview || !!fee.via);
+  // Test bookings never generate real counter takings. A paid change for one stays staff-assisted without collection.
+  if (fee && booking.test) return refuse("RESCHEDULE_FEE_SALE_FAILED");
   if (fee && !matchesFee(feeState.reschedule_customer_changes, soldFee)) return refuse("RESCHEDULE_CHANGED");
   if (soldFee > 0 && !fee) return refuse("RESCHEDULE_FEE_COUNTER", { amount: money((soldFee / 100).toFixed(2)) });
   if (booking.status === "cancelled") return refuse("BOOKING_WAS_CANCELLED");

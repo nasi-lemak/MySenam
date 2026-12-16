@@ -104,6 +104,9 @@ export interface StoredCancelTerms {
   maxCustomerChanges?: number;
   maxPostponementDays?: number;
   rescheduleCutoffHours?: number;
+  rescheduleKeepPromoWindow?: true;
+  rescheduleFeeCents?: number;
+  rescheduleFreeChanges?: number;
 }
 
 /** A stored snapshot, if what is there is one this code wrote; anything malformed is no snapshot (the current terms then apply). */

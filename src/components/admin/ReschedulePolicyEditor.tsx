@@ -111,13 +111,13 @@ export function ReschedulePolicyEditor({ venueId }: { venueId: number }) {
           <label className="mt-3 flex flex-wrap items-center gap-2">
             {t("cxl.rescheduleFeeAmount")}
             <input type="number" min={0} max={1000} step={0.01} className={input} disabled={busy}
-              value={Number.isNaN(policy.feeCents) ? "" : (policy.feeCents ?? 0) / 100}
+              value={Number.isNaN(policy.feeCents ?? 0) ? "" : (policy.feeCents ?? 0) / 100}
               onChange={(e) => { setNotice(null); setPolicy({ ...policy, feeCents: e.target.value === "" ? NaN : Math.round(Number(e.target.value) * 100), freeChanges: policy.freeChanges ?? 0 }); }} />
           </label>
           <label className="mt-2 flex flex-wrap items-center gap-2">
             {t("cxl.rescheduleFeeFree")}
             <input type="number" min={0} max={20} step={1} className={input} disabled={busy || !policy.feeCents}
-              value={Number.isNaN(policy.freeChanges) ? "" : policy.freeChanges ?? 0}
+              value={Number.isNaN(policy.freeChanges ?? 0) ? "" : policy.freeChanges ?? 0}
               onChange={(e) => { setNotice(null); setPolicy({ ...policy, feeCents: policy.feeCents ?? 0, freeChanges: e.target.value === "" ? NaN : Number(e.target.value) }); }} />
           </label>
           <p className="mt-1 text-xs text-slate-500">{t("cxl.rescheduleFeeNote")}</p>
