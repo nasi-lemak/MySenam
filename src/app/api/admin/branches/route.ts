@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { isManager, requireAdmin } from "@/lib/admin-auth";
 import { readJsonObject } from "@/lib/api";
 import { logAction } from "@/lib/activity";
+import { quickFillEnabled } from "@/lib/independent-quick-fill";
+import { googleDiscoveryEnabled } from "@/lib/google-venue-discovery";
 import { addBranch, listBranchRequests } from "@/lib/applications";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +13,7 @@ export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
   if (!isManager(admin)) return NextResponse.json({ requests: [] });
-  return NextResponse.json({ requests: await listBranchRequests(admin.businessId!) });
+  return NextResponse.json({ requests: await listBranchRequests(admin.businessId!), googleDiscovery: googleDiscoveryEnabled(), reverseEnabled: quickFillEnabled() });
 }
 
 /**
@@ -38,9 +40,13 @@ export async function POST(req: NextRequest) {
     message: typeof body.message === "string" ? body.message : undefined,
     lat: body.lat,
     lng: body.lng,
+    googlePlaceId: body.googlePlaceId,
+    addressDetails: body.addressDetails,
+    quickFillToken: body.quickFillToken,
+    locationLater: body.locationLater,
     copyFrom,
   });
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+  if (!result.ok) return NextResponse.json({ error: result.error, ...(result.code === "LOCATION_LOOKUP_EXPIRED" ? { code: result.code } : {}) }, { status: 400 });
   const copied = result.copied;
   await logAction(admin, {
     venueId: result.venueId!,

@@ -1,3 +1,4 @@
+import type { AddressDetails } from "./venue-address";
 import type { HoursChange, WeekHours } from "./week-hours";
 import type { ErrorCode } from "./i18n";
 import type { LaunchReason } from "./launch-day";
@@ -12,6 +13,9 @@ import { region } from "./region.ts";
  * ADR 0011).
  */
 export type Sport = string;
+
+import type { VenuePinSource } from "./coordinate-provenance";
+import type { IndependentLocation, LocationCredit } from "./independent-location";
 
 export interface Venue {
   arrival?: import("./venue-arrival").VenueArrival | null;
@@ -73,6 +77,14 @@ export interface Venue {
   /** Where it is on the map; null for venues never pinned. */
   lat: number | null;
   lng: number | null;
+  /** Submission channel, not proof that a coordinate was independently sourced. */
+  pinSource?: VenuePinSource;
+  /** Google listing identifier, not an independent coordinate or ownership proof. */
+  googlePlaceId?: string | null;
+  /** Attribution for independent geocoder result used during onboarding; not proof the current pin is unchanged. */
+  independentLocation?: IndependentLocation | null;
+  /** Optional public address components, not the primary street address. */
+  addressDetails?: AddressDetails | null;
   /** What it offers besides its courts, from a fixed list (lib/facilities.ts). */
   amenities: Amenity[];
   /** Who it is for: anybody, members, or a private list (lib/access.ts). */
@@ -491,6 +503,7 @@ export type ClassStatus = "scheduled" | "cancelled";
 
 /** An instructor-led session people enrol in, rather than book outright. */
 export interface ClassSession {
+  locationCredit?: LocationCredit | null;
   id: number;
   courtId: number;
   courtName: string;

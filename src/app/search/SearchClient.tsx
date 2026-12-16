@@ -1,5 +1,8 @@
 "use client";
+import { LocationAttribution } from "@/components/LocationAttribution";
 
+import { PLAYER_PAGE, PLAYER_RECORD, PLAYER_PANEL, PLAYER_CLICKABLE, playerChip } from "@/components/ui/player-surface";
+import { PlayerHeading } from "@/components/ui/PlayerHeading";
 import { readJson } from "@/lib/read-response";
 import { activity, activityFilters, activityKeys, findActivities } from "@/lib/activity-registry";
 import { FavouriteButton } from "@/components/home/FavouriteButton";
@@ -33,13 +36,16 @@ import { DURATIONS, MOST_PEOPLE, groupSearchPath, searchQuery, widerKm, type Way
 import { sourceQuery } from "@/lib/booking-source";
 import { DateWords } from "@/components/DateWords";
 import "@/lib/phrases/venue";
+import { PlayerJourneyLinks, useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
+import { SavedDiscovery } from "@/components/SavedDiscovery";
+import { journeyHref } from "@/lib/player-journey";
+import { recoveryChoices } from "@/lib/discovery-guidance";
+import type { AlternativeSlot } from "@/lib/alternative-slots";
+import { AlternativeCourtSlots } from "@/components/AlternativeCourtSlots";
 
 // Every hour a booking could start at, across all venues. Each venue's own
 // trading hours narrow this further when the search runs.
-const chipClass = (on: boolean) =>
-  `rounded-full px-4 py-1.5 text-sm font-medium transition ${
-    on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
-  }`;
+const chipClass = playerChip;
 
 const HOURS = Array.from({ length: CLOSE_HOUR - OPEN_HOUR }, (_, i) => OPEN_HOUR + i);
 
@@ -91,6 +97,7 @@ export default function SearchClient({
   classes?: Sport[];
 }) {
   const t = useT();
+  const marketplaceJourney = useMarketplaceJourney();
   const today = todayISO();
   const dates = Array.from({ length: MAX_ADVANCE_DAYS + 1 }, (_, i) => addDays(today, i));
 
@@ -162,7 +169,19 @@ export default function SearchClient({
   const host = start.host === true;
   const way: Way = walkIns.length > 0 ? (wayChoice ?? (sport && activity(sport).entrySuited ? "walkIn" : "times")) : "times";
 
+  const searchVersion = useRef(0);
+  const searchParams = useCallback(() => {
+    const params = new URLSearchParams({ sport, date, from: String(fromHour), to: String(toHour), minutes: String(duration) });
+    if (near) { params.set("near", `${near.lat.toFixed(5)},${near.lng.toFixed(5)}`); params.set("km", String(near.km)); }
+    else if (area) params.set("area", area);
+    if (has.length > 0) params.set("has", has.join(","));
+    if (sort !== "soonest") params.set("sort", sort);
+    if (taking) params.set("taking", taking);
+    if (howMany > 1) params.set("people", String(howMany));
+    return params;
+  }, [sport, date, fromHour, toHour, duration, area, near, has, sort, taking, howMany]);
   const search = useCallback(async () => {
+    const version = ++searchVersion.current;
     setError(null);
     // Nothing to search until an activity is chosen.
     if (!sport) {
@@ -173,25 +192,11 @@ export default function SearchClient({
     }
     setLoading(true);
     try {
-      const params = new URLSearchParams({
-        sport,
-        date,
-        from: String(fromHour),
-        to: String(toHour),
-        minutes: String(duration),
-      });
-      // Near somewhere is where; an area on top of it would only narrow it oddly.
-      if (near) {
-        params.set("near", `${near.lat.toFixed(5)},${near.lng.toFixed(5)}`);
-        params.set("km", String(near.km));
-      } else if (area) params.set("area", area);
-      if (has.length > 0) params.set("has", has.join(","));
-      if (sort !== "soonest") params.set("sort", sort);
-      if (taking) params.set("taking", taking);
-      if (howMany > 1) params.set("people", String(howMany));
+      const params = searchParams();
       const res = await fetch(`/api/search?${params}`, { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("search.failed"));
+      if (version !== searchVersion.current) return;
       setResults(data.results);
       setWalkIns(data.walkIns ?? []);
       setCounted(data.counted === true);
@@ -200,17 +205,19 @@ export default function SearchClient({
       setNeedsArea(Boolean(data.needsArea));
       setWhy(data.why === "noVenue" ? { cause: "noVenue" } : data.why === "party" && Number.isInteger(data.most) ? { cause: "party", most: data.most } : null);
     } catch (err) {
+      if (version !== searchVersion.current) return;
       setError(err instanceof Error ? err.message : t("search.failed"));
       setResults(null);
       setWhy(null);
     } finally {
-      setLoading(false);
+      if (version === searchVersion.current) setLoading(false);
     }
-  }, [sport, date, fromHour, toHour, duration, area, near, has, sort, taking, howMany, t]);
+  }, [sport, searchParams, t]);
 
   // Once the tab's choice of who is taking part has been read (components/WhoTakesPart.tsx), so the first search is the right one.
   useEffect(() => {
     if (takingRead) search();
+    return () => { searchVersion.current++; };
   }, [search, takingRead]);
 
   // Every choice into the address as it is made, so Back from a venue, a
@@ -232,9 +239,10 @@ export default function SearchClient({
   const nextDay = addDays(date, 1);
   const wider = near ? widerKm(near.km) : null;
   const wholeDay = fromHour === DAY_PARTS.any[0] && toHour === DAY_PARTS.any[1];
+  const recovery = recoveryChoices(why?.cause ?? null, Boolean(near || area));
   const emptyActions = [
-    ...(nextDay <= lastDay ? [{ label: t("cfx.nextDay"), onClick: () => setDate(nextDay) }] : []),
-    ...(wholeDay
+    ...(recovery.time && nextDay <= lastDay ? [{ label: t("cfx.nextDay"), onClick: () => setDate(nextDay) }] : []),
+    ...(!recovery.time || wholeDay
       ? []
       : [
           {
@@ -246,9 +254,13 @@ export default function SearchClient({
             },
           },
         ]),
-    ...(near && wider !== null ? [{ label: t("cfx.wider", { km: wider }), onClick: () => setNear({ ...near, km: wider }) }] : []),
-    ...(!near && area ? [{ label: t("search.anywhere"), onClick: () => setArea("") }] : []),
-    { label: t("games.title"), href: "/games" },
+    ...(recovery.location && near && wider !== null ? [{ label: t("cfx.wider", { km: wider }), onClick: () => setNear({ ...near, km: wider }) }] : []),
+    ...(recovery.location && !near && area ? [{ label: t("search.anywhere"), onClick: () => setArea("") }] : []),
+
+    ...(!host && recovery.otherActivities ? [
+      { label: t("games.title"), href: journeyHref("/games", { sport, date, near, area }) },
+      ...(marketplaceJourney ? [{ label: t("home.mode.class"), href: journeyHref("/classes", { sport, date, near, area }) }] : []),
+    ] : []),
   ];
 
   // The venue page says how far it is, from wherever the search was near.
@@ -257,8 +269,8 @@ export default function SearchClient({
     : "";
   const bookHref = (r: SearchResult) => kindHref(r, r.court.id, r.court.heading ?? null);
   // To the venue's grid at that time, with the heading shown: one kind picked to book, or none to look at them all.
-  const kindHref = (r: SearchResult, courtId: number | null, heading: string | null) =>
-    `/venue/${r.venue.id}?date=${date}&sport=${r.court.sport}${courtId === null ? "" : `&court=${courtId}`}&start=${r.startMin}&minutes=${r.endMin - r.startMin}${
+  const kindHref = (r: SearchResult, courtId: number | null, heading: string | null, onDate = date) =>
+    `/venue/${r.venue.id}?date=${onDate}&sport=${r.court.sport}${courtId === null ? "" : `&court=${courtId}`}&start=${r.startMin}&minutes=${r.endMin - r.startMin}${
       heading ? `&heading=${encodeURIComponent(heading)}` : ""
     }${howMany > 1 ? `&places=${howMany}` : ""}${nearQuery}${host ? "&host=1" : ""}&${sourceQuery("marketplace")}`;
 
@@ -266,15 +278,10 @@ export default function SearchClient({
     "mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("search.title")}</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          {t("search.intro")}
-        </p>
-      </div>
+    <div className={PLAYER_PAGE}>
+      <PlayerHeading title={t("search.title")} description={t("search.intro")} />
 
-      <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className={`${PLAYER_RECORD} space-y-4`}>
         <ActivityChooser t={t} offered={offered} classes={classes} sport={sport} onPick={setSport} />
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -449,14 +456,14 @@ export default function SearchClient({
       )}
 
       {!sport ? (
-        <p className="rounded-xl border border-slate-200 bg-white p-6 text-center text-slate-700" data-testid="search-choose">
+        <p className={`${PLAYER_PANEL} p-6 text-center text-fg-muted`} data-testid="search-choose">
           {t("search.choose")}
         </p>
       ) : loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
+        <div className={`${PLAYER_PANEL} p-8 text-center text-fg-muted`}>
           {t("search.working")}
         </div>
-      ) : needsArea ? (
+      ) : error ? null : needsArea ? (
         <div className="rounded-xl border border-brand-200 bg-brand-50 p-6 text-center text-brand-800">
           {near ? t("near.tooMany") : t("search.needsArea")}
         </div>
@@ -484,9 +491,20 @@ export default function SearchClient({
                     t(date === today && wholeDay ? "search.noneToday" : "search.none", { sport: sportLabel(t, sport).toLowerCase() })
           }
           sport={sport}
+          body={why?.cause === "party" ? t("journey.adjustParty") : !host && marketplaceJourney && recovery.otherActivities ? t("journey.alternativeNote") : undefined}
           actions={emptyActions}
         />
       )}
+      {marketplaceJourney && !host && sport && !loading && !error && !needsArea && way === "times" && wayChoice !== "walkIn" && results !== null && results.length === 0 && why === null && (
+        <AlternativeCourtSlots
+          key={searchParams().toString()}
+          query={searchParams().toString()}
+          people={people}
+          href={(slot: AlternativeSlot) => kindHref(slot.result, slot.result.court.id, slot.result.court.heading ?? null, slot.window.date)}
+        />
+      )}
+      {!host && <PlayerJourneyLinks page="search" choice={{ sport, date, near, area }} alreadyOffered={sport && !loading && !error && !needsArea && way === "times" && results?.length === 0 ? emptyActions.flatMap(a => "href" in a && typeof a.href === "string" ? [a.href] : []) : []} />}
+      {!host && <SavedDiscovery choice={{ sport, area, near }} allowedSports={offered} onApply={(saved) => { if (sport !== saved.sport) setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
     </div>
   );
 }
@@ -527,7 +545,7 @@ function WalkInList({ t, walkIns, covers, date, nearQuery }: { t: T; walkIns: Wa
       <p className="mb-3 text-sm text-slate-600">{t("walkin.intro", { date: dateLabel(t, date) })}</p>
       <ul className="space-y-2" data-testid="walk-ins">
         {walkIns.map((w) => (
-          <li key={w.venue.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-400">
+          <li key={w.venue.id} className={`${PLAYER_RECORD} ${PLAYER_CLICKABLE} flex flex-wrap items-center gap-3`}>
             {covers[w.venue.id] && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -552,6 +570,7 @@ function WalkInList({ t, walkIns, covers, date, nearQuery }: { t: T; walkIns: Wa
                 📍 {w.venue.area}
                 {w.distanceKm !== undefined && ` · ${t("near.away", { km: w.distanceKm })}`} · <ActivityGlyph sport={w.sport} /> {w.names.join(", ")}
               </div>
+              <LocationAttribution source={w.locationCredit} />
               <div className="text-sm text-slate-700">
                 {t("walkin.open", { from: formatMinute(w.openMin, t.locale), to: formatMinute(w.closeMin, t.locale) })}
                 {w.level && <span className="text-slate-600"> · {t("nbk.now", { level: t(`busy.${w.level}`) })}</span>}
@@ -741,7 +760,7 @@ function VenueResults({
           const cover = covers[first.venue.id];
           const listId = `times-${first.venue.id}`;
           return (
-            <li key={first.venue.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid={`search-venue-${first.venue.id}`}>
+            <li key={first.venue.id} className={PLAYER_RECORD} data-testid={`search-venue-${first.venue.id}`}>
               <div className="flex flex-wrap items-start gap-3">
                 {cover && (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -767,6 +786,7 @@ function VenueResults({
                     📍 {first.venue.area}
                     {first.distanceKm !== undefined && ` · ${t("near.away", { km: first.distanceKm })}`}
                   </p>
+                  <LocationAttribution source={first.locationCredit} />
                   {lowest && (
                     <p className="text-sm text-slate-700" data-testid="search-venue-price">
                       <ActivityGlyph sport={sport} /> {sportLabel(t, sport)} ·{" "}

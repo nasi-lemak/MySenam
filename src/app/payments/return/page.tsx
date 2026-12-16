@@ -1,3 +1,4 @@
+import { locationCredit } from "@/lib/independent-location";
 import Link from "next/link";
 import { allGateways, type PaymentResult } from "@/lib/gateways";
 import { accountForBill, paymentByBill, settleBill } from "@/lib/payments";
@@ -10,6 +11,8 @@ import { todayISO } from "@/lib/time";
 import { GettingHere } from "@/components/GettingHere";
 import { directionsUrl } from "@/lib/booking-links";
 import BookingShareActions from "@/components/BookingShareActions";
+import { LocationAttribution } from "@/components/LocationAttribution";
+import { ArrivalMap } from "@/components/ArrivalMap";
 import type { Booking } from "@/lib/types";
 import PayOnline from "@/components/PayOnline";
 import { receiptOfPayment } from "@/lib/documents";
@@ -476,13 +479,20 @@ export default async function PaymentReturnPage({
               courtName: [...new Set(confirmed.map((b) => courtName(b.courtId)))].join(", "),
               venueName: venue.name,
               venueAddress: venue.address,
+              locationCredit: locationCredit(venue.independentLocation),
               timeZone: venue.timeZone,
               totalPrice: confirmed.reduce((sum, b) => sum + b.totalPrice, 0),
             }}
             directions={directionsUrl(venue)}
           />
         )}
-        {confirmed.length > 0 && venue && <div className="mt-4 text-left"><GettingHere t={t} venue={venue} /></div>}
+        {confirmed.length > 0 && venue && (
+          <div className="mt-4 space-y-2 text-left" data-testid="return-arrival">
+            <GettingHere t={t} venue={venue} />
+            <LocationAttribution source={venue.independentLocation} />
+            <ArrivalMap venue={{ lat: venue.lat, lng: venue.lng, arrival: venue.arrival, googlePlaceId: venue.googlePlaceId, address: venue.address }} />
+          </div>
+        )}
         {outcome !== "paid" && booked.length > 0 && (
           <div className="mt-4 rounded-xl bg-brand-50 py-3 font-mono text-xl font-bold tracking-widest text-brand-700" data-testid="return-codes">
             {booked.map((b) => b.code).join(", ")}

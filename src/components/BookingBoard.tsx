@@ -1,4 +1,5 @@
 "use client";
+import type { LocationCredit } from "@/lib/independent-location";
 
 import { isSiteBusy, readJson } from "@/lib/read-response";
 import { announce } from "@/components/ui/Announcer";
@@ -160,7 +161,7 @@ interface Confirmation {
   skipped: { date: string; reason: string }[];
   seriesCode: string | null;
   court: Court;
-  venue: { name: string; area: string; timeZone?: string; address?: string | null; lat?: number | null; lng?: number | null };
+  venue: { name: string; area: string; timeZone?: string; address?: string | null; lat?: number | null; lng?: number | null; googlePlaceId?: string | null; locationCredit?: LocationCredit | null };
   /** Paying from credit or a pass failed: the booking stands unpaid, and why (its code, to say it in the reader's language). */
   walletError?: string | null;
   walletErrorCode?: string | null;
@@ -2679,12 +2680,12 @@ function ConfirmationModal({
     endHour: booking.endHour,
     courtName: court.name,
     venueName: venue.name,
-    ...(venue.address ? { venueAddress: venue.address } : {}),
+    ...(venue.address ? { venueAddress: venue.address, locationCredit: venue.locationCredit } : {}),
     timeZone: venue.timeZone,
     totalPrice: isSeries || isGroup ? seriesTotal : booking.totalPrice,
   };
   // Directions to the venue, by its pin or address, as the other pages a booking is confirmed on offer them.
-  const directions = directionsUrl({ lat: venue.lat ?? null, lng: venue.lng ?? null, address: venue.address ?? null });
+  const directions = directionsUrl({ lat: venue.lat ?? null, lng: venue.lng ?? null, address: venue.address ?? null, googlePlaceId: venue.googlePlaceId });
   // A weekly booking's calendar file has every session in it, each with its own code and price.
   const calendar: BookingShareInfo[] = isSeries
     ? bookings.map((b) => ({ ...shareInfo, code: b.code, date: b.date, startHour: b.startHour, endHour: b.endHour, totalPrice: b.totalPrice }))

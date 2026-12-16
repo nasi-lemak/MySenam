@@ -1,3 +1,5 @@
+import { locationCredit, type LocationCredit } from "./independent-location";
+import { readGooglePlaceId } from "./google-place-id";
 // Client-safe helpers for sharing/exporting a booking. Court times are local
 // to the install (lib/region.ts); calendar formats want UTC.
 import { DEFAULT_SITE_NAME } from "./site";
@@ -17,7 +19,19 @@ export interface BookingShareInfo {
   courtName: string;
   venueName: string;
   venueAddress?: string;
+  locationCredit?: LocationCredit | null;
   totalPrice: number;
+}
+
+/** Include compact source credit when the shared address is present; no provider candidate data. */
+function addressCredit(b: BookingShareInfo): string {
+  const credit = b.venueAddress?.trim() ? locationCredit(b.locationCredit) : null;
+  if (!credit) return "";
+  const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  const source = clean(credit.attribution);
+  return "\nGeoapify · © OpenStreetMap contributors" +
+    (["© OpenStreetMap contributors", "OpenStreetMap contributors"].includes(source) ? "" : " · " + source) +
+    " · " + clean(credit.license) + " · https://www.geoapify.com/ · https://www.openstreetmap.org/copyright";
 }
 
 /** A venue's wall-clock time as a calendar's UTC stamp, in the venue's zone (the install's if not given). */
@@ -86,7 +100,7 @@ export function icsCalendar(list: BookingShareInfo[]): string {
       `DTSTART:${toUtcStamp(b.date, b.startHour, b.timeZone)}`,
       `DTEND:${toUtcStamp(b.date, b.endHour, b.timeZone)}`,
       `SUMMARY:${icsText(`${b.courtName} @ ${b.venueName}`)}`,
-      `DESCRIPTION:${icsText(`${b.siteName ?? DEFAULT_SITE_NAME} booking ${b.code}. Total ${money(b.totalPrice)}.`)}`,
+      `DESCRIPTION:${icsText(`${b.siteName ?? DEFAULT_SITE_NAME} booking ${b.code}. Total ${money(b.totalPrice)}.${addressCredit(b)}`)}`,
       ...(b.venueAddress ? [`LOCATION:${icsText(b.venueAddress)}`] : []),
       // A reminder an hour before, on whatever calendar it lands in.
       "BEGIN:VALARM",
@@ -116,7 +130,7 @@ export function googleCalendarUrl(b: BookingShareInfo): string {
     action: "TEMPLATE",
     text: `${b.courtName} @ ${b.venueName}`,
     dates: `${toUtcStamp(b.date, b.startHour, b.timeZone)}/${toUtcStamp(b.date, b.endHour, b.timeZone)}`,
-    details: `${b.siteName ?? DEFAULT_SITE_NAME} booking ${b.code}. Total ${money(b.totalPrice)}.`,
+    details: `${b.siteName ?? DEFAULT_SITE_NAME} booking ${b.code}. Total ${money(b.totalPrice)}.${addressCredit(b)}`,
     ...(b.venueAddress ? { location: b.venueAddress } : {}),
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -145,11 +159,13 @@ export function whatsappShareUrl(b: BookingShareInfo, t?: T): string {
       `💰 ${money(b.totalPrice)}\n` +
       `🎟️ Code: ${b.code}\n\nSee you there!`;
   const where = b.venueAddress ? `\n📍 ${b.venueAddress}` : "";
-  return `https://wa.me/?text=${encodeURIComponent(text + where)}`;
+  return `https://wa.me/?text=${encodeURIComponent(text + where + addressCredit(b))}`;
 }
 
 /** Directions to a venue in Google Maps: by its pin where it has one, else by its address; null with neither. */
-export function directionsUrl(venue: { lat?: number | null; lng?: number | null; address?: string | null }): string | null {
+export function directionsUrl(venue: { lat?: number | null; lng?: number | null; address?: string | null; googlePlaceId?: string | null }): string | null {
+  const id = readGooglePlaceId(venue.googlePlaceId);
+  if (id) return "https://www.google.com/maps/dir/?" + new URLSearchParams({ api: "1", destination: venue.address?.trim() || "Venue", destination_place_id: id });
   if (typeof venue.lat === "number" && typeof venue.lng === "number")
     return `https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`;
   const address = venue.address?.trim();

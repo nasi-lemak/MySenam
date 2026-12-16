@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import PinMap from "@/components/PinMap";
 import { ARRIVAL_KINDS, ARRIVAL_NAME_LIMIT, ARRIVAL_NOTE_LIMIT, MAX_ARRIVAL_POINTS, readVenueArrival, type ArrivalPoint, type VenueArrival } from "@/lib/venue-arrival";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
@@ -8,6 +9,12 @@ import { ManagerOnly } from "./StaffMay";
 
 type DraftPoint = Omit<ArrivalPoint, "lat" | "lng"> & { coordinates: string };
 const field = "w-full rounded-md border border-slate-300 px-2 py-2 text-sm";
+
+/** The draft's coordinates as a pin, when they make one. */
+function draftPin(coordinates: string): { lat: number; lng: number } | null {
+  const [lat, lng] = coordinates.split(",").map(s => Number(s.trim()));
+  return coordinates.includes(",") && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
 
 function pointForSave({ coordinates, ...point }: DraftPoint): ArrivalPoint {
   const parts = coordinates.trim().split(",").map(s => s.trim());
@@ -27,6 +34,8 @@ export function VenueArrivalEditor({ venue, onSave }: {
   })));
   const [saving, setSaving] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  // The destination whose pin is being placed on the map, if any: one map at a time.
+  const [mapIndex, setMapIndex] = useState<number | null>(null);
   const update = (index: number, changes: Partial<DraftPoint>) => {
     setInvalid(false);
     setPoints(current => current.map((p, i) => i === index ? { ...p, ...changes } : p));
@@ -68,12 +77,33 @@ export function VenueArrivalEditor({ venue, onSave }: {
                 <input className={field} value={p.name} maxLength={ARRIVAL_NAME_LIMIT} onChange={e => update(i, { name: e.target.value })} />
               </label>
               <label>{t.customer("arrival.coordinates")}
-                <input className={field} value={p.coordinates} maxLength={60} placeholder="3.1092, 101.6094" onChange={e => update(i, { coordinates: e.target.value })} />
+                {/* Typed or placed on the map, the form says which with the pin; the server records only that the venue sent it. */}
+                <input className={field} value={p.coordinates} maxLength={60} placeholder="3.1092, 101.6094" onChange={e => update(i, { coordinates: e.target.value, coordinateOrigin: { source: "venue-submitted", reportedMethod: "manual" } })} />
               </label>
+              <div className="sm:col-span-2">
+                <button type="button" aria-expanded={mapIndex === i} className="min-h-11 text-brand-700 underline" onClick={() => setMapIndex(open => open === i ? null : i)}>
+                  {t.customer("arrival.pickMap")}
+                </button>
+                {p.coordinates.trim() && (
+                  <button type="button" className="ml-4 min-h-11 text-brand-700 underline" onClick={() => update(i, { coordinates: "", coordinateOrigin: undefined })}>
+                    {t.customer("arrival.clearPin")}
+                  </button>
+                )}
+                {mapIndex === i && (
+                  <div className="mt-2 space-y-1">
+                    <p className="text-slate-600">{t.customer("arrival.pickHint")}</p>
+                    <PinMap
+                      pin={draftPin(p.coordinates)}
+                      focus={!draftPin(p.coordinates) && venue.lat !== null && venue.lng !== null ? { lat: venue.lat, lng: venue.lng } : null}
+                      onPin={at => update(i, { coordinates: `${at.lat.toFixed(6)}, ${at.lng.toFixed(6)}`, coordinateOrigin: { source: "venue-submitted", reportedMethod: "map" } })}
+                    />
+                  </div>
+                )}
+              </div>
               <label>{t.customer("arrival.pointNote")}
                 <input className={field} value={p.note} maxLength={ARRIVAL_NOTE_LIMIT} onChange={e => update(i, { note: e.target.value })} />
               </label>
-              <button type="button" className="min-h-11 justify-self-start text-brand-700 underline" onClick={() => { setPoints(points.filter((_, j) => i !== j)); setInvalid(false); }}>
+              <button type="button" className="min-h-11 justify-self-start text-brand-700 underline" onClick={() => { setPoints(points.filter((_, j) => i !== j)); setMapIndex(null); setInvalid(false); }}>
                 {t.customer("arrival.remove")}
               </button>
             </fieldset>

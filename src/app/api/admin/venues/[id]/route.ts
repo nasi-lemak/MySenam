@@ -11,7 +11,7 @@ import { distanceM, formatDistance, inCountry, readPoint } from "@/lib/geo";
 import { FAR_FROM_ADDRESS_M } from "@/lib/applications";
 import { MAX_CANCEL_CUTOFF_HOURS, MAX_EMERGENCY_INFO } from "@/lib/types";
 import { logFromRequest } from "@/lib/activity";
-import { ARRIVAL_POINT_MAX_M, arrivalPointsTooFar, readVenueArrival, type VenueArrival } from "@/lib/venue-arrival";
+import { ARRIVAL_POINT_MAX_M, arrivalPointsTooFar, arrivalWithProvenance, readVenueArrival, type VenueArrival } from "@/lib/venue-arrival";
 import { region } from "@/lib/region";
 
 export const dynamic = "force-dynamic";
@@ -166,6 +166,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
 
   const before = await getVenue(venueId);
+  // Each pin keeps how it was first submitted; a new or moved one is the venue's (lib/venue-arrival.ts).
+  if (changes.arrival !== undefined) changes.arrival = arrivalWithProvenance(changes.arrival, before?.arrival);
   const result = await updateVenue(venueId, changes);
   // Only what is not as it was, by the names staff know (lib/venue-changes.ts): a save of the whole form that changed the
   // hours alone says the hours. A save that changed nothing writes no entry.

@@ -1,4 +1,8 @@
 import { storedVenueArrival, type VenueArrival } from "./venue-arrival";
+import { storedAddressDetails } from "./venue-address";
+import { readGooglePlaceId } from "./google-place-id";
+import { locationCredit, storedIndependentLocation, type LocationCredit } from "./independent-location";
+import { readVenuePinSource } from "./coordinate-provenance";
 import { activity, activityName, activityKeys } from "./activity-registry";
 import { normaliseBookingCode } from "./booking-code";
 import { courtFor, courtOffers, courtOn, gameSpotsOn, groupByHeading, mostPerBookingAllowed, needsOf, placesPerBooking, type KindNeeds } from "./court-activities";
@@ -263,6 +267,10 @@ interface VenueRow {
   lat: number | null;
   lng: number | null;
   amenities: string[] | null;
+  pin_source?: string | null;
+  independent_location?: string | null;
+  address_details?: string | null;
+  google_place_id?: string | null;
   access?: "public" | "members" | "private";
 }
 
@@ -301,6 +309,10 @@ function toVenue(r: VenueRow): Venue {
     lng: r.lng,
     amenities: cleanAmenities(r.amenities),
     arrival: storedVenueArrival(r.arrival),
+    ...(readGooglePlaceId(r.google_place_id) ? { googlePlaceId: readGooglePlaceId(r.google_place_id) } : {}),
+    ...(r.address_details ? { addressDetails: storedAddressDetails(r.address_details, r.address, r.area, region().country) } : {}),
+    ...(r.independent_location ? { independentLocation: storedIndependentLocation(r.independent_location) } : {}),
+    ...(r.lat != null && r.lng != null ? { pinSource: readVenuePinSource(r.pin_source) } : {}),
     access: r.access ?? "public",
   };
 }
@@ -1494,6 +1506,7 @@ async function classNamesFor(ids: number[]): Promise<Map<number, string>> {
 
 export interface SearchResult {
   venue: Venue;
+  locationCredit?: LocationCredit | null;
   /** How far away, when the search was near somewhere. */
   distanceKm?: number;
   /** The cheapest court free at this venue for this time. */
@@ -1926,7 +1939,7 @@ async function searchRows(input: Pick<SearchInput, "sport" | "area" | "venueIds"
   const params: (string | number)[] = [input.sport];
   let sql = `
     SELECT c.*, v.id AS v_id, v.name AS v_name, v.area AS v_area,
-           v.address AS v_address, v.phone AS v_phone,
+           v.address AS v_address, v.phone AS v_phone, v.independent_location AS v_independent_location,
            v.cancel_cutoff_hours AS v_cutoff,
            v.open_min AS v_open, v.close_min AS v_close, v.week_hours AS v_week_hours, v.time_zone AS v_time_zone,
            v.staffed_from_min AS v_staffed_from_min, v.staffed_to_min AS v_staffed_to_min, v.partly_unstaffed AS v_partly_unstaffed,
@@ -1962,6 +1975,7 @@ async function searchRows(input: Pick<SearchInput, "sport" | "area" | "venueIds"
     v_area: string;
     v_address: string;
     v_phone: string;
+    v_independent_location: string | null;
     v_cutoff: number;
     v_open: number;
     v_close: number;
@@ -2085,6 +2099,7 @@ export async function searchAvailability(input: SearchInput, mode?: "venue-card"
       shownUpTo = start;
       results.push({
         venue,
+        ...(row.v_independent_location ? { locationCredit: locationCredit(storedIndependentLocation(row.v_independent_location)) } : {}),
         court,
         startMin: start,
         endMin: start + held1,
@@ -2208,6 +2223,7 @@ export async function searchAvailability(input: SearchInput, mode?: "venue-card"
  * time to choose, so search shows it for the day alone.
  */
 export interface WalkInResult {
+  locationCredit?: LocationCredit | null;
   venue: { id: number; name: string; area: string; access: Venue["access"] };
   /** How far away, when the search was near somewhere. */
   distanceKm?: number;
@@ -2321,6 +2337,7 @@ export async function searchShape(
     if (!seen) {
       byVenue.set(row.v_id, {
         venue: { id: row.v_id, name: row.v_name, area: row.v_area, access: row.v_access },
+        ...(row.v_independent_location ? { locationCredit: locationCredit(storedIndependentLocation(row.v_independent_location)) } : {}),
         ...(distanceKm !== undefined ? { distanceKm } : {}),
         sport: day.court.sport,
         names: [day.court.name],
@@ -5754,7 +5771,9 @@ export async function setVenuePin(venueId: number, pin: { lat: number; lng: numb
   const old = (await db.prepare("SELECT lat, lng FROM venues WHERE id = ?").get(venueId)) as
     | { lat: number | null; lng: number | null }
     | undefined;
-  await db.prepare("UPDATE venues SET lat = ?, lng = ? WHERE id = ?").run(pin.lat, pin.lng, venueId);
+  await db.prepare(`UPDATE venues SET
+    pin_source = CASE WHEN lat IS DISTINCT FROM ? OR lng IS DISTINCT FROM ? THEN 'venue-submitted' ELSE pin_source END,
+    lat = ?, lng = ? WHERE id = ?`).run(pin.lat, pin.lng, pin.lat, pin.lng, venueId);
   return old && old.lat !== null && old.lng !== null ? distanceM({ lat: old.lat, lng: old.lng }, pin) : null;
 }
 
@@ -6047,7 +6066,7 @@ export async function accountHasBooking(userId: number, bookingId: number): Prom
   return !!(await getDb().prepare(`SELECT 1 FROM bookings b WHERE b.id = ? AND ${ACCOUNT_BOOKING("b")}`).get(bookingId, userId, userId));
 }
 
-export async function listUserBookings(userId: number): Promise<UserBookingRow[]> {
+export async function listUserBookings(userId: number, options: { confirmedSince?: string } = {}): Promise<UserBookingRow[]> {
   const db = getDb();
   const rows = await db
     .prepare(`
@@ -6075,10 +6094,10 @@ export async function listUserBookings(userId: number): Promise<UserBookingRow[]
       LEFT JOIN check_ins ci ON ci.booking_id = b.id
       LEFT JOIN classes cl ON cl.id = b.class_id
       LEFT JOIN coaches k ON k.id = b.coach_id
-      WHERE ${ACCOUNT_BOOKING("b")}
+      WHERE ${ACCOUNT_BOOKING("b")}${options.confirmedSince ? " AND b.status = 'confirmed' AND b.date >= ?" : ""}
       ORDER BY b.date DESC, b.start_min DESC
     `)
-    .all(userId, userId) as (BookingRow & {
+    .all(userId, userId, ...(options.confirmedSince ? [options.confirmedSince] : [])) as (BookingRow & {
     court_name: string;
     court_sport: Sport;
     court_capacity: number;
@@ -8059,6 +8078,7 @@ interface ClassRow {
   venue_id: number;
   venue_name: string;
   venue_area: string;
+  venue_independent_location?: string | null;
   venue_lat?: number | null;
   venue_lng?: number | null;
   enrolled: number;
@@ -8080,7 +8100,7 @@ interface ClassRow {
 
 const CLASS_SELECT = `
   SELECT cl.*, c.name AS court_name, k.name AS instructor_name,
-         v.id AS venue_id, v.name AS venue_name, v.area AS venue_area, v.lat AS venue_lat, v.lng AS venue_lng,
+         v.id AS venue_id, v.name AS venue_name, v.area AS venue_area, v.lat AS venue_lat, v.lng AS venue_lng, v.independent_location AS venue_independent_location,
          (SELECT COUNT(*) FROM bookings b
             WHERE b.class_id = cl.id AND b.status = 'confirmed') AS enrolled
   FROM classes cl
@@ -8097,6 +8117,7 @@ function toClass(r: ClassRow): ClassSession {
     venueId: r.venue_id,
     venueName: r.venue_name,
     venueArea: r.venue_area,
+    ...(r.venue_independent_location ? { locationCredit: locationCredit(storedIndependentLocation(r.venue_independent_location)) } : {}),
     sport: r.sport,
     name: r.name,
     // A coach's own (public) name where the instructor is one of the venue's coaches.
@@ -8144,6 +8165,8 @@ export async function listClasses(filter: {
   openOnly?: boolean;
   /** Only within this distance of a point, each with how far it is. */
   near?: Near;
+  /** Optional bounded preview; applied after the distance filter when present. */
+  limit?: number;
 } = {}): Promise<ClassSession[]> {
   const from = filter.from ?? todayISO();
   const clauses = ["cl.date >= ?"];
@@ -8175,8 +8198,9 @@ export async function listClasses(filter: {
     params.push(...box.params);
   }
 
+  const limit = filter.limit === undefined ? undefined : Math.min(200, Math.max(1, Math.trunc(filter.limit) || 1));
   const rows = await getDb()
-    .prepare(`${CLASS_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY cl.date, cl.start_min, cl.id`)
+    .prepare(`${CLASS_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY cl.date, cl.start_min, cl.id${limit !== undefined && !filter.near ? ` LIMIT ${limit}` : ""}`)
     .all(...params) as ClassRow[];
   const near = filter.near;
   if (!near) return rows.map(toClass);
@@ -8187,7 +8211,7 @@ export async function listClasses(filter: {
     if (km > near.km) continue;
     found.push({ ...toClass(r), distanceKm: km });
   }
-  return found;
+  return limit === undefined ? found : found.slice(0, limit);
 }
 
 /**

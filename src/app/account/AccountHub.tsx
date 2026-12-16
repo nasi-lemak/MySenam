@@ -21,6 +21,7 @@ import MyReceipts from "@/components/MyReceipts";
 import MyAttendance from "@/components/MyAttendance";
 import { ChangePassword } from "@/components/ChangePassword";
 import { BookAgain } from "@/components/BookAgain";
+import { PlayerPreferences } from "@/components/PlayerPreferences";
 import { YourUsual } from "@/components/YourUsual";
 import { MyMatches } from "@/components/MyMatches";
 import { PastCompetitions } from "@/components/PastCompetitions";
@@ -55,7 +56,7 @@ import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { FormError } from "@/components/ui/FormError";
 import { announce } from "@/components/ui/Announcer";
-import { LazySection, SectionNav, useHashTarget, type HubSection } from "./sections";
+import { LazySection, SectionNav, useAccountSection, useHashTarget, type HubSection } from "./sections";
 import { Agenda } from "./Agenda";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
 import "@/lib/phrases/account";
@@ -86,7 +87,7 @@ function lateNow(b: UserBookingRow): { late: boolean; keep: number | null; giveB
  * Without `initial` (a test, or a client-side navigation that did not draw it) the summary is read once from
  * `GET /api/my/summary`.
  */
-export default function AccountHub({ initial = null, playIntentEnabled = false }: { initial?: AccountSummary | null; playIntentEnabled?: boolean }) {
+export default function AccountHub({ initial = null, playIntentEnabled = false, listVenue = false, staffWorkspace = false }: { initial?: AccountSummary | null; playIntentEnabled?: boolean; listVenue?: boolean; staffWorkspace?: boolean }) {
   const router = useRouter();
   const t = useT();
   const [summary, setSummary] = useState<AccountSummary | null>(initial);
@@ -105,7 +106,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false }
     try {
       const res = await fetch("/api/my/summary", { cache: "no-store" });
       if (res.status === 401) {
-        router.replace("/login");
+        router.replace(`/login?next=${encodeURIComponent("/account" + window.location.hash)}`);
         return;
       }
       const data = await readJson(res);
@@ -121,7 +122,8 @@ export default function AccountHub({ initial = null, playIntentEnabled = false }
   }, [initial, load]);
 
   // A link to a place on this page (`#people`, `#waitlist`, `#attendance-…`) lands on it once it is drawn.
-  useHashTarget();
+  const activeSection = useAccountSection();
+  useHashTarget(activeSection);
 
   /** Read again after a change: the bookings and headlines, and (money moved) the money sections. */
   const reload = useCallback(
@@ -229,36 +231,39 @@ export default function AccountHub({ initial = null, playIntentEnabled = false }
     if (b.status === "confirmed" && b.classId === null && !again.some((a) => a.venueId === b.venueId && a.sport === b.sport) && again.length < 3) again.push(b);
 
   const sections: HubSection[] = [
-    { id: "coming-up", label: t("hub.comingUp") },
-    { id: "money", label: t("hub.money") },
-    { id: "family", label: t("hub.family") },
+    { id: "coming-up", label: t("hub.activities") },
+    { id: "saved-venues", label: t("hub.savedVenues") },
+    { id: "money", label: t("hub.paymentsPasses") },
+    { id: "family", label: t("hub.familyGuests") },
     { id: "settings", label: t("hub.settings") },
   ];
   const moneyLines = moneyHeadline(t, headlines);
 
   return (
-    <div className="space-y-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-fg">{t("acct.greeting", { name: user.name })}</h1>
-        <Button variant="secondary" size="lg" onClick={logout}>
-          {t("acct.signOut")}
-        </Button>
-      </div>
-
-      {/* Where each part of the page is, one tap away on a phone's long page. */}
-      <SectionNav t={t} sections={sections} />
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-4 sm:p-5">
+        <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-soft text-lg font-bold text-primary">
+          {Array.from(user.name.trim())[0]?.toLocaleUpperCase() || "?"}
+        </span>
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-bold text-fg">{t("acct.greeting", { name: user.name })}</h1>
+          <p className="text-sm text-fg-muted">{t("hub.accountSubtitle")}</p>
+        </div>
+      </header>
       <div className="flex flex-wrap gap-4">
         <Link href="/my-plans" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.myPlans")}</Link>
         {playIntentEnabled && <Link href="/make-it-happen#saved" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("intent.savedTitle")}</Link>}
       </div>
-
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+        <SectionNav t={t} sections={sections} active={activeSection} />
+        <div className="min-w-0 space-y-6">
       <FormError id="account-error" message={error} />
       {confirmDialog}
 
       {/* What is coming up, for everybody on the account: what the page is opened for most. */}
-      <section id="coming-up" aria-labelledby="coming-up-title" className="scroll-mt-4 space-y-4">
+      <section id="coming-up" hidden={activeSection !== "coming-up"} aria-labelledby="coming-up-title" className="scroll-mt-4 space-y-4">
         <h2 id="coming-up-title" className="text-xl font-bold text-fg">
-          {t("hub.comingUp")}
+          {t("hub.activities")}
         </h2>
         {notice && noticeOnCard === null && <Notice text={notice.text} />}
         {/* Everything coming up with a time, for everybody on the account, in time order, clashes marked (PLY-13): from the summary. */}
@@ -282,13 +287,22 @@ export default function AccountHub({ initial = null, playIntentEnabled = false }
           />
         )}
         {upcoming.length === 0 ? (
-          <p className="rounded-xl border border-line bg-surface p-6 text-center text-fg-muted">
-            {t("acct.noneUpcoming")}{" "}
-            <Link href="/" className="font-medium text-primary underline">
-              {t("acct.bookOne")}
-            </Link>
-          </p>
+          (summary.agenda ?? []).length === 0 ? (
+            <div className="rounded-xl border border-line bg-surface p-6 sm:p-8" data-testid="account-activity-empty">
+              <h3 className="text-lg font-bold text-fg">{t(bookings.length === 0 ? "hub.firstActivity" : "acct.noneUpcoming")}</h3>
+              <p className="mt-1 max-w-xl text-sm text-fg-muted">{t("hub.activityEmptyBody")}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <ButtonLink href="/" variant="primary" size="lg">{t("acct.bookOne")}</ButtonLink>
+                <ButtonLink href="/games" variant="secondary" size="lg">{t("home.mode.game")}</ButtonLink>
+                <ButtonLink href="/classes" variant="secondary" size="lg">{t("home.mode.class")}</ButtonLink>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-fg-muted">{t("acct.noneUpcoming")} <Link href="/" className="font-medium text-primary underline">{t("acct.bookOne")}</Link></p>
+          )
         ) : (
+          <div className="space-y-3">
+            {(summary.agenda ?? []).length > 0 && <h3 className="text-lg font-bold text-fg">{t("acct.upcoming")}</h3>}
           <div className="grid gap-4 sm:grid-cols-2" data-testid="coming-up-bookings">
             {upcoming.map((b) => (
               <BookingCard
@@ -307,6 +321,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false }
                 }}
               />
             ))}
+          </div>
           </div>
         )}
 
@@ -344,10 +359,6 @@ export default function AccountHub({ initial = null, playIntentEnabled = false }
             </ul>
           </div>
         )}
-        <YourUsual />
-        <MyVenues />
-        {/* The venues they saved with a heart, each a tap from booking (components/FavouriteVenues.tsx). */}
-        <FavouriteVenues />
 
         {/* Their personal entry code for a venue's door or turnstile, where one takes it (components/EntryPass.tsx, ADR 0090). */}
         <EntryPass />
@@ -372,10 +383,19 @@ export default function AccountHub({ initial = null, playIntentEnabled = false }
         <PastCompetitions />
       </section>
 
-      {/* What they hold: credit by venue, passes, memberships, receipts. The headline is drawn at once; the detail when near. */}
+      <LazySection id="saved-venues" active={activeSection === "saved-venues"} title={t("hub.savedVenues")} anchors={["favourites", "your-usual"]} reserve={180}>
+        <div className="space-y-6">
+          <FavouriteVenues />
+          <YourUsual />
+          <MyVenues />
+        </div>
+      </LazySection>
+
+      {/* What they hold: credit by venue, passes, memberships, receipts. */}
       <LazySection
         id="money"
-        title={t("hub.money")}
+        active={activeSection === "money"}
+        title={t("hub.paymentsPasses")}
         reserve={240 + headlines.credit.length * 32 + headlines.passes * 180 + headlines.memberships * 150 + (headlines.receipts > 0 ? 200 : 0)}
         headline={
           moneyLines.length > 0 ? (
@@ -434,8 +454,9 @@ export default function AccountHub({ initial = null, playIntentEnabled = false }
       {/* Who they book for: one card per person, the consequential choices in a sheet; forms folded until asked for. */}
       <LazySection
         id="family"
-        title={t("hub.family")}
-        anchors={["people", "attendance"]}
+        active={activeSection === "family"}
+        title={t("hub.familyGuests")}
+        anchors={["people", "attendance", "pmy-guardian"]}
         reserve={family.people > 0 ? 220 + family.people * 260 : 180}
         headline={
           <p className="text-sm text-fg-muted" data-testid="family-headline">
@@ -453,17 +474,38 @@ export default function AccountHub({ initial = null, playIntentEnabled = false }
       </LazySection>
 
       {/* Their details, password, approvals, news and data: kept apart from what they came to do. */}
-      <LazySection id="settings" title={t("hub.settings")} reserve={520}>
+      <LazySection id="settings" active={activeSection === "settings"} title={t("hub.settings")} anchors={["profile", "sporting-preferences"]} reserve={520}>
         <div className="space-y-6">
-          <Profile t={t} user={user} phone={phone} gender={gender} />
-          <ChangePassword endpoint="/api/my/password" />
+          <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+            <Profile t={t} user={user} phone={phone} gender={gender} />
+          </div>
+          <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+            <ChangePassword endpoint="/api/my/password" />
+          </div>
+          {listVenue && <PlayerPreferences />}
           <Link href="/account/approvals" className={`${buttonClass({ variant: "secondary", size: "lg" })} w-full justify-between`}>
             {t("apr.accountLink")} <span aria-hidden>→</span>
           </Link>
-          <VenueNews t={t} />
-          <YourData t={t} />
+          <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+            <VenueNews t={t} />
+          </div>
+          <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+            <YourData t={t} />
+          </div>
+          {(staffWorkspace || listVenue) && (
+            <div className="rounded-xl border border-line bg-surface p-4 sm:p-5" data-testid="account-venue-entry">
+              <h3 className="font-semibold text-fg">{t(staffWorkspace ? "hub.venueWorkspace" : "hub.venueOwner")}</h3>
+              <p className="mt-1 text-sm text-fg-muted">{t(staffWorkspace ? "hub.venueWorkspaceHint" : "hub.venueOwnerHint")}</p>
+              <Link href={staffWorkspace ? "/admin" : "/list-your-venue"} className={`${buttonClass({ variant: "secondary", size: "lg" })} mt-3`}>
+                {t(staffWorkspace ? "hub.openVenueWorkspace" : "nav.listVenue")}
+              </Link>
+            </div>
+          )}
+          <Button variant="secondary" size="lg" onClick={logout}>{t("acct.signOut")}</Button>
         </div>
       </LazySection>
+        </div>
+      </div>
     </div>
   );
 }

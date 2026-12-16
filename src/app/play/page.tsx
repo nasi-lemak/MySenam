@@ -1,3 +1,4 @@
+import { PLAYER_PAGE, PLAYER_PANEL, PLAYER_SECTION_TITLE } from "@/components/ui/player-surface";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -7,6 +8,18 @@ import { OpponentFinder } from "@/components/Opponents";
 import { minePlaces, PlayGames, PlayLadders, PlayLeagues, PlayTournaments } from "@/components/play/PlayDiscovery";
 import { PlayCommunity, PlayHero, PlayModes, YourPlay } from "@/components/play/PlayHub";
 import { PlaySportChips } from "@/components/play/PlaySportChips";
+import { playerPreferences } from "@/lib/player-preferences-read";
+import { defaultPreferences, wantsActivity } from "@/lib/player-preferences";
+import { compactPlayDashboard } from "@/lib/journey-priority";
+import { PreferenceShortcuts } from "@/components/PreferenceShortcuts";
+import { PlayRecommendations } from "@/components/PlayRecommendations";
+import { isMarketplace } from "@/lib/mode";
+import { PostSessionCard } from "@/components/PostSessionCard";
+import { PreArrivalCard } from "@/components/PreArrivalCard";
+import { readUpcomingHome } from "@/lib/upcoming-preview-read";
+import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import { SavedDiscovery } from "@/components/SavedDiscovery";
+import Link from "next/link";
 import { orderSports, PLAY_GAMES_SHOWN, perSportShare, playHref, readPlayMode, type PlayMode } from "@/components/play/play-hub";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { findGames, openGameCounts, type OpenGame } from "@/lib/games";
@@ -99,9 +112,11 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   const token = jar.get(SESSION_COOKIE)?.value;
   const [user, offered] = await Promise.all([token ? getUserByToken(token).catch(() => null) : Promise.resolve(null), sportsOfferedAt(venueIds)]);
   const signedIn = user !== null;
+  const prefs = user && isMarketplace() && !venueIds ? await playerPreferences(user.id).catch(() => ({ ...defaultPreferences(), enabled: false })) : defaultPreferences();
   const chosen = await playSportDefault({
     url: typeof q.sport === "string" ? q.sport : null,
     viewerId: user?.id ?? null,
+    preferences: prefs,
     cookie: jar.get(PLAY_SPORT_COOKIE)?.value ?? null,
     offered,
     // The activity shown starts on the person's own play of it (B122): tournaments from their entries, games from their games.
@@ -110,12 +125,14 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   const sport = chosen.sport;
   // A sport the address chose (all included) goes along to another activity; a default is worked out afresh there.
   const inAddress = chosen.source === "url" ? sport : undefined;
-  const [dashboard, view] = await Promise.all([
+  const [dashboard, view, upcoming] = await Promise.all([
     user ? playDashboard(user.id).catch(() => null) : Promise.resolve(null),
     loadMode(mode, venueIds, sport ?? undefined, user?.id),
+    user && !venueIds && sharedId === null ? readUpcomingHome(user.id, t, prefs.enabled).catch(() => null) : Promise.resolve(null),
   ]);
   const today = todayISO();
   const mine = minePlaces(dashboard?.competitions);
+  const compactDashboard = dashboard ? compactPlayDashboard(dashboard, upcoming?.next, upcoming?.recent) : null;
 
   // Only sports this activity has something for, and the one shown (so it can be undone); none while it has nothing.
   const have = orderSports(view.sports, offered);
@@ -132,7 +149,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
   const finder = <OpponentFinder sharedId={sharedId} sports={offered} signedIn={signedIn} />;
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className={PLAYER_PAGE}>
       <PlayHero t={t} signedIn={signedIn} findHref={findHref} />
       {isMarketplace() && venueIds === undefined && <Link href={sport ? `/make-it-happen?sport=${encodeURIComponent(sport)}` : "/make-it-happen"} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("intent.homeLink")}</Link>}
       {/* A shared request for an opposing team is what its link was opened for: first. */}
@@ -141,7 +158,15 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
           {finder}
         </div>
       )}
-      {dashboard && <YourPlay t={t} dashboard={dashboard} today={today} />}
+      {upcoming?.next && <PreArrivalCard next={upcoming.next} renderedAt={Date.now()} />}
+      {compactDashboard && <YourPlay t={t} dashboard={compactDashboard} today={today} />}
+      {dashboard && sharedId === null && !upcoming?.next && !upcoming?.recent && !dashboard.items.length && !dashboard.waiting.length && !dashboard.competitions.length && !dashboard.lastHosted && (
+        <section className={`${PLAYER_PANEL} p-4`} data-testid="your-play-empty">
+          <h2 className={PLAYER_SECTION_TITLE}>{t("play.yours.title")}</h2>
+          <p className="mt-1 text-sm text-fg-muted">{t("journey.playEmpty")}</p>
+          <Link href={findHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("games.title")} →</Link>
+        </section>
+      )}
 
       <div id="play-discover" className="scroll-mt-4 space-y-4">
         <PlayModes t={t} current={mode} sport={inAddress} />
@@ -157,10 +182,17 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         )}
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white px-4 py-3" aria-label={t("games.code.title")} data-testid="play-invite-code">
+      {upcoming?.recent && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
+      {signedIn && !venueIds && isMarketplace() && sharedId === null && prefs.enabled && <>
+        {(wantsActivity(prefs, "court") || wantsActivity(prefs, "social") || wantsActivity(prefs, "learning")) && <PlayRecommendations />}
+        <PreferenceShortcuts t={t} preferences={prefs} offered={offered} />
+      </>}
+      <section className={`${PLAYER_PANEL} px-4 py-3`} aria-label={t("games.code.title")} data-testid="play-invite-code">
         <InviteCodeEntry />
       </section>
 
+      <PlayerJourneyLinks page="play" choice={{ sport }} knownSignedIn={signedIn} />
+      {signedIn && sharedId === null && <SavedDiscovery choice={{ sport }} />}
       <PlayCommunity t={t} signedIn={signedIn} sport={sport} />
       {sharedId === null && (
         <div id="opponents" className="scroll-mt-4">

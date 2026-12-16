@@ -785,10 +785,30 @@ its name. With destinations published, the venue's own directions are
 captioned *Directions to the venue*, so they are not read as one
 destination's.
 
+A destination's pin can be typed or placed on a map (*Choose on map*: tap or
+drag the marker, *Remove pin* to clear it). Each pin is saved with how it was
+submitted: a new or moved pin is the venue's own (`venue-submitted`, with the
+form's word for whether it was typed or placed on the map), a pin already on
+record keeps what it had, matched by its coordinates so renaming or reordering
+keeps it, and one saved before this was kept is `unknown`. That is the channel,
+never a claim about where the coordinates came from
+(`arrivalWithProvenance`, `tests/arrival-details.test.ts`).
+
 *Getting here* is on the venue page, on My Booking for a confirmed booking,
-and on the payment return page once paid. A new branch starts with its own
+and on the payment return page once paid. On the venue page the destinations
+with pins are numbered on the venue's map beside its pin; a venue with no pin
+but a Google listing shows that listing's map only where an embed key is
+configured, and its directions link either way. On My Booking it adds the
+facilities the venue reports that help getting there (parking, transit,
+wheelchair access), says when the venue has said nothing about parking, credits
+the address's source where it came from a lookup, and links down to the
+booking's entry instructions; it draws no map there, as My Booking sends no
+referrer ([ADR 0114](../architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md)).
+The payment return page and the next-session card on Home and Play can open a
+map of the venue and its destinations on a tap. A new branch starts with its own
 location and no arrival details (`tests/facilities.test.ts`,
-`tests/components/arrival-and-share.test.tsx`).
+`tests/components/arrival-and-share.test.tsx`, `tests/arrival-map.test.ts`,
+`tests/venue-arrival.test.ts`).
 
 ### Sharing a search with friends
 
@@ -803,3 +823,59 @@ Sharing the link creates no booking or hold (`tests/group-search-links.test.ts`)
 A group settling a date and a court on one link (a date poll, the organiser's
 date, a suggested court, the booking shown to the group, calendar entries and
 restarting after a cancellation) is [group planning](group-planning.md).
+
+## Signed-in player journey
+
+On the marketplace, the front page is the starting point for a player's next activity, not their account settings. Its existing search, usual bookings and favourites remain; signed-in players have contextual shortcuts to My Booking, Play and My activities, and the venue recruitment panel stays out of their home page (the footer remains available). Play uses a personal heading and the existing personal dashboard, with an explicit newcomer state only when that dashboard was successfully loaded and has no items, invitations, competition places or previous hosted game. A shared opponent link still takes precedence.
+
+Classes, court search and Play offer contextual alternatives. The handoff to the game list, class list or court search passes only supported discovery choices (sport, day and selected place where available); area is not passed to the game list. The destination validates its own available sports and date range. Booking codes, payment and access tokens, identities, eligibility and host intent are never carried by the handoff. A host-specific court search has no alternate-mode links. No new matching system or data store is introduced. My Booking leads with actual reservations, then entry pass, usual booking, discovery and a secondary account link. Direct booking links and guest lookup remain unchanged.
+
+The contextual shortcuts are marketplace-only; signed-in state comes from the server where already known or the existing shared session request. Guest or failed session checks do not reveal them. This is a first pass: unified upcoming class and game summaries, saved discovery preferences across visits, and authenticated persona/browser verification remain separate work.
+
+The marketplace Home page now previews the first three real agenda items (including classes, lessons, games, family sessions and timed competition activities) after search and before the usual-booking recommendations. Classes previews the first three upcoming classes/lessons across the account and its authorised family, independent of discovery filters. Both reuse the account agenda's order, labels, destination links and clash flags; the full agenda remains under My activities. The private learning preview endpoint requires a current account and marketplace context, ignores caller-supplied identities, sends no-store responses, and returns only display fields. It refreshes after the enrolment dialog closes. Nothing is shown when there are no items or the preview is unavailable; no scheduling or payment policy changes. The preview read uses confirmed bookings from yesterday onward and the existing agenda reads, not the account's balance/refund/history summary. Query cost and layout stability require authenticated staging verification.
+
+
+### Discovery guidance
+
+On the signed-in marketplace Classes page, established recent play (the same history used by Play, with its minimum two activities) suggests up to three sports that have positive class counts under the current date, area/distance, level and age filters. The player chooses a shortcut; the list never silently filters itself. Newcomers and players without relevant history see the ordinary discovery list. The private history endpoint returns only sport keys, not booking history, and requires a session and marketplace scope. These suggestions do not establish participant eligibility or recommend particular coaches.
+
+Court search now distinguishes ordinary unavailability from the search's known no-venue and party-size causes: no futile date/time changes for the latter two. Where appropriate, changing discovery mode carries sport, date and selected location (area where supported); no host-specific alternative, no implied availability or group eligibility, and no automatic relaxation. The search and class list ignore out-of-order requests; a search error is not an empty result. Handoff coordinates follow the game list sharing precision (three decimal places for named locations, two for unnamed ones), which can slightly change the search radius boundary. Actual alternative-slot availability checks and persistent saved preferences remain separate work.
+
+
+### Saved discovery shortcut
+
+A signed-in marketplace customer can explicitly save one sport and optional broad area on Search, Classes or Play, then reuse it from Home or another discovery page. The shortcut is stored in this browser under the current account ID, not synced to the account. It never stores coordinates, dates, times, participants, tokens or booking references. A near-point search saves the sport only, and the prospective shortcut shows its all-areas scope before saving. The saved shortcut never overrides a URL or automatic defaults: applying it is an explicit action, keeping other current filters on the same page (a change of sport uses the existing search behaviour). Games does not offer an area-specific shortcut because its current page does not support area filters. Replace and remove are explicit. A failed local storage write is reported, not treated as saved. Clearing this browser's site data removes it. Account deletion does not clear device storage automatically. Full account-synchronised preferences and instructor favourites are separate features and will need the normal account data and access lifecycle.
+
+
+### Checked alternative court times
+
+After an ordinary empty marketplace court search, a player can explicitly request alternative times. The validated search request is reused, including sport, duration, area or radius, amenities, court filters, number of places and selected participants. The same availability engine checks earlier/later start windows on the selected day and the original window on up to the next two days, within the booking horizon. At most four sequential probes, 100 reachable courts, 20 results per probe and three displayed alternatives; each comes from a distinct checked window. This is not an exhaustive search and does not expand geography, reduce group size or change booking rules. The special request is private/no-store, rejects invalid participant-session context and is not offered for host, walk-in, storefront, known missing-venue or capacity failures. Results use the same prices and eligibility wording, with links to the existing venue slot flow; no holds are created and booking revalidates all conditions. Filter changes discard the old preview. Errors, workload refusal and no matches in checked windows are distinct states. The limits and latency should be verified in authenticated staging and production-scale tests.
+
+### Proactive pre-arrival on Home and Play (UX-017)
+
+Signed-in marketplace players get one next-session card from the authorised account agenda, independently of discovery filters. Home keeps its search in place, then promotes the next session without repeating it in the compact agenda; Play places it before Your Play, except shared opponent links. Within 24 hours the card is emphasised, and in-progress sessions stay until their end. The client updates the phase each minute and requests a fresh server render at the end. Up to three agenda entries are considered. The venue's *Getting here* note and destinations are reused (with a map opened on a tap), with external directions only to a resolved destination; ladder challenges and unresolved moves do not assume a location. Only the account’s own bookings receive My Booking and eligible entry-section links, never a new access credential; other activities use their existing authorised detail pages. No tracking, routing API, live parking data, background notifications or new storage. Guests and storefronts do not get the card. Verify cancellations, moves, family permissions, time zones, expiry, and mobile/translated UI before deployment.
+
+
+### Contextual post-session follow-up (UX-018)
+
+On signed-in marketplace Home and Play, one recent eligible account booking may be shown below upcoming activities for 72 hours after its end. The bounded read uses account booking ownership, excludes cancelled/no-show/released/unpaid-held/demo/test bookings, and reuses the existing reviewable gate (payment/free booking or verified attendance); this is not a claim that the booker personally attended. Ordinary directly owned court bookings at public live venues can use Book Again, hosted games use the host-only Organise Again flow, and class/lesson bookings lead to same-sport learning discovery. Other bookings get same-sport court discovery. Optional review action uses the existing signed link only when no review exists for that number at that venue; review and booking endpoints still enforce eligibility. The card is dismissible for the mounted page and expires locally; no push/email, new tracking, credential changes, or automatic booking/invitation. Other people’s bookings, joined games without own bookings and standalone competition results are outside this first pass. Verify authorisation, confirmed-email ownership, venue closure, lane privacy, overnight dates, no-shows, already-reviewed visits and shared opponent links before deployment.
+
+
+### Sporting continuity (UX-019)
+
+The existing Your Usual feature is reused on marketplace Home and Play. Court options are filtered against the account’s authorised upcoming agenda (including family commitments), comparing venue-local time as instants before selecting the closest available option. The read fails closed if the agenda cannot be loaded. History excludes known no-shows, released/unpaid holds, test/demo bookings and named participants. For a venue/sport with at least two past reservations, show at most one public open game with a free place on a familiar day within an hour of the usual start, if it fits the agenda and existing game eligibility and block checks. Search is bounded (20 games, at most three eligibility checks per routine, up to three routines); no guarantee of exhaustive results, eligibility at join or travel time. Learning discovery carries sport and area but does not promise a particular class slot. Existing Organise Again and previous-player invitation flows remain the way to reconnect, not a parallel matching engine. No new storage or automatic booking, invitations or notifications. Private/no-store API; storefront retains scoped court options without marketplace game suggestions. Verify browser layout, database compatibility, participant history, time zones and blocked/private/game move cases before merge.
+
+
+### Personal sporting preferences (UX-020)
+
+Marketplace customers can set or reset account-scoped sporting preferences under Settings & data. Choose up to ten sports, days, a preferred start (15-minute increments), duration, a maximum whole-court quote in the installation currency, favourite-venues-only and desired activity types. Empty fields retain existing routine inference. The first offered selected sport precedes history on Home, Play and Games, but an explicit URL choice still wins. Court suggestions use actual availability and the agenda, and respect the maximum quote; game suggestions use the selected days/start and explicit duration, existing eligibility and blocks. Favourite-only filters historical routine venues using the existing visible favourites, rather than creating a new favourites system. Learning and competitive shortcuts are discovery links, not availability or eligibility promises; no automatic filter on ordinary discovery or competition matching. Disabling personalised suggestions hides routine and learning suggestions and post-session follow-ups, and suppresses history-based default sports; booking/arrival, manually saved shortcuts, favourites and explicit filters remain. The preference record is included in account export and cascades on account deletion. No marketing opt-in or new tracking. Check migration numbering against unmerged work and test account isolation, opt-out, explicit URLs, missing offerings, locale, quote boundaries and storefront behaviour.
+
+
+### Starter opportunities (UX-021)
+
+On marketplace Home and Play the existing private Your Usual request can additionally show a starter preview when there is no concrete historical court/game match. No booking history is necessary: explicit sports (up to two) take precedence, or visible saved venues supply sports if none were selected. If neither is present, prompt to set preferences. A bounded public-venue sample prefers saved favourites (at most six venues per sport); favourite-only is strict, and no location is inferred. Court options use the actual availability engine, preferred weekdays, ±60-minute start window if set, selected length or an explicitly labelled 60-minute default, whole-court quote cap, and the account agenda. No per-place, game-priced or provisional-lane court options. Open games use existing capacity, eligibility, pending-move and blocking checks. Class previews are scheduled, not full, unrestricted age/gender, not in student priority windows, and agenda-compatible. Class enrolment rules still apply. At most one court, game and class; bounded to three court date probes per sport within 14 days, 24 game/class rows per sport and three game eligibility checks. Favourite-only never widens; no near-me claim, no automatic join/hold, no new storage. No match means none found in this bounded preview, not an exhaustive search; ordinary discovery and settings links remain available. Failed agenda or read is unavailable, not a claim of no availability. Validate SQL/migration, account isolation, quote boundaries, date/time zones, favourites, age/priority/blocks and responsive presentation before deployment.
+
+
+### Player journey consolidation (UX-022)
+
+Home keeps its search first and the upcoming-session card immediately below it, with optional preferences collapsed, account links later, and past-session suggestions subordinate to upcoming activity. Play keeps shared opponent links, arrival and outstanding tasks ahead of mode discovery; exact already-promoted non-actionable rows are hidden, never payment/deadline/move or named family tasks. The exact hosted-game rebooking duplicate is removed when a recent follow-up exists. Optional routine/starter previews on Play load on first expansion only; Home remains proactive. Classes keeps its upcoming learning first but moves filters before secondary discovery and saved coaches below class results; Search and Classes suppress exact duplicate cross-mode links already present in recovery. Marketplace My Booking is for bookings, entry and lookup, not a duplicate routine feed; storefront behaviour is retained. Existing session identity requests remain shared by the signed-in helper. Routine reads now apply live listing, access and blocked-number checks; named participant bookings are excluded from history. No migration or new recommendation engine.

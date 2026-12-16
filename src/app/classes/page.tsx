@@ -1,4 +1,5 @@
 "use client";
+import { LocationAttribution } from "@/components/LocationAttribution";
 
 import { readJson } from "@/lib/read-response";
 import { useManagedPeople, useStartingWho, WhoTakesPart, whoBody } from "@/components/WhoTakesPart";
@@ -25,6 +26,12 @@ import Link from "next/link";
 import { ClassSession, Sport } from "@/lib/types";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { signedInUser } from "@/components/signed-in";
+import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import { SavedDiscovery } from "@/components/SavedDiscovery";
+import { useFavouriteCoaches, CoachSaveButton, SavedCoaches, type CoachFavourites } from "@/components/FavouriteCoaches";
+import { UpcomingLearning } from "@/components/UpcomingActivityPreview";
+import { LearningSuggestions } from "@/components/LearningSuggestions";
+import { journeyHref } from "@/lib/player-journey";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
@@ -36,7 +43,9 @@ import { agesWords, ClassFacts } from "@/components/ClassFacts";
 import { CLASS_AGE_MAX, hasAgeRange } from "@/lib/class-details-shared";
 import type { Level } from "@/lib/games";
 import { DateWords } from "@/components/DateWords";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { PLAYER_PAGE, PLAYER_RECORD, PLAYER_PANEL, PLAYER_SECTION_TITLE, PLAYER_LINK, playerChip } from "@/components/ui/player-surface";
+import { PlayerHeading } from "@/components/ui/PlayerHeading";
 import { announce } from "@/components/ui/Announcer";
 import { sourceQuery } from "@/lib/booking-source";
 import type { PublicCoach } from "@/lib/coach-finder";
@@ -65,6 +74,7 @@ function dateLabel(t: T, date: string): string {
  */
 export default function ClassesPage() {
   const t = useT();
+  const favourites = useFavouriteCoaches();
   const today = todayISO();
   const dates = Array.from({ length: 14 }, (_, i) => addDays(today, i));
   const [sport, setSport] = useState<Sport | "">("");
@@ -112,6 +122,7 @@ export default function ClassesPage() {
     if (start.level) setLevel(start.level);
     // A place, as the front page hands a search over (ADR 0096).
     if (start.near) setNear(start.near);
+    else if (q.get("area")) setArea(q.get("area")!.slice(0, 80));
     const a = q.get("age");
     if (a && /^\d{1,2}$/.test(a)) setAge(a);
     // What a coach teaches, as a shared link may give it (B142).
@@ -182,8 +193,11 @@ export default function ClassesPage() {
       });
   }, [placeParams, coachLanguage, coachLevel, coachAges, coachFormat]);
 
+  const classVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++classVersion.current;
     setError(null);
+    setClasses(null);
     const params = placeParams();
     if (level) params.set("level", level);
     const ageN = age.trim() === "" ? null : Number(age);
@@ -194,6 +208,7 @@ export default function ClassesPage() {
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("classes.loadFailed"));
+      if (version !== classVersion.current) return;
       setClasses(data.classes);
       setSports(data.sports ?? []);
       setAreas(data.areas ?? []);
@@ -202,6 +217,7 @@ export default function ClassesPage() {
       setLevels(data.levels ?? []);
       setAgeRanged(data.ageRanged === true);
     } catch (err) {
+      if (version !== classVersion.current) return;
       setError(err instanceof Error ? err.message : t("classes.loadFailed"));
       setClasses(null);
     }
@@ -252,16 +268,14 @@ export default function ClassesPage() {
   const levelChips = level && !levels.some((l) => l.level === level) ? [...levels, { level, count: 0 }] : levels;
   // The sport chosen stays on offer to be let go of, even where it has none now.
   const sportChips = sport && !allSports.some((s) => s.sport === sport) ? [...allSports, { sport, count: 0 }] : allSports;
-  const chip = (on: boolean) =>
-    `shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition ${
-      on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
-    }`;
+  const chip = playerChip;
 
   useEffect(() => {
     if (ready) loadCoaches();
   }, [loadCoaches, ready]);
   useEffect(() => {
     if (ready) load();
+    return () => { classVersion.current++; };
   }, [load, ready]);
   const coachFiltered = coachLanguage !== "" || coachLevel !== "" || coachAges !== "" || coachFormat !== "";
 
@@ -272,21 +286,19 @@ export default function ClassesPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("classes.title")}</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          {t("classes.intro")}
-        </p>
+    <div className={PLAYER_PAGE}>
+      <PlayerHeading title={t("classes.title")} description={t("classes.intro")}>
+        <a href="#class-discovery" className={`${PLAYER_LINK} mr-4`}>{t("journey.browseClasses")} <span aria-hidden="true">↓</span></a>
         {/* Coaching is below the classes: one tap to it, saying how many. */}
         {coaches.length > 0 && (
           <a href="#coaching" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-2" data-testid="coaching-jump">
             🎓 {t.plural("classes.coachesJump", Math.max(coachTotal, coaches.length))}
           </a>
         )}
-      </div>
+      </PlayerHeading>
 
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <UpcomingLearning enrolling={enrolling !== null} />
+      <div id="class-discovery" className={`${PLAYER_RECORD} scroll-mt-20 space-y-3`}>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("quick.sport")}>
           <button onClick={() => setSport("")} aria-pressed={sport === ""} className={chip(sport === "")}>
             {t("classes.all")}
@@ -311,6 +323,8 @@ export default function ClassesPage() {
           </div>
         )}
         <NearPicker value={near} onChange={setNear} />
+        {ready && <LearningSuggestions facets={!sport && !error && classes !== null ? sports : []} onPick={setSport} />}
+        {ready && <SavedDiscovery choice={{ sport, area, near }} onApply={(saved) => { setSport(saved.sport as Sport); setNear(null); setArea(saved.area); }} />}
         {/* A level, and an age a class suits, offered only where some class says one (ADR 0082). */}
         {levelChips.length > 0 && (
           <div className="flex flex-wrap gap-2" role="group" aria-label={t("cdt.filter.level")} data-testid="class-levels">
@@ -349,7 +363,7 @@ export default function ClassesPage() {
       )}
 
       {classes === null ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500">
+        <div className={`${PLAYER_PANEL} p-8 text-center text-fg-muted`}>
           {t("classes.loading")}
         </div>
       ) : classes.length === 0 && coaches.length > 0 ? (
@@ -370,17 +384,18 @@ export default function ClassesPage() {
           title={sport ? t("classes.noneFor", { sport: sportLabel(t, sport).toLowerCase() }) : t("classes.none")}
           sport={sport || undefined}
           glyph="category/studio"
-          body={!filtered && listYourClasses ? t("classes.hostBody") : undefined}
+          body={!filtered && listYourClasses && favourites.confirmedGuest ? t("classes.hostBody") : undefined}
           actions={
             filtered
               ? [
                   { label: t("classes.seeAll"), onClick: showEverything },
-                  { label: t("acct.bookOne"), href: sport ? `/search?sport=${encodeURIComponent(sport)}` : "/search" },
+                  { label: t("acct.bookOne"), href: journeyHref("/search", { sport, date, near, area }) },
+                  { label: t("games.title"), href: journeyHref("/games", { sport, date, near, area }) },
                 ]
               : [
                   { label: t("acct.bookOne"), href: "/search" },
                   { label: t("games.title"), href: "/games" },
-                  ...(listYourClasses ? [{ label: t("classes.hostAction"), href: "/list-your-venue" }] : []),
+                  ...(listYourClasses && favourites.confirmedGuest ? [{ label: t("classes.hostAction"), href: "/list-your-venue" }] : []),
                 ]
           }
         />
@@ -397,7 +412,7 @@ export default function ClassesPage() {
                   return (
                     <li
                       key={session.id}
-                      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex sm:items-center sm:gap-3"
+                      className={`${PLAYER_RECORD} sm:flex sm:items-center sm:gap-3`}
                       data-testid="class-card"
                     >
                       {/* On a phone the time sits in a narrow column beside the class, and the price and Enrol share the
@@ -409,8 +424,8 @@ export default function ClassesPage() {
                           {t("classes.to", { time: formatHour(session.endHour, t.locale) })}
                         </div>
                       </div>
-                      <div className="min-w-0 flex-1 sm:min-w-[12rem]">
-                        <div className="font-medium">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-fg break-words">
                           <ActivityGlyph sport={session.sport} /> {session.name}
                           {session.who !== "anyone" && (
                             <span className="ml-2 rounded-full bg-fuchsia-50 px-2 py-0.5 text-xs font-medium text-fuchsia-800">
@@ -418,7 +433,7 @@ export default function ClassesPage() {
                             </span>
                           )}
                         </div>
-                        <div className="text-sm text-slate-500">
+                        <div className="text-sm text-fg-muted">
                           {/* What it is, by the activity's own name, then who leads it and where. */}
                           {sportLabel(t, session.sport)} · {t("classes.with", {
                             instructor: session.instructor,
@@ -427,10 +442,11 @@ export default function ClassesPage() {
                           })}
                           {session.distanceKm !== undefined && ` · ${t("near.away", { km: session.distanceKm })}`}
                         </div>
+                        <LocationAttribution source={session.locationCredit} />
                         <ClassFacts t={t} session={session} today={today} />
                       </div>
                       </div>
-                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 sm:mt-0 sm:justify-end sm:border-0 sm:pt-0">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 sm:mt-0 sm:justify-end sm:border-0 sm:pt-0">
                       <div className="text-sm sm:text-right">
                         {/* Its price in its own unit: a place for one person at one session. */}
                         <div className="font-bold" data-testid="class-price">{session.price === 0 ? t("price.free") : t("classes.perPerson", { price: money(session.price) })}</div>
@@ -440,16 +456,9 @@ export default function ClassesPage() {
                             : t("classes.left", { left, capacity: session.capacity })}
                         </div>
                       </div>
-                      <button
-                        onClick={() => setEnrolling(session)}
-                        className={`min-h-11 rounded-lg px-5 py-2 text-sm font-semibold transition sm:min-h-0 sm:px-4 ${
-                          left === 0
-                            ? "border border-brand-600 text-brand-700 hover:bg-brand-50"
-                            : "bg-brand-600 text-white hover:bg-brand-700"
-                        }`}
-                      >
+                      <Button onClick={() => setEnrolling(session)} variant={left === 0 ? "secondary" : "primary"} size="lg">
                         {left === 0 ? t("classes.joinWaitlist") : t("classes.enrol")}
-                      </button>
+                      </Button>
                       </div>
                     </li>
                   );
@@ -460,10 +469,12 @@ export default function ClassesPage() {
         </div>
       )}
 
+      <SavedCoaches favourites={favourites} />
       {(coaches.length > 0 || coachFiltered) && (
         <CoachList
           t={t}
           coaches={coaches}
+          favourites={favourites}
           sport={sport}
           listed={listYourClasses}
           more={coachNext !== null ? { busy: coachMore, onMore: () => void moreCoaches() } : null}
@@ -481,6 +492,7 @@ export default function ClassesPage() {
         />
       )}
 
+      {ready && <PlayerJourneyLinks page="classes" choice={{ sport, date, near, area }} alreadyOffered={!error && classes?.length === 0 && coaches.length === 0 ? (filtered ? [journeyHref("/search", { sport, date, near, area }), journeyHref("/games", { sport, date, near, area })] : ["/search", "/games"]) : []} />}
       {enrolling && (
         <EnrolModal
           t={t}
@@ -512,6 +524,7 @@ function dayHeading(t: T, date: string, today: string): string {
 function CoachList({
   t,
   coaches,
+  favourites,
   sport,
   listed,
   more,
@@ -519,6 +532,7 @@ function CoachList({
 }: {
   t: T;
   coaches: PublicCoach[];
+  favourites: CoachFavourites;
   sport: Sport | "";
   listed: boolean;
   /** More coaches than shown match: the next page, added under these (B142). */
@@ -534,7 +548,7 @@ function CoachList({
   return (
     <section id="coaching" aria-labelledby="coaching-title" className="scroll-mt-20 space-y-3">
       <div>
-        <h2 id="coaching-title" className="text-xl font-bold">
+        <h2 id="coaching-title" className={PLAYER_SECTION_TITLE}>
           🎓 {t("coach.title")}
         </h2>
         <p className="mt-1 text-sm text-slate-600">{t("coach.intro")}</p>
@@ -551,8 +565,8 @@ function CoachList({
       )}
       <ul className="grid gap-3 sm:grid-cols-2" data-testid="coach-cards">
         {coaches.map((c) => (
-          <li key={c.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="coach-card">
-            <h3 className="font-semibold">{c.name}</h3>
+          <li key={c.id} className={`${PLAYER_RECORD} flex flex-col`} data-testid="coach-card">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{c.name}</h3><CoachSaveButton coach={c} favourites={favourites} /></div>
             <p className="text-sm text-slate-700">
               {c.sports.map((s, i) => (
                 <span key={s}>
@@ -566,6 +580,7 @@ function CoachList({
               {c.venueArea && ` (${c.venueArea})`}
               {c.distanceKm !== undefined && ` · ${t("near.away", { km: c.distanceKm })}`}
             </p>
+            <LocationAttribution source={c.locationCredit} />
             {/* The coach's own fee, and the court or space apart from it: a lesson's total is both (B141). */}
             <p className="mt-1 text-sm font-semibold text-brand-700" data-testid="coach-rate">
               {t("coach.cardFee", { amount: money(c.rate) })}
@@ -665,7 +680,7 @@ function CoachFilters({ t, filters }: { t: T; filters: CoachFilterChoices }) {
       </div>
     );
   return (
-    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="coach-filters">
+    <div className={`${PLAYER_RECORD} space-y-2`} data-testid="coach-filters">
       {row("language", t("coach.f.languages"), filters.language, filters.setLanguage, languages.map((r) => ({ value: r.language, text: teachingLanguageName(r.language, t.locale), count: r.count })))}
       {row("level", t("coach.f.levels"), filters.level, filters.setLevel, levels.map((r) => ({ value: r.level, text: t(`games.level.${r.level}`), count: r.count })))}
       {row("ages", t("coach.f.ages"), filters.ages, filters.setAges, ageGroups.map((r) => ({ value: r.ages, text: t(`coach.f.age.${r.ages}`), count: r.count })))}

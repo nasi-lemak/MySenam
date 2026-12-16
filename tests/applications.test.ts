@@ -496,3 +496,66 @@ describe("the routes", () => {
     expect(approved.status).toBe(200);
   });
 });
+
+
+describe("Google-only venue onboarding", () => {
+  it("can register, set up courts, request publication and be manually approved without coordinates", async () => {
+    const asked = await askToGoLive({ lat: null, lng: null, googlePlaceId: "ChIJGoogleOnlyExample" });
+    expect(asked.pin).toBeNull();
+    expect(asked.googlePlaceId).toBe("ChIJGoogleOnlyExample");
+    expect(asked.status).toBe("pending");
+    expect((await approveApplication(asked.id, ownerId, "auto")).ok).toBe(false);
+    expect((await approveApplication(asked.id, ownerId, ALL_CHECKS)).ok).toBe(true);
+    const venue = (await listVenues()).find(v => v.id === asked.venueId)!;
+    expect(venue).toMatchObject({ lat: null, lng: null, googlePlaceId: "ChIJGoogleOnlyExample" });
+    expect((await goLiveStatus(venue.id))?.state).toBe("live");
+    expect((await listVenuePage({ pageSize: 100 })).venues.some(v => v.id === venue.id)).toBe(true);
+  });
+  it("rejects incomplete or invalid coordinate pairs even with a listing ID", async () => {
+    expect((await apply({ lat: null, lng: 101.7, googlePlaceId: "ChIJExample" })).ok).toBe(false);
+    expect((await apply({ lat: 51.5, lng: -0.12, googlePlaceId: "ChIJExample" })).ok).toBe(false);
+    expect((await apply({ lat: null, lng: null, googlePlaceId: "https://example.com" })).ok).toBe(false);
+  });
+});
+
+
+describe("supplemental venue addresses", () => {
+  it("preserves optional details from a Google-only application through publication", async () => {
+    const details = { building: "Example Sports Complex", unit: "#02-05", floor: "Level 2", postcode: "50000" };
+    const asked = await askToGoLive({ lat: null, lng: null, googlePlaceId: "ChIJAddressExample", addressDetails: details });
+    expect(asked.addressDetails).toEqual(details);
+    expect((await approveApplication(asked.id, ownerId, ALL_CHECKS)).ok).toBe(true);
+    const venue = (await listVenues()).find(v => v.id === asked.venueId)!;
+    expect(venue.addressDetails).toEqual(details);
+    expect(venue.address).toBe(asked.address);
+    await getDb().prepare("UPDATE venues SET address = ? WHERE id = ?").run("14 Jalan Example", venue.id);
+    expect((await listVenues()).find(v => v.id === venue.id)?.addressDetails).toBeNull();
+  });
+  it("rejects invalid optional postcodes and provider payloads", async () => {
+    expect((await apply({ addressDetails: { postcode: "123456" } })).ok).toBe(false);
+    expect((await apply({ addressDetails: { googlePlaceId: "ChIJWrong" } })).ok).toBe(false);
+  });
+});
+
+describe("private address-only setup", () => {
+  it("creates a private draft without a map provider or pin but blocks publication even with a court", async () => {
+    const result = await apply({ lat: null, lng: null, locationLater: true });
+    if (!result.ok) throw new Error(result.error);
+    if (result.emailSent) expect(await confirmApplicationEmail(linkToken())).toBe("confirmed");
+    const a = (await applicationById(result.application.id))!;
+    expect(a.pin).toBeNull();
+    expect(a.status).toBe("draft");
+    const id = a.venueId!;
+    expect((await createCourt({ venueId: id, name: "Court 1", sport: "badminton", offPeakRate: 15, peakRate: 25 })).ok).toBe(true);
+    const manager = (await authenticateAdmin(a.email, "a long enough password"))!;
+    expect((await requestGoLive(manager, id)).ok).toBe(false);
+    expect((await goLiveStatus(id))?.request?.status).toBe("draft");
+    expect((await listVenuePage({ pageSize: 100 })).venues.some(v => v.id === id)).toBe(false);
+  });
+  it("requires an explicit boolean opt-in and still rejects malformed or foreign pins", async () => {
+    expect((await apply({ lat: null, lng: null, locationLater: "true" })).ok).toBe(false);
+    expect((await apply({ lat: null, lng: 101.7, locationLater: true })).ok).toBe(false);
+    expect((await apply({ lat: 51.5, lng: -0.12, locationLater: true })).ok).toBe(false);
+    expect((await apply({ lat: null, lng: null, locationLater: true, quickFillToken: "invalid" })).ok).toBe(false);
+  });
+});

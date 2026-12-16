@@ -1,3 +1,4 @@
+import { locationCredit } from "@/lib/independent-location";
 import { myBookingView } from "@/lib/my-booking-view";
 import { isActivity } from "@/lib/activities";
 import { NextRequest, NextResponse } from "next/server";
@@ -885,7 +886,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
       // Courts booked together: each one's name, for the confirmation's list.
       ...(group ? { courtNames: Object.fromEntries(await Promise.all(group.map(async (id) => [id, await shownCourtName((await getCourt(id))?.name ?? "")]))) } : {}),
       // Its address and pin too: what the booking is shared with (WhatsApp, a calendar) says where to go.
-      venue: { id: venue.id, name: venue.name, area: venue.area, timeZone: venue.timeZone, address: venue.address || null, lat: venue.lat ?? null, lng: venue.lng ?? null },
+      venue: { id: venue.id, name: venue.name, area: venue.area, timeZone: venue.timeZone, address: venue.address || null, lat: venue.lat ?? null, lng: venue.lng ?? null, googlePlaceId: venue.googlePlaceId ?? null, locationCredit: locationCredit(venue.independentLocation) },
       // A lesson: its coach, named or assigned by the venue, for the confirmation.
       lessonCoach,
       payOnline: !account && (await takesPaymentOnline(venue.id)),

@@ -8,7 +8,10 @@ import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { createResources } from "../src/lib/resources";
 import { cancelUserBooking, createBooking, createVenue } from "../src/lib/store";
-import { addDays, dayOfWeek, todayISO } from "../src/lib/time";
+import { addDays, dayOfWeek, slotStartsAt, todayISO } from "../src/lib/time";
+import { savePlayerPreferences } from "../src/lib/player-preferences-read";
+import { defaultPreferences } from "../src/lib/player-preferences";
+import { addFavourite } from "../src/lib/favourites";
 import { usualFor, usualOptions, type Usual } from "../src/lib/usual";
 
 /**
@@ -119,6 +122,14 @@ describe("where an account usually plays", () => {
     expect(options[1]).toMatchObject({ date: addDays(next, 7), startMin: 20 * 60 });
   });
 
+  it("skips a whole busy day before choosing the next real option", async () => {
+    later();
+    const usual: Usual = { venueId: pitch, venueName: "Usual Pitch", venueArea: "Ipoh", sport: "futsal", startMin: 18 * 60, minutes: 60, weekdays: [], times: 2 };
+    const busy = [{ startsAt: slotStartsAt(AFTER, 0, "Asia/Kuala_Lumpur").getTime(), endsAt: slotStartsAt(AFTER, 24, "Asia/Kuala_Lumpur").getTime() }];
+    const options = await usualOptions(usual, 3, busy);
+    expect(options.map(o => o.date)).toEqual([addDays(AFTER, 1), addDays(AFTER, 2), addDays(AFTER, 3)]);
+  });
+
   it("with no usual days, looks at every day", async () => {
     later();
     const usual: Usual = { venueId: pitch, venueName: "Usual Pitch", venueArea: "Ipoh", sport: "futsal", startMin: 18 * 60, minutes: 60, weekdays: [], times: 1 };
@@ -142,5 +153,29 @@ describe("GET /api/my/usual", () => {
       ["Usual Hall", true],
       ["Usual Pitch", true],
     ]);
+  });
+});
+
+
+describe("starter opportunity preview", () => {
+  it("uses an explicitly saved public venue without any booking history, and respects opt-out", async () => {
+    const newcomer = await account();
+    later();
+    vi.stubEnv("MYSENAM_MARKETPLACE", "on");
+    try {
+      const ask = () => usualRoute(new NextRequest("http://localhost/api/my/usual?opportunities=1", { headers: { cookie: newcomer.cookie } }));
+      await savePlayerPreferences(newcomer.id, { ...defaultPreferences(), sports: ["badminton"], favouriteOnly: true, startMin: 1200, minutes: 60, maxCourtPrice: 20, activities: ["court"] });
+      expect((await (await ask()).json()).starter.status).toBe("none");
+      expect((await addFavourite(newcomer.id, hall)).ok).toBe(true);
+      const res = await ask();
+      expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+      const body = await res.json();
+      expect(body.usual).toEqual([]);
+      expect(body.starter.status).toBe("matches");
+      expect(body.starter.rows).toHaveLength(1);
+      expect(body.starter.rows[0]).toMatchObject({ kind: "court", venue: "Usual Hall", favourite: true, sport: "badminton", price: 20 });
+      await savePlayerPreferences(newcomer.id, { ...defaultPreferences(), enabled: false });
+      expect(await (await ask()).json()).toEqual({ usual: [] });
+    } finally { vi.unstubAllEnvs(); }
   });
 });

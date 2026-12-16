@@ -13,6 +13,8 @@ import { region } from "@/lib/region";
 import { getSessionUser } from "@/lib/auth";
 import { readTaking } from "@/lib/eligibility";
 import { MAX_NAMED } from "@/lib/participant-bookings";
+import { findAlternativeSlots, ALTERNATIVE_COURT_LIMIT } from "@/lib/alternative-slots";
+import { isMarketplace } from "@/lib/mode";
 
 export const dynamic = "force-dynamic";
 
@@ -34,12 +36,14 @@ export async function GET(req: NextRequest) {
   // anybody else (lib/eligibility.ts). Without `taking` the results are the
   // public ones, as for anybody.
   const asked = params.get("taking");
+  const alternatives = params.get("alternatives") === "1";
   const user = asked ? await getSessionUser(req) : null;
   const taking = user ? readTaking(asked, user.id) : null;
   const json = (body: unknown, init?: { status?: number }) =>
-    asked !== null
+    asked !== null || alternatives
       ? NextResponse.json(body, { ...init, headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } })
       : NextResponse.json(body, init);
+  if (alternatives && asked !== null && !taking) return json({ error: "Please sign in again." }, { status: 401 });
   // `sport=futsal`, or words for it: `q=takraw` finds sepak takraw, `q=spin` cycling.
   let sport = params.get("sport");
   if (!sport && params.get("q")) {
@@ -79,12 +83,23 @@ export async function GET(req: NextRequest) {
   const walkInOnly = params.get("walkIn") === "1";
 
   // On a storefront, only its venues.
-  const venueIds = (await storefrontForRequest(req))?.venueIds;
+  const storefront = await storefrontForRequest(req);
+  const venueIds = storefront?.venueIds;
+  if (alternatives && (!isMarketplace() || storefront || walkInOnly)) return json({ error: "Not available." }, { status: 404 });
   // Near a point (`near=lat,lng&km=10`) is a where of its own, instead of an area.
   const near = readNear(params.get("near"), params.get("km")) ?? undefined;
   if (params.get("near") && !near)
     return json({ error: `That location is not in ${region().name}.` }, { status: 400 });
   const area = near ? undefined : params.get("area") || undefined;
+  if (alternatives) {
+    // Even an area-scoped request must meet this stricter budget. One explicit request, at most four sequential probes.
+    if ((await countSearchCourts({ sport: sport as Sport, area, venueIds, near })) > ALTERNATIVE_COURT_LIMIT)
+      return json({ alternatives: [], limited: true });
+    const wanted = readFacilityFilters(params.get("has"));
+    const slots = await findAlternativeSlots({ sport: sport as Sport, date, fromMin, toMin, minutes, area, venueIds, near,
+      amenities: wanted.amenities, courtFilters: wanted.courts, ...(taking ? { taking } : {}), ...(people > 1 ? { places: people } : {}) }, todayISO(), searchAvailability);
+    return json({ alternatives: slots, limited: false });
+  }
   const areas = await listAreas(venueIds);
 
   // Across a whole marketplace, every free hour on every court in the

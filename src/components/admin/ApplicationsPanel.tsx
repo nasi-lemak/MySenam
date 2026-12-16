@@ -1,4 +1,6 @@
 "use client";
+import { LocationAttribution } from "@/components/LocationAttribution";
+import { displayVenueAddress } from "@/lib/venue-address";
 
 import { readJson } from "@/lib/read-response";
 import dynamic from "next/dynamic";
@@ -6,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { EmailCheck, VenueApplication } from "@/lib/applications";
 import { REVIEW_CHECKS, type ReviewCheck } from "@/lib/review-checks";
 import { googleMapsLink, streetViewLink } from "@/components/PinMap";
+import { GoogleVenueMap } from "@/components/GoogleVenueMap";
 import { money } from "@/lib/region";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
@@ -163,11 +166,12 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
                     )}
                   </div>
                   <div className="text-sm text-slate-600">
-                    {a.area} · {a.address} ·{" "}
+                    {a.area} · {displayVenueAddress(a.address, a.addressDetails)} ·{" "}
                     <a href={`tel:${a.venuePhone.replace(/[^+\d]/g, "")}`} className="underline">
                       {a.venuePhone}
                     </a>
                   </div>
+                  <LocationAttribution source={a.locationCredit} />
                   <div className="mt-1 text-sm text-slate-600">
                     {a.contactName} · <span className="font-mono text-xs">{a.email}</span> ·{" "}
                     {t("app.asked", { date: clock.day(a.createdAt) })}
@@ -294,6 +298,7 @@ function Evidence({ a }: { a: VenueApplication }) {
           </p>
         )}
       </div>
+      {a.googlePlaceId && <GoogleVenueMap placeId={a.googlePlaceId} address={a.address} />}
       {a.pin && (
         <div>
           <PinMap pin={a.pin} found={a.found} height={200} />

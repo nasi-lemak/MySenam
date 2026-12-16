@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import type * as Leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { region } from "@/lib/region";
@@ -8,11 +9,32 @@ import { BRAND } from "@/lib/brand-colours";
 import { TAP } from "@/components/ui/Button";
 import { useT } from "@/components/Language";
 import { MAP, tileLayerOptions } from "@/lib/map-config";
+import { VECTOR_MAP_ENABLED } from "@/lib/vector-map-config";
 
 export interface MapPoint {
   lat: number;
   lng: number;
 }
+
+/** A numbered, read-only destination: a car park or an entrance beside the venue's pin. */
+export interface MapDestination extends MapPoint {
+  label: string;
+}
+
+export interface PinMapProps {
+  pin: MapPoint | null;
+  onPin?: (p: MapPoint) => void;
+  found?: MapPoint | null;
+  /** Fly here whenever it changes — an address just looked up, say. */
+  focus?: MapPoint | null;
+  height?: number;
+  /** Numbered, read-only destinations, in the same order as the list beside the map. */
+  destinations?: readonly MapDestination[];
+}
+
+// MapLibre, drawn only where the install opts in (`NEXT_PUBLIC_MYSENAM_MAP_RENDERER=maplibre`, lib/vector-map-config.ts):
+// its own chunk, fetched only then; should it fail to start, the Leaflet map below takes its place.
+const VectorPinMap = dynamic(() => import("./VectorPinMap"), { ssr: false });
 
 const STREET_ZOOM = MAP.streetZoom;
 const NEAR_PX = MAP.nearPx;
@@ -44,21 +66,25 @@ const PIN_HTML = `<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="t
  * and keep working. No page that sends no referrer (`sendsNoReferrer`: My
  * Booking, a plan's or an invitation's link) carries it, so no tile is fetched
  * from another site there (tests/map-config.test.ts).
+ *
+ * An install that opts in to vector tiles draws it with MapLibre instead (components/VectorPinMap.tsx), with the same
+ * props; Leaflet is the default and the fallback.
  */
-export default function PinMap({
+export default function PinMap(props: PinMapProps) {
+  const [fallback, setFallback] = useState(false);
+  const fail = useCallback(() => setFallback(true), []);
+  if (!VECTOR_MAP_ENABLED || fallback) return <LeafletPinMap {...props} />;
+  return <VectorPinMap {...props} onFailure={fail} />;
+}
+
+function LeafletPinMap({
   pin,
   onPin,
   found,
   focus,
   height = 260,
-}: {
-  pin: MapPoint | null;
-  onPin?: (p: MapPoint) => void;
-  found?: MapPoint | null;
-  /** Fly here whenever it changes — an address just looked up, say. */
-  focus?: MapPoint | null;
-  height?: number;
-}) {
+  destinations,
+}: PinMapProps) {
   const box = useRef<HTMLDivElement>(null);
   const lib = useRef<typeof Leaflet | null>(null);
   const map = useRef<Leaflet.Map | null>(null);
@@ -75,7 +101,7 @@ export default function PinMap({
   const [near, setNear] = useState(false);
 
   // Where it opens: on the pin, on what the address found, or on the country.
-  const start = useRef(pin ?? focus ?? found ?? null);
+  const start = useRef(pin ?? focus ?? found ?? destinations?.[0] ?? null);
 
   useEffect(() => {
     if (near) return;
@@ -172,6 +198,29 @@ export default function PinMap({
     if (!editable && pinLat !== undefined && pinLng !== undefined)
       m.fitBounds(L.latLngBounds([pinLat, pinLng], [foundLat, foundLng]), { padding: [30, 30], maxZoom: STREET_ZOOM });
   }, [ready, foundLat, foundLng, pinLat, pinLng, editable]);
+
+  useEffect(() => {
+    const L = lib.current;
+    const m = map.current;
+    if (!ready || !L || !m || !destinations?.length || editable) return;
+    const layer = L.layerGroup().addTo(m);
+    const points: Leaflet.LatLngTuple[] = [];
+    destinations.forEach((destination, i) => {
+      const at: Leaflet.LatLngTuple = [destination.lat, destination.lng];
+      points.push(at);
+      const icon = L.divIcon({
+        html: String(i + 1),
+        className: "rounded-full bg-brand-700 text-white font-bold text-center leading-7 border-2 border-white shadow",
+        iconSize: [28, 28], iconAnchor: [14, 14],
+      });
+      L.marker(at, { icon, title: destination.label, alt: destination.label }).addTo(layer);
+    });
+    // With the venue's own pin, the view takes it in too.
+    if (pinLat !== undefined && pinLng !== undefined) points.push([pinLat, pinLng]);
+    if (points.length === 1) m.setView(points[0], STREET_ZOOM);
+    else m.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: STREET_ZOOM });
+    return () => { layer.remove(); };
+  }, [ready, destinations, editable, pinLat, pinLng]);
 
   const [focusLat, focusLng] = [focus?.lat, focus?.lng];
   useEffect(() => {

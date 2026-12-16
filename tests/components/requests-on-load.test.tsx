@@ -37,7 +37,7 @@ import PinMap from "../../src/components/PinMap";
 import MyBookingClient from "../../src/app/my-booking/MyBookingClient";
 import { myBookingStartOf } from "../helpers/my-booking-start";
 import { ApprovalsReview, RevocationFlags } from "../../src/components/admin/ApprovalsPanel";
-import { forgetSignedInUser } from "../../src/components/signed-in";
+import { forgetSignedInUser, signedInUser } from "../../src/components/signed-in";
 
 /** One game tomorrow on the account's agenda, as the summary carries it. */
 const oneItemAgenda = () =>
@@ -445,5 +445,19 @@ describe("requests that can wait or go (B98)", () => {
     await open();
     expect(screen.getByText(/Before you book/)).toBeTruthy();
     expect(urls.filter((u) => u.startsWith("/api/venues/1/terms"))).toHaveLength(1);
+  });
+});
+
+
+describe("confirmed customer session", () => {
+  it("does not mistake an error response for a guest and retries after failure", async () => {
+    forgetSignedInUser();
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({ error: "Unavailable" }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ user: null }) });
+    vi.stubGlobal("fetch", fetcher);
+    await expect(signedInUser("/search")).rejects.toThrow();
+    await expect(signedInUser("/search")).resolves.toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 });

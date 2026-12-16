@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 process.env.MYSENAM_DB = ":memory:";
 process.env.MYSENAM_MARKETPLACE = "on";
@@ -7,7 +7,7 @@ process.env.MYSENAM_GEOCODER = "off";
 import { NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE, authenticateAdmin, createAdmin, createAdminSession, type Admin } from "../src/lib/admin-auth";
 import { listActivity } from "../src/lib/activity";
-import { addBranch, submitApplication } from "../src/lib/applications";
+import { addBranch, goLiveMissing, submitApplication } from "../src/lib/applications";
 import { createAddon } from "../src/lib/addons";
 import { updatePolicy } from "../src/lib/booking-policy";
 import { COPIED_TABLES, VENUE_SETTINGS } from "../src/lib/branch-copy";
@@ -23,6 +23,9 @@ import { setSportRules } from "../src/lib/sport-rules";
 import { createBooking, createCourt, getAvailability, getCourt, issuePass, quoteFor, setPaymentStatus } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { setWaiver } from "../src/lib/waivers";
+import { changeVenueGoogleLocation, disconnectVenueGoogleLocation, venueGoogleLocation } from "../src/lib/venue-google-location";
+import { directionsUrl } from "../src/lib/booking-links";
+import { POST as googleLocationPost } from "../src/app/api/admin/venues/[id]/google-location/route";
 import { POST as branchesPost } from "../src/app/api/admin/branches/route";
 
 /**
@@ -246,5 +249,148 @@ describe("starting a branch from another's set-up", () => {
     const added = await addBranch(manager, { ...branch("Copy Two"), copyFrom: source });
     if (!added.ok) throw new Error(added.error);
     expect(added.copied).toMatchObject({ courts: 3, skippedCourts: ["Climbing wall"] });
+  });
+});
+
+
+describe("Google-first branch and venue location", () => {
+  it("creates a branch without GPS and never copies the source listing", async () => {
+    await getDb().prepare("UPDATE venues SET google_place_id = ? WHERE id = ?").run("ChIJSource", source);
+    const result = await addBranch(manager, { ...branch("Google only branch"), lat: null, lng: null, googlePlaceId: "ChIJNewBranch", copyFrom: source });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.application.pin).toBeNull();
+    expect(result.application.googlePlaceId).toBe("ChIJNewBranch");
+    expect(await venueGoogleLocation(result.venueId!)).toMatchObject({ placeId: "ChIJNewBranch", independent: false, live: false });
+    expect(await venueGoogleLocation(source)).toMatchObject({ placeId: "ChIJSource", independent: true });
+  });
+  it("stages a live change, denies non-owner approval and keeps coordinates", async () => {
+    vi.stubEnv("MYSENAM_GOOGLE_PLACES_API_KEY", "test");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json({
+      id: new URL(url).pathname.split("/").pop(), displayName: { text: "Example Hall" }, formattedAddress: "Malaysia",
+      addressComponents: [{ types: ["country"], shortText: "MY" }],
+    })));
+    try {
+      await getDb().prepare("UPDATE venues SET google_place_id = ?, pending_google_place_id = NULL WHERE id = ?").run("ChIJOld", source);
+      expect(await changeVenueGoogleLocation(source, "propose", "ChIJNew", false)).toMatchObject({ ok: true, pending: true });
+      expect(await venueGoogleLocation(source)).toMatchObject({ placeId: "ChIJOld", pendingId: "ChIJNew", independent: true });
+      expect((await changeVenueGoogleLocation(source, "approve", "ChIJNew", false)).ok).toBe(false);
+      expect((await changeVenueGoogleLocation(source, "approve", "ChIJStale", true)).ok).toBe(false);
+      expect((await changeVenueGoogleLocation(source, "approve", "ChIJNew", true)).ok).toBe(true);
+      expect(await venueGoogleLocation(source)).toMatchObject({ placeId: "ChIJNew", pendingId: null, independent: true });
+    } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
+  });
+  it("denies desk staff before calling the provider", async () => {
+    const res = await googleLocationPost(new NextRequest("http://localhost/api/admin/venues/" + source + "/google-location", {
+      method: "POST", headers: { cookie: asDesk, "content-type": "application/json" },
+      body: JSON.stringify({ action: "propose", placeId: "ChIJOther" }),
+    }), { params: Promise.resolve({ id: String(source) }) });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("Google listing health is diagnostic only", () => {
+  it("reports a moved listing without changing the live destination or independent pin", async () => {
+    vi.stubEnv("MYSENAM_GOOGLE_PLACES_API_KEY", "test");
+    const fetcher = vi.fn(async () => Response.json({ id: "ChIJHealthOld", businessStatus: "CLOSED_PERMANENTLY", movedPlaceId: "ChIJHealthNew",
+      addressComponents: [{ types: ["country"], shortText: "MY" }] }));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      await getDb().prepare("UPDATE venues SET google_place_id = ?, pending_google_place_id = NULL WHERE id = ?").run("ChIJHealthOld", source);
+      const before = await venueGoogleLocation(source);
+      const post = (cookie: string, placeId: string) => googleLocationPost(new NextRequest("http://localhost/api/admin/venues/" + source + "/google-location", {
+        method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ action: "check", placeId }),
+      }), { params: Promise.resolve({ id: String(source) }) });
+      expect((await post(asDesk, "ChIJHealthOld")).status).toBe(403);
+      expect((await post(asManager, "ChIJStale")).status).toBe(409);
+      expect(fetcher).not.toHaveBeenCalled();
+      const res = await post(asManager, "ChIJHealthOld");
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ placeId: "ChIJHealthOld", health: { status: "moved", replacementId: "ChIJHealthNew" } });
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+      expect(await venueGoogleLocation(source)).toEqual(before);
+    } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
+  });
+});
+
+describe("Google listing disconnection", () => {
+  async function setup(name: string, live: boolean, hasPin: boolean) {
+    const result = await submitApplication({ businessName: name, area: "Cheras", address: "9 Jalan Salinan, Cheras", venuePhone: "0391110000", contactName: "Unlink Tester", email: name.toLowerCase().replaceAll(" ", "-") + "@unlink.test", password: "a long enough password", googlePlaceId: "ChIJDisconnect", ...(hasPin ? pin : { lat: null, lng: null }) });
+    if (!result.ok) throw new Error(result.error);
+    const id = result.application.venueId!;
+    if (live) await getDb().prepare("UPDATE venues SET published_at = datetime('now') WHERE id = ?").run(id);
+    const status = (await venueGoogleLocation(id))!;
+    return { id, input: { ...status, confirmed: true } };
+  }
+  it("lets a manager disconnect a pinless draft offline and keeps it a draft", async () => {
+    const { id, input } = await setup("Unlink draft", false, false);
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    try {
+      expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: true, pending: false });
+      expect(await venueGoogleLocation(id)).toMatchObject({ placeId: null, pendingUnlinkId: null, live: false, independent: false });
+      expect(await getDb().prepare("SELECT google_place_id FROM venue_applications WHERE venue_id = ?").get(id)).toEqual({ google_place_id: null });
+      expect(f).not.toHaveBeenCalled();
+      const court = await createCourt({ venueId: id, name: "Unlink court", sport: "badminton", offPeakRate: 20, peakRate: 30 });
+      expect(court.ok).toBe(true);
+      expect(await goLiveMissing(id)).not.toHaveLength(0);
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it("requires owner approval for live venues and retains the independent pin", async () => {
+    const { id, input } = await setup("Unlink pinned", true, true);
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: true, pending: true });
+    expect(await venueGoogleLocation(id)).toMatchObject({ placeId: input.placeId, pendingUnlinkId: input.placeId, live: true });
+    expect(await disconnectVenueGoogleLocation(id, "approve-unlink", input, false)).toMatchObject({ ok: false });
+    expect(await disconnectVenueGoogleLocation(id, "approve-unlink", { ...input, lat: 4 }, true)).toMatchObject({ ok: false });
+    expect(await disconnectVenueGoogleLocation(id, "approve-unlink", input, true)).toMatchObject({ ok: true, pending: false });
+    const status = (await venueGoogleLocation(id))!;
+    expect(status).toMatchObject({ placeId: null, pendingUnlinkId: null, live: true, lat: pin.lat, lng: pin.lng });
+    expect(directionsUrl(status)).toContain("destination=3.15,101.6");
+  });
+  it("permits an explicitly reviewed address-only fallback without GPS", async () => {
+    const { id, input } = await setup("Unlink address", true, false);
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", { ...input, confirmed: false }, false)).toMatchObject({ ok: false });
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: true, pending: true });
+    expect(await disconnectVenueGoogleLocation(id, "approve-unlink", input, true)).toMatchObject({ ok: true });
+    const status = (await venueGoogleLocation(id))!;
+    expect(status).toMatchObject({ placeId: null, independent: false, live: true });
+    const url = new URL(directionsUrl(status)!);
+    expect(url.searchParams.get("destination")).toBe(input.address);
+    expect(url.searchParams.has("destination_place_id")).toBe(false);
+  });
+  it("allows withdrawal without deleting the live destination and rejects stale approval", async () => {
+    const { id, input } = await setup("Unlink withdrawn", true, true);
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: true });
+    expect(await disconnectVenueGoogleLocation(id, "cancel-unlink", input, false)).toMatchObject({ ok: true });
+    expect(await disconnectVenueGoogleLocation(id, "approve-unlink", input, true)).toMatchObject({ ok: false });
+    expect(await venueGoogleLocation(id)).toMatchObject({ placeId: input.placeId, pendingUnlinkId: null });
+  });
+  it("blocks removal during replacement or publication review", async () => {
+    const { id, input } = await setup("Unlink blocked", false, true);
+    await getDb().prepare("UPDATE venues SET pending_google_place_id = 'ChIJPending' WHERE id = ?").run(id);
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: false });
+    await getDb().prepare("UPDATE venues SET pending_google_place_id = NULL WHERE id = ?").run(id);
+    await getDb().prepare("UPDATE venue_applications SET status = 'pending' WHERE venue_id = ?").run(id);
+    expect(await disconnectVenueGoogleLocation(id, "request-unlink", input, false)).toMatchObject({ ok: false });
+    expect(await venueGoogleLocation(id)).toMatchObject({ placeId: input.placeId });
+  });
+  it("rejects desk and out-of-scope manager requests before mutating", async () => {
+    const { id, input } = await setup("Unlink desk", true, true);
+    const post = (cookie: string, venueId: number) => googleLocationPost(new NextRequest("http://localhost/api/admin/venues/" + venueId + "/google-location", {
+      method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ ...input, action: "request-unlink" }),
+    }), { params: Promise.resolve({ id: String(venueId) }) });
+    expect((await post(asDesk, id)).status).toBe(403);
+    expect((await post(asManager, id)).status).toBe(403);
+    expect(await venueGoogleLocation(id)).toMatchObject({ placeId: input.placeId, pendingUnlinkId: null });
+  });
+});
+
+describe("location-later branch setup", () => {
+  it("copies setup into a private address-only branch without copying the source location", async () => {
+    const result = await addBranch(manager, { ...branch("Address-only branch"), lat: null, lng: null, locationLater: true, copyFrom: source });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.application.pin).toBeNull();
+    expect(result.application.status).toBe("draft");
+    expect(await venueGoogleLocation(result.venueId!)).toMatchObject({ placeId: null, independent: false, live: false });
+    expect(await goLiveMissing(result.venueId!)).not.toHaveLength(0);
   });
 });

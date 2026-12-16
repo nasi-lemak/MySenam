@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { findAddress, placeAt } from "@/lib/geo";
 import { rateLimit } from "@/lib/rate-limit";
+import { discoverAddresses } from "@/lib/location-discovery";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ place: await placeAt({ lat, lng }) });
   }
   const q = params.get("q")?.trim() ?? "";
+  if (params.get("mode") === "suggest") {
+    if (q.length < 3 || q.length > 300) return NextResponse.json({ error: "Enter 3–300 characters." }, { status: 400 });
+    const limited = await rateLimit(req, "geocode");
+    if (limited) return limited;
+    return NextResponse.json(await discoverAddresses(q), { headers: { "Cache-Control": "private, no-store" } });
+  }
   if (q.length < 3) return NextResponse.json({ error: "Type more of the address." }, { status: 400 });
   const limited = await rateLimit(req, "geocode");
   if (limited) return limited;

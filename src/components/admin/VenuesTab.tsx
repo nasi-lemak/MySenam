@@ -31,6 +31,10 @@ import type { MapPoint } from "@/components/PinMap";
 import PinPicker, { type PinPickerText } from "@/components/PinPicker";
 import { VenueArrivalEditor } from "./VenueArrivalEditor";
 import { FacilitiesEditor } from "./FacilitiesEditor";
+import { LocationAttribution } from "@/components/LocationAttribution";
+import { VenueGoogleLocationEditor } from "./GoogleLocationChoice";
+import { IndependentLocationEnrichment } from "./IndependentLocationEnrichment";
+import { VenueAddressDetailsEditor } from "./VenueAddressDetailsEditor";
 import { PhotosEditor } from "./PhotosEditor";
 import { NoticesEditor } from "./NoticesEditor";
 import { AddonsEditor } from "./AddonsEditor";
@@ -675,6 +679,10 @@ function VenueRow({
         {t("c.save")}
       </button>
       <VenueStanding venue={venue} isOwner={isOwner} onSave={onSave} onRefresh={onRefresh} />
+      <LocationAttribution source={venue.independentLocation} />
+      <VenueGoogleLocationEditor key={venue.id} venue={venue} isOwner={isOwner} onRefresh={onRefresh} />
+      <IndependentLocationEnrichment key={venue.id + ":enrichment"} venue={venue} onRefresh={onRefresh} />
+      <VenueAddressDetailsEditor key={JSON.stringify([venue.id, venue.address, venue.area, venue.addressDetails])} venue={venue} onRefresh={onRefresh} />
       </ManagerOnly>
       {/* These open to be read, by front desk too: each is read-only inside for the desk (its own ManagerOnly). */}
       <FacilitiesEditor key={venue.amenities.join(",")} venue={venue} onSave={onSave} />

@@ -21,7 +21,11 @@ Everything is an environment variable; there is nothing else to configure.
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | — | The platform's own Stripe account, when `MYSENAM_PAYMENT_PROVIDER=stripe` |
 | `BILLPLZ_API_KEY`, `BILLPLZ_COLLECTION_ID`, `BILLPLZ_X_SIGNATURE_KEY`, `BILLPLZ_SANDBOX` | — | The platform's own Billplz account, for venues paying their invoices online. `BILLPLZ_SANDBOX=on` for test payments |
 | `OPERATOR_NAME`, `OPERATOR_REG_NO`, `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` | — | Who runs the site, for the terms at `/terms`; name, address and email are also the contact in the privacy notice at `/privacy` |
-| `MYSENAM_GEOCODER` | OpenStreetMap's Nominatim | Where venue addresses are looked up: a Nominatim URL of your own, or `off` |
+| `MYSENAM_GEOCODER` | `off` | Explicit operator-controlled/licensed Nominatim-compatible URL. Public Nominatim is not accepted. |
+| `MYSENAM_GEOAPIFY_API_KEY` | unset | Server-only autocomplete discovery key. Do not activate for customers until attribution and save provenance are integrated. |
+| `NEXT_PUBLIC_MYSENAM_RASTER_TILES` | OSM raster development/default | HTTPS raster URL template containing z/x/y placeholders; production should use an appropriately licensed provider. |
+| `NEXT_PUBLIC_MYSENAM_TILE_CREDIT` | OpenStreetMap | Required provider and underlying data-source credit for custom tiles. |
+| `NEXT_PUBLIC_MYSENAM_TILE_CREDIT_URL` | OSM copyright | Required HTTPS attribution link for custom tiles. |
 | `MYSENAM_AUTO_APPROVE_BRANCHES` | — | `on` to approve a business's new branch without the platform owner, when its location checks pass |
 | `MYSENAM_TRUST_FORWARDED_HOST` | — | `on` only behind a proxy that rewrites Host: read the storefront domain from `X-Forwarded-Host` |
 | `MYSENAM_COUNTRY` | `MY` | The country this install serves, `MY` or `SG` — currency, phone numbers, time zone, languages, map, default gateway and the laws the terms cite. See *Countries* |

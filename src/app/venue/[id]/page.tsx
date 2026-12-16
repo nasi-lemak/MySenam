@@ -1,3 +1,6 @@
+import { LocationAttribution } from "@/components/LocationAttribution";
+import { displayVenueAddress } from "@/lib/venue-address";
+import { directionsUrl } from "@/lib/booking-links";
 import { sportsOf } from "@/lib/court-activities";
 import { isKnownActivity } from "@/lib/activity-registry";
 import { notFound } from "next/navigation";
@@ -24,8 +27,9 @@ import { listOutages } from "@/lib/outages";
 import { listDateHours } from "@/lib/date-hours";
 import { publishedWindows } from "@/lib/launch-worklist";
 import PinMap from "@/components/PinMap";
+import { GoogleVenueMap } from "@/components/GoogleVenueMap";
 import { GettingHere } from "@/components/GettingHere";
-import { directionsUrl } from "@/lib/booking-links";
+import { arrivalMapDestinations } from "@/lib/arrival-map";
 import { VenueFacilities } from "@/components/VenueFacilities";
 import { VenueGallery } from "@/components/VenueGallery";
 import { NoticeBar } from "@/components/NoticeBar";
@@ -345,7 +349,7 @@ export default async function VenuePage({
       <div>
         <h1 className="text-2xl font-bold">{venue.name}</h1>
         <p className="mt-1 text-sm text-slate-600">
-          📍 {venue.address} · ☎ {venue.phone}
+          📍 {displayVenueAddress(venue.address, venue.addressDetails)} · ☎ {venue.phone}
           {awayKm !== null && (
             <>
               {" · "}
@@ -369,6 +373,7 @@ export default async function VenuePage({
           )}
           {venue.arrival && <>{" · "}<a href="#getting-here" className="font-medium text-brand-700 underline">{t("arrival.title")}</a></>}
         </p>
+        <LocationAttribution source={venue.independentLocation} />
         {rating && (
           <a href="#reviews" className="mt-1 inline-block text-sm text-slate-700 hover:underline">
             <span className="text-amber-500" aria-hidden>
@@ -712,7 +717,13 @@ export default async function VenuePage({
       {/* What it has, and where it is, side by side on a wide screen. */}
       <div className="grid gap-4 md:grid-cols-2">
         <VenueFacilities t={t} venue={venue} />
-        {venue.lat !== null && venue.lng !== null && <PinMap pin={{ lat: venue.lat, lng: venue.lng }} height={180} />}
+        {/* The venue's pin, with its arrival destinations numbered beside it; a venue known only by its Google listing
+            shows that listing's map where an embed key is configured, and its directions link either way. */}
+        {venue.lat !== null && venue.lng !== null ? (
+          <PinMap pin={{ lat: venue.lat, lng: venue.lng }} destinations={arrivalMapDestinations({ arrival: venue.arrival }).map((p, i) => ({ ...p, label: `${i + 1}. ${p.name ?? t(`arrival.${p.kind}`)}` }))} height={180} />
+        ) : venue.googlePlaceId ? (
+          <GoogleVenueMap placeId={venue.googlePlaceId} address={venue.address} />
+        ) : null}
       </div>
       <GettingHere t={t} venue={venue} open={!!venue.arrival} />
       <VenueReviews t={t} locale={await currentLocale()} venueName={venue.name} rating={rating} reviews={reviews} />

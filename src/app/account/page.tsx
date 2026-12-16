@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { accountSummary } from "@/lib/account-summary";
 import AccountHub from "./AccountHub";
+import { ADMIN_SESSION_COOKIE, getAdminByToken } from "@/lib/admin-auth";
 import { isMarketplace } from "@/lib/mode";
 import { currentStorefront } from "@/lib/storefront";
 
@@ -18,8 +19,16 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
  * Signed out, it goes to sign in.
  */
 export default async function AccountPage() {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
   const user = token ? await getUserByToken(token).catch(() => null) : null;
   if (!user) redirect("/login?next=%2Faccount");
-  return <AccountHub initial={await accountSummary(user)} playIntentEnabled={isMarketplace() && !(await currentStorefront())} />;
+  // Staff and customer identities are separate. Only a valid staff session offers the workspace shortcut.
+  const staffToken = jar.get(ADMIN_SESSION_COOKIE)?.value;
+  const [initial, staff, storefront] = await Promise.all([
+    accountSummary(user),
+    staffToken ? getAdminByToken(staffToken).catch(() => null) : null,
+    currentStorefront(),
+  ]);
+  return <AccountHub initial={initial} playIntentEnabled={isMarketplace() && !storefront} listVenue={isMarketplace() && !storefront} staffWorkspace={!!staff} />;
 }

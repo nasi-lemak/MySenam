@@ -1,3 +1,4 @@
+import { PLAYER_PAGE, PLAYER_PAGE_TITLE, PLAYER_SECTION_TITLE, PLAYER_PANEL } from "@/components/ui/player-surface";
 import { ActivityTile } from "@/components/Glyph";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -5,6 +6,13 @@ import { listAreaCounts, listVenuePage, listVenuesByIds, readNear, activitiesByP
 import { findGames, type OpenGame } from "@/lib/games";
 import { HomeNear } from "./HomeNear";
 import { HomeSearch } from "./HomeSearch";
+import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import { SavedDiscovery } from "@/components/SavedDiscovery";
+import { UpcomingActivityPreview } from "@/components/UpcomingActivityPreview";
+import { readUpcomingHome } from "@/lib/upcoming-preview-read";
+import { PostSessionCard } from "@/components/PostSessionCard";
+import { PreArrivalCard } from "@/components/PreArrivalCard";
+import { remainingUpcoming } from "@/lib/pre-arrival";
 import { ClassCards, DropInCards, GameCards, SectionHead, SportExplorer, type SportWays } from "@/components/home/HomeDiscovery";
 import { HomeLink } from "@/components/home/HomeLink";
 import { VenueCard } from "@/components/home/VenueCard";
@@ -23,6 +31,9 @@ import { coversFor } from "@/lib/photos";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { usualFor } from "@/lib/usual";
+import { playerPreferences } from "@/lib/player-preferences-read";
+import { defaultPreferences, preferredSport, wantsActivity } from "@/lib/player-preferences";
+import { PreferenceShortcuts } from "@/components/PreferenceShortcuts";
 import { YourUsual } from "@/components/YourUsual";
 import { favouriteIds } from "@/lib/favourites";
 import { courtSports } from "@/lib/court-activities";
@@ -54,7 +65,8 @@ export default async function HomePage({
   // they play most here (the page's default), and where they stand in the games shown.
   const sessionToken = (await cookies()).get(SESSION_COOKIE)?.value;
   const user = sessionToken ? await getUserByToken(sessionToken).catch(() => null) : null;
-  const usual = user ? await usualFor(user.id, { venueIds, limit: 1 }).catch(() => []) : [];
+  const prefs = user && isMarketplace() && !storefront ? await playerPreferences(user.id).catch(() => ({ ...defaultPreferences(), enabled: false })) : defaultPreferences();
+  const usual = user && prefs.enabled ? await usualFor(user.id, { venueIds, limit: 1 }).catch(() => []) : [];
   // Their favourite venues (lib/favourites.ts): only those they may still see; the hearts on the cards say which.
   const favourites = user ? await favouriteIds(user.id, { venueIds }).catch(() => []) : [];
 
@@ -65,17 +77,18 @@ export default async function HomePage({
   const today = todayISO();
   // Most booked first, for the few buttons; the rest stay one pick away. The venues in view (a storefront's), not the chosen
   // area's: the buttons keep their order while someone picks an area, rather than shuffling under their finger.
-  const [sportsOffered, anyOffered, listed, found, dropIn] = await Promise.all([
+  const [sportsOffered, anyOffered, listed, found, dropIn, upcoming] = await Promise.all([
     activitiesByPopularity({ venueIds }),
     sportsOfferedAt(venueIds),
     listClasses({ openOnly: true, venueIds, from: today, to: addDays(today, 13) }).catch(() => []),
     findGames({ venueIds, limit: 60 }).catch((): OpenGame[] => []),
     dropInOffer({ venueIds }).catch((): DropInOffer => ({ sports: [], places: [] })),
+    user && marketplace ? readUpcomingHome(user.id, t, prefs.enabled).catch(() => ({ rows: [], next: null, recent: null })) : Promise.resolve({ rows: [], next: null, recent: null }),
   ]);
 
   // The activity the whole page is about (decision D-2, option B; ADR 0096 as amended on 10 December 2026): the
   // address's, else a signed-in customer's usual one, else all activities. A guest is never put on one silently.
-  const usualSport = usual[0] && anyOffered.includes(usual[0].sport) ? usual[0].sport : "";
+  const usualSport = preferredSport(prefs, anyOffered) ?? (usual[0] && anyOffered.includes(usual[0].sport) ? usual[0].sport : "");
   const scope = homeScope(query.sport, anyOffered, usualSport);
   const sport = scope || undefined;
 
@@ -222,12 +235,12 @@ export default async function HomePage({
     `inline-flex min-h-11 items-center rounded-full border px-3 sm:min-h-9 pointer-coarse:min-h-11 ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-brand-500"}`;
 
   return (
-    <div className="space-y-10">
+    <div className={PLAYER_PAGE}>
       {/* The sky field with court lines (ADR 0081): ink on it, never white; compact, so the search is in view at once (ADR 0096). */}
       <section className="rounded-2xl bg-field px-3 pb-3 pt-5 text-on-field sm:bg-court-lines sm:px-5 sm:pb-5 sm:pt-6">
         <div className="flex items-start justify-between gap-4 px-1">
           <div>
-            <h1 className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">{storefront?.name ?? t("home.hero.title")}</h1>
+            <h1 className={PLAYER_PAGE_TITLE}>{storefront?.name ?? t(user && marketplace ? "journey.homeTitle" : "home.hero.title")}</h1>
             <p className="mt-1 max-w-xl text-sm font-medium sm:text-base">{storefront ? (storefront.tagline ?? t("home.hero.body")) : t("home.hero.body")}</p>
           </div>
           {heroSports.length > 0 && (
@@ -250,7 +263,12 @@ export default async function HomePage({
       </section>
 
       {/* After the search, never above it: its space is kept from the first paint, so the search never moves (DSC-06). */}
-      {usual.length > 0 && <YourUsual reserve />}
+      {user && marketplace && <>
+        <PreArrivalCard next={upcoming.next} renderedAt={Date.now()} />
+        <UpcomingActivityPreview rows={remainingUpcoming(upcoming.rows, upcoming.next)} />
+        {!upcoming.next && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
+      </>}
+      {(usual.length > 0 || (user && marketplace && (wantsActivity(prefs, "court") || wantsActivity(prefs, "social") || wantsActivity(prefs, "learning")))) && <YourUsual reserve={usual.length > 0} continuity={marketplace} />}
 
       {favouriteCards.length > 0 && (
         <section aria-labelledby="home-favourites-title" data-testid="home-favourites">
@@ -276,6 +294,9 @@ export default async function HomePage({
         </section>
       )}
 
+      {user && marketplace && upcoming.next && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
+      {user && marketplace && <PreferenceShortcuts t={t} preferences={prefs} offered={anyOffered} />}
+      {user && marketplace && <SavedDiscovery />}
       {ways.length > (scope ? 0 : 1) && (
         <section aria-labelledby="home-sports-title">
           <SectionHead id="home-sports-title" title={t("home.sports.title")} />
@@ -305,7 +326,7 @@ export default async function HomePage({
       )}
 
       <section aria-labelledby="home-venues-title">
-        <h2 id="home-venues-title" className="text-xl font-bold">{t("home.venuesTitle")}</h2>
+        <h2 id="home-venues-title" className={PLAYER_SECTION_TITLE}>{t("home.venuesTitle")}</h2>
         <p className="mt-1 text-sm text-slate-600">
           {t("home.venuesIntro")}{" "}
           <Link href={scope ? `/search?sport=${scope}` : "/search"} className="font-medium text-brand-700 underline">
@@ -439,7 +460,8 @@ export default async function HomePage({
         )}
       </section>
 
-      <section aria-labelledby="home-how-title" className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+      <PlayerJourneyLinks page="home" knownSignedIn={!!user} />
+      <section aria-labelledby="home-how-title" className={`${PLAYER_PANEL} p-5 sm:p-6`}>
         <h2 id="home-how-title" className="text-xl font-bold">{t("home.how.title")}</h2>
         <ol className="mt-3 grid gap-4 sm:grid-cols-3">
           {(["1", "2", "3"] as const).map((n) => (
@@ -456,7 +478,7 @@ export default async function HomePage({
         </ol>
       </section>
 
-      {marketplace && (
+      {marketplace && !user && (
         <section className="flex flex-col items-start gap-3 rounded-xl bg-brand-50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <h2 className="text-lg font-bold">{t("home.list.title")}</h2>

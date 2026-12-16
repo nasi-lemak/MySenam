@@ -4,7 +4,15 @@ import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
 import type { Admin } from "@/lib/admin-auth";
 import type { MapPoint } from "@/components/PinMap";
+import { ReverseVenueAddress } from "@/components/ReverseVenueAddress";
+import { LocationLater, RestoreManualLocation } from "@/components/ManualLocationRecovery";
+import { manualLocationSnapshot, sameLocationEvidence, type ManualLocationSnapshot } from "@/lib/manual-location-recovery";
+import { LocationAttribution } from "@/components/LocationAttribution";
+import type { IndependentLocation } from "@/lib/independent-location";
 import PinPicker, { type PinPickerText } from "@/components/PinPicker";
+import { GoogleLocationChoice } from "./GoogleLocationChoice";
+import { AddressDetailsFields } from "@/components/AddressDetailsFields";
+import type { AddressDetails } from "@/lib/venue-address";
 import type { StaffT } from "@/lib/staff-i18n";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
@@ -56,7 +64,18 @@ export function BranchRequestPanel({
   const [requests, setRequests] = useState<BranchRequest[]>([]);
   const [form, setForm] = useState({ name: "", area: "", address: "", phone: "", message: "" });
   const [copyFrom, setCopyFrom] = useState("");
+  const [addressDetails, setAddressDetails] = useState<AddressDetails>({});
   const [pin, setPin] = useState<MapPoint | null>(null);
+  const [pinVersion, setPinVersion] = useState(0);
+  const [reverseEnabled, setReverseEnabled] = useState(false);
+  const [lookupExpired, setLookupExpired] = useState(false);
+  const [locationLater, setLocationLater] = useState(false);
+  const [manualSnapshot, setManualSnapshot] = useState<ManualLocationSnapshot | null>(null);
+  const [sourceMismatch, setSourceMismatch] = useState(false);
+  const [reverseMatch, setReverseMatch] = useState<{ location: IndependentLocation; token: string } | null>(null);
+  const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   useAnnounce(error);
@@ -64,25 +83,36 @@ export function BranchRequestPanel({
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/branches", { cache: "no-store" });
-    if (res.ok) setRequests((await readJson(res)).requests);
+    if (res.ok) { const data = await readJson(res); setRequests(data.requests); setGoogleEnabled(data.googleDiscovery === true); setReverseEnabled(data.reverseEnabled === true); }
   }, []);
   useEffect(() => {
     void load();
   }, [load]);
 
+  function restoreOriginal() {
+    if (!manualSnapshot) return;
+    setForm(old => ({ ...old, address: manualSnapshot.address, area: manualSnapshot.area }));
+    setAddressDetails(manualSnapshot.details); setPin(manualSnapshot.pin); setPinVersion(n => n + 1);
+    setReverseMatch(null); setManualSnapshot(null); setLookupExpired(false); setSourceMismatch(false); setError(null);
+    setLocationLater(!manualSnapshot.pin && !googlePlaceId);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setNotice(null);
-    if (!pin) return setError(t("biz.dropPin"));
+    if (!pin && !googlePlaceId && !locationLater) return setError(t("biz.dropPin"));
     const name = form.name.trim();
     const res = await fetch("/api/admin/branches", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, ...pin, ...(copyFrom ? { copyFrom: Number(copyFrom) } : {}) }),
+      body: JSON.stringify({ ...form, ...pin, googlePlaceId, addressDetails, locationLater, quickFillToken: reverseMatch?.token, ...(copyFrom ? { copyFrom: Number(copyFrom) } : {}) }),
     });
     const data = await readJson(res);
-    if (!res.ok) return setError(t.err(data, t("biz.sendFailed")));
+    if (!res.ok) {
+      if (data.code === "LOCATION_LOOKUP_EXPIRED") setLookupExpired(true);
+      return setError(t.err(data, t("biz.sendFailed")));
+    }
     const copied = data.copied as { courts: number; skippedCourts: string[] } | null;
     const from = branches.find((b) => String(b.id) === copyFrom)?.name ?? "";
     setNotice(
@@ -94,7 +124,11 @@ export function BranchRequestPanel({
     );
     setForm({ name: "", area: "", address: "", phone: "", message: "" });
     setCopyFrom("");
+    setAddressDetails({});
     setPin(null);
+    setReverseMatch(null); setLookupExpired(false); setManualSnapshot(null); setLocationLater(false); setSourceMismatch(false);
+    setGooglePlaceId(null);
+    setShowPin(false);
     await load();
     onChange();
   }
@@ -104,18 +138,41 @@ export function BranchRequestPanel({
       <h2 className="text-lg font-bold">{t("biz.addBranch")}</h2>
       <p className="mt-1 text-sm text-slate-500">{t("biz.addBranchIntro", { business: businessName })}</p>
       <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4">
+        {googleEnabled && <div className="w-full"><GoogleLocationChoice placeId={googlePlaceId} address={form.address}
+          onChange={(id, typedName) => {
+            if (id && id !== googlePlaceId) { setPin(null); setPinVersion(n => n + 1); }
+            setGooglePlaceId(id);
+            if (id) setLocationLater(false);
+            setShowPin(false);
+            if (typedName) setForm(old => ({ ...old, name: old.name || typedName.slice(0, 100) }));
+          }} /></div>}
         <input required minLength={2} placeholder={t("biz.branchName")} aria-label={t("biz.branchName")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`w-52 ${input}`} />
         <input required minLength={2} placeholder={t("biz.area")} aria-label={t("biz.area")} value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} className={`w-40 ${input}`} />
         <input required minLength={5} placeholder={t("biz.address")} aria-label={t("biz.address")} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={`w-64 ${input}`} />
+        <AddressDetailsFields value={addressDetails} onChange={setAddressDetails} />
         <input required placeholder={t("c.phone")} aria-label={t("c.phone")} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`w-40 ${input}`} />
         <input placeholder={t("biz.anything")} aria-label={t("biz.anything")} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`min-w-0 flex-1 ${input}`} />
         <div className="w-full">
-          <PinPicker
+          {googlePlaceId && <button type="button" className="min-h-11 text-sm underline" aria-expanded={showPin} onClick={() => setShowPin(v => !v)}>{t("biz.pin.label")}</button>}
+          {!pin && !googlePlaceId && <LocationLater checked={locationLater} onChange={setLocationLater} />}
+          {!locationLater && (!googlePlaceId || showPin) && <PinPicker key={pinVersion}
             query={[form.address, form.area].filter((v) => v.trim()).join(", ")}
             pin={pin}
             onPin={setPin}
             text={pinText(t)}
-          />
+          />}
+          {!locationLater && reverseEnabled && pin && (!googlePlaceId || showPin) && ((!form.address.trim() || !form.area.trim()) && !reverseMatch || lookupExpired) && <ReverseVenueAddress key={JSON.stringify([pin.lat, pin.lng, form.address, form.area, googlePlaceId])} pin={pin} onAccept={match => {
+            if (reverseMatch) {
+              if (sameLocationEvidence(reverseMatch.location, match.location)) { setReverseMatch(match); setLookupExpired(false); setSourceMismatch(false); setError(null); }
+              else setSourceMismatch(true);
+              return;
+            }
+            if (!manualSnapshot) setManualSnapshot(manualLocationSnapshot({ name: form.name, address: form.address, area: form.area, details: addressDetails, pin }));
+            setForm(old => ({ ...old, address: old.address.trim() ? old.address : match.location.address, area: old.area.trim() ? old.area : match.location.area }));
+            setReverseMatch(match); setLookupExpired(false); setPinVersion(n => n + 1);
+          }} />}
+          {reverseMatch && <><LocationAttribution source={reverseMatch.location} /><RestoreManualLocation onRestore={restoreOriginal} mismatch={sourceMismatch} /></>}
+          {lookupExpired && <p role="status" className="text-sm text-fg-muted">{({ en: "Your form is intact. Use the independent pin to refresh the location suggestion.", ms: "Borang anda masih lengkap. Gunakan pin bebas untuk memuat semula cadangan.", zh: "表单资料已保留。请使用独立坐标更新位置建议。", ta: "உங்கள் படிவம் மாறவில்லை. சுயாதீன இருப்பிடத்திலிருந்து பரிந்துரையைப் புதுப்பிக்கவும்." } as const)[t.locale as "en" | "ms" | "zh" | "ta"]}</p>}
         </div>
         {branches.length > 0 && (
           <div className="w-full">

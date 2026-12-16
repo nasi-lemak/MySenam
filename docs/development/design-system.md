@@ -167,6 +167,10 @@ own, or renders a component of ours that does; the few exceptions (a write that 
 are listed with why in `tests/announced-results-customer.test.ts`. `tests/components/announced-results.test.tsx`
 checks what is said on booking, cancelling, joining a game, claiming a waiting-list place and account changes.
 
+## Business links in customer navigation
+
+On the marketplace site (not a storefront), the header and its mobile menu offer *For venues* and *List your venue* only after the shared customer-session lookup confirms a guest. Pending or failed lookups keep them hidden; a route change discards the previous answer. Both links remain in the marketplace footer, with no change to discovery, the bottom bar or the staff dashboard. The staff sign-in remains in the footer; customer and staff sessions are separate.
+
 ## The bottom bar on a phone
 
 Below 1,024 px a customer has the header's four destinations at the foot of the screen as well: *Book*, *Classes*
@@ -214,3 +218,7 @@ they are touched, then a dark value for each token and tile tone checked by `tes
 - **Motion** is 150 ms or less and stops under `prefers-reduced-motion`.
 - **Every changed screen is checked** for WCAG 2.2 AA with axe (no serious or critical findings), 24 px targets, 200%
   text and 320 px width, in every language it is offered in; [testing](testing.md) says how.
+
+### Player discovery and booking surfaces
+
+Home, Play, Classes, Search and My Booking share `ui/player-surface.ts` (role-token card, panel, list, heading, focus and chip recipes) and `ui/PlayerHeading.tsx` (page and section headings). Home and Play keep the distinctive sky field; task pages have plain headings. Use shared record surfaces for venues, games, classes, coaches and bookings. Avoid wrapping an entire utility section in another card; reserve borders for actual records, forms or dividers. Search places controls and results before secondary navigation, with checked alternatives beside the empty result. Classes provides a direct jump to discovery when personal sections are present. The signed-in booking list uses more desktop width than the single-booking and guest lookup flow; booking card status can wrap below content on narrow screens. Existing booking actions, prices, status and eligibility semantics are unchanged. Filter chips use 44 px minimum height and existing focus/motion tokens. This is a source-level first visual alignment pass; verify actual layouts and touch targets at 320, 390, 768 and 1280 px, zoom and all four locales before merging.

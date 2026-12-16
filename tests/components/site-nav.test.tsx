@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 let pathname = "/";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 // Signing in has its own tests; here it is only in the way.
 vi.mock("@/components/AuthNav", () => ({ default: () => null }));
+const { signedInUser } = vi.hoisted(() => ({ signedInUser: vi.fn() }));
+vi.mock("@/components/signed-in", () => ({ signedInUser }));
 
 import SiteNav, { currentNav } from "../../src/components/SiteNav";
 import { LanguageProvider } from "../../src/components/Language";
@@ -15,6 +17,7 @@ import { LanguageProvider } from "../../src/components/Language";
 afterEach(() => {
   cleanup();
   pathname = "/";
+  signedInUser.mockReset();
 });
 
 const classesLinks = () => screen.queryAllByRole("link", { name: "Classes" });
@@ -40,6 +43,51 @@ describe("the site's navigation", () => {
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Menu" })));
     expect(classesLinks()).toEqual([]);
     expect(screen.getAllByRole("link", { name: "Play" })).toHaveLength(2);
+  });
+});
+
+describe("venue acquisition navigation", () => {
+  const venueLinks = () => screen.queryAllByRole("link").filter((a) => ["/for-venues", "/list-your-venue"].includes(a.getAttribute("href") ?? ""));
+  const show = (listVenue = true) => <LanguageProvider locale="en"><SiteNav listVenue={listVenue} /></LanguageProvider>;
+
+  it("offers both business links to confirmed guests on desktop and mobile", async () => {
+    signedInUser.mockResolvedValue(null);
+    render(show());
+    await waitFor(() => expect(venueLinks()).toHaveLength(2));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Menu" })));
+    expect(venueLinks()).toHaveLength(4);
+  });
+
+  it("hides business links for signed-in players without changing discovery", async () => {
+    signedInUser.mockResolvedValue({ id: 1, name: "Player" });
+    await act(async () => void render(show()));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Menu" })));
+    expect(venueLinks()).toHaveLength(0);
+    expect(screen.getAllByRole("link", { name: "Play" })).toHaveLength(2);
+  });
+
+  it("hides links while the next route's session is pending and after sign-in", async () => {
+    signedInUser.mockResolvedValueOnce(null);
+    const view = render(show());
+    await waitFor(() => expect(venueLinks()).toHaveLength(2));
+    let finish!: (user: { id: number; name: string }) => void;
+    signedInUser.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    pathname = "/search";
+    view.rerender(show());
+    expect(venueLinks()).toHaveLength(0);
+    await act(async () => finish({ id: 1, name: "Player" }));
+    expect(venueLinks()).toHaveLength(0);
+  });
+
+  it("keeps acquisition hidden when lookup fails or marketplace acquisition is disabled", async () => {
+    signedInUser.mockRejectedValue(new Error("offline"));
+    const view = render(show());
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Menu" })));
+    expect(venueLinks()).toHaveLength(0);
+    signedInUser.mockResolvedValue(null);
+    pathname = "/search";
+    view.rerender(show(false));
+    expect(venueLinks()).toHaveLength(0);
   });
 });
 

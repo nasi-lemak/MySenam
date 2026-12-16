@@ -1663,3 +1663,8 @@ both ways.
 - **It is self-declared**, like a player's level: nothing here can prove it.
   A host can remove a player, and venue staff see who enrolled, and that is
   the backstop.
+
+
+### Saved instructors
+
+Signed-in marketplace players can save named instructors directly from Classes and coaching, then return to them in a compact saved-instructor section independent of the discovery filters. The account keeps up to 50 explicit bookmarks, synced by account rather than browser. A bookmark is not permission or proof of available lesson times: the same public coach directory rules are checked when saving or reading; coaches at private, closed or unlisted venues, retired coaches, and venues that assign coaches instead of allowing named choice are not bookable through this section. Unavailable bookmarks show no coach details and may be removed. Deleted coaches and deleted accounts cascade their bookmarks; customer data export includes the saved coach IDs and timestamps. No public follower counts, messaging, contact information or instructor preference inference are introduced. Actual availability and booking eligibility are still checked by the existing lesson flow. Storefronts and guests do not use these endpoints.

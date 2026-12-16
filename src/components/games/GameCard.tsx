@@ -9,6 +9,8 @@
  * No hooks and no browser APIs, so a server page (the front page, /play) and the /games list draw the same card.
  * The whole card is one link (`href`, to the game's summary), or it carries the page's own action control (`action`).
  */
+import { LocationAttribution } from "@/components/LocationAttribution";
+import { PLAYER_RECORD, PLAYER_CLICKABLE } from "@/components/ui/player-surface";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ActivityGlyph } from "@/components/Glyph";
@@ -151,7 +153,7 @@ export function GameCard({
 }) {
   const body = (
     <>
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
             <ActivityGlyph sport={g.sport} /> {sportLabel(t, g.sport)}
@@ -165,7 +167,7 @@ export function GameCard({
             {dayText(t, g.date)} · {formatHour(g.startHour, t.locale)}–{formatHour(g.endHour, t.locale)}
           </div>
         </div>
-        <span className={`${badge} shrink-0 bg-brand-50 text-brand-700`}>{g.level ? t(`games.level.${g.level}`) : t("games.allLevels")}</span>
+        <span className={`${badge} max-w-full bg-primary-soft text-primary`}>{g.level ? t(`games.level.${g.level}`) : t("games.allLevels")}</span>
       </div>
       <div className="mt-0.5 text-sm text-slate-600">
         {venueHref && !href ? (
@@ -209,9 +211,9 @@ export function GameCard({
       </div>
     </>
   );
-  const box = "flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm";
-  return href ? (
-    <Link href={href} className={`${box} transition-colors hover:border-brand-500 motion-reduce:transition-none`} data-testid={testId}>
+  const box = `${PLAYER_RECORD} flex flex-col ${g.locationCredit ? "flex-1" : "h-full"}`;
+  const card = href ? (
+    <Link href={href} className={`${box} ${PLAYER_CLICKABLE}`} data-testid={testId}>
       {body}
     </Link>
   ) : (
@@ -219,4 +221,5 @@ export function GameCard({
       {body}
     </div>
   );
+  return g.locationCredit ? <div className="flex h-full flex-col gap-1">{card}<div className="px-2"><LocationAttribution source={g.locationCredit} /></div></div> : card;
 }

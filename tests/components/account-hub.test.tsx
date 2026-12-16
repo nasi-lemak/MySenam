@@ -6,7 +6,7 @@ const { router } = vi.hoisted(() => ({ router: { push: () => {}, replace: vi.fn(
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/account" }));
 
 import AccountHub from "../../src/app/account/AccountHub";
-import { LazySection, SETTLE_MS } from "../../src/app/account/sections";
+import { accountSectionForHash, LazySection, SETTLE_MS } from "../../src/app/account/sections";
 import ManagedPeople from "../../src/components/ManagedPeople";
 import { LanguageProvider } from "../../src/components/Language";
 import { addDays, todayISO } from "../../src/lib/time";
@@ -99,9 +99,10 @@ describe("the hub's parts", () => {
     expect(parts).toEqual(["coming-up", "money", "family", "settings"]);
     const menu = within(screen.getByRole("navigation", { name: "Parts of this page" }));
     expect(menu.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["Coming up", "#coming-up"],
-      ["Money", "#money"],
-      ["Family", "#family"],
+      ["My activities", "#coming-up"],
+      ["Saved venues", "#saved-venues"],
+      ["Payments & passes", "#money"],
+      ["Family & guests", "#family"],
       ["Settings & data", "#settings"],
     ]);
     // The headlines come from the summary, before any section's own detail.
@@ -130,7 +131,57 @@ describe("the hub's parts", () => {
     route = (u) => (u.startsWith("/api/my/summary") ? json({ error: "Please sign in." }, 401) : undefined);
     await show(<AccountHub />);
     expect(fetched("/api/my/summary")).toBe(1);
-    expect(router.replace).toHaveBeenCalledWith("/login");
+    expect(router.replace).toHaveBeenCalledWith("/login?next=%2Faccount");
+  });
+});
+
+describe("focused account views", () => {
+  it("opens legacy links in their containing view", () => {
+    for (const [hash, view] of [
+      ["#people", "family"], ["#attendance-12", "family"], ["#pmy-guardian", "family"],
+      ["#favourites", "saved-venues"], ["#your-usual-title", "saved-venues"],
+      ["#family-session-7", "coming-up"], ["#booking-7", "coming-up"],
+      ["#waitlist", "coming-up"], ["#money", "money"], ["#profile-title", "settings"],
+      ["#%ZZ", "coming-up"], ["", "coming-up"],
+    ]) expect(accountSectionForHash(hash)).toBe(view);
+  });
+
+  it("keeps a new customer's first screen focused on discovery, then opens payments on demand", async () => {
+    await show(<AccountHub initial={accountSummaryOf([])} />);
+    expect(screen.getByTestId("account-activity-empty").textContent).toContain("Ready for your first activity?");
+    expect(screen.getByRole("link", { name: "Book a court" }).getAttribute("href")).toBe("/");
+    expect(screen.getByTestId("hub-money").hasAttribute("hidden")).toBe(true);
+    expect(fetched("/api/my/wallet")).toBe(0);
+    await act(async () => {
+      window.location.hash = "money";
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    await settle();
+    expect(screen.getByRole("link", { name: "Payments & passes" }).getAttribute("aria-current")).toBe("location");
+    expect(screen.getByTestId("hub-money").hasAttribute("hidden")).toBe(false);
+    expect(document.getElementById("coming-up")?.hidden).toBe(true);
+    expect(fetched("/api/my/wallet")).toBeGreaterThan(0);
+  });
+});
+
+describe("venue entry in account settings", () => {
+  it.each([
+    { listVenue: true, staffWorkspace: false, href: "/list-your-venue", name: "List your venue" },
+    { listVenue: true, staffWorkspace: true, href: "/admin", name: "Open venue workspace" },
+    { listVenue: false, staffWorkspace: true, href: "/admin", name: "Open venue workspace" },
+    { listVenue: false, staffWorkspace: false, href: null, name: "" },
+  ])("keeps the appropriate business entry in settings only: $href", async ({ listVenue, staffWorkspace, href, name }) => {
+    await show(<AccountHub initial={accountSummaryOf([])} listVenue={listVenue} staffWorkspace={staffWorkspace} />);
+    expect(screen.queryByTestId("account-venue-entry")).toBeNull();
+    await act(async () => {
+      window.location.hash = "settings";
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    await settle();
+    if (href) {
+      expect(within(screen.getByTestId("account-venue-entry")).getByRole("link", { name }).getAttribute("href")).toBe(href);
+      expect(within(screen.getByTestId("account-venue-entry")).getAllByRole("link")).toHaveLength(1);
+    } else expect(screen.queryByTestId("account-venue-entry")).toBeNull();
   });
 });
 
@@ -193,9 +244,19 @@ describe("cancelling from the hub", () => {
       return undefined;
     };
     await show(<AccountHub initial={before} />);
+    await act(async () => {
+      window.location.hash = "money";
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    await settle();
     const wallet = fetched("/api/my/wallet");
     const passes = fetched("/api/my/passes");
     expect(wallet).toBeGreaterThan(0);
+    await act(async () => {
+      window.location.hash = "coming-up";
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    await settle();
     await act(async () => void within(screen.getByTestId("booking-card-MS-HUB001")).getByRole("button", { name: "Cancel booking" }).click());
     await settle();
     await act(async () => void within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel booking" }).click());

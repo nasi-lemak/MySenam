@@ -1,5 +1,7 @@
 "use client";
 
+import { PLAYER_PAGE, PLAYER_RECORD, PLAYER_PANEL, PLAYER_LINK } from "@/components/ui/player-surface";
+import { PlayerHeading } from "@/components/ui/PlayerHeading";
 import { readJson } from "@/lib/read-response";
 import { holdBookingLink, withBookingPhone, withBookingManagement, bookingJsonHeaders } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
@@ -8,6 +10,8 @@ import { Booking, Court } from "@/lib/types";
 import { formatHour, hoursUntilSlot, todayISO } from "@/lib/time";
 import { downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-links";
 import CheckInQr from "@/components/CheckInQr";
+import { VenueArrival } from "@/components/VenueArrival";
+import type { ArrivalVenue } from "@/lib/venue-arrival";
 import { ChangeTime } from "@/components/ChangeTime";
 import { BookAgain } from "@/components/BookAgain";
 import { SeriesRenew } from "@/components/SeriesRenew";
@@ -39,19 +43,19 @@ import { MyBookingsList } from "@/components/MyBookingsList";
 import { OpponentPanel } from "@/components/Opponents";
 import type { UserBookingRow } from "@/lib/store";
 import Link from "next/link";
+import { PlayerJourneyLinks, useMarketplaceJourney } from "@/components/PlayerJourneyLinks";
 import { deviceBookings, rememberBooking, type DeviceBooking } from "@/lib/device-bookings";
 import { rememberedGuest } from "@/lib/guest-memory";
 import type { MyBookingStart } from "@/lib/my-booking-view";
 
-import { GettingHere } from "@/components/GettingHere";
-import type { VenueArrival } from "@/lib/venue-arrival";
+import type { VenueArrival as ArrivalGuidance } from "@/lib/venue-arrival";
 import { replacementSearchPath } from "@/app/search/search-address";
 import "@/lib/phrases/booking";
 
 interface Result {
   booking: Booking;
   court: Court;
-  venue: { name: string; area: string; address: string; lat?: number | null; lng?: number | null; arrival?: VenueArrival | null; cancelCutoffHours: number; timeZone?: string; lateCancelKeep?: number | null; lateGiveBack?: boolean; strikeLimit?: number | null; lastDate?: string; contact?: VenueContactInfo | null };
+  venue: { name: string; area: string; address: string; lat?: number | null; lng?: number | null; arrival?: ArrivalGuidance | null; arrivalVenue?: ArrivalVenue; cancelCutoffHours: number; timeZone?: string; lateCancelKeep?: number | null; lateGiveBack?: boolean; strikeLimit?: number | null; lastDate?: string; contact?: VenueContactInfo | null };
   payOnline?: boolean;
   /** On an unmanned resource: the door code or the counter, for the booking's whole time. */
   door?: { by: "code" | "counter"; partly: boolean } | null;
@@ -391,41 +395,33 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   }
 
   const b = result?.booking;
+  const marketplaceJourney = useMarketplaceJourney();
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("mine.title")}</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          {signedIn ? t("mine.signedInIntro") : result ? null : t("mine.intro")}
-        </p>
-      </div>
+    <div className={`mx-auto ${signedIn && !result ? "max-w-3xl" : "max-w-lg"} ${PLAYER_PAGE}`}>
+      <PlayerHeading title={t("mine.title")} description={signedIn ? t("mine.signedInIntro") : result ? undefined : t("mine.intro")} />
 
       {confirmDialog}
-      {/* Signed in, the account page holds everything (bookings for everybody on the account, money, family): pointed to
-          first (DSC-12). The list below stays for the emails' links and for those who come here by habit. */}
-      {signedIn && !result && (
-        <div className="rounded-xl border border-brand-200 bg-primary-soft p-4" data-testid="my-booking-to-account">
-          <p className="text-sm text-fg">{t("hub.toAccount")}</p>
-          <ButtonLink href="/account" variant="primary" size="lg" className="mt-3">
-            {t("hub.toAccountGo")}
-          </ButtonLink>
-        </div>
-      )}
       {/* Signed in and looking at one booking: the way back to all of them. */}
       {signedIn && result && (
-        <button type="button" onClick={backToList} className="inline-flex min-h-9 items-center text-sm font-medium text-brand-700 hover:underline">
+        <button type="button" onClick={backToList} className={PLAYER_LINK}>
           ← {t("mine.allMine")}
         </button>
       )}
       {/* Signed in: the account's bookings, each opening here (components/MyBookingsList.tsx). */}
       {/* Where they usually play, a tap from booking it again (components/YourUsual.tsx). */}
       {/* The account's personal entry code for a venue's door or turnstile, where one takes it (ADR 0090). */}
-      {signedIn && !result && <EntryPass />}
-      {signedIn && !result && <YourUsual />}
       {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
+      {signedIn && !result && <EntryPass />}
+      {signedIn && !result && !marketplaceJourney && <YourUsual />}
+      {signedIn && !result && (
+        <div className={`${PLAYER_PANEL} p-4`} data-testid="my-booking-to-account">
+          <Link href="/account" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">{t("hub.toAccountGo")} →</Link>
+          <div className="text-sm text-fg-muted">{t("hub.paymentsPasses")} · {t("hub.familyGuests")} · {t("hub.settings")}</div>
+        </div>
+      )}
       {signedIn === false && !result && onDevice.length > 0 && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="device-bookings">
+        <section className={`${PLAYER_PANEL} p-4`} data-testid="device-bookings">
           <h2 className="text-sm font-semibold text-slate-800">{t("mine.onDevice")}</h2>
           <ul className="mt-2 divide-y divide-slate-100 text-sm">
             {onDevice.map((b) => (
@@ -455,12 +451,12 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           its link, or found), the form folds away under it: one way to look up another, not a second screen to read. */}
       {(signedIn || result) ? (
         !(signedIn && result) && (
-          <details className="rounded-xl border border-slate-200 bg-white px-4 py-2">
+          <details className={`${PLAYER_PANEL} px-4 py-2`}>
             <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium text-slate-700" data-testid="my-booking-find">{t("mine.findByCode")}</summary>
             <div className="pb-2 pt-1">
             <form
               onSubmit={lookup}
-              className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+              className={`${PLAYER_RECORD} space-y-4 sm:p-5`}
             >
               <label className="block text-sm font-medium text-slate-700">
                 {t("mine.code")}
@@ -499,7 +495,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       ) : (
         <form
           onSubmit={lookup}
-          className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+          className={`${PLAYER_RECORD} space-y-4 sm:p-5`}
         >
           <label className="block text-sm font-medium text-slate-700">
             {t("mine.code")}
@@ -534,6 +530,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
         </form>
       )}
 
+      {signedIn && !result && <PlayerJourneyLinks page="booking" knownSignedIn={signedIn} />}
       {error && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
@@ -560,7 +557,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       )}
 
       {result && b && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className={`${PLAYER_RECORD} sm:p-5`}>
           <div className="flex items-center justify-between">
             <div className="font-mono text-lg font-bold text-brand-700">{b.code}</div>
             <span
@@ -668,7 +665,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               </div>
             ))}
           </dl>
-          {b.status === "confirmed" && <div className="mt-4"><GettingHere t={t} venue={result.venue} /></div>}
+          {b.status === "confirmed" && <VenueArrival venue={{ ...result.venue, ...result.venue.arrivalVenue }}
+            entryAvailable={result.court.unmanned || !!b.checkInToken || !!b.checkedInAt} />}
           {/* Need help? The venue first: its number, for whatever here says to call it (audit R8 X2-10), and its cancellation terms;
               then reporting a problem to the platform's operator (components/BookingHelp.tsx, lib/support.ts). */}
           <BookingHelp
@@ -767,6 +765,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   })}
                 </p>
               )}
+              <div id="booking-entry" className="scroll-mt-24">
               {result.court.unmanned && result.door?.by === "counter" ? (
                 <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700" data-testid="door-counter">
                   {t(result.door.partly ? "door.counterStays" : "door.counter")}
@@ -846,6 +845,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               ) : (
                 b.checkInToken && <CheckInQr token={b.checkInToken} />
               )}
+              </div>
               <div className="mt-5 grid grid-cols-3 gap-2 text-xs font-medium">
                 {(() => {
                   const shareInfo = {
@@ -857,6 +857,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                     courtName: result.court.name,
                     venueName: result.venue.name,
                     venueAddress: result.venue.address,
+                    locationCredit: result.venue.arrivalVenue?.locationCredit,
                     timeZone: result.venue.timeZone,
                     totalPrice: b.totalPrice,
                   };
