@@ -1,4 +1,5 @@
 "use client";
+import { LocationAttribution } from "@/components/LocationAttribution";
 
 import { PLAYER_PAGE, PLAYER_RECORD, PLAYER_PANEL, PLAYER_CLICKABLE, playerChip } from "@/components/ui/player-surface";
 import { PlayerHeading } from "@/components/ui/PlayerHeading";
@@ -553,6 +554,7 @@ function WalkInList({ t, walkIns, covers, date, nearQuery }: { t: T; walkIns: Wa
                 📍 {w.venue.area}
                 {w.distanceKm !== undefined && ` · ${t("near.away", { km: w.distanceKm })}`} · <ActivityGlyph sport={w.sport} /> {w.names.join(", ")}
               </div>
+              <LocationAttribution source={w.locationCredit} />
               <div className="text-sm text-slate-700">
                 {t("walkin.open", { from: formatMinute(w.openMin, t.locale), to: formatMinute(w.closeMin, t.locale) })}
                 {w.level && <span className="text-slate-600"> · {t("nbk.now", { level: t(`busy.${w.level}`) })}</span>}
@@ -761,6 +763,7 @@ function VenueResults({
                     📍 {first.venue.area}
                     {first.distanceKm !== undefined && ` · ${t("near.away", { km: first.distanceKm })}`}
                   </p>
+                  <LocationAttribution source={first.locationCredit} />
                   {lowest && (
                     <p className="text-sm text-slate-700" data-testid="search-venue-price">
                       <ActivityGlyph sport={sport} /> {sportLabel(t, sport)} ·{" "}
