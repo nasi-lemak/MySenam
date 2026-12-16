@@ -1,4 +1,5 @@
 "use client";
+import { LocationAttribution } from "@/components/LocationAttribution";
 import { displayVenueAddress } from "@/lib/venue-address";
 
 import { readJson } from "@/lib/read-response";
@@ -170,6 +171,7 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
                       {a.venuePhone}
                     </a>
                   </div>
+                  <LocationAttribution source={a.locationCredit} />
                   <div className="mt-1 text-sm text-slate-600">
                     {a.contactName} · <span className="font-mono text-xs">{a.email}</span> ·{" "}
                     {t("app.asked", { date: clock.day(a.createdAt) })}
