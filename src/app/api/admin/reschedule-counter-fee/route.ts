@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { denyBookingVenue, requireAdmin, roleAt } from "@/lib/admin-auth";
+import { denyBookingVenue, requireAdmin, roleAt, type Admin } from "@/lib/admin-auth";
 import { getDb } from "@/lib/db";
 import { customerChangeRefusal, customerRescheduleAllowance, customerRescheduleLimitRefusal, findBookingByCode, getVenueIdForBookingCode, rescheduleBooking, rescheduleOptions } from "@/lib/store";
 import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
@@ -13,8 +13,8 @@ import { houseRuleRefusal, houseRuleRefusalForMove } from "@/lib/house-rules";
 export const dynamic = "force-dynamic";
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
-async function authorised(req: NextRequest, code: string) {
-  const admin = await requireAdmin(req);
+async function authorised(req: NextRequest, code: string, signedIn?: Admin) {
+  const admin = signedIn ?? (await requireAdmin(req));
   if (admin instanceof NextResponse) return admin;
   const venueId = await getVenueIdForBookingCode(code);
   if (venueId === null) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
@@ -46,9 +46,12 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // Who is asking comes first: a stranger, a session with no branch chosen and the front desk are refused before the body is read.
+  const signedIn = await requireAdmin(req);
+  if (signedIn instanceof NextResponse) return signedIn;
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
   if (!body || typeof body.code !== "string") return NextResponse.json({ error: "Booking code required." }, { status: 400 });
-  const who = await authorised(req, body.code);
+  const who = await authorised(req, body.code, signedIn);
   if (who instanceof NextResponse) return who;
   const { admin, venueId, booking } = who;
   const { date, start, courtId, expectedCents, expectedDate, expectedStart, expectedCourtId, expectedChanges, preview, via, received, expectedMoney } = body;
