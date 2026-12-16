@@ -181,3 +181,32 @@ describe("directions to the venue", () => {
     expect(directionsUrl({ lat: null, lng: null, address: "  " })).toBeNull();
   });
 });
+
+describe("independent address attribution in sharing", () => {
+  const credit = { provider: "geoapify" as const, attribution: "OpenStreetMap contributors", license: "ODbL 1.0" };
+  const credited = { ...booking, locationCredit: credit };
+  it("adds credit to calendar descriptions without modifying the address or event identity", () => {
+    const ics = icsContent(credited).replace(/\r\n /g, "");
+    expect(lineOf(ics, "UID")).toBe(lineOf(icsContent(booking), "UID"));
+    expect(lineOf(ics, "LOCATION")).toBe(lineOf(icsContent(booking).replace(/\r\n /g, ""), "LOCATION"));
+    expect(lineOf(ics, "DESCRIPTION")).toContain("Geoapify");
+    expect(lineOf(ics, "DESCRIPTION")).toContain("© OpenStreetMap contributors");
+    expect(lineOf(ics, "DESCRIPTION")).toContain("ODbL 1.0");
+    const url = new URL(googleCalendarUrl(credited));
+    expect(url.searchParams.get("location")).toBe(booking.venueAddress);
+    expect(url.searchParams.get("details")).toContain("https://www.openstreetmap.org/copyright");
+  });
+  it("includes credit in shared address text and no credit without an address", () => {
+    const text = new URL(whatsappShareUrl(credited)).searchParams.get("text");
+    expect(text).toContain(booking.venueAddress);
+    expect(text).toContain("Geoapify");
+    const noAddress = { ...credited, venueAddress: undefined };
+    expect(icsContent(noAddress)).not.toContain("Geoapify");
+    expect(new URL(googleCalendarUrl(noAddress)).searchParams.get("details")).not.toContain("Geoapify");
+    expect(new URL(whatsappShareUrl(noAddress)).searchParams.get("text")).not.toContain("Geoapify");
+  });
+  it("does not introduce credit to manual or Google-only address sharing", () => {
+    expect(icsContent(booking)).not.toContain("Geoapify");
+    expect(new URL(whatsappShareUrl(booking)).searchParams.get("text")).not.toContain("Geoapify");
+  });
+});
