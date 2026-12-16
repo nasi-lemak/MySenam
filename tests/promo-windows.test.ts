@@ -115,6 +115,44 @@ describe("a code limited to weekdays and hours", () => {
   });
 });
 
+describe("promotional rescheduling terms", () => {
+  it("keeps the redeemed discount and use, but filters and refuses moves outside the sold offer when opted in", async () => {
+    const { venueReschedulePolicy, setVenueReschedulePolicy } = await import("../src/lib/reschedule-policy");
+    const { rescheduleBooking, rescheduleOptions, promoUseFor, createCourt } = await import("../src/lib/store");
+    const venueId = (await venue()).id;
+    const saved = await venueReschedulePolicy(venueId);
+    const made = await createCourt({ venueId, name: "Promo Move Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const courtId = made.court.id;
+    const code = "MOVEPROMO";
+    await makeCode(code, { fromMin: 9 * 60, untilMin: 13 * 60, maxUses: 2, validTo: TUESDAY });
+    const settings = { maxCustomerChanges: null, maxPostponementDays: null, minNoticeHours: null };
+    try {
+      await setVenueReschedulePolicy(venueId, { ...settings, keepPromoWindow: false });
+      const legacy = await createBooking({ courtId, date: TUESDAY, hours: [9], name: "Aisyah", phone: "0123456791" });
+      if (!legacy.ok) throw new Error(legacy.error);
+      expect(await applyPromo(legacy.booking.id, code)).toMatchObject({ ok: true });
+      await setVenueReschedulePolicy(venueId, { ...settings, keepPromoWindow: true });
+      const restricted = await createBooking({ courtId, date: TUESDAY, hours: [10], name: "Wei", phone: "0123456792" });
+      if (!restricted.ok) throw new Error(restricted.error);
+      expect(await applyPromo(restricted.booking.id, code)).toMatchObject({ ok: true });
+      await setVenueReschedulePolicy(venueId, { ...settings, keepPromoWindow: false });
+      const originalUse = await promoUseFor(restricted.booking.id);
+      expect((await rescheduleOptions(restricted.booking.code, TUESDAY, { customer: true })).some((o) => o.startHour === 14)).toBe(false);
+      expect(await rescheduleBooking(restricted.booking.code, { date: TUESDAY, startHour: 14, courtId, preview: true }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_PROMO_WINDOW" });
+      expect(await rescheduleBooking(restricted.booking.code, { date: addDays(TUESDAY, 1), startHour: 11, courtId }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_PROMO_WINDOW" });
+      expect(await rescheduleBooking(restricted.booking.code, { date: TUESDAY, startHour: 11, courtId }, "customer")).toMatchObject({ ok: true });
+      expect(await promoUseFor(restricted.booking.id)).toEqual(originalUse);
+      expect((await getPromoCode(venueId, code))?.used).toBe(2);
+      expect(await rescheduleBooking(legacy.booking.code, { date: TUESDAY, startHour: 14, courtId }, "customer")).toMatchObject({ ok: true });
+      expect(await rescheduleBooking(restricted.booking.code, { date: TUESDAY, startHour: 15, courtId }, "staff")).toMatchObject({ ok: true });
+      expect(await promoUseFor(restricted.booking.id)).toEqual(originalUse);
+    } finally {
+      await setVenueReschedulePolicy(venueId, saved);
+    }
+  });
+});
+
 describe("through the routes", () => {
   it("a manager makes one, and the booking form's quote refuses a time outside it", async () => {
     const cookie = `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(ADMIN_ID)).token}`;

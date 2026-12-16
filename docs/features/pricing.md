@@ -2078,3 +2078,7 @@ not a class, not cancelled, not a no-show, dated before today, at a price above 
   the app does it for them.
 
 Tested on PGlite and Postgres (`tests/loyalty-grant-once.test.ts`, `tests/loyalty-migration.test.ts`, `tests/loyalty.test.ts`).
+
+### Optional promotion eligibility on rescheduling
+
+Venues may opt into keeping customer reschedules within a redeemed promotion's eligible session dates and time windows, as described in [booking](booking.md). The discount amount and use remain as originally redeemed; an ineligible move is refused instead of silently repriced. Existing bookings and staff moves retain the previous policy. Fill My Empty Courts offers additionally check approved court and off-peak eligibility.

@@ -201,7 +201,8 @@ describe("customer rescheduling limits sold with the booking", () => {
       expect((await post({ ...settings, minNoticeHours: 169 }, true)).status).toBe(400);
       expect((await post(settings, true)).status).toBe(200);
       const got = await GET(new NextRequest(url + "?venueId=" + court.venueId, { headers: { cookie: ownerCookie } }));
-      expect(await got.json()).toEqual({ policy: { maxCustomerChanges: 2, maxPostponementDays: 30, minNoticeHours: 24 } });
+      expect(await got.json()).toMatchObject({ policy: { maxCustomerChanges: 2, maxPostponementDays: 30, minNoticeHours: 24, keepPromoWindow: saved.keepPromoWindow ?? false } });
+      expect((await post({ ...settings, keepPromoWindow: "true" }, true)).status).toBe(400);
     } finally {
       await setVenueReschedulePolicy(court.venueId, saved);
     }
