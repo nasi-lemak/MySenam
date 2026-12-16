@@ -1409,6 +1409,7 @@ the time goes while the customer rebooks.
   **Staff** use *Change time* on any booking in the Bookings tab, at any
   time before it has finished; a manager may also choose any minute, outside
   the rules ([staff booking outside the rules](#staff-booking-outside-the-rules)).
+- A venue may set a maximum number of customer changes (0 = staff only) and a latest replacement date measured from the original session. Null means unlimited. These limits are shown with the booking terms and saved with new bookings; older bookings keep the terms they had. The first actual move stores the original date, including a staff move, and only a completed customer move consumes a change. Previews, declined game proposals and staff changes do not consume it. The shared rescheduling engine checks before offering ordinary reschedule times and under its booking lock, including game proposal holds and final moves. The manager-scoped GET/POST `/api/admin/reschedule-policy` accepts `venueId`, `maxCustomerChanges` (0–20 or null) and `maxPostponementDays` (0–365 or null). Both start unlimited; dashboard editing and remaining-count display are pending. The existing cancellation cutoff and money rules are unchanged.
 - Only times free for the whole length are offered (`rescheduleOptions`), its
   own court first, then another court offering the same activity. The booking's own
   time counts as free, so it can slide by a few minutes.

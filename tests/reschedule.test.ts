@@ -182,6 +182,30 @@ describe("changing a booking's time", () => {
   });
 });
 
+describe("customer rescheduling limits sold with the booking", () => {
+  it("preserves original date and count across staff moves and previews; settings edits do not reset sold terms", async () => {
+    const [court] = await badminton();
+    const db = getDb();
+    const { setVenueReschedulePolicy } = await import("../src/lib/reschedule-policy");
+    const date = weekday(1);
+    try {
+      await setVenueReschedulePolicy(court.venueId, { maxCustomerChanges: 2, maxPostponementDays: 0 });
+      const b = await book(court.id, [15], date);
+      await setVenueReschedulePolicy(court.venueId, { maxCustomerChanges: null, maxPostponementDays: null });
+      expect(await rescheduleBooking(b.code, { date: addDays(date, 1), startHour: 15 }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_HORIZON" });
+      expect(await rescheduleBooking(b.code, { date, startHour: 16, preview: true }, "customer")).toMatchObject({ ok: true });
+      expect(await rescheduleBooking(b.code, { date, startHour: 16 }, "customer")).toMatchObject({ ok: true });
+      expect(await rescheduleBooking(b.code, { date, startHour: 17 }, "staff")).toMatchObject({ ok: true });
+      expect(await rescheduleBooking(b.code, { date, startHour: 18 }, "customer")).toMatchObject({ ok: true });
+      expect(await rescheduleBooking(b.code, { date, startHour: 19 }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_LIMIT" });
+      expect(await db.prepare("SELECT reschedule_original_date, reschedule_customer_changes FROM bookings WHERE id = ?").get(b.id))
+        .toMatchObject({ reschedule_original_date: date, reschedule_customer_changes: 2 });
+    } finally {
+      await setVenueReschedulePolicy(court.venueId, { maxCustomerChanges: null, maxPostponementDays: null });
+    }
+  });
+});
+
 describe("telling the customer", () => {
   it("emails a customer who changed it themselves, and asks one the venue changed it for to acknowledge", async () => {
     const date = weekday(7);
