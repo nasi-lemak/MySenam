@@ -234,14 +234,15 @@ describe.skipIf(!serverLog)("following the links the app emails", () => {
       return linkIn(m, /^\/register$/);
     });
 
-    await s.step(newcomer, "opens the link, sees the address it is for, gives name, phone and password, and is signed in on the account page", async () => {
+    await s.step(newcomer, "opens the link, sees the address it is for, gives name, phone and password, and is signed in on the home page", async () => {
       await page.goto(link);
       await page.getByText(`For ${newcomer.email}.`).waitFor();
       await page.getByLabel("Name").fill("Newcomer Tester");
       await page.getByLabel("Phone").fill(newcomer.phone);
       await page.getByLabel("Password").fill(newcomer.password);
       await page.getByRole("button", { name: "Create account" }).click();
-      await page.waitForURL(/\/account/);
+      // The sign-up began at /login with no destination, so it ends on the home page (customerNext, docs/architecture/security.md).
+      await page.waitForURL((u) => u.pathname === "/");
       expect((await newcomer.api("GET", "/api/auth/me")).body.user).toMatchObject({ email: newcomer.email, name: "Newcomer Tester" });
     });
 
