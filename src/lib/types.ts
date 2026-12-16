@@ -16,7 +16,7 @@ export type Sport = string;
 
 import type { ArrivalDetails } from "./arrival-details";
 import type { VenuePinSource } from "./coordinate-provenance";
-import type { IndependentLocation } from "./independent-location";
+import type { IndependentLocation, LocationCredit } from "./independent-location";
 
 export interface Venue {
   id: number;
@@ -503,6 +503,7 @@ export type ClassStatus = "scheduled" | "cancelled";
 
 /** An instructor-led session people enrol in, rather than book outright. */
 export interface ClassSession {
+  locationCredit?: LocationCredit | null;
   id: number;
   courtId: number;
   courtName: string;
