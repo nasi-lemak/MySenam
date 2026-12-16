@@ -132,7 +132,7 @@ import type { WindowCode } from "./restriction-strength";
 import { coachSupervising, recordSupervisors, supervisionRefusal, supervisorsOf, unsupervisedOn, type Supervisor } from "./rosters";
 import { utilisationByDay, type UseSplit } from "./reports";
 import { bookingCancelTerms, cancelPolicy, lateCancelTerms, readStoredTerms } from "./cancel-policy";
-import type { RescheduleAllowance } from "./reschedule-policy";
+import { rescheduleFeeDue, type RescheduleAllowance } from "./reschedule-policy";
 import { seriesWeeks, venueAheadDays } from "./house-rules";
 import { creditBooking, creditReceipt, documentFor, issueReceipt, paidVia as paidViaLabel, saidLine, WHO } from "./documents";
 import { gatewayFor } from "./gateways";
@@ -3475,6 +3475,7 @@ export async function customerRescheduleAllowance(bookingId: number): Promise<Re
     maxCustomerChanges,
     remainingChanges: maxCustomerChanges === null ? null : Math.max(0, maxCustomerChanges - row.reschedule_customer_changes),
     latestDate,
+    ...(rescheduleFeeDue(terms, row.reschedule_customer_changes) > 0 ? { feeDueCents: rescheduleFeeDue(terms, row.reschedule_customer_changes) } : {}),
     ...(typeof terms?.rescheduleCutoffHours === "number" && Number.isInteger(terms.rescheduleCutoffHours) && terms.rescheduleCutoffHours >= 0
       ? { noticeHours: Math.max(terms.cutoffHours, terms.rescheduleCutoffHours) } : {}),
   };
@@ -3488,6 +3489,12 @@ export async function customerRescheduleLimitRefusal(bookingId: number, targetDa
   if (allowance.latestDate !== null && targetDate > allowance.latestDate)
     return refuse("RESCHEDULE_HORIZON", { date: allowance.latestDate });
   return null;
+}
+
+/** A fee-bearing change cannot go through any unattended customer path. */
+export async function customerRescheduleFeeRefusal(bookingId: number): Promise<Refusal | null> {
+  const cents = (await customerRescheduleAllowance(bookingId))?.feeDueCents ?? 0;
+  return cents > 0 ? refuse("RESCHEDULE_FEE_COUNTER", { amount: money((cents / 100).toFixed(2)) }) : null;
 }
 
 /** A redeemed promotion is not a fresh redemption: no new use, no expiry of its redemption entitlement,
@@ -4407,6 +4414,8 @@ async function rescheduleBookingOnce(
     changedBy?: { adminId: number | null; name: string };
     /** A lesson's coach told by the caller instead, once for several weeks moved together (lib/series-moves.ts). */
     quietCoach?: boolean;
+    /** Internal manager-authorised counter flow only; never accepted from customer routes. */
+    counterFee?: { adminId: number; expectedCents: number; expectedDate: string; expectedStart: number; expectedCourtId: number; expectedChanges: number; via?: import("./types").CounterMethod };
   },
   by: "staff" | "customer"
 ): Promise<RescheduleResult> {
@@ -4418,6 +4427,14 @@ async function rescheduleBookingOnce(
     .get(code.trim())) as BookingRow | undefined;
   if (!row) return refuse("BOOKING_NOT_FOUND");
   const booking = toBooking(row);
+  const fee = to.counterFee;
+  const feeState = row as BookingRow & { reschedule_customer_changes: number; cancel_terms: unknown };
+  const soldFee = by === "customer" ? rescheduleFeeDue(readStoredTerms(feeState.cancel_terms), feeState.reschedule_customer_changes) : 0;
+  const matchesFee = (changes: number, cents: number) => !!fee && by === "customer" && !to.hold && to.fromHold === undefined && !to.game &&
+    cents > 0 && fee.expectedCents === cents && fee.expectedChanges === changes && fee.expectedDate === booking.date &&
+    fee.expectedStart === booking.startMin && fee.expectedCourtId === booking.courtId && (to.preview || !!fee.via);
+  if (fee && !matchesFee(feeState.reschedule_customer_changes, soldFee)) return refuse("RESCHEDULE_CHANGED");
+  if (soldFee > 0 && !fee) return refuse("RESCHEDULE_FEE_COUNTER", { amount: money((soldFee / 100).toFixed(2)) });
   if (booking.status === "cancelled") return refuse("BOOKING_WAS_CANCELLED");
   if (booking.classId !== null) return refuse("RESCHEDULE_CLASS");
   if (booking.checkedInAt) return refuse("RESCHEDULE_CHECKED_IN");
@@ -4643,6 +4660,7 @@ async function rescheduleBookingOnce(
       difference: settled ? delta : priceChange,
       settles: invoiced ? (accountCredit > 0 ? "account" : "kept") : paid ? "kept" : priceChange === 0 ? "none" : "price",
       ...(accountCredit > 0 ? { account: accountCredit } : {}),
+      ...(soldFee > 0 ? { rescheduleFee: soldFee / 100 } : {}),
       // The booking was given a last-minute price at its first time, and none of the new time still qualifies for one.
       ...(lastMinuteAt !== undefined && !keepsAgreed && quoteBooking(court, day.policy, to.date, span, newMember, rules, undefined, players, booking.games ?? null).total - newQuote < 0.005
         ? { lastMinuteLost: true }
@@ -4685,6 +4703,9 @@ async function rescheduleBookingOnce(
         if (by === "customer") {
           const limited = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, to.date));
           if (limited) throw new MoveRefused(limited);
+          const liveFee = (await db.prepare("SELECT cancel_terms, reschedule_customer_changes FROM bookings WHERE id = ?").get(booking.id)) as { cancel_terms: unknown; reschedule_customer_changes: number };
+          const cents = rescheduleFeeDue(readStoredTerms(liveFee.cancel_terms), liveFee.reschedule_customer_changes);
+          if (fee ? !matchesFee(liveFee.reschedule_customer_changes, cents) : cents > 0) throw new MoveRefused(refuse("RESCHEDULE_CHANGED"));
           const promoRefusal = await movePromoRefusal(await restrictedMovePromo(booking.id), to.date, span, court, booking.sport, newQuote);
           if (promoRefusal) throw new MoveRefused(promoRefusal);
         }
@@ -4795,6 +4816,17 @@ async function rescheduleBookingOnce(
           if (movesSession) {
             await db.prepare("UPDATE bookings SET reschedule_original_date = COALESCE(reschedule_original_date, ?), reschedule_customer_changes = reschedule_customer_changes + ? WHERE id = ?")
               .run(booking.date, by === "customer" ? 1 : 0, booking.id);
+            if (fee && !to.preview) {
+              const sale = await (await import("./counter-sales")).sellAtCounter({
+                venueId: court.venueId, adminId: fee.adminId, customerName: booking.name,
+                customerPhone: booking.phone || undefined, via: fee.via,
+                items: [{ name: "Rescheduling fee " + booking.code, price: soldFee / 100, quantity: 1 }],
+              });
+              if (!sale.ok || !sale.sale.receipt) throw new MoveRefused(refuse("RESCHEDULE_FEE_SALE_FAILED"));
+              await db.prepare("INSERT INTO reschedule_fee_sales (booking_id, change_number, sale_id, fee_cents) VALUES (?, ?, ?, ?)")
+                .run(booking.id, fee.expectedChanges + 1, sale.sale.id, soldFee);
+              money.rescheduleFeeReceipt = sale.sale.receipt;
+            }
             if (by === "customer" && !to.preview) {
               await (await import("./reschedule-observations")).recordCustomerReschedule(booking.id, (instantOf(booking.date, booking.startMin, zone).getTime() - Date.now()) / 60_000, to.date !== booking.date);
             }

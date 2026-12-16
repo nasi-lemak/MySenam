@@ -7,7 +7,7 @@ import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { mayManageBooking, managementRequired } from "@/lib/booking-management";
-import { customerChangeRefusal, customerRescheduleAllowance, customerRescheduleLimitRefusal, findBooking, getVenueIdForBookingCode, rescheduleBooking, rescheduleOptions } from "@/lib/store";
+import { customerChangeRefusal, customerRescheduleAllowance, customerRescheduleFeeRefusal, customerRescheduleLimitRefusal, findBooking, getVenueIdForBookingCode, rescheduleBooking, rescheduleOptions } from "@/lib/store";
 import { houseRuleRefusal } from "@/lib/house-rules";
 import { getDb } from "@/lib/db";
 
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   if (!(await mayManageBooking(req, booking))) return managementRequired();
   // Offer nothing that choosing would be refused for.
   const allowance = await customerRescheduleAllowance(booking.id);
-  const tooLate = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, date));
+  const tooLate = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, date)) ?? (await customerRescheduleFeeRefusal(booking.id));
   if (tooLate) return NextResponse.json({ error: tooLate.error, code: tooLate.code, vars: tooLate.vars, allowance }, { status: 409, headers: PRIVATE_ANSWER });
   // A lane given on arrival is not named before check-in (lib/lanes.ts): every option is "a lane".
   const options = await rescheduleOptions(booking.code, date, { customer: true });

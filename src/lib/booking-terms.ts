@@ -39,6 +39,8 @@ export interface BookingTerms {
   maxPostponementDays?: number;
   rescheduleCutoffHours?: number;
   rescheduleKeepPromoWindow?: true;
+  rescheduleFeeCents?: number;
+  rescheduleFreeChanges?: number;
   version: string;
 }
 
@@ -71,6 +73,7 @@ export async function bookingTerms(venueId: number, sport?: Sport): Promise<Book
     ...(policy.lateKeep === null && policy.giveBack ? { giveBack: true as const } : {}),
     ...(reschedule.maxCustomerChanges !== null ? { maxCustomerChanges: reschedule.maxCustomerChanges } : {}),
     ...(reschedule.maxPostponementDays !== null ? { maxPostponementDays: reschedule.maxPostponementDays } : {}),
+    ...((reschedule.feeCents ?? 0) > 0 ? { rescheduleFeeCents: reschedule.feeCents, rescheduleFreeChanges: reschedule.freeChanges ?? 0 } : {}),
     ...(reschedule.keepPromoWindow ? { rescheduleKeepPromoWindow: true as const } : {}),
     ...(reschedule.minNoticeHours != null ? { rescheduleCutoffHours: Math.max(row.cancel_cutoff_hours, reschedule.minNoticeHours) } : {}),
   };
@@ -104,6 +107,7 @@ export async function cancelTermsSnapshot(venueId: number, sport: Sport, now: Da
     refundsAsCredit: shown.refundsAsCredit,
     ...(shown.maxCustomerChanges !== undefined ? { maxCustomerChanges: shown.maxCustomerChanges } : {}),
     ...(shown.maxPostponementDays !== undefined ? { maxPostponementDays: shown.maxPostponementDays } : {}),
+    ...(shown.rescheduleFeeCents !== undefined ? { rescheduleFeeCents: shown.rescheduleFeeCents, rescheduleFreeChanges: shown.rescheduleFreeChanges ?? 0 } : {}),
     ...(shown.rescheduleKeepPromoWindow ? { rescheduleKeepPromoWindow: true as const } : {}),
     ...(shown.rescheduleCutoffHours !== undefined ? { rescheduleCutoffHours: shown.rescheduleCutoffHours } : {}),
   };

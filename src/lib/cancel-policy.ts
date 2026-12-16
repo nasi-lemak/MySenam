@@ -79,6 +79,8 @@ export interface BookingCancelTerms extends CancelPolicy {
   /** Optional effective reschedule notice sold with this booking. */
   rescheduleCutoffHours?: number;
   rescheduleKeepPromoWindow?: true;
+  rescheduleFeeCents?: number;
+  rescheduleFreeChanges?: number;
   source: "booked" | "current";
   /** The digest of the terms shown at booking (the terms endpoint's `version`), where snapshotted. */
   version: string | null;
