@@ -360,6 +360,7 @@ export default async function VenuePage({
             </>
           )}
         </p>
+        <LocationAttribution source={venue.independentLocation} />
         {rating && (
           <a href="#reviews" className="mt-1 inline-block text-sm text-slate-700 hover:underline">
             <span className="text-amber-500" aria-hidden>
@@ -701,7 +702,6 @@ export default async function VenuePage({
       <div className="grid gap-4 md:grid-cols-2">
         <VenueFacilities t={t} venue={venue} />
         <ArrivalMap venue={{ lat: venue.lat, lng: venue.lng, googlePlaceId: venue.googlePlaceId, address: venue.address, arrivalDetails: venue.arrivalDetails }} initiallyOpen />
-        <LocationAttribution source={venue.independentLocation} />
       </div>
       {venue.arrivalDetails && <section className="rounded-xl border border-line p-4 space-y-3" aria-labelledby="venue-arrival-heading">
         <h2 id="venue-arrival-heading" className="font-bold">{t("arrival.title")}</h2>
