@@ -318,6 +318,7 @@ export default english({
   "terms.title": "Before you book",
   "terms.reopen": "Booking rules at this venue",
   "terms.reschedulePromoWindow": "If you use a promotion, customer changes must stay within its eligible dates, times and courts.",
+  "terms.rescheduleFee": "A fee of {amount} applies after {n} free customer changes. Paid changes must be arranged at the venue.",
   "terms.rescheduleStaff": "Contact the venue to change your booking.",
   "terms.rescheduleLimit": "You can change a booking up to {n} times within the permitted change window.",
   "terms.rescheduleNotice": "Changes require at least {n} hours of notice before the session starts.",

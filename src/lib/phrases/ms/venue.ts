@@ -313,6 +313,7 @@ const MS: Record<keyof typeof venue, string> = {
   "terms.title": "Sebelum anda menempah",
   "terms.reopen": "Peraturan tempahan di pusat ini",
   "terms.reschedulePromoWindow": "Jika anda menggunakan promosi, perubahan pelanggan mesti dalam tarikh, masa dan gelanggang yang layak.",
+  "terms.rescheduleFee": "Fi {amount} dikenakan selepas {n} perubahan pelanggan percuma. Perubahan berbayar mesti diuruskan di pusat.",
   "terms.rescheduleStaff": "Hubungi pusat untuk menukar tempahan anda.",
   "terms.rescheduleLimit": "Anda boleh menukar tempahan sehingga {n} kali dalam tempoh perubahan yang dibenarkan.",
   "terms.rescheduleNotice": "Perubahan memerlukan notis sekurang-kurangnya {n} jam sebelum sesi bermula.",

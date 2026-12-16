@@ -251,6 +251,8 @@ const ZH: Record<keyof typeof common, string> = {
   "resched.notice": "最短提前通知时间：{n} 小时",
   "resched.latest": "最晚可改至：{date}",
   "resched.askVenue": "如需再次更改，请联系场馆。",
+  "resched.feeSeparate": "改期费：{amount}，在柜台另行支付。",
+  "resched.feeCounter": "下次改期需支付 {amount}。请联系场馆。",
   "resched.title": "改到什么时候？",
   "resched.intro": "时长和预订码不变。先选日期，再选一个空闲的开始时间。",
   "resched.day": "日期",

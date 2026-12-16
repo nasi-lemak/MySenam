@@ -258,6 +258,8 @@ const ZH: Record<keyof typeof errors, string> = {
   "err.SERIES_CHANGED": "自您查看后，此系列中的部分场次已发生变化。请重新查看后再取消。",
   "err.RESCHEDULE_CHECKED_IN": "此预订已签到。",
   "err.RESCHEDULE_PROMO_WINDOW": "新时段不符合此预订的优惠条件。请选择符合条件的时段或联系场馆。",
+  "err.RESCHEDULE_FEE_COUNTER": "本次改期需支付 {amount}。请联系场馆办理。",
+  "err.RESCHEDULE_FEE_SALE_FAILED": "无法记录改期费，预订尚未更改。",
   "err.RESCHEDULE_LIMIT": "此预订的自助更改次数已用完。请联系场馆。",
   "err.RESCHEDULE_HORIZON": "此预订只能改到 {date} 或更早的日期。请联系场馆。",
   "err.RESCHEDULE_SAME": "这已经是该预订的时间。",

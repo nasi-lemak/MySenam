@@ -275,6 +275,8 @@ export default english({
   "err.SERIES_CHANGED": "Some weeks of this series changed since you looked. Look again before cancelling.",
   "err.RESCHEDULE_CHECKED_IN": "This booking has already been checked in.",
   "err.RESCHEDULE_PROMO_WINDOW": "The new time is outside the booking's promotional offer. Choose an eligible time or contact the venue.",
+  "err.RESCHEDULE_FEE_COUNTER": "A rescheduling fee of {amount} is due. Contact the venue to change this booking.",
+  "err.RESCHEDULE_FEE_SALE_FAILED": "The fee could not be recorded. The booking has not been moved.",
   "err.RESCHEDULE_LIMIT": "You have used all the customer changes allowed for this booking. Please contact the venue.",
   "err.RESCHEDULE_HORIZON": "You can only move this booking to {date} or earlier. Please contact the venue.",
   "err.RESCHEDULE_SAME": "That is the time it is booked for already.",

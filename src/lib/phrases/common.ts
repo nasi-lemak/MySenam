@@ -260,6 +260,8 @@ export default english({
   "resched.notice": "Minimum advance notice: {n} hours",
   "resched.latest": "Latest replacement date: {date}",
   "resched.askVenue": "Contact the venue if you need another change.",
+  "resched.feeSeparate": "Rescheduling fee: {amount}, paid separately at the counter.",
+  "resched.feeCounter": "A fee of {amount} is due for your next change. Contact the venue.",
   "resched.title": "Change to when?",
   "resched.intro": "Same length, same booking code. Pick a day, then a start time that is free.",
   "resched.day": "Day",

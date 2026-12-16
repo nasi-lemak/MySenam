@@ -55,9 +55,9 @@ export function ReschedulePolicyEditor({ venueId }: { venueId: number }) {
     }
   }
 
-  const dirty = !!policy && (policy.maxCustomerChanges !== saved?.maxCustomerChanges || policy.maxPostponementDays !== saved?.maxPostponementDays || (policy.minNoticeHours ?? null) !== (saved?.minNoticeHours ?? null) || !!policy.keepPromoWindow !== !!saved?.keepPromoWindow);
+  const dirty = !!policy && (policy.maxCustomerChanges !== saved?.maxCustomerChanges || policy.maxPostponementDays !== saved?.maxPostponementDays || (policy.minNoticeHours ?? null) !== (saved?.minNoticeHours ?? null) || !!policy.keepPromoWindow !== !!saved?.keepPromoWindow || (policy.feeCents ?? 0) !== (saved?.feeCents ?? 0) || (policy.freeChanges ?? 0) !== (saved?.freeChanges ?? 0));
   const valid = (n: number | null, max: number) => n === null || (Number.isInteger(n) && n >= 0 && n <= max);
-  const invalid = !!policy && (!valid(policy.maxCustomerChanges, 20) || !valid(policy.maxPostponementDays, 365) || !valid(policy.minNoticeHours ?? null, 168));
+  const invalid = !!policy && (!valid(policy.maxCustomerChanges, 20) || !valid(policy.maxPostponementDays, 365) || !valid(policy.minNoticeHours ?? null, 168) || !valid(policy.feeCents ?? 0, 100000) || !valid(policy.freeChanges ?? 0, 20));
   const input = "w-20 rounded-md border border-slate-300 px-2 py-1 text-sm disabled:opacity-50";
 
   return (
@@ -108,6 +108,19 @@ export function ReschedulePolicyEditor({ venueId }: { venueId: number }) {
             {t("cxl.reschedulePromoWindow")}
           </label>
           <p className="mt-1 text-xs text-slate-500">{t("cxl.reschedulePromoWindowNote")}</p>
+          <label className="mt-3 flex flex-wrap items-center gap-2">
+            {t("cxl.rescheduleFeeAmount")}
+            <input type="number" min={0} max={1000} step={0.01} className={input} disabled={busy}
+              value={Number.isNaN(policy.feeCents) ? "" : (policy.feeCents ?? 0) / 100}
+              onChange={(e) => { setNotice(null); setPolicy({ ...policy, feeCents: e.target.value === "" ? NaN : Math.round(Number(e.target.value) * 100), freeChanges: policy.freeChanges ?? 0 }); }} />
+          </label>
+          <label className="mt-2 flex flex-wrap items-center gap-2">
+            {t("cxl.rescheduleFeeFree")}
+            <input type="number" min={0} max={20} step={1} className={input} disabled={busy || !policy.feeCents}
+              value={Number.isNaN(policy.freeChanges) ? "" : policy.freeChanges ?? 0}
+              onChange={(e) => { setNotice(null); setPolicy({ ...policy, feeCents: policy.feeCents ?? 0, freeChanges: e.target.value === "" ? NaN : Number(e.target.value) }); }} />
+          </label>
+          <p className="mt-1 text-xs text-slate-500">{t("cxl.rescheduleFeeNote")}</p>
           <button type="button" disabled={busy} onClick={() => { setNotice(null); setPolicy({ ...policy, maxCustomerChanges: 2, maxPostponementDays: 30 }); }}
             className="mt-3 mr-3 text-xs font-medium text-brand-700 underline">
             {t("cxl.rescheduleRecommended")}

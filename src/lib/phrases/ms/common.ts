@@ -251,6 +251,8 @@ const MS: Record<keyof typeof common, string> = {
   "resched.notice": "Notis awal minimum: {n} jam",
   "resched.latest": "Tarikh gantian terakhir: {date}",
   "resched.askVenue": "Hubungi pusat jika anda perlu membuat perubahan lagi.",
+  "resched.feeSeparate": "Fi perubahan: {amount}, dibayar berasingan di kaunter.",
+  "resched.feeCounter": "Fi {amount} dikenakan bagi perubahan seterusnya. Hubungi pusat.",
   "resched.title": "Tukar ke bila?",
   "resched.intro": "Tempoh yang sama, kod tempahan yang sama. Pilih hari, kemudian masa mula yang kosong.",
   "resched.day": "Hari",
