@@ -89,13 +89,24 @@ export async function independentQuickFill(query: string): Promise<QuickFill | n
 
 /** Authenticated server-issued result; no client-supplied attribution accepted. */
 export function verifyQuickFill(token: unknown, now = Date.now()): IndependentLocation | null {
+  return readQuickFill(token, now, 0);
+}
+
+/** An accepted onboarding result is provenance, not an authorization. Give a form left open overnight
+ * a bounded 24-hour total window without silently dropping credit or querying a provider again.
+ * Enrichment and other callers still use the original two-hour deadline. */
+export function verifyAcceptedQuickFill(token: unknown, now = Date.now()): IndependentLocation | null {
+  return readQuickFill(token, now, 22 * 60 * 60 * 1000);
+}
+
+function readQuickFill(token: unknown, now: number, graceMs: number): IndependentLocation | null {
   if (!quickFillEnabled() || typeof token !== "string" || token.length > 12000) return null;
   const plain = unseal(token);
   if (!plain) return null;
   try {
     const p = JSON.parse(plain);
     if (p.purpose !== "venue-quick-fill" || p.country !== region().country ||
-        typeof p.expires !== "number" || p.expires <= now) return null;
+        typeof p.expires !== "number" || !Number.isFinite(p.expires) || p.expires + graceMs <= now) return null;
     const location = readIndependentLocation(p.location);
     return location && inCountry(location) ? location : null;
   } catch { return null; }
