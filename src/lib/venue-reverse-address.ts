@@ -29,7 +29,7 @@ function detailsOf(row: Row): AddressDetails {
 function eligible(row: Row): boolean {
   const pin = readPoint(row.lat, row.lng);
   return !!pin && inCountry(pin) && !row.pending_google_place_id && !row.pending_google_unlink_id &&
-    fields.some(k => !detailsOf(row)[k]) &&
+    fields.some(k => !(k === "state" && region().country === "SG") && !detailsOf(row)[k]) &&
     (row.independent_location == null || !!storedIndependentLocation(row.independent_location));
 }
 /** Snapshot of the exact public address, pin, listing and existing source. */
@@ -71,7 +71,7 @@ export async function saveVenueReverseAddress(id: number, adminId: number, input
   const fail = (error: string) => ({ ok: false as const, error });
   if (!quickFillEnabled() || input.confirmed !== true || typeof input.token !== "string" || input.token.length > 24000)
     return fail("Confirm a current independent address suggestion.");
-  let p: { purpose?: unknown; id?: unknown; adminId?: unknown; country?: unknown; anchor?: unknown; inner?: unknown; expires?: unknown };
+  let p: { purpose?: unknown; id?: unknown; adminId?: unknown; country?: unknown; anchor?: unknown; inner?: unknown; expires?: unknown } | null;
   try { const plain = unseal(input.token); p = plain ? JSON.parse(plain) : null; }
   catch { return fail("Invalid location suggestion."); }
   if (!p || p.purpose !== "venue-reverse-address" || p.id !== id || p.adminId !== adminId ||
