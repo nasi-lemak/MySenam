@@ -81,7 +81,7 @@ interface NotHostable {
  * `defaultSport`: where the list starts when the address names no sport, worked out on the server (page.tsx,
  * `playSportDefault`, decision D2) so the first view is already the right one; "" for all sports.
  */
-export default function GamesClient({ defaultSport = "", hostOnly = false }: { defaultSport?: Sport | ""; hostOnly?: boolean }) {
+export default function GamesClient({ defaultSport = "", hostOnly = false, manageOnly = false }: { defaultSport?: Sport | ""; hostOnly?: boolean; manageOnly?: boolean }) {
   const t = useT();
   const today = todayISO();
   const dates = Array.from({ length: 15 }, (_, i) => addDays(today, i));
@@ -134,9 +134,18 @@ export default function GamesClient({ defaultSport = "", hostOnly = false }: { d
   const [hostLoadFailed, setHostLoadFailed] = useState(false);
   const [hostNext, setHostNext] = useState("/games/host");
   const [createdHref, setCreatedHref] = useState<string | null>(null);
+  const [manageNext, setManageNext] = useState("/games/mine");
+  const [manageId, setManageId] = useState<number | null>(null);
   useEffect(() => {
     const fromUrl = () => {
       const q = new URLSearchParams(window.location.search);
+      if (manageOnly) {
+        const id = Number(q.get("game"));
+        const valid = Number.isSafeInteger(id) && id > 0;
+        setManageId(valid ? id : null);
+        setManageNext(valid ? `/games/mine?game=${id}` : "/games/mine");
+        return;
+      }
       const f = readGameFilters(q, 15);
       // Old booking, repeat and group-plan links still work, but open the focused host view.
       const hosting = hostOnly || window.location.hash === "#open-game" || q.has("booking") || q.has("again");
@@ -181,14 +190,14 @@ export default function GamesClient({ defaultSport = "", hostOnly = false }: { d
   // Each new choice made here is a new entry in the history; an address whose choices are only written differently
   // (read at the start, or come back to) is tidied in place.
   useEffect(() => {
-    if (!ready || hostMode) return;
+    if (!ready || hostMode || manageOnly) return;
     const here = new URLSearchParams(window.location.search);
     const search = gameFiltersSearch({ sport: sport || (sportAll ? PLAY_SPORT_ALL : ""), date, level, who, near, venue, price, places }, here);
     if (search === window.location.search) return;
     const url = `${window.location.pathname}${search}`;
     if (gameFiltersSearch(readGameFilters(here, 15), here) === search) window.history.replaceState(window.history.state, "", url);
     else window.history.pushState(null, "", url);
-  }, [ready, hostMode, sport, sportAll, date, level, who, near, venue, price, places]);
+  }, [ready, hostMode, manageOnly, sport, sportAll, date, level, who, near, venue, price, places]);
 
   /** A sport picked by hand: shown, and remembered for the default on Play and Games (decision D2). */
   function pickSport(s: Sport | "") {
@@ -199,8 +208,8 @@ export default function GamesClient({ defaultSport = "", hostOnly = false }: { d
 
   const load = useCallback(async () => {
     if (!ready) return;
-    if (hostMode) {
-      // Hosting does not need discovery, suggestions, levels or weekly management reads.
+    if (hostMode || manageOnly) {
+      // Task-specific screens do not need discovery, suggestions or player levels.
       setHostLoadFailed(false);
       try {
         const res = await fetch("/api/my/games", { cache: "no-store" });
@@ -210,6 +219,13 @@ export default function GamesClient({ defaultSport = "", hostOnly = false }: { d
         } else if (res.ok) {
           setMine(await readJson(res));
           setSignedIn(true);
+          if (manageOnly && manageId === null) {
+            const weekly = await fetch("/api/games/series", { cache: "no-store" });
+            if (!weekly.ok) throw new Error("Weekly games unavailable");
+            const data = await readJson(weekly);
+            setSeries(data.series ?? []);
+            setWeeklyBookings(data.weeklyBookings ?? []);
+          }
         } else setHostLoadFailed(true);
       } catch {
         setHostLoadFailed(true);
@@ -266,7 +282,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false }: { d
       }
     }
     setRefreshKey((k) => k + 1);
-  }, [sport, date, level, who, near, venue, price, places, ready, hostMode]);
+  }, [sport, date, level, who, near, venue, price, places, ready, hostMode, manageOnly, manageId]);
 
   useEffect(() => {
     void load();
@@ -314,7 +330,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false }: { d
     else announce(t("ann.done"));
     if (hostMode) {
       const id = Number(data.game?.id);
-      setCreatedHref(Number.isInteger(id) && id > 0 ? `/games?game=${id}` : "/games");
+      setCreatedHref(Number.isSafeInteger(id) && id > 0 ? `/games/mine?game=${id}` : "/games/mine");
       return;
     }
     await load();
@@ -356,6 +372,69 @@ export default function GamesClient({ defaultSport = "", hostOnly = false }: { d
   const hostHref = sport ? `/games/host?sport=${encodeURIComponent(sport)}` : "/games/host";
   const hostLink = signedIn ? hostHref : `/login?next=${encodeURIComponent(hostHref)}`;
 
+  const weeklyManagement = (series.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm" data-testid="weekly-games">
+          <h2 className="font-semibold">{t("games.weeklyTitle")}</h2>
+          {series.map((s) => (
+            <div key={s.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {s.title ?? s.games[0]?.venueName} ·{" "}
+                {s.games.some((g) => g.status === "open" && g.date >= today)
+                  ? t("games.datesLeft", { n: s.games.filter((g) => g.status === "open" && g.date >= today).length })
+                  : t("games.carry.ranOut")}
+              </span>
+              <WeeklyGroup t={t} series={s} act={act} />
+              <EndWeekly t={t} series={s} hosting={mine?.hosting ?? []} act={act} />
+              <CarryOn t={t} series={s} bookings={weeklyBookings} act={act} />
+            </div>
+          ))}
+        </section>
+      ));
+  if (manageOnly) {
+    // Never use the public lookup or a share token to resolve a private management address.
+    // A focused game must be present in the signed-in player's own server-authorised list.
+    const selected = mine && manageId !== null ? {
+      ...mine,
+      hosting: mine.hosting.filter((g) => g.id === manageId),
+      playing: mine.playing.filter((g) => g.id === manageId),
+      noShows: 0,
+      marks: [],
+    } : mine;
+    const hasGames = Boolean(selected && (selected.hosting.length || selected.playing.length));
+    const hasMarks = Boolean(selected && ((selected.marks ?? []).length || selected.noShows));
+    return (
+      <div className="mx-auto max-w-3xl space-y-4" data-testid="my-games-page">
+        <Link href={manageId === null ? "/games" : "/games/mine"} className="text-sm text-brand-700 underline">
+          ← {t(manageId === null ? "games.title" : "games.mineTitle")}
+        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">{t(manageId === null ? "games.mineTitle" : "games.manageGame")}</h1>
+          {signedIn && manageId === null && <ButtonLink href="/games/host" variant="primary" size="lg">{t("games.host")}</ButtonLink>}
+        </div>
+        {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
+        {hostLoadFailed ? (
+          <button type="button" className="text-brand-700 underline" onClick={() => void load()}>{t("error.retry")}</button>
+        ) : !hostReady ? (
+          <p role="status" className="text-sm text-slate-600">{t("classes.loading")}</p>
+        ) : !signedIn ? (
+          <ButtonLink href={`/login?next=${encodeURIComponent(manageNext)}`} variant="primary" size="lg">{t("auth.signIn")}</ButtonLink>
+        ) : (
+          <>
+            {(hasGames || hasMarks) && selected && <MyGames t={t} mine={selected} act={act} refresh={load} focus={manageId} say={(msg, err) => (err ? fail(err) : msg ? tell(msg) : setNotice(null))} />}
+            {!hasGames && !hasMarks && (manageId !== null || series.length === 0) && (
+              <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm" data-testid="my-games-empty">
+                <p>{t(manageId === null ? "games.mineEmpty" : "games.mineMissing")}</p>
+                <Link href={manageId === null ? "/games" : "/games/mine"} className="mt-2 inline-block text-brand-700 underline">{t(manageId === null ? "games.title" : "games.mineTitle")}</Link>
+              </div>
+            )}
+            {manageId === null && weeklyManagement}
+          </>
+        )}
+      </div>
+    );
+  }
+
   if (hostMode) {
     return (
       <div className="mx-auto max-w-2xl space-y-4" data-testid="host-game-page">
@@ -364,7 +443,10 @@ export default function GamesClient({ defaultSport = "", hostOnly = false }: { d
         {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
         {createdHref ? (
-          <ButtonLink href={createdHref} variant="primary" size="lg">{t("games.mineTitle")}</ButtonLink>
+          <div className="flex flex-wrap gap-3" data-testid="host-success-actions">
+            <ButtonLink href={createdHref} variant="primary" size="lg">{t("games.manageGame")}</ButtonLink>
+            <ButtonLink href="/games/mine" variant="secondary" size="lg">{t("games.mineTitle")}</ButtonLink>
+          </div>
         ) : hostLoadFailed ? (
           <button type="button" className="text-brand-700 underline" onClick={() => void load()}>{t("error.retry")}</button>
         ) : !hostReady ? (
@@ -412,6 +494,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false }: { d
               + {signedIn ? t("games.host") : t("games.hostSignIn")}
             </Link>
           )}
+          {signedIn && <ButtonLink href="/games/mine" variant="secondary" size="lg" data-testid="my-games-link">{t("games.mineTitle")}</ButtonLink>}
           <InviteCodeEntry />
         </div>
       </div>
@@ -450,24 +533,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false }: { d
         <MyGames t={t} mine={mine} act={act} refresh={load} focus={focus} say={(msg, err) => (err ? fail(err) : msg ? tell(msg) : setNotice(null))} />
       )}
 
-      {series.length > 0 && (
-        <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm" data-testid="weekly-games">
-          <h2 className="font-semibold">{t("games.weeklyTitle")}</h2>
-          {series.map((s) => (
-            <div key={s.id} className="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                {s.title ?? s.games[0]?.venueName} ·{" "}
-                {s.games.some((g) => g.status === "open" && g.date >= today)
-                  ? t("games.datesLeft", { n: s.games.filter((g) => g.status === "open" && g.date >= today).length })
-                  : t("games.carry.ranOut")}
-              </span>
-              <WeeklyGroup t={t} series={s} act={act} />
-              <EndWeekly t={t} series={s} hosting={mine?.hosting ?? []} act={act} />
-              <CarryOn t={t} series={s} bookings={weeklyBookings} act={act} />
-            </div>
-          ))}
-        </section>
-      )}
+      {weeklyManagement}
 
       {signedIn && (
         <Suggested t={t} refreshKey={refreshKey} join={(g) => join(g, "suggested")} />
@@ -1709,14 +1775,14 @@ function OpenOne({
               },
               invitingAgain
                 ? (answer) => {
-                    const opened = weeklyGame ? t("games.weeklyStarted") : groupId ? t("games.rollCall.opened") : t("games.opened");
+                    const opened = weeklyGame ? t("games.weeklyStarted") : groupId ? t("games.rollCall.opened") : t(visibility === "private" ? "games.openedPrivate" : "games.opened");
                     return typeof answer.invited === "number" ? `${opened} ${t.plural("games.again.invited", answer.invited)}` : opened;
                   }
                 : groupId
                   ? t("games.rollCall.opened")
                   : weeklyGame
                     ? t("games.weeklyStarted")
-                    : t("games.opened")
+                    : t(visibility === "private" ? "games.openedPrivate" : "games.opened")
             );
           }}
           className="mt-3 flex flex-wrap items-end gap-3 text-sm"

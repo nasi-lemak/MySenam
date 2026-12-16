@@ -269,6 +269,7 @@ describe("Host a game", () => {
     render(<GamesPage />);
     await settle();
     expect(screen.getByTestId("host-game").getAttribute("href")).toBe("/games/host");
+    expect(screen.getByTestId("my-games-link").getAttribute("href")).toBe("/games/mine");
     expect(screen.queryByTestId("open-game")).toBeNull();
     cleanup();
     calls = [];
@@ -288,6 +289,11 @@ describe("Host a game", () => {
     expect(cost.textContent).toContain("If every place fills, your part is RM10.00.");
     expect(cost.textContent).toContain("Places left empty are yours: each adds RM10.00 to your part");
     expect(cost.textContent).toContain("Nobody pays you: shares go to the venue.");
+    routes["POST /api/games"] = { body: { game: game({ id: 42 }) } };
+    await act(async () => fireEvent.submit(screen.getByTestId("open-game").querySelector("form")!));
+    await settle();
+    expect(screen.getByTestId("host-success-actions").querySelector("a")?.getAttribute("href")).toBe("/games/mine?game=42");
+    expect(screen.queryByTestId("open-game")).toBeNull();
   });
 
   it("says a free game is free, and the host's part is the court", () => {

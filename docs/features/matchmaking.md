@@ -312,7 +312,15 @@ its host's invitations, links and codes ([below](#invitations-links-and-private-
 `/games/host` screen (the chosen sport is carried); signed out, to signing in
 and back to it. The discovery page no longer mounts the hosting form. Hosting
 shows the booking first, places, share and visibility, with additional settings
-under *More*; after opening, the host can go to their game. Existing
+under *More*; after opening, the host can go directly to their own game in
+`/games/mine?game=ID` (a weekly creation goes to `/games/mine`). Private game
+confirmation says it is invitation-only, not that strangers can discover it.
+*Your games* on discovery opens `/games/mine`, the personal workspace with
+hosted and joined games, marks, and weekly management, without public search
+or suggestions. An individual game address displays only the matching game
+from the signed-in player’s own list; it does not fetch an arbitrary game by
+ID or use a share token. The full legacy discovery management cards and shared
+game links still work. Existing
 `/games#open-game`, booking, repeat and group-plan links open the same focused
 view and retain their parameters. Hosting does not load discovery results,
 levels or weekly management data. A player with an eligible booking may also
