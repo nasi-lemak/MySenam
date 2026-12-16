@@ -31,6 +31,7 @@ import type { MapPoint } from "@/components/PinMap";
 import PinPicker, { type PinPickerText } from "@/components/PinPicker";
 import { FacilitiesEditor } from "./FacilitiesEditor";
 import { ArrivalDetailsEditor } from "./ArrivalDetailsEditor";
+import { LocationAttribution } from "@/components/LocationAttribution";
 import { VenueGoogleLocationEditor } from "./GoogleLocationChoice";
 import { IndependentLocationEnrichment } from "./IndependentLocationEnrichment";
 import { VenueAddressDetailsEditor } from "./VenueAddressDetailsEditor";
@@ -677,6 +678,7 @@ function VenueRow({
         {t("c.save")}
       </button>
       <VenueStanding venue={venue} isOwner={isOwner} onSave={onSave} onRefresh={onRefresh} />
+      <LocationAttribution source={venue.independentLocation} />
       <VenueGoogleLocationEditor key={venue.id} venue={venue} isOwner={isOwner} onRefresh={onRefresh} />
       <IndependentLocationEnrichment key={venue.id + ":enrichment"} venue={venue} onRefresh={onRefresh} />
       <VenueAddressDetailsEditor key={JSON.stringify([venue.id, venue.address, venue.area, venue.addressDetails])} venue={venue} onRefresh={onRefresh} />
