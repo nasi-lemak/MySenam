@@ -7,6 +7,7 @@ import { isMinute } from "@/lib/interval";
 import { refusal } from "@/lib/api";
 import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 import { logAction } from "@/lib/activity";
+import { rescheduleCounterQuote } from "@/lib/reschedule-policy";
 
 export const dynamic = "force-dynamic";
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -47,20 +48,20 @@ export async function POST(req: NextRequest) {
   const who = await authorised(req, body.code);
   if (who instanceof NextResponse) return who;
   const { admin, venueId, booking } = who;
-  const { date, start, courtId, expectedCents, expectedDate, expectedStart, expectedCourtId, expectedChanges, preview, via, received } = body;
+  const { date, start, courtId, expectedCents, expectedDate, expectedStart, expectedCourtId, expectedChanges, preview, via, received, expectedMoney } = body;
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !isMinute(start) ||
       typeof courtId !== "number" || !Number.isSafeInteger(courtId) || typeof expectedCents !== "number" || !Number.isInteger(expectedCents) || expectedCents <= 0 ||
       typeof expectedDate !== "string" || !isMinute(expectedStart) || typeof expectedCourtId !== "number" || !Number.isInteger(expectedCourtId) ||
       typeof expectedChanges !== "number" || !Number.isInteger(expectedChanges) || expectedChanges < 0)
     return NextResponse.json({ error: "A current fee quote and target time are required." }, { status: 400 });
-  if (preview !== true && (received !== true || typeof via !== "string" || !(COUNTER_METHODS as readonly string[]).includes(via)))
+  if (preview !== true && (received !== true || typeof via !== "string" || !(COUNTER_METHODS as readonly string[]).includes(via) || !expectedMoney || typeof expectedMoney !== "object"))
     return NextResponse.json({ error: "Confirm receipt of the fee and its payment method." }, { status: 400 });
   const result = await rescheduleBooking(booking.code, {
     date, start, courtId, preview: preview === true,
-    counterFee: { adminId: admin.id, expectedCents, expectedDate, expectedStart, expectedCourtId, expectedChanges, ...(preview === true ? {} : { via: via as CounterMethod }) },
+    counterFee: { adminId: admin.id, expectedCents, expectedDate, expectedStart, expectedCourtId, expectedChanges, ...(preview === true ? {} : { via: via as CounterMethod, expectedMoney }) },
   }, "customer");
   if (!result.ok) return refusal(result);
-  if (preview === true) return NextResponse.json({ preview: { money: result.money }, source: { expectedCents, expectedDate, expectedStart, expectedCourtId, expectedChanges } }, { headers: privateHeaders });
+  if (preview === true) return NextResponse.json({ preview: { money: result.money }, expectedMoney: rescheduleCounterQuote(result.money), source: { expectedCents, expectedDate, expectedStart, expectedCourtId, expectedChanges } }, { headers: privateHeaders });
   await logAction(admin, { venueId, action: "booking.rescheduled", bookingCode: booking.code, detail: "Customer-requested counter reschedule; fee received separately: " + expectedCents / 100 + "; receipt " + (result.money.rescheduleFeeReceipt?.number ?? "") });
   await notifyRescheduled(result.booking, "customer", result.priceChange, booking, result.money.settles === "refund" ? result.money.refund : null);
   await tickOutbox();

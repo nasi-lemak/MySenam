@@ -5,6 +5,7 @@ import { readJson } from "@/lib/read-response";
 import type { Booking, CounterMethod } from "@/lib/types";
 import type { RescheduleOption } from "@/lib/store";
 import type { MoveMoney } from "@/lib/move-money";
+import type { RescheduleCounterQuote } from "@/lib/reschedule-policy";
 import { formatMinute } from "@/lib/interval";
 import { money } from "@/lib/region";
 import { todayISO, addDays } from "@/lib/time";
@@ -23,13 +24,14 @@ export function CounterRescheduleFee({ booking, onDone }: { booking: Booking; on
   const [options, setOptions] = useState<RescheduleOption[]>([]);
   const [selected, setSelected] = useState("");
   const [quote, setQuote] = useState<MoveMoney | null>(null);
+  const [expectedMoney, setExpectedMoney] = useState<RescheduleCounterQuote | null>(null);
   const [via, setVia] = useState<CounterMethod>("cash");
   const [received, setReceived] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useAnnounce(error);
   const option = options.find((o) => selected === o.courtId + ":" + o.startMin);
-  function reset() { setQuote(null); setReceived(false); setError(null); }
+  function reset() { setQuote(null); setExpectedMoney(null); setReceived(false); setError(null); }
   async function load() {
     reset(); setSource(null); setOptions([]); setSelected(""); setBusy(true);
     try {
@@ -46,20 +48,20 @@ export function CounterRescheduleFee({ booking, onDone }: { booking: Booking; on
     finally { setBusy(false); }
   }
   async function send(preview: boolean) {
-    if (!option || !source || (!preview && (!quote || !received))) return;
+    if (!option || !source || (!preview && (!quote || !received || !expectedMoney))) return;
     setBusy(true); setError(null);
     try {
       const res = await fetch(endpoint, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: booking.code, date, start: option.startMin, courtId: option.courtId, ...source, preview, ...(preview ? {} : { via, received: true }) }),
+        body: JSON.stringify({ code: booking.code, date, start: option.startMin, courtId: option.courtId, ...source, preview, ...(preview ? {} : { via, received: true, expectedMoney }) }),
       });
       const body = await readJson(res);
       if (!res.ok) throw new Error(t.err(body, t("cxl.rescheduleFeeError")));
-      if (preview) { setQuote(body.preview.money); setReceived(false); }
+      if (preview) { setQuote(body.preview.money); setExpectedMoney(body.expectedMoney); setReceived(false); }
       else onDone(t("cxl.rescheduleFeeDone", { number: body.money.rescheduleFeeReceipt?.number ?? "" }));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("cxl.rescheduleFeeError"));
-      setQuote(null); setReceived(false);
+      setQuote(null); setExpectedMoney(null); setReceived(false);
     } finally { setBusy(false); }
   }
   const input = "rounded-md border border-slate-300 px-2 py-1 text-sm";

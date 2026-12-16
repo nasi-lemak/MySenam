@@ -53,3 +53,23 @@ export function rescheduleFeeDue(terms: { rescheduleFeeCents?: number; reschedul
   const free = terms?.rescheduleFreeChanges ?? 0;
   return Number.isInteger(cents) && cents > 0 && cents <= 100000 && Number.isInteger(free) && free >= 0 && free <= 20 && completedChanges >= free ? cents : 0;
 }
+
+/** Compare a preview's financial outcome, not just the fee, before recording collection. */
+export interface RescheduleCounterQuote {
+  oldPrice: number;
+  newPrice: number;
+  difference: number;
+  settles: string;
+  refundAmount: number;
+  refundHow: string | null;
+  account: number;
+}
+export function rescheduleCounterQuote(money: import("./move-money").MoveMoney): RescheduleCounterQuote {
+  return { oldPrice: money.oldPrice, newPrice: money.newPrice, difference: money.difference, settles: money.settles,
+    refundAmount: money.refund?.amount ?? 0, refundHow: money.refund?.how ?? null, account: money.account ?? 0 };
+}
+export function sameRescheduleCounterQuote(expected: unknown, actual: import("./move-money").MoveMoney): boolean {
+  if (!expected || typeof expected !== "object") return false;
+  const q = expected as Record<string, unknown>;
+  return Object.entries(rescheduleCounterQuote(actual)).every(([key, value]) => q[key] === value);
+}

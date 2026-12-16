@@ -132,7 +132,7 @@ import type { WindowCode } from "./restriction-strength";
 import { coachSupervising, recordSupervisors, supervisionRefusal, supervisorsOf, unsupervisedOn, type Supervisor } from "./rosters";
 import { utilisationByDay, type UseSplit } from "./reports";
 import { bookingCancelTerms, cancelPolicy, lateCancelTerms, readStoredTerms } from "./cancel-policy";
-import { rescheduleFeeDue, type RescheduleAllowance } from "./reschedule-policy";
+import { rescheduleFeeDue, sameRescheduleCounterQuote, type RescheduleAllowance } from "./reschedule-policy";
 import { seriesWeeks, venueAheadDays } from "./house-rules";
 import { creditBooking, creditReceipt, documentFor, issueReceipt, paidVia as paidViaLabel, saidLine, WHO } from "./documents";
 import { gatewayFor } from "./gateways";
@@ -4415,7 +4415,7 @@ async function rescheduleBookingOnce(
     /** A lesson's coach told by the caller instead, once for several weeks moved together (lib/series-moves.ts). */
     quietCoach?: boolean;
     /** Internal manager-authorised counter flow only; never accepted from customer routes. */
-    counterFee?: { adminId: number; expectedCents: number; expectedDate: string; expectedStart: number; expectedCourtId: number; expectedChanges: number; via?: import("./types").CounterMethod };
+    counterFee?: { adminId: number; expectedCents: number; expectedDate: string; expectedStart: number; expectedCourtId: number; expectedChanges: number; via?: import("./types").CounterMethod; expectedMoney?: unknown };
   },
   by: "staff" | "customer"
 ): Promise<RescheduleResult> {
@@ -4947,6 +4947,7 @@ async function rescheduleBookingOnce(
             )
             .run(booking.date, booking.startMin, booking.endMin, fromCourt.id, booking.id);
         }
+        if (fee && !to.preview && (!feeReceipt || !sameRescheduleCounterQuote(fee.expectedMoney, money))) throw new MoveRefused(refuse("RESCHEDULE_CHANGED"));
         if (soldFee > 0) money = { ...money, rescheduleFee: soldFee / 100, ...(feeReceipt ? { rescheduleFeeReceipt: feeReceipt } : {}) };
         if (to.preview) throw new PreviewOnly();
       });

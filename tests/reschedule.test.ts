@@ -182,6 +182,65 @@ describe("changing a booking's time", () => {
   });
 });
 
+describe("counter-assisted rescheduling fees", () => {
+  it("snapshots fees, permits the free change, and records one separate sale only on a successful paid change", async () => {
+    const { venueReschedulePolicy, setVenueReschedulePolicy, rescheduleFeeDue, parseReschedulePolicy } = await import("../src/lib/reschedule-policy");
+    const { GET, POST } = await import("../src/app/api/admin/reschedule-counter-fee/route");
+    const { bookingTerms } = await import("../src/lib/booking-terms");
+    const venueId = (await listVenues())[0].id;
+    const made = await createCourt({ venueId, name: "Fee Test Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const courtId = made.court.id;
+    const date = addDays(todayISO(), 5);
+    const saved = await venueReschedulePolicy(venueId);
+    const settings = { maxCustomerChanges: 4, maxPostponementDays: null, minNoticeHours: null, keepPromoWindow: false, feeCents: 500, freeChanges: 1 };
+    const url = "http://localhost/api/admin/reschedule-counter-fee";
+    const headers = { cookie: ownerCookie };
+    const db = getDb();
+    try {
+      expect(parseReschedulePolicy({ ...settings, feeCents: 1.5 })).toBeNull();
+      expect(parseReschedulePolicy({ ...settings, freeChanges: -1 })).toBeNull();
+      expect(rescheduleFeeDue({ rescheduleFeeCents: 500, rescheduleFreeChanges: 1 }, 0)).toBe(0);
+      expect(rescheduleFeeDue({ rescheduleFeeCents: 500, rescheduleFreeChanges: 1 }, 1)).toBe(500);
+      await setVenueReschedulePolicy(venueId, settings);
+      expect(await bookingTerms(venueId, "badminton")).toMatchObject({ rescheduleFeeCents: 500, rescheduleFreeChanges: 1 });
+      const b = await book(courtId, [10], date);
+      await setVenueReschedulePolicy(venueId, { ...settings, feeCents: 0, freeChanges: 0 });
+      expect(await rescheduleBooking(b.code, { date, startHour: 11, courtId }, "customer")).toMatchObject({ ok: true });
+      expect(await rescheduleBooking(b.code, { date, startHour: 12, courtId }, "customer")).toMatchObject({ ok: false, code: "RESCHEDULE_FEE_COUNTER" });
+      const status = await GET(new NextRequest(url + "?code=" + b.code, { headers }));
+      expect(status.status).toBe(200);
+      const source = (await status.json()).source;
+      expect(source).toMatchObject({ expectedCents: 500, expectedChanges: 1, expectedStart: 660 });
+      const target = { code: b.code, date, start: 720, courtId, ...source };
+      const post = (body: unknown, authenticated = true) => POST(new NextRequest(url, { method: "POST", headers: authenticated ? headers : {}, body: JSON.stringify(body) }));
+      const sales = () => db.prepare("SELECT COUNT(*)::int AS n FROM reschedule_fee_sales WHERE booking_id = ?").get(b.id);
+      expect((await post({ ...target, preview: true }, false)).status).toBe(401);
+      const preview = await post({ ...target, preview: true });
+      expect(preview.status).toBe(200);
+      const quoted = await preview.json();
+      expect(quoted.preview.money.rescheduleFee).toBe(5);
+      expect(await sales()).toMatchObject({ n: 0 });
+      expect((await post({ ...target, via: "cash", expectedMoney: quoted.expectedMoney })).status).toBe(400);
+      expect((await post({ ...target, via: "cash", received: true, expectedMoney: { ...quoted.expectedMoney, newPrice: 999 } })).status).toBe(409);
+      expect(await sales()).toMatchObject({ n: 0 });
+      const confirmed = { ...target, via: "cash", received: true, expectedMoney: quoted.expectedMoney };
+      const done = await post(confirmed);
+      expect(done.status).toBe(200);
+      const result = await done.json();
+      expect(result.booking).toMatchObject({ startMin: 720, totalPrice: b.totalPrice });
+      expect(result.money.rescheduleFeeReceipt.number).toBeTruthy();
+      expect(await db.prepare("SELECT f.fee_cents, s.total::float AS total FROM reschedule_fee_sales f JOIN counter_sales s ON s.id = f.sale_id WHERE f.booking_id = ?").get(b.id)).toMatchObject({ fee_cents: 500, total: 5 });
+      expect((await post(confirmed)).status).toBe(409);
+      expect(await sales()).toMatchObject({ n: 1 });
+      expect(await rescheduleBooking(b.code, { date, startHour: 13, courtId }, "staff")).toMatchObject({ ok: true });
+      expect(await sales()).toMatchObject({ n: 1 });
+    } finally {
+      await setVenueReschedulePolicy(venueId, { ...saved, feeCents: saved.feeCents ?? 0, freeChanges: saved.freeChanges ?? 0 });
+    }
+  });
+});
+
 describe("customer rescheduling observations", () => {
   it("counts completed moves across bookings, not previews, failures or staff changes", async () => {
     const { rescheduleObservations } = await import("../src/lib/reschedule-observations");
