@@ -1,3 +1,4 @@
+import { locationCredit } from "@/lib/independent-location";
 import Link from "next/link";
 import { allGateways, type PaymentResult } from "@/lib/gateways";
 import { accountForBill, paymentByBill, settleBill } from "@/lib/payments";
@@ -479,6 +480,7 @@ export default async function PaymentReturnPage({
               courtName: [...new Set(confirmed.map((b) => courtName(b.courtId)))].join(", "),
               venueName: venue.name,
               venueAddress: venue.address,
+               locationCredit: locationCredit(venue.independentLocation),
               timeZone: venue.timeZone,
               totalPrice: confirmed.reduce((sum, b) => sum + b.totalPrice, 0),
             }}
