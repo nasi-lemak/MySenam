@@ -432,7 +432,7 @@ describe("the /games page, signed in", () => {
       },
     };
     routes["POST /api/games"] = { body: { ok: true } };
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     const booking = screen.getByLabelText("Booking") as HTMLSelectElement;
     expect([...booking.options].map((o) => o.value)).toEqual(["MS-OPEN1"]);
@@ -468,7 +468,7 @@ describe("the /games page, signed in", () => {
         ],
       },
     };
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     expect((screen.getByLabelText("Players wanted") as HTMLInputElement).max).toBe("21");
     fireEvent.change(screen.getByLabelText("Level"), { target: { value: "advanced" } });
@@ -509,7 +509,7 @@ describe("the /games page, signed in", () => {
       },
     };
     routes["/api/games/hostable"] = { body: { codes: [], notHostable: [{ code: "MS-SPLIT", error: "This booking is split with friends, so a game cannot be opened on it." }] } };
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     const why = screen.getByTestId("not-hostable");
     expect(why.textContent).toContain("Arena PJ, Court 1");
@@ -523,7 +523,7 @@ describe("the /games page, signed in", () => {
 
   it("with no bookings at all, leads to the search for a court, carrying the wish to host through it (B127)", async () => {
     routes["/api/games/hostable"] = { body: { codes: [], notHostable: [] } };
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     expect(screen.queryByTestId("not-hostable")).toBeNull();
     expect(screen.getByTestId("book-to-host").getAttribute("href")).toBe("/search?host=1");

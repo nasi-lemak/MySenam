@@ -81,7 +81,7 @@ interface NotHostable {
  * `defaultSport`: where the list starts when the address names no sport, worked out on the server (page.tsx,
  * `playSportDefault`, decision D2) so the first view is already the right one; "" for all sports.
  */
-export default function GamesClient({ defaultSport = "" }: { defaultSport?: Sport | "" }) {
+export default function GamesClient({ defaultSport = "", hostOnly = false }: { defaultSport?: Sport | ""; hostOnly?: boolean }) {
   const t = useT();
   const today = todayISO();
   const dates = Array.from({ length: 15 }, (_, i) => addDays(today, i));
@@ -129,10 +129,23 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
   // again when Back or Forward goes to another, so a list can be shared and stepped through; the games already shown
   // stay until the new ones come, so nothing flickers.
   const [ready, setReady] = useState(false);
+  const [hostMode, setHostMode] = useState(hostOnly);
+  const [hostReady, setHostReady] = useState(false);
+  const [hostLoadFailed, setHostLoadFailed] = useState(false);
+  const [hostNext, setHostNext] = useState("/games/host");
+  const [createdHref, setCreatedHref] = useState<string | null>(null);
   useEffect(() => {
     const fromUrl = () => {
       const q = new URLSearchParams(window.location.search);
       const f = readGameFilters(q, 15);
+      // Old booking, repeat and group-plan links still work, but open the focused host view.
+      const hosting = hostOnly || window.location.hash === "#open-game" || q.has("booking") || q.has("again");
+      setHostMode(hosting);
+      if (hosting) {
+        setHostNext(`/games/host${window.location.search}`);
+        setSport(f.sport === PLAY_SPORT_ALL ? "" : (f.sport || defaultSport) as Sport | "");
+        return;
+      }
       const all = f.sport === PLAY_SPORT_ALL;
       if (all) f.sport = "";
       else if (!q.has("sport") && defaultSport) {
@@ -156,7 +169,11 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
     fromUrl();
     setReady(true);
     window.addEventListener("popstate", fromUrl);
-    return () => window.removeEventListener("popstate", fromUrl);
+    window.addEventListener("hashchange", fromUrl);
+    return () => {
+      window.removeEventListener("popstate", fromUrl);
+      window.removeEventListener("hashchange", fromUrl);
+    };
     // The default is the server's for this visit; it does not change while the page is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -164,14 +181,14 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
   // Each new choice made here is a new entry in the history; an address whose choices are only written differently
   // (read at the start, or come back to) is tidied in place.
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || hostMode) return;
     const here = new URLSearchParams(window.location.search);
     const search = gameFiltersSearch({ sport: sport || (sportAll ? PLAY_SPORT_ALL : ""), date, level, who, near, venue, price, places }, here);
     if (search === window.location.search) return;
     const url = `${window.location.pathname}${search}`;
     if (gameFiltersSearch(readGameFilters(here, 15), here) === search) window.history.replaceState(window.history.state, "", url);
     else window.history.pushState(null, "", url);
-  }, [ready, sport, sportAll, date, level, who, near, venue, price, places]);
+  }, [ready, hostMode, sport, sportAll, date, level, who, near, venue, price, places]);
 
   /** A sport picked by hand: shown, and remembered for the default on Play and Games (decision D2). */
   function pickSport(s: Sport | "") {
@@ -182,6 +199,25 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
 
   const load = useCallback(async () => {
     if (!ready) return;
+    if (hostMode) {
+      // Hosting does not need discovery, suggestions, levels or weekly management reads.
+      setHostLoadFailed(false);
+      try {
+        const res = await fetch("/api/my/games", { cache: "no-store" });
+        if (res.status === 401) {
+          setSignedIn(false);
+          setMine(null);
+        } else if (res.ok) {
+          setMine(await readJson(res));
+          setSignedIn(true);
+        } else setHostLoadFailed(true);
+      } catch {
+        setHostLoadFailed(true);
+      } finally {
+        setHostReady(true);
+      }
+      return;
+    }
     const params = new URLSearchParams();
     if (sport) params.set("sport", sport);
     if (date) params.set("date", date);
@@ -230,7 +266,7 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
       }
     }
     setRefreshKey((k) => k + 1);
-  }, [sport, date, level, who, near, venue, price, places, ready]);
+  }, [sport, date, level, who, near, venue, price, places, ready, hostMode]);
 
   useEffect(() => {
     void load();
@@ -276,6 +312,11 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
     else if (said) tell(said);
     // With no words of its own, the change shows on the game: a screen reader hears that it worked.
     else announce(t("ann.done"));
+    if (hostMode) {
+      const id = Number(data.game?.id);
+      setCreatedHref(Number.isInteger(id) && id > 0 ? `/games?game=${id}` : "/games");
+      return;
+    }
     await load();
   }
 
@@ -312,6 +353,31 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
       on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
     }`;
 
+  const hostHref = sport ? `/games/host?sport=${encodeURIComponent(sport)}` : "/games/host";
+  const hostLink = signedIn ? hostHref : `/login?next=${encodeURIComponent(hostHref)}`;
+
+  if (hostMode) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4" data-testid="host-game-page">
+        <Link href="/games" className="text-sm text-brand-700 underline">← {t("games.title")}</Link>
+        <h1 className="text-2xl font-bold">{t("games.host")}</h1>
+        {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
+        {createdHref ? (
+          <ButtonLink href={createdHref} variant="primary" size="lg">{t("games.mineTitle")}</ButtonLink>
+        ) : hostLoadFailed ? (
+          <button type="button" className="text-brand-700 underline" onClick={() => void load()}>{t("error.retry")}</button>
+        ) : !hostReady ? (
+          <p role="status" className="text-sm text-slate-600">{t("classes.loading")}</p>
+        ) : !signedIn ? (
+          <ButtonLink href={`/login?next=${encodeURIComponent(hostNext)}`} variant="primary" size="lg">{t("games.hostSignIn")}</ButtonLink>
+        ) : (
+          <OpenOne t={t} act={act} hosted={mine?.hosting.map((g) => g.bookingCode) ?? []} sport={sport} />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -336,10 +402,10 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
           )}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
-          {/* Hosting, from the top: the form below for somebody signed in, else signing in first and coming back to it. */}
+          {/* Hosting has its own task-focused screen; sign-in returns there. */}
           {games !== null && (
             <Link
-              href={signedIn ? "#open-game" : `/login?next=${encodeURIComponent("/games#open-game")}`}
+              href={hostLink}
               className="inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700"
               data-testid="host-game"
             >
@@ -492,7 +558,7 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
               ...(venue !== null ? [{ label: t("cmp.filter.anyVenue"), onClick: () => setVenue(null) }] : []),
               ...(price !== null ? [{ label: t("games.filter.anyPrice"), onClick: () => setPrice(null) }] : []),
               ...(places !== null ? [{ label: t("games.filter.anyPlaces"), onClick: () => setPlaces(null) }] : []),
-              { label: signedIn ? t("games.host") : t("games.hostSignIn"), href: signedIn ? "#open-game" : `/login?next=${encodeURIComponent("/games#open-game")}` },
+              { label: signedIn ? t("games.host") : t("games.hostSignIn"), href: hostLink },
             ]}
           />
         ) : (
@@ -501,7 +567,7 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
             body={t("games.noneBody")}
             glyph="feature/games"
             actions={[
-              { label: signedIn ? t("games.host") : t("games.hostSignIn"), href: signedIn ? "#open-game" : `/login?next=${encodeURIComponent("/games#open-game")}` },
+              { label: signedIn ? t("games.host") : t("games.hostSignIn"), href: hostLink },
               { label: t("acct.bookOne"), href: "/search" },
             ]}
           />
@@ -523,7 +589,6 @@ export default function GamesClient({ defaultSport = "" }: { defaultSport?: Spor
         </ul>
       )}
 
-      {signedIn && <OpenOne t={t} act={act} hosted={mine?.hosting.map((g) => g.bookingCode) ?? []} sport={sport} />}
     </div>
   );
 }
@@ -1507,6 +1572,7 @@ function OpenOne({
   sport?: Sport | "";
 }) {
   const [bookings, setBookings] = useState<MyBooking[]>([]);
+  const [bookingLoading, setBookingLoading] = useState(true);
   const [planBooking, setPlanBooking] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [spots, setSpots] = useState(1);
@@ -1539,7 +1605,9 @@ function OpenOne({
   useEffect(() => {
     fetch("/api/my/bookings", { cache: "no-store" })
       .then((r) => (r.ok ? readJson(r) : { bookings: [] }))
-      .then((d) => setBookings(d.bookings ?? []));
+      .then((d) => setBookings(d.bookings ?? []))
+      .catch(() => {})
+      .finally(() => setBookingLoading(false));
     fetch("/api/games/hostable", { cache: "no-store" })
       .then((r) => (r.ok ? readJson(r) : null))
       .then((d) => {
@@ -1579,8 +1647,6 @@ function OpenOne({
           setKit(was.equipment);
         })
         .catch(() => {});
-    if (named || window.location.hash === "#open-game")
-      window.setTimeout(() => document.getElementById("open-game")?.scrollIntoView?.({ block: "start" }), 300);
   }, []);
 
   const now = new Date();
@@ -1610,9 +1676,11 @@ function OpenOne({
   const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <section id="open-game" className="scroll-mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-4" data-testid="open-game">
+    <section id="open-game" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5" data-testid="open-game">
       <h2 className="font-semibold">{t("games.openTitle")}</h2>
-      {upcoming.length === 0 ? (
+      {bookingLoading ? (
+        <p role="status" className="mt-2 text-sm text-slate-600">{t("classes.loading")}</p>
+      ) : upcoming.length === 0 ? (
         planBooking !== null ? <p role="status" className="mt-2 text-sm text-slate-600">{t("poll.hostUnavailable")}</p> : <NoBookingToHost t={t} sport={sport} bookings={bookings} refused={refused} />
       ) : (
         <form
@@ -1659,6 +1727,17 @@ function OpenOne({
               {t("games.again.filled", { date: shortDate(again.date, t.locale, true), venue: again.venueName })}
             </p>
           )}
+          {/* min-w-0 and max-w-full: a select is as wide as its longest option (venue, court, day and hour), wider than a phone. */}
+          <label className="flex basis-full min-w-0 max-w-full flex-col text-xs text-slate-500">
+            {t("games.booking")}
+            <select value={chosen?.code} onChange={(e) => setCode(e.target.value)} className={`max-w-full ${input}`}>
+              {upcoming.map((b) => (
+                <option key={b.code} value={b.code}>
+                  {b.venueName}, {b.courtName}, {shortDate(b.date, t.locale, true)} {formatHour(b.startHour, t.locale)}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="flex basis-full flex-col text-xs text-slate-500 sm:basis-auto">
             {t("games.titleField")}
             <input
@@ -1670,57 +1749,9 @@ function OpenOne({
               name="title"
             />
           </label>
-          {/* min-w-0 and max-w-full: a select is as wide as its longest option (venue, court, day and hour), wider than a phone. */}
-          <label className="flex min-w-0 max-w-full flex-col text-xs text-slate-500">
-            {t("games.booking")}
-            <select value={chosen?.code} onChange={(e) => setCode(e.target.value)} className={`max-w-full ${input}`}>
-              {upcoming.map((b) => (
-                <option key={b.code} value={b.code}>
-                  {b.venueName}, {b.courtName}, {shortDate(b.date, t.locale, true)} {formatHour(b.startHour, t.locale)}
-                </option>
-              ))}
-            </select>
-          </label>
           <label className="flex flex-col text-xs text-slate-500">
             {t("games.spots")}
             <input type="number" min={1} max={chosen?.mostSpots ?? 10} value={spotsSent} onChange={(e) => setSpots(Number(e.target.value))} className={`w-20 ${input}`} />
-          </label>
-          {formats.length > 0 && (
-            <label className="flex flex-col text-xs text-slate-500">
-              {t("games.format")}
-              <select value={formatSent ?? ""} onChange={(e) => setFormat(e.target.value as GameFormat | "")} className={input} name="format">
-                <option value="">{t("games.format.none")}</option>
-                {formats.map((f) => (
-                  <option key={f} value={f}>
-                    {t(`games.format.${f}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <div className="flex max-w-xs flex-col gap-1">
-            <label className="flex flex-col text-xs text-slate-500">
-              {t("games.levelWanted")}
-              <select value={level} onChange={(e) => setLevel(e.target.value as Level | "")} className={input}>
-                <option value="">{t("games.allLevels")}</option>
-                {LEVELS.map((l) => (
-                  <option key={l} value={l} title={t(levelHintPhrase(l, chosen?.sport))}>
-                    {levelLabel(t, l)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <LevelHint level={level} sport={chosen?.sport} />
-          </div>
-          <label className="flex flex-col text-xs text-slate-500">
-            {t("games.whoCanJoin")}
-            <select value={whoCan} onChange={(e) => setWhoCan(e.target.value as Who)} className={input}>
-              {WHO.map((w) => (
-                <option key={w} value={w}>
-                  {t(`who.${w}`)}
-                </option>
-              ))}
-            </select>
           </label>
           <label className="flex flex-col text-xs text-slate-500">
             {t("games.shareEach")}
@@ -1736,66 +1767,108 @@ function OpenOne({
             />
           </label>
           <label className="flex flex-col text-xs text-slate-500">
-            {t("games.intensity")}
-            <select value={intensity} onChange={(e) => setIntensity(e.target.value as Intensity)} className={input} name="intensity">
-              {(["any", "casual", "competitive"] as const).map((i) => (
-                <option key={i} value={i}>
-                  {t(`games.intensity.${i}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col text-xs text-slate-500">
             {t("games.visibility")}
             <select value={visibility} onChange={(e) => setVisibility(e.target.value as "public" | "private")} className={input} name="visibility">
               <option value="public">{t("games.visibility.public")}</option>
               <option value="private">{t("games.visibility.private")}</option>
             </select>
           </label>
-          <label className="flex items-center gap-1.5 pb-2 text-slate-600">
-            <input type="checkbox" checked={autoAccept} onChange={(e) => setAutoAccept(e.target.checked)} />
-            {t("games.autoAccept")}
-          </label>
-          <label className="flex items-center gap-1.5 pb-2 text-slate-600">
-            <input type="checkbox" checked={waitlist} onChange={(e) => setWaitlist(e.target.checked)} name="waitlist" />
-            {t("games.keepWaitlist")}
-          </label>
-          <label className="flex items-center gap-1.5 pb-2 text-slate-600">
-            <input type="checkbox" checked={adultsOnly} onChange={(e) => setAdultsOnly(e.target.checked)} name="adultsOnly" />
-            {t("games.adultsOnlyOption")}
-          </label>
-          {chosen?.seriesCode && (
-            <label className="flex items-center gap-1.5 pb-2 text-slate-600">
-              <input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} name="weekly" />
-              {t("games.weekly")}
-            </label>
-          )}
-          {groups.length > 0 && (
-            <label className="flex flex-col text-xs text-slate-500">
-              {weekly && chosen?.seriesCode ? t("games.rollCall.groupWeekly") : t("games.rollCall.group")}
-              <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={input} name="groupId">
-                <option value="">{t("games.rollCall.noGroup")}</option>
-                {groups.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </select>
-              {groupId && (
-                <span className="mt-1 max-w-xs text-slate-600">
-                  {weekly && chosen?.seriesCode ? t("games.rollCall.hintWeekly", { days: ROLL_CALL_DAYS }) : t("games.rollCall.hint")}
-                </span>
+          <details className="basis-full rounded-lg border border-slate-200 p-3" data-testid="host-more-options" open={again ? true : undefined}>
+            <summary className="cursor-pointer font-medium text-brand-700">{t("games.more")}</summary>
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+              {formats.length > 0 && (
+                <label className="flex flex-col text-xs text-slate-500">
+                  {t("games.format")}
+                  <select value={formatSent ?? ""} onChange={(e) => setFormat(e.target.value as GameFormat | "")} className={input} name="format">
+                    <option value="">{t("games.format.none")}</option>
+                    {formats.map((f) => (
+                      <option key={f} value={f}>
+                        {t(`games.format.${f}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
-            </label>
-          )}
-          <input
-            placeholder={t("games.note")}
-            value={note}
-            maxLength={300}
-            onChange={(e) => setNote(e.target.value)}
-            className={`min-w-0 flex-1 ${input}`}
-          />
-          {kits.length > 0 && <KitChoice t={t} kits={kits} chosen={kitSent} onChange={setKit} open={kitSent.length > 0} />}
+              <div className="flex max-w-xs flex-col gap-1">
+                <label className="flex flex-col text-xs text-slate-500">
+                  {t("games.levelWanted")}
+                  <select value={level} onChange={(e) => setLevel(e.target.value as Level | "")} className={input}>
+                    <option value="">{t("games.allLevels")}</option>
+                    {LEVELS.map((l) => (
+                      <option key={l} value={l} title={t(levelHintPhrase(l, chosen?.sport))}>
+                        {levelLabel(t, l)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <LevelHint level={level} sport={chosen?.sport} />
+              </div>
+              <label className="flex flex-col text-xs text-slate-500">
+                {t("games.whoCanJoin")}
+                <select value={whoCan} onChange={(e) => setWhoCan(e.target.value as Who)} className={input}>
+                  {WHO.map((w) => (
+                    <option key={w} value={w}>
+                      {t(`who.${w}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col text-xs text-slate-500">
+                {t("games.intensity")}
+                <select value={intensity} onChange={(e) => setIntensity(e.target.value as Intensity)} className={input} name="intensity">
+                  {(["any", "casual", "competitive"] as const).map((i) => (
+                    <option key={i} value={i}>
+                      {t(`games.intensity.${i}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-1.5 pb-2 text-slate-600">
+                <input type="checkbox" checked={autoAccept} onChange={(e) => setAutoAccept(e.target.checked)} />
+                {t("games.autoAccept")}
+              </label>
+              <label className="flex items-center gap-1.5 pb-2 text-slate-600">
+                <input type="checkbox" checked={waitlist} onChange={(e) => setWaitlist(e.target.checked)} name="waitlist" />
+                {t("games.keepWaitlist")}
+              </label>
+              <label className="flex items-center gap-1.5 pb-2 text-slate-600">
+                <input type="checkbox" checked={adultsOnly} onChange={(e) => setAdultsOnly(e.target.checked)} name="adultsOnly" />
+                {t("games.adultsOnlyOption")}
+              </label>
+              {chosen?.seriesCode && (
+                <label className="flex items-center gap-1.5 pb-2 text-slate-600">
+                  <input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} name="weekly" />
+                  {t("games.weekly")}
+                </label>
+              )}
+              {groups.length > 0 && (
+                <label className="flex flex-col text-xs text-slate-500">
+                  {weekly && chosen?.seriesCode ? t("games.rollCall.groupWeekly") : t("games.rollCall.group")}
+                  <select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={input} name="groupId">
+                    <option value="">{t("games.rollCall.noGroup")}</option>
+                    {groups.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                  {groupId && (
+                    <span className="mt-1 max-w-xs text-slate-600">
+                      {weekly && chosen?.seriesCode ? t("games.rollCall.hintWeekly", { days: ROLL_CALL_DAYS }) : t("games.rollCall.hint")}
+                    </span>
+                  )}
+                </label>
+              )}
+              <input
+                placeholder={t("games.note")}
+                value={note}
+                maxLength={300}
+                onChange={(e) => setNote(e.target.value)}
+                className={`min-w-0 flex-1 ${input}`}
+              />
+              {kits.length > 0 && <KitChoice t={t} kits={kits} chosen={kitSent} onChange={setKit} open={kitSent.length > 0} />}
+            </div>
+          </details>
           {again && again.players > 0 && (
             <label className="flex basis-full items-start gap-1.5 text-slate-700" data-testid="organise-again-invite">
               <input type="checkbox" checked={inviteAgain} onChange={(e) => setInviteAgain(e.target.checked)} name="inviteAgain" className="mt-1" />
@@ -1810,6 +1883,11 @@ function OpenOne({
             {invitingAgain ? t(weeklyGame ? "games.again.openWeeklyAndInvite" : "games.again.openAndInvite") : t("games.openIt")}
           </button>
         </form>
+      )}
+      {!bookingLoading && upcoming.length > 0 && planBooking === null && (
+        <Link className="mt-4 inline-block text-sm text-brand-700 underline" href={`/search?${new URLSearchParams({ ...(sport ? { sport } : {}), host: "1" })}`}>
+          {t("games.host.book")}
+        </Link>
       )}
     </section>
   );

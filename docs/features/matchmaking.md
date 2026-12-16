@@ -308,8 +308,15 @@ its host's invitations, links and codes ([below](#invitations-links-and-private-
 
 ### Hosting: where it starts and what it costs
 
-*Host a game* is at the top of `/games`: signed in, it leads to the form
-(`#open-game`); signed out, to signing in and back to it. The account page
+*Host a game* is at the top of `/games`: signed in, it leads to the focused
+`/games/host` screen (the chosen sport is carried); signed out, to signing in
+and back to it. The discovery page no longer mounts the hosting form. Hosting
+shows the booking first, places, share and visibility, with additional settings
+under *More*; after opening, the host can go to their game. Existing
+`/games#open-game`, booking, repeat and group-plan links open the same focused
+view and retain their parameters. Hosting does not load discovery results,
+levels or weekly management data. A player with an eligible booking may also
+book another court. The account page
 offers *Open this booking to players* on each booking still to come that a
 game could be opened on now, leading to the form with that booking chosen
 (`/games?booking=CODE`); the form's list of bookings is the same set. Both
@@ -1451,7 +1458,7 @@ how many things a person waits on others for, in *Your play*):
 
 1. **A short welcome**: *Good games. Great company.* and that nobody needs a
    group to play; *Find a game* (to the games below) and *+ Host a game*
-   (signed in, the form on `/games#open-game`; signed out, signing in and back
+   (signed in, the focused hosting view (legacy `/games#open-game` link); signed out, signing in and back
    to it). Low on a phone, so the choice of activity and the first listings
    are on the first screen.
 2. **Your play**, for somebody signed in with something waiting or coming

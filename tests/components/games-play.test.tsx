@@ -199,13 +199,13 @@ describe("the choices in the address", () => {
     await settle();
     expect(screen.getByText("No open games match. Open your own booking and players will find you.")).toBeTruthy();
     const host = within(screen.getByTestId("empty-state")).getByRole("link", { name: "Sign in to host a game" });
-    expect(host.getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games#open-game")}`);
+    expect(host.getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games/host")}`);
   });
 });
 
 describe("the sport /games opens on (decision D2)", () => {
   it("is the server's default when the address names no sport: shown at once, written into the address in place", async () => {
-    window.history.replaceState(null, "", "/games?date=" + day + "#open-game");
+    window.history.replaceState(null, "", "/games?date=" + day);
     routes["/api/games"] = { body: { games: [game()], days: null, signedIn: false } };
     const before = window.history.length;
     render(<GamesPage defaultSport="badminton" />);
@@ -213,7 +213,7 @@ describe("the sport /games opens on (decision D2)", () => {
     // The first load already asks for the default: nothing loads for all sports and then switches.
     expect(gameCalls()).toEqual([`/api/games?sport=badminton&date=${day}`]);
     expect(window.location.search).toBe(`?sport=badminton&date=${day}`);
-    expect(window.location.hash).toBe("#open-game");
+    expect(window.location.hash).toBe("");
     expect(window.history.length).toBe(before);
     expect(screen.getByRole("button", { name: /Badminton/ }).className).toContain("bg-brand-600");
   });
@@ -236,11 +236,21 @@ describe("the sport /games opens on (decision D2)", () => {
 });
 
 describe("Host a game", () => {
+  it("keeps legacy anchor links focused and preserves the booking query for sign-in", async () => {
+    window.history.replaceState(null, "", "/games?booking=MS-OLD#open-game");
+    routes["/api/my/games"] = { status: 401, body: {} };
+    render(<GamesPage />);
+    await settle();
+    expect(screen.getByTestId("host-game-page")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sign in to host a game" }).getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games/host?booking=MS-OLD")}`);
+    expect(gameCalls()).toEqual([]);
+  });
+
   it("sends somebody signed out to sign in and back to the form; somebody signed in straight to it", async () => {
     routes["/api/games"] = { body: { games: [game()], signedIn: false } };
     render(<GamesPage />);
     await settle();
-    expect(screen.getByTestId("host-game").getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games#open-game")}`);
+    expect(screen.getByTestId("host-game").getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games/host")}`);
     cleanup();
     routes["/api/games"] = { body: { games: [game()], signedIn: true } };
     routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
@@ -258,7 +268,16 @@ describe("Host a game", () => {
     routes["/api/games/hostable"] = { body: { codes: ["MS-OK"] } };
     render(<GamesPage />);
     await settle();
-    expect(screen.getByTestId("host-game").getAttribute("href")).toBe("#open-game");
+    expect(screen.getByTestId("host-game").getAttribute("href")).toBe("/games/host");
+    expect(screen.queryByTestId("open-game")).toBeNull();
+    cleanup();
+    calls = [];
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect(screen.getByTestId("host-game-page")).toBeTruthy();
+    expect(gameCalls()).toEqual([]);
+    expect(screen.queryByTestId("host-game")).toBeNull();
+    expect(screen.getByTestId("host-more-options").hasAttribute("open")).toBe(false);
     const booking = screen.getByLabelText("Booking") as HTMLSelectElement;
     expect([...booking.options].map((o) => o.value)).toEqual(["MS-OK"]);
     // The cost, worked out from the form: RM40 court, three players wanted at RM10 each (the even split).
@@ -318,7 +337,7 @@ describe("a court already paid in full (B113)", () => {
     routes["/api/games"] = { body: { games: [], signedIn: true } };
     routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
     routes["POST /api/games"] = { body: { ok: true } };
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     await settle();
     const share = screen.getByLabelText(/Each player pays/) as HTMLInputElement;
