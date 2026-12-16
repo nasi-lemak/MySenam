@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { chooseIndependentLocation, chooseReverseLocation, independentQuickFill, independentReverseFill, verifyQuickFill } from "../src/lib/independent-quick-fill";
+import { chooseIndependentLocation, chooseReverseLocation, independentQuickFill, independentReverseFill, verifyAcceptedQuickFill, verifyQuickFill } from "../src/lib/independent-quick-fill";
 import { storedIndependentLocation } from "../src/lib/independent-location";
 
 const building = {
@@ -105,5 +105,25 @@ describe("independent reverse fill", () => {
     expect(await independentReverseFill(selected)).toBeNull();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     expect(await independentReverseFill(selected)).toBeNull();
+  });
+});
+
+describe("accepted onboarding lookup recovery", () => {
+  it("allows overnight onboarding without extending the enrichment token lifetime or calling Geoapify again", async () => {
+    vi.stubEnv("MYSENAM_SECRET", "test-accepted-fill-secret");
+    vi.stubEnv("MYSENAM_GEOAPIFY_API_KEY", "test");
+    vi.stubEnv("MYSENAM_GEOAPIFY_PERSISTENCE", "on");
+    const fetcher = vi.fn(async () => Response.json({ results: [building] }));
+    vi.stubGlobal("fetch", fetcher);
+    const match = await independentQuickFill("Example hall");
+    expect(match).not.toBeNull();
+    const now = Date.now();
+    expect(verifyQuickFill(match!.token, now + 3 * 60 * 60 * 1000)).toBeNull();
+    expect(verifyAcceptedQuickFill(match!.token, now + 23 * 60 * 60 * 1000)).toEqual(match!.location);
+    expect(verifyAcceptedQuickFill(match!.token, now + 25 * 60 * 60 * 1000)).toBeNull();
+    expect(verifyAcceptedQuickFill("v1:invalid")).toBeNull();
+    vi.stubEnv("MYSENAM_GEOAPIFY_PERSISTENCE", "");
+    expect(verifyAcceptedQuickFill(match!.token)).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
