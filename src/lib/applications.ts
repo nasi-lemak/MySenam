@@ -1,6 +1,6 @@
 import { parseAddressDetails, encodeAddressDetails, storedAddressDetails, type AddressDetails } from "./venue-address";
 import { locationCredit, storedIndependentLocation, type LocationCredit } from "./independent-location";
-import { verifyQuickFill } from "./independent-quick-fill";
+import { verifyAcceptedQuickFill } from "./independent-quick-fill";
 import { readGooglePlaceId } from "./google-place-id";
 import crypto from "crypto";
 import { getDb } from "./db";
@@ -287,7 +287,7 @@ export async function tellExistingApplicant(email: string, contactName: string):
 }
 
 /** `code` says the one refusal that must not be shown to a visitor as it is: the address is already known (see `tellExistingApplicant`). */
-export type SubmitResult = { ok: true; application: VenueApplication } | { ok: false; error: string; code?: "EMAIL_KNOWN" };
+export type SubmitResult = { ok: true; application: VenueApplication } | { ok: false; error: string; code?: "EMAIL_KNOWN" | "LOCATION_LOOKUP_EXPIRED" };
 
 /**
  * A business signing up. It is written down, and a link emailed to them;
@@ -336,8 +336,8 @@ export async function submitApplication(input: {
   const pinned = googlePlaceId && input.lat == null && input.lng == null
     ? { ok: true as const, pin: null } : readPin(input.lat, input.lng);
   if (!pinned.ok) return pinned;
-  const independentLocation = input.quickFillToken == null ? null : verifyQuickFill(input.quickFillToken);
-  if (input.quickFillToken != null && !independentLocation) return { ok: false, error: "Location lookup expired. Find the address again." };
+  const independentLocation = input.quickFillToken == null ? null : verifyAcceptedQuickFill(input.quickFillToken);
+  if (input.quickFillToken != null && !independentLocation) return { ok: false, error: "Location lookup expired. Find the address again without losing your form.", code: "LOCATION_LOOKUP_EXPIRED" };
   const fit = normaliseFit(input.fit);
   if (!fit.ok) return fit;
 
@@ -510,8 +510,8 @@ export async function addBranch(
   const pinned = googlePlaceId && input.lat == null && input.lng == null
     ? { ok: true as const, pin: null } : readPin(input.lat, input.lng);
   if (!pinned.ok) return pinned;
-  const independentLocation = input.quickFillToken == null ? null : verifyQuickFill(input.quickFillToken);
-  if (input.quickFillToken != null && !independentLocation) return { ok: false, error: "Location lookup expired. Find the address again." };
+  const independentLocation = input.quickFillToken == null ? null : verifyAcceptedQuickFill(input.quickFillToken);
+  if (input.quickFillToken != null && !independentLocation) return { ok: false, error: "Location lookup expired. Find the address again without losing your form.", code: "LOCATION_LOOKUP_EXPIRED" };
   const encodedIndependent = independentLocation ? JSON.stringify(independentLocation) : null;
 
   const db = getDb();
