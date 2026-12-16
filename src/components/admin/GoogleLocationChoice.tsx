@@ -4,6 +4,7 @@ import { useT } from "@/components/Language";
 import VenueDiscovery, { discoveryCopy } from "@/components/VenueDiscovery";
 import GoogleListingPreview from "@/components/GoogleListingPreview";
 import { GoogleVenueMap } from "@/components/GoogleVenueMap";
+import { directionsUrl } from "@/lib/booking-links";
 import type { ListingHealth } from "@/lib/google-listing-preview";
 import type { ManagedVenue } from "./shared";
 
@@ -43,7 +44,7 @@ const UNLINK_COPY = {
   zh: { disconnect: "解除 Google 商家关联", request: "申请解除关联", approve: "批准解除关联", cancel: "撤回／拒绝申请", pending: "解除关联等待平台审核", pin: "导航将使用场馆独立坐标。", address: "导航仅使用场馆地址，地图定位可能不够准确。", draft: "没有坐标或商家关联的草稿必须补充位置才能发布。", confirm: "我已核对备用目的地。现有预订不会改变。", back: "返回" },
   ta: { disconnect: "Google பட்டியலைத் துண்டிக்கவும்", request: "துண்டிப்பைக் கோரவும்", approve: "துண்டிப்பை அங்கீகரிக்கவும்", cancel: "கோரிக்கையைத் திரும்பப் பெறவும் / நிராகரிக்கவும்", pending: "தள உரிமையாளர் மதிப்பாய்வுக்காகக் காத்திருக்கிறது", pin: "வழிகாட்டுதல் அரங்கின் சுயாதீன இருப்பிடத்தைப் பயன்படுத்தும்.", address: "அரங்கின் முகவரி மட்டுமே பயன்படுத்தப்படும். வரைபடத் துல்லியம் குறையலாம்.", draft: "இருப்பிடம் அல்லது பட்டியல் இல்லாத வரைவை வெளியிட முடியாது.", confirm: "மாற்று இலக்கைச் சரிபார்த்தேன். தற்போதைய முன்பதிவுகள் மாறாது.", back: "திரும்பு" },
 } as const;
-type Status = { placeId: string | null; pendingId: string | null; pendingUnlinkId: string | null; address: string; area: string; live: boolean; independent: boolean; enabled?: boolean };
+type Status = { placeId: string | null; pendingId: string | null; pendingUnlinkId: string | null; address: string; area: string; lat: number | null; lng: number | null; live: boolean; independent: boolean; enabled?: boolean };
 export function VenueGoogleLocationEditor({ venue, isOwner, onRefresh }: { venue: ManagedVenue; isOwner: boolean; onRefresh: () => void | Promise<unknown> }) {
   const t = useT();
   const c = COPY[t.locale as keyof typeof COPY] ?? COPY.en;
@@ -65,7 +66,7 @@ export function VenueGoogleLocationEditor({ venue, isOwner, onRefresh }: { venue
   async function save(action: string, id: string) {
     setBusy(true); setError(""); setHealth(null);
     try {
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, placeId: id, confirmed, address: status?.address, area: status?.area, independent: status?.independent }) });
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, placeId: id, confirmed, address: status?.address, area: status?.area, independent: status?.independent, lat: status?.lat, lng: status?.lng }) });
       if (!res.ok) throw new Error(c.failed);
       const data = await res.json();
       setStatus(old => ({ ...data.location, enabled: old?.enabled }));
@@ -83,6 +84,7 @@ export function VenueGoogleLocationEditor({ venue, isOwner, onRefresh }: { venue
     } catch { setError(c.failed); } finally { setBusy(false); }
   }
   if (!status || (!status.enabled && !status.placeId && !status.pendingId)) return null;
+  const fallback = directionsUrl({ address: status.address, lat: status.lat, lng: status.lng });
   return <section className="w-full space-y-3 rounded-lg border border-line p-3">
     <h3 className="font-semibold">Google Maps</h3>
     {status.placeId && <GoogleVenueMap placeId={status.placeId} address={venue.address} />}
@@ -105,6 +107,7 @@ export function VenueGoogleLocationEditor({ venue, isOwner, onRefresh }: { venue
       <p className="font-semibold">{status.pendingUnlinkId ? u.pending : u.disconnect}</p>
       <p className="text-sm">{status.independent ? u.pin : u.address}</p>
       <p className="text-sm">{status.address} {status.area}</p>
+      {fallback && <a href={fallback} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="inline-flex min-h-11 items-center text-sm underline">Google Maps</a>}
       {!status.live && !status.independent && <p className="text-sm">{u.draft}</p>}
       {(!status.pendingUnlinkId || isOwner) && <label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)} />{u.confirm}
