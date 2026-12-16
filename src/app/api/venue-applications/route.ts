@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
   // what it can do: the page never says whether an address belongs to somebody who works at a venue.
   if (!result.ok && result.code === "EMAIL_KNOWN" && (await tellExistingApplicant(input.email as string, input.contactName as string)))
     return NextResponse.json({ ok: true, emailSent: true }, { status: 201 });
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+  if (!result.ok) return NextResponse.json({ error: result.error, ...(result.code === "LOCATION_LOOKUP_EXPIRED" ? { code: result.code } : {}) }, { status: 400 });
   // One more application in the sales pages' daily totals (ADR 0100), once it is made and apart from it: a count that
   // fails is logged and never refuses the application. Whether it carried a choice from the pages; nothing about who.
   await countSalesEventQuietly("register-done", carriesFit(input.fit) ? "fit" : "plain");
