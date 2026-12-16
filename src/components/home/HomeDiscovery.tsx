@@ -3,6 +3,7 @@
  * to drop in that are really there, each card with what matters for joining it. Server components: plain links,
  * no script. Nothing here is made up: a section with nothing in it is not drawn (the page leaves it out).
  */
+import { LocationAttribution } from "@/components/LocationAttribution";
 import { PLAYER_RECORD, PLAYER_CLICKABLE, PLAYER_PANEL } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { ActivityGlyph, ActivityTile } from "@/components/Glyph";
@@ -146,6 +147,7 @@ export function ClassCards({ t, classes }: { t: T; classes: ClassSession[] }) {
                 </span>
               </div>
             </Link>
+            {c.locationCredit && <div className="px-2 pt-1"><LocationAttribution source={c.locationCredit} /></div>}
           </li>
         );
       })}
@@ -180,6 +182,7 @@ export function DropInCards({ t, places, marketplace }: { t: T; places: DropInOf
               )}
             </div>
           </Link>
+          {w.locationCredit && <div className="px-2 pt-1"><LocationAttribution source={w.locationCredit} /></div>}
         </li>
       ))}
     </ul>
