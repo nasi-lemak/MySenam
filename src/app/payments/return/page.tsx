@@ -9,6 +9,7 @@ import { getDb } from "@/lib/db";
 import { todayISO } from "@/lib/time";
 import { directionsUrl } from "@/lib/booking-links";
 import BookingShareActions from "@/components/BookingShareActions";
+import { LocationAttribution } from "@/components/LocationAttribution";
 import { ArrivalMap } from "@/components/ArrivalMap";
 import { VenueArrivalDetails } from "@/components/VenueArrivalDetails";
 import { arrivalVenue, showArrival } from "@/lib/venue-arrival";
@@ -487,6 +488,7 @@ export default async function PaymentReturnPage({
         {venue && confirmed.some(b => showArrival(b, Date.now(), venue.timeZone)) && (
           <section className="mt-4 space-y-3 rounded-xl border border-line p-3 text-left" data-testid="return-arrival">
             <h2 className="font-semibold">{t("arrival.title")}</h2>
+            <LocationAttribution source={venue.independentLocation} />
             <VenueArrivalDetails details={arrivalVenue(venue).arrivalDetails} />
             <ArrivalMap venue={arrivalVenue(venue)} />
           </section>
