@@ -7,7 +7,7 @@ export async function venueGoogleLocation(venueId: number) {
     { google_place_id: string | null; pending_google_place_id: string | null; pending_google_unlink_id: string | null; published_at: string | null; lat: number | null; lng: number | null; address: string; area: string } | undefined;
   if (!row) return null;
   return { placeId: readGooglePlaceId(row.google_place_id), pendingId: readGooglePlaceId(row.pending_google_place_id),
-    pendingUnlinkId: readGooglePlaceId(row.pending_google_unlink_id), address: row.address, area: row.area,
+    pendingUnlinkId: readGooglePlaceId(row.pending_google_unlink_id), address: row.address, area: row.area, lat: row.lat, lng: row.lng,
     live: row.published_at !== null, independent: row.lat !== null && row.lng !== null };
 }
 
@@ -67,7 +67,7 @@ export async function disconnectVenueGoogleLocation(venueId: number, action: unk
     const reviewing = await db.prepare("SELECT id FROM venue_applications WHERE venue_id = ? AND status = 'pending' LIMIT 1").get(venueId);
     if (reviewing) return fail("Wait for the publication review to finish.");
     const independent = row.lat !== null && row.lng !== null;
-    if (input.confirmed !== true || input.address !== row.address || input.area !== row.area || input.independent !== independent)
+    if (input.confirmed !== true || input.address !== row.address || input.area !== row.area || input.independent !== independent || input.lat !== row.lat || input.lng !== row.lng)
       return fail("Confirm the current fallback destination before disconnecting.");
     if (row.published_at !== null && !independent && !row.address?.trim()) return fail("A live venue needs a usable fallback address or independent pin.");
     if (action === "request-unlink" && row.published_at !== null) {
