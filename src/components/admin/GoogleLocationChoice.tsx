@@ -37,11 +37,20 @@ const HEALTH_COPY = {
   ta: { check: "பட்டியலைச் சரிபார்", use: "பரிந்துரைத்த பட்டியலை மதிப்பாய்வு செய்", note: "Google நிலை மட்டுமே. MySenam முன்பதிவுகளும் விவரங்களும் மாறாது.", operational: "Google இந்தப் பட்டியல் செயல்படுவதாகக் கூறுகிறது.", "temporary-closure": "Google தற்காலிக மூடலைக் காட்டுகிறது. அரங்குடன் உறுதிப்படுத்தவும்.", "permanent-closure": "Google நிரந்தர மூடலைக் காட்டுகிறது. தற்போதைய பட்டியலைத் தேடவும்.", moved: "Google வேறு அல்லது இடம் மாறிய பட்டியலைக் காட்டுகிறது. மாற்றும் முன் சரிபார்க்கவும்.", obsolete: "Google இப்பட்டியலைக் கண்டறியவில்லை. தற்போதைய பட்டியலைத் தேடவும்.", "different-country": "பட்டியல் இந்த நாட்டிற்கு வெளியே உள்ளது.", unknown: "Google பட்டியல் நிலையை உறுதிப்படுத்தவில்லை.", unavailable: "Google கிடைக்கவில்லை. பின்னர் முயலவும்." },
 } as const;
 
-type Status = { placeId: string | null; pendingId: string | null; live: boolean; independent: boolean; enabled?: boolean };
+const UNLINK_COPY = {
+  en: { disconnect: "Disconnect Google listing", request: "Request disconnection", approve: "Approve disconnection", cancel: "Withdraw / reject request", pending: "Disconnection awaiting platform owner review", pin: "Directions will use the independent venue pin.", address: "Directions will use the venue address only. Exact map placement may be less reliable.", draft: "Without a pin or listing, the draft cannot be published until a location is supplied.", confirm: "I have checked the fallback destination. Existing bookings will not be changed.", back: "Back" },
+  ms: { disconnect: "Putuskan sambungan Google", request: "Mohon putus sambungan", approve: "Luluskan putus sambungan", cancel: "Tarik balik / tolak permohonan", pending: "Menunggu semakan pemilik platform", pin: "Arah menggunakan pin bebas venue.", address: "Arah menggunakan alamat venue sahaja. Kedudukan peta mungkin kurang tepat.", draft: "Draf tanpa pin atau penyenaraian tidak boleh diterbitkan sehingga lokasi diberikan.", confirm: "Saya telah menyemak destinasi gantian. Tempahan sedia ada tidak berubah.", back: "Kembali" },
+  zh: { disconnect: "解除 Google 商家关联", request: "申请解除关联", approve: "批准解除关联", cancel: "撤回／拒绝申请", pending: "解除关联等待平台审核", pin: "导航将使用场馆独立坐标。", address: "导航仅使用场馆地址，地图定位可能不够准确。", draft: "没有坐标或商家关联的草稿必须补充位置才能发布。", confirm: "我已核对备用目的地。现有预订不会改变。", back: "返回" },
+  ta: { disconnect: "Google பட்டியலைத் துண்டிக்கவும்", request: "துண்டிப்பைக் கோரவும்", approve: "துண்டிப்பை அங்கீகரிக்கவும்", cancel: "கோரிக்கையைத் திரும்பப் பெறவும் / நிராகரிக்கவும்", pending: "தள உரிமையாளர் மதிப்பாய்வுக்காகக் காத்திருக்கிறது", pin: "வழிகாட்டுதல் அரங்கின் சுயாதீன இருப்பிடத்தைப் பயன்படுத்தும்.", address: "அரங்கின் முகவரி மட்டுமே பயன்படுத்தப்படும். வரைபடத் துல்லியம் குறையலாம்.", draft: "இருப்பிடம் அல்லது பட்டியல் இல்லாத வரைவை வெளியிட முடியாது.", confirm: "மாற்று இலக்கைச் சரிபார்த்தேன். தற்போதைய முன்பதிவுகள் மாறாது.", back: "திரும்பு" },
+} as const;
+type Status = { placeId: string | null; pendingId: string | null; pendingUnlinkId: string | null; address: string; area: string; live: boolean; independent: boolean; enabled?: boolean };
 export function VenueGoogleLocationEditor({ venue, isOwner, onRefresh }: { venue: ManagedVenue; isOwner: boolean; onRefresh: () => void | Promise<unknown> }) {
   const t = useT();
   const c = COPY[t.locale as keyof typeof COPY] ?? COPY.en;
   const h = HEALTH_COPY[t.locale as keyof typeof HEALTH_COPY] ?? HEALTH_COPY.en;
+  const u = UNLINK_COPY[t.locale as keyof typeof UNLINK_COPY] ?? UNLINK_COPY.en;
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [health, setHealth] = useState<{ placeId: string; health: ListingHealth } | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [choice, setChoice] = useState<string | null>(null);
@@ -56,11 +65,11 @@ export function VenueGoogleLocationEditor({ venue, isOwner, onRefresh }: { venue
   async function save(action: string, id: string) {
     setBusy(true); setError(""); setHealth(null);
     try {
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, placeId: id }) });
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, placeId: id, confirmed, address: status?.address, area: status?.area, independent: status?.independent }) });
       if (!res.ok) throw new Error(c.failed);
       const data = await res.json();
       setStatus(old => ({ ...data.location, enabled: old?.enabled }));
-      setChoice(null);
+      setChoice(null); setDisconnecting(false); setConfirmed(false);
       await onRefresh();
     } catch { setError(c.failed); } finally { setBusy(false); }
   }
@@ -91,8 +100,21 @@ export function VenueGoogleLocationEditor({ venue, isOwner, onRefresh }: { venue
         <button type="button" disabled={busy} className="min-h-11 underline" onClick={() => void save("reject", status.pendingId!)}>{c.reject}</button>
       </div>}
     </div>}
-    {status.enabled && <GoogleLocationChoice placeId={choice} address={venue.address} onChange={setChoice} />}
-    {choice && <button type="button" disabled={busy} className="min-h-11 rounded bg-brand-600 px-3 text-white" onClick={() => void save("propose", choice)}>{status.live ? c.request : c.save}</button>}
+    {status.placeId && !status.pendingId && !status.pendingUnlinkId && !disconnecting && <button type="button" disabled={busy} className="min-h-11 text-sm underline" onClick={() => { setConfirmed(false); setDisconnecting(true); }}>{u.disconnect}</button>}
+    {(disconnecting || status.pendingUnlinkId) && status.placeId && <div className="space-y-2 rounded-lg border border-line p-3">
+      <p className="font-semibold">{status.pendingUnlinkId ? u.pending : u.disconnect}</p>
+      <p className="text-sm">{status.independent ? u.pin : u.address}</p>
+      <p className="text-sm">{status.address} {status.area}</p>
+      {!status.live && !status.independent && <p className="text-sm">{u.draft}</p>}
+      {(!status.pendingUnlinkId || isOwner) && <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)} />{u.confirm}
+      </label>}
+      {!status.pendingUnlinkId && <button type="button" disabled={busy || !confirmed} className="min-h-11 rounded bg-brand-600 px-3 text-white" onClick={() => void save("request-unlink", status.placeId!)}>{status.live ? u.request : u.disconnect}</button>}
+      {status.pendingUnlinkId && isOwner && <button type="button" disabled={busy || !confirmed} className="min-h-11 rounded bg-brand-600 px-3 text-white" onClick={() => void save("approve-unlink", status.pendingUnlinkId!)}>{u.approve}</button>}
+      {status.pendingUnlinkId ? <button type="button" disabled={busy} className="ml-3 min-h-11 underline" onClick={() => void save("cancel-unlink", status.pendingUnlinkId!)}>{u.cancel}</button> : <button type="button" className="ml-3 min-h-11 underline" disabled={busy} onClick={() => { setDisconnecting(false); setConfirmed(false); }}>{u.back}</button>}
+    </div>}
+    {status.enabled && !status.pendingUnlinkId && !disconnecting && <GoogleLocationChoice placeId={choice} address={venue.address} onChange={setChoice} />}
+    {choice && !status.pendingUnlinkId && !disconnecting && <button type="button" disabled={busy} className="min-h-11 rounded bg-brand-600 px-3 text-white" onClick={() => void save("propose", choice)}>{status.live ? c.request : c.save}</button>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
   </section>;
 }
