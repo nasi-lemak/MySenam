@@ -2,7 +2,7 @@
 
 import { readJson } from "@/lib/read-response";
 import { withBookingPhone } from "@/lib/booking-phone";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/components/Language";
 import { translateError } from "@/lib/i18n";
 import type { RescheduleOption } from "@/lib/store";
@@ -78,11 +78,14 @@ export function ChangeTime({
   const [deadlinePassed, setDeadlinePassed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Synchronous guards also stop two events before React has rendered disabled buttons.
+  const choosing = useRef(false);
+  const committing = useRef(false);
   // The time chosen, and what moving there would do, before anything changes.
-  const [checking, setChecking] = useState<{ option: RescheduleOption; preview: MovePreview } | null>(null);
+  const [checking, setChecking] = useState<{ option: RescheduleOption; date: string; preview: MovePreview } | null>(null);
   const [reason, setReason] = useState("");
   // A time chosen where the price is quoted first (a customer's own booking, not an open game): what it would do to the price.
-  const [quoted, setQuoted] = useState<{ option: RescheduleOption; money: MoveMoney } | null>(null);
+  const [quoted, setQuoted] = useState<{ option: RescheduleOption; date: string; money: MoveMoney } | null>(null);
   // Staff moving a paid booking to a cheaper time: the difference given back (the default offered) or kept.
   const [difference, setDifference] = useState<DifferenceChoice>("refund");
   const [confirmDialog, ask] = useConfirm();
@@ -110,62 +113,67 @@ export function ChangeTime({
     };
   }, [date, optionsUrl, optionsPhone, staff, t]);
 
-  const when = (o: RescheduleOption) => `${date}, ${formatMinute(o.startMin, t.locale)}–${formatMinute(o.startMin + length, t.locale)}`;
+  const when = (o: RescheduleOption, day = date) => `${day}, ${formatMinute(o.startMin, t.locale)}–${formatMinute(o.startMin + length, t.locale)}`;
 
   async function choose(o: RescheduleOption) {
-    if (preview) {
-      setBusy(true);
-      setError(null);
-      try {
-        const res = await preview(o, date);
-        const data = await readJson(res);
-        if (!res.ok) throw new Error(translateError(t, data) || "Could not change it");
-        const seen = data.preview as MovePreview;
-        setDifference(seen.money?.settles === "kept" ? "keep" : "refund");
-        setChecking({ option: o, preview: seen });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not change it");
-      } finally {
-        setBusy(false);
+    if (choosing.current || committing.current) return;
+    choosing.current = true;
+    const selectedDate = date;
+    setBusy(true);
+    try {
+      if (preview) {
+        setError(null);
+        try {
+          const res = await preview(o, selectedDate);
+          const data = await readJson(res);
+          if (!res.ok) throw new Error(translateError(t, data) || "Could not change it");
+          const seen = data.preview as MovePreview;
+          setDifference(seen.money?.settles === "kept" ? "keep" : "refund");
+          setChecking({ option: o, date: selectedDate, preview: seen });
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Could not change it");
+        }
+        return;
       }
-      return;
-    }
-    if (quote) {
-      setBusy(true);
-      setError(null);
-      try {
-        const res = await quote(o, date);
-        const data = await readJson(res);
-        if (!res.ok) throw new Error(translateError(t, data) || "Could not change it");
-        setQuoted({ option: o, money: (data.preview as { money: MoveMoney }).money });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not change it");
-      } finally {
-        setBusy(false);
+      if (quote) {
+        setError(null);
+        try {
+          const res = await quote(o, selectedDate);
+          const data = await readJson(res);
+          if (!res.ok) throw new Error(translateError(t, data) || "Could not change it");
+          setQuoted({ option: o, date: selectedDate, money: (data.preview as { money: MoveMoney }).money });
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Could not change it");
+        }
+        return;
       }
-      return;
+      // Neither previewed nor quoted: asked in the page's own dialog, with what the court time comes to at the new time.
+      const yes = await ask({
+        title: t("resched.confirm", { code: booking.code, when: when(o, selectedDate) }),
+        body:
+          o.difference > 0
+            ? t("move.dearer", { amount: money(o.difference.toFixed(2)) })
+            : o.difference < 0
+              ? t("move.cheaper", { amount: money(Math.abs(o.difference).toFixed(2)) })
+              : undefined,
+        confirmLabel: t("move.confirm"),
+        cancelLabel: t("dlg.notNow"),
+      });
+      if (!yes) return;
+      await commit(o, selectedDate);
+    } finally {
+      choosing.current = false;
+      setBusy(false);
     }
-    // Neither previewed nor quoted: asked in the page's own dialog, with what the court time comes to at the new time.
-    const yes = await ask({
-      title: t("resched.confirm", { code: booking.code, when: when(o) }),
-      body:
-        o.difference > 0
-          ? t("move.dearer", { amount: money(o.difference.toFixed(2)) })
-          : o.difference < 0
-            ? t("move.cheaper", { amount: money(Math.abs(o.difference).toFixed(2)) })
-            : undefined,
-      confirmLabel: t("move.confirm"),
-      cancelLabel: t("dlg.notNow"),
-    });
-    if (!yes) return;
-    await commit(o);
   }
 
-  async function commit(o: RescheduleOption, why?: string, extra?: { difference?: DifferenceChoice }) {
+  async function commit(o: RescheduleOption, selectedDate: string, why?: string, extra?: { difference?: DifferenceChoice }) {
+    if (committing.current) return;
+    committing.current = true;
     setBusy(true);
     setError(null);
     try {
-      const res = extra ? await submit(o, date, why, extra) : await submit(o, date, why);
+      const res = extra ? await submit(o, selectedDate, why, extra) : await submit(o, selectedDate, why);
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || "Could not change it");
       setChecking(null);
@@ -176,8 +184,8 @@ export function ChangeTime({
         data.outcome === "proposal"
           ? t("move.proposed")
           : m?.settles === "refund" && m.refund
-            ? t("mv67.doneBack", { when: when(o), amount: money(m.refund.amount.toFixed(2)) })
-            : t("resched.done", { when: when(o) }),
+            ? t("mv67.doneBack", { when: when(o, selectedDate), amount: money(m.refund.amount.toFixed(2)) })
+            : t("resched.done", { when: when(o, selectedDate) }),
         m ? { money: m } : undefined
       );
     } catch (err) {
@@ -186,6 +194,7 @@ export function ChangeTime({
       setError(message);
       announce(message);
     } finally {
+      committing.current = false;
       setBusy(false);
     }
   }
@@ -277,12 +286,12 @@ export function ChangeTime({
         <div className="mt-3 flex gap-2">
           <button
             disabled={busy || (needsReason && reason.trim().length < 3)}
-            onClick={() => void commit(checking.option, needsReason ? reason.trim() : undefined, p.money?.canKeep ? { difference } : undefined)}
+            onClick={() => void commit(checking.option, checking.date, needsReason ? reason.trim() : undefined, p.money?.canKeep ? { difference } : undefined)}
             className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {t("move.confirm")}
           </button>
-          <button onClick={() => setChecking(null)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium">
+          <button disabled={busy} onClick={() => setChecking(null)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium">
             {t("move.back")}
           </button>
         </div>
@@ -294,7 +303,7 @@ export function ChangeTime({
       <div className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3" data-testid="move-quote">
         <p className="text-sm font-semibold">{t("mv67.title")}</p>
         {allowanceNotice}
-        <p className="mt-1 text-sm">{t("resched.confirm", { code: booking.code, when: when(quoted.option) })}</p>
+        <p className="mt-1 text-sm">{t("resched.confirm", { code: booking.code, when: when(quoted.option, quoted.date) })}</p>
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-700">
           {moneyLines(t, quoted.money).map((line) => (
             <li key={line} data-testid="move-money">{line}</li>
@@ -304,12 +313,12 @@ export function ChangeTime({
         <div className="mt-3 flex gap-2">
           <button
             disabled={busy}
-            onClick={() => void commit(quoted.option)}
+            onClick={() => void commit(quoted.option, quoted.date)}
             className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {t("mv67.confirm")}
           </button>
-          <button onClick={() => setQuoted(null)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium">
+          <button disabled={busy} onClick={() => setQuoted(null)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium">
             {t("mv67.back")}
           </button>
         </div>
@@ -329,8 +338,8 @@ export function ChangeTime({
           value={date}
           min={todayISO()}
           max={latest}
-          disabled={exhausted}
-          onChange={(e) => e.target.value && setDate(e.target.value)}
+          disabled={busy || exhausted}
+          onChange={(e) => !choosing.current && !committing.current && e.target.value && setDate(e.target.value)}
           className="ml-1 rounded-md border border-slate-300 px-2 py-1 text-sm"
         />
         <DateWords value={date} />
@@ -354,7 +363,7 @@ export function ChangeTime({
         ))}
       </div>
       {error && <p className="mt-2 text-xs font-medium text-red-700">{error}</p>}
-      <button onClick={onClose} className="mt-3 text-xs font-medium text-slate-500 hover:text-slate-700">
+      <button disabled={busy} onClick={onClose} className="mt-3 text-xs font-medium text-slate-500 hover:text-slate-700">
         {t("resched.close")}
       </button>
       {confirmDialog}
