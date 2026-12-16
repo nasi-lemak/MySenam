@@ -170,8 +170,36 @@ read-only form) or to offer what a released helper calls; no released assertion 
 
 ## Checks run
 
-CHECKS
+Run by hand in this worktree on 16 December 2026, on the code of `f76f2e8` (later commits change documents only).
+None of it is CI, and none of it is a release check.
+
+| Check | Result |
+| ----- | ------ |
+| `npx tsc --noEmit` | Clean |
+| `npx eslint . --max-warnings 0` | Clean |
+| `npx vitest run` on PGlite (four shards, `--shard=i/4`) | 934 files passed, 1 failed, 3 skipped; 10,169 tests passed, 1 failed, 18 skipped. The failure is the page-weight budget of `/` (below) |
+| `npm run docs:check` | 232 of 232 passed |
+| `npm run build` | Succeeded (MapLibre off, no Google or Geoapify key set) |
+
+Not run: the release check, the suite against Postgres, the acceptance scenarios, anything in a browser, and
+any call to Google, Geoapify or a tile server (no test calls one; the suite stubs every provider).
 
 ## Open problems
 
-OPEN
+- **`/` is over its script budget**: `tests/page-weight.test.ts` measures 380 kB of the application's own source
+  against a budget of 365 kB (the released code carried about 331). The budget was not raised. The drafts' cards
+  on Home (next session, the session just played, starter opportunities, saved discovery, the journey links) and
+  the phrases they say, now in `common`, are the growth; a fix loads them later or is a decision to raise the
+  budget with its reason. `/play` is at 389.9 kB of its 390, and passes narrowly; `/my-booking` 594 of 615,
+  `/classes` 574 of 585, `/venue/[id]` 914 of 980 (B255 in [known limitations](../roadmap/known-limitations.md)).
+- **Unauthenticated paid lookups**: `/api/venue-discovery`, `/api/venue-quick-fill` and `/api/venue-reverse-fill`
+  answer anybody (rate limited per visitor) and, once `MYSENAM_GOOGLE_PLACES_API_KEY` or `MYSENAM_GEOAPIFY_API_KEY`
+  is set, each answer can cost a call to Google or Geoapify. Whether a signed-up applicant should be required, or a
+  daily cap set, is undecided (S66).
+- **Copy outside the dictionaries**: the drafts' dashboard location editors still carry their own English, Malay,
+  Chinese and Tamil text objects beside the staff dictionaries; only what the staff guard flagged was moved.
+- **Not checked by a person**: no page of the merge was opened in a browser, on a phone or with a screen reader;
+  the Tamil of the drafts' phrases is not reviewed by a native speaker; MapLibre has never been drawn (its row is
+  `IMPLEMENTED_UNTESTED`); Google and Geoapify stay `INTEGRATION_VERIFICATION_REQUIRED`.
+- **Not reviewed**: the drafts were reconciled, not reviewed; the choices above are the released behaviour by
+  rule, and each alternative recorded here is for the product owner to decide on.
