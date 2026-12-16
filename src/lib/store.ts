@@ -4707,7 +4707,8 @@ async function rescheduleBookingOnce(
         if (by === "customer") {
           const limited = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, to.date));
           if (limited) throw new MoveRefused(limited);
-          if (fee && await db.prepare("SELECT booking_id FROM check_ins WHERE booking_id = ? AND checked_in_at IS NOT NULL").get(booking.id)) throw new MoveRefused(refuse("RESCHEDULE_CHECKED_IN"));
+          // Recheck attendance for every customer move, not only fee-bearing ones.
+          if (await db.prepare("SELECT booking_id FROM check_ins WHERE booking_id = ? AND checked_in_at IS NOT NULL").get(booking.id)) throw new MoveRefused(refuse("RESCHEDULE_CHECKED_IN"));
           const liveFee = (await db.prepare("SELECT cancel_terms, reschedule_customer_changes FROM bookings WHERE id = ?").get(booking.id)) as { cancel_terms: unknown; reschedule_customer_changes: number };
           const cents = rescheduleFeeDue(readStoredTerms(liveFee.cancel_terms), liveFee.reschedule_customer_changes);
           if (fee ? !matchesFee(liveFee.reschedule_customer_changes, cents) : cents > 0) throw new MoveRefused(refuse("RESCHEDULE_CHANGED"));
@@ -4718,9 +4719,11 @@ async function rescheduleBookingOnce(
         // refused rather than settled on figures that are not the booking's now.
         if (
           now.payment_status !== booking.paymentStatus ||
+          (now.paid_via ?? null) !== (row.paid_via ?? null) ||
+          Math.abs(Number(now.deposit_paid ?? 0) - Number(booking.depositPaid ?? 0)) > 0.005 ||
           Math.abs(Number(now.shares_paid) - booking.sharesPaid) > 0.005 ||
           Math.abs(Number(now.total_price) - booking.totalPrice) > 0.005 ||
-          (now.account_invoice_id !== null) !== ((row as { account_invoice_id?: number | null }).account_invoice_id != null)
+          (now.account_invoice_id ?? null) !== ((row as { account_invoice_id?: number | null }).account_invoice_id ?? null)
         )
           throw new BookingChanged();
         if (g && g.status !== "cancelled" && !to.game) {
