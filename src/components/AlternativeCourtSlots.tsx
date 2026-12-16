@@ -1,5 +1,6 @@
 "use client";
 
+import { LocationAttribution } from "@/components/LocationAttribution";
 import { PLAYER_SECTION_TITLE, PLAYER_LIST } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -60,6 +61,7 @@ export function AlternativeCourtSlots({ query, href, people }: {
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold text-brand-700">{t(window.kind === "earlier" ? "journey.altEarlier" : window.kind === "later" ? "journey.altLater" : "journey.altAnotherDay")}</p>
                       <p className="font-semibold">{result.venue.name}</p>
+                      <LocationAttribution source={result.locationCredit} />
                       <p className="text-sm text-fg-muted">{shortDate(window.date, t.locale, true)} · {formatMinute(result.startMin, t.locale)}–{formatMinute(result.endMin, t.locale)}</p>
                       <p className="text-sm font-medium">{slotPriceText(t, result, result.pricesVary)}</p>
                       {result.needs && <NeedsLabel t={t} needs={result.needs} lines={result.eligibility} people={people} variant="line" />}
