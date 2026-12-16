@@ -29,6 +29,6 @@ export async function POST(req: NextRequest) {
   if (!policy) return NextResponse.json({ error: "Changes: 0–20 or null; postponement: 0–365 days or null; notice: 0–168 hours or null." }, { status: 400 });
   await setVenueReschedulePolicy(venueId, policy);
   const saved = await venueReschedulePolicy(venueId);
-  await logFromRequest(req, { venueId, action: "settings.changed", detail: "Customer rescheduling for new bookings: " + (policy.maxCustomerChanges ?? "unlimited") + " changes, " + (policy.maxPostponementDays ?? "unlimited") + " days from original date; minimum notice: " + (saved.minNoticeHours ?? "same as cancellation") });
+  await logFromRequest(req, { venueId, action: "settings.changed", detail: "Customer rescheduling for new bookings: " + (policy.maxCustomerChanges ?? "unlimited") + " changes, " + (policy.maxPostponementDays ?? "unlimited") + " days from original date; minimum notice: " + (saved.minNoticeHours ?? "same as cancellation") + "; restrict promotional moves: " + (saved.keepPromoWindow ? "yes" : "no") });
   return NextResponse.json({ policy: saved });
 }

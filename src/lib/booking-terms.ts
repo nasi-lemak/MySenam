@@ -38,6 +38,7 @@ export interface BookingTerms {
   maxCustomerChanges?: number;
   maxPostponementDays?: number;
   rescheduleCutoffHours?: number;
+  rescheduleKeepPromoWindow?: true;
   version: string;
 }
 
@@ -70,6 +71,7 @@ export async function bookingTerms(venueId: number, sport?: Sport): Promise<Book
     ...(policy.lateKeep === null && policy.giveBack ? { giveBack: true as const } : {}),
     ...(reschedule.maxCustomerChanges !== null ? { maxCustomerChanges: reschedule.maxCustomerChanges } : {}),
     ...(reschedule.maxPostponementDays !== null ? { maxPostponementDays: reschedule.maxPostponementDays } : {}),
+    ...(reschedule.keepPromoWindow ? { rescheduleKeepPromoWindow: true as const } : {}),
     ...(reschedule.minNoticeHours != null ? { rescheduleCutoffHours: Math.max(row.cancel_cutoff_hours, reschedule.minNoticeHours) } : {}),
   };
   const version = crypto.createHash("sha256").update(JSON.stringify(terms)).digest("hex").slice(0, 16);
@@ -102,6 +104,7 @@ export async function cancelTermsSnapshot(venueId: number, sport: Sport, now: Da
     refundsAsCredit: shown.refundsAsCredit,
     ...(shown.maxCustomerChanges !== undefined ? { maxCustomerChanges: shown.maxCustomerChanges } : {}),
     ...(shown.maxPostponementDays !== undefined ? { maxPostponementDays: shown.maxPostponementDays } : {}),
+    ...(shown.rescheduleKeepPromoWindow ? { rescheduleKeepPromoWindow: true as const } : {}),
     ...(shown.rescheduleCutoffHours !== undefined ? { rescheduleCutoffHours: shown.rescheduleCutoffHours } : {}),
   };
 }

@@ -3490,6 +3490,27 @@ export async function customerRescheduleLimitRefusal(bookingId: number, targetDa
   return null;
 }
 
+/** A redeemed promotion is not a fresh redemption: no new use, no expiry of its redemption entitlement,
+ * and no first-time or quota check. Only the booked promotion's session eligibility is checked, when sold on that rule. */
+async function restrictedMovePromo(bookingId: number): Promise<PromoCode | null> {
+  const row = (await getDb().prepare(
+    "SELECT b.cancel_terms, u.promo_id FROM bookings b JOIN promo_uses u ON u.booking_id = b.id WHERE b.id = ?"
+  ).get(bookingId)) as { cancel_terms: unknown; promo_id: number } | undefined;
+  if (!row || readStoredTerms(row.cancel_terms)?.rescheduleKeepPromoWindow !== true) return null;
+  return promoById(row.promo_id);
+}
+
+async function movePromoRefusal(promo: PromoCode | null, date: string, span: Span, court: Court, sport: Sport, price: number): Promise<Refusal | null> {
+  if (!promo) return null;
+  if (date < promo.validFrom || date > promo.validTo || promoWindowRefusal(promo, date, span))
+    return refuse("RESCHEDULE_PROMO_WINDOW");
+  if (promo.code.startsWith("FILL-")) {
+    const blocked = await (await import("./court-fill-redeem")).fillRedeemRefusal(promo, { courtId: court.id, sport, date, startMin: span.start, endMin: span.end, price });
+    if (blocked) return refuse("RESCHEDULE_PROMO_WINDOW");
+  }
+  return null;
+}
+
 /** The last moment a booking's customer may still change it: its start, less the effective rescheduling cutoff. */
 export async function changeDeadline(bookingId: number): Promise<Date | null> {
   const row = (await getDb().prepare("SELECT starts_at FROM bookings WHERE id = ?").get(bookingId)) as { starts_at: string | Date | null } | undefined;
@@ -4505,6 +4526,7 @@ async function rescheduleBookingOnce(
   // A booking given a last-minute price keeps it where its terms still hold at the new time (the minutes of it that start within the
   // window from when it was made), and not otherwise; one never given it never earns one by moving (pricing.md, last-minute prices).
   const lastMinuteAt = (row as { last_minute?: number | boolean }).last_minute ? bookedAtOf(booking) : undefined;
+  const movePromo = by === "customer" ? await restrictedMovePromo(booking.id) : null;
   const oldPrice = quoteBooking(fromCourt, fromPolicy, booking.date, { start: booking.startMin, end: booking.endMin }, await member(booking.date), rules, lastMinuteAt, players, booking.games ?? null).total;
   const newMember = await member(to.date);
   let firstRefusal: Refusal | null = null;
@@ -4584,6 +4606,8 @@ async function rescheduleBookingOnce(
     const feeChange = lesson ? lesson.fee - (booking.coachFee ?? 0) : 0;
     const newQuoted = quoteBooking(court, day.policy, to.date, span, newMember, rules, lastMinuteAt, players, booking.games ?? null);
     const newQuote = newQuoted.total;
+    const promoRefusal = await movePromoRefusal(movePromo, to.date, span, court, booking.sport, newQuote);
+    if (promoRefusal) { firstRefusal ??= promoRefusal; continue; }
     const delta = Math.round((newQuote - oldPrice + feeChange) * 100) / 100;
     const paid = booking.paymentStatus === "paid";
     // On an account's invoice already issued: its price stands as invoiced, as a paid booking's does (a move is never a
@@ -4661,6 +4685,8 @@ async function rescheduleBookingOnce(
         if (by === "customer") {
           const limited = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, to.date));
           if (limited) throw new MoveRefused(limited);
+          const promoRefusal = await movePromoRefusal(await restrictedMovePromo(booking.id), to.date, span, court, booking.sport, newQuote);
+          if (promoRefusal) throw new MoveRefused(promoRefusal);
         }
         // Paid, part-paid, re-priced or put on an invoice meanwhile: what was decided about the money no longer holds, and the move is
         // refused rather than settled on figures that are not the booking's now.
@@ -4937,7 +4963,7 @@ export interface RescheduleOption {
   difference: number;
 }
 
-export async function rescheduleOptions(code: string, date: string, opts: { coachId?: number } = {}): Promise<RescheduleOption[]> {
+export async function rescheduleOptions(code: string, date: string, opts: { coachId?: number; customer?: boolean } = {}): Promise<RescheduleOption[]> {
   const booking = await bookingByCode(code);
   if (!booking || booking.status === "cancelled" || booking.classId !== null) return [];
   if (opts.coachId !== undefined && !booking.coachId) return [];
@@ -4977,6 +5003,7 @@ export async function rescheduleOptions(code: string, date: string, opts: { coac
   const held = await occupantsOn(courts, date, zone);
   // Its own time counts as free: it is what is being moved.
   const own = (o: Occupant) => o.bookingId === booking.id;
+  const movePromo = opts.customer ? await restrictedMovePromo(booking.id) : null;
   const options = new Map<number, RescheduleOption>();
   for (const c of courts) {
     const day = days.get(c.id)!;
@@ -4990,6 +5017,7 @@ export async function rescheduleOptions(code: string, date: string, opts: { coac
       if (day.unsupervised?.some((g) => overlaps(g, span))) continue;
       if (!fits(held.get(c.id)!, c.capacity, span, policyBuffers(day.policy), own, players)) continue;
       const price = quoteBooking(c, day.policy, date, span, member, rules, lastMinuteAt, players, booking.games ?? null).total;
+      if (await movePromoRefusal(movePromo, date, span, c, booking.sport, price)) continue;
       options.set(start, {
         startMin: start,
         startHour: hoursOf(start),

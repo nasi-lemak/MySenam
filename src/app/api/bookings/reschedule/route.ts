@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
   const tooLate = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, date));
   if (tooLate) return NextResponse.json({ error: tooLate.error, code: tooLate.code, vars: tooLate.vars, allowance }, { status: 409, headers: PRIVATE_ANSWER });
   // A lane given on arrival is not named before check-in (lib/lanes.ts): every option is "a lane".
-  const options = await rescheduleOptions(booking.code, date);
+  const options = await rescheduleOptions(booking.code, date, { customer: true });
   if (!laneHidden(booking)) return NextResponse.json({ options, allowance }, { headers: PRIVATE_ANSWER });
   const locale = await currentLocale();
   return NextResponse.json(

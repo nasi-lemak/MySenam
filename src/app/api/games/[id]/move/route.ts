@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const allowance = await customerRescheduleAllowance(booking.id);
   const limited = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, date));
   if (limited) return NextResponse.json({ error: limited.error, code: limited.code, vars: limited.vars, allowance }, { status: 409, headers: PRIVATE_ANSWER });
-  return NextResponse.json({ options: await rescheduleOptions(host.game.bookingCode, date), allowance }, { headers: PRIVATE_ANSWER });
+  return NextResponse.json({ options: await rescheduleOptions(host.game.bookingCode, date, { customer: true }), allowance }, { headers: PRIVATE_ANSWER });
 }
 
 /**
