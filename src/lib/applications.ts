@@ -311,6 +311,7 @@ export async function submitApplication(input: {
   fit?: unknown;
   googlePlaceId?: unknown;
   quickFillToken?: unknown;
+  locationLater?: unknown;
   addressDetails?: unknown;
 }): Promise<SubmitResult & { emailSent?: boolean }> {
   const text = (v: string, min: number, max: number) => v.trim().length >= min && v.trim().length <= max;
@@ -331,9 +332,9 @@ export async function submitApplication(input: {
   const encodedAddress = encodeAddressDetails(addressDetails, input.address, input.area);
   const googlePlaceId = readGooglePlaceId(input.googlePlaceId);
   if (input.googlePlaceId != null && !googlePlaceId) return { ok: false, error: "Invalid venue listing reference." };
-  // A listing reference can replace an independent pin for onboarding, not owner verification.
+  // A listing reference or explicit location-later choice permits private draft setup, not publication.
   // A partially supplied or invalid coordinate pair must still be rejected.
-  const pinned = googlePlaceId && input.lat == null && input.lng == null
+  const pinned = (googlePlaceId || input.locationLater === true) && input.lat == null && input.lng == null
     ? { ok: true as const, pin: null } : readPin(input.lat, input.lng);
   if (!pinned.ok) return pinned;
   const independentLocation = input.quickFillToken == null ? null : verifyAcceptedQuickFill(input.quickFillToken);
@@ -490,7 +491,7 @@ export async function confirmApplicationEmail(token: string): Promise<ConfirmRes
  */
 export async function addBranch(
   admin: Admin,
-  input: { name: string; area: string; address: string; phone: string; message?: string; lat: unknown; lng: unknown; copyFrom?: number; googlePlaceId?: unknown; addressDetails?: unknown; quickFillToken?: unknown }
+  input: { name: string; area: string; address: string; phone: string; message?: string; lat: unknown; lng: unknown; copyFrom?: number; googlePlaceId?: unknown; addressDetails?: unknown; quickFillToken?: unknown; locationLater?: unknown }
 ): Promise<SubmitResult & { venueId?: number; copied?: BranchCopy }> {
   if (admin.businessId === null) return { ok: false, error: "Only a business manager can add a branch." };
   const suspended = await businessSuspension(admin.businessId);
@@ -507,7 +508,7 @@ export async function addBranch(
   const encodedAddress = encodeAddressDetails(addressDetails, input.address, input.area);
   const googlePlaceId = readGooglePlaceId(input.googlePlaceId);
   if (input.googlePlaceId != null && !googlePlaceId) return { ok: false, error: "Invalid venue listing reference." };
-  const pinned = googlePlaceId && input.lat == null && input.lng == null
+  const pinned = (googlePlaceId || input.locationLater === true) && input.lat == null && input.lng == null
     ? { ok: true as const, pin: null } : readPin(input.lat, input.lng);
   if (!pinned.ok) return pinned;
   const independentLocation = input.quickFillToken == null ? null : verifyAcceptedQuickFill(input.quickFillToken);
