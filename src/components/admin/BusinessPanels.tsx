@@ -4,6 +4,9 @@ import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
 import type { Admin } from "@/lib/admin-auth";
 import type { MapPoint } from "@/components/PinMap";
+import { ReverseVenueAddress } from "@/components/ReverseVenueAddress";
+import { LocationAttribution } from "@/components/LocationAttribution";
+import type { IndependentLocation } from "@/lib/independent-location";
 import PinPicker, { type PinPickerText } from "@/components/PinPicker";
 import { GoogleLocationChoice } from "./GoogleLocationChoice";
 import { AddressDetailsFields } from "@/components/AddressDetailsFields";
@@ -61,6 +64,9 @@ export function BranchRequestPanel({
   const [copyFrom, setCopyFrom] = useState("");
   const [addressDetails, setAddressDetails] = useState<AddressDetails>({});
   const [pin, setPin] = useState<MapPoint | null>(null);
+  const [pinVersion, setPinVersion] = useState(0);
+  const [reverseEnabled, setReverseEnabled] = useState(false);
+  const [reverseMatch, setReverseMatch] = useState<{ location: IndependentLocation; token: string } | null>(null);
   const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [showPin, setShowPin] = useState(false);
@@ -71,7 +77,7 @@ export function BranchRequestPanel({
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/branches", { cache: "no-store" });
-    if (res.ok) { const data = await readJson(res); setRequests(data.requests); setGoogleEnabled(data.googleDiscovery === true); }
+    if (res.ok) { const data = await readJson(res); setRequests(data.requests); setGoogleEnabled(data.googleDiscovery === true); setReverseEnabled(data.reverseEnabled === true); }
   }, []);
   useEffect(() => {
     void load();
@@ -86,7 +92,7 @@ export function BranchRequestPanel({
     const res = await fetch("/api/admin/branches", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, ...pin, googlePlaceId, addressDetails, ...(copyFrom ? { copyFrom: Number(copyFrom) } : {}) }),
+      body: JSON.stringify({ ...form, ...pin, googlePlaceId, addressDetails, quickFillToken: reverseMatch?.token, ...(copyFrom ? { copyFrom: Number(copyFrom) } : {}) }),
     });
     const data = await readJson(res);
     if (!res.ok) return setError(t.err(data, t("biz.sendFailed")));
@@ -103,6 +109,7 @@ export function BranchRequestPanel({
     setCopyFrom("");
     setAddressDetails({});
     setPin(null);
+    setReverseMatch(null);
     setGooglePlaceId(null);
     setShowPin(false);
     await load();
@@ -116,7 +123,7 @@ export function BranchRequestPanel({
       <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4">
         {googleEnabled && <div className="w-full"><GoogleLocationChoice placeId={googlePlaceId} address={form.address}
           onChange={(id, typedName) => {
-            if (id && id !== googlePlaceId) { setPin(null); setAddressDetails({}); }
+            if (id && id !== googlePlaceId) { setPin(null); setReverseMatch(null); setAddressDetails({}); }
             setGooglePlaceId(id);
             setShowPin(false);
             if (typedName) setForm(old => ({ ...old, name: old.name || typedName.slice(0, 100) }));
@@ -129,12 +136,17 @@ export function BranchRequestPanel({
         <input placeholder={t("biz.anything")} aria-label={t("biz.anything")} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`min-w-0 flex-1 ${input}`} />
         <div className="w-full">
           {googlePlaceId && <button type="button" className="min-h-11 text-sm underline" aria-expanded={showPin} onClick={() => setShowPin(v => !v)}>{t("biz.pin.label")}</button>}
-          {(!googlePlaceId || showPin) && <PinPicker
+          {(!googlePlaceId || showPin) && <PinPicker key={pinVersion}
             query={[form.address, form.area].filter((v) => v.trim()).join(", ")}
             pin={pin}
             onPin={setPin}
             text={pinText(t)}
           />}
+          {reverseEnabled && pin && (!googlePlaceId || showPin) && (!form.address.trim() || !form.area.trim()) && !reverseMatch && <ReverseVenueAddress key={pin.lat + ":" + pin.lng} pin={pin} onAccept={match => {
+            setForm(old => ({ ...old, address: old.address.trim() ? old.address : match.location.address, area: old.area.trim() ? old.area : match.location.area }));
+            setReverseMatch(match); setPinVersion(n => n + 1);
+          }} />}
+          {reverseMatch && <LocationAttribution source={reverseMatch.location} />}
         </div>
         {branches.length > 0 && (
           <div className="w-full">
