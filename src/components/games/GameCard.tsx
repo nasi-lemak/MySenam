@@ -9,6 +9,7 @@
  * No hooks and no browser APIs, so a server page (the front page, /play) and the /games list draw the same card.
  * The whole card is one link (`href`, to the game's summary), or it carries the page's own action control (`action`).
  */
+import { LocationAttribution } from "@/components/LocationAttribution";
 import { PLAYER_RECORD, PLAYER_CLICKABLE } from "@/components/ui/player-surface";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -210,7 +211,7 @@ export function GameCard({
     </>
   );
   const box = `${PLAYER_RECORD} flex h-full flex-col`;
-  return href ? (
+  const card = href ? (
     <Link href={href} className={`${box} ${PLAYER_CLICKABLE}`} data-testid={testId}>
       {body}
     </Link>
@@ -219,4 +220,5 @@ export function GameCard({
       {body}
     </div>
   );
+  return g.locationCredit ? <div className="flex h-full flex-col gap-1">{card}<div className="px-2"><LocationAttribution source={g.locationCredit} /></div></div> : card;
 }
