@@ -314,9 +314,9 @@ describe("Google listing health is diagnostic only", () => {
 
 describe("Google listing disconnection", () => {
   async function setup(name: string, live: boolean, hasPin: boolean) {
-    const result = await addBranch(manager, branch(name, { googlePlaceId: "ChIJDisconnect", ...(hasPin ? {} : { lat: null, lng: null }) }));
+    const result = await submitApplication({ businessName: name, area: "Cheras", address: "9 Jalan Salinan, Cheras", venuePhone: "0391110000", contactName: "Unlink Tester", email: name.toLowerCase().replaceAll(" ", "-") + "@unlink.test", password: "a long enough password", googlePlaceId: "ChIJDisconnect", ...(hasPin ? pin : { lat: null, lng: null }) });
     if (!result.ok) throw new Error(result.error);
-    const id = result.venueId!;
+    const id = result.application.venueId!;
     if (live) await getDb().prepare("UPDATE venues SET published_at = datetime('now') WHERE id = ?").run(id);
     const status = (await venueGoogleLocation(id))!;
     return { id, input: { ...status, confirmed: true } };
@@ -379,7 +379,7 @@ describe("Google listing disconnection", () => {
       method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ ...input, action: "request-unlink" }),
     }), { params: Promise.resolve({ id: String(venueId) }) });
     expect((await post(asDesk, id)).status).toBe(403);
-    expect((await post(asManager, 99999999)).status).toBe(403);
+    expect((await post(asManager, id)).status).toBe(403);
     expect(await venueGoogleLocation(id)).toMatchObject({ placeId: input.placeId, pendingUnlinkId: null });
   });
 });
