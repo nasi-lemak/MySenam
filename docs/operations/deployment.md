@@ -292,6 +292,50 @@ until a sandbox is tested there: Billplz's sandbox and Stripe's test keys in a
 venue's payment settings, SES in its sandbox (it delivers only to addresses
 verified with it). Never put a live payment key or a live sender on staging.
 
+**A preview of a commit, within minutes, untested.** To see a pushed commit on
+staging without the release check, run `npm run preview` at it: with a clean
+tree and the commit on one of origin's branches, it builds, publishes the build
+to `claude/preview-<commit>`, deletes older previews but the newest three, and
+prints `mysenam-deploy <commit>`, for staging only
+([ADR 0117](../architecture/decisions/0117-preview-builds-for-staging.md)).
+On the staging server that deploy uses the commit's tested build if one was
+published, otherwise its preview, saying in capitals that it is deploying an
+UNTESTED preview build. It does so only because its `/etc/mysenam/env` says
+`MYSENAM_SYNTHETIC_DATA=on` (decided as `mysenam-reset-staging` decides it): on
+production the same command ignores the preview and builds the commit on the
+server, or deploys its tested build. A preview is not a release check
+([testing](../development/testing.md#the-release-profile)), and is never
+recorded as one. A staging server whose `mysenam-deploy` was
+installed before previews ignores them and builds; install the new script once
+([the kit's README](../../deploy/digitalocean/README.md#a-staging-server)).
+
+**Migrations from a draft.** A preview of a draft branch applies that draft's
+migrations to staging's database, and the draft's migrations may later be
+renumbered, renamed or dropped. The migration runner (`migrate` in
+`src/lib/db.ts`) records each migration by its file name (`0516_team_invitation_declined`)
+in `schema_migrations` and applies, in name order, every file whose name is not
+recorded. So:
+
+- a migration recorded that the deployed code has no file for is ignored, with
+  no refusal and no warning: its tables, columns and rows stay;
+- a renamed or renumbered file is a new name and runs again. If its SQL cannot
+  run twice, the migration fails and is undone, the new version does not
+  answer, and `mysenam-deploy` puts the previous version back (leaving the new
+  release folder in `/srv/mysenam/releases`). If it can, it runs again without
+  a word, a backfill in it included.
+
+So after staging has run a preview whose migrations are not, under the same
+names, in what you deploy next, start staging's database again from that
+version's migrations alone: `mysenam-deploy <commit>`, then
+`mysenam-reset-staging`, then *Load demo data* and *Make test accounts* again.
+If that deploy was put back because the new version did not start, point the
+site at the new release and reset:
+`ln -sfn /srv/mysenam/releases/<the new one> /srv/mysenam/current && mysenam-reset-staging`.
+To see whether the database has migrations the live code lacks, compare
+`sudo -u postgres psql mysenam -Atc "SELECT version FROM schema_migrations ORDER BY version"`
+with `ls /srv/mysenam/current/db/migrations`. Production never runs a preview,
+so this never applies there.
+
 ### Test accounts on staging
 
 On an install with `MYSENAM_SYNTHETIC_DATA=on`, the platform owner's dashboard

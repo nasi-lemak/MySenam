@@ -172,6 +172,11 @@ its SHA-256 and its *build digest* (the commit's tree without the release record
 branch `claude/build-<commit>` and prints the deploy command; `mysenam-deploy` fetches and checks it
 ([deploying](../../deploy/digitalocean/README.md#day-to-day)).
 
+**A preview is not a release check** ([ADR 0117](../architecture/decisions/0117-preview-builds-for-staging.md)). `npm run preview` builds
+a pushed commit and publishes it to `claude/preview-<commit>` for a staging server, running no tests, no `verify.mjs` and no scenarios. It
+is never recorded here as a verification, a release or CI, never written to `claude/build-…`, and a staging deploy of one is not evidence
+that the commit works; only `mysenam-deploy` on an install with `MYSENAM_SYNTHETIC_DATA=on` uses it.
+
 #### Reproducing a verification on the AI VM
 
 ```bash
