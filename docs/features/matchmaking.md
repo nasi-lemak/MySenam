@@ -754,6 +754,15 @@ of 15 December 2026, B228; `tests/components/games-screens.test.tsx`).
 
 ## Invitations, links and private games
 
+On an individual game in `/games/mine`, the host sees actual unclaimed places,
+accepted players (host included), held places, requests awaiting approval and
+the waiting list separately. Requests come first in the player list. Creating
+a share link is an explicit action; additional invitations and game management
+are separate disclosures. The shared WhatsApp message subtracts held places
+as well as joined players. A refused invitation retains its input or candidate;
+withdrawal of all links asks first and clears the local link only on success.
+The personal workspace links each hosted game to this focused view.
+
 The host can invite a player suggested to them, or anybody by email address;
 a player in a public game can invite somebody too, but where the host decides
 that is still a request for the host. The host's own invitation is their yes.

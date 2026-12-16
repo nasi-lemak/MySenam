@@ -421,7 +421,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
           <ButtonLink href={`/login?next=${encodeURIComponent(manageNext)}`} variant="primary" size="lg">{t("auth.signIn")}</ButtonLink>
         ) : (
           <>
-            {(hasGames || hasMarks) && selected && <MyGames t={t} mine={selected} act={act} refresh={load} focus={manageId} say={(msg, err) => (err ? fail(err) : msg ? tell(msg) : setNotice(null))} />}
+            {(hasGames || hasMarks) && selected && <MyGames t={t} mine={selected} act={act} refresh={load} focus={manageId} focusedManagement={manageId !== null} personalWorkspace say={(msg, err) => (err ? fail(err) : msg ? tell(msg) : setNotice(null))} />}
             {!hasGames && !hasMarks && (manageId !== null || series.length === 0) && (
               <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm" data-testid="my-games-empty">
                 <p>{t(manageId === null ? "games.mineEmpty" : "games.mineMissing")}</p>
@@ -1035,6 +1035,8 @@ function MyGames({
   refresh,
   say,
   focus = null,
+  focusedManagement = false,
+  personalWorkspace = false,
 }: {
   t: T;
   mine: { hosting: OpenGame[]; playing: OpenGame[]; noShows: number; maxNoShows: number; marks: MyMark[] };
@@ -1042,6 +1044,8 @@ function MyGames({
   refresh: () => Promise<void>;
   say: (msg: string | null, error?: string) => void;
   focus?: number | null;
+  focusedManagement?: boolean;
+  personalWorkspace?: boolean;
 }) {
   const when = (g: OpenGame) => `${shortDate(g.date, t.locale, true)} ${formatHour(g.startHour, t.locale)}–${formatHour(g.endHour, t.locale)}`;
   // Local time, whatever the phone's own clock is set to.
@@ -1096,6 +1100,8 @@ function MyGames({
               <span className="text-xs text-slate-500">{g.status === "cancelled" ? t("games.cancelled") : t("games.closed")}</span>
             )}
           </div>
+          {personalWorkspace && !focusedManagement && <Link href={`/games/mine?game=${g.id}`} className="mt-2 inline-block font-medium text-brand-700 underline" data-testid={`manage-game-${g.id}`}>{t("games.manageGame")}</Link>}
+          {focusedManagement && g.status === "open" && !started(g) && <RecruitmentSummary t={t} g={g} />}
           {g.status !== "cancelled" && <Glance t={t} g={g} />}
           {g.overCap && g.status !== "cancelled" && !started(g) && <OverCap t={t} g={g} act={act} />}
           {g.rollCall && <RollCallSummary t={t} g={g} canShare={g.status === "open" && !started(g)} act={act} />}
@@ -1105,6 +1111,7 @@ function MyGames({
             <ul className="mt-2 space-y-1">
               {(g.players ?? [])
                 .filter((p: GamePlayer) => ["requested", "accepted", "invited", "waitlisted", "offered"].includes(p.status))
+                .sort((a, b) => focusedManagement ? Number(b.status === "requested") - Number(a.status === "requested") : 0)
                 .map((p: GamePlayer) => (
                   <li key={p.id} className="flex flex-wrap items-center gap-2">
                     <span>
@@ -1218,7 +1225,7 @@ function MyGames({
               }}
             />
           )}
-          {!started(g) && <HostTools t={t} g={g} act={act} refresh={refresh} />}
+          {!started(g) && <HostTools t={t} g={g} act={act} refresh={refresh} focused={focusedManagement} />}
           {/* Once it has been played: the same game again, its booking booked afresh and the form filled from it. */}
           {started(g) && g.status !== "cancelled" && (
             <div className="mt-2">
@@ -1462,6 +1469,24 @@ function Glance({ t, g }: { t: T; g: OpenGame }) {
           ? t("games.glance.inPaidOwed", { in: count, paid, owed: owed.toFixed(2) })
           : t("games.glance.inPaid", { in: count, paid })}
     </p>
+  );
+}
+
+/** Live counts from the existing game, not from invitations or pending requests. */
+function RecruitmentSummary({ t, g }: { t: T; g: OpenGame }) {
+  const places = gamePlaces(g);
+  const requested = (g.players ?? []).filter((p) => p.status === "requested").length;
+  return (
+    <div className="mt-3 space-y-2 rounded-lg border border-brand-200 bg-brand-50 p-3" data-testid="recruitment-summary">
+      <p className="font-semibold">{places.full ? t("games.noOpenPlaces") : t.plural("games.spotsLeft", places.left)}</p>
+      <p className="text-sm">{t("games.card.players", { in: places.playing, of: places.of })}</p>
+      <div role="meter" aria-label={t("games.recruitment")} aria-valuemin={0} aria-valuemax={places.of} aria-valuenow={Math.min(places.of, places.playing)} className="h-2 overflow-hidden rounded-full bg-white">
+        <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, places.playing / places.of * 100)}%` }} />
+      </div>
+      {g.held > 0 && <p className="text-xs">{t("games.heldCount", { n: g.held })}</p>}
+      {requested > 0 && <p className="font-medium text-sm">{t("games.pendingCount", { n: requested })}</p>}
+      {g.waiting > 0 && <p className="text-xs">{t("games.waitingCount", { n: g.waiting })}</p>}
+    </div>
   );
 }
 

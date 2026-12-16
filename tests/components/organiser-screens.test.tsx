@@ -350,3 +350,54 @@ describe("the focused personal games workspace", () => {
     expect(calls.some((c) => c.url === "/api/games/series")).toBe(false);
   });
 });
+
+describe("focused game recruitment", () => {
+  it("counts held places separately and keeps invitation and management options secondary", async () => {
+    window.history.replaceState(null, "", "/games/mine?game=31");
+    mine.hosting = [game({ id: 31, spots: 4, joined: 1, held: 1, players: [p(1, "Bala", "accepted"), p(2, "Devi", "requested")] })];
+    render(<GamesPage manageOnly />);
+    await settle();
+    const summary = screen.getByTestId("recruitment-summary");
+    expect(summary.textContent).toContain("2 spots left");
+    expect(summary.textContent).toContain("1 held");
+    expect(summary.textContent).toContain("1 awaiting approval");
+    expect(screen.getByTestId("recruit-invite-options").hasAttribute("open")).toBe(false);
+    expect(screen.getByTestId("recruit-management-options").hasAttribute("open")).toBe(false);
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("creates a link only on request, shares the true remaining places and clears it after confirmed withdrawal", async () => {
+    window.history.replaceState(null, "", "/games/mine?game=31");
+    mine.hosting = [game({ id: 31, spots: 4, joined: 1, held: 1 })];
+    routes["POST /api/games/31"] = (init) => JSON.parse(String(init?.body)).action === "link"
+      ? { body: { url: "https://example.test/games?game=31&link=abc", code: "ABCD", expiresAt: "2026-12-19T12:00:00Z" } }
+      : { body: { revoked: 1 } };
+    render(<GamesPage manageOnly />);
+    await settle();
+    expect(posts()).toHaveLength(0);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Make a link" })));
+    expect(textOf(screen.getByTestId("game-link-share"))).toContain("Places left: 2");
+    const management = screen.getByTestId("recruit-management-options");
+    management.setAttribute("open", "");
+    await act(async () => fireEvent.click(within(management).getByRole("button", { name: "Withdraw links" })));
+    expect(posts()).toHaveLength(1);
+    await act(async () => fireEvent.click(within(management).getAllByRole("button", { name: "Withdraw links" })[1]));
+    expect(posts()).toHaveLength(2);
+    expect(screen.queryByTestId("game-link")).toBeNull();
+  });
+
+  it("retains an email on a refused invitation instead of pretending it was sent", async () => {
+    window.history.replaceState(null, "", "/games/mine?game=31");
+    mine.hosting = [game({ id: 31 })];
+    routes["POST /api/games/31"] = { status: 409, body: { error: "Invitation refused." } };
+    render(<GamesPage manageOnly />);
+    await settle();
+    const options = screen.getByTestId("recruit-invite-options");
+    options.setAttribute("open", "");
+    const field = within(options).getByPlaceholderText("Invite by email") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "friend@example.test" } });
+    await act(async () => fireEvent.submit(field.closest("form")!));
+    expect(field.value).toBe("friend@example.test");
+    expect(screen.getByRole("alert").textContent).toContain("Invitation refused.");
+  });
+});
