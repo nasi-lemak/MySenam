@@ -490,7 +490,7 @@ export async function confirmApplicationEmail(token: string): Promise<ConfirmRes
  */
 export async function addBranch(
   admin: Admin,
-  input: { name: string; area: string; address: string; phone: string; message?: string; lat: unknown; lng: unknown; copyFrom?: number; googlePlaceId?: unknown; addressDetails?: unknown }
+  input: { name: string; area: string; address: string; phone: string; message?: string; lat: unknown; lng: unknown; copyFrom?: number; googlePlaceId?: unknown; addressDetails?: unknown; quickFillToken?: unknown }
 ): Promise<SubmitResult & { venueId?: number; copied?: BranchCopy }> {
   if (admin.businessId === null) return { ok: false, error: "Only a business manager can add a branch." };
   const suspended = await businessSuspension(admin.businessId);
@@ -510,6 +510,9 @@ export async function addBranch(
   const pinned = googlePlaceId && input.lat == null && input.lng == null
     ? { ok: true as const, pin: null } : readPin(input.lat, input.lng);
   if (!pinned.ok) return pinned;
+  const independentLocation = input.quickFillToken == null ? null : verifyQuickFill(input.quickFillToken);
+  if (input.quickFillToken != null && !independentLocation) return { ok: false, error: "Location lookup expired. Find the address again." };
+  const encodedIndependent = independentLocation ? JSON.stringify(independentLocation) : null;
 
   const db = getDb();
   if (input.copyFrom !== undefined) {
@@ -542,8 +545,8 @@ export async function addBranch(
       if (!venue.ok) throw new Error(venue.error);
       venueId = venue.venue.id;
       await db
-        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ?, pin_source = ?, google_place_id = ?, address_details = ? WHERE id = ?")
-        .run(admin.businessId, pinned.pin?.lat ?? null, pinned.pin?.lng ?? null, pinned.pin ? "application-submitted" : null, googlePlaceId, encodedAddress, venueId);
+        .prepare("UPDATE venues SET business_id = ?, lat = ?, lng = ?, pin_source = ?, google_place_id = ?, independent_location = ?, address_details = ? WHERE id = ?")
+        .run(admin.businessId, pinned.pin?.lat ?? null, pinned.pin?.lng ?? null, pinned.pin ? "application-submitted" : null, googlePlaceId, encodedIndependent, encodedAddress, venueId);
       if (input.copyFrom !== undefined)
         try {
           copied = await copyBranchSetup(input.copyFrom, venueId, admin.id);
@@ -555,8 +558,8 @@ export async function addBranch(
         .prepare(`
           INSERT INTO venue_applications
             (business_name, area, address, venue_phone, contact_name, email, password_hash, message, business_id,
-             venue_id, lat, lng, email_check, status, google_place_id, address_details)
-          VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 'account', 'draft', ?, ?)
+             venue_id, lat, lng, email_check, status, google_place_id, independent_location, address_details)
+          VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 'account', 'draft', ?, ?, ?)
         `)
         .run(
           input.name.trim(),
@@ -571,6 +574,7 @@ export async function addBranch(
           pinned.pin?.lat ?? null,
           pinned.pin?.lng ?? null,
           googlePlaceId,
+          encodedIndependent,
           encodedAddress
         );
       id = info.lastInsertRowid as number;
