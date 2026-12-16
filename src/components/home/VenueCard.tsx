@@ -11,6 +11,7 @@
  * the next free time for the page's activity, else the first activity the card prices, a tap to the booking form with
  * it picked (components/home/NextFreeLine.tsx).
  */
+import { LocationAttribution } from "@/components/LocationAttribution";
 import { PLAYER_CARD, PLAYER_CLICKABLE } from "@/components/ui/player-surface";
 import Link from "next/link";
 import { ActivityGlyph } from "@/components/Glyph";
@@ -128,6 +129,7 @@ export function VenueCard({
           )}
         </div>
       </Link>
+      {venue.independentLocation && <div className="px-4 pb-3 sm:px-5"><LocationAttribution source={venue.independentLocation} /></div>}
       {nextFree && nextSport && (
         <div className="border-t border-slate-100 px-5">
           <NextFreeLine venueId={venue.id} venueName={venue.name} sport={nextSport} href={href} minutes={nextFree.minutes} named={!sport} />
