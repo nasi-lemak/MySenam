@@ -686,13 +686,17 @@ export async function requestGoLive(
   if (paidTests.length > 0) return { ok: false, error: paidTestsBlockRequest(paidTests) };
 
   const { found, place } = await lookUp(venue.address, venue.area, venue.lat !== null && venue.lng !== null ? { lat: venue.lat, lng: venue.lng } : null);
-  await db
+  // Lock the venue during the final evidence snapshot; a listing editor may have changed it while lookup was running.
+  const requested = await db.transaction(async () => {
+    const current = await db.prepare("SELECT name, area, address, phone, lat, lng, google_place_id, address_details, published_at FROM venues WHERE id = ? FOR UPDATE").get(venueId) as typeof venue | undefined;
+    if (!current || current.published_at !== null || current.name !== venue.name || current.area !== venue.area || current.address !== venue.address || current.phone !== venue.phone || current.lat !== venue.lat || current.lng !== venue.lng || current.google_place_id !== venue.google_place_id || JSON.stringify(current.address_details) !== JSON.stringify(venue.address_details)) return false;
+    const updated = await db
     .prepare(
       `UPDATE venue_applications
           SET status = 'pending', reason = NULL, decided_at = NULL, decided_by = NULL,
               business_name = ?, area = ?, address = ?, venue_phone = ?, lat = ?, lng = ?,
               found_lat = ?, found_lng = ?, pin_place = ?, google_place_id = ?, address_details = ?, created_at = datetime('now')
-        WHERE id = ?`
+        WHERE id = ? AND status IN ('draft','rejected')`
     )
     .run(
       venue.name,
@@ -708,6 +712,9 @@ export async function requestGoLive(
       venue.address_details,
       row.id
     );
+    return updated.changes === 1;
+  })();
+  if (!requested) return { ok: false, error: "Venue details or review state changed. Refresh and send again." };
   const application = (await applicationById(row.id))!;
   const report = await locationReport(application);
   const standing = await businessStanding(venue.business_id, venueId);
