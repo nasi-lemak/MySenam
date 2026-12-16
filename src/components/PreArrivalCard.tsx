@@ -1,4 +1,5 @@
 "use client";
+import { LocationAttribution } from "@/components/LocationAttribution";
 import { displayVenueAddress } from "@/lib/venue-address";
 
 import Link from "next/link";
@@ -60,6 +61,7 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
       <Link href={row.link} prefetch={false} className={PLAYER_LINK + " inline-flex min-h-11 items-center px-2"}>{t("arrival.sessionDetails")}</Link>
       {next.entryHref && <Link href={next.entryHref} prefetch={false} className={PLAYER_LINK + " inline-flex min-h-11 items-center px-2"}>{t("arrival.entry")}</Link>}
     </div>
+    {venue && <LocationAttribution source={venue.locationCredit} />}
     {venue && <details className="rounded-xl border border-line px-3 py-2">
       <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-fg">{t("arrival.parkingEntrance")}</summary>
       <div className="space-y-3 pb-2">
