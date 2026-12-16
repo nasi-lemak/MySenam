@@ -22,3 +22,13 @@ export function storedIndependentLocation(raw: unknown): IndependentLocation | n
   try { return readIndependentLocation(typeof raw === "string" ? JSON.parse(raw) : raw); }
   catch { return null; }
 }
+
+/** Compact, display-only metadata for read models. No coordinates, original query or address. */
+export type LocationCredit = Pick<IndependentLocation, "provider" | "attribution" | "license">;
+export function locationCredit(raw: unknown): LocationCredit | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+  if (p.provider !== "geoapify" || typeof p.attribution !== "string" || typeof p.license !== "string" ||
+      !p.attribution.trim() || !p.license.trim() || p.attribution.length > 500 || p.license.length > 500) return null;
+  return { provider: "geoapify", attribution: p.attribution, license: p.license };
+}
