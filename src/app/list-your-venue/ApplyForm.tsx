@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LocationAttribution } from "@/components/LocationAttribution";
 import type { IndependentLocation } from "@/lib/independent-location";
 import { useT } from "@/components/Language";
+import { ReverseVenueAddress } from "@/components/ReverseVenueAddress";
 import PinPicker from "@/components/PinPicker";
 import { AddressDetailsFields } from "@/components/AddressDetailsFields";
 import type { AddressDetails } from "@/lib/venue-address";
@@ -37,7 +38,7 @@ const EMPTY = {
 };
 
 /** `paymentUnverified`: this country's online payment has not been checked against the live service, so it is said. */
-export default function ApplyForm({ paymentUnverified = false, googleDiscovery = false }: { paymentUnverified?: boolean; googleDiscovery?: boolean }) {
+export default function ApplyForm({ paymentUnverified = false, googleDiscovery = false, reverseEnabled = false }: { paymentUnverified?: boolean; googleDiscovery?: boolean; reverseEnabled?: boolean }) {
   const t = useT();
   const [form, setForm] = useState(EMPTY);
   const [addressDetails, setAddressDetails] = useState<AddressDetails>({});
@@ -64,6 +65,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
     return () => { stale = true; controller.abort(); };
   }, [quickQuery, quickAttempt, discovering]);
   const [pin, setPin] = useState<MapPoint | null>(null);
+  const [pinVersion, setPinVersion] = useState(0);
   const [showIndependent, setShowIndependent] = useState(false);
   const optionalText = ({
     en: "Add independent location (optional)", ms: "Tambah lokasi bebas (pilihan)",
@@ -243,12 +245,12 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
         {appliedQuickMatch && <LocationAttribution source={appliedQuickMatch.location} />}
         {googlePlaceId && <button type="button" className="min-h-11 text-sm font-medium text-brand-700 underline"
           aria-expanded={showIndependent} onClick={() => setShowIndependent(v => !v)}>{optionalText}</button>}
-        {(!googlePlaceId || showIndependent) && <PinPicker
+        {(!googlePlaceId || showIndependent) && <PinPicker key={pinVersion}
           query={[form.address, form.area].filter((v) => v.trim()).join(", ")}
           pin={pin}
           onPin={setPin}
           // From the phone's location inside the venue: the address filled in, if they have not typed one.
-          onPlace={(place) => setForm((f) => (f.address.trim() ? f : { ...f, address: place.slice(0, 200) }))}
+          onPlace={reverseEnabled ? undefined : (place) => setForm((f) => (f.address.trim() ? f : { ...f, address: place.slice(0, 200) }))}
           text={{
             label: t("apply.mapLabel"),
             hint: t("apply.mapHint"),
@@ -261,6 +263,11 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
             locationFailed: t("apply.locationFailed"),
           }}
         />}
+        {reverseEnabled && pin && (!googlePlaceId || showIndependent) && (!form.address.trim() || !form.area.trim()) && !appliedQuickMatch &&
+          <ReverseVenueAddress key={pin.lat + ":" + pin.lng} pin={pin} onAccept={match => {
+            setForm(old => ({ ...old, address: old.address.trim() ? old.address : match.location.address, area: old.area.trim() ? old.area : match.location.area }));
+            setAppliedQuickMatch(match); setQuickMatch(null); setQuickQuery(""); setQuickBusy(false); setPinVersion(n => n + 1);
+          }} />}
         <div className="grid gap-4 sm:grid-cols-2">
           {field("contactName", t("apply.contactName"), { maxLength: 100, autoComplete: "name" })}
           {field("email", t("apply.email"), { type: "email", maxLength: 200, autoComplete: "email" })}
