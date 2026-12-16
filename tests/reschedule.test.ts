@@ -182,6 +182,35 @@ describe("changing a booking's time", () => {
   });
 });
 
+describe("customer rescheduling observations", () => {
+  it("counts completed moves across bookings, not previews, failures or staff changes", async () => {
+    const { rescheduleObservations } = await import("../src/lib/reschedule-observations");
+    const venueId = (await listVenues())[0].id;
+    const made = await createCourt({ venueId, name: "Observation Test Court", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!made.ok) throw new Error(made.error);
+    const courtId = made.court.id;
+    const date = addDays(todayISO(), 3);
+    const who = phone();
+    const before = await rescheduleObservations(venueId);
+    const a = await book(courtId, [10], date, who);
+    const b = await book(courtId, [14], date, who);
+    expect(await rescheduleBooking(a.code, { date, startHour: 11, courtId, preview: true }, "customer")).toMatchObject({ ok: true });
+    expect(await rescheduleBooking(a.code, { date, startHour: 11, courtId }, "customer")).toMatchObject({ ok: true });
+    expect(await rescheduleBooking(a.code, { date, startHour: 12, courtId }, "customer")).toMatchObject({ ok: true });
+    expect(await rescheduleBooking(b.code, { date: addDays(date, 1), startHour: 14, courtId }, "customer")).toMatchObject({ ok: true });
+    expect(await rescheduleBooking(b.code, { date, startHour: 16, courtId }, "staff")).toMatchObject({ ok: true });
+    expect(await rescheduleBooking(a.code, { date, startHour: 12, courtId }, "customer")).toMatchObject({ ok: false });
+    const after = await rescheduleObservations(venueId);
+    expect(after).toMatchObject({ changes: before.changes + 3, bookings: before.bookings + 2, dateChanges: before.dateChanges + 1, repeatedNumbers: before.repeatedNumbers + 1, shortNotice: before.shortNotice });
+    const { GET } = await import("../src/app/api/admin/reschedule-observations/route");
+    const url = "http://localhost/api/admin/reschedule-observations?venueId=" + venueId;
+    expect((await GET(new NextRequest(url))).status).toBe(401);
+    const result = await GET(new NextRequest(url, { headers: { cookie: ownerCookie } }));
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({ observations: after });
+  });
+});
+
 describe("customer rescheduling limits sold with the booking", () => {
   it("requires a manager session and rejects invalid setting values", async () => {
     const [court] = await badminton();

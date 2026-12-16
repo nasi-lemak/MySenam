@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { ReschedulePolicy } from "@/lib/reschedule-policy";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
+import { RescheduleObservations } from "./RescheduleObservations";
 
 export function ReschedulePolicyEditor({ venueId }: { venueId: number }) {
   const t = useStaffT();
@@ -120,6 +121,7 @@ export function ReschedulePolicyEditor({ venueId }: { venueId: number }) {
       )}
       {error && <p className="mt-2 text-xs font-medium text-red-700">{error}</p>}
       {notice && <p className="mt-2 text-xs text-emerald-700">{notice}</p>}
+      <RescheduleObservations key={venueId} venueId={venueId} />
     </section>
   );
 }
