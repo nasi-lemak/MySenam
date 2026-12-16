@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     quickFillToken: body.quickFillToken,
     copyFrom,
   });
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+  if (!result.ok) return NextResponse.json({ error: result.error, ...(result.code === "LOCATION_LOOKUP_EXPIRED" ? { code: result.code } : {}) }, { status: 400 });
   const copied = result.copied;
   await logAction(admin, {
     venueId: result.venueId!,
