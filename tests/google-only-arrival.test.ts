@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { googleEmbedUrl } from "../src/lib/google-embed";
 import { directionsUrl } from "../src/lib/booking-links";
+import { locationCredit } from "../src/lib/independent-location";
 import { arrivalVenue } from "../src/lib/venue-arrival";
 import { googleListingHealth, googleListingPreview } from "../src/lib/google-listing-preview";
 
@@ -78,5 +79,25 @@ describe("Google listing lifecycle", () => {
     expect(f).toHaveBeenCalledTimes(1);
     reply({ ...base, businessStatus: "OPERATIONAL" });
     expect(await googleListingPreview(id, "en", true)).toEqual({ name: "Venue", address: "Address" });
+  });
+});
+
+describe("independent location read-model credit", () => {
+  const location = { provider: "geoapify" as const, attribution: "© OpenStreetMap contributors", license: "ODbL 1.0",
+    lat: 3.15, lng: 101.6, name: "Venue", address: "Original address", area: "Cheras", city: "", state: "", postcode: "" };
+  it("retains only credit metadata, not original geocoder details", () => {
+    expect(locationCredit(location)).toEqual({ provider: "geoapify", attribution: location.attribution, license: location.license });
+  });
+  it("retains attribution across arrival projection and later pin edits", () => {
+    const v = arrivalVenue({ address: "Edited address", lat: 3.16, lng: 101.61, amenities: [], independentLocation: location, googlePlaceId: "ChIJExample" });
+    expect(v.locationCredit).toEqual(locationCredit(location));
+    expect(v).not.toHaveProperty("independentLocation");
+    expect(arrivalVenue(v)).toEqual(v);
+    expect(v.lat).toBe(3.16);
+  });
+  it("does not invent independent attribution for Google-only and manual venues", () => {
+    expect(arrivalVenue({ address: "Manual address", lat: null, lng: null, amenities: [], googlePlaceId: "ChIJExample" })).not.toHaveProperty("locationCredit");
+    expect(locationCredit({ provider: "google", attribution: "Google Maps", license: "unknown" })).toBeNull();
+    expect(locationCredit({ provider: "geoapify", attribution: "", license: "ODbL" })).toBeNull();
   });
 });
