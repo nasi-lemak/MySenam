@@ -8,7 +8,7 @@ import { refusal } from "@/lib/api";
 import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 import { logAction } from "@/lib/activity";
 import { rescheduleCounterQuote } from "@/lib/reschedule-policy";
-import { houseRuleRefusal } from "@/lib/house-rules";
+import { houseRuleRefusal, houseRuleRefusalForMove } from "@/lib/house-rules";
 
 export const dynamic = "force-dynamic";
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -39,6 +39,8 @@ export async function GET(req: NextRequest) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NextResponse.json({ error: "Invalid date." }, { status: 400 });
   const limited = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, date));
   if (limited) return refusal(limited);
+  const house = await houseRuleRefusalForMove(booking.id, date);
+  if (house) return refusal(house);
   if (source.expectedCents <= 0) return NextResponse.json({ error: "No rescheduling fee is due." }, { status: 409 });
   return NextResponse.json({ allowance, source, options: await rescheduleOptions(booking.code, date, { customer: true }) }, { headers: privateHeaders });
 }
