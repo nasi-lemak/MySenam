@@ -4707,6 +4707,7 @@ async function rescheduleBookingOnce(
         if (by === "customer") {
           const limited = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, to.date));
           if (limited) throw new MoveRefused(limited);
+          if (fee && await db.prepare("SELECT booking_id FROM check_ins WHERE booking_id = ? AND checked_in_at IS NOT NULL").get(booking.id)) throw new MoveRefused(refuse("RESCHEDULE_CHECKED_IN"));
           const liveFee = (await db.prepare("SELECT cancel_terms, reschedule_customer_changes FROM bookings WHERE id = ?").get(booking.id)) as { cancel_terms: unknown; reschedule_customer_changes: number };
           const cents = rescheduleFeeDue(readStoredTerms(liveFee.cancel_terms), liveFee.reschedule_customer_changes);
           if (fee ? !matchesFee(liveFee.reschedule_customer_changes, cents) : cents > 0) throw new MoveRefused(refuse("RESCHEDULE_CHANGED"));

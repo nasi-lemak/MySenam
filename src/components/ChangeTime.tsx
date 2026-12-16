@@ -193,7 +193,7 @@ export function ChangeTime({
   const shown = (options ?? []).filter((o) => !paidLimit || o.difference <= 0);
   const bookingWindowEnd = lastDate ?? addDays(todayISO(), MAX_ADVANCE_DAYS);
   const latest = !staff && allowance?.latestDate && allowance.latestDate < bookingWindowEnd ? allowance.latestDate : bookingWindowEnd;
-  const exhausted = !staff && (deadlinePassed || allowance?.remainingChanges === 0 || latest < todayISO());
+  const exhausted = !staff && (deadlinePassed || allowance?.remainingChanges === 0 || latest < todayISO() || !!allowance?.feeDueCents);
   const allowanceNotice = !staff && allowance && (allowance.remainingChanges !== null || allowance.latestDate !== null || allowance.noticeHours !== undefined || allowance.feeDueCents !== undefined) ? (
     <div className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700" data-testid="reschedule-allowance" aria-live="polite">
       {allowance.remainingChanges !== null && (

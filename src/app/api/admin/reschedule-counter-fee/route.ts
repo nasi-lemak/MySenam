@@ -8,6 +8,7 @@ import { refusal } from "@/lib/api";
 import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 import { logAction } from "@/lib/activity";
 import { rescheduleCounterQuote } from "@/lib/reschedule-policy";
+import { houseRuleRefusal } from "@/lib/house-rules";
 
 export const dynamic = "force-dynamic";
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -56,6 +57,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "A current fee quote and target time are required." }, { status: 400 });
   if (preview !== true && (received !== true || typeof via !== "string" || !(COUNTER_METHODS as readonly string[]).includes(via) || !expectedMoney || typeof expectedMoney !== "object"))
     return NextResponse.json({ error: "Confirm receipt of the fee and its payment method." }, { status: 400 });
+  const userId = ((await getDb().prepare("SELECT user_id FROM bookings WHERE id = ?").get(booking.id)) as { user_id: number | null } | undefined)?.user_id ?? null;
+  const house = await houseRuleRefusal({ venueId, phone: booking.phone, userId, dates: [date], excluding: booking.id, online: true });
+  if (house) return refusal(house);
   const result = await rescheduleBooking(booking.code, {
     date, start, courtId, preview: preview === true,
     counterFee: { adminId: admin.id, expectedCents, expectedDate, expectedStart, expectedCourtId, expectedChanges, ...(preview === true ? {} : { via: via as CounterMethod, expectedMoney }) },
