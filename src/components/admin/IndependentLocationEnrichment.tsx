@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import type { ManagedVenue } from "./shared";
+import { LocationAttribution } from "@/components/LocationAttribution";
 import type { IndependentLocation } from "@/lib/independent-location";
 
 const COPY = {
@@ -80,7 +81,7 @@ export function IndependentLocationEnrichment({ venue, onRefresh }: { venue: Man
       <button type="button" disabled={busy} className="min-h-11 text-sm text-brand-700 underline" onClick={() => select({ method: "manual" })}>{c.manual}</button>
     </div>
     {candidate && <div className="space-y-2">
-      {candidate.method === "geoapify" && <><p className="text-sm">{candidate.location.address}</p><p className="text-sm">{candidate.location.lat}, {candidate.location.lng}</p><p className="text-xs">Geoapify · {candidate.location.attribution}</p></>}
+      {candidate.method === "geoapify" && <><p className="text-sm">{candidate.location.address}</p><p className="text-sm">{candidate.location.lat}, {candidate.location.lng}</p><LocationAttribution source={candidate.location} /></>}
       {candidate.method === "gps" && <p className="text-sm">{candidate.lat.toFixed(6)}, {candidate.lng.toFixed(6)} · {c.accuracy}: {Math.round(candidate.accuracy)} m</p>}
       {candidate.method === "manual" && <div className="grid grid-cols-2 gap-2">
         <label className="text-sm">{c.lat}<input type="number" step="any" min={-90} max={90} className="w-full rounded border px-2 py-2" value={manual.lat} onChange={e => { setManual(old => ({ ...old, lat: e.target.value })); setConfirmed(false); }} /></label>
