@@ -7,7 +7,7 @@ import { notifyRescheduled, tickOutbox } from "@/lib/notify";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { mayManageBooking, managementRequired } from "@/lib/booking-management";
-import { customerChangeRefusal, findBooking, getVenueIdForBookingCode, rescheduleBooking, rescheduleOptions } from "@/lib/store";
+import { customerChangeRefusal, customerRescheduleLimitRefusal, findBooking, getVenueIdForBookingCode, rescheduleBooking, rescheduleOptions } from "@/lib/store";
 import { houseRuleRefusal } from "@/lib/house-rules";
 import { getDb } from "@/lib/db";
 
@@ -29,6 +29,8 @@ export async function GET(req: NextRequest) {
   // Offer nothing that choosing would be refused for.
   const tooLate = await customerChangeRefusal(booking);
   if (tooLate) return refusal(tooLate);
+  const changeLimit = await customerRescheduleLimitRefusal(booking.id, date);
+  if (changeLimit) return refusal(changeLimit);
   // A lane given on arrival is not named before check-in (lib/lanes.ts): every option is "a lane".
   const options = await rescheduleOptions(booking.code, date);
   if (!laneHidden(booking)) return NextResponse.json({ options }, { headers: PRIVATE_ANSWER });

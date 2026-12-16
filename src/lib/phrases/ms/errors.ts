@@ -268,6 +268,8 @@ const MS: Record<keyof typeof errors, string> = {
   "err.RESCHEDULE_CHANGED": "Tempahan ini berubah semasa ia dipindahkan. Lihat semula dan pilih masa.",
   "err.SERIES_CHANGED": "Beberapa minggu dalam siri ini telah berubah sejak anda melihatnya. Lihat semula sebelum membatalkan.",
   "err.RESCHEDULE_CHECKED_IN": "Tempahan ini sudah didaftar masuk.",
+  "err.RESCHEDULE_LIMIT": "Anda telah menggunakan semua perubahan yang dibenarkan untuk tempahan ini. Sila hubungi pusat.",
+  "err.RESCHEDULE_HORIZON": "Tempahan ini hanya boleh dipindahkan ke {date} atau lebih awal. Sila hubungi pusat.",
   "err.RESCHEDULE_SAME": "Itu memang masa tempahannya sekarang.",
   "err.RESCHEDULE_TAKEN": "Masa itu tidak lagi kosong. Sila pilih masa lain.",
   "err.RESCHEDULE_DEARER": "Masa itu {cur}{amount} lebih mahal. Batalkan dan tempah masa itu, atau minta bantuan pusat.",

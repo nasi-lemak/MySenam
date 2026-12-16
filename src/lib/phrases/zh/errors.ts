@@ -257,6 +257,8 @@ const ZH: Record<keyof typeof errors, string> = {
   "err.RESCHEDULE_CHANGED": "此预订在更改期间发生了变化。请重新查看并选择时间。",
   "err.SERIES_CHANGED": "自您查看后，此系列中的部分场次已发生变化。请重新查看后再取消。",
   "err.RESCHEDULE_CHECKED_IN": "此预订已签到。",
+  "err.RESCHEDULE_LIMIT": "此预订的自助更改次数已用完。请联系场馆。",
+  "err.RESCHEDULE_HORIZON": "此预订只能改到 {date} 或更早的日期。请联系场馆。",
   "err.RESCHEDULE_SAME": "这已经是该预订的时间。",
   "err.RESCHEDULE_TAKEN": "该时间已被预订。请选择其他时间。",
   "err.RESCHEDULE_DEARER": "该时间需多付 {cur}{amount}。请取消后重新预订，或联系场馆。",

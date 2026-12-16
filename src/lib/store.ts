@@ -131,7 +131,7 @@ import { mayGoPastWindow, recordWindowOverride, windowOverridesFor, type Booking
 import type { WindowCode } from "./restriction-strength";
 import { coachSupervising, recordSupervisors, supervisionRefusal, supervisorsOf, unsupervisedOn, type Supervisor } from "./rosters";
 import { utilisationByDay, type UseSplit } from "./reports";
-import { bookingCancelTerms, cancelPolicy, lateCancelTerms } from "./cancel-policy";
+import { bookingCancelTerms, cancelPolicy, lateCancelTerms, readStoredTerms } from "./cancel-policy";
 import { seriesWeeks, venueAheadDays } from "./house-rules";
 import { creditBooking, creditReceipt, documentFor, issueReceipt, paidVia as paidViaLabel, saidLine, WHO } from "./documents";
 import { gatewayFor } from "./gateways";
@@ -3452,6 +3452,22 @@ export async function customerChangeRefusal(booking: Booking): Promise<Refusal |
   return cutoff === 0 ? refuse("RESCHEDULE_STARTED") : refuse("RESCHEDULE_CUTOFF", { n: cutoff });
 }
 
+/** Limits sold with the booking; check before offering times and again under its lock. */
+export async function customerRescheduleLimitRefusal(bookingId: number, targetDate: string): Promise<Refusal | null> {
+  const row = (await getDb().prepare(
+    "SELECT cancel_terms, date, reschedule_original_date, reschedule_customer_changes FROM bookings WHERE id = ?"
+  ).get(bookingId)) as { cancel_terms: unknown; date: string; reschedule_original_date: string | null; reschedule_customer_changes: number } | undefined;
+  if (!row) return refuse("BOOKING_NOT_FOUND");
+  const terms = readStoredTerms(row.cancel_terms);
+  const count = terms?.maxCustomerChanges;
+  if (typeof count === "number" && Number.isInteger(count) && count >= 0 && row.reschedule_customer_changes >= count)
+    return refuse("RESCHEDULE_LIMIT");
+  const days = terms?.maxPostponementDays;
+  if (typeof days === "number" && Number.isInteger(days) && days >= 0 && targetDate > addDays(row.reschedule_original_date ?? row.date, days))
+    return refuse("RESCHEDULE_HORIZON", { date: addDays(row.reschedule_original_date ?? row.date, days) });
+  return null;
+}
+
 /** The last moment a booking's customer may still change it: its start, less the venue's cancellation cutoff. */
 export async function changeDeadline(bookingId: number): Promise<Date | null> {
   const row = (await getDb().prepare("SELECT starts_at FROM bookings WHERE id = ?").get(bookingId)) as { starts_at: string | Date | null } | undefined;
@@ -4404,6 +4420,8 @@ async function rescheduleBookingOnce(
   if (by === "customer") {
     const tooLate = await customerChangeRefusal(booking);
     if (tooLate) return tooLate;
+    const limited = await customerRescheduleLimitRefusal(booking.id, to.date);
+    if (limited) return limited;
   } else if (minutesUntil(booking.date, booking.endMin, zone) <= 0) {
     return { ok: false, error: "That booking has already finished." };
   } else if (booking.coachId) {
@@ -4618,6 +4636,10 @@ async function rescheduleBookingOnce(
         if (now.status !== booking.status || now.date !== booking.date || now.start_min !== booking.startMin || now.end_min !== booking.endMin || now.court_id !== booking.courtId)
           throw new BookingChanged();
         if ((now.coach_id ?? null) !== (booking.coachId ?? null)) throw new BookingChanged();
+        if (by === "customer") {
+          const limited = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, to.date));
+          if (limited) throw new MoveRefused(limited);
+        }
         // Paid, part-paid, re-priced or put on an invoice meanwhile: what was decided about the money no longer holds, and the move is
         // refused rather than settled on figures that are not the booking's now.
         if (
@@ -4722,6 +4744,10 @@ async function rescheduleBookingOnce(
           if (to.fromHold !== undefined) await unclaim({ kind: "move", moveId: to.fromHold });
           // The claims are what decide: a booking, class, block, waiting-list offer or held move there refuses it.
           await reclaimBooking(booking, court, to.date, span, zone, day.policy);
+          if (movesSession) {
+            await db.prepare("UPDATE bookings SET reschedule_original_date = COALESCE(reschedule_original_date, ?), reschedule_customer_changes = reschedule_customer_changes + ? WHERE id = ?")
+              .run(booking.date, by === "customer" ? 1 : 0, booking.id);
+          }
           // A manager's override of an advisory window, with its reason, in this same transaction (lib/window-overrides.ts).
           if (windowPast && to.windowOverride && day.launch)
             await recordWindowOverride(to.windowOverride, {

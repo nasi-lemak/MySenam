@@ -96,6 +96,8 @@ export interface StoredCancelTerms {
   holdMinutes: number | null;
   depositPercent: number | null;
   refundsAsCredit: boolean;
+  maxCustomerChanges?: number;
+  maxPostponementDays?: number;
 }
 
 /** A stored snapshot, if what is there is one this code wrote; anything malformed is no snapshot (the current terms then apply). */
