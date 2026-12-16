@@ -133,7 +133,7 @@ import { coachSupervising, recordSupervisors, supervisionRefusal, supervisorsOf,
 import { utilisationByDay, type UseSplit } from "./reports";
 import { bookingCancelTerms, cancelPolicy, lateCancelTerms, readStoredTerms } from "./cancel-policy";
 import { rescheduleFeeDue, sameRescheduleCounterQuote, type RescheduleAllowance } from "./reschedule-policy";
-import { seriesWeeks, venueAheadDays } from "./house-rules";
+import { houseRuleRefusal, seriesWeeks, venueAheadDays } from "./house-rules";
 import { creditBooking, creditReceipt, documentFor, issueReceipt, paidVia as paidViaLabel, saidLine, WHO } from "./documents";
 import { gatewayFor } from "./gateways";
 import { venueTax } from "./tax";
@@ -4492,6 +4492,10 @@ async function rescheduleBookingOnce(
     if (await (await import("./attendance")).attendanceTaken({ kind: "lesson", id: booking.id })) return refuse("LESSON_ATTENDED");
   }
   if (by === "customer" && !isBookableDate(to.date, zone, await venueAheadDays(fromCourt.venueId))) return refuse("DATE_OUT_OF_WINDOW");
+  if (by === "customer") {
+    const house = await houseRuleRefusal({ venueId: fromCourt.venueId, phone: booking.phone, userId: row.user_id, dates: [to.date], excluding: booking.id, online: true });
+    if (house) return house;
+  }
   if (minutesUntil(to.date, span.start, zone) <= 0) return refuse("SLOT_PAST");
   if (await getVenueClosure(fromCourt.venueId, to.date)) return refuse("VENUE_CLOSED");
   // A lesson: its coach (or the one staff chose) takes lessons through the new time; whether they are free is the claim's to say.
@@ -4693,13 +4697,13 @@ async function rescheduleBookingOnce(
         const g = live ? ((await db.prepare("SELECT status FROM open_games WHERE id = ? FOR UPDATE").get(game.id)) as { status: string }) : null;
         const now = (await db
           .prepare(
-            `SELECT status, date, start_min, end_min, court_id, coach_id, payment_status, paid_via, user_id, total_price::float AS total_price,
+            `SELECT status, date, start_min, end_min, court_id, coach_id, payment_status, paid_via, user_id, phone, total_price::float AS total_price,
                     shares_paid::float AS shares_paid, deposit_paid::float AS deposit_paid, account_invoice_id
                FROM bookings WHERE id = ? FOR UPDATE`
           )
           .get(booking.id)) as {
           status: string; date: string; start_min: number; end_min: number; court_id: number; coach_id: number | null; payment_status: string; paid_via: string | null;
-          user_id: number | null; total_price: number; shares_paid: number; deposit_paid: number; account_invoice_id: number | null;
+          user_id: number | null; phone: string; total_price: number; shares_paid: number; deposit_paid: number; account_invoice_id: number | null;
         };
         if (now.status !== booking.status || now.date !== booking.date || now.start_min !== booking.startMin || now.end_min !== booking.endMin || now.court_id !== booking.courtId)
           throw new BookingChanged();
@@ -4707,6 +4711,10 @@ async function rescheduleBookingOnce(
         if (by === "customer") {
           const limited = (await customerChangeRefusal(booking)) ?? (await customerRescheduleLimitRefusal(booking.id, to.date));
           if (limited) throw new MoveRefused(limited);
+          // Every customer path (including open game holds and their completion) obeys the same household limits.
+          // Read the target-day bookings in the serializable move transaction, so concurrent moves cannot both exceed the limit.
+          const house = await houseRuleRefusal({ venueId: court.venueId, phone: now.phone, userId: now.user_id, dates: [to.date], excluding: booking.id, online: true });
+          if (house) throw new MoveRefused(house);
           // Recheck attendance for every customer move, not only fee-bearing ones.
           if (await db.prepare("SELECT booking_id FROM check_ins WHERE booking_id = ? AND checked_in_at IS NOT NULL").get(booking.id)) throw new MoveRefused(refuse("RESCHEDULE_CHECKED_IN"));
           const liveFee = (await db.prepare("SELECT cancel_terms, reschedule_customer_changes FROM bookings WHERE id = ?").get(booking.id)) as { cancel_terms: unknown; reschedule_customer_changes: number };
@@ -5016,6 +5024,10 @@ export async function rescheduleOptions(code: string, date: string, opts: { coac
   if (!court) return [];
   const { zone } = await venueHours(court.venueId);
   if (!isBookableDate(date, zone, await venueAheadDays(court.venueId)) || (await getVenueClosure(court.venueId, date))) return [];
+  if (opts.customer) {
+    const owner = await getDb().prepare("SELECT user_id FROM bookings WHERE id = ?").get(booking.id) as { user_id: number | null } | undefined;
+    if (await houseRuleRefusal({ venueId: court.venueId, phone: booking.phone, userId: owner?.user_id ?? null, dates: [date], excluding: booking.id, online: true })) return [];
+  }
   const length = booking.endMin - booking.startMin;
   // A lesson: when its coach (or the one chosen) is free to take it, its own time counting as free.
   let coachFree: Span[] | null = null;
