@@ -188,6 +188,8 @@ const ZH: Record<keyof typeof games, string> = {
   "games.prejoin.noCharge": "加入或申请加入不会自动扣款。您向场馆付款，而不是向发起人付款。",
   "games.prejoin.leave": "若在球局开始前退出，场馆应退还您已支付的分摊费。即使人数不足，您的分摊费也不会因此增加。",
   "games.prejoin.deadline": "获准加入后，请在 {n} 分钟内或球局开始前（以较早者为准）付款，以保留名额。",
+  "games.prejoin.auto": "加入后可暂时保留名额，请在规定期限内付款。",
+  "games.prejoin.ask": "由发起人决定。获准加入后，您的名额将保留至付款截止时间。",
   "games.sum.auto": "发起人允许任何人加入：加入即可参加。",
   "games.sum.ask": "由发起人决定：提出申请，发起人接受后即可参加。",
   "games.sum.waitlist": "已满：可加入候补名单，空出的名额会给等候最久的人。",
