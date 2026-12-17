@@ -177,8 +177,7 @@ Tests: `tests/activity-prices.test.ts` (*B141*), `tests/search-groups.test.ts`
 
 ### The next free time on a card
 
-Each card of the front page's venue list, and of the favourites (on the front
-page and the account page), says the next time it can be booked, as the
+Each card of the front page's venue list, including its favourites, says the next time it can be booked, as the
 venue's own calendar has it: *Next available today 6:30 PM*, *tomorrow 7:00
 AM*, or the weekday within the week (*Saturday 9:00 AM*); never *now*, and
 never a promise: nothing is held, and the booking form checks the time again
@@ -498,12 +497,14 @@ often is [Your usual](booking.md#your-usual), worked out, not a favourite.
 
 They are listed, the latest saved first, on the account page (*Favourite
 venues*, `/account#favourites`, with how to add one while there are none) and
-up to three on the front page, each as the front page's venue card: name,
-area, activities with their starting prices, picture, the heart filled and
-[the next free time](#the-next-free-time-on-a-card) a tap from the booking
-form (`src/components/FavouriteVenues.tsx`). Taking one off on the account
-page leaves its card until the page is drawn again, so a slip is one tap to
-undo.
+up to three on the front page. Account uses compact rows with name, area,
+activities, a small picture where available, and the heart beside the venue
+link; prices, facilities and live availability are on the venue page, not
+requested per saved row (`src/components/FavouriteVenues.tsx`). Home retains
+the full discovery cards and [next free time](#the-next-free-time-on-a-card).
+Taking one off on the account page leaves its row until the page is drawn
+again, so a slip is one tap to undo. A failed list read shows an error and
+retry rather than an empty-favourites message.
 
 - **Who sees which**: only venues the account may see now, decided each time
   the list is read by the rules every list follows: live, not off the
@@ -828,7 +829,7 @@ restarting after a cancellation) is [group planning](group-planning.md).
 
 On the marketplace, the front page is the starting point for a player's next activity, not their account settings. Its existing search, usual bookings and favourites remain; signed-in players have contextual shortcuts to My Booking, Play and the account's *Coming up*, and the venue recruitment panel stays out of their home page (the footer remains available). Play uses a personal heading and the existing personal dashboard, with an explicit newcomer state only when that dashboard was successfully loaded and has no items, invitations, competition places or previous hosted game. A shared opponent link still takes precedence.
 
-Classes, court search and Play offer contextual alternatives. The handoff to the game list, class list or court search passes only supported discovery choices (sport, day and selected place where available); area is not passed to the game list. The destination validates its own available sports and date range. Booking codes, payment and access tokens, identities, eligibility and host intent are never carried by the handoff. A host-specific court search has no alternate-mode links. No new matching system or data store is introduced. My Booking keeps its released order: signed in, the link to the account page first (DSC-12), then the entry pass, *Your usual* and the bookings; the drafts' order (bookings first, *Your usual* left out on the marketplace, a small account link last) was not kept ([reconciliation](../audits/draft-reconciliation-2026-12-16.md)). Direct booking links and guest lookup remain unchanged.
+Classes, court search and Play offer contextual alternatives. The handoff to the game list, class list or court search passes only supported discovery choices (sport, day and selected place where available); area is not passed to the game list. The destination validates its own available sports and date range. Booking codes, payment and access tokens, identities, eligibility and host intent are never carried by the handoff. A host-specific court search has no alternate-mode links. No new matching system or data store is introduced. My Booking starts with bookings and retains the entry pass; routine recommendations live on Home and optionally Play, not My Booking or Account. Account opens a personal overview and shows only the selected part, preserving legacy fragments. This supersedes the navigation decisions in the [16 December reconciliation](../audits/draft-reconciliation-2026-12-16.md). Direct booking links and guest lookup remain unchanged.
 
 The contextual shortcuts are marketplace-only; signed-in state comes from the server where already known or the existing shared session request. Guest or failed session checks do not reveal them. This is a first pass: unified upcoming class and game summaries, saved discovery preferences across visits, and authenticated persona/browser verification remain separate work.
 
@@ -878,4 +879,4 @@ On marketplace Home and Play the existing private Your Usual request can additio
 
 ### Player journey consolidation (UX-022)
 
-Home keeps its search first and the upcoming-session card immediately below it, with optional preferences collapsed, account links later, and past-session suggestions subordinate to upcoming activity. Play keeps shared opponent links, arrival and outstanding tasks ahead of mode discovery; exact already-promoted non-actionable rows are hidden, never payment/deadline/move or named family tasks. The exact hosted-game rebooking duplicate is removed when a recent follow-up exists. Optional routine/starter previews on Play load on first expansion only; Home remains proactive. Classes keeps its upcoming learning first but moves filters before secondary discovery and saved coaches below class results; Search and Classes suppress exact duplicate cross-mode links already present in recovery. My Booking keeps *Your usual* (see above). Existing session identity requests remain shared by the signed-in helper. Routine reads now apply live listing, access and blocked-number checks; named participant bookings are excluded from history. No migration or new recommendation engine.
+Home keeps its search first and the upcoming-session card immediately below it, with optional preferences collapsed, account links later, and past-session suggestions subordinate to upcoming activity. Play keeps shared opponent links, arrival and outstanding tasks ahead of mode discovery; exact already-promoted non-actionable rows are hidden, never payment/deadline/move or named family tasks. The exact hosted-game rebooking duplicate is removed when a recent follow-up exists. Optional routine/starter previews on Play load on first expansion only; Home remains proactive. Classes keeps its upcoming learning first but moves filters before secondary discovery and saved coaches below class results; Search and Classes suppress exact duplicate cross-mode links already present in recovery. Home retains proactive routine recommendations; Play keeps the optional preview. My Booking and Account no longer fetch Your usual; legacy Account routine links point to Home. Existing session identity requests remain shared by the signed-in helper. Routine reads now apply live listing, access and blocked-number checks; named participant bookings are excluded from history. No migration or new recommendation engine.

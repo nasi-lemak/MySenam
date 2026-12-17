@@ -1100,6 +1100,14 @@ manager's (`POST /api/admin/policy-overrides`) and is in the activity log
 
 ## Waitlists
 
+The signed-in My Booking list shows the account's current waiting-list entries
+and any live offers, refreshed every 30 seconds. A player may leave a waiting
+entry after confirmation, or open the existing claim page for an offered entry.
+The leave request uses the phone already returned with the authorised entry,
+not a possibly different current profile number. Account retains a summary link
+and its existing `#waitlist` fragment; the new destination is
+`/my-booking#waitlist`. Guests still use their private offer or leave links.
+
 A full class *or taken court time* can still be joined — as a queue. A court
 entry keeps the start and length wanted, within the court's booking rules.
 When that whole time frees up (a booking or enrolment cancelled, a held place
@@ -1572,7 +1580,8 @@ or per-person door credentials* in [known limitations](../roadmap/known-limitati
 so a staffed pilot relies on the counter, not the code, for a customer who must
 not come in. (`tests/cancel-after-access.test.ts`)
 
-**Cancelling a weekly series** shows each upcoming week and what cancelling it
+**Cancelling a weekly series** from an owned booking on My Booking or from
+the existing Account card shows each upcoming week and what cancelling it
 would do before anything is done: inside the free window, all of it back;
 past it, where the venue allows late cancels, the venue's share kept and the
 rest back (or a late cancel counted where nothing was paid); past it where the
@@ -2295,7 +2304,9 @@ Each venue chooses under *Venues & staff → Who it is for* (`src/lib/access.ts`
   QR poster answer only its staff and the people on its list; somebody not
   signed in is asked to sign in, without being told whose venue it is, and
   anybody else gets *not found*. Residents find it under *Your private venues*
-  on their account page, or from the QR poster on the noticeboard.
+  on their account page, or from the QR poster on the noticeboard. This separate
+  access list uses compact venue links; it is independent of favourites and
+  reports a failed read with retry rather than silently hiding it.
 - One rule decides what lists show (`LISTED_PUBLICLY` / `listRule` in
   `src/lib/listing.ts`) and one decides who may book (`accessRefusal`), so a
   new page or endpoint has one place to ask.
@@ -2515,9 +2526,12 @@ game filled in from the old one
 
 ### Your usual
 
-A signed-in customer who has played sees **Your usual**: on the home page
-straight after its search, at the top of *My Booking* and of the account page
-(`src/components/YourUsual.tsx`). On the home page its space (its heading and
+A signed-in customer who has played sees **Your usual** on Home after the
+search and any upcoming-activity preview (`src/components/YourUsual.tsx`).
+Play offers an optional marketplace preview on expansion. My Booking and
+Account do not fetch or render routine recommendations. The old Account
+`#your-usual` and `#your-usual-title` fragments lead to a quiet Home shortcut
+within Saved venues. On the home page its space (its heading and
 a card's height) is kept while it loads, so nothing below moves when it
 arrives; there its places scroll sideways on a phone. It is worked out from the account's own
 bookings of the last six months each time it is shown, never stored or
@@ -2541,7 +2555,7 @@ a session cookie is there. The answer is the account's alone, sent
 
 Your usual is worked out and never saved; venues a customer chooses to keep
 are their [favourite venues](discovery.md#favourite-venues), saved by hand
-with the heart and listed beside it on the account page.
+with the heart and listed separately from the routine shortcut on the account page.
 
 ## On the venue page
 
@@ -2610,12 +2624,20 @@ customer is shown the way to their lists on the account page.
 
 ## Finding your booking
 
-**Signed in, nothing to type.** *My Booking* (`/my-booking`) first points to
-the account page, which holds everything for the account (*Open your account*),
-and still lists the account's bookings for the emails' links and for those who
-come here by habit (the same as [the account's](#bookings-on-the-account)), each
+For signed-in owners, the booking detail on My Booking also exposes the existing
+private *Who owes you* ledger when supplied by the account's authorised booking
+list, and weekly-series cancellation. A booking link alone does not expose these
+account-only controls. Account's upcoming and past booking cards link directly
+to the same detail; its original actions remain available during the transition.
+
+**Signed in, nothing to type.** *My Booking* (`/my-booking`) starts with
+the account's bookings (the same as [the account's](#bookings-on-the-account)), each
 saying who it is for, what it is and how it is paid: those still to
-come, soonest first, and past or cancelled ones below, folded. Each opens on the
+come, soonest first, and past or cancelled ones below, folded, newest first.
+The history shows its total count and the latest 20 initially, with *Show all*
+and *Show fewer* when there are more. The full authorised list already came
+with the server response; expanding it does not fetch it again. Returning
+from a booking detail preserves the open/expanded history view. Each opens on the
 same page, by its own code and the number it was booked with, with everything
 the page offers, and *All my bookings* goes back to the list. *Find a booking by
 its code* stays, folded, for one the account does not hold (made at the counter
@@ -2717,7 +2739,7 @@ first booking.
 
 ### Bookings on the account
 
-The account page (`/account`) is the customer's hub, in five parts on one page with a menu of them (a column beside the parts on a wide screen, links above them on a phone): *Coming up*, *Saved venues*, *Money*, *Family*, *Settings & data*. Each menu entry is a plain link to its part; the part a link or the URL fragment names is marked in the menu, and an older link to something inside a part (`#favourites`, `#profile`) goes to that part (`src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
+The account page (`/account`) is the customer's hub, in a personal overview and five focused views with a menu of them (a column beside the parts on a wide screen, links above them on a phone): *Coming up*, *Saved venues*, *Money*, *Family*, *Settings & data*. Each menu entry is a plain link to its part; only the selected part is visible, with a personal overview the default (contact summary, money and family headlines, and shortcuts to My Booking and Play; no activity dashboard detail mounted before Coming up is selected), and the part a link or the URL fragment names is marked in the menu, and an older link to something inside a part (`#favourites`, `#profile`) goes to that part (`src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
 
 - **Coming up**: first [*Your agenda*](#your-agenda), everything with a time in one list; then the bookings, classes and
   lessons of everybody on the account, soonest first, each saying who it is for
@@ -2725,15 +2747,14 @@ The account page (`/account`) is the customer's hub, in five parts on one page w
   court) and how it is paid (*Paid with credit*, *Paid with a pass*, *Paid online*, *Paid at the counter*, *RM15 to pay at the
   counter*, held until paid online, free, or on a company or school account; `src/lib/booking-words.ts`), and whether it
   carries an open game; then *Book again* for the latest of what they played (one per venue and activity, three at most),
-  the family's sessions, make-ups, matches, waiting lists and the entry code. Past and cancelled
+  the family's session summaries, matches, entry code, and links to make-ups and waiting-list entries on My Booking. Past and cancelled
   bookings are folded below. When nothing is coming up, discovery actions point to courts, games and classes. The
   competitions themselves (entries, places, a league forming) are on
   [Play](matchmaking.md#play-the-hub), not here: under the matches a line says *Your competitions are on Play* and links
   to them (`hub.competitionsOnPlay`; decided 15 December 2026 after the staging walk found a competitor's account page
   silent about her entries: the account keeps matches and past competitions, as before, and points to Play rather than
-  repeat it; `tests/components/account-hub.test.tsx`). Above the parts, links to *My plans* and, in the marketplace
-  outside a storefront, the saved plays of *Make it happen*.
-- **Saved venues**: favourites, *Your usual* and venues previously used.
+  repeat it; `tests/components/account-hub.test.tsx`). A quiet link in Coming up leads to the personal plans area on Play, where the group plans and marketplace saved play requests are accessible.
+- **Saved venues**: compact favourite rows, private and members-only venues the account may access, and a Home shortcut for *Your usual*. Existing fragment links still work.
 - **Money**: a headline of credit by venue (*Arena credit RM35*), passes and memberships, or that there is none; then the
   credit, passes (each saying whose place it pays: *Pays Arjun's place only*, *Pays your own place only*, *Pays for a whole
   booking*), memberships (each saying what it gives, from the benefits it was sold with: *10% off courts · book 14 days ahead*,
@@ -2748,7 +2769,7 @@ The account page (`/account`) is the customer's hub, in five parts on one page w
 
 The top is drawn on the server from one summary (`GET /api/my/summary`, `src/lib/account-summary.ts`): the account, its
 bookings, its agenda, and the money and family headlines, so nothing on the page waits for "who is signed in" or another request first.
-Saved venues, Money, Family and Settings & data fetch their own detail only when they come within a screen of being seen, or a link asks for them
+Saved venues, Money, Family and Settings & data fetch their own detail when first selected or a link asks for them
 (`/account#money`, `#favourites`, `#people`, `#attendance-12`), in space kept for them so what follows does not jump as they fill: kept
 after the detail is drawn, while its parts ask for what they show, until it reaches the space or has stayed still for 1.5
 seconds (B137); a link to a
@@ -2784,7 +2805,13 @@ the booking keeps no account, so the venue's records, limits and any
 participant on it are as they were; the account may cancel it, take somebody
 off it, and do what My Booking does with it.
 
-Each booking still to come shows what My Booking shows for it, through the
+Each booking still to come shows a concise summary and a direct link to its
+detail on My Booking. Payment, hold notices, check-in status and time-limited
+venue-moved lesson notices remain visible where applicable. Other existing
+management controls (including the check-in QR, sharing, private share ledger,
+change and cancellation) remain available under a folded *Actions* disclosure
+during the management-parity transition. Past rows also link to My Booking;
+their original actions remain available. These controls use the
 same components (`src/components/BookingPayment.tsx`, `ChangeTime`,
 `SplitCost`): a booking held until paid online says *Held* and *Held until
 6:45 PM while you pay online*, its price *pay online to keep it*, with the
@@ -2810,8 +2837,8 @@ coming that has a time (`src/lib/agenda.ts`, `src/lib/agenda-reads.ts`, `src/app
   too, so both list the same matches.
 
 Each item says what it is, when (*Today*, *Tomorrow* or the date in words, from and to, in the venue's time), where, and
-for whom (*You*, *You and Arjun*, *For Arjun*), and links to its own page: the booking's card on this page, the game, or
-the match on its competition's page. Eight are shown, the rest behind *Show all*.
+for whom (*You*, *You and Arjun*, *For Arjun*), and links to its own page: the booking's card on this page,
+a family session on My Booking when somebody else booked it, the game, or the match on its competition's page. Eight are shown, the rest behind *Show all*.
 
 **Clashes are said, never acted on.** Where two items for the same person overlap, both are marked *Clash* with what
 they clash with and when (and for whom, where only some of the people on them clash), and a line above the list says
@@ -2838,12 +2865,16 @@ Malay).
 
 ### A family's sessions
 
-Under the account's own bookings, *Your family's sessions* lists what is coming up
+On the signed-in My Booking list, *Your family's sessions* lists what is coming up
 for each child the account is a guardian of, **whoever booked it**: the account
 itself, the child's other guardian, or the venue's counter (`src/lib/family-bookings.ts`,
 `src/components/FamilySessions.tsx`, `GET /api/my/family`). Soonest first; for each,
 the child, what it is (the class and its room, *Lesson with* the coach and the court,
-or the court), the venue, when, and whether this account booked it.
+or the court), the venue, when, and whether this account booked it. Account
+keeps the authorised session summary and legacy fragment targets, each linking
+to the corresponding My Booking session. New family-session agenda links go
+directly to that My Booking fragment; the list scrolls to it after loading.
+Guardian-only session actions are on My Booking, not the Account summary.
 
 - **Live relationships only, checked at each read.** A guardianship that is revoked,
   paused for a manager's review, or archived by this guardian shows nothing, and an

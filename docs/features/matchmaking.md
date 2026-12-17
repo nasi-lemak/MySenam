@@ -53,9 +53,8 @@ game is listed only if it keeps a waiting list), and ask to join, by
 themselves or [with a friend](#joining-with-a-friend); the host
 accepts or declines from the same page, or lets anybody straight in. The
 price, places and venue fold under *More filters* (which says how many are
-on) on every screen, with a signed-in player's own *Your level in …*; on a
-phone the level filter and who may join fold there too, so the games come into
-view sooner; sport, day and place stay
+on) on every screen, and on a phone the level and who may join fold there
+too, so the games come into view sooner; sport, day and place stay
 in view, and each game's share and the way to join share one row at the foot
 of its card, the button at the right (`tests/components/games-screens.test.tsx`;
 [finding open games](#finding-open-games)). [Play](#play-the-hub) (`/play`)
@@ -1524,6 +1523,7 @@ how many things a person waits on others for, in *Your play*):
    their games (`/games`), matches (the account page's *Your matches*, only
    when it has something; else *My competitions*, to the list above), groups
    and teams. Left out when there is nothing, and for anybody signed out.
+   Signed-in players also have a compact *My group plans* shortcut and, on the marketplace outside a storefront, *Saved play requests*, before discovery (`/play#your-plans`). These are available even when the personal activity dashboard is empty, but not on a shared opponent-request link.
 3. **The activity**: *Games · Tournaments · Leagues · Ladders*, links to
    `?mode=games|tournaments|leagues|ladders` (games when none is given), the
    current one marked `aria-current` and drawn raised; two by two on a phone,

@@ -189,7 +189,7 @@ updates*, on the plan or on `/my-plans`, ends it. An account follows at most
 20 live plans and a plan has at most 100 followers. Voting never subscribes
 anybody, and nothing is ever sent to someone who did not choose it.
 
-`/my-plans` lists the plans the account organises (the way back to a link the
+`/my-plans` (linked from Play's personal plans shortcuts and returning to Play) lists the plans the account organises (the way back to a link the
 organiser lost) and the ones it follows.
 
 ## Rules and limits
