@@ -72,6 +72,14 @@ and only that (`src/lib/games.ts`).
   take payment online, shares are paid at the counter. The platform never
   holds anybody's money, nothing is charged because players match, and
   nothing moves between players.
+  A lost dispute on a game share first satisfies the existing cumulative
+  refund obligation; only a newly owed portion reduces the booking's counted
+  shares. Several partial losses are cumulative, and an already fully owed-back
+  payment cannot unsettle a later paid place. The payment is re-read under lock
+  when recording the loss. This relies on correctly accounted earlier refund
+  obligations. Provider refunds already in flight, credit-note allocation and
+  historical inconsistencies require separate reconciliation; no retention or
+  replacement-funded refund rule is introduced.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
