@@ -193,6 +193,8 @@ export default english({
   "games.prejoin.noCharge": "Joining or asking to join does not charge you. You pay the venue, not the host.",
   "games.prejoin.leave": "If you leave before the game starts, the venue owes back any share you paid. Your share does not increase if the game fails to fill.",
   "games.prejoin.deadline": "Once accepted, pay within {n} minutes or before the game starts, whichever comes first, to keep your place.",
+  "games.prejoin.auto": "Join to reserve a place, then pay within the stated window.",
+  "games.prejoin.ask": "The host decides. If accepted, your place is held until the payment deadline.",
   "games.sum.auto": "The host lets everybody in: join and you are in.",
   "games.sum.ask": "The host decides: ask, and you are in once they accept.",
   "games.sum.waitlist": "It is full: join the waiting list, and a place that frees goes to whoever has waited longest.",
