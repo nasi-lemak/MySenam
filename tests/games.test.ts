@@ -29,6 +29,7 @@ import {
   editGame,
   findGames,
   gameById,
+  joinWithFriend,
   remindPlayers,
   leaveGame,
   MAX_NO_SHOWS,
@@ -383,6 +384,43 @@ describe("staff cancelling the booking", () => {
   });
 });
 
+describe("joining with reviewed terms", () => {
+  it("rejects missing or changed paid terms before creating a place, then accepts the current version", async () => {
+    const { game } = await hostGame({ autoAccept: true, share: 5 });
+    const a = await player();
+    expect(await askToJoin(a, game.id, { requireReview: true })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED", status: 409 });
+    await getDb().prepare("UPDATE open_games SET share = 6 WHERE id = ?").run(game.id);
+    expect(await askToJoin(a, game.id, { requireReview: true, termsVersion: game.joinTermsVersion })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED" });
+    expect(await getDb().prepare("SELECT 1 FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, a.id)).toBeUndefined();
+    const fresh = (await gameById(game.id))!;
+    expect(fresh.joinTermsVersion).not.toBe(game.joinTermsVersion);
+    expect(await askToJoin(a, game.id, { requireReview: true, termsVersion: fresh.joinTermsVersion })).toMatchObject({ ok: true });
+  });
+
+  it("does not create a friend invitation or reserve either place on stale terms", async () => {
+    const { game } = await hostGame({ autoAccept: true, share: 5, spots: 2 });
+    const a = await player();
+    await getDb().prepare("UPDATE open_games SET share = 6 WHERE id = ?").run(game.id);
+    expect(await joinWithFriend(a, game.id, "friend-reviewed@example.com", { requireReview: true, termsVersion: game.joinTermsVersion })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED", status: 409 });
+    expect(await getDb().prepare("SELECT 1 FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, a.id)).toBeUndefined();
+    expect(await getDb().prepare("SELECT 1 FROM player_invitations WHERE game_id = ? AND invited_by = ?").get(game.id, a.id)).toBeUndefined();
+  });
+
+  it("preserves an offered waitlist place when the price changed before taking it", async () => {
+    const { game } = await hostGame({ autoAccept: true, share: 5, spots: 1, waitlist: true });
+    const a = await player(), waiting = await player();
+    await askToJoin(a, game.id);
+    await askToJoin(waiting, game.id);
+    await leaveGame(a.id, game.id);
+    const offered = (await gameById(game.id))!;
+    await getDb().prepare("UPDATE open_games SET share = 6 WHERE id = ?").run(game.id);
+    expect(await askToJoin(waiting, game.id, { requireReview: true, termsVersion: offered.joinTermsVersion })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED" });
+    expect(await getDb().prepare("SELECT status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, waiting.id)).toEqual({ status: "offered" });
+    const fresh = (await gameById(game.id))!;
+    expect(await askToJoin(waiting, game.id, { requireReview: true, termsVersion: fresh.joinTermsVersion })).toMatchObject({ ok: true });
+  });
+});
+
 describe("the routes", () => {
   it("need an account to join, and say where you stand", async () => {
     const { game } = await hostGame();
@@ -394,7 +432,7 @@ describe("the routes", () => {
         new NextRequest(`http://localhost/api/games/${game.id}`, {
           method: "POST",
           headers: { "content-type": "application/json", "x-forwarded-for": "10.8.0.1", ...headers },
-          body: JSON.stringify({ action }),
+          body: JSON.stringify({ action, ...(action === "join" ? { termsVersion: game.joinTermsVersion } : {}) }),
         }),
         { params: Promise.resolve({ id: String(game.id) }) }
       );
