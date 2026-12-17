@@ -407,6 +407,23 @@ describe("one game's summary", () => {
     expect(within(box).getByRole("button", { name: "Ask to join" })).toBeTruthy();
   });
 
+  it("discloses a timed payment hold before joining without promising a confirmed place", () => {
+    const { rerender } = render(<GameSummary t={t} game={game({ payOnline: true, autoAccept: true, sharePaymentMinutes: 30 })} heading="h" action={<button>Join</button>} />);
+    const terms = screen.getByTestId("game-payment-terms");
+    expect(terms.textContent).toContain("Joining or asking to join does not charge you.");
+    expect(terms.textContent).toContain("Once accepted, pay within 30 minutes or before the game starts");
+    expect(terms.textContent).toContain("the venue owes back any share you paid");
+    expect(screen.getByTestId("game-summary-join").textContent).toBe("Join to reserve a place, then pay within the stated window.");
+    rerender(<GameSummary t={t} game={game({ payOnline: true, autoAccept: false, sharePaymentMinutes: 30 })} heading="h" />);
+    expect(screen.getByTestId("game-summary-join").textContent).toBe("The host decides. If accepted, your place is held until the payment deadline.");
+    rerender(<GameSummary t={t} game={game({ payOnline: false, sharePaymentMinutes: 30 })} heading="h" />);
+    expect(screen.getByTestId("game-payment-terms").textContent).not.toContain("within 30 minutes");
+    rerender(<GameSummary t={t} game={game({ payOnline: true, share: 0, sharePaymentMinutes: 30 })} heading="h" />);
+    expect(screen.queryByTestId("game-payment-terms")).toBeNull();
+    rerender(<GameSummary t={t} game={game({ payOnline: true, courtPaid: true, sharePaymentMinutes: 30 })} heading="h" />);
+    expect(screen.queryByTestId("game-payment-terms")).toBeNull();
+  });
+
   it("says how each kind of game is joined and paid, and offers no way in to one not taking players", () => {
     const { rerender } = render(<GameSummary t={t} game={game({ payOnline: false, autoAccept: true })} heading="h" action={<button>Join</button>} />);
     expect(screen.getByTestId("game-summary-cost").textContent).toContain("RM12.50 to Arena PJ, at its counter, towards the court.");
