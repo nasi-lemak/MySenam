@@ -28,6 +28,7 @@ import {
   decide,
   editGame,
   expireSharePaymentHolds,
+  remindSharePaymentHolds,
   findGames,
   gameById,
   remindPlayers,
@@ -301,7 +302,7 @@ describe("shares", () => {
   it("releases an overdue unpaid place and offers it to the waiting player", async () => {
     await savePaymentSettings(venueId, { apiKey: "key-123", collectionId: "col-123", xSignatureKey: "sig-123", sandbox: true, enabled: true });
     fakeBillplz();
-    const { game, booking: b } = await hostGame({ autoAccept: true, share: 3, spots: 1, waitlist: true });
+    const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 3, spots: 1, waitlist: true });
     const db = getDb();
     await db.prepare("UPDATE open_games SET share_payment_minutes = 30 WHERE id = ?").run(game.id);
     const a = await player(), waiting = await player();
@@ -321,6 +322,29 @@ describe("shares", () => {
     expect(await db.prepare("SELECT status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, a.id)).toEqual({ status: "expired" });
     expect((await myGames(waiting.id)).playing.find(g => g.id === game.id)?.mine?.status).toBe("offered");
     expect(await db.prepare("SELECT status, shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ status: "confirmed", shares: 0 });
+    const notices = await db.prepare("SELECT recipient FROM messages WHERE dedupe_key LIKE 'game-share-expired:%' AND recipient IN (?, ?) ORDER BY recipient").all(a.email, host.email);
+    expect(notices).toEqual([a.email, host.email].sort().map(recipient => ({ recipient })));
+  });
+
+  it("queues a deadline notice and at most one reminder, then stops reminding when paid", async () => {
+    await savePaymentSettings(venueId, { apiKey: "key-123", collectionId: "col-123", xSignatureKey: "sig-123", sandbox: true, enabled: true });
+    fakeBillplz();
+    const { game } = await hostGame({ autoAccept: true, share: 3, spots: 1 });
+    const db = getDb();
+    await db.prepare("UPDATE open_games SET share_payment_minutes = 30 WHERE id = ?").run(game.id);
+    const a = await player();
+    expect((await askToJoin(a, game.id)).ok).toBe(true);
+    const messages = async (pattern: string) => await db.prepare("SELECT COUNT(*)::int AS n FROM messages WHERE recipient = ? AND dedupe_key LIKE ?").get(a.email, pattern);
+    expect(await messages("game-share-due:%")).toEqual({ n: 1 });
+    expect(await remindSharePaymentHolds()).toBe(0);
+    await db.prepare("UPDATE open_game_players SET share_payment_deadline = now() + interval '8 minutes' WHERE game_id = ? AND user_id = ?").run(game.id, a.id);
+    expect(await remindSharePaymentHolds()).toBe(1);
+    expect(await remindSharePaymentHolds()).toBe(0);
+    expect(await messages("game-share-reminder:%")).toEqual({ n: 1 });
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    await settleBill({ billId: lastBill(), paid: true, paidAt: null });
+    expect(await remindSharePaymentHolds()).toBe(0);
+    expect(await messages("game-share-reminder:%")).toEqual({ n: 1 });
   });
 
   it("does not expire a paid share or a place where the court is already paid", async () => {
