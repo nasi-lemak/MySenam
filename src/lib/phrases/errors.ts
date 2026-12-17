@@ -104,6 +104,7 @@ export default english({
   "err.GAME_EDIT_PAID": "Somebody has paid their share, or is paying it: the share stays as it is.",
   "err.GAME_COURT_PAID": "The court is paid already, so the app takes no shares for this game: open it with the share at 0.",
   "err.GAME_SHARE_CONSENT_REQUIRED": "Review the current share payment and refund terms before paying.",
+  "err.GAME_SHARE_CHECKOUT_TERMS_CHANGED": "An earlier payment link has different terms. Contact the venue before paying.",
   "err.SHARE_COURT_PAID": "The court is paid already, so this game takes no shares: you have nothing to pay for it.",
   "err.GAME_ONE_PLACE": "Each player in a game here takes one of your booking's places, and it holds only your own: book more places to host a game.",
   "err.GAME_PLACES_HELD": "Your booking holds {places} places: a game here looks for 1 to {most} players, one for each place beyond your own.",
