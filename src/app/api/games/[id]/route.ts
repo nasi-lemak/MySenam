@@ -14,6 +14,7 @@ import {
   invitePlayer,
   joinWithFriend,
   leaveGame,
+  previewGameLeave,
   revokeGameLinks,
   withdrawEmailInvitation,
   type GameChanges,
@@ -73,6 +74,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     body = (await jsonObject(req)) as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  if (body.action === "leavePreview") {
+    const quote = await previewGameLeave(user.id, gameId);
+    return quote ? NextResponse.json({ quote }, { headers: { "Cache-Control": "private, no-store" } })
+      : NextResponse.json({ error: "That place is no longer available to withdraw." }, { status: 404 });
   }
   if (body.action === "pay") {
     const limited = await rateLimit(req, "payment");
@@ -167,7 +173,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       : body.action === "backIn"
         ? await backIn(user, gameId)
         : body.action === "leave"
-        ? await leaveGame(user.id, gameId)
+        ? await leaveGame(user.id, gameId, { version: body.leaveVersion, requireReview: true })
         : body.action === "close"
           ? await closeGame(user.id, gameId)
           : body.action === "cancel"
