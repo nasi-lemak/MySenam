@@ -215,6 +215,46 @@ describe("shares", () => {
     expect(hostPays).toMatchObject({ ok: true, amount: b.totalPrice - 5 });
   });
 
+  it("counts only one of two checkout pages paid for the same player", async () => {
+    fakeBillplz();
+    const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
+    const a = await player();
+    await askToJoin(a, game.id);
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    const oldBill = lastBill();
+    // The old provider page can still be payable after it is no longer reusable.
+    await getDb().prepare("UPDATE online_payments SET created_at = datetime('now', '-2 days') WHERE bill_id = ?").run(oldBill);
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true, reused: false });
+    const newBill = lastBill();
+    expect(newBill).not.toBe(oldBill);
+    await settleBill({ billId: newBill, paid: true, paidAt: null });
+    await settleBill({ billId: oldBill, paid: true, paidAt: null });
+    await settleBill({ billId: oldBill, paid: true, paidAt: null });
+    const db = getDb();
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 5 });
+    expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(oldBill)).toEqual({ due: 5 });
+    expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(newBill)).toEqual({ due: 0 });
+    expect((await myGames(a.id)).playing[0].mine?.paid).toBe(true);
+    expect(await startBookingPayment({ codes: [b.code], phone: host.phone })).toMatchObject({ ok: true, amount: b.totalPrice - 5 });
+  });
+
+  it("owes back a share if the remaining court balance became smaller than the bill", async () => {
+    fakeBillplz();
+    const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
+    const a = await player();
+    await askToJoin(a, game.id);
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    const bill = lastBill();
+    // Model a booking whose counted payments now leave just two units outstanding.
+    const counted = b.totalPrice - 2;
+    await getDb().prepare("UPDATE bookings SET shares_paid = ? WHERE id = ?").run(counted, b.id);
+    await settleBill({ billId: bill, paid: true, paidAt: null });
+    expect(await getDb().prepare("SELECT payment_status, shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ payment_status: "unpaid", shares: counted });
+    expect(await getDb().prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 5 });
+    expect((await myGames(a.id)).playing[0].mine?.paid).toBe(false);
+    expect(await startBookingPayment({ codes: [b.code], phone: host.phone })).toMatchObject({ ok: true, amount: 2 });
+  });
+
   it("are owed back when the player leaves or the booking goes", async () => {
     fakeBillplz();
     const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 4 });
