@@ -188,7 +188,7 @@ const MS: Record<keyof typeof games, string> = {
   "games.finance.total": "Jumlah harga tempahan",
   "games.finance.covered": "Jumlah telah dijelaskan",
   "games.finance.outstanding": "Baki semasa",
-  "games.finance.ifPay": "Jika semua {n} pemain diterima yang belum membayar membuat bayaran",
+  "games.finance.ifPay": "Potensi sumbangan daripada {n} pemain diterima yang belum membayar (terhad kepada baki)",
   "games.finance.estimate": "Anggaran baki",
   "games.finance.refundable": "Bahagian pemain yang direkodkan dan mungkin perlu dipulangkan",
   "games.finance.warning": "Tempat belum dibayar atau belum diisi bukan pendapatan terjamin. Baki tempahan tetap tanggungjawab anda; bayaran balik bahagian boleh menambah baki.",
