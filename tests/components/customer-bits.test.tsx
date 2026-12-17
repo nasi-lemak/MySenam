@@ -360,7 +360,7 @@ describe("a pass nearly used up (item 13)", () => {
 describe("a place in a queue", () => {
   it("says nothing when you are not waiting for anything", async () => {
     fetchMock.mockImplementation(async () => json({ entries: [] }));
-    const { container } = show(<MyWaitlist phone="0191234567" />);
+    const { container } = show(<MyWaitlist />);
     await act(async () => {});
     expect(container.textContent).toBe("");
   });
@@ -379,7 +379,7 @@ describe("a place in a queue", () => {
         ],
       })
     );
-    show(<MyWaitlist phone="0191234567" />);
+    show(<MyWaitlist />);
     await act(async () => {});
     expect(screen.getByText(/5 min left/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Claim place" }).getAttribute("href")).toBe(
@@ -391,7 +391,7 @@ describe("a place in a queue", () => {
     fetchMock.mockImplementation(async () =>
       json({ entries: [{ id: 4, label: "Yoga Flow", status: "waiting" }] })
     );
-    show(<MyWaitlist phone="0191234567" />);
+    show(<MyWaitlist />);
     await act(async () => {});
     expect(screen.getByText("Waiting for a place")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Claim place" })).toBeNull();
@@ -399,10 +399,11 @@ describe("a place in a queue", () => {
   });
 
   it("asks before taking you out of the queue, in the page's own dialog", async () => {
+    // The entry's own number, as the account's list gives it (#109): one joined under another number leaves too.
     fetchMock.mockImplementation(async () =>
-      json({ entries: [{ id: 4, label: "Yoga Flow", status: "waiting" }] })
+      json({ entries: [{ id: 4, label: "Yoga Flow", status: "waiting", phone: "0191234567" }] })
     );
-    show(<MyWaitlist phone="0191234567" />);
+    show(<MyWaitlist />);
     await act(async () => {});
     await act(async () => screen.getByRole("button", { name: "Leave" }).click());
     const dialog = screen.getByRole("dialog", { name: "Leave this waitlist?" });

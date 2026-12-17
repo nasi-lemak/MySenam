@@ -12,7 +12,6 @@ import type { UserBookingRow } from "@/lib/store";
 import { bookingPaidWords, bookingWhat, bookingWho } from "@/lib/booking-words";
 import { StatusPill } from "@/components/StatusPill";
 import "@/lib/phrases/booking";
-import "@/lib/phrases/account";
 
 export type BookingHistoryView = { open: boolean; showAll: boolean };
 const HISTORY_PREVIEW = 20;

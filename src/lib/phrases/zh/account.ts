@@ -143,8 +143,6 @@ const ZH: Record<keyof typeof account, string> = {
   "agenda.clashesWith": "与{what}（{when}）时间冲突",
   "agenda.clashesWithFor": "与{what}（{when}）时间冲突（{names}）",
   "agenda.clashSummary": "其中一些对同一人在同一时间，已标出。没有任何更改或取消：由您决定。",
-  "agenda.showAll": "显示全部 {n} 项",
-  "agenda.showFewer": "收起",
   "hub.money": "费用与余额",
   "hub.family": "家人",
   "hub.cancelled": "预订已取消。",

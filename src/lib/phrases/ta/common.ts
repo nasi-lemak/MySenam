@@ -1102,6 +1102,8 @@ const TA: Record<keyof typeof common, string> = {
   "arrival.underway": "நடைபெறுகிறது",
   "arrival.sessionDetails": "அமர்வு விவரங்கள்",
   "arrival.yourGame": "உங்கள் ஆட்டம்",
+  "agenda.showAll": "அனைத்து {n}-ஐயும் காட்டு",
+  "agenda.showFewer": "குறைவாகக் காட்டு",
   "arrival.parkingEntrance": "வாகன நிறுத்தம் மற்றும் நுழைவுத் தகவல்",
   "arrival.reported": "விளையாட்டு நிலையம் தெரிவித்த வசதிகள்",
   "arrival.parkingUnknown": "வாகன நிறுத்த விவரங்கள் வழங்கப்படவில்லை. புறப்படும் முன் நிலையத்திடம் கேளுங்கள்.",

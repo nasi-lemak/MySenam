@@ -1102,6 +1102,8 @@ const ZH: Record<keyof typeof common, string> = {
   "arrival.underway": "进行中",
   "arrival.sessionDetails": "活动详情",
   "arrival.yourGame": "您的球局",
+  "agenda.showAll": "显示全部 {n} 项",
+  "agenda.showFewer": "收起",
   "arrival.parkingEntrance": "停车及入口信息",
   "arrival.reported": "场馆提供的设施信息",
   "arrival.parkingUnknown": "尚未提供停车详情。出发前请向场馆确认。",

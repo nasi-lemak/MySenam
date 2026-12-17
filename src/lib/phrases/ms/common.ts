@@ -1106,6 +1106,8 @@ const MS: Record<keyof typeof common, string> = {
   "arrival.underway": "Sedang berlangsung",
   "arrival.sessionDetails": "Butiran sesi",
   "arrival.yourGame": "Permainan anda",
+  "agenda.showAll": "Tunjuk kesemua {n}",
+  "agenda.showFewer": "Tunjuk kurang",
   "arrival.parkingEntrance": "Maklumat parkir dan pintu masuk",
   "arrival.reported": "Kemudahan yang dinyatakan oleh premis",
   "arrival.parkingUnknown": "Butiran parkir tidak diberikan. Tanya pihak premis sebelum bertolak.",

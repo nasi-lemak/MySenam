@@ -150,8 +150,6 @@ export default english({
   "agenda.clashesWith": "Clashes with {what}, {when}",
   "agenda.clashesWithFor": "Clashes with {what}, {when} ({names})",
   "agenda.clashSummary": "Some of these are at the same time for the same person, and are marked. Nothing has been changed or cancelled: it is yours to choose.",
-  "agenda.showAll": "Show all {n}",
-  "agenda.showFewer": "Show fewer",
   "hub.money": "Money",
   "hub.family": "Family",
   "hub.cancelled": "Booking cancelled.",

@@ -15,13 +15,8 @@ import type { ArrivalVenue } from "@/lib/venue-arrival";
 import { ChangeTime } from "@/components/ChangeTime";
 import { BookAgain } from "@/components/BookAgain";
 import { SeriesRenew } from "@/components/SeriesRenew";
-import { SeriesCancel } from "@/components/SeriesCancel";
-import { WhoOwesYou } from "@/components/WhoOwesYou";
 import type { AccountBooking } from "@/lib/account-summary";
 import EntryPass from "@/components/EntryPass";
-import FamilySessions from "@/components/FamilySessions";
-import MyMakeups from "@/components/MyMakeups";
-import MyWaitlist from "@/components/MyWaitlist";
 import { CoachDifference, type CoachDifferenceItem } from "@/components/CoachDifference";
 import { AddExtras } from "@/components/AddExtras";
 import { BookingPayment, HoldNotice } from "@/components/BookingPayment";
@@ -56,6 +51,15 @@ import type { MyBookingStart } from "@/lib/my-booking-view";
 import type { VenueArrival as ArrivalGuidance } from "@/lib/venue-arrival";
 import { replacementSearchPath } from "@/app/search/search-address";
 import "@/lib/phrases/booking";
+import lazy from "next/dynamic";
+
+// Parts only a signed-in customer's own bookings show: loaded when one is on the page, not with My Booking itself
+// (tests/page-weight.test.ts). The family, make-up and waiting-list lists read their own data after the page opens.
+const SeriesCancelControl = lazy(() => import("@/components/SeriesCancelControl").then((m) => m.SeriesCancelControl));
+const WhoOwesYou = lazy(() => import("@/components/WhoOwesYou").then((m) => m.WhoOwesYou));
+const FamilySessions = lazy(() => import("@/components/FamilySessions"), { ssr: false });
+const MyMakeups = lazy(() => import("@/components/MyMakeups"), { ssr: false });
+const MyWaitlist = lazy(() => import("@/components/MyWaitlist"), { ssr: false });
 
 interface Result {
   booking: Booking;
@@ -725,27 +729,19 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           )}
           {ownBooking && b.seriesCode && b.status === "confirmed" && (
             <div className="mt-3" data-testid="booking-series-management">
-              {seriesOpen ? (
-                <SeriesCancel
-                  key={b.seriesCode}
-                  t={t}
-                  seriesCode={b.seriesCode}
-                  phone={ownBooking.phone}
-                  onClose={() => setSeriesOpen(false)}
-                  onDone={data => {
-                    const lines = [
-                      t("acct.cancelledLower") + ": " + data.cancelled,
-                      ...refundLines(t, data.refunds as Parameters<typeof refundLines>[1]),
-                      ...(data.left ?? []).map(w => t("series.leftOne", { date: w.date })),
-                    ];
-                    setSeriesNotice(lines.join(" · "));
-                    backToList();
-                    void refreshMine();
-                  }}
-                />
-              ) : (
-                <button type="button" className="min-h-11 rounded-lg border border-red-300 px-3 text-sm font-semibold text-danger" onClick={() => setSeriesOpen(true)}>{t("acct.cancelWholeSeries")}</button>
-              )}
+              <SeriesCancelControl
+                t={t}
+                seriesCode={b.seriesCode}
+                phone={ownBooking.phone}
+                open={seriesOpen}
+                onOpen={() => setSeriesOpen(true)}
+                onClose={() => setSeriesOpen(false)}
+                onDone={(notice) => {
+                  setSeriesNotice(notice);
+                  backToList();
+                  void refreshMine();
+                }}
+              />
             </div>
           )}
           {/* A weekly booking ending soon: renewed in one step, as a new weekly booking (components/SeriesRenew.tsx). */}

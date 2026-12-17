@@ -128,6 +128,8 @@ describe("the account page", () => {
           : u.startsWith("/api/my/bookings")
             ? json({ bookings, refunds: [] })
             : json({ passes: [], memberships: [], receipts: [], entries: [], venues: [], guests: [], people: [], invites: [], balance: 0, balances: [], vouchers: [] });
+    // Account opens on its overview and shows one view at a time (#104, docs/features/booking.md#the-account-page).
+    window.history.replaceState(null, "", "/account#coming-up");
     await show(<AccountHub />);
     const codes = within(screen.getByTestId("coming-up-bookings")).getAllByTestId(/^booking-card-/).map((e) => e.dataset.testid!.replace("booking-card-", ""));
     expect(codes).toEqual(["MS-SOON", "MS-CLASS", "MS-LATER"]);

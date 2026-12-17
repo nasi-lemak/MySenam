@@ -1117,6 +1117,8 @@ export default english({
   "arrival.underway": "In progress",
   "arrival.sessionDetails": "Session details",
   "arrival.yourGame": "Your game",
+  "agenda.showAll": "Show all {n}",
+  "agenda.showFewer": "Show fewer",
   "arrival.parkingEntrance": "Parking and entrance information",
   "arrival.reported": "Facilities reported by the venue",
   "arrival.parkingUnknown": "Parking details not provided. Ask the venue before travelling.",

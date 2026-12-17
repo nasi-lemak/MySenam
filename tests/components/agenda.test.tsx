@@ -78,6 +78,8 @@ const show = async (node: React.ReactNode, locale: Locale = "en") => {
 
 describe("your agenda", () => {
   it("is at the top of Coming up, in time order, each a link to its page saying what, when, where and for whom", async () => {
+    // Account opens on its overview and shows one view at a time (#104, docs/features/booking.md#the-account-page).
+    window.history.replaceState(null, "", "/account#coming-up");
     await show(<AccountHub initial={accountSummaryOf([], { agenda: week() })} />);
     const comingUp = document.querySelector("section#coming-up")!;
     const agenda = within(comingUp as HTMLElement).getByTestId("agenda");

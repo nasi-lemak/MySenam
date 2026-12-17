@@ -183,6 +183,8 @@ describe("the account page", () => {
             : u.startsWith("/api/my/bookings")
               ? json({ bookings, refunds: [] })
               : json({ passes: [], memberships: [], receipts: [], entries: [], venues: [], guests: [], people: [], invites: [], balance: 0, balances: [], vouchers: [] });
+    // Account opens on its overview and shows one view at a time (#104, docs/features/booking.md#the-account-page).
+    window.history.replaceState(null, "", "/account#coming-up");
     await show(<AccountHub />);
     // Only the class places still to come are asked about; one over is not.
     expect(calls.filter((c) => c.url.startsWith("/api/my/bookings/absence")).map((c) => c.url).sort()).toEqual(["/api/my/bookings/absence?bookingId=5", "/api/my/bookings/absence?bookingId=6"]);

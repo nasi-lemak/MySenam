@@ -264,10 +264,11 @@ describe("My Booking, signed in", () => {
       { code: booking.code, date: booking.date, startHour: 18, endHour: 19, outcome: "free", refund: 22, kept: 0, owed: 0 },
     ] }) : undefined;
     await show(<MyBookingClient start={myBookingStartOf({ mine: [owned], found: { ...found, booking }, via: "account" })} />);
-    expect(screen.getByTestId("who-owes-7")).toBeTruthy();
+    // The ledger and the series control load when shown (next/dynamic in MyBookingClient), so they are waited for.
+    expect(await screen.findByTestId("who-owes-7")).toBeTruthy();
     const series = within(screen.getByTestId("booking-series-management"));
-    await act(async () => void fireEvent.click(series.getByRole("button")));
-    expect(screen.getByTestId("series-cancel")).toBeTruthy();
+    await act(async () => void fireEvent.click(await series.findByRole("button")));
+    expect(await screen.findByTestId("series-cancel")).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: booking.date })).toBeTruthy();
     const preview = fetchMock.mock.calls.find(([url]) => url === "/api/bookings/cancel-series");
     expect(JSON.parse(preview?.[1]?.body ?? "{}")).toEqual({ seriesCode: "SR-TEST", phone: booking.phone, preview: true });

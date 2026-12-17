@@ -220,6 +220,17 @@ describe("on the account", () => {
       />
     );
     await settle();
+    // Account shows one view at a time (#104): Coming up holds the past list, Money the refunds; a visited view stays mounted.
+    await act(async () => {
+      window.location.hash = "coming-up";
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    await settle();
+    await act(async () => {
+      window.location.hash = "money";
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    await settle();
     const refunds = screen.getByTestId("account-refunds");
     const boxes = within(refunds).getAllByTestId("counter-refund");
     expect(boxes.map((b) => b.dataset.state)).toEqual(["owed", "refunded"]);

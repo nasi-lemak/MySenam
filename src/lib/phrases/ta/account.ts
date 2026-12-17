@@ -143,8 +143,6 @@ const TA: Record<keyof typeof account, string> = {
   "agenda.clashesWith": "{what} ({when}) உடன் நேரம் மோதுகிறது",
   "agenda.clashesWithFor": "{what} ({when}) உடன் நேரம் மோதுகிறது ({names})",
   "agenda.clashSummary": "இவற்றில் சில ஒரே நபருக்கு ஒரே நேரத்தில் உள்ளன, அவை குறிக்கப்பட்டுள்ளன. எதுவும் மாற்றப்படவோ ரத்து செய்யப்படவோ இல்லை: தேர்வு உங்களுடையது.",
-  "agenda.showAll": "அனைத்து {n}-ஐயும் காட்டு",
-  "agenda.showFewer": "குறைவாகக் காட்டு",
   "hub.money": "பணம்",
   "hub.family": "குடும்பம்",
   "hub.cancelled": "முன்பதிவு ரத்து செய்யப்பட்டது.",

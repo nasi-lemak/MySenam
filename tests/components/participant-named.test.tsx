@@ -77,6 +77,8 @@ describe("whose a booking is, on the customer's own pages", () => {
     routes["/api/my/passes"] = { passes: [] };
     routes["/api/my/venues"] = { venues: [] };
     routes["/api/my/guests"] = { invites: [] };
+    // Account opens on its overview and shows one view at a time (#104, docs/features/booking.md#the-account-page).
+    window.history.replaceState(null, "", "/account#coming-up");
     render(
       <LanguageProvider locale="en">
         <AccountHub />
@@ -93,6 +95,8 @@ describe("whose a booking is, on the customer's own pages", () => {
   it("past bookings on the account are a table on a wider screen and stacked cards on a phone, one set of rows either way", async () => {
     routes["/api/my/summary"] = accountSummaryOf([{ ...booking(null, "MS-PAST1"), date: addDays(todayISO(), -2), classId: null }], { user: MUM });
     for (const [k, v] of Object.entries({ "/api/my/people": { people: [], own: null }, "/api/my/waitlist": { entries: [] }, "/api/my/receipts": { receipts: [] }, "/api/my/passes": { passes: [] }, "/api/my/venues": { venues: [] }, "/api/my/guests": { invites: [] } })) routes[k] = v;
+    // Account opens on its overview and shows one view at a time (#104, docs/features/booking.md#the-account-page).
+    window.history.replaceState(null, "", "/account#coming-up");
     render(
       <LanguageProvider locale="en">
         <AccountHub />

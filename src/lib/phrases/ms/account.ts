@@ -145,8 +145,6 @@ const MS: Record<keyof typeof account, string> = {
   "agenda.clashesWith": "Bertembung dengan {what}, {when}",
   "agenda.clashesWithFor": "Bertembung dengan {what}, {when} ({names})",
   "agenda.clashSummary": "Ada yang pada masa yang sama untuk orang yang sama, dan ditandakan. Tiada apa-apa diubah atau dibatalkan: pilihan di tangan anda.",
-  "agenda.showAll": "Tunjuk kesemua {n}",
-  "agenda.showFewer": "Tunjuk kurang",
   "hub.money": "Wang",
   "hub.family": "Keluarga",
   "hub.cancelled": "Tempahan dibatalkan.",
