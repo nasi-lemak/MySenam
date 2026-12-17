@@ -297,6 +297,47 @@ describe("shares", () => {
     expect(row.due).toBe(3);
   });
 
+  it("does not reuse or count a checkout from a previous accepted place", async () => {
+    fakeBillplz();
+    const { game, booking: b } = await hostGame({ autoAccept: true, share: 3 });
+    const a = await player();
+    expect((await askToJoin(a, game.id)).ok).toBe(true);
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    const oldBill = lastBill();
+    expect((await leaveGame(a.id, game.id)).ok).toBe(true);
+    expect((await askToJoin(a, game.id)).ok).toBe(true);
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true, reused: false });
+    const currentBill = lastBill();
+    expect(currentBill).not.toBe(oldBill);
+    await settleBill({ billId: oldBill, paid: true, paidAt: null });
+    const db = getDb();
+    expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(oldBill)).toEqual({ due: 3 });
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 0 });
+    expect((await myGames(a.id)).playing[0].mine?.paid).toBe(false);
+    await settleBill({ billId: currentBill, paid: true, paidAt: null });
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 3 });
+    expect((await myGames(a.id)).playing[0].mine?.paid).toBe(true);
+  });
+
+  it("does not reuse or apply a legacy checkout without a reservation generation", async () => {
+    fakeBillplz();
+    const { game, booking: b } = await hostGame({ autoAccept: true, share: 3 });
+    const a = await player();
+    await askToJoin(a, game.id);
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    const legacy = lastBill();
+    const db = getDb();
+    await db.prepare("UPDATE online_payments SET game_share_generation = NULL WHERE bill_id = ?").run(legacy);
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true, reused: false });
+    const fresh = lastBill();
+    expect(fresh).not.toBe(legacy);
+    await settleBill({ billId: legacy, paid: true, paidAt: null });
+    expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(legacy)).toEqual({ due: 3 });
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 0 });
+    await settleBill({ billId: fresh, paid: true, paidAt: null });
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 3 });
+  });
+
   it("covering the whole court leave nothing for the host to pay", async () => {
     fakeBillplz();
     const { game, booking: b } = await hostGame({ autoAccept: true, spots: 1 });
