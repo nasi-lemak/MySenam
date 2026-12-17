@@ -39,7 +39,7 @@ import BookingHelp from "@/components/BookingHelp";
 import type { VenueContact as VenueContactInfo } from "@/lib/venue-contact";
 import { concessionWords } from "@/lib/concessions-shared";
 import type { RefundStatus } from "@/lib/payments";
-import { MyBookingsList } from "@/components/MyBookingsList";
+import { MyBookingsList, type BookingHistoryView } from "@/components/MyBookingsList";
 import { OpponentPanel } from "@/components/Opponents";
 import type { UserBookingRow } from "@/lib/store";
 import Link from "next/link";
@@ -119,6 +119,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   // Signed in: the account's bookings, listed so nobody types a code (null signed out), read with the page.
   const mine: UserBookingRow[] | null = start.mine;
   const signedIn = start.signedIn;
+  // Keep the user's history view while they open a booking and go back to the list.
+  const [historyView, setHistoryView] = useState<BookingHistoryView>({ open: false, showAll: false });
   // Signed out: the bookings this device made or opened, each by its own link (lib/device-bookings.ts).
   const [onDevice, setOnDevice] = useState<DeviceBooking[]>([]);
   // A link that opened nothing: said as the lookup by link says it.
@@ -422,7 +424,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       {/* The account's personal entry code for a venue's door or turnstile, where one takes it (ADR 0090). */}
       {signedIn && !result && <EntryPass />}
       {signedIn && !result && <YourUsual />}
-      {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
+      {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} history={historyView} onHistoryChange={setHistoryView} />}
       {signedIn === false && !result && onDevice.length > 0 && (
         <section className={`${PLAYER_PANEL} p-4`} data-testid="device-bookings">
           <h2 className="text-sm font-semibold text-slate-800">{t("mine.onDevice")}</h2>

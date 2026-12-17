@@ -6,11 +6,16 @@ import { isHeld } from "@/components/BookingPayment";
 import type { T } from "@/lib/i18n";
 import { shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
-import { stillToCome } from "@/lib/booking-order";
+import { stillToCome, upcomingSoonestFirst, pastNewestFirst } from "@/lib/booking-order";
+import { useState } from "react";
 import type { UserBookingRow } from "@/lib/store";
 import { bookingPaidWords, bookingWhat, bookingWho } from "@/lib/booking-words";
 import { StatusPill } from "@/components/StatusPill";
 import "@/lib/phrases/booking";
+import "@/lib/phrases/account";
+
+export type BookingHistoryView = { open: boolean; showAll: boolean };
+const HISTORY_PREVIEW = 20;
 
 /**
  * A signed-in customer's bookings on My Booking: the ones still to come,
@@ -22,14 +27,20 @@ import "@/lib/phrases/booking";
  * for (a child the account books for), what it is (the class, the lesson and
  * its coach, or the court) and how it is paid (lib/booking-words.ts).
  */
-export function MyBookingsList({ t, bookings, onOpen }: { t: T; bookings: UserBookingRow[]; onOpen: (b: UserBookingRow) => void }) {
-  const upcoming = bookings
-    .filter(stillToCome)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.startHour - b.startHour);
-  const earlier = bookings
-    .filter((b) => !upcoming.includes(b))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.startHour - a.startHour)
-    .slice(0, 20);
+export function MyBookingsList({ t, bookings, onOpen, history: controlledHistory, onHistoryChange }: {
+  t: T;
+  bookings: UserBookingRow[];
+  onOpen: (b: UserBookingRow) => void;
+  history?: BookingHistoryView;
+  onHistoryChange?: (next: BookingHistoryView) => void;
+}) {
+  const [localHistory, setLocalHistory] = useState<BookingHistoryView>({ open: false, showAll: false });
+  const history = controlledHistory ?? localHistory;
+  const changeHistory = onHistoryChange ?? setLocalHistory;
+  const upcoming = upcomingSoonestFirst(bookings.filter(stillToCome));
+  const upcomingIds = new Set(upcoming.map(b => b.id));
+  const earlier = pastNewestFirst(bookings.filter(b => !upcomingIds.has(b.id)));
+  const visibleEarlier = history.showAll ? earlier : earlier.slice(0, HISTORY_PREVIEW);
   return (
     <div className="space-y-4" data-testid="my-bookings">
       <section className="space-y-2">
@@ -52,15 +63,22 @@ export function MyBookingsList({ t, bookings, onOpen }: { t: T; bookings: UserBo
         )}
       </section>
       {earlier.length > 0 && (
-        <details className="border-t border-line pt-2">
-          <summary className="min-h-11 cursor-pointer py-2 font-semibold text-fg">{t("acct.pastTitle")}</summary>
+        <details className="border-t border-line pt-2" open={history.open} onToggle={e => {
+          if (e.currentTarget.open !== history.open) changeHistory({ ...history, open: e.currentTarget.open });
+        }} data-testid="booking-history">
+          <summary className="min-h-11 cursor-pointer py-2 font-semibold text-fg">{t("acct.pastTitle")} <span className="text-sm font-normal text-fg-muted">({earlier.length})</span></summary>
           <ul className="mt-2 space-y-2 pb-2">
-            {earlier.map((b) => (
+            {visibleEarlier.map((b) => (
               <li key={b.id}>
                 <Row t={t} b={b} onOpen={onOpen} />
               </li>
             ))}
           </ul>
+          {earlier.length > HISTORY_PREVIEW && (
+            <button type="button" className="min-h-11 px-2 font-medium text-primary underline" onClick={() => changeHistory({ ...history, showAll: !history.showAll })} data-testid="booking-history-expand">
+              {history.showAll ? t("agenda.showFewer") : t("agenda.showAll", { n: earlier.length })}
+            </button>
+          )}
         </details>
       )}
     </div>

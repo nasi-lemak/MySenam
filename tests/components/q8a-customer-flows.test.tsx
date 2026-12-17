@@ -257,6 +257,39 @@ describe("My Booking, signed in", () => {
     expect(window.location.pathname + window.location.search).toBe("/my-booking");
   });
 
+  it("makes all earlier bookings accessible and preserves the expanded history when returning from an old booking", async () => {
+    at("/my-booking");
+    const old = Array.from({ length: 25 }, (_, i) => listed({
+      id: i + 100, code: `MS-HIST${i}`, date: addDays(todayISO(), -i - 1),
+      status: i === 24 ? "cancelled" : "confirmed",
+    }));
+    const oldest = old[24];
+    route = u => u === "/api/bookings?code=MS-HIST24" ? json({
+      ...found, booking: oldest, link: "/my-booking?code=MS-HIST24&t=abc.def",
+    }) : undefined;
+    await show(<MyBookingClient start={myBookingStartOf({ mine: old })} />);
+    const history = screen.getByTestId("booking-history") as HTMLDetailsElement;
+    expect(history.open).toBe(false);
+    expect(history.querySelectorAll("[data-testid^='my-booking-MS-HIST']")).toHaveLength(20);
+    await act(async () => {
+      history.open = true;
+      fireEvent(history, new Event("toggle"));
+    });
+    expect(screen.queryByTestId("my-booking-MS-HIST24")).toBeNull();
+    await act(async () => void fireEvent.click(screen.getByTestId("booking-history-expand")));
+    expect(history.querySelectorAll("[data-testid^='my-booking-MS-HIST']")).toHaveLength(25);
+    expect(history.querySelectorAll("[data-testid^='my-booking-MS-HIST']")[24].getAttribute("data-testid")).toBe("my-booking-MS-HIST24");
+    await act(async () => void fireEvent.click(screen.getByTestId("my-booking-MS-HIST24")));
+    expect(called("/api/bookings?code=MS-HIST24")).toHaveLength(1);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /All my bookings/ })));
+    const returned = screen.getByTestId("booking-history") as HTMLDetailsElement;
+    expect(returned.open).toBe(true);
+    expect(returned.querySelectorAll("[data-testid^='my-booking-MS-HIST']")).toHaveLength(25);
+    await act(async () => void fireEvent.click(screen.getByTestId("booking-history-expand")));
+    expect(returned.querySelectorAll("[data-testid^='my-booking-MS-HIST']")).toHaveLength(20);
+    expect(called("/api/my/bookings")).toEqual([]);
+  });
+
   it("offers one of the account's own courts to find players for or to invite a group to; a lookup signed out does not", async () => {
     at("/my-booking");
     const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1), status: "confirmed" });

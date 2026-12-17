@@ -2615,7 +2615,11 @@ the account page, which holds everything for the account (*Open your account*),
 and still lists the account's bookings for the emails' links and for those who
 come here by habit (the same as [the account's](#bookings-on-the-account)), each
 saying who it is for, what it is and how it is paid: those still to
-come, soonest first, and past or cancelled ones below, folded. Each opens on the
+come, soonest first, and past or cancelled ones below, folded, newest first.
+The history shows its total count and the latest 20 initially, with *Show all*
+and *Show fewer* when there are more. The full authorised list already came
+with the server response; expanding it does not fetch it again. Returning
+from a booking detail preserves the open/expanded history view. Each opens on the
 same page, by its own code and the number it was booked with, with everything
 the page offers, and *All my bookings* goes back to the list. *Find a booking by
 its code* stays, folded, for one the account does not hold (made at the counter
