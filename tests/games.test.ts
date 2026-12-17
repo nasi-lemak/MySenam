@@ -36,6 +36,7 @@ import {
   openGame,
   setPlayerLevel,
   suggestedShare,
+  unpayShare,
 } from "../src/lib/games";
 import { savePaymentSettings, settleBill, startBookingPayment, startSharePayment } from "../src/lib/payments";
 import { eraseCustomer } from "../src/lib/privacy";
@@ -247,6 +248,32 @@ describe("shares", () => {
     await leaveGame(a.id, game.id);
     // The venue gives the 6 back, so it is not off the host's part any more.
     expect(await startBookingPayment({ codes: [b.code], phone: host.phone })).toMatchObject({ ok: true, amount: b.totalPrice });
+  });
+
+  it("only deducts the remaining share after a previously accounted partial refund", async () => {
+    fakeBillplz();
+    const { game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
+    const a = await player(), other = await player();
+    await askToJoin(a, game.id);
+    await startSharePayment(a, game.id);
+    const aBill = lastBill();
+    await settleBill({ billId: aBill, paid: true, paidAt: null });
+    await askToJoin(other, game.id);
+    await startSharePayment(other, game.id);
+    const otherBill = lastBill();
+    await settleBill({ billId: otherBill, paid: true, paidAt: null });
+    const db = getDb();
+    // Model a prior, already-accounted RM2 return, such as a partial chargeback.
+    // This is a ledger fixture, not a provider integration test.
+    await db.prepare("UPDATE online_payments SET refund_due = 2, refunded = 2 WHERE bill_id = ?").run(aBill);
+    await unpayShare(b.id, 2);
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 8 });
+    expect(await leaveGame(a.id, game.id)).toMatchObject({ ok: true });
+    expect(await db.prepare("SELECT refund_due::float AS due, refunded::float AS refunded FROM online_payments WHERE bill_id = ?").get(aBill)).toEqual({ due: 5, refunded: 2 });
+    expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(otherBill)).toEqual({ due: 0 });
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 5 });
+    expect(await leaveGame(a.id, game.id)).toMatchObject({ ok: false });
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 5 });
   });
 
   it("handed back after the host paid the rest online, leave the host owing just that share", async () => {
