@@ -234,6 +234,9 @@ export interface OpenGame {
   overCap?: { places: number; booked: number; inGame: number } | null;
   /** Whether the venue takes shares online. */
   payOnline: boolean;
+  sharePaymentMinutes?: number | null;
+  /** Current terms fingerprint, not an access token. */
+  joinTermsVersion?: string;
   /**
    * The court is paid in full (by the host, at the counter, or by shares that covered it): a game with a share takes no
    * more of them through the app, and says so (B113). Nothing is asked of the players still to pay, and nobody is told
@@ -286,6 +289,7 @@ interface GameRow {
   status: GameStatus;
   pay_online: boolean;
   court_paid: boolean;
+  share_payment_minutes: number | null;
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -329,7 +333,7 @@ const GAME_SELECT = `
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'offered') + ${pairHeld("g.id")} AS held,
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'waitlisted') AS waiting,
          g.visibility, g.waitlist, g.intensity, g.adults_only, g.series_id,
-         g.share::float AS share, g.auto_accept, g.note, g.title, g.format, g.equipment, g.status,
+         g.share::float AS share, g.auto_accept, g.note, g.title, g.format, g.equipment, g.status, g.share_payment_minutes,
          EXISTS (SELECT 1 FROM venue_payment_accounts a WHERE a.venue_id = v.id AND a.enabled = 1) AS pay_online,
          (b.payment_status = 'paid') AS court_paid
     FROM open_games g
@@ -342,7 +346,7 @@ const GAME_SELECT = `
     LEFT JOIN player_levels hl ON hl.user_id = g.host_id AND hl.sport = b.sport`;
 
 function toGame(r: GameRow): OpenGame {
-  return {
+  const game: OpenGame = {
     id: r.id,
     bookingId: r.booking_id,
     bookingCode: r.booking_code,
@@ -380,7 +384,23 @@ function toGame(r: GameRow): OpenGame {
     status: r.status,
     payOnline: Boolean(r.pay_online),
     courtPaid: Boolean(r.court_paid),
+    sharePaymentMinutes: r.share_payment_minutes == null ? null : Number(r.share_payment_minutes),
   };
+  game.joinTermsVersion = gameJoinTermsVersion(game);
+  return game;
+}
+
+/** Version of what the player is about to join; changes to availability alone do not invalidate it. */
+function gameJoinTermsVersion(g: OpenGame): string {
+  const share = g.courtPaid ? 0 : g.share;
+  return crypto.createHash("sha256").update(JSON.stringify(["game-join-v1", g.id, g.venueId, g.courtName, g.date, g.startHour, g.endHour, g.timeZone, share, g.courtPaid, share > 0 && g.payOnline, share > 0 && g.payOnline ? g.sharePaymentMinutes ?? null : null, g.autoAccept])).digest("hex");
+}
+
+const JOIN_TERMS_CHANGED = { error: "The game terms have changed or need review. Review them before joining.", code: "GAME_JOIN_TERMS_CHANGED", status: 409 } as const;
+type JoinReview = { termsVersion?: unknown; requireReview?: boolean };
+/** API callers require a version for a paid game. Trusted legacy internal calls remain compatible. */
+function joinTermsChanged(g: OpenGame, review: JoinReview): boolean {
+  return (review.termsVersion !== undefined || (review.requireReview && g.share > 0 && !g.courtPaid)) && review.termsVersion !== gameJoinTermsVersion(g) ? true : false;
 }
 
 /** The game open on a booking, where one is (not called off): its players pay their shares there, not by a split. */
@@ -1146,7 +1166,7 @@ export async function maySuggestOpenGame(user: { id: number; phone: string }, ga
  * one of its host's links. An invitation from the host is the host's yes; one
  * from another player still leaves a host who decides to decide.
  */
-export async function askToJoin(user: { id: number; phone: string }, gameId: number, opts: { link?: string } = {}): Promise<GameResult> {
+export async function askToJoin(user: { id: number; phone: string }, gameId: number, opts: { link?: string } & JoinReview = {}): Promise<GameResult> {
   const game = await gameById(gameId);
   if (!game) return { ok: false, error: "That game is not there any more.", status: 404 };
   if (game.hostId === user.id) return { ok: false, error: "It is your own game." };
@@ -1159,10 +1179,13 @@ export async function askToJoin(user: { id: number; phone: string }, gameId: num
   if (refused) return { ok: false, ...refused };
 
   const db = getDb();
-  const outcome = await withTransaction(async (): Promise<{ error: string } | { status: PlayerStatus; fromOffer: boolean }> => {
+  const outcome = await withTransaction(async (): Promise<{ error: string; code?: string; status?: number } | { status: PlayerStatus; fromOffer: boolean }> => {
     const places = await lockPlaces(gameId);
     if (!places || places.status !== "open") return { error: NOT_TAKING };
     if ((await pendingMove(gameId)) !== null) return { error: MOVING };
+    const current = await gameById(gameId);
+    if (!current) return { error: NOT_TAKING };
+    if (joinTermsChanged(current, opts)) return JOIN_TERMS_CHANGED;
     const existing = (await db
       .prepare(
         `SELECT id, status, invited_by, (expires_at IS NOT NULL AND expires_at < datetime('now')) AS lapsed
@@ -1202,7 +1225,7 @@ export async function askToJoin(user: { id: number; phone: string }, gameId: num
     else if (status === "requested") await tellHost(game, "asked");
     return { status, fromOffer };
   });
-  if ("error" in outcome) return { ok: false, error: outcome.error };
+  if ("error" in outcome) return { ok: false, error: outcome.error, code: outcome.code, status: outcome.status };
   return { ok: true, game: (await gameById(gameId))! };
 }
 
@@ -1227,7 +1250,7 @@ export const PAIR_PRIVATE = "In a private game the host invites each player: joi
  * private game. The friend's invitation counts against the requester's invitations of the day and the game's
  * invitations waiting for an answer, as any invitation does.
  */
-export async function joinWithFriend(user: { id: number; phone: string }, gameId: number, email: unknown): Promise<GameResult> {
+export async function joinWithFriend(user: { id: number; phone: string }, gameId: number, email: unknown, review: JoinReview = {}): Promise<GameResult> {
   const game = await gameById(gameId);
   if (!game) return { ok: false, error: "That game is not there any more.", status: 404 };
   if (game.hostId === user.id) return { ok: false, error: "It is your own game." };
@@ -1253,6 +1276,9 @@ export async function joinWithFriend(user: { id: number; phone: string }, gameId
     const places = await lockPlaces(gameId);
     if (!places || places.status !== "open") return { error: NOT_TAKING };
     if ((await pendingMove(gameId)) !== null) return { error: MOVING };
+    const current = await gameById(gameId);
+    if (!current) return { error: NOT_TAKING };
+    if (joinTermsChanged(current, review)) return JOIN_TERMS_CHANGED;
     const existing = (await db
       .prepare(
         `SELECT id, status, (expires_at IS NOT NULL AND expires_at < datetime('now')) AS lapsed FROM open_game_players WHERE game_id = ? AND user_id = ?`
