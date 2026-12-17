@@ -404,6 +404,33 @@ describe("the /games page, signed in", () => {
     expect(posts()).toEqual([]);
   });
 
+  it("reviews current online share refund terms and pays only after explicit confirmation", async () => {
+    mine.playing = [game({ id: 17, payOnline: true, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null } })];
+    const version = "a".repeat(64);
+    routes["POST /api/games/17"] = init => {
+      const body = JSON.parse(String(init?.body));
+      return body.action === "shareTerms" ? { body: { terms: {
+        version, policy: "full-refund-before-start-v1", share: 15, venueName: "Arena PJ",
+        courtName: "Court 2", date: day, startHour: 20, endHour: 22, timeZone: "Asia/Kuala_Lumpur", currency: "MYR",
+      } } } : { body: { ok: true } };
+    };
+    render(<GamesPage manageOnly />);
+    await settle();
+    const pay = () => within(screen.getByTestId("playing-17")).getByRole("button", { name: /Pay my/ });
+    await act(async () => fireEvent.click(pay()));
+    const dialog = screen.getByRole("dialog", { name: "Review payment and refund terms" });
+    expect(dialog.textContent).toContain("RM15.00");
+    expect(dialog.textContent).toContain("If you leave before the game starts");
+    expect(posts("/api/games/17").map(c => c.body)).toEqual([{ action: "shareTerms" }]);
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
+    expect(posts("/api/games/17")).toHaveLength(1);
+    await act(async () => fireEvent.click(pay()));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Agree and continue to payment" })));
+    expect(posts("/api/games/17").map(c => c.body)).toEqual([
+      { action: "shareTerms" }, { action: "shareTerms" }, { action: "pay", termsVersion: version, confirmed: true },
+    ]);
+  });
+
   it("tells a player in a game with no online payment to pay their share at the venue", async () => {
     mine.playing = [game({ id: 17, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null } })];
     render(<GamesPage manageOnly />);
