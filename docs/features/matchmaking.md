@@ -72,6 +72,16 @@ and only that (`src/lib/games.ts`).
   take payment online, shares are paid at the counter. The platform never
   holds anybody's money, nothing is charged because players match, and
   nothing moves between players.
+  Before joining, the shared summary and in-app join controls explain that
+  joining or asking to join does not charge the player, shares go to the venue,
+  leaving before the game starts makes a paid share owed back, and unfilled
+  places do not increase another player's share. If a game has an applicable
+  payment window, the stated deadline is the earlier of that window after
+  acceptance and the game's start. The summary describes acceptance as a held
+  place rather than confirmed payment. Free games and fully paid courts have
+  no paid-game disclosure, and counter-payment games have no online deadline.
+  The display does not enable the policy, record consent, change refunds, or
+  guarantee a place. Email-token invitation previews require separate review.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
