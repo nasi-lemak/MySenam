@@ -2516,7 +2516,7 @@ game filled in from the old one
 ### Your usual
 
 A signed-in customer who has played sees **Your usual**: on the home page
-straight after its search, at the top of *My Booking* and of the account page
+straight after its search, below the booking list on *My Booking*, and in Saved venues on the account page
 (`src/components/YourUsual.tsx`). On the home page its space (its heading and
 a card's height) is kept while it loads, so nothing below moves when it
 arrives; there its places scroll sideways on a phone. It is worked out from the account's own
@@ -2610,10 +2610,8 @@ customer is shown the way to their lists on the account page.
 
 ## Finding your booking
 
-**Signed in, nothing to type.** *My Booking* (`/my-booking`) first points to
-the account page, which holds everything for the account (*Open your account*),
-and still lists the account's bookings for the emails' links and for those who
-come here by habit (the same as [the account's](#bookings-on-the-account)), each
+**Signed in, nothing to type.** *My Booking* (`/my-booking`) starts with
+the account's bookings (the same as [the account's](#bookings-on-the-account)), each
 saying who it is for, what it is and how it is paid: those still to
 come, soonest first, and past or cancelled ones below, folded. Each opens on the
 same page, by its own code and the number it was booked with, with everything
@@ -2717,7 +2715,7 @@ first booking.
 
 ### Bookings on the account
 
-The account page (`/account`) is the customer's hub, in five parts on one page with a menu of them (a column beside the parts on a wide screen, links above them on a phone): *Coming up*, *Saved venues*, *Money*, *Family*, *Settings & data*. Each menu entry is a plain link to its part; the part a link or the URL fragment names is marked in the menu, and an older link to something inside a part (`#favourites`, `#profile`) goes to that part (`src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
+The account page (`/account`) is the customer's hub, in five focused views with a menu of them (a column beside the parts on a wide screen, links above them on a phone): *Coming up*, *Saved venues*, *Money*, *Family*, *Settings & data*. Each menu entry is a plain link to its part; only the selected part is visible, with Coming up the default, and the part a link or the URL fragment names is marked in the menu, and an older link to something inside a part (`#favourites`, `#profile`) goes to that part (`src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
 
 - **Coming up**: first [*Your agenda*](#your-agenda), everything with a time in one list; then the bookings, classes and
   lessons of everybody on the account, soonest first, each saying who it is for
@@ -2733,7 +2731,7 @@ The account page (`/account`) is the customer's hub, in five parts on one page w
   silent about her entries: the account keeps matches and past competitions, as before, and points to Play rather than
   repeat it; `tests/components/account-hub.test.tsx`). Above the parts, links to *My plans* and, in the marketplace
   outside a storefront, the saved plays of *Make it happen*.
-- **Saved venues**: favourites, *Your usual* and venues previously used.
+- **Saved venues**: favourites, private and members-only venues the account may access, and *Your usual* as a separate routine shortcut. Existing fragment links still work.
 - **Money**: a headline of credit by venue (*Arena credit RM35*), passes and memberships, or that there is none; then the
   credit, passes (each saying whose place it pays: *Pays Arjun's place only*, *Pays your own place only*, *Pays for a whole
   booking*), memberships (each saying what it gives, from the benefits it was sold with: *10% off courts · book 14 days ahead*,
@@ -2748,7 +2746,7 @@ The account page (`/account`) is the customer's hub, in five parts on one page w
 
 The top is drawn on the server from one summary (`GET /api/my/summary`, `src/lib/account-summary.ts`): the account, its
 bookings, its agenda, and the money and family headlines, so nothing on the page waits for "who is signed in" or another request first.
-Saved venues, Money, Family and Settings & data fetch their own detail only when they come within a screen of being seen, or a link asks for them
+Saved venues, Money, Family and Settings & data fetch their own detail when first selected or a link asks for them
 (`/account#money`, `#favourites`, `#people`, `#attendance-12`), in space kept for them so what follows does not jump as they fill: kept
 after the detail is drawn, while its parts ask for what they show, until it reaches the space or has stayed still for 1.5
 seconds (B137); a link to a

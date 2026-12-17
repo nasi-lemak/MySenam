@@ -119,7 +119,8 @@ describe("drawn with the booking, where the request proves it", () => {
     const list = await draw({}, owner.session);
     expect(list.start.found).toBeNull();
     expect(list.html).toContain(accountCode);
-    expect(list.html).toContain('data-testid="my-booking-to-account"');
+    expect(list.html).toContain('data-testid="my-bookings"');
+    expect(list.html).not.toContain('data-testid="my-booking-to-account"');
   });
 
   it("what it shows of the booking is what the signed-link lookup answers, but the link", async () => {

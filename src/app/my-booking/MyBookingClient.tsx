@@ -401,28 +401,16 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       <PlayerHeading title={t("mine.title")} description={signedIn ? t("mine.signedInIntro") : result ? undefined : t("mine.intro")} />
 
       {confirmDialog}
-      {/* Signed in, the account page holds everything (bookings for everybody on the account, money, family): pointed to
-          first (DSC-12). The list below stays for the emails' links and for those who come here by habit. */}
-      {signedIn && !result && (
-        <div className="rounded-xl border border-brand-200 bg-primary-soft p-4" data-testid="my-booking-to-account">
-          <p className="text-sm text-fg">{t("hub.toAccount")}</p>
-          <ButtonLink href="/account" variant="primary" size="lg" className="mt-3">
-            {t("hub.toAccountGo")}
-          </ButtonLink>
-        </div>
-      )}
       {/* Signed in and looking at one booking: the way back to all of them. */}
       {signedIn && result && (
         <button type="button" onClick={backToList} className={PLAYER_LINK}>
           ← {t("mine.allMine")}
         </button>
       )}
-      {/* Signed in: the account's bookings, each opening here (components/MyBookingsList.tsx). */}
-      {/* Where they usually play, a tap from booking it again (components/YourUsual.tsx). */}
-      {/* The account's personal entry code for a venue's door or turnstile, where one takes it (ADR 0090). */}
+      {/* Bookings are the primary task; entry and rebooking shortcuts remain available below. */}
+      {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
       {signedIn && !result && <EntryPass />}
       {signedIn && !result && <YourUsual />}
-      {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
       {signedIn === false && !result && onDevice.length > 0 && (
         <section className={`${PLAYER_PANEL} p-4`} data-testid="device-bookings">
           <h2 className="text-sm font-semibold text-slate-800">{t("mine.onDevice")}</h2>

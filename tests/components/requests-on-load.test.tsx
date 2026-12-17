@@ -174,7 +174,7 @@ describe("the account page and a venue's page, on loading (SYS-P3, FAM-15)", () 
     return log;
   }
 
-  it("the account asks who is signed in once (the header's), its bookings not at all, and each part's own detail at once, none waiting on another", async () => {
+  it("the account asks who is signed in once, uses its server summary, and does not fetch unopened views", async () => {
     const empty = { passes: [], memberships: [], receipts: [], entries: [], venues: [], guests: [], people: [], invites: [], balance: 0, balances: [], vouchers: [], sessions: [], copies: [], attendance: [] };
     const log = logged((path) => (path === "/api/auth/me" ? { user: { id: 7, name: "Aina Rahman" } } : empty));
     await act(async () =>
@@ -193,10 +193,10 @@ describe("the account page and a venue's page, on loading (SYS-P3, FAM-15)", () 
     expect(paths).not.toContain("/api/my/bookings");
     // The agenda comes in the summary (PLY-13): no request of its own.
     expect(paths.filter((p) => p.includes("agenda"))).toEqual([]);
-    // Every part's first request started before any of them had finished: no waterfall.
-    const firsts = log.filter((e, i) => log.findIndex((f) => f.path === e.path) === i);
-    expect(firsts.length).toBeGreaterThan(3);
-    expect(Math.max(...firsts.map((e) => e.at))).toBeLessThan(Math.min(...firsts.map((e) => e.done!)));
+    // Unopened account views must not issue their detail requests.
+    expect(paths).not.toContain("/api/my/wallet");
+    expect(paths).not.toContain("/api/my/people");
+    expect(paths).not.toContain("/api/my/favourites?detail=1");
   });
 
   it("a venue's page asks who is signed in once, the header's, before the booking form is opened", async () => {
@@ -386,7 +386,8 @@ describe("requests that can wait or go (B98)", () => {
       )
     );
     await settle();
-    expect(screen.getByTestId("my-booking-to-account")).toBeTruthy();
+    expect(screen.queryByTestId("my-booking-to-account")).toBeNull();
+    expect(screen.getByTestId("my-bookings")).toBeTruthy();
     // The header's one question is its own; the page asks nothing (B98).
     expect(urls.filter((u) => u.startsWith("/api/auth/me"))).toHaveLength(1);
     expect(urls.filter((u) => u.startsWith("/api/my/bookings"))).toEqual([]);

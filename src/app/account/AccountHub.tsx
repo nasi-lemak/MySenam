@@ -261,7 +261,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
       {confirmDialog}
 
       {/* What is coming up, for everybody on the account: what the page is opened for most. */}
-      <section id="coming-up" aria-labelledby="coming-up-title" className="scroll-mt-4 space-y-4">
+      <section id="coming-up" hidden={activeSection !== "coming-up"} aria-labelledby="coming-up-title" className="scroll-mt-4 space-y-4">
         <h2 id="coming-up-title" className="text-xl font-bold text-fg">
           {t("hub.comingUp")}
         </h2>
@@ -383,17 +383,19 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
         <PastCompetitions />
       </section>
 
-      <LazySection id="saved-venues" title={t("hub.savedVenues")} anchors={["favourites", "your-usual"]} reserve={180}>
+      <LazySection id="saved-venues" active={activeSection === "saved-venues"} title={t("hub.savedVenues")} anchors={["favourites", "your-usual"]} reserve={180}>
         <div className="space-y-6">
           <FavouriteVenues />
-          <YourUsual />
           <MyVenues />
+          {/* Preserve the legacy routine fragment and keep private access distinct from recommendations. */}
+          <div id="your-usual" className="scroll-mt-4"><YourUsual /></div>
         </div>
       </LazySection>
 
       {/* What they hold: credit by venue, passes, memberships, receipts. */}
       <LazySection
         id="money"
+        active={activeSection === "money"}
        
         title={t("hub.money")}
         reserve={240 + headlines.credit.length * 32 + headlines.passes * 180 + headlines.memberships * 150 + (headlines.receipts > 0 ? 200 : 0)}
@@ -454,6 +456,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
       {/* Who they book for: one card per person, the consequential choices in a sheet; forms folded until asked for. */}
       <LazySection
         id="family"
+        active={activeSection === "family"}
        
         title={t("hub.family")}
         anchors={["people", "attendance", "pmy-guardian"]}
@@ -474,7 +477,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
       </LazySection>
 
       {/* Their details, password, approvals, news and data: kept apart from what they came to do. */}
-      <LazySection id="settings" title={t("hub.settings")} anchors={["profile", "sporting-preferences"]} reserve={520}>
+      <LazySection id="settings" active={activeSection === "settings"} title={t("hub.settings")} anchors={["profile", "sporting-preferences"]} reserve={520}>
         <div className="space-y-6">
           <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
             <Profile t={t} user={user} phone={phone} gender={gender} />

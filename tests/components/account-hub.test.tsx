@@ -146,20 +146,32 @@ describe("focused account views", () => {
     ]) expect(accountSectionForHash(hash)).toBe(view);
   });
 
-  it("keeps a new customer's first screen on discovery, every part on the one page, the menu marking the part asked for", async () => {
-    // The released hub: its parts on one page (the drafts' focused views, one part shown at a time, were not kept;
-    // docs/audits/draft-reconciliation-2026-12-16.md).
+  it("keeps discovery on the default view and shows only the requested account part", async () => {
     await show(<AccountHub initial={accountSummaryOf([])} />);
     expect(screen.getByTestId("account-activity-empty").textContent).toContain("Ready for your first activity?");
     expect(screen.getByRole("link", { name: "Book a court" }).getAttribute("href")).toBe("/");
-    expect(screen.getByTestId("hub-money").hasAttribute("hidden")).toBe(false);
+    expect(screen.getByTestId("hub-money").hasAttribute("hidden")).toBe(true);
     await act(async () => {
       window.location.hash = "money";
       window.dispatchEvent(new Event("hashchange"));
     });
     await settle();
     expect(screen.getByRole("link", { name: "Money" }).getAttribute("aria-current")).toBe("location");
-    expect(document.getElementById("coming-up")?.hidden).toBe(false);
+    expect(document.getElementById("coming-up")?.hidden).toBe(true);
+    expect(screen.getByTestId("hub-money").hidden).toBe(false);
+  });
+
+  it("opens the saved-venues deep link without showing bookings and retains private venue access", async () => {
+    window.history.replaceState(null, "", "/account#saved-venues");
+    route = (u) => u === "/api/my/venues" ? json({ venues: [{ id: 27, name: "Residents Court", area: "PJ" }] }) : undefined;
+    await show(<AccountHub initial={accountSummaryOf([row()])} />);
+    await settle();
+    expect(screen.getByTestId("hub-saved-venues").hidden).toBe(false);
+    expect(document.getElementById("coming-up")?.hidden).toBe(true);
+    expect(screen.getByTestId("hub-money").hidden).toBe(true);
+    expect(screen.getByRole("link", { name: /Residents Court/ }).getAttribute("href")).toBe("/venue/27");
+    expect(screen.getByRole("link", { name: "Saved venues" }).getAttribute("aria-current")).toBe("location");
+    expect(fetched("/api/my/wallet")).toBe(0);
   });
 });
 
