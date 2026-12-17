@@ -1961,8 +1961,10 @@ export async function expireHolds(): Promise<{ invitations: number; offers: numb
 export async function expireSharePaymentHolds(): Promise<number> {
   const db = getDb();
   const due = (await db.prepare(
-    `SELECT DISTINCT game_id FROM open_game_players WHERE status = 'accepted' AND paid_at IS NULL
-       AND share_payment_deadline <= now() ORDER BY game_id LIMIT 100`
+    `SELECT DISTINCT p.game_id FROM open_game_players p
+       JOIN open_games g ON g.id = p.game_id JOIN bookings b ON b.id = g.booking_id
+       WHERE p.status = 'accepted' AND p.paid_at IS NULL AND p.share_payment_deadline <= now()
+         AND g.status <> 'cancelled' AND b.status = 'confirmed' ORDER BY p.game_id LIMIT 100`
   ).all()) as { game_id: number }[];
   let count = 0;
   for (const row of due) {
