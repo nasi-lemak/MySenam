@@ -72,6 +72,16 @@ and only that (`src/lib/games.ts`).
   take payment online, shares are paid at the counter. The platform never
   holds anybody's money, nothing is charged because players match, and
   nothing moves between players.
+  Before voluntarily leaving an accepted place, the player's workspace shows
+  the additional refund liability for their recorded online share, including
+  a warning for pending checkout attempts. Extras and counter payments are
+  excluded from this preview. It is not a promise of immediate payment.
+  The leave API requires a reviewed version where an online share refund or
+  pending checkout is present and rechecks it under the game lock before
+  writing. A changed payment or session requires another review. Nothing in
+  this preview changes the existing full-refund rule for pre-start departures,
+  removals or cancellation. Late retention and replacement funding require
+  separate approved accounting and cancellation terms.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
