@@ -72,6 +72,18 @@ and only that (`src/lib/games.ts`).
   take payment online, shares are paid at the counter. The platform never
   holds anybody's money, nothing is charged because players match, and
   nothing moves between players.
+  **Proposed replacement reversal handling (not active):** an earned original
+  refund must remain owed even if a replacement withdraws, is removed or loses
+  a payment dispute. The replacement keeps their own ordinary refund rights;
+  a no-show alone does not create a new financial deduction. The internal
+  read-only reversal review in `lib/game-replacement-refund-reversals.ts`
+  compares the allocation against both payments and the current booking,
+  flags missing refund obligations and open disputes, and reports replacement
+  funding loss separately from the current host balance. Never add that loss
+  to an already adjusted balance. Recorded refunds can include pending claims;
+  the review does not confirm provider delivery or repair the ledger. There
+  is no live allocation writer or new reversal hook. Chained replacements,
+  claim reconciliation and receipt handling remain activation blockers.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
