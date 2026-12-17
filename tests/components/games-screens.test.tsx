@@ -252,6 +252,7 @@ describe("the /games page, signed in", () => {
     expect(within(screen.getByTestId("game-15")).getByRole("link", { name: /Your game/ }).getAttribute("href")).toBe("/games/mine?game=15");
     expect(within(screen.getByTestId("game-16")).getByText(/Asked: waiting for Aina/)).toBeTruthy();
     expect(label(16)).toEqual(["Withdraw"]);
+    screen.getByTestId("game-discovery-more").setAttribute("open", "");
     expect(screen.getByRole("link", { name: "Playing preferences" })).toBeTruthy();
   });
 

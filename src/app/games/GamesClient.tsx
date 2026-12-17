@@ -137,6 +137,8 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
   const [hostMode, setHostMode] = useState(hostOnly);
   const [hostReady, setHostReady] = useState(false);
   const [hostLoadFailed, setHostLoadFailed] = useState(false);
+  const [weeklyLoadFailed, setWeeklyLoadFailed] = useState(false);
+  const [discoveryFailed, setDiscoveryFailed] = useState(false);
   const [hostNext, setHostNext] = useState("/games/host");
   const [createdHref, setCreatedHref] = useState<string | null>(null);
   const [manageNext, setManageNext] = useState("/games/mine");
@@ -221,29 +223,47 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     if (hostMode || manageOnly) {
       // Task-specific screens do not need discovery, suggestions or player levels.
       setHostLoadFailed(false);
+      setWeeklyLoadFailed(false);
       try {
         const res = await fetch("/api/my/games", { cache: "no-store" });
+        if (run !== discoveryRun.current) return;
         if (res.status === 401) {
           setSignedIn(false);
           setMine(null);
+          setSeries([]);
+          setWeeklyBookings([]);
         } else if (res.ok) {
-          setMine(await readJson(res));
+          const data = await readJson(res);
+          if (!Array.isArray(data?.hosting) || !Array.isArray(data?.playing)) throw new Error("Invalid personal games");
+          if (run !== discoveryRun.current) return;
+          setMine(data);
           setSignedIn(true);
+          setHostReady(true);
           if (manageOnly && manageId === null) {
-            const weekly = await fetch("/api/games/series", { cache: "no-store" });
-            if (!weekly.ok) throw new Error("Weekly games unavailable");
-            const data = await readJson(weekly);
-            setSeries(data.series ?? []);
-            setWeeklyBookings(data.weeklyBookings ?? []);
+            try {
+              const weekly = await fetch("/api/games/series", { cache: "no-store" });
+              if (!weekly.ok) throw new Error("Weekly games unavailable");
+              const data = await readJson(weekly);
+              if (run !== discoveryRun.current) return;
+              setSeries(data.series ?? []);
+              setWeeklyBookings(data.weeklyBookings ?? []);
+            } catch {
+              if (run !== discoveryRun.current) return;
+              setSeries([]);
+              setWeeklyBookings([]);
+              setWeeklyLoadFailed(true);
+            }
           }
         } else setHostLoadFailed(true);
       } catch {
-        setHostLoadFailed(true);
+        if (run === discoveryRun.current) setHostLoadFailed(true);
       } finally {
-        setHostReady(true);
+        if (run === discoveryRun.current) setHostReady(true);
       }
       return;
     }
+    setDiscoveryFailed(false);
+    try {
     const params = new URLSearchParams();
     if (sport) params.set("sport", sport);
     if (date) params.set("date", date);
@@ -256,8 +276,9 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     narrowingParams({ venue, price, places }, params);
     const res = await fetch(`/api/games?${params}`, { cache: "no-store" });
     const data = await readJson(res);
+    if (!res.ok || !Array.isArray(data?.games)) throw new Error("Discovery unavailable");
     if (run !== discoveryRun.current) return;
-    setGames(data.games ?? []);
+    setGames(data.games);
     setDays(data.days ?? null);
     setVenues(Array.isArray(data.venues) ? data.venues : []);
     setSignedIn(Boolean(data.signedIn));
@@ -270,11 +291,16 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
       // Discovery needs levels for joining advice, not the personal roster or weekly series.
       // Only an explicitly opened game needs the viewer's own card (roll call, invitation, payment, etc.).
       const [l, m] = await Promise.all([
-        fetch("/api/my/levels", { cache: "no-store" }),
+        fetch("/api/my/levels", { cache: "no-store" }).catch(() => null),
         named ? fetch("/api/my/games", { cache: "no-store" }) : Promise.resolve(null),
       ]);
       if (run !== discoveryRun.current) return;
-      if (l.ok) setLevels((await readJson(l)).levels);
+      if (l?.ok) {
+        const data = await readJson(l).catch(() => null);
+        if (run !== discoveryRun.current) return;
+        if (data?.levels) setLevels(data.levels);
+      }
+      if (named && !m?.ok) throw new Error("Personal game unavailable");
       if (m?.ok) {
         const myGames = await readJson(m);
         if (run !== discoveryRun.current) return;
@@ -293,6 +319,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     } else if (named) {
       setFocus(null);
       const one = await fetch(`/api/games/${sharedId}${link ? `?link=${encodeURIComponent(link)}` : ""}`, { cache: "no-store" });
+      if (!one.ok && ![401, 403, 404].includes(one.status)) throw new Error("Shared game unavailable");
       const game = one.ok ? (await readJson(one)).game : null;
       if (run !== discoveryRun.current) return;
       setShared(game ? { game, ...(link ? { link } : {}) } : null);
@@ -303,10 +330,18 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
       setSharedMissing(null);
     }
     setRefreshKey((k) => k + 1);
+    } catch {
+      if (run !== discoveryRun.current) return;
+      setShared(null);
+      setSharedMissing(null);
+      setFocus(null);
+      setDiscoveryFailed(true);
+    }
   }, [sport, date, level, who, near, venue, price, places, ready, hostMode, manageOnly, manageId, sharedQuery]);
 
   useEffect(() => {
     void load();
+    return () => { discoveryRun.current++; };
   }, [load]);
 
   useEffect(() => {
@@ -455,12 +490,13 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
         ) : (
           <>
             {(hasGames || hasMarks) && selected && <MyGames t={t} mine={selected} act={act} refresh={load} focus={manageId} focusedManagement={manageId !== null} personalWorkspace say={(msg, err) => (err ? fail(err) : msg ? tell(msg) : setNotice(null))} />}
-            {!hasGames && !hasMarks && (manageId !== null || series.length === 0) && (
+            {!hasGames && !hasMarks && !weeklyLoadFailed && (manageId !== null || series.length === 0) && (
               <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm" data-testid="my-games-empty">
                 <p>{t(manageId === null ? "games.mineEmpty" : "games.mineMissing")}</p>
                 <Link href={manageId === null ? "/games" : "/games/mine"} className="mt-2 inline-block text-brand-700 underline">{t(manageId === null ? "games.title" : "games.mineTitle")}</Link>
               </div>
             )}
+            {manageId === null && weeklyLoadFailed && <div className="space-y-2 rounded-lg border border-line p-3 text-sm" data-testid="weekly-load-error"><p role="alert">{t("err.SITE_BUSY")}</p><button type="button" className="min-h-11 text-brand-700 underline" onClick={() => void load()}>{t("error.retry")}</button></div>}
             {manageId === null && weeklyManagement}
           </>
         )}
@@ -540,6 +576,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
 
       {/* A game named in the address, with all it takes to decide (components/games/GameSummary.tsx). Someone else's game,
           opened from a link to it: a booking at the venue from here came by a shared link (lib/booking-source.ts). */}
+      {discoveryFailed && <div className="space-y-2 rounded-lg border border-line p-3 text-sm" data-testid="discovery-load-error"><p role="alert">{t("err.SITE_BUSY")}</p><button type="button" className="min-h-11 text-brand-700 underline" onClick={() => void load()}>{t("error.retry")}</button></div>}
       {shared && (
         <GameSummary
           t={t}
@@ -650,7 +687,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
         </div>
       )}
 
-      {games === null ? null : games.length === 0 ? (
+      {discoveryFailed || games === null ? null : games.length === 0 ? (
         // Nothing at all to join, or nothing for these choices: said differently, with a way on from each (brief §27).
         narrowed({ sport, date, level, who, near, venue, price, places }) ? (
           <EmptyState
@@ -1762,6 +1799,7 @@ function OpenOne({
 
   useEffect(() => {
     // Come from a booking ("find players or invite your group"), or from "Host a game": that booking chosen, and the form in view.
+    let active = true;
     const params = new URLSearchParams(window.location.search);
     const named = params.get("booking");
     if (named) setCode(named.toUpperCase());
@@ -1777,7 +1815,7 @@ function OpenOne({
         .then((r) => (r.ok ? readJson(r) : null))
         .then((d) => {
           const was = d?.settings as AgainSettings | undefined;
-          if (!was) return;
+          if (!active || !was) return;
           setAgain(was);
           setSpots(was.spots);
           setLevel(was.level ?? "");
@@ -1793,6 +1831,7 @@ function OpenOne({
           setKit(was.equipment);
         })
         .catch(() => {});
+    return () => { active = false; };
   }, []);
 
   const upcoming = rankHostBookings(bookings, hostable ?? [], hosted, sport, new Date())
@@ -1811,18 +1850,19 @@ function OpenOne({
     setShare(planBooking !== null ? "0" : "");
     setWeekly(false);
     setInviteAgain(false);
+    setGroupId("");
   }
   // A booking already paid in full takes no shares (B113): the game is free to join, and the form says so.
   const courtPaid = chosen?.paymentStatus === "paid";
-  // Split the court evenly among everybody playing, to the 50 sen.
-  const suggested = chosen && !courtPaid ? Math.ceil((chosen.totalPrice / (spots + 1)) * 2) / 2 : 0;
+  // Never more places than this booking takes (B114, B151), whatever the old game had.
+  const spotsSent = chosen?.mostSpots ? Math.min(spots, chosen.mostSpots) : spots;
+  // Explain and send the same share, using the actual capped number of players.
+  const suggested = chosen && !courtPaid ? Math.ceil((chosen.totalPrice / (spotsSent + 1)) * 2) / 2 : 0;
   // The formats and kit the booking's activity offers; one chosen for another activity is not sent.
   const formats = chosen ? gameFormatsFor(chosen.sport) : [];
   const kits = chosen ? gameKitFor(chosen.sport) : [];
   const formatSent = format && formats.includes(format) ? format : null;
   const kitSent = kit.filter((k) => kits.includes(k));
-  // Never more places than this booking takes (B114, B151), whatever the old game had.
-  const spotsSent = chosen?.mostSpots ? Math.min(spots, chosen.mostSpots) : spots;
   const weeklyGame = Boolean(weekly && chosen?.seriesCode);
   const invitingAgain = again !== null && again.players > 0 && inviteAgain;
   const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";

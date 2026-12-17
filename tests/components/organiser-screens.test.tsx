@@ -401,3 +401,19 @@ describe("focused game recruitment", () => {
     expect(screen.getByRole("alert").textContent).toContain("Invitation refused.");
   });
 });
+
+describe("personal games partial failure", () => {
+  it("keeps valid personal games visible if weekly management fails and allows retry", async () => {
+    mine.hosting = [game({ id: 31 })];
+    routes["/api/games/series"] = { status: 503, body: {} };
+    render(<GamesPage manageOnly />);
+    await settle();
+    expect(screen.getByTestId("hosted-31")).toBeTruthy();
+    expect(screen.getByTestId("weekly-load-error")).toBeTruthy();
+    routes["/api/games/series"] = { body: { series: [], weeklyBookings: [] } };
+    await act(async () => fireEvent.click(within(screen.getByTestId("weekly-load-error")).getByRole("button")));
+    await settle();
+    expect(screen.queryByTestId("weekly-load-error")).toBeNull();
+    expect(screen.getByTestId("hosted-31")).toBeTruthy();
+  });
+});

@@ -15,7 +15,10 @@ export const dynamic = "force-dynamic";
  * address (`all` included) is the page's own to read, as before.
  */
 export default async function GamesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const asked = (await searchParams).sport;
+  const query = await searchParams;
+  const asked = query.sport;
+  // A different shared/hosting task on the same pathname must not retain the previous game or draft.
+  const task = JSON.stringify([query.game, query.link, query.booking, query.again, query.groupPlan]);
   let defaultSport = "";
   if (asked === undefined) {
     const jar = await cookies();
@@ -27,5 +30,5 @@ export default async function GamesPage({ searchParams }: { searchParams: Promis
     defaultSport =
       (await playSportDefault({ viewerId: user?.id ?? null, cookie: jar.get(PLAY_SPORT_COOKIE)?.value ?? null, offered, kind: "games" }).catch(() => null))?.sport ?? "";
   }
-  return <GamesClient defaultSport={defaultSport} />;
+  return <GamesClient key={task} defaultSport={defaultSport} />;
 }

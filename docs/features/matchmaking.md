@@ -1775,3 +1775,23 @@ Which parts are verified, and how, is in
 - Messages between players are built ([messages](player-messages.md)); group news is a
   proposal in the [roadmap](../roadmap/roadmap.md). Persistent teams are built: see
   [teams](tournaments.md#teams); earned levels are built ([above](#earned-levels)).
+
+### Focused games integration review (17 December 2026)
+
+PRs #95–100 are a six-commit stack on the newer default branch. PR #101 is
+on #94, a separate older arrival stack. They are not a single linear release:
+the comparison reports divergent histories, with an earlier common ancestor.
+Integrate changes against the current release base, not by replacing entire
+files from the older branch. In particular reconcile account, booking and
+Play surfaces, booking confirmation, phrase dictionary layout, and the
+matchmaking/feature-status documentation. Preserve newer group-plan, booking
+and payment rules and the independent arrival/provider work.
+
+This hardening round isolates weekly management failures from personal game
+reads, distinguishes service failures from missing invitations, ignores stale
+responses, remounts the focused task for a new booking/game URL, and computes
+the suggested share from the actual capped number of players. Switching the
+court also clears the selected group. No test execution is claimed. Verify
+typecheck, lint, phrase completeness, PGlite and PostgreSQL suites, and the
+browser matchmaking, group plan, booking/reschedule and arrival journeys on a
+single integrated branch before deployment.

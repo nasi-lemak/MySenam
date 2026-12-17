@@ -568,3 +568,20 @@ describe("booking recommendations for hosting", () => {
     expect(screen.getByTestId("host-selected-booking").textContent).toContain("Selected booking");
   });
 });
+
+describe("discovery partial failure", () => {
+  it("does not mistake a failed shared-game lookup for an invalid invitation", async () => {
+    window.history.replaceState(null, "", "/games?game=77&link=secret");
+    routes["/api/games"] = { body: { games: [], signedIn: false } };
+    routes["/api/games/77"] = { status: 503, body: {} };
+    render(<GamesPage />);
+    await settle();
+    expect(screen.getByTestId("discovery-load-error")).toBeTruthy();
+    expect(screen.queryByTestId("shared-missing")).toBeNull();
+    routes["/api/games/77"] = { body: { game: game({ id: 77 }) } };
+    await act(async () => fireEvent.click(within(screen.getByTestId("discovery-load-error")).getByRole("button")));
+    await settle();
+    expect(screen.getByTestId("shared-game")).toBeTruthy();
+    expect(screen.queryByTestId("discovery-load-error")).toBeNull();
+  });
+});
