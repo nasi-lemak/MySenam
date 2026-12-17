@@ -2018,7 +2018,8 @@ export async function startSharePayment(user: { id: number; name: string; phone:
   const db = getDb();
   const row = (await db
     .prepare(
-      `SELECT p.id AS player_id, p.status, p.paid_at, g.share::float AS share, b.id AS booking_id, b.code,
+      `SELECT p.id AS player_id, p.status, p.paid_at,
+              COALESCE(p.share_payment_deadline <= now(), false) AS deadline_passed, g.share::float AS share, b.id AS booking_id, b.code,
               b.status AS booking_status, b.payment_status, c.venue_id, c.name AS court_name, b.date, b.start_min, b.end_min
          FROM open_game_players p
          JOIN open_games g ON g.id = p.game_id
@@ -2031,6 +2032,7 @@ export async function startSharePayment(user: { id: number; name: string; phone:
         player_id: number;
         status: string;
         paid_at: string | null;
+        deadline_passed: boolean;
         share: number;
         booking_id: number;
         code: string;
@@ -2054,6 +2056,8 @@ export async function startSharePayment(user: { id: number; name: string; phone:
     return { ok: false, error: `${venue.name} is not taking payment online at the moment.`, status: 409 };
   const account = await venueAccount(row.venue_id);
   if (!account) return { ok: false, error: `${venue.name} does not take payment online. Pay at the venue.`, status: 409 };
+
+  if (row.deadline_passed) return { ok: false, error: "Your payment deadline has passed.", status: 409 };
 
   const reusable = (await db
     .prepare(
@@ -2096,14 +2100,15 @@ async function settleShare(row: PaymentRow): Promise<void> {
   const target = (await db
     .prepare(
       `SELECT p.id, p.status, b.id AS booking_id, b.status AS booking_status, b.payment_status,
+              COALESCE(p.share_payment_deadline <= now(), false) AS deadline_passed,
               b.total_price::float AS total_price, b.shares_paid::float AS shares_paid
          FROM open_game_players p JOIN open_games g ON g.id = p.game_id JOIN bookings b ON b.id = g.booking_id
         WHERE p.id = ?`
     )
     .get(row.game_player_id)) as
-    | { id: number; status: string; booking_id: number; booking_status: string; payment_status: string; total_price: number; shares_paid: number }
+    | { id: number; status: string; booking_id: number; booking_status: string; payment_status: string; total_price: number; shares_paid: number; deadline_passed: boolean }
     | undefined;
-  if (!target || target.status !== "accepted" || target.booking_status !== "confirmed" || target.payment_status === "paid") {
+  if (!target || target.status !== "accepted" || target.deadline_passed || target.booking_status !== "confirmed" || target.payment_status === "paid") {
     await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(row.id);
     return;
   }
