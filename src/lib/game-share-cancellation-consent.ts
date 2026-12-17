@@ -66,7 +66,7 @@ export async function reviewGameShareTerms(userId: number, gameId: number): Prom
  */
 export async function recordGameShareConsent(
   userId: number, gameId: number, version: unknown, confirmed: unknown
-): Promise<Snapshot | null> {
+): Promise<(Snapshot & { consentId: number }) | null> {
   if (confirmed !== true || typeof version !== "string" || !/^[0-9a-f]{64}$/.test(version)) return null;
   return withTransaction(async () => {
     const db = getDb();
@@ -78,6 +78,10 @@ export async function recordGameShareConsent(
       `INSERT INTO game_share_cancellation_consents (player_id, share_generation, terms_version, policy_version, terms_snapshot)
        VALUES (?, ?, ?, ?, ?) ON CONFLICT (player_id, share_generation, terms_version) DO NOTHING`
     ).run(s.playerId, s.generation, version, s.policy, JSON.stringify(s));
-    return s;
+    const saved = (await db.prepare(
+      "SELECT id FROM game_share_cancellation_consents WHERE player_id = ? AND share_generation = ? AND terms_version = ?"
+    ).get(s.playerId, s.generation, version)) as { id: number } | undefined;
+    if (!saved) throw new Error("SHARE_CONSENT_NOT_RECORDED");
+    return { ...s, consentId: saved.id };
   });
 }
