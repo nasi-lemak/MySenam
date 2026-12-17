@@ -29,6 +29,7 @@ import {
   editGame,
   findGames,
   gameById,
+  previewGameLeave,
   remindPlayers,
   leaveGame,
   MAX_NO_SHOWS,
@@ -307,6 +308,46 @@ describe("shares", () => {
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     const row = (await getDb().prepare("SELECT payment_status FROM bookings WHERE id = ?").get(b.id)) as { payment_status: string };
     expect(row.payment_status).toBe("paid");
+  });
+});
+
+describe("voluntary withdrawal financial review", () => {
+  it("shows only the player's own recorded share refund and does not change their place on preview", async () => {
+    await savePaymentSettings(venueId, { apiKey: "key-123", collectionId: "col-123", xSignatureKey: "sig-123", sandbox: true, enabled: true });
+    fakeBillplz();
+    const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
+    const a = await player(), outsider = await player();
+    await askToJoin(a, game.id);
+    await startSharePayment(a, game.id);
+    const bill = lastBill();
+    await settleBill({ billId: bill, paid: true, paidAt: null });
+    expect(await previewGameLeave(outsider.id, game.id)).toBeNull();
+    expect(await previewGameLeave(host.id, game.id)).toBeNull();
+    const quote = (await previewGameLeave(a.id, game.id))!;
+    expect(quote).toMatchObject({ refundAmount: 5, pendingPayment: false, version: expect.any(String) });
+    const db = getDb();
+    expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 0 });
+    expect(await leaveGame(a.id, game.id, { requireReview: true })).toMatchObject({ ok: false, code: "GAME_LEAVE_REVIEW_REQUIRED" });
+    expect(await db.prepare("SELECT status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, a.id)).toEqual({ status: "accepted" });
+    expect(await leaveGame(a.id, game.id, { requireReview: true, version: quote.version })).toMatchObject({ ok: true });
+    expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 5 });
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 0 });
+  });
+
+  it("requires another review if a pending checkout settles while the player is deciding", async () => {
+    fakeBillplz();
+    const { game } = await hostGame({ autoAccept: true, share: 5 });
+    const a = await player();
+    await askToJoin(a, game.id);
+    await startSharePayment(a, game.id);
+    const pending = (await previewGameLeave(a.id, game.id))!;
+    expect(pending).toMatchObject({ refundAmount: 0, pendingPayment: true });
+    await settleBill({ billId: lastBill(), paid: true, paidAt: null });
+    expect(await leaveGame(a.id, game.id, { requireReview: true, version: pending.version })).toMatchObject({ ok: false, code: "GAME_LEAVE_REVIEW_REQUIRED", status: 409 });
+    const paid = (await previewGameLeave(a.id, game.id))!;
+    expect(paid).toMatchObject({ refundAmount: 5, pendingPayment: false });
+    expect(paid.version).not.toBe(pending.version);
+    expect(await leaveGame(a.id, game.id, { requireReview: true, version: paid.version })).toMatchObject({ ok: true });
   });
 });
 
