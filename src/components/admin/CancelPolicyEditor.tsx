@@ -159,7 +159,7 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
       {error && <p className="mt-2 text-xs font-medium text-red-700">{error}</p>}
       {notice && <p className="mt-2 text-xs text-emerald-700">{notice}</p>}
       <ReschedulePolicyEditor key={venueId} venueId={venueId} />
-      <GamePaymentPolicyEditor key={venueId} venueId={venueId} />
+      <GamePaymentPolicyEditor key={`game-pay-${venueId}`} venueId={venueId} />
     </div>
   );
 }
