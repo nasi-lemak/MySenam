@@ -177,8 +177,7 @@ Tests: `tests/activity-prices.test.ts` (*B141*), `tests/search-groups.test.ts`
 
 ### The next free time on a card
 
-Each card of the front page's venue list, and of the favourites (on the front
-page and the account page), says the next time it can be booked, as the
+Each card of the front page's venue list, including its favourites, says the next time it can be booked, as the
 venue's own calendar has it: *Next available today 6:30 PM*, *tomorrow 7:00
 AM*, or the weekday within the week (*Saturday 9:00 AM*); never *now*, and
 never a promise: nothing is held, and the booking form checks the time again
@@ -498,12 +497,14 @@ often is [Your usual](booking.md#your-usual), worked out, not a favourite.
 
 They are listed, the latest saved first, on the account page (*Favourite
 venues*, `/account#favourites`, with how to add one while there are none) and
-up to three on the front page, each as the front page's venue card: name,
-area, activities with their starting prices, picture, the heart filled and
-[the next free time](#the-next-free-time-on-a-card) a tap from the booking
-form (`src/components/FavouriteVenues.tsx`). Taking one off on the account
-page leaves its card until the page is drawn again, so a slip is one tap to
-undo.
+up to three on the front page. Account uses compact rows with name, area,
+activities, a small picture where available, and the heart beside the venue
+link; prices, facilities and live availability are on the venue page, not
+requested per saved row (`src/components/FavouriteVenues.tsx`). Home retains
+the full discovery cards and [next free time](#the-next-free-time-on-a-card).
+Taking one off on the account page leaves its row until the page is drawn
+again, so a slip is one tap to undo. A failed list read shows an error and
+retry rather than an empty-favourites message.
 
 - **Who sees which**: only venues the account may see now, decided each time
   the list is read by the rules every list follows: live, not off the

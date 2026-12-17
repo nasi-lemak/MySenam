@@ -2295,7 +2295,9 @@ Each venue chooses under *Venues & staff → Who it is for* (`src/lib/access.ts`
   QR poster answer only its staff and the people on its list; somebody not
   signed in is asked to sign in, without being told whose venue it is, and
   anybody else gets *not found*. Residents find it under *Your private venues*
-  on their account page, or from the QR poster on the noticeboard.
+  on their account page, or from the QR poster on the noticeboard. This separate
+  access list uses compact venue links; it is independent of favourites and
+  reports a failed read with retry rather than silently hiding it.
 - One rule decides what lists show (`LISTED_PUBLICLY` / `listRule` in
   `src/lib/listing.ts`) and one decides who may book (`accessRefusal`), so a
   new page or endpoint has one place to ask.
