@@ -30,7 +30,7 @@ export default english({
   "games.pay": "Pay my {cur}{amount} share",
   "games.paid": "Share paid",
   "games.paymentDeadline.pending": "Payment pending",
-  "games.paymentDeadline.by": "Pay by {when} to keep your place.",
+  "games.paymentDeadline.by": "Payment due by {when}.",
   "games.paymentDeadline.passed": "Payment deadline passed; your place may be released.",
   "games.paymentDeadline.remaining": "{n} min remaining",
   "games.courtPaid": "Court paid: no share to pay",
