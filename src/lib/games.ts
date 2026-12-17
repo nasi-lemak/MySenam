@@ -2041,9 +2041,9 @@ export async function remindSharePaymentHolds(): Promise<number> {
          AND g.status <> 'cancelled' AND g.share > 0 AND b.status = 'confirmed' AND b.payment_status <> 'paid' AND b.demo = 0
          AND EXISTS (SELECT 1 FROM venue_payment_accounts a WHERE a.venue_id = c.venue_id AND a.enabled = 1)
          AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.dedupe_key =
-           'game-share-reminder:' || p.id::text || ':' || round(extract(epoch FROM p.share_payment_deadline) * 1000)::bigint::text)
+           'game-share-reminder:' || p.id::text || ':' || floor(extract(epoch FROM p.share_payment_deadline) * 1000)::bigint::text)
          AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.dedupe_key =
-           'game-share-due:' || p.id::text || ':' || round(extract(epoch FROM p.share_payment_deadline) * 1000)::bigint::text
+           'game-share-due:' || p.id::text || ':' || floor(extract(epoch FROM p.share_payment_deadline) * 1000)::bigint::text
            AND m.created_at > datetime('now', '-5 minutes'))
        ORDER BY p.share_payment_deadline, p.id LIMIT 100`
   ).all()) as { id: number; game_id: number }[];
