@@ -27,6 +27,7 @@ import {
   closeGame,
   decide,
   editGame,
+  expireSharePaymentHolds,
   findGames,
   gameById,
   remindPlayers,
@@ -295,6 +296,49 @@ describe("shares", () => {
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     const row = (await getDb().prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(lastBill())) as { due: number };
     expect(row.due).toBe(3);
+  });
+
+  it("releases an overdue unpaid place and offers it to the waiting player", async () => {
+    await savePaymentSettings(venueId, { apiKey: "key-123", collectionId: "col-123", xSignatureKey: "sig-123", sandbox: true, enabled: true });
+    fakeBillplz();
+    const { game, booking: b } = await hostGame({ autoAccept: true, share: 3, spots: 1, waitlist: true });
+    const db = getDb();
+    await db.prepare("UPDATE open_games SET share_payment_minutes = 30 WHERE id = ?").run(game.id);
+    const a = await player(), waiting = await player();
+    expect((await askToJoin(a, game.id)).ok).toBe(true);
+    const deadline = await db.prepare("SELECT share_payment_deadline FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, a.id);
+    expect(deadline).toMatchObject({ share_payment_deadline: expect.anything() });
+    expect((await askToJoin(waiting, game.id)).ok).toBe(true);
+    expect((await myGames(waiting.id)).playing.find(g => g.id === game.id)?.mine?.status).toBe("waitlisted");
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    const bill = lastBill();
+    await db.prepare("UPDATE open_game_players SET share_payment_deadline = now() - interval '1 minute' WHERE game_id = ? AND user_id = ?").run(game.id, a.id);
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: false, status: 409 });
+    await settleBill({ billId: bill, paid: true, paidAt: null });
+    expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 3 });
+    expect(await expireSharePaymentHolds()).toBe(1);
+    expect(await expireSharePaymentHolds()).toBe(0);
+    expect(await db.prepare("SELECT status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, a.id)).toEqual({ status: "expired" });
+    expect((await myGames(waiting.id)).playing.find(g => g.id === game.id)?.mine?.status).toBe("offered");
+    expect(await db.prepare("SELECT status, shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ status: "confirmed", shares: 0 });
+  });
+
+  it("does not expire a paid share or a place where the court is already paid", async () => {
+    fakeBillplz();
+    const { game, booking: b, host } = await hostGame({ autoAccept: true, share: 3, spots: 2 });
+    const db = getDb();
+    await db.prepare("UPDATE open_games SET share_payment_minutes = 30 WHERE id = ?").run(game.id);
+    const a = await player(), other = await player();
+    await askToJoin(a, game.id);
+    await askToJoin(other, game.id);
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    await settleBill({ billId: lastBill(), paid: true, paidAt: null });
+    expect(await startBookingPayment({ codes: [b.code], phone: host.phone })).toMatchObject({ ok: true });
+    await settleBill({ billId: lastBill(), paid: true, paidAt: null });
+    await db.prepare("UPDATE open_game_players SET share_payment_deadline = now() - interval '1 minute' WHERE game_id = ?").run(game.id);
+    expect(await expireSharePaymentHolds()).toBe(0);
+    expect((await gameById(game.id))?.joined).toBe(2);
+    expect(await db.prepare("SELECT payment_status FROM bookings WHERE id = ?").get(b.id)).toEqual({ payment_status: "paid" });
   });
 
   it("covering the whole court leave nothing for the host to pay", async () => {
