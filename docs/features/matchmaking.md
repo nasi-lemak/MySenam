@@ -73,6 +73,17 @@ and only that (`src/lib/games.ts`).
   take payment online, shares are paid at the counter. The platform never
   holds anybody's money, nothing is charged because players match, and
   nothing moves between players.
+  **Payment-deadline foundation (not enabled):** migration 0591 adds an optional
+  per-game payment window (5–1440 minutes) and a deadline for each newly accepted
+  online paid place, no later than the session start. No public API or UI sets
+  the window. A late checkout or late settlement cannot pay the place; money
+  arriving late is owed back. The existing hold sweep expires unpaid places
+  under the game lock and reuses the waitlist, friend invitation and move-answer
+  paths. A fully paid court, free game or disabled online payments does not
+  trigger expiry. Rescheduling cannot extend an existing deadline. Existing
+  games and places keep their terms. Do not enable until venue settings, player
+  disclosure and notifications, reservation-generation fencing, duplicate-payment
+  safeguards and integration tests are complete.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
