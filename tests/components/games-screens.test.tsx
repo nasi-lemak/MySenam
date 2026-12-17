@@ -302,6 +302,23 @@ describe("the /games page, signed in", () => {
     expect(posts("/api/games/19")[0].body).toEqual({ action: "withdrawInvitation", invitationId: 77 });
   });
 
+  it("shows recorded booking finances and distinguishes possible player contributions", async () => {
+    mine.hosting = [game({
+      id: 15, yours: true, financialExposure: {
+        bookingTotal: 100, covered: 40, outstanding: 60, unpaidAccepted: 2,
+        possibleAcceptedContribution: 25, outstandingIfAcceptedPay: 35, refundablePlayerShares: 20,
+      },
+    })];
+    render(<GamesPage manageOnly />);
+    await settle();
+    const finance = within(screen.getByTestId("host-financial-summary"));
+    expect(finance.getByText("Booking finances")).toBeTruthy();
+    expect(finance.getByText("Outstanding now")).toBeTruthy();
+    expect(finance.getByText("Estimated remaining balance")).toBeTruthy();
+    expect(finance.getByText("Recorded player shares potentially refundable")).toBeTruthy();
+    expect(finance.getByText(/Unpaid or unfilled places are not guaranteed income/)).toBeTruthy();
+  });
+
   it("shows the host two who asked together as one request, and a friend's place kept by email", async () => {
     mine.hosting = [
       game({
