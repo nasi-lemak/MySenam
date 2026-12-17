@@ -308,6 +308,8 @@ interface PaymentRow {
   invoice_id: number | null;
   split_id?: number | null;
   game_player_id: number | null;
+  /** Accepted-place generation captured before the checkout was opened (legacy bills have none). */
+  game_share_generation?: number | null;
   tournament_entry_id: number | null;
   league_place_id: number | null;
   pack_id: number | null;
@@ -2018,7 +2020,7 @@ export async function startSharePayment(user: { id: number; name: string; phone:
   const db = getDb();
   const row = (await db
     .prepare(
-      `SELECT p.id AS player_id, p.status, p.paid_at, g.share::float AS share, b.id AS booking_id, b.code,
+      `SELECT p.id AS player_id, p.status, p.paid_at, p.share_generation, g.share::float AS share, b.id AS booking_id, b.code,
               b.status AS booking_status, b.payment_status, c.venue_id, c.name AS court_name, b.date, b.start_min, b.end_min
          FROM open_game_players p
          JOIN open_games g ON g.id = p.game_id
@@ -2031,6 +2033,7 @@ export async function startSharePayment(user: { id: number; name: string; phone:
         player_id: number;
         status: string;
         paid_at: string | null;
+        share_generation: number;
         share: number;
         booking_id: number;
         code: string;
@@ -2058,9 +2061,9 @@ export async function startSharePayment(user: { id: number; name: string; phone:
   const reusable = (await db
     .prepare(
       `SELECT * FROM online_payments WHERE game_player_id = ? AND purpose = 'share' AND status = 'pending'
-          AND amount = ? AND created_at > datetime('now', '-1 day') ORDER BY id DESC LIMIT 1`
+          AND game_share_generation = ? AND amount = ? AND created_at > datetime('now', '-1 day') ORDER BY id DESC LIMIT 1`
     )
-    .get(row.player_id, row.share)) as PaymentRow | undefined;
+    .get(row.player_id, row.share_generation, row.share)) as PaymentRow | undefined;
   if (reusable) return { ok: true, url: reusable.url, amount: row.share, reused: true };
 
   let bill;
@@ -2079,10 +2082,10 @@ export async function startSharePayment(user: { id: number; name: string; phone:
   }
   await db
     .prepare(
-      `INSERT INTO online_payments (provider, bill_id, url, venue_id, amount, payer_name, payer_phone, purpose, game_player_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'share', ?)`
+      `INSERT INTO online_payments (provider, bill_id, url, venue_id, amount, payer_name, payer_phone, purpose, game_player_id, game_share_generation)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'share', ?, ?)`
     )
-    .run(account.provider, bill.id, bill.url, row.venue_id, row.share, user.name, user.phone, row.player_id);
+    .run(account.provider, bill.id, bill.url, row.venue_id, row.share, user.name, user.phone, row.player_id, row.share_generation);
   return { ok: true, url: bill.url, amount: row.share, reused: false };
 }
 
@@ -2098,9 +2101,9 @@ async function settleShare(row: PaymentRow): Promise<void> {
       `SELECT p.id, p.status, b.id AS booking_id, b.status AS booking_status, b.payment_status,
               b.total_price::float AS total_price, b.shares_paid::float AS shares_paid
          FROM open_game_players p JOIN open_games g ON g.id = p.game_id JOIN bookings b ON b.id = g.booking_id
-        WHERE p.id = ?`
+        WHERE p.id = ? AND p.share_generation = ?`
     )
-    .get(row.game_player_id)) as
+    .get(row.game_player_id, row.game_share_generation ?? null)) as
     | { id: number; status: string; booking_id: number; booking_status: string; payment_status: string; total_price: number; shares_paid: number }
     | undefined;
   if (!target || target.status !== "accepted" || target.booking_status !== "confirmed" || target.payment_status === "paid") {
@@ -3311,8 +3314,8 @@ async function takeBackWhatItBought(payment: PaymentRow, amount: number): Promis
       break;
     case "share": {
       const place = (await db
-        .prepare("SELECT g.booking_id FROM open_game_players p JOIN open_games g ON g.id = p.game_id WHERE p.id = ? AND p.paid_at IS NOT NULL")
-        .get(payment.game_player_id)) as { booking_id: number } | undefined;
+        .prepare("SELECT g.booking_id FROM open_game_players p JOIN open_games g ON g.id = p.game_id WHERE p.id = ? AND p.paid_at IS NOT NULL AND p.share_generation = COALESCE(?, p.share_generation)")
+        .get(payment.game_player_id, payment.game_share_generation ?? null)) as { booking_id: number } | undefined;
       if (!place) break;
       if (whole) await db.prepare("UPDATE open_game_players SET paid_at = NULL WHERE id = ?").run(payment.game_player_id);
       await unpayShare(place.booking_id, amount);
