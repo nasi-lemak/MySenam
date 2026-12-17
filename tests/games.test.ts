@@ -38,6 +38,7 @@ import {
   suggestedShare,
 } from "../src/lib/games";
 import { savePaymentSettings, settleBill, startBookingPayment, startSharePayment } from "../src/lib/payments";
+import { chooseGamePaymentWindow, GAME_SHARE_DEADLINES_READY, parseGamePaymentWindow, setVenueGamePaymentWindow, venueGamePaymentWindow } from "../src/lib/game-payment-window";
 import { eraseCustomer } from "../src/lib/privacy";
 import { adminCancelBooking, cancelBooking, createBooking, listVenues } from "../src/lib/store";
 import { addDays, slotStartsAt, todayISO } from "../src/lib/time";
@@ -117,6 +118,37 @@ describe("opening a game", () => {
   it("suggests a share that splits the court evenly", () => {
     expect(suggestedShare(30, 3)).toBe(7.5);
     expect(suggestedShare(25, 2)).toBe(8.5);
+  });
+});
+
+describe("venue player payment window preference", () => {
+  it("validates window boundaries and keeps ineligible games exempt", () => {
+    expect(parseGamePaymentWindow({ minutes: null })).toEqual({ minutes: null });
+    expect(parseGamePaymentWindow({ minutes: 5 })).toEqual({ minutes: 5 });
+    expect(parseGamePaymentWindow({ minutes: 1440 })).toEqual({ minutes: 1440 });
+    for (const minutes of [undefined, 0, 4, 1441, 5.5, "30"]) expect(parseGamePaymentWindow({ minutes })).toBeNull();
+    const eligible = { ready: true, minutes: 30, share: 5, courtPaid: false, online: true, demo: false, rollCall: false };
+    expect(chooseGamePaymentWindow(eligible)).toBe(30);
+    for (const exemption of [{ ready: false }, { minutes: null }, { share: 0 }, { courtPaid: true }, { online: false }, { demo: true }, { rollCall: true }]) {
+      expect(chooseGamePaymentWindow({ ...eligible, ...exemption })).toBeNull();
+    }
+  });
+
+  it("saves an opt-in preference without activating any existing or new game while rollout is blocked", async () => {
+    expect(GAME_SHARE_DEADLINES_READY).toBe(false);
+    const previous = (await venueGamePaymentWindow(venueId))!;
+    const original = await hostGame({ share: 5 });
+    try {
+      expect(await setVenueGamePaymentWindow(venueId, { minutes: 30 })).toBe(true);
+      expect(await venueGamePaymentWindow(venueId)).toEqual({ minutes: 30 });
+      const created = await hostGame({ share: 5 });
+      const free = await hostGame({ share: 0 });
+      for (const game of [original.game, created.game, free.game]) {
+        expect(await getDb().prepare("SELECT share_payment_minutes FROM open_games WHERE id = ?").get(game.id)).toEqual({ share_payment_minutes: null });
+      }
+    } finally {
+      await setVenueGamePaymentWindow(venueId, previous);
+    }
   });
 });
 
