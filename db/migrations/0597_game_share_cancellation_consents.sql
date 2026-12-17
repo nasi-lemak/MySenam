@@ -9,3 +9,7 @@ CREATE TABLE IF NOT EXISTS game_share_cancellation_consents (
   consented_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (player_id, share_generation, terms_version)
 );
+
+-- Link a newly opened reviewed checkout to the evidence that authorized it.
+-- Legacy attempts remain unlinked; erasure of consent must not erase payments.
+ALTER TABLE online_payments ADD COLUMN IF NOT EXISTS game_share_consent_id BIGINT REFERENCES game_share_cancellation_consents(id) ON DELETE SET NULL;
