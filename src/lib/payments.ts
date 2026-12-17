@@ -308,6 +308,7 @@ interface PaymentRow {
   invoice_id: number | null;
   split_id?: number | null;
   game_player_id: number | null;
+  game_share_consent_id?: number | null;
   tournament_entry_id: number | null;
   league_place_id: number | null;
   pack_id: number | null;
@@ -2059,6 +2060,7 @@ export async function startSharePayment(user: { id: number; name: string; phone:
   // The public API always supplies review; trusted internal legacy callers
   // retain their current behavior. Evidence is for the current refund policy,
   // not permission to impose a future penalty.
+  let consentId: number | null = null;
   if (review) {
     const consent = await (await import("./game-share-cancellation-consent")).recordGameShareConsent(user.id, gameId, review.version, review.confirmed);
     if (!consent || consent.playerId !== row.player_id || consent.generation !== row.share_generation ||
@@ -2066,6 +2068,7 @@ export async function startSharePayment(user: { id: number; name: string; phone:
         consent.share !== Number(row.share) || consent.date !== row.date ||
         consent.courtName !== row.court_name || consent.startHour !== hoursOf(row.start_min) || consent.endHour !== hoursOf(row.end_min))
       return { ok: false, error: "Review the current share payment and refund terms before paying.", code: "GAME_SHARE_CONSENT_REQUIRED", status: 409 };
+    consentId = consent.consentId;
   }
 
   const reusable = (await db
@@ -2074,7 +2077,13 @@ export async function startSharePayment(user: { id: number; name: string; phone:
           AND amount = ? AND created_at > datetime('now', '-1 day') ORDER BY id DESC LIMIT 1`
     )
     .get(row.player_id, row.share)) as PaymentRow | undefined;
-  if (reusable) return { ok: true, url: reusable.url, amount: row.share, reused: true };
+  if (reusable) {
+    // Do not relabel an already-issued checkout as consented to new terms.
+    // Legacy unlinked attempts retain existing reuse behavior pending generation integration.
+    if (consentId !== null && reusable.game_share_consent_id != null && reusable.game_share_consent_id !== consentId)
+      return { ok: false, error: "An earlier payment link has different terms. Contact the venue before paying.", code: "GAME_SHARE_CHECKOUT_TERMS_CHANGED", status: 409 };
+    return { ok: true, url: reusable.url, amount: row.share, reused: true };
+  }
 
   let bill;
   try {
@@ -2092,10 +2101,10 @@ export async function startSharePayment(user: { id: number; name: string; phone:
   }
   await db
     .prepare(
-      `INSERT INTO online_payments (provider, bill_id, url, venue_id, amount, payer_name, payer_phone, purpose, game_player_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'share', ?)`
+      `INSERT INTO online_payments (provider, bill_id, url, venue_id, amount, payer_name, payer_phone, purpose, game_player_id, game_share_consent_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'share', ?, ?)`
     )
-    .run(account.provider, bill.id, bill.url, row.venue_id, row.share, user.name, user.phone, row.player_id);
+    .run(account.provider, bill.id, bill.url, row.venue_id, row.share, user.name, user.phone, row.player_id, consentId);
   return { ok: true, url: bill.url, amount: row.share, reused: false };
 }
 
