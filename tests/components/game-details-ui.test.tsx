@@ -142,6 +142,7 @@ describe("the hosting form", () => {
     routes["/api/games/series"] = { body: { series: [] } };
     routes["/api/games/recommended"] = { status: 404, body: {} };
     routes["/api/my/bookings"] = { body: { bookings: [booking()] } };
+    routes["/api/games/hostable"] = { body: { codes: ["MS-NEW1"] } };
     routes["POST /api/games"] = { body: { game: game() } };
   });
 
@@ -169,6 +170,7 @@ describe("the hosting form", () => {
 
   it("offers a pitch a pitch's words: no racket, no doubles", async () => {
     routes["/api/my/bookings"] = { body: { bookings: [booking({ code: "MS-PITCH", sport: "football", courtName: "Pitch 1", mostSpots: 21 })] } };
+    routes["/api/games/hostable"] = { body: { codes: ["MS-PITCH"] } };
     render(<GamesPage hostOnly />);
     await settle();
     const options = [...(screen.getByLabelText("Format") as HTMLSelectElement).options].map((o) => o.textContent);

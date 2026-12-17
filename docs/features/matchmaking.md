@@ -315,6 +315,16 @@ shows the booking first, places, share and visibility, with additional settings
 under *More*; after opening, the host can go directly to their own game in
 `/games/mine?game=ID` (a weekly creation goes to `/games/mine`). Private game
 confirmation says it is invitation-only, not that strangers can discover it.
+Existing Play, My Booking, account and court-confirmation shortcuts point to
+`/games/host` with their booking and repeat parameters intact. The account and
+owned booking’s existing game, and the host’s own Play reminders, link directly
+to `/games/mine?game=ID`; shared and invitation links keep their original route.
+The hosting form waits for both the booking list and the server’s eligibility
+result. An unavailable named booking never falls back to another booking; the
+player must deliberately start another hosting flow. A failed availability read
+is retryable and offers no unchecked booking; duplicate form submissions are
+guarded while the request is in flight.
+
 *Your games* on discovery opens `/games/mine`, the personal workspace with
 hosted and joined games, marks, and weekly management, without public search
 or suggestions. An individual game address displays only the matching game

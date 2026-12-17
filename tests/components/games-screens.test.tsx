@@ -431,6 +431,7 @@ describe("the /games page, signed in", () => {
         ],
       },
     };
+    routes["/api/games/hostable"] = { body: { codes: ["MS-OPEN1"] } };
     routes["POST /api/games"] = { body: { ok: true } };
     render(<GamesPage hostOnly />);
     await settle();
@@ -457,7 +458,7 @@ describe("the /games page, signed in", () => {
       intensity: "any",
       adultsOnly: true,
     });
-    expect(screen.getByText("Your game is open. Players can find it now.")).toBeTruthy();
+    expect(screen.getByText("Your private game is open. Invite the people you want to play with.")).toBeTruthy();
   });
 
   it("looks for as many as a team sport's game takes, and says what the level wanted means for it", async () => {
@@ -468,6 +469,7 @@ describe("the /games page, signed in", () => {
         ],
       },
     };
+    routes["/api/games/hostable"] = { body: { codes: ["MS-PITCH"] } };
     render(<GamesPage hostOnly />);
     await settle();
     expect((screen.getByLabelText("Players wanted") as HTMLInputElement).max).toBe("21");

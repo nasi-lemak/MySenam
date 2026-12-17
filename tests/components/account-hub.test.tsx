@@ -150,8 +150,8 @@ describe("a booking on the hub", () => {
   it("carrying an open game others joined, says so and changes its time through the game, never the booking's own tool", async () => {
     await show(<AccountHub initial={accountSummaryOf([row({ openGameId: 4, openGamePlayers: 2 })])} />);
     const card = within(screen.getByTestId("booking-card-MS-HUB001"));
-    expect(card.getByTestId("carries-game-MS-HUB001").getAttribute("href")).toBe("/games?game=4");
-    expect(card.getByTestId("move-game-MS-HUB001").getAttribute("href")).toBe("/games?game=4");
+    expect(card.getByTestId("carries-game-MS-HUB001").getAttribute("href")).toBe("/games/mine?game=4");
+    expect(card.getByTestId("move-game-MS-HUB001").getAttribute("href")).toBe("/games/mine?game=4");
     expect(card.queryByRole("button", { name: "Change date or time" })).toBeNull();
   });
 

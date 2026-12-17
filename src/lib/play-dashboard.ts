@@ -208,7 +208,7 @@ function gameItem(kind: PlayItemKind, r: GameRow, attention: boolean, vars: Reco
     kind,
     label: LABEL[kind],
     vars: { venue: r.venue_name, ...vars },
-    link: `/games?game=${r.id}`,
+    link: kind === "join_requests" ? `/games/mine?game=${r.id}` : `/games?game=${r.id}`,
     date: r.date,
     startMin: r.start_min,
     dueDate: due?.date ?? null,
@@ -298,7 +298,11 @@ async function gameItems(personId: number): Promise<{ items: PlayItem[]; waiting
     } else items.push(gameItem("venue_change", r, true, {}, { date: r.date, min: r.start_min }));
   }
   const coming = toCome(next);
-  if (coming[0]) items.push(gameItem("next_game", coming[0], false));
+  if (coming[0]) {
+    const game = coming[0];
+    const item = gameItem("next_game", game, false);
+    items.push(game.host_id === personId ? { ...item, link: `/games/mine?game=${game.id}` } : item);
+  }
 
   const waiting: PlayItem[] = [];
   for (const r of toCome(asked)) waiting.push(gameItem(r.status === "requested" ? "game_asked" : "game_waitlisted", r, false));

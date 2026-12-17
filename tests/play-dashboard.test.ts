@@ -105,8 +105,8 @@ describe("your play", () => {
     expect(asked.ok).toBe(true);
     const { items } = await playDashboard(host.id);
     expect(items.map((i) => [i.kind, i.attention, i.link, i.date])).toEqual([
-      ["join_requests", true, `/games?game=${game.id}`, booking.date],
-      ["next_game", false, `/games?game=${game.id}`, booking.date],
+      ["join_requests", true, `/games/mine?game=${game.id}`, booking.date],
+      ["next_game", false, `/games/mine?game=${game.id}`, booking.date],
     ]);
     expect(items[0].vars).toEqual({ venue: expect.any(String), n: 1 });
     expect(JSON.stringify(items)).not.toContain(asker.name);

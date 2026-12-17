@@ -212,7 +212,7 @@ describe("the week at a glance", () => {
   });
 
   it("opens a later date the address picks out", async () => {
-    window.history.replaceState(null, "", "/games?game=32");
+    window.history.replaceState(null, "", "/games/mine?game=32");
     mine.hosting = [game({ id: 31, seriesId: 4, date: day }), game({ id: 32, seriesId: 4, date: addDays(day, 7) })];
     render(<GamesPage manageOnly />);
     await settle();

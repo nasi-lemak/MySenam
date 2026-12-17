@@ -296,6 +296,32 @@ describe("Host a game", () => {
     expect(screen.queryByTestId("open-game")).toBeNull();
   });
 
+  it("does not silently choose another booking when the named booking is unavailable", async () => {
+    window.history.replaceState(null, "", "/games/host?booking=MS-GONE");
+    routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    routes["/api/my/bookings"] = { body: { bookings: [{ code: "MS-OTHER", date: day, startHour: 19, endHour: 21, status: "confirmed", totalPrice: 40, classId: null, courtName: "Court 1", venueName: "Arena PJ", venueTimeZone: "Asia/Kuala_Lumpur", sport: "badminton" }] } };
+    routes["/api/games/hostable"] = { body: { codes: ["MS-OTHER"] } };
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect(screen.getByTestId("named-booking-unavailable")).toBeTruthy();
+    expect(screen.queryByLabelText("Booking")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Find players" })).toBeNull();
+  });
+
+  it("waits for server eligibility and allows a retry without offering unchecked bookings", async () => {
+    routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    routes["/api/my/bookings"] = { body: { bookings: [{ code: "MS-OK", date: day, startHour: 19, endHour: 21, status: "confirmed", totalPrice: 40, classId: null, courtName: "Court 1", venueName: "Arena PJ", venueTimeZone: "Asia/Kuala_Lumpur", sport: "badminton" }] } };
+    routes["/api/games/hostable"] = { status: 503, body: {} };
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect(screen.getByTestId("host-bookings-error")).toBeTruthy();
+    expect(screen.queryByLabelText("Booking")).toBeNull();
+    routes["/api/games/hostable"] = { body: { codes: ["MS-OK"] } };
+    await act(async () => fireEvent.click(within(screen.getByTestId("host-bookings-error")).getByRole("button")));
+    await settle();
+    expect((screen.getByLabelText("Booking") as HTMLSelectElement).value).toBe("MS-OK");
+  });
+
   it("says a free game is free, and the host's part is the court", () => {
     render(<CostExplained t={t} total={30} spots={1} share={0} />);
     const cost = screen.getByTestId("cost-explained");

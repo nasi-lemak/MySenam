@@ -224,7 +224,7 @@ describe("the Play hub, signed out", () => {
     expect(find.textContent).toBe("Find a game");
     expect(find.getAttribute("href")).toBe("#play-discover");
     expect(host.textContent).toContain("Host a game");
-    expect(host.getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games#open-game")}`);
+    expect(host.getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games/host")}`);
 
     // The activities: links, games current, no sport carried while none was chosen in the address.
     expect(modeLinks().map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual([
@@ -388,7 +388,7 @@ describe("Your play", () => {
     expect(links[0].textContent).toContain("Today at 8:00 PM");
     expect(yours.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     // Signed in, hosting goes straight to the form.
-    expect(within(screen.getByTestId("play-hero")).getByRole("link", { name: /Host a game/ }).getAttribute("href")).toBe("/games#open-game");
+    expect(within(screen.getByTestId("play-hero")).getByRole("link", { name: /Host a game/ }).getAttribute("href")).toBe("/games/host");
   });
 
   it("is left out when nothing waits", async () => {

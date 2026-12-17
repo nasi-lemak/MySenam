@@ -6,7 +6,7 @@ import { ActivityGlyph } from "@/components/Glyph";
 import { WHO, type Who } from "@/lib/who-shared";
 import { accountDetour } from "@/lib/phone-detour";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/components/Language";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { sportLabel, translateError } from "@/lib/i18n";
@@ -310,8 +310,15 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     setError(null);
     setNotice(null);
     setOutcome(null);
-    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const data = await readJson(res);
+    let reply: { res: Response; data: Awaited<ReturnType<typeof readJson>> };
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      reply = { res, data: await readJson(res) };
+    } catch {
+      if (at) return setOutcome({ at, error: t("err.SITE_BUSY") });
+      return fail(t("err.SITE_BUSY"));
+    }
+    const { res, data } = reply;
     if (!res.ok && accountDetour(data)) return;
     if (!res.ok) {
       const said = translateError(t, data) || data.error;
@@ -454,7 +461,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
         ) : !signedIn ? (
           <ButtonLink href={`/login?next=${encodeURIComponent(hostNext)}`} variant="primary" size="lg">{t("games.hostSignIn")}</ButtonLink>
         ) : (
-          <OpenOne t={t} act={act} hosted={mine?.hosting.map((g) => g.bookingCode) ?? []} sport={sport} />
+          <OpenOne key={hostNext} t={t} act={act} hosted={mine?.hosting.map((g) => g.bookingCode) ?? []} sport={sport} />
         )}
       </div>
     );
@@ -1664,6 +1671,10 @@ function OpenOne({
 }) {
   const [bookings, setBookings] = useState<MyBooking[]>([]);
   const [bookingLoading, setBookingLoading] = useState(true);
+  const [bookingFailed, setBookingFailed] = useState(false);
+  const [bookingRetry, setBookingRetry] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [planBooking, setPlanBooking] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [spots, setSpots] = useState(1);
@@ -1694,18 +1705,30 @@ function OpenOne({
   const [refused, setRefused] = useState<NotHostable[]>([]);
 
   useEffect(() => {
-    fetch("/api/my/bookings", { cache: "no-store" })
-      .then((r) => (r.ok ? readJson(r) : { bookings: [] }))
-      .then((d) => setBookings(d.bookings ?? []))
-      .catch(() => {})
-      .finally(() => setBookingLoading(false));
-    fetch("/api/games/hostable", { cache: "no-store" })
-      .then((r) => (r.ok ? readJson(r) : null))
-      .then((d) => {
-        setHostable(Array.isArray(d?.codes) ? d.codes : null);
-        setRefused(Array.isArray(d?.notHostable) ? d.notHostable : []);
-      })
-      .catch(() => {});
+    let active = true;
+    setBookingLoading(true);
+    setBookingFailed(false);
+    setHostable(null);
+    void Promise.all([
+      fetch("/api/my/bookings", { cache: "no-store" }),
+      fetch("/api/games/hostable", { cache: "no-store" }),
+    ]).then(async ([booked, eligible]) => {
+      if (!booked.ok || !eligible.ok) throw new Error("Booking availability unavailable");
+      const [b, e] = await Promise.all([readJson(booked), readJson(eligible)]);
+      if (!Array.isArray(b?.bookings) || !Array.isArray(e?.codes)) throw new Error("Invalid booking availability");
+      if (!active) return;
+      setBookings(b.bookings);
+      setHostable(e.codes);
+      setRefused(Array.isArray(e.notHostable) ? e.notHostable : []);
+    }).catch(() => {
+      if (active) setBookingFailed(true);
+    }).finally(() => {
+      if (active) setBookingLoading(false);
+    });
+    return () => { active = false; };
+  }, [bookingRetry]);
+
+  useEffect(() => {
     // Come from a booking ("find players or invite your group"), or from "Host a game": that booking chosen, and the form in view.
     const params = new URLSearchParams(window.location.search);
     const named = params.get("booking");
@@ -1747,10 +1770,11 @@ function OpenOne({
       b.classId === null &&
       (planBooking === null || b.code.toUpperCase() === planBooking) &&
       !hosted.includes(b.code) &&
-      (hostable === null || hostable.includes(b.code)) &&
+      hostable !== null && hostable.includes(b.code) &&
       slotStartsAt(b.date, b.startHour, b.venueTimeZone) > now
   );
-  const chosen = upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) ?? (planBooking === null ? upcoming[0] : undefined);
+  // An explicit booking must never silently become another court or date.
+  const chosen = code ? upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) : planBooking === null ? upcoming[0] : undefined;
   // A booking already paid in full takes no shares (B113): the game is free to join, and the form says so.
   const courtPaid = chosen?.paymentStatus === "paid";
   // Split the court evenly among everybody playing, to the 50 sen.
@@ -1771,16 +1795,30 @@ function OpenOne({
       <h2 className="font-semibold">{t("games.openTitle")}</h2>
       {bookingLoading ? (
         <p role="status" className="mt-2 text-sm text-slate-600">{t("classes.loading")}</p>
-      ) : upcoming.length === 0 ? (
-        planBooking !== null ? <p role="status" className="mt-2 text-sm text-slate-600">{t("poll.hostUnavailable")}</p> : <NoBookingToHost t={t} sport={sport} bookings={bookings} refused={refused} />
+      ) : bookingFailed ? (
+        <div className="mt-2 space-y-2" data-testid="host-bookings-error">
+          <p role="alert" className="text-sm text-slate-600">{t("err.SITE_BUSY")}</p>
+          <button type="button" onClick={() => setBookingRetry((n) => n + 1)} className="text-brand-700 underline">{t("error.retry")}</button>
+        </div>
+      ) : code && !chosen ? (
+        <div className="mt-2 space-y-2" data-testid="named-booking-unavailable">
+          <p role="status" className="text-sm text-slate-600">{t("poll.hostUnavailable")}</p>
+          <Link href="/my-booking" className="block text-sm text-brand-700 underline">{t("nav.myBooking")}</Link>
+          {planBooking === null && <Link href="/games/host" className="block text-sm text-brand-700 underline">{t("games.host")}</Link>}
+        </div>
+      ) : !chosen ? (
+        <NoBookingToHost t={t} sport={sport} bookings={bookings} refused={refused} />
       ) : (
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!chosen || submitLock.current) return;
+            submitLock.current = true;
+            setSubmitting(true);
             void act(
               weekly && chosen?.seriesCode ? "/api/games/series" : "/api/games",
               {
-                bookingCode: chosen!.code,
+                bookingCode: chosen.code,
                 spots: spotsSent,
                 level: level || null,
                 share: courtPaid ? 0 : share === "" ? suggested : Number(share),
@@ -1808,7 +1846,7 @@ function OpenOne({
                   : weeklyGame
                     ? t("games.weeklyStarted")
                     : t(visibility === "private" ? "games.openedPrivate" : "games.opened")
-            );
+            ).finally(() => { submitLock.current = false; setSubmitting(false); });
           }}
           className="mt-3 flex flex-wrap items-end gap-3 text-sm"
         >
@@ -1970,12 +2008,12 @@ function OpenOne({
             </label>
           )}
           {chosen && <CostExplained t={t} total={chosen.totalPrice} spots={spotsSent} share={share === "" ? suggested : Number(share)} courtPaid={courtPaid} />}
-          <button className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">
+          <button disabled={submitting} aria-busy={submitting} className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
             {invitingAgain ? t(weeklyGame ? "games.again.openWeeklyAndInvite" : "games.again.openAndInvite") : t("games.openIt")}
           </button>
         </form>
       )}
-      {!bookingLoading && upcoming.length > 0 && planBooking === null && (
+      {!bookingLoading && !bookingFailed && chosen && planBooking === null && (
         <Link className="mt-4 inline-block text-sm text-brand-700 underline" href={`/search?${new URLSearchParams({ ...(sport ? { sport } : {}), host: "1" })}`}>
           {t("games.host.book")}
         </Link>
