@@ -193,7 +193,7 @@ export default english({
   "games.finance.total": "Total booking price",
   "games.finance.covered": "Covered so far",
   "games.finance.outstanding": "Outstanding now",
-  "games.finance.ifPay": "If all {n} accepted unpaid players pay",
+  "games.finance.ifPay": "Possible contributions from {n} accepted unpaid players (capped at balance)",
   "games.finance.estimate": "Estimated remaining balance",
   "games.finance.refundable": "Recorded player shares potentially refundable",
   "games.finance.warning": "Unpaid or unfilled places are not guaranteed income. Your booking balance remains your responsibility; refunded shares may increase it.",
