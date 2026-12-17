@@ -204,6 +204,31 @@ export async function forgetOldInvitations(): Promise<number> {
   return done.changes;
 }
 
+export interface GameInvitationPreview {
+  kind: "game";
+  venue: string;
+  date: string;
+  startHour: number;
+  endHour: number;
+  timeZone: string;
+  share: number;
+  payOnline: boolean;
+  courtPaid: boolean;
+  paymentMinutes: number | null;
+  version: string;
+}
+
+export type PlayerInvitationPreview = GameInvitationPreview | { kind: "group" };
+
+/** Preview is read-only and only available to the account matching a live token. */
+export async function previewPlayerInvitation(user: { id: number; email: string }, token: unknown): Promise<PlayerInvitationPreview | null> {
+  const invitation = await usableInvitation(user, token);
+  if (!invitation) return null;
+  if (invitation.gameId !== null) return (await import("./games")).previewGameInvitation(user, invitation);
+  // No group identity or roster is disclosed. The existing acceptance path checks membership eligibility.
+  return { kind: "group" };
+}
+
 export type PlayerAcceptResult =
   | { ok: true; kind: "game"; gameId: number; status: string }
   | { ok: true; kind: "group"; groupId: number; name: string }
@@ -214,10 +239,10 @@ export type PlayerAcceptResult =
  * a game's is taking up a place in it (or asking, or the waiting list), as
  * an invitation by name is; a group's is joining it.
  */
-export async function acceptPlayerInvitation(user: { id: number; email: string; phone: string }, token: unknown): Promise<PlayerAcceptResult> {
+export async function acceptPlayerInvitation(user: { id: number; email: string; phone: string }, token: unknown, expectedTerms?: unknown): Promise<PlayerAcceptResult> {
   const invitation = await usableInvitation(user, token);
   if (!invitation) return invitationInvalid();
-  if (invitation.gameId !== null) return (await import("./games")).acceptGameInvitation(user, invitation);
+  if (invitation.gameId !== null) return (await import("./games")).acceptGameInvitation(user, invitation, expectedTerms);
   return (await import("./groups")).acceptGroupInvitation(user, invitation);
 }
 
