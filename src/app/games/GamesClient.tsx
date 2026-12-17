@@ -32,6 +32,7 @@ import { AddExtras } from "@/components/AddExtras";
 import { withSource } from "@/lib/booking-source";
 import { GAME_ACTION_KEY, GameCard, gameAction, gamePlaces, levelGap } from "@/components/games/GameCard";
 import { GameSummary } from "@/components/games/GameSummary";
+import { HostFinancialSummary } from "@/components/games/HostFinancialSummary";
 import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
 import { BookAgain } from "@/components/BookAgain";
 import { CostExplained } from "@/components/games/CostExplained";
@@ -1181,6 +1182,7 @@ function MyGames({
           {personalWorkspace && !focusedManagement && <Link href={`/games/mine?game=${g.id}`} className="mt-2 inline-block font-medium text-brand-700 underline" data-testid={`manage-game-${g.id}`}>{t("games.manageGame")}</Link>}
           {focusedManagement && g.status === "open" && !started(g) && <RecruitmentSummary t={t} g={g} />}
           {g.status !== "cancelled" && <Glance t={t} g={g} />}
+          {g.status !== "cancelled" && g.financialExposure && <HostFinancialSummary t={t} exposure={g.financialExposure} />}
           {g.overCap && g.status !== "cancelled" && !started(g) && <OverCap t={t} g={g} act={act} />}
           {g.rollCall && <RollCallSummary t={t} g={g} canShare={g.status === "open" && !started(g)} act={act} />}
           {(g.players ?? []).length === 0 && (g.emailInvites ?? []).length === 0 ? (
