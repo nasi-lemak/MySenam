@@ -1144,6 +1144,37 @@ function MyGames({
   const [showPast, setShowPast] = useState(() => focus !== null && [...past, ...playedPast].some((g) => g.id === focus));
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
+  const [reviewingShare, setReviewingShare] = useState<number | null>(null);
+  async function reviewShare(g: OpenGame) {
+    if (reviewingShare !== null) return;
+    setReviewingShare(g.id);
+    try {
+      const res = await fetch(`/api/games/${g.id}`, {
+        method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "shareTerms" }),
+      });
+      const data = await readJson(res);
+      const q = data.terms as import("@/lib/game-share-cancellation-consent").GameShareTerms | undefined;
+      if (!res.ok || !q || q.policy !== "full-refund-before-start-v1" ||
+          typeof q.version !== "string" || !Number.isFinite(q.share) || q.share <= 0)
+        throw new Error(translateError(t, data) || t("games.shareReview.failed"));
+      const yes = await ask({
+        title: t("games.shareReview.title"),
+        body: <div className="space-y-2">
+          <p className="font-semibold">{t("games.shareReview.amount", { amount: q.share.toFixed(2), venue: q.venueName })}</p>
+          <p>{q.courtName} · {shortDate(q.date, t.locale, true)} {formatHour(q.startHour, t.locale)}–{formatHour(q.endHour, t.locale)}</p>
+          <p>{t("games.shareReview.refund")}</p>
+          <p>{t("games.shareReview.scope")}</p>
+        </div>,
+        confirmLabel: t("games.shareReview.confirm"), cancelLabel: t("dlg.notNow"),
+      });
+      if (yes) await act(`/api/games/${g.id}`, { action: "pay", termsVersion: q.version, confirmed: true });
+    } catch (err) {
+      say(null, err instanceof Error ? err.message : t("games.shareReview.failed"));
+    } finally {
+      setReviewingShare(null);
+    }
+  }
   // A game picked out in the address (a roll call shared, a reminder's link) is opened wherever it is.
   useEffect(() => {
     if (focus === null) return;
@@ -1362,7 +1393,7 @@ function MyGames({
                   {t("games.courtPaid")}
                 </span>
               ) : g.payOnline ? (
-                <button onClick={() => void act(`/api/games/${g.id}`, { action: "pay" })} className={answer("primary")}>
+                <button onClick={() => void reviewShare(g)} disabled={reviewingShare !== null} className={answer("primary")}>
                   {t("games.pay", { amount: g.share.toFixed(2) })}
                 </button>
               ) : (
