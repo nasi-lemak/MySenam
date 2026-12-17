@@ -177,6 +177,8 @@ describe("joining a game", () => {
     const base = route;
     route = (u, init) => (u === "/api/my/levels" && init?.method === "PUT" ? json({ levels: { badminton: "beginner" } }) : base(u, init));
     await show(<GamesPage />, "ms");
+    // The player's own level is under More filters (docs/features/matchmaking.md#finding-open-games).
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Lagi penapis" })));
     const level = screen.getAllByRole("combobox").find((s) => [...(s as HTMLSelectElement).options].some((o) => o.value === "beginner")) as HTMLSelectElement;
     expect(level).toBeTruthy();
     await act(async () => void fireEvent.change(level, { target: { value: "beginner" } }));

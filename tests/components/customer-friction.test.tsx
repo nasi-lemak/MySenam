@@ -332,7 +332,8 @@ describe("find a game", () => {
         { ...week2, players: players([21, 23]) },
       ] as OpenGame[];
       routes["POST /api/games/series/4"] = { body: { ok: true, calledOff: 2 } };
-      render(<GamesPage />);
+      // A weekly game is managed from the player's own games (/games/mine), not the public list (docs/features/matchmaking.md).
+      render(<GamesPage manageOnly />);
       await settle();
       const weekly = screen.getByTestId("weekly-games");
       await act(async () => fireEvent.click(within(weekly).getByRole("button", { name: "End the weekly game" })));
