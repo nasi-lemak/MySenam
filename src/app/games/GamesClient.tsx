@@ -35,6 +35,7 @@ import { GameSummary } from "@/components/games/GameSummary";
 import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
 import { BookAgain } from "@/components/BookAgain";
 import { CostExplained } from "@/components/games/CostExplained";
+import { PaymentDeadline, pendingShareDeadline } from "@/components/games/PaymentDeadline";
 import { gameFiltersSearch, moreFiltersOn, narrowed, narrowingParams, PLACES_STEPS, PRICE_STEPS, readGameFilters, rememberSport } from "@/components/games/game-filters";
 import { PLAY_SPORT_ALL } from "@/lib/play-sport-cookie";
 import { buttonClass, ButtonLink } from "@/components/ui/Button";
@@ -905,7 +906,7 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
         </button>
       </span>
     );
-  if (g.mine?.status === "accepted") return <Link href={`/games/mine?game=${g.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 underline">{t("games.in")} · {t("games.mineTitle")}</Link>;
+  if (g.mine?.status === "accepted") return <Link href={`/games/mine?game=${g.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 underline">{t(pendingShareDeadline(g, g.mine) ? "games.paymentDeadline.pending" : "games.in")} · {t("games.mineTitle")}</Link>;
   if (g.mine?.status === "waitlisted")
     return (
       <span className="text-sm text-slate-600">
@@ -1210,7 +1211,8 @@ function MyGames({
                           ? t(`games.status.${p.status}`)
                           : p.paid
                             ? `${t("games.joined")}, ${t("games.paid").toLowerCase()}`
-                            : t("games.joined")}
+                            : pendingShareDeadline(g, p) ? t("games.paymentDeadline.pending") : t("games.joined")}
+                      {pendingShareDeadline(g, p) && <PaymentDeadline t={t} deadline={pendingShareDeadline(g, p)!} zone={g.timeZone} />}
                       {p.noShow && ` · ${t("games.noShow")}`}
                       {p.noShowStatus === "disputed" && ` · ${t("ppl.host.answered")}`}
                       {p.noShowStatus === "upheld" && ` · ${t("ppl.host.kept")}`}
@@ -1337,7 +1339,7 @@ function MyGames({
                     ? t("games.rollCall.youSaidOut")
                     : g.mine?.status === "offered"
                       ? t("games.offered", { time: localTime(g.mine.expiresAt) })
-                      : t("games.in")}
+                      : t(pendingShareDeadline(g, g.mine) ? "games.paymentDeadline.pending" : "games.in")}
           </span>
           <span className="flex flex-wrap items-center gap-2">
             {g.mine?.status === "accepted" && <MessagesLink kind="game" id={g.id} what="game" />}
@@ -1362,9 +1364,14 @@ function MyGames({
                   {t("games.courtPaid")}
                 </span>
               ) : g.payOnline ? (
-                <button onClick={() => void act(`/api/games/${g.id}`, { action: "pay" })} className={answer("primary")}>
-                  {t("games.pay", { amount: g.share.toFixed(2) })}
-                </button>
+                pendingShareDeadline(g, g.mine) ? (
+                  <PaymentDeadline t={t} deadline={pendingShareDeadline(g, g.mine)!} zone={g.timeZone}
+                    onPay={() => void act(`/api/games/${g.id}`, { action: "pay" })} payLabel={t("games.pay", { amount: g.share.toFixed(2) })} buttonClassName={answer("primary")} />
+                ) : (
+                  <button onClick={() => void act(`/api/games/${g.id}`, { action: "pay" })} className={answer("primary")}>
+                    {t("games.pay", { amount: g.share.toFixed(2) })}
+                  </button>
+                )
               ) : (
                 <span className="text-xs text-slate-600">{t("games.payAtVenue", { amount: g.share.toFixed(2) })}</span>
               ))}
