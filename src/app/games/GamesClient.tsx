@@ -418,6 +418,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
         myLevel={levels[g.sport] ?? null}
         act={(url, body, done) => act(url, body, done, at)}
         link={link}
+        termsInSummary={place === "shared"}
         outcome={outcome?.at === at ? outcome : null}
       />
     );
@@ -750,6 +751,7 @@ type JoinProps = {
   signedIn: boolean;
   act: (url: string, body: object, done?: string) => Promise<void>;
   link?: string;
+  termsInSummary?: boolean;
   /** The level the viewer gave for the game's sport, for the word on a level far from the game's (never a block). */
   myLevel?: Level | null;
 };
@@ -881,7 +883,7 @@ function JoinButton({ outcome, ...props }: JoinProps & { outcome: Outcome | null
   );
 }
 
-function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) {
+function JoinControls({ t, g, signedIn, act, link, myLevel = null, termsInSummary = false }: JoinProps) {
   const button = buttonClass({ variant: "primary", size: "lg" });
   const quiet = buttonClass({ variant: "quiet", size: "lg" });
   // A level two or more steps from the game's: said once, before joining, and joining anyway is one tap (DSC-13).
@@ -990,7 +992,7 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
     );
   return (
     <span className="flex flex-wrap items-center justify-end gap-2">
-      <GamePaymentTerms t={t} g={g} />
+      {!termsInSummary && <GamePaymentTerms t={t} g={g} />}
       <button onClick={() => (gap ? setGapAsked(true) : joinIt())} className={button}>
         {t(GAME_ACTION_KEY[way])}
       </button>
