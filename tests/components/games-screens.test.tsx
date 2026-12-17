@@ -429,7 +429,7 @@ describe("the /games page, signed in", () => {
     render(<GamesPage manageOnly />);
     await settle();
     const playing = screen.getByTestId("playing-17");
-    expect(playing.textContent).toContain("Payment deadline passed; your place may be released.");
+    expect(playing.textContent).toContain("Payment deadline passed; the place may be released.");
     expect(within(playing).queryByRole("button", { name: /Pay my/ })).toBeNull();
     expect(posts()).toEqual([]);
   });
