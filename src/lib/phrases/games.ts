@@ -31,7 +31,7 @@ export default english({
   "games.paid": "Share paid",
   "games.paymentDeadline.pending": "Payment pending",
   "games.paymentDeadline.by": "Payment due by {when}.",
-  "games.paymentDeadline.passed": "Payment deadline passed; your place may be released.",
+  "games.paymentDeadline.passed": "Payment deadline passed; the place may be released.",
   "games.paymentDeadline.remaining": "{n} min remaining",
   "games.courtPaid": "Court paid: no share to pay",
   "games.payAtVenue": "Pay your {cur}{amount} share at the venue",
