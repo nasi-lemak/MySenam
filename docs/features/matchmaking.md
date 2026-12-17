@@ -73,6 +73,14 @@ and only that (`src/lib/games.ts`).
   take payment online, shares are paid at the counter. The platform never
   holds anybody's money, nothing is charged because players match, and
   nothing moves between players.
+  For a place with an optional payment deadline, the player's own game workspace
+  and the host's roster distinguish payment pending from a paid place. The
+  deadline is displayed in the venue's time zone with a local countdown; the
+  workspace stops offering checkout after the deadline, without claiming that
+  the server has already released the place. Paid shares, fully paid courts,
+  free games and counter-payment games do not show a deadline. No public API
+  enables the deadline policy yet; the countdown is informational, never the
+  authority for checkout, settlement or expiry.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
