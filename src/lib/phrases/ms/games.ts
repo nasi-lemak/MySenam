@@ -25,7 +25,7 @@ const MS: Record<keyof typeof games, string> = {
   "games.pay": "Bayar bahagian {cur}{amount}",
   "games.paid": "Bahagian dibayar",
   "games.paymentDeadline.pending": "Menunggu bayaran",
-  "games.paymentDeadline.by": "Bayar sebelum {when} untuk mengekalkan tempat anda.",
+  "games.paymentDeadline.by": "Bayaran perlu dibuat sebelum {when}.",
   "games.paymentDeadline.passed": "Tempoh bayaran telah tamat; tempat anda mungkin dilepaskan.",
   "games.paymentDeadline.remaining": "Baki {n} min",
   "games.courtPaid": "Gelanggang sudah dibayar: tiada bahagian untuk dibayar",
