@@ -362,8 +362,8 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
 
         {/* Their personal entry code for a venue's door or turnstile, where one takes it (components/EntryPass.tsx, ADR 0090). */}
         <EntryPass />
-        {/* The children this account is a guardian of: their sessions, whoever booked them (components/FamilySessions.tsx). */}
-        <FamilySessions />
+        {/* Legacy session fragments and a summary stay here; guardian actions live on My Booking. */}
+        <FamilySessions linksOnly />
         {/* Make-ups earned by an absence told in advance, the account's own and its children's (components/MyMakeups.tsx). */}
         <MyMakeups />
         {/* Their matches in tournaments, leagues, ladders and team leagues, soonest first (components/MyMatches.tsx). */}

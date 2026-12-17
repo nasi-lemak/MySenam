@@ -2725,7 +2725,7 @@ The account page (`/account`) is the customer's hub, in five parts on one page w
   court) and how it is paid (*Paid with credit*, *Paid with a pass*, *Paid online*, *Paid at the counter*, *RM15 to pay at the
   counter*, held until paid online, free, or on a company or school account; `src/lib/booking-words.ts`), and whether it
   carries an open game; then *Book again* for the latest of what they played (one per venue and activity, three at most),
-  the family's sessions, make-ups, matches, waiting lists and the entry code. Past and cancelled
+  the family's session summaries linking to My Booking, make-ups, matches, waiting lists and the entry code. Past and cancelled
   bookings are folded below. When nothing is coming up, discovery actions point to courts, games and classes. The
   competitions themselves (entries, places, a league forming) are on
   [Play](matchmaking.md#play-the-hub), not here: under the matches a line says *Your competitions are on Play* and links
@@ -2810,8 +2810,8 @@ coming that has a time (`src/lib/agenda.ts`, `src/lib/agenda-reads.ts`, `src/app
   too, so both list the same matches.
 
 Each item says what it is, when (*Today*, *Tomorrow* or the date in words, from and to, in the venue's time), where, and
-for whom (*You*, *You and Arjun*, *For Arjun*), and links to its own page: the booking's card on this page, the game, or
-the match on its competition's page. Eight are shown, the rest behind *Show all*.
+for whom (*You*, *You and Arjun*, *For Arjun*), and links to its own page: the booking's card on this page,
+a family session on My Booking when somebody else booked it, the game, or the match on its competition's page. Eight are shown, the rest behind *Show all*.
 
 **Clashes are said, never acted on.** Where two items for the same person overlap, both are marked *Clash* with what
 they clash with and when (and for whom, where only some of the people on them clash), and a line above the list says
@@ -2838,12 +2838,16 @@ Malay).
 
 ### A family's sessions
 
-Under the account's own bookings, *Your family's sessions* lists what is coming up
+On the signed-in My Booking list, *Your family's sessions* lists what is coming up
 for each child the account is a guardian of, **whoever booked it**: the account
 itself, the child's other guardian, or the venue's counter (`src/lib/family-bookings.ts`,
 `src/components/FamilySessions.tsx`, `GET /api/my/family`). Soonest first; for each,
 the child, what it is (the class and its room, *Lesson with* the coach and the court,
-or the court), the venue, when, and whether this account booked it.
+or the court), the venue, when, and whether this account booked it. Account
+keeps the authorised session summary and legacy fragment targets, each linking
+to the corresponding My Booking session. New family-session agenda links go
+directly to that My Booking fragment; the list scrolls to it after loading.
+Guardian-only session actions are on My Booking, not the Account summary.
 
 - **Live relationships only, checked at each read.** A guardianship that is revoked,
   paused for a manager's review, or archived by this guardian shows nothing, and an

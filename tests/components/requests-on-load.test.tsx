@@ -393,6 +393,24 @@ describe("requests that can wait or go (B98)", () => {
     window.history.replaceState(null, "", "/");
   });
 
+  it("a signed-in My Booking list shows restricted family sessions independently of the account's own bookings", async () => {
+    window.history.replaceState(null, "", "/my-booking#family-session-91");
+    const urls = asked(u => u === "/api/my/family" ? { sessions: [
+      { bookingId: 91, names: ["Arjun"], participantIds: [41], date: addDays(todayISO(), 2), startMin: 600, endMin: 660, zone: "Asia/Kuala_Lumpur", venueName: "Arena", where: "Court 1", classTitle: null, sport: "badminton", bookedByYou: false },
+    ] } : undefined);
+    await act(async () => void render(<LanguageProvider locale="en"><MyBookingClient start={myBookingStartOf({ mine: [] })} /></LanguageProvider>));
+    await settle();
+    expect(screen.getByTestId("my-bookings")).toBeTruthy();
+    const family = screen.getByTestId("family-session");
+    expect(family.id).toBe("family-session-91");
+    expect(family.textContent).toContain("Arjun");
+    expect(family.textContent).toContain("Booked by someone else");
+    expect(within(family).queryByRole("button")).toBeNull();
+    expect(urls.filter(u => u === "/api/my/family")).toHaveLength(1);
+    expect(urls.filter(u => u.startsWith("/api/my/bookings"))).toEqual([]);
+    window.history.replaceState(null, "", "/");
+  });
+
   it("the dashboard asks the venue's waiting applications once for the two panels that show them", async () => {
     const urls = asked((u) => (u.startsWith("/api/admin/approvals") ? { requests: [], flags: [] } : undefined));
     await act(async () =>

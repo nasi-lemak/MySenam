@@ -215,7 +215,7 @@ export async function accountAgenda(userId: number, bookings: UserBookingRow[], 
       endMin: s.endMin,
       zone: s.zone,
       people: s.participantIds.map((id, i) => participantPerson(id, s.names[i] ?? null)),
-      link: `/account#family-session-${s.bookingId}`,
+      link: `/my-booking#family-session-${s.bookingId}`,
       bookingId: s.bookingId,
       hosting: false,
     }));

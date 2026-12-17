@@ -17,6 +17,7 @@ import { BookAgain } from "@/components/BookAgain";
 import { SeriesRenew } from "@/components/SeriesRenew";
 import { YourUsual } from "@/components/YourUsual";
 import EntryPass from "@/components/EntryPass";
+import FamilySessions from "@/components/FamilySessions";
 import { CoachDifference, type CoachDifferenceItem } from "@/components/CoachDifference";
 import { AddExtras } from "@/components/AddExtras";
 import { BookingPayment, HoldNotice } from "@/components/BookingPayment";
@@ -423,6 +424,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       {signedIn && !result && <EntryPass />}
       {signedIn && !result && <YourUsual />}
       {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
+      {/* Restricted guardian view, not an extension of booking ownership. */}
+      {signedIn && !result && <FamilySessions />}
       {signedIn === false && !result && onDevice.length > 0 && (
         <section className={`${PLAYER_PANEL} p-4`} data-testid="device-bookings">
           <h2 className="text-sm font-semibold text-slate-800">{t("mine.onDevice")}</h2>

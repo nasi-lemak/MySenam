@@ -165,6 +165,18 @@ describe("the account page", () => {
     expect(calls.filter((c) => c.url.includes("absence"))).toHaveLength(1);
   });
 
+  it("keeps an authorised legacy account session link without starting guardian actions there", async () => {
+    route = u => u === "/api/my/family" ? json({ sessions: [
+      { bookingId: 29, names: ["Aisha Rahman"], participantIds: [41], date: day(3), startMin: 1020, endMin: 1080, zone: "Asia/Kuala_Lumpur", venueName: "Swim Club", where: "Pool 1", classTitle: "Junior swim", sport: "gym", bookedByYou: false },
+    ] }) : undefined;
+    await show(<FamilySessions linksOnly />);
+    const item = screen.getByTestId("family-session");
+    expect(item.id).toBe("family-session-29");
+    expect(within(item).getByTestId("family-session-booking-link").getAttribute("href")).toBe("/my-booking#family-session-29");
+    expect(within(item).queryByTestId("cant-come")).toBeNull();
+    expect(calls.filter(c => c.url.includes("/absence"))).toEqual([]);
+  });
+
   it("shows a child's lesson the other guardian booked as a lesson, with its coach (B144)", async () => {
     route = (u) =>
       u === "/api/my/family"
