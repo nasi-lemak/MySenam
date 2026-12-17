@@ -72,6 +72,13 @@ and only that (`src/lib/games.ts`).
   take payment online, shares are paid at the counter. The platform never
   holds anybody's money, nothing is charged because players match, and
   nothing moves between players.
+  A newly opened reviewed share checkout records the exact consent record
+  that authorized it. An already linked pending checkout cannot be reused
+  under a different consent version; the player is asked to contact the
+  venue instead of issuing another bill. Legacy unlinked attempts retain
+  existing reuse behavior pending reservation-generation integration, and
+  are not retroactively relabeled as reviewed. This evidence is not proof
+  of payment or permission to apply a future retention policy.
   **Review before paying an online share:** the accepted player sees their
   current amount, venue, session and existing full-refund terms before opening
   a payment page. The signed-in preview is private and read-only. Confirming
