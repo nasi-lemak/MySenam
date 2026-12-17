@@ -99,7 +99,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (limited) return limited;
     const noPhone = await phoneRefusal(user.id);
     if (noPhone) return refusal(noPhone, 403);
-    const paired = await joinWithFriend(user, gameId, body.email);
+    const paired = await joinWithFriend(user, gameId, body.email, { termsVersion: body.termsVersion, requireReview: true });
     if (!paired.ok) return NextResponse.json({ error: paired.error, code: paired.code }, { status: paired.status ?? 409 });
     return NextResponse.json({ game: paired.game });
   }
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   const result =
     body.action === "join"
-      ? await askToJoin(user, gameId, { link: typeof body.link === "string" ? body.link : undefined })
+      ? await askToJoin(user, gameId, { link: typeof body.link === "string" ? body.link : undefined, termsVersion: body.termsVersion, requireReview: true })
       : body.action === "backIn"
         ? await backIn(user, gameId)
         : body.action === "leave"
