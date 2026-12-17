@@ -199,7 +199,8 @@ describe("the choices in the address", () => {
     await settle();
     expect(screen.getByText("No open games match. Open your own booking and players will find you.")).toBeTruthy();
     const host = within(screen.getByTestId("empty-state")).getByRole("link", { name: "Sign in to host a game" });
-    expect(host.getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games/host")}`);
+    // *All sports* picked by hand goes on to hosting, which then offers the next booking of any sport (docs/features/matchmaking.md).
+    expect(host.getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games/host?sport=all")}`);
   });
 });
 

@@ -340,8 +340,8 @@ describe("matchmaking", () => {
       await ask.getByText("Call off this game?").waitFor();
       await ask.getByRole("button", { name: "Call it off" }).click();
       await host.page.getByText("Game called off. Everybody in it has been told.").waitFor();
-      const mine = (await host.api("GET", "/api/my/bookings")).body.bookings as { code: string; status: string }[];
-      expect(mine.find((b) => b.code === booking.code)?.status).toBe("confirmed");
+      const hostBookings = (await host.api("GET", "/api/my/bookings")).body.bookings as { code: string; status: string }[];
+      expect(hostBookings.find((b) => b.code === booking.code)?.status).toBe("confirmed");
     });
   });
 

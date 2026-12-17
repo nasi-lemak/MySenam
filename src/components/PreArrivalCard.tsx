@@ -63,7 +63,7 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
       <Link href={row.link} prefetch={false} className={PLAYER_LINK + " inline-flex min-h-11 items-center px-2"}>{t("arrival.sessionDetails")}</Link>
       {next.entryHref && <Link href={next.entryHref} prefetch={false} className={PLAYER_LINK + " inline-flex min-h-11 items-center px-2"}>{t("arrival.entry")}</Link>}
       {gameAction && <Link href={gameAction.href} prefetch={false} className={PLAYER_LINK + " inline-flex min-h-11 items-center px-2"} data-testid="arrival-game-action">
-        {t(gameAction.kind === "host" ? "done.findPlayers" : "games.yours")}
+        {t(gameAction.kind === "host" ? "done.findPlayers" : "arrival.yourGame")}
       </Link>}
     </div>
     {venue && <LocationAttribution source={venue.locationCredit} />}

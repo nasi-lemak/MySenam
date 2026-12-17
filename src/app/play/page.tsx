@@ -2,6 +2,7 @@ import { PLAYER_PAGE, PLAYER_PANEL, PLAYER_SECTION_TITLE } from "@/components/ui
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import lazy from "next/dynamic";
 import { isMarketplace } from "@/lib/mode";
 import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
 import { OpponentFinder } from "@/components/Opponents";
@@ -13,11 +14,8 @@ import { defaultPreferences, wantsActivity } from "@/lib/player-preferences";
 import { compactPlayDashboard } from "@/lib/journey-priority";
 import { PreferenceShortcuts } from "@/components/PreferenceShortcuts";
 import { PlayRecommendations } from "@/components/PlayRecommendations";
-import { PostSessionCard } from "@/components/PostSessionCard";
-import { PreArrivalCard } from "@/components/PreArrivalCard";
 import { readUpcomingHome } from "@/lib/upcoming-preview-read";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
-import { SavedDiscovery } from "@/components/SavedDiscovery";
 import { orderSports, PLAY_GAMES_SHOWN, perSportShare, playHref, readPlayMode, type PlayMode } from "@/components/play/play-hub";
 import { SESSION_COOKIE, getUserByToken } from "@/lib/auth";
 import { findGames, openGameCounts, type OpenGame } from "@/lib/games";
@@ -34,6 +32,12 @@ import { publicTeamLeagues, publicTeamLeagueSports, type TeamLeague } from "@/li
 import { todayISO } from "@/lib/time";
 import { publicTournaments, publicTournamentSports, type Tournament } from "@/lib/tournaments";
 import type { Sport } from "@/lib/types";
+
+// Cards only a signed-in player is shown: rendered on the server as before, their scripts fetched only when one is on the
+// page, as on the front page (tests/page-weight.test.ts).
+const PreArrivalCard = lazy(() => import("@/components/PreArrivalCard").then((m) => m.PreArrivalCard));
+const PostSessionCard = lazy(() => import("@/components/PostSessionCard").then((m) => m.PostSessionCard));
+const SavedDiscovery = lazy(() => import("@/components/SavedDiscovery").then((m) => m.SavedDiscovery));
 
 export const dynamic = "force-dynamic";
 

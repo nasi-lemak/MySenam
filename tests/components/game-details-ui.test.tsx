@@ -236,7 +236,8 @@ describe("the hosting form", () => {
       equipment: ["shuttles_provided"],
       inviteFrom: 44,
     });
-    expect(screen.getByText("Your game is open. Players can find it now. 2 invitations sent.")).toBeTruthy();
+    // A private game is not found by strangers, so it is not said to be (games.openedPrivate).
+    expect(screen.getByText("Your private game is open. Invite the people you want to play with. 2 invitations sent.")).toBeTruthy();
   });
 
   it("sends no invitations from the old game unless ticked", async () => {

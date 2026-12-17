@@ -341,7 +341,9 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
 
   useEffect(() => {
     void load();
-    return () => { discoveryRun.current++; };
+    // A counter, not a node: the cleanup marks this run stale so its answer, arriving late, is ignored.
+    const runs = discoveryRun;
+    return () => { runs.current++; };
   }, [load]);
 
   useEffect(() => {

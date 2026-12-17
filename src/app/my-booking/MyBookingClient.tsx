@@ -1,7 +1,5 @@
 "use client";
 
-import "@/lib/phrases/games";
-
 import { PLAYER_PAGE, PLAYER_RECORD, PLAYER_PANEL, PLAYER_LINK } from "@/components/ui/player-surface";
 import { PlayerHeading } from "@/components/ui/PlayerHeading";
 import { readJson } from "@/lib/read-response";
@@ -716,7 +714,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           {/* One of the account's own courts still to come: a tap from finding players or inviting a group (lib/roll-call.ts). */}
           {signedIn && b.status === "confirmed" && !b.classId && !b.participantId && (mine ?? []).some((m) => m.code === b.code) && (
             <Link href={result.openGameId ? `/games/mine?game=${result.openGameId}` : `/games/host?booking=${encodeURIComponent(b.code)}`} className="mt-3 inline-block text-sm font-semibold text-brand-700 underline" data-testid={result.openGameId ? "manage-booking-game" : "find-players"}>
-              👥 {t(result.openGameId ? "games.manageGame" : "done.findPlayers")}
+              👥 {t(result.openGameId ? "bw.manageGame" : "done.findPlayers")}
             </Link>
           )}
           {/* One of the account's own team-sport pitches still to come: look for an opposing team (components/Opponents.tsx). */}
