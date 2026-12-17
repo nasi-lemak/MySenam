@@ -87,7 +87,7 @@ function lateNow(b: UserBookingRow): { late: boolean; keep: number | null; giveB
  * Without `initial` (a test, or a client-side navigation that did not draw it) the summary is read once from
  * `GET /api/my/summary`.
  */
-export default function AccountHub({ initial = null, playIntentEnabled = false, listVenue = false, staffWorkspace = false }: { initial?: AccountSummary | null; playIntentEnabled?: boolean; listVenue?: boolean; staffWorkspace?: boolean }) {
+export default function AccountHub({ initial = null, listVenue = false, staffWorkspace = false }: { initial?: AccountSummary | null; listVenue?: boolean; staffWorkspace?: boolean }) {
   const router = useRouter();
   const t = useT();
   const [summary, setSummary] = useState<AccountSummary | null>(initial);
@@ -250,10 +250,6 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
           <p className="text-sm text-fg-muted">{t("hub.accountSubtitle")}</p>
         </div>
       </header>
-      <div className="flex flex-wrap gap-4">
-        <Link href="/my-plans" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.myPlans")}</Link>
-        {playIntentEnabled && <Link href="/make-it-happen#saved" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("intent.savedTitle")}</Link>}
-      </div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
         <SectionNav t={t} sections={sections} active={activeSection} />
         <div className="min-w-0 space-y-6">
@@ -376,6 +372,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
             {t("hub.competitionsOnPlayLink")}
           </Link>
         </p>
+        <Link href="/play#your-plans" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline" data-testid="account-plans-on-play">{t("poll.myPlans")} · {t("nav.play")} →</Link>
         <MyWaitlist phone={user.phone} />
 
         {past.length > 0 && <PastBookings t={t} past={past} counterRefunds={counterRefunds} />}

@@ -122,6 +122,13 @@ describe("the hub's parts", () => {
     expect(within(line).getByRole("link", { name: "Your competitions on Play" }).getAttribute("href")).toBe("/play#your-competitions");
   });
 
+  it("points to plans on Play instead of listing separate plan destinations on Account", async () => {
+    await show(<AccountHub initial={accountSummaryOf([row()])} />);
+    expect(screen.getByTestId("account-plans-on-play").getAttribute("href")).toBe("/play#your-plans");
+    expect(document.querySelector('a[href="/my-plans"]')).toBeNull();
+    expect(document.querySelector('a[href="/make-it-happen#saved"]')).toBeNull();
+  });
+
   it("says when there is no money on the account, rather than nothing", async () => {
     await show(<AccountHub initial={accountSummaryOf([])} />);
     expect(screen.getByTestId("money-headline").textContent).toContain("No credit, passes or memberships on this account yet.");

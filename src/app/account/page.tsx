@@ -30,5 +30,5 @@ export default async function AccountPage() {
     staffToken ? getAdminByToken(staffToken).catch(() => null) : null,
     currentStorefront(),
   ]);
-  return <AccountHub initial={initial} playIntentEnabled={isMarketplace() && !storefront} listVenue={isMarketplace() && !storefront} staffWorkspace={!!staff} />;
+  return <AccountHub initial={initial} listVenue={isMarketplace() && !storefront} staffWorkspace={!!staff} />;
 }

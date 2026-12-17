@@ -1523,6 +1523,7 @@ how many things a person waits on others for, in *Your play*):
    their games (`/games`), matches (the account page's *Your matches*, only
    when it has something; else *My competitions*, to the list above), groups
    and teams. Left out when there is nothing, and for anybody signed out.
+   Signed-in players also have a compact *My group plans* shortcut and, on the marketplace outside a storefront, *Saved play requests*, before discovery (`/play#your-plans`). These are available even when the personal activity dashboard is empty, but not on a shared opponent-request link.
 3. **The activity**: *Games · Tournaments · Leagues · Ladders*, links to
    `?mode=games|tournaments|leagues|ladders` (games when none is given), the
    current one marked `aria-current` and drawn raised; two by two on a phone,
