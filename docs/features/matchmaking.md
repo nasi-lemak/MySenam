@@ -73,6 +73,13 @@ and only that (`src/lib/games.ts`).
   take payment online, shares are paid at the counter. The platform never
   holds anybody's money, nothing is charged because players match, and
   nothing moves between players.
+  Each online checkout belongs to the player's current accepted place, not
+  simply their reusable player row. Leaving and later being accepted again
+  starts a new reservation generation; an old checkout is neither reused nor
+  counted towards the court, and money arriving on it is owed back. Pending
+  checkout pages created before reservation generations were introduced are
+  likewise not reused or counted: players must open a fresh payment page.
+  Existing paid shares are not rewritten.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
