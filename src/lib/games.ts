@@ -1402,17 +1402,52 @@ async function signOffRefusal(gameId: number, user: { id: number; phone: string 
  * the waiting list, or turning down an invitation or a held place. A place
  * freed goes to the next in line.
  */
-export async function leaveGame(userId: number, gameId: number): Promise<GameResult> {
+export interface GameLeavePreview {
+  refundAmount: number;
+  pendingPayment: boolean;
+  version: string;
+}
+
+/** Additional online share refund liability only; excludes extras and counter payments.
+ * A pending checkout may still settle later and is not counted as received money.
+ */
+async function leaveRefundPreview(game: OpenGame, playerId: number): Promise<GameLeavePreview> {
+  const rows = (await getDb().prepare(
+    `SELECT id, status, amount::float AS amount, refund_due::float AS refund_due
+       FROM online_payments WHERE game_player_id = ? AND purpose = 'share' AND status IN ('paid','pending') ORDER BY id`
+  ).all(playerId)) as { id: number; status: string; amount: number; refund_due: number }[];
+  const refundAmount = rows.reduce((sum, row) => sum + (row.status === "paid" ? Math.max(0, Math.round(row.amount * 100) - Math.round(row.refund_due * 100)) : 0), 0) / 100;
+  const pendingPayment = rows.some(row => row.status === "pending");
+  const version = crypto.createHash("sha256").update(JSON.stringify(["game-leave-v1", game.id, playerId, game.date, game.startHour, game.timeZone, game.status, rows])).digest("hex");
+  return { refundAmount, pendingPayment, version };
+}
+
+/** A player may preview only their own accepted place, without changing it. */
+export async function previewGameLeave(userId: number, gameId: number): Promise<GameLeavePreview | null> {
+  const game = await gameById(gameId);
+  if (!game || game.status === "cancelled" || isPastSlot(game.date, game.startHour, game.timeZone)) return null;
+  const row = (await getDb().prepare("SELECT id FROM open_game_players WHERE game_id = ? AND user_id = ? AND status = 'accepted'").get(gameId, userId)) as { id: number } | undefined;
+  return row ? leaveRefundPreview(game, row.id) : null;
+}
+
+export async function leaveGame(userId: number, gameId: number, review: { version?: unknown; requireReview?: boolean } = {}): Promise<GameResult> {
   const db = getDb();
   const game = await gameById(gameId);
   if (!game) return { ok: false, error: "You are not in that game.", status: 404 };
   if (isPastSlot(game.date, game.startHour, game.timeZone)) return { ok: false, error: "That game has started." };
-  const refused = await withTransaction(async (): Promise<string | null> => {
+  const refused = await withTransaction(async (): Promise<string | { error: string; code: string; status: number } | null> => {
     await lockPlaces(gameId);
+    const current = await gameById(gameId);
+    if (!current || current.status === "cancelled" || isPastSlot(current.date, current.startHour, current.timeZone)) return "That game is no longer taking withdrawals.";
     const row = (await db.prepare("SELECT id, status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(gameId, userId)) as
       | { id: number; status: PlayerStatus }
       | undefined;
     if (!row || !ACTIVE.includes(row.status)) return "You are not in that game.";
+    if (row.status === "accepted" && (review.requireReview || review.version !== undefined)) {
+      const quote = await leaveRefundPreview(current, row.id);
+      if ((quote.refundAmount > 0 || quote.pendingPayment || review.version !== undefined) && quote.version !== review.version)
+        return { error: "Your payment or withdrawal details have changed or need review.", code: "GAME_LEAVE_REVIEW_REQUIRED", status: 409 };
+    }
     await db.prepare("UPDATE open_game_players SET status = 'left', decided_at = datetime('now'), expires_at = NULL WHERE id = ?").run(row.id);
     await answeredByLeaving(row.id);
     // Asked with a friend (joinWithFriend): the friend's place is no longer kept, and a request made for the two of them is
@@ -1433,7 +1468,7 @@ export async function leaveGame(userId: number, gameId: number): Promise<GameRes
     if (row.status === "accepted" || row.status === "offered") await fillPlaces(game);
     return null;
   });
-  if (refused) return { ok: false, error: refused, status: 404 };
+  if (refused) return typeof refused === "string" ? { ok: false, error: refused, status: 404 } : { ok: false, ...refused };
   // The last answer a proposed new time was waiting for moves the game (lib/game-moves.ts).
   await (await import("./game-moves")).settleMove(gameId);
   return { ok: true, game: (await gameById(gameId))! };
