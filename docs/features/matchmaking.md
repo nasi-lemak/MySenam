@@ -72,6 +72,20 @@ and only that (`src/lib/games.ts`).
   take payment online, shares are paid at the counter. The platform never
   holds anybody's money, nothing is charged because players match, and
   nothing moves between players.
+  **Staged replacement transaction (not active):** a future consent flow must
+  record explicit vacancy and replacement evidence, policy version, consent
+  times and late cutoff before the service can consider the allocation. The
+  internal review locks the candidate, game, booking and payments and verifies
+  matching generations, session, venue, paid statuses and receipt evidence.
+  Initial scope excludes disputed, partially refunded, previously allocated,
+  demo, roll-call, moved and fully paid bookings, and respects both gross and
+  net collection limits. The guarded writer would atomically insert the
+  allocation, increase the original refund obligation, update the two place
+  payment markers and net booking balance, and issue the replacement receipt.
+  No live caller or consent writer exists; the readiness constant is false.
+  Future settlement integration must call this instead of ordinary share
+  accounting inside the verified callback transaction. Reversal, refund
+  claim, fiscal-document and data-retention review remain activation blockers.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
