@@ -36,8 +36,9 @@ import {
   openGame,
   setPlayerLevel,
   suggestedShare,
+  unpayShare,
 } from "../src/lib/games";
-import { savePaymentSettings, settleBill, startBookingPayment, startSharePayment } from "../src/lib/payments";
+import { recordDispute, savePaymentSettings, settleBill, startBookingPayment, startSharePayment } from "../src/lib/payments";
 import { eraseCustomer } from "../src/lib/privacy";
 import { adminCancelBooking, cancelBooking, createBooking, listVenues } from "../src/lib/store";
 import { addDays, slotStartsAt, todayISO } from "../src/lib/time";
@@ -247,6 +248,66 @@ describe("shares", () => {
     await leaveGame(a.id, game.id);
     // The venue gives the 6 back, so it is not off the host's part any more.
     expect(await startBookingPayment({ codes: [b.code], phone: host.phone })).toMatchObject({ ok: true, amount: b.totalPrice });
+  });
+
+  it("uses a lost dispute to satisfy an existing share refund before deducting more from the booking", async () => {
+    fakeBillplz();
+    const { game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
+    const a = await player(), other = await player();
+    await askToJoin(a, game.id);
+    await startSharePayment(a, game.id);
+    const bill = lastBill();
+    await settleBill({ billId: bill, paid: true, paidAt: null });
+    await askToJoin(other, game.id);
+    await startSharePayment(other, game.id);
+    await settleBill({ billId: lastBill(), paid: true, paidAt: null });
+    const db = getDb();
+    // An existing RM2 refund obligation, already deducted but not yet returned.
+    await db.prepare("UPDATE online_payments SET refund_due = 2 WHERE bill_id = ?").run(bill);
+    await unpayShare(b.id, 2);
+    const payment = (await db.prepare("SELECT provider FROM online_payments WHERE bill_id = ?").get(bill)) as { provider: string };
+    const lost = (id: string, amountMinor: number) => recordDispute(payment.provider, bill, {
+      disputeId: bill + "-" + id, paymentRef: bill, amountMinor, reason: "general", status: "lost", dueBy: null, outcome: "lost",
+    });
+    const shares = () => db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id);
+    const refund = () => db.prepare("SELECT refund_due::float AS due, refunded::float AS returned FROM online_payments WHERE bill_id = ?").get(bill);
+    await lost("first", 100);
+    expect(await shares()).toEqual({ shares: 8 });
+    expect(await refund()).toEqual({ due: 2, returned: 1 });
+    await lost("second", 300);
+    expect(await shares()).toEqual({ shares: 6 });
+    expect(await refund()).toEqual({ due: 4, returned: 4 });
+    await lost("second", 300);
+    expect(await shares()).toEqual({ shares: 6 });
+    await lost("third", 100);
+    expect(await shares()).toEqual({ shares: 5 });
+    expect(await refund()).toEqual({ due: 5, returned: 5 });
+    expect((await myGames(a.id)).playing[0].mine?.paid).toBe(false);
+    expect((await myGames(other.id)).playing[0].mine?.paid).toBe(true);
+  });
+
+  it("does not unpay a later reservation when an earlier fully owed-back share is disputed", async () => {
+    fakeBillplz();
+    const { game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
+    const a = await player();
+    await askToJoin(a, game.id);
+    await startSharePayment(a, game.id);
+    const oldBill = lastBill();
+    await settleBill({ billId: oldBill, paid: true, paidAt: null });
+    await leaveGame(a.id, game.id);
+    await askToJoin(a, game.id);
+    await startSharePayment(a, game.id);
+    const newBill = lastBill();
+    expect(newBill).not.toBe(oldBill);
+    await settleBill({ billId: newBill, paid: true, paidAt: null });
+    const db = getDb();
+    const payment = (await db.prepare("SELECT provider FROM online_payments WHERE bill_id = ?").get(oldBill)) as { provider: string };
+    await recordDispute(payment.provider, oldBill, {
+      disputeId: oldBill + "-lost", paymentRef: oldBill, amountMinor: 500, reason: "general", status: "lost", dueBy: null, outcome: "lost",
+    });
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 5 });
+    expect(await db.prepare("SELECT refund_due::float AS due, refunded::float AS returned FROM online_payments WHERE bill_id = ?").get(oldBill)).toEqual({ due: 5, returned: 5 });
+    expect((await myGames(a.id)).playing[0].mine?.paid).toBe(true);
   });
 
   it("handed back after the host paid the rest online, leave the host owing just that share", async () => {
