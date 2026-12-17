@@ -814,6 +814,19 @@ function untilAtMost(game: OpenGame, minutes: number): string {
   return new Date(Math.min(Date.now() + minutes * 60_000, start)).toISOString().slice(0, 19).replace("T", " ");
 }
 
+/** Assign a deadline only when a new place is accepted and the game's opt-in policy applies.
+ * Called under the game lock. No public writer enables the policy yet.
+ */
+async function setShareDeadline(gameId: number, userId: number): Promise<void> {
+  const db = getDb();
+  const policy = (await db.prepare("SELECT share_payment_minutes FROM open_games WHERE id = ?").get(gameId)) as { share_payment_minutes: number | null } | undefined;
+  const game = policy?.share_payment_minutes ? await gameById(gameId) : null;
+  const deadline = game && game.payOnline && !game.courtPaid && game.share > 0
+    ? new Date(Math.min(Date.now() + Number(policy!.share_payment_minutes) * 60_000, slotStartsAt(game.date, game.startHour, game.timeZone).getTime())).toISOString()
+    : null;
+  await db.prepare("UPDATE open_game_players SET share_payment_deadline = ? WHERE game_id = ? AND user_id = ? AND status = 'accepted'").run(deadline, gameId, userId);
+}
+
 /**
  * Freed places to whoever has waited longest. Called inside the transaction
  * that freed them. Where the host lets everybody in, the place is held for
@@ -883,6 +896,7 @@ export async function decide(hostId: number, playerId: number, action: PlayerAct
       if ((await pendingMove(game.id)) !== null) return MOVING;
       for (const r of pair.rows.length > 0 ? pair.rows : [{ id: playerId, user_id: p.user_id }]) {
         await db.prepare("UPDATE open_game_players SET status = 'accepted', decided_at = datetime('now'), expires_at = NULL WHERE id = ?").run(r.id);
+        await setShareDeadline(game.id, r.user_id);
         await tellPlayer(r.user_id, game, "accepted");
       }
     } else if (action === "decline") {
@@ -1198,8 +1212,10 @@ export async function askToJoin(user: { id: number; phone: string }, gameId: num
         )
         .run(status, fromOffer ? 1 : 0, existing.id);
     else await db.prepare("INSERT INTO open_game_players (game_id, user_id, status) VALUES (?, ?, ?)").run(gameId, user.id, status);
-    if (status === "accepted") await tellHost(game, "joined");
-    else if (status === "requested") await tellHost(game, "asked");
+    if (status === "accepted") {
+      await setShareDeadline(gameId, user.id);
+      await tellHost(game, "joined");
+    } else if (status === "requested") await tellHost(game, "asked");
     return { status, fromOffer };
   });
   if ("error" in outcome) return { ok: false, error: outcome.error };
@@ -1294,6 +1310,7 @@ export async function joinWithFriend(user: { id: number; phone: string }, gameId
       },
       pairPlayerId: rowId,
     });
+    if (status === "accepted") await setShareDeadline(gameId, user.id);
     await tellHost(game, status === "accepted" ? "joined" : "asked");
     return { status };
   });
@@ -1742,6 +1759,7 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
         .prepare("INSERT INTO open_game_players (game_id, user_id, status, invited_by, pair_of) VALUES (?, ?, ?, ?, ?)")
         .run(gameId, user.id, status, invitation.invitedBy, pairLead);
     if (pairLead !== null && fromOffer) await fillPlaces(game);
+    if (status === "accepted") await setShareDeadline(gameId, user.id);
     if (status === "accepted") await tellHost(game, "joined");
     else if (status === "requested") await tellHost(game, "asked");
     return { status };
@@ -1930,8 +1948,53 @@ export async function expireHolds(): Promise<{ invitations: number; offers: numb
     const game = await gameById(gameId);
     if (game && game.status === "open") await withTransaction(() => fillPlaces(game));
   }
+  await expireSharePaymentHolds();
   await forgetOldInvitations();
   return { invitations: invitations.length, offers: offers.length, friends: kept.length };
+}
+
+/**
+ * Release overdue unpaid places under the same game lock used for joining.
+ * Keep the existing booking and its liability intact; only the player's place changes.
+ * Not enabled on any game until a separate opt-in and disclosure UI is shipped.
+ */
+export async function expireSharePaymentHolds(): Promise<number> {
+  const db = getDb();
+  const due = (await db.prepare(
+    `SELECT DISTINCT game_id FROM open_game_players WHERE status = 'accepted' AND paid_at IS NULL
+       AND share_payment_deadline <= now() ORDER BY game_id LIMIT 100`
+  ).all()) as { game_id: number }[];
+  let count = 0;
+  for (const row of due) {
+    const gameId = Number(row.game_id);
+    const expired = await withTransaction(async () => {
+      await lockPlaces(gameId);
+      const game = await gameById(gameId);
+      if (!game || game.status === "cancelled") return 0;
+      const booking = (await db.prepare("SELECT status FROM bookings WHERE id = ?").get(game.bookingId)) as { status: string } | undefined;
+      if (booking?.status !== "confirmed") return 0;
+      // If the host paid, the game became free or online payments were switched off,
+      // do not remove a player for a payment that is no longer available.
+      if (game.courtPaid || game.share <= 0 || !game.payOnline) {
+        await db.prepare("UPDATE open_game_players SET share_payment_deadline = NULL WHERE game_id = ? AND status = 'accepted'").run(gameId);
+        return 0;
+      }
+      const players = (await db.prepare(
+        `UPDATE open_game_players SET status = 'expired', expires_at = NULL, share_payment_deadline = NULL, decided_at = datetime('now')
+           WHERE game_id = ? AND status = 'accepted' AND paid_at IS NULL AND share_payment_deadline <= now() RETURNING id`
+      ).all(gameId)) as { id: number }[];
+      for (const player of players) {
+        await answeredByLeaving(player.id);
+        await endPairInvitation(player.id, game);
+        await shareOwedBack(player.id);
+      }
+      if (players.length) await fillPlaces(game);
+      return players.length;
+    });
+    count += expired;
+    if (expired) await (await import("./game-moves")).settleMove(gameId);
+  }
+  return count;
 }
 
 // ------------------------------------------------------------ finding
@@ -2669,6 +2732,8 @@ export async function gameTimeChanged(gameId: number): Promise<void> {
     await db
       .prepare("UPDATE open_game_players SET expires_at = ? WHERE game_id = ? AND status IN ('invited', 'offered') AND expires_at > ?")
       .run(start, gameId, start);
+    await db.prepare("UPDATE open_game_players SET share_payment_deadline = LEAST(share_payment_deadline, ?::timestamptz) WHERE game_id = ? AND status = 'accepted' AND share_payment_deadline IS NOT NULL")
+      .run(slotStartsAt(current.date, current.startHour, current.timeZone).toISOString(), gameId);
     // B176: carry active pair invitations to the new start, without restarting their original
     // 24-hour window or resurrecting an expired, withdrawn or already used invitation.
     await db.prepare(
