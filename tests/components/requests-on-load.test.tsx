@@ -390,6 +390,9 @@ describe("requests that can wait or go (B98)", () => {
     // The header's one question is its own; the page asks nothing (B98).
     expect(urls.filter((u) => u.startsWith("/api/auth/me"))).toHaveLength(1);
     expect(urls.filter((u) => u.startsWith("/api/my/bookings"))).toEqual([]);
+    // Recommendations belong on Home and optionally Play, not the booking management page.
+    expect(urls.filter((u) => u.startsWith("/api/my/usual"))).toEqual([]);
+    expect(screen.queryByTestId("your-usual")).toBeNull();
     window.history.replaceState(null, "", "/");
   });
 

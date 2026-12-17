@@ -146,6 +146,21 @@ describe("focused account views", () => {
     ]) expect(accountSectionForHash(hash)).toBe(view);
   });
 
+  it("preserves legacy routine links as a Home shortcut without fetching recommendations on Account", async () => {
+    window.history.replaceState(null, "", "/account#your-usual-title");
+    route = u => u === "/api/my/venues" ? json({ venues: [{ id: 97, name: "Residents Hall", area: "PJ" }] }) : undefined;
+    await show(<AccountHub initial={accountSummaryOf([row()])} />);
+    await settle();
+    const section = within(screen.getByTestId("hub-saved-venues"));
+    const shortcut = section.getByTestId("account-routine-on-home");
+    expect(shortcut.getAttribute("href")).toBe("/");
+    expect(document.getElementById("your-usual")).toBe(shortcut);
+    expect(document.getElementById("your-usual-title")).toBeTruthy();
+    expect(section.getByRole("link", { name: /Residents Hall/ }).getAttribute("href")).toBe("/venue/97");
+    expect(fetched("/api/my/usual")).toBe(0);
+    expect(screen.getByRole("link", { name: "Saved venues" }).getAttribute("aria-current")).toBe("location");
+  });
+
   it("keeps a new customer's first screen on discovery, every part on the one page, the menu marking the part asked for", async () => {
     // The released hub: its parts on one page (the drafts' focused views, one part shown at a time, were not kept;
     // docs/audits/draft-reconciliation-2026-12-16.md).

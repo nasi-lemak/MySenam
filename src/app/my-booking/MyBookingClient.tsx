@@ -15,7 +15,6 @@ import type { ArrivalVenue } from "@/lib/venue-arrival";
 import { ChangeTime } from "@/components/ChangeTime";
 import { BookAgain } from "@/components/BookAgain";
 import { SeriesRenew } from "@/components/SeriesRenew";
-import { YourUsual } from "@/components/YourUsual";
 import EntryPass from "@/components/EntryPass";
 import { CoachDifference, type CoachDifferenceItem } from "@/components/CoachDifference";
 import { AddExtras } from "@/components/AddExtras";
@@ -418,10 +417,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
         </button>
       )}
       {/* Signed in: the account's bookings, each opening here (components/MyBookingsList.tsx). */}
-      {/* Where they usually play, a tap from booking it again (components/YourUsual.tsx). */}
       {/* The account's personal entry code for a venue's door or turnstile, where one takes it (ADR 0090). */}
       {signedIn && !result && <EntryPass />}
-      {signedIn && !result && <YourUsual />}
       {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
       {signedIn === false && !result && onDevice.length > 0 && (
         <section className={`${PLAYER_PANEL} p-4`} data-testid="device-bookings">

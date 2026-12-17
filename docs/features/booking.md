@@ -2515,9 +2515,12 @@ game filled in from the old one
 
 ### Your usual
 
-A signed-in customer who has played sees **Your usual**: on the home page
-straight after its search, at the top of *My Booking* and of the account page
-(`src/components/YourUsual.tsx`). On the home page its space (its heading and
+A signed-in customer who has played sees **Your usual** on Home after the
+search and any upcoming-activity preview (`src/components/YourUsual.tsx`).
+Play offers an optional marketplace preview on expansion. My Booking and
+Account do not fetch or render routine recommendations. The old Account
+`#your-usual` and `#your-usual-title` fragments lead to a quiet Home shortcut
+within Saved venues. On the home page its space (its heading and
 a card's height) is kept while it loads, so nothing below moves when it
 arrives; there its places scroll sideways on a phone. It is worked out from the account's own
 bookings of the last six months each time it is shown, never stored or
@@ -2541,7 +2544,8 @@ a session cookie is there. The answer is the account's alone, sent
 
 Your usual is worked out and never saved; venues a customer chooses to keep
 are their [favourite venues](discovery.md#favourite-venues), saved by hand
-with the heart and listed beside it on the account page.
+with the heart and listed on the account page separately from the routine
+shortcut.
 
 ## On the venue page
 
@@ -2733,7 +2737,7 @@ The account page (`/account`) is the customer's hub, in five parts on one page w
   silent about her entries: the account keeps matches and past competitions, as before, and points to Play rather than
   repeat it; `tests/components/account-hub.test.tsx`). Above the parts, links to *My plans* and, in the marketplace
   outside a storefront, the saved plays of *Make it happen*.
-- **Saved venues**: favourites, *Your usual* and venues previously used.
+- **Saved venues**: favourites and private/member-only venues the account can access, with a shortcut to Home for *Your usual*.
 - **Money**: a headline of credit by venue (*Arena credit RM35*), passes and memberships, or that there is none; then the
   credit, passes (each saying whose place it pays: *Pays Arjun's place only*, *Pays your own place only*, *Pays for a whole
   booking*), memberships (each saying what it gives, from the benefits it was sold with: *10% off courts · book 14 days ahead*,

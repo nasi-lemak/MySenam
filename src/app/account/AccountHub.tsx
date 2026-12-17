@@ -22,7 +22,6 @@ import MyAttendance from "@/components/MyAttendance";
 import { ChangePassword } from "@/components/ChangePassword";
 import { BookAgain } from "@/components/BookAgain";
 import { PlayerPreferences } from "@/components/PlayerPreferences";
-import { YourUsual } from "@/components/YourUsual";
 import { MyMatches } from "@/components/MyMatches";
 import { PastCompetitions } from "@/components/PastCompetitions";
 import { MyVenues } from "@/components/MyVenues";
@@ -386,8 +385,11 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
       <LazySection id="saved-venues" title={t("hub.savedVenues")} anchors={["favourites", "your-usual"]} reserve={180}>
         <div className="space-y-6">
           <FavouriteVenues />
-          <YourUsual />
           <MyVenues />
+          {/* Routine recommendations live on Home; preserve the old Account fragment links. */}
+          <Link id="your-usual" href="/" prefetch={false} className="inline-flex min-h-11 items-center gap-1 scroll-mt-4 text-sm font-medium text-primary underline" data-testid="account-routine-on-home">
+            <span id="your-usual-title" className="scroll-mt-4">{t("usual.title")}</span> · {t("error.home")} <span aria-hidden>→</span>
+          </Link>
         </div>
       </LazySection>
 
