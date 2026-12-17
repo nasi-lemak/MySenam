@@ -17,3 +17,6 @@ CREATE TABLE IF NOT EXISTS game_replacement_refund_candidates (
   CHECK (cutoff_at <= departed_at AND departed_at < session_starts_at),
   CHECK (replacement_consented_at < session_starts_at)
 );
+
+-- Existing draft allocation records remain readable; the future writer always links its evidence.
+ALTER TABLE game_replacement_refund_allocations ADD COLUMN IF NOT EXISTS candidate_id BIGINT UNIQUE REFERENCES game_replacement_refund_candidates(id);
