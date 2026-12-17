@@ -15,6 +15,7 @@ import type { OpenGame } from "@/lib/games";
 import { sportLabel, type T } from "@/lib/i18n";
 import { displayClockRange, shortDate } from "@/lib/region";
 import { gamePlaces, PlacesLine } from "./GameCard";
+import { GamePaymentTerms, paymentWindow } from "./GamePaymentTerms";
 import "@/lib/phrases/games";
 
 /** How joining this game works, as a phrase: straight in, the host decides, the waiting list, or full with none. */
@@ -118,9 +119,10 @@ export function GameSummary({
           <span className="text-slate-500">{t("games.sum.note", { name: g.hostName })}:</span> “{g.note}”
         </p>
       )}
+      <div className="mt-3"><GamePaymentTerms t={t} g={g} /></div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
         <p className="text-sm text-slate-700" data-testid="game-summary-join">
-          {g.status === "open" ? t(joinRuleKey(g)) : g.status === "cancelled" ? t("games.cancelled") : t("games.closed")}
+          {g.status === "open" ? t(paymentWindow(g) !== null && !gamePlaces(g).full ? (g.autoAccept ? "games.prejoin.auto" : "games.prejoin.ask") : joinRuleKey(g)) : g.status === "cancelled" ? t("games.cancelled") : t("games.closed")}
         </p>
         {g.status === "open" && action}
       </div>
