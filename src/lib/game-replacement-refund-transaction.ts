@@ -41,9 +41,9 @@ async function prepareAllocation(candidateId: number, replacementPaymentId: numb
   const db = getDb();
   const candidate = (await db.prepare("SELECT * FROM game_replacement_refund_candidates WHERE id = ? FOR UPDATE").get(candidateId)) as Candidate | undefined;
   if (!candidate || candidate.replacement_payment_id !== replacementPaymentId) return { ok: false, reason: "ineligible" };
-  if (!(await db.prepare("SELECT id FROM open_games WHERE id = ? FOR UPDATE").get(candidate.game_id))) return { ok: false, reason: "ineligible" };
+  if (!(await db.prepare("SELECT id FROM open_games WHERE id = ? AND roll_call_group_id IS NULL FOR UPDATE").get(candidate.game_id))) return { ok: false, reason: "ineligible" };
   const game = await gameById(candidate.game_id);
-  if (!game || game.status !== "open" || game.rollCall || (await pendingMove(game.id)) !== null) return { ok: false, reason: "ineligible" };
+  if (!game || game.status !== "open" || (await pendingMove(game.id)) !== null) return { ok: false, reason: "ineligible" };
   const start = slotStartsAt(game.date, game.startHour, game.timeZone).getTime();
   if (start !== millis(candidate.session_starts_at) || Date.now() >= start) return { ok: false, reason: "ineligible" };
 
@@ -130,11 +130,11 @@ export async function applyReplacementAllocation(candidateId: number, replacemen
     const db = getDb();
     await db.prepare(
       `INSERT INTO game_replacement_refund_allocations
-        (game_id, original_player_id, original_generation, original_payment_id,
+        (candidate_id, game_id, original_player_id, original_generation, original_payment_id,
          replacement_player_id, replacement_generation, replacement_payment_id, currency,
          original_paid_minor, original_refund_due_before_minor, replacement_paid_minor, allocated_minor)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
-    ).run(candidate.game_id, original.game_player_id, original.share_generation, original.id,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+    ).run(candidate.id, candidate.game_id, original.game_player_id, original.share_generation, original.id,
       replacement.game_player_id, replacement.share_generation, replacement.id, currency,
       plan.nextOriginalRefundDue, Math.round(Number(replacement.amount) * factor), plan.additionalRefund);
     await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(original.id);
