@@ -31,7 +31,7 @@ export function SectionNav({ t, sections, active }: { t: T; sections: HubSection
   );
 }
 
-export type AccountSection = "coming-up" | "saved-venues" | "money" | "family" | "settings";
+export type AccountSection = "overview" | "coming-up" | "saved-venues" | "money" | "family" | "settings";
 
 function readHash(hash: string): string {
   try { return decodeURIComponent(hash.replace(/^#/, "")); }
@@ -41,6 +41,7 @@ function readHash(hash: string): string {
 /** Preserve legacy fragment links when their target moves into a focused view. */
 export function accountSectionForHash(hash: string): AccountSection {
   const id = readHash(hash);
+  if (hash === "" || hash === "#" || id === "overview") return "overview";
   const matches = (prefix: string) => id === prefix || id.startsWith(prefix + "-");
   if (matches("saved-venues") || matches("favourites") || matches("your-usual")) return "saved-venues";
   if (matches("money")) return "money";
@@ -50,7 +51,7 @@ export function accountSectionForHash(hash: string): AccountSection {
 }
 
 export function useAccountSection(): AccountSection {
-  const [active, setActive] = useState<AccountSection>("coming-up");
+  const [active, setActive] = useState<AccountSection>("overview");
   useEffect(() => {
     const read = () => setActive(accountSectionForHash(window.location.hash));
     read();

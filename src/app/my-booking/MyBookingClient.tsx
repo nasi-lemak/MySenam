@@ -15,8 +15,13 @@ import type { ArrivalVenue } from "@/lib/venue-arrival";
 import { ChangeTime } from "@/components/ChangeTime";
 import { BookAgain } from "@/components/BookAgain";
 import { SeriesRenew } from "@/components/SeriesRenew";
-import { YourUsual } from "@/components/YourUsual";
+import { SeriesCancel } from "@/components/SeriesCancel";
+import { WhoOwesYou } from "@/components/WhoOwesYou";
+import type { AccountBooking } from "@/lib/account-summary";
 import EntryPass from "@/components/EntryPass";
+import FamilySessions from "@/components/FamilySessions";
+import MyMakeups from "@/components/MyMakeups";
+import MyWaitlist from "@/components/MyWaitlist";
 import { CoachDifference, type CoachDifferenceItem } from "@/components/CoachDifference";
 import { AddExtras } from "@/components/AddExtras";
 import { BookingPayment, HoldNotice } from "@/components/BookingPayment";
@@ -39,7 +44,7 @@ import BookingHelp from "@/components/BookingHelp";
 import type { VenueContact as VenueContactInfo } from "@/lib/venue-contact";
 import { concessionWords } from "@/lib/concessions-shared";
 import type { RefundStatus } from "@/lib/payments";
-import { MyBookingsList } from "@/components/MyBookingsList";
+import { MyBookingsList, type BookingHistoryView } from "@/components/MyBookingsList";
 import { OpponentPanel } from "@/components/Opponents";
 import type { UserBookingRow } from "@/lib/store";
 import Link from "next/link";
@@ -117,8 +122,22 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   // Signed in: asking for it on the account by the number the account has checked (lib/booking-recovery.ts), and why not.
   const [claimRefused, setClaimRefused] = useState<string | null>(null);
   // Signed in: the account's bookings, listed so nobody types a code (null signed out), read with the page.
-  const mine: UserBookingRow[] | null = start.mine;
+  const [mine, setMine] = useState<AccountBooking[] | null>(start.mine);
+  useEffect(() => { setMine(start.mine); }, [start.mine]);
+  async function refreshMine() {
+    try {
+      const res = await fetch("/api/my/bookings", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await readJson(res);
+      if (Array.isArray(data?.bookings)) setMine(data.bookings);
+    } catch {
+      // A successful mutation is still confirmed; reload to retry the list read.
+    }
+  }
+  const [seriesOpen, setSeriesOpen] = useState(false);
+  const [seriesNotice, setSeriesNotice] = useState<string | null>(null);
   const signedIn = start.signedIn;
+  const [historyView, setHistoryView] = useState<BookingHistoryView>({ open: false, showAll: false });
   // Signed out: the bookings this device made or opened, each by its own link (lib/device-bookings.ts).
   const [onDevice, setOnDevice] = useState<DeviceBooking[]>([]);
   // A link that opened nothing: said as the lookup by link says it.
@@ -239,6 +258,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
 
   /** Back from one booking to the account's list. */
   function backToList() {
+    setSeriesOpen(false);
     setResult(null);
     setRecovery(null);
     setManagementToken(null);
@@ -395,34 +415,27 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   }
 
   const b = result?.booking;
+  // The private ledger belongs to the signed-in booker, never to a holder of a booking link alone.
+  const ownBooking = signedIn && b ? mine?.find(row => row.id === b.id && row.code === b.code) : undefined;
 
   return (
     <div className={`mx-auto ${signedIn && !result ? "max-w-3xl" : "max-w-lg"} ${PLAYER_PAGE}`}>
       <PlayerHeading title={t("mine.title")} description={signedIn ? t("mine.signedInIntro") : result ? undefined : t("mine.intro")} />
 
       {confirmDialog}
-      {/* Signed in, the account page holds everything (bookings for everybody on the account, money, family): pointed to
-          first (DSC-12). The list below stays for the emails' links and for those who come here by habit. */}
-      {signedIn && !result && (
-        <div className="rounded-xl border border-brand-200 bg-primary-soft p-4" data-testid="my-booking-to-account">
-          <p className="text-sm text-fg">{t("hub.toAccount")}</p>
-          <ButtonLink href="/account" variant="primary" size="lg" className="mt-3">
-            {t("hub.toAccountGo")}
-          </ButtonLink>
-        </div>
-      )}
+      {signedIn && !result && seriesNotice && <p role="status" className="rounded-lg border border-line bg-surface p-3 text-sm">{seriesNotice}</p>}
       {/* Signed in and looking at one booking: the way back to all of them. */}
       {signedIn && result && (
         <button type="button" onClick={backToList} className={PLAYER_LINK}>
           ← {t("mine.allMine")}
         </button>
       )}
-      {/* Signed in: the account's bookings, each opening here (components/MyBookingsList.tsx). */}
-      {/* Where they usually play, a tap from booking it again (components/YourUsual.tsx). */}
-      {/* The account's personal entry code for a venue's door or turnstile, where one takes it (ADR 0090). */}
+      {/* Bookings first; restricted guardian and pending reservation actions follow. */}
+      {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} history={historyView} onHistoryChange={setHistoryView} />}
       {signedIn && !result && <EntryPass />}
-      {signedIn && !result && <YourUsual />}
-      {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
+      {signedIn && !result && <FamilySessions />}
+      {signedIn && !result && <MyWaitlist />}
+      {signedIn && !result && <MyMakeups onBooked={() => void refreshMine()} />}
       {signedIn === false && !result && onDevice.length > 0 && (
         <section className={`${PLAYER_PANEL} p-4`} data-testid="device-bookings">
           <h2 className="text-sm font-semibold text-slate-800">{t("mine.onDevice")}</h2>
@@ -705,6 +718,34 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           {b.classId === null && (
             <div className="mt-3">
               <BookAgain code={b.code} phone={phone} />
+            </div>
+          )}
+          {ownBooking?.whoOwes && (ownBooking.whoOwes.list || b.status === "confirmed") && (
+            <WhoOwesYou key={b.id} bookingId={b.id} initial={ownBooking.whoOwes} />
+          )}
+          {ownBooking && b.seriesCode && b.status === "confirmed" && (
+            <div className="mt-3" data-testid="booking-series-management">
+              {seriesOpen ? (
+                <SeriesCancel
+                  key={b.seriesCode}
+                  t={t}
+                  seriesCode={b.seriesCode}
+                  phone={ownBooking.phone}
+                  onClose={() => setSeriesOpen(false)}
+                  onDone={data => {
+                    const lines = [
+                      t("acct.cancelledLower") + ": " + data.cancelled,
+                      ...refundLines(t, data.refunds as Parameters<typeof refundLines>[1]),
+                      ...(data.left ?? []).map(w => t("series.leftOne", { date: w.date })),
+                    ];
+                    setSeriesNotice(lines.join(" · "));
+                    backToList();
+                    void refreshMine();
+                  }}
+                />
+              ) : (
+                <button type="button" className="min-h-11 rounded-lg border border-red-300 px-3 text-sm font-semibold text-danger" onClick={() => setSeriesOpen(true)}>{t("acct.cancelWholeSeries")}</button>
+              )}
             </div>
           )}
           {/* A weekly booking ending soon: renewed in one step, as a new weekly booking (components/SeriesRenew.tsx). */}

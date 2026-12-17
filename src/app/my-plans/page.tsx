@@ -29,7 +29,7 @@ export default async function MyPlansPage() {
   const t = await serverT();
   const [organised, followed] = await Promise.all([ownedPlans(user.id), followedPlans(user.id)]);
   return <section className="mx-auto max-w-2xl space-y-4">
-    <Link href="/account" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline">{t("poll.backAccount")}</Link>
+    <Link href="/play#your-plans" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline">← {t("nav.play")}</Link>
     <h1 className="text-2xl font-bold">{t("poll.myPlans")}</h1>
     <h2 className="font-semibold">{t("poll.organisedPlans")}</h2>
     {organised.length === 0 ? <p className="text-sm text-slate-600">{t("poll.organisedEmpty")}</p> : <ul className="space-y-2">

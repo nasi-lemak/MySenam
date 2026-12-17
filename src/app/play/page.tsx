@@ -170,6 +170,12 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
+      {signedIn && sharedId === null && (
+        <nav id="your-plans" aria-label={t("poll.myPlans")} className="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-2 scroll-mt-4" data-testid="play-plans">
+          <Link href="/my-plans" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline">{t("poll.myPlans")}</Link>
+          {isMarketplace() && venueIds === undefined && <Link href="/make-it-happen#saved" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline">{t("intent.savedTitle")}</Link>}
+        </nav>
+      )}
       <div id="play-discover" className="scroll-mt-4 space-y-4">
         <PlayModes t={t} current={mode} sport={inAddress} />
         {chips.length > 0 && <PlaySportChips label={t("cmp.filter.sport")} chips={chips} />}

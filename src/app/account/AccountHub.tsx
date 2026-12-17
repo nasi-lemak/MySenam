@@ -22,7 +22,6 @@ import MyAttendance from "@/components/MyAttendance";
 import { ChangePassword } from "@/components/ChangePassword";
 import { BookAgain } from "@/components/BookAgain";
 import { PlayerPreferences } from "@/components/PlayerPreferences";
-import { YourUsual } from "@/components/YourUsual";
 import { MyMatches } from "@/components/MyMatches";
 import { PastCompetitions } from "@/components/PastCompetitions";
 import { MyVenues } from "@/components/MyVenues";
@@ -87,7 +86,7 @@ function lateNow(b: UserBookingRow): { late: boolean; keep: number | null; giveB
  * Without `initial` (a test, or a client-side navigation that did not draw it) the summary is read once from
  * `GET /api/my/summary`.
  */
-export default function AccountHub({ initial = null, playIntentEnabled = false, listVenue = false, staffWorkspace = false }: { initial?: AccountSummary | null; playIntentEnabled?: boolean; listVenue?: boolean; staffWorkspace?: boolean }) {
+export default function AccountHub({ initial = null, listVenue = false, staffWorkspace = false }: { initial?: AccountSummary | null; listVenue?: boolean; staffWorkspace?: boolean }) {
   const router = useRouter();
   const t = useT();
   const [summary, setSummary] = useState<AccountSummary | null>(initial);
@@ -123,6 +122,10 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
 
   // A link to a place on this page (`#people`, `#waitlist`, `#attendance-…`) lands on it once it is drawn.
   const activeSection = useAccountSection();
+  const [visitedComingUp, setVisitedComingUp] = useState(false);
+  useEffect(() => {
+    if (activeSection === "coming-up") setVisitedComingUp(true);
+  }, [activeSection]);
   useHashTarget(activeSection);
 
   /** Read again after a change: the bookings and headlines, and (money moved) the money sections. */
@@ -231,11 +234,12 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
     if (b.status === "confirmed" && b.classId === null && !again.some((a) => a.venueId === b.venueId && a.sport === b.sport) && again.length < 3) again.push(b);
 
   const sections: HubSection[] = [
-    { id: "coming-up", label: t("hub.comingUp") },
+    { id: "overview", label: t("hub.accountSubtitle") },
+    { id: "settings", label: t("hub.settings") },
     { id: "saved-venues", label: t("hub.savedVenues") },
     { id: "money", label: t("hub.money") },
     { id: "family", label: t("hub.family") },
-    { id: "settings", label: t("hub.settings") },
+    { id: "coming-up", label: t("hub.comingUp") },
   ];
   const moneyLines = moneyHeadline(t, headlines);
 
@@ -250,18 +254,39 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
           <p className="text-sm text-fg-muted">{t("hub.accountSubtitle")}</p>
         </div>
       </header>
-      <div className="flex flex-wrap gap-4">
-        <Link href="/my-plans" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.myPlans")}</Link>
-        {playIntentEnabled && <Link href="/make-it-happen#saved" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("intent.savedTitle")}</Link>}
-      </div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
         <SectionNav t={t} sections={sections} active={activeSection} />
         <div className="min-w-0 space-y-6">
       <FormError id="account-error" message={error} />
       {confirmDialog}
 
-      {/* What is coming up, for everybody on the account: what the page is opened for most. */}
-      <section id="coming-up" aria-labelledby="coming-up-title" className="scroll-mt-4 space-y-4">
+      {activeSection === "overview" && (
+        <section id="overview" aria-labelledby="overview-title" className="scroll-mt-4 space-y-4" data-testid="account-overview">
+          <h2 id="overview-title" className="text-xl font-bold text-fg">{t("hub.accountSubtitle")}</h2>
+          <div className="rounded-xl border border-line bg-surface p-4">
+            <h3 className="font-semibold text-fg">{t("hub.details")}</h3>
+            <p className="mt-1 break-words text-sm text-fg-muted">{user.email}</p>
+            <Link href="#settings" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">{t("hub.settings")}</Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-line bg-surface p-4">
+              <Link href="#money" className="inline-flex min-h-11 items-center font-semibold text-primary underline">{t("hub.money")}</Link>
+              <p className="text-sm text-fg-muted">{moneyLines.length ? moneyLines.join(" · ") : t("hub.moneyNone")}</p>
+            </div>
+            <div className="rounded-xl border border-line bg-surface p-4">
+              <Link href="#family" className="inline-flex min-h-11 items-center font-semibold text-primary underline">{t("hub.family")}</Link>
+              <p className="text-sm text-fg-muted">{family.people > 0 ? t("hub.familyCount", { n: family.people }) : t("hub.familyNone")}{family.toAnswer > 0 ? ` · ${t("hub.familyToAnswer", { n: family.toAnswer })}` : ""}</p>
+            </div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <ButtonLink href="/my-booking" variant="secondary" size="lg">{t("nav.myBooking")}</ButtonLink>
+            <ButtonLink href="/play" variant="secondary" size="lg">{t("nav.play")}</ButtonLink>
+          </div>
+        </section>
+      )}
+      {/* Mount the activity dashboard on demand; keep it mounted after visiting to retain in-progress controls. */}
+      {(activeSection === "coming-up" || visitedComingUp) && (
+      <section id="coming-up" hidden={activeSection !== "coming-up"} aria-labelledby="coming-up-title" className="scroll-mt-4 space-y-4">
         <h2 id="coming-up-title" className="text-xl font-bold text-fg">
           {t("hub.comingUp")}
         </h2>
@@ -363,9 +388,9 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
         {/* Their personal entry code for a venue's door or turnstile, where one takes it (components/EntryPass.tsx, ADR 0090). */}
         <EntryPass />
         {/* The children this account is a guardian of: their sessions, whoever booked them (components/FamilySessions.tsx). */}
-        <FamilySessions />
+        <FamilySessions linksOnly />
         {/* Make-ups earned by an absence told in advance, the account's own and its children's (components/MyMakeups.tsx). */}
-        <MyMakeups />
+        <MyMakeups linksOnly />
         {/* Their matches in tournaments, leagues, ladders and team leagues, soonest first (components/MyMatches.tsx). */}
         <MyMatches />
         {/* Competitions entered and not over (a tournament entry, a box league or ladder place) are on Play, under *Your
@@ -376,24 +401,29 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
             {t("hub.competitionsOnPlayLink")}
           </Link>
         </p>
-        <MyWaitlist phone={user.phone} />
+        <Link href="/play#your-plans" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline" data-testid="account-plans-on-play">{t("poll.myPlans")} · {t("nav.play")} →</Link>
+        <MyWaitlist linksOnly />
 
         {past.length > 0 && <PastBookings t={t} past={past} counterRefunds={counterRefunds} />}
         {/* Tournaments, box-league seasons and team leagues that are over, the latest first (components/PastCompetitions.tsx). */}
         <PastCompetitions />
       </section>
+      )}
 
-      <LazySection id="saved-venues" title={t("hub.savedVenues")} anchors={["favourites", "your-usual"]} reserve={180}>
+      <LazySection id="saved-venues" active={activeSection === "saved-venues"} title={t("hub.savedVenues")} anchors={["favourites", "your-usual"]} reserve={180}>
         <div className="space-y-6">
           <FavouriteVenues />
-          <YourUsual />
           <MyVenues />
+          <Link id="your-usual" href="/" prefetch={false} className="inline-flex min-h-11 items-center gap-1 scroll-mt-4 text-sm font-medium text-primary underline" data-testid="account-routine-on-home">
+            <span id="your-usual-title" className="scroll-mt-4">{t("usual.title")}</span> · {t("error.home")} <span aria-hidden>→</span>
+          </Link>
         </div>
       </LazySection>
 
       {/* What they hold: credit by venue, passes, memberships, receipts. */}
       <LazySection
         id="money"
+        active={activeSection === "money"}
        
         title={t("hub.money")}
         reserve={240 + headlines.credit.length * 32 + headlines.passes * 180 + headlines.memberships * 150 + (headlines.receipts > 0 ? 200 : 0)}
@@ -454,6 +484,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
       {/* Who they book for: one card per person, the consequential choices in a sheet; forms folded until asked for. */}
       <LazySection
         id="family"
+        active={activeSection === "family"}
        
         title={t("hub.family")}
         anchors={["people", "attendance", "pmy-guardian"]}
@@ -474,7 +505,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
       </LazySection>
 
       {/* Their details, password, approvals, news and data: kept apart from what they came to do. */}
-      <LazySection id="settings" title={t("hub.settings")} anchors={["profile", "sporting-preferences"]} reserve={520}>
+      <LazySection id="settings" active={activeSection === "settings"} title={t("hub.settings")} anchors={["profile", "sporting-preferences"]} reserve={520}>
         <div className="space-y-6">
           <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
             <Profile t={t} user={user} phone={phone} gender={gender} />
@@ -619,7 +650,8 @@ function PastBookings({ t, past, counterRefunds }: { t: T; past: AccountBooking[
                       ))}
                   </td>
                   <td className="basis-full sm:table-cell sm:basis-auto sm:px-3 sm:py-2 sm:text-right">
-                    <span className="inline-flex items-center gap-3">
+                    <span className="inline-flex flex-wrap items-center gap-3">
+                      <Link href={`/my-booking?code=${encodeURIComponent(b.code)}`} prefetch={false} className={buttonClass({ variant: "link", size: "lg" })}>{t("nav.myBooking")}</Link>
                       {b.reviewUrl && (
                         <a href={b.reviewUrl} className={buttonClass({ variant: "link", size: "lg" })}>
                           {t("review.rate")}
@@ -891,16 +923,11 @@ function BookingCard({
         {/* Its number, for whatever here says to call the venue (audit R8 X2-10). */}
         <VenueContact t={t} venue={b.venueName} contact={b.venueContact} code={b.code} className="text-fg-muted" />
       </div>
+      <Link href={`/my-booking?code=${encodeURIComponent(b.code)}`} prefetch={false} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline" data-testid={`manage-booking-${b.code}`}>{t("nav.myBooking")} <span aria-hidden="true">›</span></Link>
       <HoldNotice booking={b} timeZone={b.venueTimeZone} />
-      {/* Pay online, or split the cost: the same as My Booking offers (components/BookingPayment.tsx). */}
+      {/* Unpaid reservations keep their payment path visible, including an expiring hold. */}
       <BookingPayment booking={b} phone={b.phone} payOnline={!!b.payOnline} depositPercent={b.depositPercent ?? null} venueName={b.venueName} openGameId={b.openGameId ?? null} />
-      {/* Paid in full by them: their own private list of who owes them a share, apart from the venue's records (lib/share-lists.ts). */}
-      {b.whoOwes && <WhoOwesYou bookingId={b.id} initial={b.whoOwes} />}
-      {b.checkedInAt ? (
-        <p className="mt-3 rounded-lg bg-success-soft px-3 py-2 text-center text-sm font-medium text-success">{t("mine.checkedIn")}</p>
-      ) : (
-        b.checkInToken && <CheckInQr token={b.checkInToken} />
-      )}
+      {b.checkedInAt && <p className="mt-3 rounded-lg bg-success-soft px-3 py-2 text-center text-sm font-medium text-success">{t("mine.checkedIn")}</p>}
       {/* A lesson the venue moved: cancelling it with everything back, the customer's own act (lib/lesson-venue-moves.ts). */}
       {onChanged && b.movedLesson && (
         <MovedLesson
@@ -910,6 +937,13 @@ function BookingCard({
           onCancelled={() => onChanged(t("clsb.moved.done"))}
         />
       )}
+      {/* My Booking is the main destination; keep the existing account actions available
+          during the management-parity transition, without showing every tool at once. */}
+      <details className="mt-3 border-t border-line pt-2" data-testid="account-booking-actions">
+        <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-fg">{t("hub.actions")}</summary>
+        <div className="space-y-2">
+      {b.whoOwes && <WhoOwesYou bookingId={b.id} initial={b.whoOwes} />}
+      {!b.checkedInAt && b.checkInToken && <CheckInQr token={b.checkInToken} />}
       {/* Another time, as My Booking moves it: by its code and the phone it was booked with; with players in its game, through the game. */}
       {onChanged && b.classId === null && gameMoves && (
         <div className="mt-3">
@@ -994,6 +1028,8 @@ function BookingCard({
           <Button variant="secondary" size="md" onClick={() => downloadIcs(shareInfo)}>
             .ics
           </Button>
+        </div>
+      </details>
         </div>
       </details>
     </div>
