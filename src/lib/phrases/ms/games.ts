@@ -188,6 +188,8 @@ const MS: Record<keyof typeof games, string> = {
   "games.prejoin.noCharge": "Menyertai atau meminta untuk menyertai tidak mengenakan bayaran secara automatik. Anda membayar kepada venue, bukan hos.",
   "games.prejoin.leave": "Jika anda keluar sebelum permainan bermula, venue perlu memulangkan bahagian yang telah anda bayar. Bahagian anda tidak meningkat jika permainan tidak penuh.",
   "games.prejoin.deadline": "Selepas diterima, bayar dalam {n} minit atau sebelum permainan bermula, yang mana lebih awal, untuk mengekalkan tempat anda.",
+  "games.prejoin.auto": "Sertai untuk menempah tempat, kemudian bayar dalam tempoh yang dinyatakan.",
+  "games.prejoin.ask": "Hos membuat keputusan. Jika diterima, tempat anda dipegang sehingga tarikh akhir bayaran.",
   "games.sum.auto": "Hos membenarkan sesiapa sahaja masuk: sertai dan anda terus masuk.",
   "games.sum.ask": "Hos yang memutuskan: minta, dan anda masuk sebaik sahaja hos menerima.",
   "games.sum.waitlist": "Sudah penuh: masuk senarai menunggu, dan tempat yang kosong diberi kepada yang paling lama menunggu.",
