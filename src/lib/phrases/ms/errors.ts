@@ -95,6 +95,7 @@ const MS: Record<keyof typeof errors, string> = {
   "err.GAME_EDIT_FEWER_other": "{n} pemain sudah ikut atau memegang tempat: tempat tidak boleh kurang daripada itu.",
   "err.GAME_EDIT_PAID": "Sudah ada yang membayar, atau sedang membayar, bahagiannya: bayaran seorang tidak diubah.",
   "err.GAME_COURT_PAID": "Gelanggang sudah dibayar, jadi aplikasi tidak mengambil sebarang bahagian untuk permainan ini: bukanya dengan bahagian 0.",
+  "err.GAME_JOIN_TERMS_CHANGED": "Syarat permainan telah berubah atau perlu disemak. Semak sebelum menyertai.",
   "err.SHARE_COURT_PAID": "Gelanggang sudah dibayar, jadi permainan ini tidak mengambil sebarang bahagian: anda tidak perlu membayar apa-apa untuknya.",
   "err.GAME_ONE_PLACE": "Setiap pemain dalam permainan di sini mengambil satu tempat daripada tempahan anda, dan tempahan itu hanya memegang tempat anda sendiri: tempah lebih banyak tempat untuk menganjurkan permainan.",
   "err.GAME_PLACES_HELD": "Tempahan anda memegang {places} tempat: permainan di sini mencari 1 hingga {most} pemain, seorang bagi setiap tempat selain tempat anda.",
