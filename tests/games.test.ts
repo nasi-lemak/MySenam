@@ -442,6 +442,27 @@ describe("explicit current share refund terms", () => {
     expect(paid.status).toBe(200);
     expect(billNumber).toBe(before + 1);
     const bill = lastBill();
+    const db = getDb();
+    expect(await db.prepare(
+      "SELECT s.terms_version FROM online_payments op JOIN game_share_cancellation_consents s ON s.id = op.game_share_consent_id WHERE op.bill_id = ?"
+    ).get(bill)).toEqual({ terms_version: terms.version });
+    const reused = await startSharePayment(p, game.id, { version: terms.version, confirmed: true });
+    expect(reused).toMatchObject({ ok: true, reused: true });
+    expect(billNumber).toBe(before + 1);
+    // Change the snapshot without changing the share amount (a synthetic session change).
+    const originalDate = (await db.prepare("SELECT b.date FROM bookings b JOIN open_games g ON g.booking_id = b.id WHERE g.id = ?").get(game.id)) as { date: string };
+    await db.prepare("UPDATE bookings SET date = ? WHERE id = (SELECT booking_id FROM open_games WHERE id = ?)").run(addDays(originalDate.date, 21), game.id);
+    try {
+      const changed = (await reviewGameShareTerms(p.id, game.id))!;
+      expect(changed.version).not.toBe(terms.version);
+      expect(await startSharePayment(p, game.id, { version: changed.version, confirmed: true })).toMatchObject({ ok: false, code: "GAME_SHARE_CHECKOUT_TERMS_CHANGED" });
+      expect(billNumber).toBe(before + 1);
+      expect(await db.prepare(
+        "SELECT s.terms_version FROM online_payments op JOIN game_share_cancellation_consents s ON s.id = op.game_share_consent_id WHERE op.bill_id = ?"
+      ).get(bill)).toEqual({ terms_version: terms.version });
+    } finally {
+      await db.prepare("UPDATE bookings SET date = ? WHERE id = (SELECT booking_id FROM open_games WHERE id = ?)").run(originalDate.date, game.id);
+    }
     await settleBill({ billId: bill, paid: true, paidAt: null });
     await leaveGame(p.id, game.id);
     expect(await getDb().prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 5 });
