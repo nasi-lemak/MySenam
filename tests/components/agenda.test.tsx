@@ -135,7 +135,7 @@ describe("your agenda", () => {
   it("speaks the reader's language", async () => {
     await show(<Agenda t={translator("ms")} items={week()} />);
     expect(screen.getByRole("heading", { name: "Agenda anda" })).toBeTruthy();
-    expect(screen.getAllByTestId("agenda-item")[0].textContent).toContain("Esok, 5:00 PTG hingga 6:00 PTG");
+    expect(screen.getAllByTestId("agenda-item")[0].textContent).toContain("Esok, 5:00 PM – 6:00 PM");
     expect(screen.getAllByTestId("agenda-item")[1].textContent).toContain("Untuk Arjun");
   });
 });

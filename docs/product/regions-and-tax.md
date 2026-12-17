@@ -119,7 +119,12 @@ table in `src/lib/region.ts`:
   hours are the venue's wall clock and written as they stand; a moment (a
   guardian change, a payment deadline) is read in the venue's time zone
   (`tests/message-times.test.ts`). Staff read times the same way, in the
-  staff language (*Times for staff*, below).
+  staff language (*Times for staff*, below). Compact customer-facing ranges
+  in the agenda (including the next-session preview), booking checkout and
+  confirmation, My Booking details, public game cards and summaries, and
+  Home class cards use `displayClockRange` instead: *7:00 PM – 8:00 PM*
+  in every language. Dates and surrounding words remain localised; existing
+  localised messages, staff times, and individual clock labels are unchanged.
 - **Dates** a customer reads are written with their weekday, as their
   language writes them (`shortDate(date, locale, true)` in
   `src/lib/region.ts`, beside `clockTime`): *Sat, 31 Oct*, *Sab, 31 Okt*,

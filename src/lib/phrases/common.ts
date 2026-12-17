@@ -1134,7 +1134,7 @@ export default english({
   "home.mode.game": "Find a game",
   "agenda.you": "You",
   "agenda.youAnd": "You and {names}",
-  "agenda.when": "{day}, {from} – {to}",
+  "agenda.when": "{day}, {range}",
   "agenda.gameHost": "Open game you host",
   "agenda.gamePlayer": "Open game",
   "agenda.hostingGame": "you host an open game on it",

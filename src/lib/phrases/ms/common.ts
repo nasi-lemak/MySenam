@@ -1123,7 +1123,7 @@ const MS: Record<keyof typeof common, string> = {
   "home.mode.game": "Cari permainan",
   "agenda.you": "Anda",
   "agenda.youAnd": "Anda dan {names}",
-  "agenda.when": "{day}, {from} hingga {to}",
+  "agenda.when": "{day}, {range}",
   "agenda.gameHost": "Permainan terbuka anjuran anda",
   "agenda.gamePlayer": "Permainan terbuka",
   "agenda.hostingGame": "anda menganjurkan permainan terbuka padanya",

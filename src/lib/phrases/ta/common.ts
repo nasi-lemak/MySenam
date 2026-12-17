@@ -1119,7 +1119,7 @@ const TA: Record<keyof typeof common, string> = {
   "home.mode.game": "விளையாட்டைக் கண்டறியுங்கள்",
   "agenda.you": "நீங்கள்",
   "agenda.youAnd": "நீங்களும் {names}",
-  "agenda.when": "{day}, {from} முதல் {to} வரை",
+  "agenda.when": "{day}, {range}",
   "agenda.gameHost": "நீங்கள் நடத்தும் திறந்த ஆட்டம்",
   "agenda.gamePlayer": "திறந்த ஆட்டம்",
   "agenda.hostingGame": "இதில் நீங்கள் திறந்த ஆட்டம் நடத்துகிறீர்கள்",

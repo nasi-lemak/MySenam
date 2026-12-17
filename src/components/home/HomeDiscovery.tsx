@@ -13,7 +13,7 @@ import type { ClassSession } from "@/lib/types";
 import { sportLabel, type T } from "@/lib/i18n";
 import { todayISO, addDays } from "@/lib/time";
 import { formatMinute } from "@/lib/interval";
-import { money, shortDate } from "@/lib/region";
+import { displayClockRange, money, shortDate } from "@/lib/region";
 import { sourceQuery } from "@/lib/booking-source";
 import { GameCard } from "@/components/games/GameCard";
 import { StatusPill, type StatusTone } from "@/components/StatusPill";
@@ -132,7 +132,7 @@ export function ClassCards({ t, classes }: { t: T; classes: ClassSession[] }) {
                 <ActivityGlyph sport={c.sport} /> <span className="min-w-0 break-words">{c.name}</span>
               </div>
               <div className="mt-2 text-sm font-semibold text-slate-900">
-                {dayWord(t, c.date)} · {formatMinute(c.startMin, t.locale)}–{formatMinute(c.endMin, t.locale)}
+                {dayWord(t, c.date)} · {displayClockRange(c.startMin, c.endMin)}
               </div>
               <div className="mt-0.5 text-sm text-slate-600">
                 {t("classes.with", { instructor: c.instructor, venue: c.venueName, area: c.venueArea })}

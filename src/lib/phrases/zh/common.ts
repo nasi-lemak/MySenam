@@ -1119,7 +1119,7 @@ const ZH: Record<keyof typeof common, string> = {
   "home.mode.game": "找人一起玩",
   "agenda.you": "您",
   "agenda.youAnd": "您和{names}",
-  "agenda.when": "{day}，{from} 至 {to}",
+  "agenda.when": "{day}，{range}",
   "agenda.gameHost": "您主办的公开球局",
   "agenda.gamePlayer": "公开球局",
   "agenda.hostingGame": "您在此主办公开球局",

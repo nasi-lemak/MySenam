@@ -13,8 +13,7 @@ import type { ReactNode } from "react";
 import { ActivityGlyph } from "@/components/Glyph";
 import type { OpenGame } from "@/lib/games";
 import { sportLabel, type T } from "@/lib/i18n";
-import { formatHour } from "@/lib/time";
-import { shortDate } from "@/lib/region";
+import { displayClockRange, shortDate } from "@/lib/region";
 import { gamePlaces, PlacesLine } from "./GameCard";
 import "@/lib/phrases/games";
 
@@ -59,7 +58,7 @@ export function GameSummary({
       <dl className={`mt-2 text-sm ${row}`} data-testid="game-summary">
         <dt className={label}>{t("games.sum.when")}</dt>
         <dd>
-          {shortDate(g.date, t.locale, true)}, {formatHour(g.startHour, t.locale)}–{formatHour(g.endHour, t.locale)}
+          {shortDate(g.date, t.locale, true)}, {displayClockRange(g.startHour * 60, g.endHour * 60)}
         </dd>
         <dt className={label}>{t("games.sum.where")}</dt>
         <dd>

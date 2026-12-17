@@ -302,6 +302,14 @@ export function clockRange(start: number, end: number, locale: string = "en"): s
   return `${minuteClock(start, locale)}–${minuteClock(end, locale)}`;
 }
 
+/** Compact customer-facing time range: consistent AM/PM and a spaced en dash.
+ * The values remain the venue's wall-clock minutes; dates and surrounding text
+ * are still localised. Use clockRange for existing localised messages.
+ */
+export function displayClockRange(start: number, end: number): string {
+  return `${minuteClock(start, "en")} – ${minuteClock(end, "en")}`;
+}
+
 /** A stored moment: a Date, an ISO time, or the database's UTC "YYYY-MM-DD HH:MM:SS". */
 export function momentOf(at: Date | string): Date {
   if (at instanceof Date) return at;

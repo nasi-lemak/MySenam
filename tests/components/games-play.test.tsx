@@ -93,7 +93,7 @@ describe("the game card", () => {
     const card = screen.getByTestId("card");
     expect(card.getAttribute("href")).toBe("/games?game=12");
     expect(card.textContent).toContain("Badminton");
-    expect(card.textContent).toContain("8:00 PM–10:00 PM");
+    expect(card.textContent).toContain("8:00 PM – 10:00 PM");
     expect(card.textContent).toContain("Arena PJ · Petaling Jaya · 3.4 km");
     expect(within(card).getByText("Intermediate")).toBeTruthy();
     expect(within(card).getByText("♀ Women only")).toBeTruthy();
@@ -387,7 +387,7 @@ describe("one game's summary", () => {
     const box = screen.getByTestId("shared-game");
     const text = box.textContent!;
     expect(text).toContain("Badminton · Arena PJ");
-    expect(text).toContain("8:00 PM–10:00 PM");
+    expect(text).toContain("8:00 PM – 10:00 PM");
     expect(text).toContain("Arena PJ, Court 2 · Petaling Jaya");
     expect(text).toContain("HostAina (Intermediate)");
     expect(text).toContain("LevelIntermediate · Casual");

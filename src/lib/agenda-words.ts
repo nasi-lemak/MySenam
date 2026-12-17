@@ -1,8 +1,7 @@
 import type { AgendaItem, AgendaPerson } from "./agenda";
 import { bookingWhat } from "./booking-words";
 import type { T } from "./i18n";
-import { formatMinute } from "./interval";
-import { shortDate } from "./region";
+import { displayClockRange, shortDate } from "./region";
 import { addDays, todayISO } from "./time";
 
 /** What it is: the class and room, the lesson and court, the court; an open game; a competition's match, challenge or fixture. */
@@ -33,7 +32,7 @@ function dayWords(t: T, date: string, today: string): string {
 
 /** When: *Tomorrow, 7:00 PM – 8:00 PM*, in the venue's time. */
 export function agendaWhen(t: T, item: Pick<AgendaItem, "date" | "startMin" | "endMin" | "zone">): string {
-  return t("agenda.when", { day: dayWords(t, item.date, todayISO(item.zone)), from: formatMinute(item.startMin, t.locale), to: formatMinute(item.endMin, t.locale) });
+  return t("agenda.when", { day: dayWords(t, item.date, todayISO(item.zone)), range: displayClockRange(item.startMin, item.endMin) });
 }
 
 /** For whom: *You*, *For Arjun*, *You and Arjun*. A child's name is this account's to see alone (the agenda is the account's own). */

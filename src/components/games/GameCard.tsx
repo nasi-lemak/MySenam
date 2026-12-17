@@ -17,8 +17,8 @@ import { ActivityGlyph } from "@/components/Glyph";
 import { StatusPill, type StatusTone } from "@/components/StatusPill";
 import type { OpenGame } from "@/lib/games";
 import { sportLabel, type Phrase, type T } from "@/lib/i18n";
-import { addDays, formatHour, todayISO } from "@/lib/time";
-import { shortDate } from "@/lib/region";
+import { addDays, todayISO } from "@/lib/time";
+import { displayClockRange, shortDate } from "@/lib/region";
 import "@/lib/phrases/games";
 
 /** How many play and how many places are left, counted as the game's own rows count them. */
@@ -164,7 +164,7 @@ export function GameCard({
             </div>
           )}
           <div className="mt-1 font-semibold text-slate-900">
-            {dayText(t, g.date)} · {formatHour(g.startHour, t.locale)}–{formatHour(g.endHour, t.locale)}
+            {dayText(t, g.date)} · {displayClockRange(g.startHour * 60, g.endHour * 60)}
           </div>
         </div>
         <span className={`${badge} max-w-full bg-primary-soft text-primary`}>{g.level ? t(`games.level.${g.level}`) : t("games.allLevels")}</span>

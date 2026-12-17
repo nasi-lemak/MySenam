@@ -62,7 +62,7 @@ import MembershipEligibility, { type MemberLine } from "@/components/MembershipE
 import { lengthLabel } from "@/lib/length-label";
 import { promoDiscount } from "@/lib/promo-math";
 import type { PromoKind } from "@/lib/types";
-import { longDate, money, region, plainAmount, localTimeOf, shortDate } from "@/lib/region";
+import { displayClockRange, longDate, money, region, plainAmount, localTimeOf, shortDate } from "@/lib/region";
 import { DateStrip } from "@/components/DateStrip";
 import { Button, TAP } from "@/components/ui/Button";
 import type { LinkChannel } from "@/lib/booking-source";
@@ -1797,7 +1797,7 @@ function BookingForm({
             </button>
           </div>
           <div className="text-sm text-slate-600">
-            {shortDate(date, t.locale, true)} · {formatMinute(start, t.locale)} – {formatMinute(end, t.locale)} ·{" "}
+            {shortDate(date, t.locale, true)} · {displayClockRange(start, end)} ·{" "}
             {games !== undefined ? t.plural("bowl.gamesCount", games) : lengthLabel(t, length)} ·{" "}
             <span className="font-semibold text-slate-900">
               {withExtras === null ? t("quote.loading") : withExtras === 0 ? t("price.free") : `${money(withExtras)}`}
@@ -2752,7 +2752,7 @@ function ConfirmationModal({
             ...(isSeries
               ? ([] as [string, string][])
               : ([[t("done.date"), shortDate(booking.date, t.locale, true)]] as [string, string][])),
-            [t("done.time"), `${formatMinute(booking.startMin, t.locale)} – ${formatMinute(booking.endMin, t.locale)}`],
+            [t("done.time"), displayClockRange(booking.startMin, booking.endMin)],
             ...((booking.players ?? 1) > 1 ? ([[t("done.players"), String(booking.players)]] as [string, string][]) : ([] as [string, string][])),
             ...(confirmation.addons?.length
               ? ([
@@ -3114,7 +3114,7 @@ function SlotWaitlistModal({
           <>
             <h2 id="slot-waitlist-title" className="text-lg font-bold">{court.name}</h2>
             <p className="mt-1 text-sm text-slate-600">
-              {shortDate(date, t.locale, true)} · {formatMinute(minute, t.locale)} – {formatMinute(minute + length, t.locale)}
+              {shortDate(date, t.locale, true)} · {displayClockRange(minute, minute + length)}
             </p>
             <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
               {t("queue.taken")}

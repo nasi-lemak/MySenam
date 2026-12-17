@@ -7,7 +7,7 @@ import { holdBookingLink, withBookingPhone, withBookingManagement, bookingJsonHe
 import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Booking, Court } from "@/lib/types";
-import { formatHour, hoursUntilSlot, todayISO } from "@/lib/time";
+import { hoursUntilSlot, todayISO } from "@/lib/time";
 import { downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-links";
 import CheckInQr from "@/components/CheckInQr";
 import { VenueArrival } from "@/components/VenueArrival";
@@ -33,7 +33,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ButtonLink } from "@/components/ui/Button";
 import type { CounterRefundStatus, CustomerCancelPreview } from "@/lib/counter-refunds";
 import { CounterRefund } from "@/components/CounterRefund";
-import { money, region, shortDate } from "@/lib/region";
+import { displayClockRange, money, region, shortDate } from "@/lib/region";
 import VenueContact from "@/components/VenueContact";
 import BookingHelp from "@/components/BookingHelp";
 import type { VenueContact as VenueContactInfo } from "@/lib/venue-contact";
@@ -636,7 +636,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               [result.classTitle || result.coachName ? t("bw.what") : t("mine.court"), bookingWhat(t, { ...b, courtName: result.court.name, classTitle: result.classTitle ?? null, coachName: result.coachName ?? null })],
               ...((b.players ?? 1) > 1 ? [[t("done.players"), String(b.players)]] : []),
               [t("mine.date"), shortDate(b.date, t.locale, true)],
-              [t("mine.time"), `${formatHour(b.startHour, t.locale)} – ${formatHour(b.endHour, t.locale)}`],
+              [t("mine.time"), displayClockRange(b.startHour * 60, b.endHour * 60)],
               // Who takes part, where the booking is for somebody else (a child; ADR 0023).
               [t("mine.bookedBy"), b.participantName ? `${b.name} · ${t("guard.forLine", { name: b.participantName })}` : b.name],
               ...(result.supervisedBy?.length
