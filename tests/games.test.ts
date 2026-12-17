@@ -38,6 +38,7 @@ import {
   suggestedShare,
 } from "../src/lib/games";
 import { savePaymentSettings, settleBill, startBookingPayment, startSharePayment } from "../src/lib/payments";
+import { recordGameShareConsent, reviewGameShareTerms } from "../src/lib/game-share-cancellation-consent";
 import { eraseCustomer } from "../src/lib/privacy";
 import { adminCancelBooking, cancelBooking, createBooking, listVenues } from "../src/lib/store";
 import { addDays, slotStartsAt, todayISO } from "../src/lib/time";
@@ -380,6 +381,70 @@ describe("staff cancelling the booking", () => {
     const { game, booking: b } = await hostGame();
     expect((await adminCancelBooking(b.code)).ok).toBe(true);
     expect((await findGames({})).some((g) => g.id === game.id)).toBe(false);
+  });
+});
+
+describe("explicit current share refund terms", () => {
+  it("records only an affirmative current version for the player's own reservation", async () => {
+    await savePaymentSettings(venueId, { apiKey: "key-123", collectionId: "col-123", xSignatureKey: "sig-123", sandbox: true, enabled: true });
+    const { host, game } = await hostGame({ autoAccept: true, share: 5 });
+    const p = await player(), stranger = await player();
+    await askToJoin(p, game.id);
+    expect(await reviewGameShareTerms(host.id, game.id)).toBeNull();
+    expect(await reviewGameShareTerms(stranger.id, game.id)).toBeNull();
+    const first = (await reviewGameShareTerms(p.id, game.id))!;
+    expect(first).toMatchObject({ policy: "full-refund-before-start-v1", share: 5, version: expect.any(String) });
+    const db = getDb();
+    const count = () => db.prepare("SELECT COUNT(*)::int AS n FROM game_share_cancellation_consents s JOIN open_game_players p ON p.id = s.player_id WHERE p.game_id = ?").get(game.id);
+    expect(await count()).toEqual({ n: 0 });
+    expect(await recordGameShareConsent(p.id, game.id, first.version, false)).toBeNull();
+    expect(await recordGameShareConsent(stranger.id, game.id, first.version, true)).toBeNull();
+    await db.prepare("UPDATE open_games SET share = 6 WHERE id = ?").run(game.id);
+    expect(await recordGameShareConsent(p.id, game.id, first.version, true)).toBeNull();
+    expect(await count()).toEqual({ n: 0 });
+    const fresh = (await reviewGameShareTerms(p.id, game.id))!;
+    expect(fresh.version).not.toBe(first.version);
+    expect(await recordGameShareConsent(p.id, game.id, fresh.version, true)).toMatchObject({ policy: first.policy, share: 6 });
+    expect(await recordGameShareConsent(p.id, game.id, fresh.version, true)).not.toBeNull();
+    expect(await count()).toEqual({ n: 1 });
+    await leaveGame(p.id, game.id);
+    await askToJoin(p, game.id);
+    expect(await recordGameShareConsent(p.id, game.id, fresh.version, true)).toBeNull();
+    const rejoined = (await reviewGameShareTerms(p.id, game.id))!;
+    expect(rejoined.version).not.toBe(fresh.version);
+    expect(await recordGameShareConsent(p.id, game.id, rejoined.version, true)).not.toBeNull();
+    expect(await count()).toEqual({ n: 2 });
+  });
+
+  it("requires explicit current terms at the public payment API and preserves full refund rights", async () => {
+    await savePaymentSettings(venueId, { apiKey: "key-123", collectionId: "col-123", xSignatureKey: "sig-123", sandbox: true, enabled: true });
+    fakeBillplz();
+    const { game } = await hostGame({ autoAccept: true, share: 5 });
+    const p = await player();
+    await askToJoin(p, game.id);
+    const cookie = `${SESSION_COOKIE}=${(await createSession(p.id)).token}`;
+    const route = await import("../src/app/api/games/[id]/route");
+    const post = (body: object, signedIn = true) => route.POST(
+      new NextRequest(`http://localhost/api/games/${game.id}`, {
+        method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "10.8.13.1", ...(signedIn ? { cookie } : {}) },
+        body: JSON.stringify(body),
+      }), { params: Promise.resolve({ id: String(game.id) }) });
+    expect((await post({ action: "shareTerms" }, false)).status).toBe(401);
+    const preview = await post({ action: "shareTerms" });
+    expect(preview.status).toBe(200);
+    expect(preview.headers.get("cache-control")).toBe("private, no-store");
+    const { terms } = await preview.json();
+    const before = billNumber;
+    expect((await post({ action: "pay" })).status).toBe(409);
+    expect((await post({ action: "pay", termsVersion: terms.version, confirmed: false })).status).toBe(409);
+    expect(billNumber).toBe(before);
+    const paid = await post({ action: "pay", termsVersion: terms.version, confirmed: true });
+    expect(paid.status).toBe(200);
+    expect(billNumber).toBe(before + 1);
+    const bill = lastBill();
+    await settleBill({ billId: bill, paid: true, paidAt: null });
+    await leaveGame(p.id, game.id);
+    expect(await getDb().prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 5 });
   });
 });
 
