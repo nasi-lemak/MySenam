@@ -2715,7 +2715,7 @@ first booking.
 
 ### Bookings on the account
 
-The account page (`/account`) is the customer's hub, in five focused views with a menu of them (a column beside the parts on a wide screen, links above them on a phone): *Coming up*, *Saved venues*, *Money*, *Family*, *Settings & data*. Each menu entry is a plain link to its part; only the selected part is visible, with Coming up the default, and the part a link or the URL fragment names is marked in the menu, and an older link to something inside a part (`#favourites`, `#profile`) goes to that part (`src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
+The account page (`/account`) is the customer's hub, in a personal overview and five focused views with a menu of them (a column beside the parts on a wide screen, links above them on a phone): *Coming up*, *Saved venues*, *Money*, *Family*, *Settings & data*. Each menu entry is a plain link to its part; only the selected part is visible, with a personal overview the default (contact summary, money and family headlines, and shortcuts to My Booking and Play; no activity dashboard detail mounted before Coming up is selected), and the part a link or the URL fragment names is marked in the menu, and an older link to something inside a part (`#favourites`, `#profile`) goes to that part (`src/app/account/AccountHub.tsx`, `src/app/account/sections.tsx`):
 
 - **Coming up**: first [*Your agenda*](#your-agenda), everything with a time in one list; then the bookings, classes and
   lessons of everybody on the account, soonest first, each saying who it is for

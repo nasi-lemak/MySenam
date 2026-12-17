@@ -186,7 +186,8 @@ describe("the account page and a venue's page, on loading (SYS-P3, FAM-15)", () 
       )
     );
     await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
-    expect(screen.getByTestId("agenda")).toBeTruthy();
+    expect(screen.getByTestId("account-overview")).toBeTruthy();
+    expect(screen.queryByTestId("agenda")).toBeNull();
     const paths = log.map((e) => e.path);
     expect(paths.filter((p) => p === "/api/auth/me")).toHaveLength(1);
     expect(paths).not.toContain("/api/my/summary");
@@ -197,6 +198,9 @@ describe("the account page and a venue's page, on loading (SYS-P3, FAM-15)", () 
     expect(paths).not.toContain("/api/my/wallet");
     expect(paths).not.toContain("/api/my/people");
     expect(paths).not.toContain("/api/my/favourites?detail=1");
+    expect(paths).not.toContain("/api/my/family");
+    expect(paths).not.toContain("/api/my/waitlist");
+    expect(paths).not.toContain("/api/my/makeups");
   });
 
   it("a venue's page asks who is signed in once, the header's, before the booking form is opened", async () => {

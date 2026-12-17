@@ -123,6 +123,10 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
 
   // A link to a place on this page (`#people`, `#waitlist`, `#attendance-…`) lands on it once it is drawn.
   const activeSection = useAccountSection();
+  const [visitedComingUp, setVisitedComingUp] = useState(false);
+  useEffect(() => {
+    if (activeSection === "coming-up") setVisitedComingUp(true);
+  }, [activeSection]);
   useHashTarget(activeSection);
 
   /** Read again after a change: the bookings and headlines, and (money moved) the money sections. */
@@ -231,11 +235,12 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
     if (b.status === "confirmed" && b.classId === null && !again.some((a) => a.venueId === b.venueId && a.sport === b.sport) && again.length < 3) again.push(b);
 
   const sections: HubSection[] = [
-    { id: "coming-up", label: t("hub.comingUp") },
+    { id: "overview", label: t("hub.accountSubtitle") },
+    { id: "settings", label: t("hub.settings") },
     { id: "saved-venues", label: t("hub.savedVenues") },
     { id: "money", label: t("hub.money") },
     { id: "family", label: t("hub.family") },
-    { id: "settings", label: t("hub.settings") },
+    { id: "coming-up", label: t("hub.comingUp") },
   ];
   const moneyLines = moneyHeadline(t, headlines);
 
@@ -250,17 +255,44 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
           <p className="text-sm text-fg-muted">{t("hub.accountSubtitle")}</p>
         </div>
       </header>
-      <div className="flex flex-wrap gap-4">
-        <Link href="/my-plans" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.myPlans")}</Link>
-        {playIntentEnabled && <Link href="/make-it-happen#saved" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("intent.savedTitle")}</Link>}
-      </div>
+      {activeSection === "coming-up" && (
+        <div className="flex flex-wrap gap-4">
+          <Link href="/my-plans" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("poll.myPlans")}</Link>
+          {playIntentEnabled && <Link href="/make-it-happen#saved" className="inline-flex min-h-11 items-center font-medium text-brand-700 underline">{t("intent.savedTitle")}</Link>}
+        </div>
+      )}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
         <SectionNav t={t} sections={sections} active={activeSection} />
         <div className="min-w-0 space-y-6">
       <FormError id="account-error" message={error} />
       {confirmDialog}
 
-      {/* What is coming up, for everybody on the account: what the page is opened for most. */}
+      {activeSection === "overview" && (
+        <section id="overview" aria-labelledby="overview-title" className="scroll-mt-4 space-y-4" data-testid="account-overview">
+          <h2 id="overview-title" className="text-xl font-bold text-fg">{t("hub.accountSubtitle")}</h2>
+          <div className="rounded-xl border border-line bg-surface p-4">
+            <h3 className="font-semibold text-fg">{t("hub.details")}</h3>
+            <p className="mt-1 break-words text-sm text-fg-muted">{user.email}</p>
+            <Link href="#settings" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">{t("hub.settings")}</Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-line bg-surface p-4">
+              <Link href="#money" className="inline-flex min-h-11 items-center font-semibold text-primary underline">{t("hub.money")}</Link>
+              <p className="text-sm text-fg-muted">{moneyLines.length ? moneyLines.join(" · ") : t("hub.moneyNone")}</p>
+            </div>
+            <div className="rounded-xl border border-line bg-surface p-4">
+              <Link href="#family" className="inline-flex min-h-11 items-center font-semibold text-primary underline">{t("hub.family")}</Link>
+              <p className="text-sm text-fg-muted">{family.people > 0 ? t("hub.familyCount", { n: family.people }) : t("hub.familyNone")}{family.toAnswer > 0 ? ` · ${t("hub.familyToAnswer", { n: family.toAnswer })}` : ""}</p>
+            </div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <ButtonLink href="/my-booking" variant="secondary" size="lg">{t("nav.myBooking")}</ButtonLink>
+            <ButtonLink href="/play" variant="secondary" size="lg">{t("nav.play")}</ButtonLink>
+          </div>
+        </section>
+      )}
+      {/* Mount the activity dashboard on demand; keep it mounted after visiting to retain in-progress controls. */}
+      {(activeSection === "coming-up" || visitedComingUp) && (
       <section id="coming-up" hidden={activeSection !== "coming-up"} aria-labelledby="coming-up-title" className="scroll-mt-4 space-y-4">
         <h2 id="coming-up-title" className="text-xl font-bold text-fg">
           {t("hub.comingUp")}
@@ -382,6 +414,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
         {/* Tournaments, box-league seasons and team leagues that are over, the latest first (components/PastCompetitions.tsx). */}
         <PastCompetitions />
       </section>
+      )}
 
       <LazySection id="saved-venues" active={activeSection === "saved-venues"} title={t("hub.savedVenues")} anchors={["favourites", "your-usual"]} reserve={180}>
         <div className="space-y-6">
