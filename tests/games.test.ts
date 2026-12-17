@@ -38,6 +38,8 @@ import {
   suggestedShare,
 } from "../src/lib/games";
 import { savePaymentSettings, settleBill, startBookingPayment, startSharePayment } from "../src/lib/payments";
+import { reviewReplacementReversal } from "../src/lib/game-replacement-refund-reversals";
+import { region } from "../src/lib/region";
 import { eraseCustomer } from "../src/lib/privacy";
 import { adminCancelBooking, cancelBooking, createBooking, listVenues } from "../src/lib/store";
 import { addDays, slotStartsAt, todayISO } from "../src/lib/time";
@@ -247,6 +249,47 @@ describe("shares", () => {
     await leaveGame(a.id, game.id);
     // The venue gives the 6 back, so it is not off the host's part any more.
     expect(await startBookingPayment({ codes: [b.code], phone: host.phone })).toMatchObject({ ok: true, amount: b.totalPrice });
+  });
+
+  it("reviews a replacement withdrawal without reducing the original refund or deducting the balance twice", async () => {
+    fakeBillplz();
+    const { game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
+    const original = await player(), replacement = await player();
+    const db = getDb();
+    async function paidPlace(user: User) {
+      expect(await askToJoin(user, game.id)).toMatchObject({ ok: true });
+      expect(await startSharePayment(user, game.id)).toMatchObject({ ok: true });
+      const bill = lastBill();
+      await settleBill({ billId: bill, paid: true, paidAt: null });
+      const place = (await db.prepare("SELECT id, share_generation FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, user.id)) as { id: number; share_generation: number };
+      const payment = (await db.prepare("UPDATE online_payments SET game_share_generation = ? WHERE bill_id = ? RETURNING id").get(place.share_generation, bill)) as { id: number };
+      return { ...place, paymentId: payment.id };
+    }
+    const a = await paidPlace(original);
+    await leaveGame(original.id, game.id);
+    const r = await paidPlace(replacement);
+    // Synthetic post-allocation ledger: existing refund and replacement contribution
+    // already recorded, with the same net position as an approved allocation.
+    const allocation = (await db.prepare(
+      `INSERT INTO game_replacement_refund_allocations
+        (game_id, original_player_id, original_generation, original_payment_id,
+         replacement_player_id, replacement_generation, replacement_payment_id, currency,
+         original_paid_minor, original_refund_due_before_minor, replacement_paid_minor, allocated_minor)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 500, 0, 500, 500) RETURNING id`
+    ).get(game.id, a.id, a.share_generation, a.paymentId, r.id, r.share_generation, r.paymentId, region().currency.code)) as { id: number };
+    expect(await reviewReplacementReversal(game.id, allocation.id)).toMatchObject({
+      ok: true, originalProtectedRefund: 500, replacementLostContribution: 0,
+    });
+    expect(await leaveGame(replacement.id, game.id)).toMatchObject({ ok: true });
+    const reviewed = await reviewReplacementReversal(game.id, allocation.id);
+    expect(reviewed).toMatchObject({
+      ok: true, originalProtectedRefund: 500, originalRecordedRefundDue: 500,
+      replacementLostContribution: 500, hostOutstanding: Math.round(b.totalPrice * 100),
+    });
+    expect(await reviewReplacementReversal(game.id, allocation.id)).toEqual(reviewed);
+    expect(await reviewReplacementReversal(game.id + 100000, allocation.id)).toBeNull();
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 0 });
+    expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE id = ?").get(a.paymentId)).toEqual({ due: 5 });
   });
 
   it("handed back after the host paid the rest online, leave the host owing just that share", async () => {
