@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { PLAYER_LINK } from "@/components/ui/player-surface";
 import { readJson } from "@/lib/read-response";
 import { useT } from "@/components/Language";
 import { shortDate } from "@/lib/region";
@@ -13,7 +15,7 @@ import "@/lib/phrases/account";
  * of its own places, or on the place of a child it is a live guardian of, with the class, the session missed, whom it is for, until
  * when, and a session to use it in. Nothing shows where there are none.
  */
-export default function MyMakeups() {
+export default function MyMakeups({ linksOnly = false, onBooked }: { linksOnly?: boolean; onBooked?: () => void } = {}) {
   const t = useT();
   const [makeups, setMakeups] = useState<Makeup[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -31,9 +33,25 @@ export default function MyMakeups() {
     void load();
   }, [load]);
 
+  const hasMakeups = !!makeups?.length;
+  useEffect(() => {
+    if (!hasMakeups || linksOnly) return;
+    const scroll = () => {
+      if (window.location.hash === "#makeups") document.getElementById("makeups")?.scrollIntoView?.({ block: "start" });
+    };
+    scroll();
+    window.addEventListener("hashchange", scroll);
+    return () => window.removeEventListener("hashchange", scroll);
+  }, [hasMakeups, linksOnly]);
+
   if (!makeups || makeups.length === 0) return null;
+  if (linksOnly) return (
+    <section id="makeups" className="scroll-mt-4" data-testid="my-makeups-summary">
+      <Link href="/my-booking#makeups" prefetch={false} className={PLAYER_LINK}>{t("mk.title")} <span aria-hidden="true">›</span></Link>
+    </section>
+  );
   return (
-    <section data-testid="my-makeups">
+    <section id="makeups" className="scroll-mt-4" data-testid="my-makeups">
       <h2 className="text-lg font-bold">{t("mk.title")}</h2>
       <p className="mt-1 text-xs text-slate-600">{t("mk.intro")}</p>
       {notice && (
@@ -55,6 +73,7 @@ export default function MyMakeups() {
               onDone={(message) => {
                 setNotice(message);
                 void load();
+                onBooked?.();
               }}
             />
           </li>

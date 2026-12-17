@@ -111,6 +111,16 @@ describe("the make-up on the can't-come card", () => {
 });
 
 describe("the account's make-ups", () => {
+  it("keeps a summary link on Account without rendering the booking chooser", async () => {
+    route = u => u === "/api/my/makeups" ? json({ makeups: [makeup({ forName: "Aisha Rahman", participantId: 41 })] }) : undefined;
+    await show(<MyMakeups linksOnly />);
+    const section = screen.getByTestId("my-makeups-summary");
+    expect(section.id).toBe("makeups");
+    expect(within(section).getByRole("link").getAttribute("href")).toBe("/my-booking#makeups");
+    expect(screen.queryByTestId("makeup")).toBeNull();
+    expect(calls.filter(c => c.method === "POST")).toEqual([]);
+  });
+
   it("lists each with the class, the session missed and whom it is for; nothing when there are none", async () => {
     route = (u) => (u === "/api/my/makeups" ? json({ makeups: [makeup({ forName: "Aisha Rahman", participantId: 41 })] }) : undefined);
     await show(<MyMakeups />);

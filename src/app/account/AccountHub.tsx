@@ -365,7 +365,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
         {/* The children this account is a guardian of: their sessions, whoever booked them (components/FamilySessions.tsx). */}
         <FamilySessions />
         {/* Make-ups earned by an absence told in advance, the account's own and its children's (components/MyMakeups.tsx). */}
-        <MyMakeups />
+        <MyMakeups linksOnly />
         {/* Their matches in tournaments, leagues, ladders and team leagues, soonest first (components/MyMatches.tsx). */}
         <MyMatches />
         {/* Competitions entered and not over (a tournament entry, a box league or ladder place) are on Play, under *Your
@@ -376,7 +376,7 @@ export default function AccountHub({ initial = null, playIntentEnabled = false, 
             {t("hub.competitionsOnPlayLink")}
           </Link>
         </p>
-        <MyWaitlist phone={user.phone} />
+        <MyWaitlist linksOnly />
 
         {past.length > 0 && <PastBookings t={t} past={past} counterRefunds={counterRefunds} />}
         {/* Tournaments, box-league seasons and team leagues that are over, the latest first (components/PastCompetitions.tsx). */}

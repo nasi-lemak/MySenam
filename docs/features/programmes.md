@@ -492,7 +492,8 @@ migrations 0358 and 0359, `src/components/MakeupChooser.tsx`, `src/components/My
   customer (the account that made it, or by its code and number on My Booking), or
   a live guardian of the child on it (a co-guardian books it as themself). *Make-up
   available until* a date shows on the can't-come card (also once the missed
-  session is over) and under *Make-ups* on the account page, with *Choose a
+  session is over) and under *Make-ups* on the signed-in My Booking list (Account
+  retains a shortcut to `/my-booking#makeups`), with *Choose a
   session*: the same class's other sessions still to start, on or before the last
   day, with a place free (counting the waiting list's live offers) and that the
   person is not in already. One tap, asked first, takes **one place** there

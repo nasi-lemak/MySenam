@@ -17,6 +17,8 @@ import { BookAgain } from "@/components/BookAgain";
 import { SeriesRenew } from "@/components/SeriesRenew";
 import { YourUsual } from "@/components/YourUsual";
 import EntryPass from "@/components/EntryPass";
+import MyMakeups from "@/components/MyMakeups";
+import MyWaitlist from "@/components/MyWaitlist";
 import { CoachDifference, type CoachDifferenceItem } from "@/components/CoachDifference";
 import { AddExtras } from "@/components/AddExtras";
 import { BookingPayment, HoldNotice } from "@/components/BookingPayment";
@@ -117,7 +119,18 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   // Signed in: asking for it on the account by the number the account has checked (lib/booking-recovery.ts), and why not.
   const [claimRefused, setClaimRefused] = useState<string | null>(null);
   // Signed in: the account's bookings, listed so nobody types a code (null signed out), read with the page.
-  const mine: UserBookingRow[] | null = start.mine;
+  const [mine, setMine] = useState<UserBookingRow[] | null>(start.mine);
+  useEffect(() => { setMine(start.mine); }, [start.mine]);
+  async function refreshMine() {
+    try {
+      const res = await fetch("/api/my/bookings", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await readJson(res);
+      if (Array.isArray(data?.bookings)) setMine(data.bookings);
+    } catch {
+      // Keep the last known booking list; the make-up chooser reports its own confirmed outcome.
+    }
+  }
   const signedIn = start.signedIn;
   // Signed out: the bookings this device made or opened, each by its own link (lib/device-bookings.ts).
   const [onDevice, setOnDevice] = useState<DeviceBooking[]>([]);
@@ -423,6 +436,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       {signedIn && !result && <EntryPass />}
       {signedIn && !result && <YourUsual />}
       {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} />}
+      {signedIn && !result && <MyWaitlist />}
+      {signedIn && !result && <MyMakeups onBooked={() => void refreshMine()} />}
       {signedIn === false && !result && onDevice.length > 0 && (
         <section className={`${PLAYER_PANEL} p-4`} data-testid="device-bookings">
           <h2 className="text-sm font-semibold text-slate-800">{t("mine.onDevice")}</h2>

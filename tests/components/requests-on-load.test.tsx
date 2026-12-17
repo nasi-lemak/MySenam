@@ -393,6 +393,27 @@ describe("requests that can wait or go (B98)", () => {
     window.history.replaceState(null, "", "/");
   });
 
+  it("shows signed-in make-ups and waiting-list offers on the My Booking list", async () => {
+    window.history.replaceState(null, "", "/my-booking#waitlist");
+    const urls = asked(u => u === "/api/my/waitlist" ? { entries: [
+      { id: 81, status: "offered", label: "Junior swim", participantNames: ["Arjun"], offerToken: "offer-token", expiresInSeconds: 120 },
+    ] } : u === "/api/my/makeups" ? { makeups: [
+      { id: 5, className: "Junior swim", venueName: "Arena", missedDate: todayISO(), expiresOn: addDays(todayISO(), 7), status: "available", forName: "Arjun", used: null },
+    ] } : undefined);
+    await act(async () => void render(<LanguageProvider locale="en"><MyBookingClient start={myBookingStartOf({ mine: [] })} /></LanguageProvider>));
+    await settle();
+    const waitlist = screen.getByTestId("my-waitlist");
+    expect(waitlist.id).toBe("waitlist");
+    expect(waitlist.textContent).toContain("Arjun");
+    expect(within(waitlist).getByRole("link").getAttribute("href")).toBe("/waitlist/offer-token");
+    expect(screen.getByTestId("my-makeups").id).toBe("makeups");
+    expect(within(screen.getByTestId("my-makeups")).getByRole("button", { name: "Choose a session" })).toBeTruthy();
+    expect(urls.filter(u => u === "/api/my/waitlist")).toHaveLength(1);
+    expect(urls.filter(u => u === "/api/my/makeups")).toHaveLength(1);
+    expect(urls.filter(u => u.startsWith("/api/my/bookings"))).toEqual([]);
+    window.history.replaceState(null, "", "/");
+  });
+
   it("the dashboard asks the venue's waiting applications once for the two panels that show them", async () => {
     const urls = asked((u) => (u.startsWith("/api/admin/approvals") ? { requests: [], flags: [] } : undefined));
     await act(async () =>

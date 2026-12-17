@@ -1100,6 +1100,14 @@ manager's (`POST /api/admin/policy-overrides`) and is in the activity log
 
 ## Waitlists
 
+The signed-in My Booking list shows the account's current waiting-list entries
+and any live offers, refreshed every 30 seconds. A player may leave a waiting
+entry after confirmation, or open the existing claim page for an offered entry.
+The leave request uses the phone already returned with the authorised entry,
+not a possibly different current profile number. Account retains a summary link
+and its existing `#waitlist` fragment; the new destination is
+`/my-booking#waitlist`. Guests still use their private offer or leave links.
+
 A full class *or taken court time* can still be joined — as a queue. A court
 entry keeps the start and length wanted, within the court's booking rules.
 When that whole time frees up (a booking or enrolment cancelled, a held place
@@ -2725,7 +2733,7 @@ The account page (`/account`) is the customer's hub, in five parts on one page w
   court) and how it is paid (*Paid with credit*, *Paid with a pass*, *Paid online*, *Paid at the counter*, *RM15 to pay at the
   counter*, held until paid online, free, or on a company or school account; `src/lib/booking-words.ts`), and whether it
   carries an open game; then *Book again* for the latest of what they played (one per venue and activity, three at most),
-  the family's sessions, make-ups, matches, waiting lists and the entry code. Past and cancelled
+  the family's sessions, matches, the entry code, and links to any make-ups or waiting-list entries on My Booking. Past and cancelled
   bookings are folded below. When nothing is coming up, discovery actions point to courts, games and classes. The
   competitions themselves (entries, places, a league forming) are on
   [Play](matchmaking.md#play-the-hub), not here: under the matches a line says *Your competitions are on Play* and links
