@@ -257,6 +257,64 @@ describe("My Booking, signed in", () => {
     expect(window.location.pathname + window.location.search).toBe("/my-booking");
   });
 
+  it("offers an owned booking's private ledger and series cancellation preview in My Booking", async () => {
+    const booking = { ...found.booking, seriesCode: "SR-TEST", paymentStatus: "paid", status: "confirmed" };
+    const owned = listed({ ...booking, whoOwes: { list: null, may: true, paid: 22, paidThroughSplit: 0 } });
+    route = (u) => u === "/api/bookings/cancel-series" ? json({ weeks: [
+      { code: booking.code, date: booking.date, startHour: 18, endHour: 19, outcome: "free", refund: 22, kept: 0, owed: 0 },
+    ] }) : undefined;
+    await show(<MyBookingClient start={myBookingStartOf({ mine: [owned], found: { ...found, booking }, via: "account" })} />);
+    expect(screen.getByTestId("who-owes-7")).toBeTruthy();
+    const series = within(screen.getByTestId("booking-series-management"));
+    await act(async () => void fireEvent.click(series.getByRole("button")));
+    expect(screen.getByTestId("series-cancel")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: booking.date })).toBeTruthy();
+    const preview = fetchMock.mock.calls.find(([url]) => url === "/api/bookings/cancel-series");
+    expect(JSON.parse(preview?.[1]?.body ?? "{}")).toEqual({ seriesCode: "SR-TEST", phone: booking.phone, preview: true });
+  });
+
+  it("does not expose the private ledger or account series controls from another booking's link", async () => {
+    const booking = { ...found.booking, seriesCode: "SR-TEST", paymentStatus: "paid" };
+    const other = listed({ id: 99, code: "MS-OTHER", whoOwes: { list: null, may: true, paid: 22, paidThroughSplit: 0 } });
+    await show(<MyBookingClient start={myBookingStartOf({ mine: [other], found: { ...found, booking }, via: "link" })} />);
+    expect(screen.queryByTestId("who-owes-7")).toBeNull();
+    expect(screen.queryByTestId("booking-series-management")).toBeNull();
+    expect(called("/api/bookings/cancel-series")).toEqual([]);
+  });
+
+  it("makes all earlier bookings accessible and preserves the expanded history when returning from an old booking", async () => {
+    at("/my-booking");
+    const old = Array.from({ length: 25 }, (_, i) => listed({
+      id: i + 100, code: `MS-HIST${i}`, date: addDays(todayISO(), -i - 1),
+      status: i === 24 ? "cancelled" : "confirmed",
+    }));
+    const oldest = old[24];
+    route = u => u === "/api/bookings?code=MS-HIST24" ? json({
+      ...found, booking: oldest, link: "/my-booking?code=MS-HIST24&t=abc.def",
+    }) : undefined;
+    await show(<MyBookingClient start={myBookingStartOf({ mine: old })} />);
+    const history = screen.getByTestId("booking-history") as HTMLDetailsElement;
+    expect(history.open).toBe(false);
+    expect(history.querySelectorAll("[data-testid^='my-booking-MS-HIST']")).toHaveLength(20);
+    await act(async () => {
+      history.open = true;
+      fireEvent(history, new Event("toggle"));
+    });
+    expect(screen.queryByTestId("my-booking-MS-HIST24")).toBeNull();
+    await act(async () => void fireEvent.click(screen.getByTestId("booking-history-expand")));
+    expect(history.querySelectorAll("[data-testid^='my-booking-MS-HIST']")).toHaveLength(25);
+    expect(history.querySelectorAll("[data-testid^='my-booking-MS-HIST']")[24].getAttribute("data-testid")).toBe("my-booking-MS-HIST24");
+    await act(async () => void fireEvent.click(screen.getByTestId("my-booking-MS-HIST24")));
+    expect(called("/api/bookings?code=MS-HIST24")).toHaveLength(1);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: /All my bookings/ })));
+    const returned = screen.getByTestId("booking-history") as HTMLDetailsElement;
+    expect(returned.open).toBe(true);
+    expect(returned.querySelectorAll("[data-testid^='my-booking-MS-HIST']")).toHaveLength(25);
+    await act(async () => void fireEvent.click(screen.getByTestId("booking-history-expand")));
+    expect(returned.querySelectorAll("[data-testid^='my-booking-MS-HIST']")).toHaveLength(20);
+    expect(called("/api/my/bookings")).toEqual([]);
+  });
+
   it("offers one of the account's own courts to find players for or to invite a group to; a lookup signed out does not", async () => {
     at("/my-booking");
     const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1), status: "confirmed" });
@@ -267,11 +325,11 @@ describe("My Booking, signed in", () => {
     expect(screen.getByTestId("find-players").getAttribute("href")).toBe("/games/host?booking=MS-SOON01");
   });
 
-  it("points to the account page, where everything for the account is, and keeps its own list for the emails' links", async () => {
+  it("lists bookings without a redundant Account banner", async () => {
     at("/my-booking");
     const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1) });
     await show(<MyBookingClient start={myBookingStartOf({ mine: [soon] })} />);
-    expect(within(screen.getByTestId("my-booking-to-account")).getByRole("link", { name: "Open your account" }).getAttribute("href")).toBe("/account");
+    expect(screen.queryByTestId("my-booking-to-account")).toBeNull();
     expect(screen.getByTestId("my-booking-MS-SOON01")).toBeTruthy();
   });
 
@@ -424,12 +482,14 @@ describe("the account's bookings (X2-4, X2-11)", () => {
 
   it("says a held booking is held, until when, with the same pay and change actions as My Booking", async () => {
     account([row({})]);
+    at("/account#coming-up");
     await show(<AccountHub />);
     expect(screen.getByTestId("booking-pill").textContent).toBe("Held");
     expect(document.body.textContent).not.toContain("(pay at counter)");
     expect(screen.getByText("RM22: pay online to keep it")).toBeTruthy();
     expect(screen.getByTestId("hold-notice").textContent).toContain("Held until");
     expect(screen.getByRole("button", { name: /Pay RM22 online/ })).toBeTruthy();
+    await act(async () => { const details = screen.queryByTestId("account-booking-actions") as HTMLDetailsElement | null; if (details) details.open = true; });
     await act(async () => void screen.getByRole("button", { name: "Change date or time" }).click());
     expect(called("/api/bookings/reschedule?code=MS-HELD01&date=").length).toBeGreaterThan(0);
     expect(phonesTo(called("/api/bookings/reschedule?code=MS-HELD01&date=")[0])[0]).toBe("0123000111");
@@ -437,7 +497,9 @@ describe("the account's bookings (X2-4, X2-11)", () => {
 
   it("past the cutoff, where the venue lets a court be given back, offers that, nothing refunded", async () => {
     account([row({ holdUntil: null, paymentStatus: "paid", venueCancelCutoffHours: 1000, venueLateGiveBack: true })]);
+    at("/account#coming-up");
     await show(<AccountHub />);
+    await act(async () => { (screen.getByTestId("account-booking-actions") as HTMLDetailsElement).open = true; });
     expect(screen.getByRole("button", { name: "Give the court back (no refund)" })).toBeTruthy();
     await act(async () => void screen.getByRole("button", { name: "Give the court back (no refund)" }).click());
     const dialog = screen.getByRole("dialog", { name: "Give the court back?" });
@@ -455,7 +517,9 @@ describe("the account's bookings (X2-4, X2-11)", () => {
       account([row({ holdUntil: null, paymentStatus: "paid", venueCancelCutoffHours: 1000, venueLateGiveBack: true })]);
       const answer = route;
       route = (u, init) => (u === "/api/my/bookings/cancel" && init?.method === "POST" ? json({ kept, refunds: [] }) : answer(u, init));
-      await show(<AccountHub />);
+      at("/account#coming-up");
+    await show(<AccountHub />);
+      await act(async () => { (screen.getByTestId("account-booking-actions") as HTMLDetailsElement).open = true; });
       await act(async () => void screen.getByRole("button", { name: "Give the court back (no refund)" }).click());
       const dialog = screen.getByRole("dialog", { name: "Give the court back?" });
       await act(async () => void within(dialog).getByRole("button", { name: "Give the court back (no refund)" }).click());
@@ -468,6 +532,7 @@ describe("the account's bookings (X2-4, X2-11)", () => {
 
   it("lists the bookings to come first, before credit, passes, memberships, receipts and refunds", async () => {
     account([row({})]);
+    at("/account#coming-up");
     await show(<AccountHub />);
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings[0]).toBe("Coming up");
@@ -484,6 +549,7 @@ describe("the account's bookings (X2-4, X2-11)", () => {
     account([row({}), moved]);
     const answer = route;
     route = (u, init) => (u === "/api/my/bookings/cancel-moved" && init?.method === "POST" ? json({ booking: moved, refunds: [] }) : answer(u, init));
+    at("/account#coming-up");
     await show(<AccountHub />);
     await act(async () => void screen.getByRole("button", { name: within(screen.getByTestId("moved-lesson")).getByRole("button").textContent! }).click());
     // Asked in the page's own dialog, which says where the money goes.
@@ -499,7 +565,9 @@ describe("the account's bookings (X2-4, X2-11)", () => {
 
   it("where it does not, the cancel button is as before", async () => {
     account([row({ holdUntil: null, venueCancelCutoffHours: 1000 })]);
+    at("/account#coming-up");
     await show(<AccountHub />);
+    await act(async () => { (screen.getByTestId("account-booking-actions") as HTMLDetailsElement).open = true; });
     expect(screen.queryByRole("button", { name: /Give the court back/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel booking" })).toBeTruthy();
   });

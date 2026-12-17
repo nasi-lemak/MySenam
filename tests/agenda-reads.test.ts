@@ -164,7 +164,7 @@ describe("a person's agenda", () => {
     // The two that start and end together are in a fixed order (by key), the rest by time.
     expect(items.map((i) => i.key)).toEqual([...[`booking-${court5.id}`, familyKey].sort(), `game-${game.id}`, `booking-${court6.id}`, `tournament-${match.id}`]);
     const byKey = new Map(items.map((i) => [i.key, i]));
-    expect(byKey.get(familyKey)).toMatchObject({ kind: "class", classTitle: "Junior swim", people: [{ key: `p${arjun.id}`, name: "Arjun Kumar" }], link: `/account#family-session-${familyKey.slice(8)}` });
+    expect(byKey.get(familyKey)).toMatchObject({ kind: "class", classTitle: "Junior swim", people: [{ key: `p${arjun.id}`, name: "Arjun Kumar" }], link: `/my-booking#family-session-${familyKey.slice(8)}` });
     expect(byKey.get(`booking-${court5.id}`)).toMatchObject({ kind: "court", court: "Court 1", venueName: "Agenda Hall", people: [{ key: "me", name: null }], link: `/account#booking-${court5.id}` });
     expect(byKey.get(`game-${game.id}`)).toMatchObject({ kind: "game", hosting: false, court: "Court 2", link: `/games?game=${game.id}`, startMin: H(17), endMin: H(18) });
     expect(byKey.get(`tournament-${match.id}`)).toMatchObject({ kind: "match", event: expect.stringContaining("Agenda Open"), date: day(5), link: `/tournaments/${tId}#match-${match.id}`, people: [{ key: "me" }] });

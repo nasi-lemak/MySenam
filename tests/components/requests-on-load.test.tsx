@@ -174,7 +174,7 @@ describe("the account page and a venue's page, on loading (SYS-P3, FAM-15)", () 
     return log;
   }
 
-  it("the account asks who is signed in once (the header's), its bookings not at all, and each part's own detail at once, none waiting on another", async () => {
+  it("the account asks who is signed in once, uses its server summary, and does not fetch unopened views", async () => {
     const empty = { passes: [], memberships: [], receipts: [], entries: [], venues: [], guests: [], people: [], invites: [], balance: 0, balances: [], vouchers: [], sessions: [], copies: [], attendance: [] };
     const log = logged((path) => (path === "/api/auth/me" ? { user: { id: 7, name: "Aina Rahman" } } : empty));
     await act(async () =>
@@ -186,17 +186,21 @@ describe("the account page and a venue's page, on loading (SYS-P3, FAM-15)", () 
       )
     );
     await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
-    expect(screen.getByTestId("agenda")).toBeTruthy();
+    expect(screen.getByTestId("account-overview")).toBeTruthy();
+    expect(screen.queryByTestId("agenda")).toBeNull();
     const paths = log.map((e) => e.path);
     expect(paths.filter((p) => p === "/api/auth/me")).toHaveLength(1);
     expect(paths).not.toContain("/api/my/summary");
     expect(paths).not.toContain("/api/my/bookings");
     // The agenda comes in the summary (PLY-13): no request of its own.
     expect(paths.filter((p) => p.includes("agenda"))).toEqual([]);
-    // Every part's first request started before any of them had finished: no waterfall.
-    const firsts = log.filter((e, i) => log.findIndex((f) => f.path === e.path) === i);
-    expect(firsts.length).toBeGreaterThan(3);
-    expect(Math.max(...firsts.map((e) => e.at))).toBeLessThan(Math.min(...firsts.map((e) => e.done!)));
+    // Unopened account views must not issue their detail requests.
+    expect(paths).not.toContain("/api/my/wallet");
+    expect(paths).not.toContain("/api/my/people");
+    expect(paths).not.toContain("/api/my/favourites?detail=1");
+    expect(paths).not.toContain("/api/my/family");
+    expect(paths).not.toContain("/api/my/waitlist");
+    expect(paths).not.toContain("/api/my/makeups");
   });
 
   it("a venue's page asks who is signed in once, the header's, before the booking form is opened", async () => {
@@ -386,10 +390,52 @@ describe("requests that can wait or go (B98)", () => {
       )
     );
     await settle();
-    expect(screen.getByTestId("my-booking-to-account")).toBeTruthy();
+    expect(screen.queryByTestId("my-booking-to-account")).toBeNull();
+    expect(screen.getByTestId("my-bookings")).toBeTruthy();
     // The header's one question is its own; the page asks nothing (B98).
     expect(urls.filter((u) => u.startsWith("/api/auth/me"))).toHaveLength(1);
     expect(urls.filter((u) => u.startsWith("/api/my/bookings"))).toEqual([]);
+    expect(urls.filter((u) => u.startsWith("/api/my/usual"))).toEqual([]);
+    expect(screen.queryByTestId("your-usual")).toBeNull();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("a signed-in My Booking list shows restricted family sessions independently of the account's own bookings", async () => {
+    window.history.replaceState(null, "", "/my-booking#family-session-91");
+    const urls = asked(u => u === "/api/my/family" ? { sessions: [
+      { bookingId: 91, names: ["Arjun"], participantIds: [41], date: addDays(todayISO(), 2), startMin: 600, endMin: 660, zone: "Asia/Kuala_Lumpur", venueName: "Arena", where: "Court 1", classTitle: null, sport: "badminton", bookedByYou: false },
+    ] } : undefined);
+    await act(async () => void render(<LanguageProvider locale="en"><MyBookingClient start={myBookingStartOf({ mine: [] })} /></LanguageProvider>));
+    await settle();
+    expect(screen.getByTestId("my-bookings")).toBeTruthy();
+    const family = screen.getByTestId("family-session");
+    expect(family.id).toBe("family-session-91");
+    expect(family.textContent).toContain("Arjun");
+    expect(family.textContent).toContain("Booked by someone else");
+    expect(within(family).queryByRole("button")).toBeNull();
+    expect(urls.filter(u => u === "/api/my/family")).toHaveLength(1);
+    expect(urls.filter(u => u.startsWith("/api/my/bookings"))).toEqual([]);
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("shows signed-in make-ups and waiting-list offers on the My Booking list", async () => {
+    window.history.replaceState(null, "", "/my-booking#waitlist");
+    const urls = asked(u => u === "/api/my/waitlist" ? { entries: [
+      { id: 81, status: "offered", label: "Junior swim", participantNames: ["Arjun"], offerToken: "offer-token", expiresInSeconds: 120 },
+    ] } : u === "/api/my/makeups" ? { makeups: [
+      { id: 5, className: "Junior swim", venueName: "Arena", missedDate: todayISO(), expiresOn: addDays(todayISO(), 7), status: "available", forName: "Arjun", used: null },
+    ] } : undefined);
+    await act(async () => void render(<LanguageProvider locale="en"><MyBookingClient start={myBookingStartOf({ mine: [] })} /></LanguageProvider>));
+    await settle();
+    const waitlist = screen.getByTestId("my-waitlist");
+    expect(waitlist.id).toBe("waitlist");
+    expect(waitlist.textContent).toContain("Arjun");
+    expect(within(waitlist).getByRole("link").getAttribute("href")).toBe("/waitlist/offer-token");
+    expect(screen.getByTestId("my-makeups").id).toBe("makeups");
+    expect(within(screen.getByTestId("my-makeups")).getByRole("button", { name: "Choose a session" })).toBeTruthy();
+    expect(urls.filter(u => u === "/api/my/waitlist")).toHaveLength(1);
+    expect(urls.filter(u => u === "/api/my/makeups")).toHaveLength(1);
+    expect(urls.filter(u => u.startsWith("/api/my/bookings"))).toEqual([]);
     window.history.replaceState(null, "", "/");
   });
 

@@ -94,16 +94,18 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 describe("the hub's parts", () => {
   it("are Coming up, Money, Family and Settings & data, in that order, each linked from the menu at the top", async () => {
+    window.history.replaceState(null, "", "/account#coming-up");
     await show(<AccountHub initial={accountSummaryOf([row()], { money: { credit: [{ venueId: 2, venueName: "Arena", balance: 35 }], perVenue: true, passes: 1, memberships: 0, receipts: 2 }, family: { people: 2, toAnswer: 1 } })} />);
     const parts = [...document.querySelectorAll("section#coming-up, section#money, section#family, section#settings")].map((s) => s.id);
     expect(parts).toEqual(["coming-up", "money", "family", "settings"]);
     const menu = within(screen.getByRole("navigation", { name: "Parts of this page" }));
     expect(menu.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["Coming up", "#coming-up"],
+      ["Your personal account", "#overview"],
+      ["Settings & data", "#settings"],
       ["Saved venues", "#saved-venues"],
       ["Money", "#money"],
       ["Family", "#family"],
-      ["Settings & data", "#settings"],
+      ["Coming up", "#coming-up"],
     ]);
     // The headlines come from the summary, before any section's own detail.
     expect(screen.getByTestId("money-headline").textContent).toContain("Arena credit RM35");
@@ -115,11 +117,20 @@ describe("the hub's parts", () => {
   });
 
   it("sends the competitions entered and not over to Play, where they are listed (staging walk, decided 15 December 2026)", async () => {
+    window.history.replaceState(null, "", "/account#coming-up");
     await show(<AccountHub initial={accountSummaryOf([row()])} />);
     const line = screen.getByTestId("competitions-on-play");
     expect(line.closest("section#coming-up")).toBeTruthy();
     expect(line.textContent).toContain("The tournaments, box leagues and ladders you have entered are on Play.");
     expect(within(line).getByRole("link", { name: "Your competitions on Play" }).getAttribute("href")).toBe("/play#your-competitions");
+  });
+
+  it("points to plans on Play instead of listing separate plan destinations on Account", async () => {
+    window.history.replaceState(null, "", "/account#coming-up");
+    await show(<AccountHub initial={accountSummaryOf([row()])} />);
+    expect(screen.getByTestId("account-plans-on-play").getAttribute("href")).toBe("/play#your-plans");
+    expect(document.querySelector('a[href="/my-plans"]')).toBeNull();
+    expect(document.querySelector('a[href="/make-it-happen#saved"]')).toBeNull();
   });
 
   it("says when there is no money on the account, rather than nothing", async () => {
@@ -142,24 +153,63 @@ describe("focused account views", () => {
       ["#favourites", "saved-venues"], ["#your-usual-title", "saved-venues"],
       ["#family-session-7", "coming-up"], ["#booking-7", "coming-up"],
       ["#waitlist", "coming-up"], ["#money", "money"], ["#profile-title", "settings"],
-      ["#%ZZ", "coming-up"], ["", "coming-up"],
+      ["#%ZZ", "coming-up"], ["", "overview"], ["#overview", "overview"],
     ]) expect(accountSectionForHash(hash)).toBe(view);
   });
 
-  it("keeps a new customer's first screen on discovery, every part on the one page, the menu marking the part asked for", async () => {
-    // The released hub: its parts on one page (the drafts' focused views, one part shown at a time, were not kept;
-    // docs/audits/draft-reconciliation-2026-12-16.md).
+  it("preserves legacy routine links as a Home shortcut without fetching recommendations on Account", async () => {
+    window.history.replaceState(null, "", "/account#your-usual-title");
+    route = u => u === "/api/my/venues" ? json({ venues: [{ id: 97, name: "Residents Hall", area: "PJ" }] }) : undefined;
+    await show(<AccountHub initial={accountSummaryOf([row()])} />);
+    await settle();
+    const section = within(screen.getByTestId("hub-saved-venues"));
+    const shortcut = section.getByTestId("account-routine-on-home");
+    expect(shortcut.getAttribute("href")).toBe("/");
+    expect(document.getElementById("your-usual")).toBe(shortcut);
+    expect(document.getElementById("your-usual-title")).toBeTruthy();
+    expect(section.getByRole("link", { name: /Residents Hall/ }).getAttribute("href")).toBe("/venue/97");
+    expect(fetched("/api/my/usual")).toBe(0);
+    expect(screen.getByRole("link", { name: "Saved venues" }).getAttribute("aria-current")).toBe("location");
+  });
+
+  it("opens a personal overview by default without mounting the sporting dashboard, then retains discovery in Coming up", async () => {
     await show(<AccountHub initial={accountSummaryOf([])} />);
+    const overview = within(screen.getByTestId("account-overview"));
+    expect(overview.getByRole("link", { name: "My Booking" }).getAttribute("href")).toBe("/my-booking");
+    expect(overview.getByRole("link", { name: "Play" }).getAttribute("href")).toBe("/play");
+    expect(screen.queryByTestId("account-activity-empty")).toBeNull();
+    expect(fetched("/api/my/family")).toBe(0);
+    expect(fetched("/api/my/waitlist")).toBe(0);
+    await act(async () => {
+      window.location.hash = "coming-up";
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    await settle();
+    expect(screen.queryByTestId("account-overview")).toBeNull();
     expect(screen.getByTestId("account-activity-empty").textContent).toContain("Ready for your first activity?");
     expect(screen.getByRole("link", { name: "Book a court" }).getAttribute("href")).toBe("/");
-    expect(screen.getByTestId("hub-money").hasAttribute("hidden")).toBe(false);
+    expect(screen.getByTestId("hub-money").hasAttribute("hidden")).toBe(true);
     await act(async () => {
       window.location.hash = "money";
       window.dispatchEvent(new Event("hashchange"));
     });
     await settle();
     expect(screen.getByRole("link", { name: "Money" }).getAttribute("aria-current")).toBe("location");
-    expect(document.getElementById("coming-up")?.hidden).toBe(false);
+    expect(document.getElementById("coming-up")?.hidden).toBe(true);
+    expect(screen.getByTestId("hub-money").hidden).toBe(false);
+  });
+
+  it("opens the saved-venues deep link without showing bookings and retains private venue access", async () => {
+    window.history.replaceState(null, "", "/account#saved-venues");
+    route = (u) => u === "/api/my/venues" ? json({ venues: [{ id: 27, name: "Residents Court", area: "PJ" }] }) : undefined;
+    await show(<AccountHub initial={accountSummaryOf([row()])} />);
+    await settle();
+    expect(screen.getByTestId("hub-saved-venues").hidden).toBe(false);
+    expect(document.getElementById("coming-up")).toBeNull();
+    expect(screen.getByTestId("hub-money").hidden).toBe(true);
+    expect(screen.getByRole("link", { name: /Residents Court/ }).getAttribute("href")).toBe("/venue/27");
+    expect(screen.getByRole("link", { name: "Saved venues" }).getAttribute("aria-current")).toBe("location");
+    expect(fetched("/api/my/wallet")).toBe(0);
   });
 });
 
@@ -186,7 +236,31 @@ describe("venue entry in account settings", () => {
   });
 });
 
+async function openBookingActions(code = "MS-HUB001") {
+  const details = within(screen.getByTestId(`booking-card-${code}`)).getByTestId("account-booking-actions") as HTMLDetailsElement;
+  await act(async () => { details.open = true; });
+}
+
 describe("a booking on the hub", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/account#coming-up"));
+  it("keeps management folded by default and provides a direct booking link", async () => {
+    await show(<AccountHub initial={accountSummaryOf([row()])} />);
+    const card = within(screen.getByTestId("booking-card-MS-HUB001"));
+    const details = card.getByTestId("account-booking-actions") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(card.getByTestId("manage-booking-MS-HUB001").getAttribute("href")).toBe("/my-booking?code=MS-HUB001");
+    expect(details.contains(card.getByTestId("manage-booking-MS-HUB001"))).toBe(false);
+    await openBookingActions();
+    expect(within(details).getByRole("button", { name: "Cancel booking" })).toBeTruthy();
+  });
+
+  it("keeps the held booking notice visible outside the folded management actions", async () => {
+    await show(<AccountHub initial={accountSummaryOf([row({ paymentStatus: "unpaid", holdUntil: "2030-05-01 10:45:00" })])} />);
+    const card = within(screen.getByTestId("booking-card-MS-HUB001"));
+    const details = card.getByTestId("account-booking-actions") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.contains(card.getByTestId("hold-notice"))).toBe(false);
+  });
   it("says who it is for, what it is and how it is paid", async () => {
     await show(
       <AccountHub
@@ -203,6 +277,7 @@ describe("a booking on the hub", () => {
     await show(<AccountHub initial={accountSummaryOf([row({ openGameId: 4, openGamePlayers: 2 })])} />);
     const card = within(screen.getByTestId("booking-card-MS-HUB001"));
     expect(card.getByTestId("carries-game-MS-HUB001").getAttribute("href")).toBe("/games/mine?game=4");
+    await openBookingActions();
     expect(card.getByTestId("move-game-MS-HUB001").getAttribute("href")).toBe("/games/mine?game=4");
     expect(card.queryByRole("button", { name: "Change date or time" })).toBeNull();
   });
@@ -211,18 +286,21 @@ describe("a booking on the hub", () => {
     await show(<AccountHub initial={accountSummaryOf([row({ openGameId: 4, openGamePlayers: 0 })])} />);
     const card = within(screen.getByTestId("booking-card-MS-HUB001"));
     expect(card.getByTestId("carries-game-MS-HUB001")).toBeTruthy();
+    await openBookingActions();
     expect(card.queryByTestId("move-game-MS-HUB001")).toBeNull();
     expect(card.getByRole("button", { name: "Change date or time" })).toBeTruthy();
   });
 });
 
 describe("cancelling from the hub", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/account#coming-up"));
   it("asks in a dialog saying where the money goes and the game it calls off; kept, nothing is cancelled", async () => {
     route = (u, init) =>
       u === "/api/my/bookings/cancel" && init?.method === "POST"
         ? json({ preview: { refund: 20, kept: 0, late: false, keptPercent: null, how: "credit", game: { id: 4, told: 2 } } })
         : undefined;
     await show(<AccountHub initial={accountSummaryOf([row({ openGameId: 4, openGamePlayers: 1 })])} />);
+    await openBookingActions();
     await act(async () => void within(screen.getByTestId("booking-card-MS-HUB001")).getByRole("button", { name: "Cancel booking" }).click());
     await settle();
     const dialog = screen.getByRole("dialog", { name: "Cancel this booking?" });
@@ -258,6 +336,7 @@ describe("cancelling from the hub", () => {
       window.dispatchEvent(new Event("hashchange"));
     });
     await settle();
+    await openBookingActions();
     await act(async () => void within(screen.getByTestId("booking-card-MS-HUB001")).getByRole("button", { name: "Cancel booking" }).click());
     await settle();
     await act(async () => void within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel booking" }).click());
@@ -395,6 +474,7 @@ describe("a part drawn only near the screen", () => {
   });
 
   it("on the hub, Money and Family wait while Coming up is drawn, and nothing of theirs is fetched", async () => {
+    window.history.replaceState(null, "", "/account#coming-up");
     await show(<AccountHub initial={accountSummaryOf([row()], { family: { people: 1, toAnswer: 0 } })} />);
     expect(screen.getByTestId("booking-card-MS-HUB001")).toBeTruthy();
     expect(screen.getByTestId("hub-money").dataset.state).toBe("waiting");

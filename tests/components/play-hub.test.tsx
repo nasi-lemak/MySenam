@@ -273,6 +273,43 @@ describe("the Play hub, signed out", () => {
   });
 });
 
+describe("personal plans on Play", () => {
+  it("offers no private plan shortcuts to guests or on a shared opponent request", async () => {
+    await open();
+    expect(screen.queryByTestId("play-plans")).toBeNull();
+    cleanup();
+    state.jar = { ms_session: "good" };
+    await open({ opponent: "12" });
+    expect(screen.queryByTestId("play-plans")).toBeNull();
+  });
+
+  it("links signed-in players to their group plans and marketplace saved requests", async () => {
+    state.jar = { ms_session: "good" };
+    vi.stubEnv("MYSENAM_MARKETPLACE", "on");
+    try {
+      await open();
+      const plans = within(screen.getByTestId("play-plans"));
+      expect(plans.getByRole("link", { name: "My group plans" }).getAttribute("href")).toBe("/my-plans");
+      expect(plans.getByRole("link", { name: "Saved play requests" }).getAttribute("href")).toBe("/make-it-happen#saved");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("keeps group plans but omits marketplace-only saved requests on a single-business install", async () => {
+    state.jar = { ms_session: "good" };
+    vi.stubEnv("MYSENAM_MARKETPLACE", "off");
+    try {
+      await open();
+      const plans = within(screen.getByTestId("play-plans"));
+      expect(plans.getByRole("link", { name: "My group plans" }).getAttribute("href")).toBe("/my-plans");
+      expect(plans.queryByRole("link", { name: "Saved play requests" })).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe("the sport the hub opens on", () => {
   beforeEach(() => {
     state.games = ["badminton", "pickleball", "tennis"].map((s, i) => game(i + 1, s, today));

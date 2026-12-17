@@ -10,6 +10,7 @@ import { FavouriteButton, FavouriteSignIn } from "../../src/components/home/Favo
 import { NextFreeLine, nextFreeHref, nextFreeText } from "../../src/components/home/NextFreeLine";
 import { VenueCard } from "../../src/components/home/VenueCard";
 import { FavouriteVenues } from "../../src/components/FavouriteVenues";
+import { MyVenues } from "../../src/components/MyVenues";
 import { translator } from "../../src/lib/i18n";
 
 /**
@@ -218,7 +219,7 @@ describe("a venue card with the heart and the next free time", () => {
 });
 
 describe("the account's favourite venues", () => {
-  it("are their cards, hearts filled, or a line saying how to add one", async () => {
+  it("are compact rows with hearts filled, or a line saying how to add one", async () => {
     route = (url) =>
       url === "/api/my/favourites?detail=1"
         ? { status: 200, body: { venues: [{ id: 71, name: "Saved Hall", area: "Ipoh", access: "public", amenities: [], courts: [court(1, "badminton", 12)] }], covers: {} } }
@@ -227,10 +228,52 @@ describe("the account's favourite venues", () => {
     const section = screen.getByTestId("favourite-venues");
     expect(within(section).getByRole("heading").textContent).toBe("Favourite venues");
     expect(within(section).getByRole("button", { name: "Save Saved Hall as a favourite" }).getAttribute("aria-pressed")).toBe("true");
-    expect(within(section).getByTestId("venue-card-71").getAttribute("href")).toBe("/venue/71");
+    const link = within(section).getByTestId("venue-card-71");
+    expect(link.getAttribute("href")).toBe("/venue/71");
+    expect(link.textContent).toContain("Badminton");
+    expect(link.contains(within(section).getByRole("button"))).toBe(false);
+    expect(within(section).queryByTestId("venue-card-prices")).toBeNull();
+    expect(calls.filter(c => c.url.startsWith("/api/venues/next-free"))).toEqual([]);
     cleanup();
     route = () => ({ status: 200, body: { venues: [], covers: {} } });
     await show(<FavouriteVenues />);
     expect(screen.getByTestId("favourite-venues").textContent).toContain("Tap the heart on a venue to keep it here");
+  });
+});
+
+describe("saved and private venue reads", () => {
+  it("does not present a failed favourites read as an empty list and can retry", async () => {
+    route = () => ({ status: 503, body: {} });
+    await show(<FavouriteVenues />);
+    const section = within(screen.getByTestId("favourite-venues"));
+    expect(section.getByRole("alert")).toBeTruthy();
+    expect(section.queryByText(/Tap the heart/)).toBeNull();
+    route = () => ({ status: 200, body: { venues: [], covers: {} } });
+    await act(async () => void fireEvent.click(section.getByRole("button", { name: "Try again" })));
+    await settle();
+    expect(section.queryByRole("alert")).toBeNull();
+    expect(section.getByText(/Tap the heart/)).toBeTruthy();
+    expect(calls.filter(c => c.url === "/api/my/favourites?detail=1")).toHaveLength(2);
+  });
+
+  it("retains a separate private venue link even when no favourites have been saved", async () => {
+    route = url => ({ status: 200, body: url === "/api/my/venues" ? { venues: [{ id: 91, name: "Residents Court", area: "PJ" }] } : { venues: [], covers: {} } });
+    await show(<><FavouriteVenues /><MyVenues /></>);
+    expect(within(screen.getByTestId("favourite-venues")).getByText(/Tap the heart/)).toBeTruthy();
+    const section = within(screen.getByTestId("private-venues"));
+    expect(section.getByRole("link", { name: /Residents Court/ }).getAttribute("href")).toBe("/venue/91");
+    expect(section.queryByRole("button")).toBeNull();
+  });
+
+  it("offers retry when the private venues read fails rather than hiding the failure", async () => {
+    route = () => ({ status: 503, body: {} });
+    await show(<MyVenues />);
+    const section = within(screen.getByTestId("private-venues"));
+    expect(section.getByRole("alert")).toBeTruthy();
+    route = () => ({ status: 200, body: { venues: [{ id: 92, name: "Private Hall", area: "PJ" }] } });
+    await act(async () => void fireEvent.click(section.getByRole("button", { name: "Try again" })));
+    await settle();
+    expect(screen.getByRole("link", { name: /Private Hall/ }).getAttribute("href")).toBe("/venue/92");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
