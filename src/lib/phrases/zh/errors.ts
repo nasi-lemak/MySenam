@@ -90,6 +90,7 @@ const ZH: Record<keyof typeof errors, string> = {
   "err.GAME_EDIT_FEWER_other": "已有 {n} 位球员加入或保留了名额：名额不能少于此数。",
   "err.GAME_EDIT_PAID": "已有人付了或正在付自己的费用：每人费用保持不变。",
   "err.GAME_COURT_PAID": "场地已付清，因此本应用不为此球局收取分摊费：请将分摊费设为 0 再开放。",
+  "err.GAME_LEAVE_REVIEW_REQUIRED": "您的付款或退出详情已变更或需要确认，请查看后再退出。",
   "err.SHARE_COURT_PAID": "场地已付清，因此本球局不收分摊费：您无需为此支付任何费用。",
   "err.GAME_ONE_PLACE": "在这里，球局的每位玩家都占用您预订中的一个名额，而您的预订只有您自己的名额：请多订几个名额再发起球局。",
   "err.GAME_PLACES_HELD": "您的预订有 {places} 个名额：这里的球局可找 1 到 {most} 位玩家，除您自己外每个名额一位。",
