@@ -14,6 +14,7 @@ import type { Near } from "./store";
 import { isWho, whoRefusal, type Who } from "./who";
 import type { Sport } from "./types";
 import { money, region } from "./region";
+import { newGamePaymentWindow } from "./game-payment-window";
 import { signOffHolds } from "./sign-offs";
 import { NAMES_PARTICIPANTS } from "./participants";
 import { blockedBetween, blockedInGame, related } from "./player-safety";
@@ -689,11 +690,12 @@ export async function openGame(
     }
     if (now.payment_status === "paid" && input.share > 0) return { ok: false, error: GAME_COURT_PAID, code: "GAME_COURT_PAID", status: 409 };
     if (await db.prepare("SELECT 1 FROM open_games WHERE booking_id = ?").get(booking.id)) return { ok: false, error: "That booking is already open to other players." };
+    const paymentWindow = await newGamePaymentWindow(booking.id, Math.round(input.share * 100) / 100, groupId !== null);
     const info = await db
       .prepare(
         `INSERT INTO open_games (booking_id, host_id, level, who, spots, share, auto_accept, note, visibility, waitlist, intensity, adults_only, series_id,
-                                 roll_call_group_id, title, format, equipment)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[])`
+                                 roll_call_group_id, title, format, equipment, share_payment_minutes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?)`
       )
       .run(
         booking.id,
@@ -712,7 +714,8 @@ export async function openGame(
         groupId,
         details.title,
         details.format,
-        details.equipment
+        details.equipment,
+        paymentWindow
       );
     return { id: info.lastInsertRowid as number };
   });
