@@ -1572,7 +1572,8 @@ or per-person door credentials* in [known limitations](../roadmap/known-limitati
 so a staffed pilot relies on the counter, not the code, for a customer who must
 not come in. (`tests/cancel-after-access.test.ts`)
 
-**Cancelling a weekly series** shows each upcoming week and what cancelling it
+**Cancelling a weekly series** from an owned booking on My Booking or from
+the existing Account card shows each upcoming week and what cancelling it
 would do before anything is done: inside the free window, all of it back;
 past it, where the venue allows late cancels, the venue's share kept and the
 rest back (or a late cancel counted where nothing was paid); past it where the
@@ -2609,6 +2610,12 @@ holds every session, each with its code. Joined to a waiting list, a signed-in
 customer is shown the way to their lists on the account page.
 
 ## Finding your booking
+
+For signed-in owners, the booking detail on My Booking also exposes the existing
+private *Who owes you* ledger when supplied by the account's authorised booking
+list, and weekly-series cancellation. A booking link alone does not expose these
+account-only controls. Account's upcoming and past booking cards link directly
+to the same detail; its original actions remain available during the transition.
 
 **Signed in, nothing to type.** *My Booking* (`/my-booking`) first points to
 the account page, which holds everything for the account (*Open your account*),

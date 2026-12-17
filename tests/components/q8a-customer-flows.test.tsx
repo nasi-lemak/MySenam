@@ -257,6 +257,31 @@ describe("My Booking, signed in", () => {
     expect(window.location.pathname + window.location.search).toBe("/my-booking");
   });
 
+  it("offers an owned booking's private ledger and series cancellation preview in My Booking", async () => {
+    const booking = { ...found.booking, seriesCode: "SR-TEST", paymentStatus: "paid", status: "confirmed" };
+    const owned = listed({ ...booking, whoOwes: { list: null, may: true, paid: 22, paidThroughSplit: 0 } });
+    route = (u) => u === "/api/bookings/cancel-series" ? json({ weeks: [
+      { code: booking.code, date: booking.date, startHour: 18, endHour: 19, outcome: "free", refund: 22, kept: 0, owed: 0 },
+    ] }) : undefined;
+    await show(<MyBookingClient start={myBookingStartOf({ mine: [owned], found: { ...found, booking }, via: "account" })} />);
+    expect(screen.getByTestId("who-owes-7")).toBeTruthy();
+    const series = within(screen.getByTestId("booking-series-management"));
+    await act(async () => void fireEvent.click(series.getByRole("button")));
+    expect(screen.getByTestId("series-cancel")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: booking.date })).toBeTruthy();
+    const preview = fetchMock.mock.calls.find(([url]) => url === "/api/bookings/cancel-series");
+    expect(JSON.parse(preview?.[1]?.body ?? "{}")).toEqual({ seriesCode: "SR-TEST", phone: booking.phone, preview: true });
+  });
+
+  it("does not expose the private ledger or account series controls from another booking's link", async () => {
+    const booking = { ...found.booking, seriesCode: "SR-TEST", paymentStatus: "paid" };
+    const other = listed({ id: 99, code: "MS-OTHER", whoOwes: { list: null, may: true, paid: 22, paidThroughSplit: 0 } });
+    await show(<MyBookingClient start={myBookingStartOf({ mine: [other], found: { ...found, booking }, via: "link" })} />);
+    expect(screen.queryByTestId("who-owes-7")).toBeNull();
+    expect(screen.queryByTestId("booking-series-management")).toBeNull();
+    expect(called("/api/bookings/cancel-series")).toEqual([]);
+  });
+
   it("offers one of the account's own courts to find players for or to invite a group to; a lookup signed out does not", async () => {
     at("/my-booking");
     const soon = listed({ id: 1, code: "MS-SOON01", date: addDays(todayISO(), 1), status: "confirmed" });

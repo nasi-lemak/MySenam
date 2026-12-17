@@ -619,7 +619,8 @@ function PastBookings({ t, past, counterRefunds }: { t: T; past: AccountBooking[
                       ))}
                   </td>
                   <td className="basis-full sm:table-cell sm:basis-auto sm:px-3 sm:py-2 sm:text-right">
-                    <span className="inline-flex items-center gap-3">
+                    <span className="inline-flex flex-wrap items-center gap-3">
+                      <Link href={`/my-booking?code=${encodeURIComponent(b.code)}`} prefetch={false} className={buttonClass({ variant: "link", size: "lg" })}>{t("nav.myBooking")}</Link>
                       {b.reviewUrl && (
                         <a href={b.reviewUrl} className={buttonClass({ variant: "link", size: "lg" })}>
                           {t("review.rate")}
@@ -891,6 +892,7 @@ function BookingCard({
         {/* Its number, for whatever here says to call the venue (audit R8 X2-10). */}
         <VenueContact t={t} venue={b.venueName} contact={b.venueContact} code={b.code} className="text-fg-muted" />
       </div>
+      <Link href={`/my-booking?code=${encodeURIComponent(b.code)}`} prefetch={false} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline" data-testid={`manage-booking-${b.code}`}>{t("nav.myBooking")} <span aria-hidden="true">›</span></Link>
       <HoldNotice booking={b} timeZone={b.venueTimeZone} />
       {/* Pay online, or split the cost: the same as My Booking offers (components/BookingPayment.tsx). */}
       <BookingPayment booking={b} phone={b.phone} payOnline={!!b.payOnline} depositPercent={b.depositPercent ?? null} venueName={b.venueName} openGameId={b.openGameId ?? null} />

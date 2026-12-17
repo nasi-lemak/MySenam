@@ -15,6 +15,9 @@ import type { ArrivalVenue } from "@/lib/venue-arrival";
 import { ChangeTime } from "@/components/ChangeTime";
 import { BookAgain } from "@/components/BookAgain";
 import { SeriesRenew } from "@/components/SeriesRenew";
+import { SeriesCancel } from "@/components/SeriesCancel";
+import { WhoOwesYou } from "@/components/WhoOwesYou";
+import type { AccountBooking } from "@/lib/account-summary";
 import { YourUsual } from "@/components/YourUsual";
 import EntryPass from "@/components/EntryPass";
 import { CoachDifference, type CoachDifferenceItem } from "@/components/CoachDifference";
@@ -117,7 +120,20 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   // Signed in: asking for it on the account by the number the account has checked (lib/booking-recovery.ts), and why not.
   const [claimRefused, setClaimRefused] = useState<string | null>(null);
   // Signed in: the account's bookings, listed so nobody types a code (null signed out), read with the page.
-  const mine: UserBookingRow[] | null = start.mine;
+  const [mine, setMine] = useState<AccountBooking[] | null>(start.mine);
+  useEffect(() => { setMine(start.mine); }, [start.mine]);
+  async function refreshMine() {
+    try {
+      const res = await fetch("/api/my/bookings", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await readJson(res);
+      if (Array.isArray(data?.bookings)) setMine(data.bookings);
+    } catch {
+      // A successful mutation is still confirmed; reload to retry the list read.
+    }
+  }
+  const [seriesOpen, setSeriesOpen] = useState(false);
+  const [seriesNotice, setSeriesNotice] = useState<string | null>(null);
   const signedIn = start.signedIn;
   // Signed out: the bookings this device made or opened, each by its own link (lib/device-bookings.ts).
   const [onDevice, setOnDevice] = useState<DeviceBooking[]>([]);
@@ -239,6 +255,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
 
   /** Back from one booking to the account's list. */
   function backToList() {
+    setSeriesOpen(false);
     setResult(null);
     setRecovery(null);
     setManagementToken(null);
@@ -395,12 +412,15 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   }
 
   const b = result?.booking;
+  // The private ledger belongs to the signed-in booker, never to a holder of a booking link alone.
+  const ownBooking = signedIn && b ? mine?.find(row => row.id === b.id && row.code === b.code) : undefined;
 
   return (
     <div className={`mx-auto ${signedIn && !result ? "max-w-3xl" : "max-w-lg"} ${PLAYER_PAGE}`}>
       <PlayerHeading title={t("mine.title")} description={signedIn ? t("mine.signedInIntro") : result ? undefined : t("mine.intro")} />
 
       {confirmDialog}
+      {signedIn && !result && seriesNotice && <p role="status" className="rounded-lg border border-line bg-surface p-3 text-sm">{seriesNotice}</p>}
       {/* Signed in, the account page holds everything (bookings for everybody on the account, money, family): pointed to
           first (DSC-12). The list below stays for the emails' links and for those who come here by habit. */}
       {signedIn && !result && (
@@ -705,6 +725,34 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           {b.classId === null && (
             <div className="mt-3">
               <BookAgain code={b.code} phone={phone} />
+            </div>
+          )}
+          {ownBooking?.whoOwes && (ownBooking.whoOwes.list || b.status === "confirmed") && (
+            <WhoOwesYou key={b.id} bookingId={b.id} initial={ownBooking.whoOwes} />
+          )}
+          {ownBooking && b.seriesCode && b.status === "confirmed" && (
+            <div className="mt-3" data-testid="booking-series-management">
+              {seriesOpen ? (
+                <SeriesCancel
+                  key={b.seriesCode}
+                  t={t}
+                  seriesCode={b.seriesCode}
+                  phone={ownBooking.phone}
+                  onClose={() => setSeriesOpen(false)}
+                  onDone={data => {
+                    const lines = [
+                      t("acct.cancelledLower") + ": " + data.cancelled,
+                      ...refundLines(t, data.refunds as Parameters<typeof refundLines>[1]),
+                      ...(data.left ?? []).map(w => t("series.leftOne", { date: w.date })),
+                    ];
+                    setSeriesNotice(lines.join(" · "));
+                    backToList();
+                    void refreshMine();
+                  }}
+                />
+              ) : (
+                <button type="button" className="min-h-11 rounded-lg border border-red-300 px-3 text-sm font-semibold text-danger" onClick={() => setSeriesOpen(true)}>{t("acct.cancelWholeSeries")}</button>
+              )}
             </div>
           )}
           {/* A weekly booking ending soon: renewed in one step, as a new weekly booking (components/SeriesRenew.tsx). */}

@@ -187,6 +187,13 @@ describe("venue entry in account settings", () => {
 });
 
 describe("a booking on the hub", () => {
+  it("offers a direct My Booking link while retaining the existing management fallback", async () => {
+    await show(<AccountHub initial={accountSummaryOf([row()])} />);
+    const card = within(screen.getByTestId("booking-card-MS-HUB001"));
+    expect(card.getByTestId("manage-booking-MS-HUB001").getAttribute("href")).toBe("/my-booking?code=MS-HUB001");
+    expect(card.getByRole("button", { name: "Cancel booking" })).toBeTruthy();
+  });
+
   it("says who it is for, what it is and how it is paid", async () => {
     await show(
       <AccountHub
