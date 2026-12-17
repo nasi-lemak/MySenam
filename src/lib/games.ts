@@ -234,6 +234,8 @@ export interface OpenGame {
   overCap?: { places: number; booked: number; inGame: number } | null;
   /** Whether the venue takes shares online. */
   payOnline: boolean;
+  /** Optional disclosed payment window after acceptance; only applies when online shares are payable. */
+  sharePaymentMinutes?: number | null;
   /**
    * The court is paid in full (by the host, at the counter, or by shares that covered it): a game with a share takes no
    * more of them through the app, and says so (B113). Nothing is asked of the players still to pay, and nobody is told
@@ -286,6 +288,7 @@ interface GameRow {
   status: GameStatus;
   pay_online: boolean;
   court_paid: boolean;
+  share_payment_minutes: number | null;
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -329,7 +332,7 @@ const GAME_SELECT = `
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'offered') + ${pairHeld("g.id")} AS held,
          (SELECT COUNT(*)::int FROM open_game_players p WHERE p.game_id = g.id AND p.status = 'waitlisted') AS waiting,
          g.visibility, g.waitlist, g.intensity, g.adults_only, g.series_id,
-         g.share::float AS share, g.auto_accept, g.note, g.title, g.format, g.equipment, g.status,
+         g.share::float AS share, g.auto_accept, g.note, g.title, g.format, g.equipment, g.status, g.share_payment_minutes,
          EXISTS (SELECT 1 FROM venue_payment_accounts a WHERE a.venue_id = v.id AND a.enabled = 1) AS pay_online,
          (b.payment_status = 'paid') AS court_paid
     FROM open_games g
@@ -380,6 +383,7 @@ function toGame(r: GameRow): OpenGame {
     status: r.status,
     payOnline: Boolean(r.pay_online),
     courtPaid: Boolean(r.court_paid),
+    sharePaymentMinutes: r.share_payment_minutes == null ? null : Number(r.share_payment_minutes),
   };
 }
 
