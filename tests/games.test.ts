@@ -38,6 +38,7 @@ import {
   suggestedShare,
 } from "../src/lib/games";
 import { savePaymentSettings, settleBill, startBookingPayment, startSharePayment } from "../src/lib/payments";
+import { applyReplacementAllocation, reviewReplacementAllocation, REPLACEMENT_REFUND_READY } from "../src/lib/game-replacement-refund-transaction";
 import { eraseCustomer } from "../src/lib/privacy";
 import { adminCancelBooking, cancelBooking, createBooking, listVenues } from "../src/lib/store";
 import { addDays, slotStartsAt, todayISO } from "../src/lib/time";
@@ -247,6 +248,46 @@ describe("shares", () => {
     await leaveGame(a.id, game.id);
     // The venue gives the 6 back, so it is not off the host's part any more.
     expect(await startBookingPayment({ codes: [b.code], phone: host.phone })).toMatchObject({ ok: true, amount: b.totalPrice });
+  });
+
+  it("reviews a synthetic retained-share candidate without writes and keeps allocation disabled", async () => {
+    fakeBillplz();
+    const { game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
+    const original = await player(), replacement = await player();
+    const db = getDb();
+    await askToJoin(original, game.id);
+    await startSharePayment(original, game.id);
+    const oldBill = lastBill();
+    await settleBill({ billId: oldBill, paid: true, paidAt: null });
+    await leaveGame(original.id, game.id);
+    // Synthetic retained-share fixture. No approved policy or provider refund
+    // is being created here: restore the original counted amount only in this test.
+    const a = (await db.prepare("SELECT id, share_generation, decided_at FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, original.id)) as { id: number; share_generation: number; decided_at: string };
+    const old = (await db.prepare("UPDATE online_payments SET game_share_generation = ?, refund_due = 0 WHERE bill_id = ? RETURNING id").get(a.share_generation, oldBill)) as { id: number };
+    await db.prepare("UPDATE bookings SET shares_paid = 5 WHERE id = ?").run(b.id);
+    await askToJoin(replacement, game.id);
+    await startSharePayment(replacement, game.id);
+    const nextBill = lastBill();
+    const p = (await db.prepare("SELECT share_generation FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, replacement.id)) as { share_generation: number };
+    // Simulate the callback's claimed-payment state before ordinary settlement.
+    const next = (await db.prepare("UPDATE online_payments SET game_share_generation = ?, status = 'paid', paid_at = datetime('now') WHERE bill_id = ? RETURNING id").get(p.share_generation, nextBill)) as { id: number };
+    const candidate = (await db.prepare(
+      `INSERT INTO game_replacement_refund_candidates
+        (game_id, original_payment_id, replacement_payment_id, policy_version, original_consented_at,
+         replacement_consented_at, cutoff_at, departed_at, session_starts_at, original_counted_minor)
+       VALUES (?, ?, ?, 'synthetic-v1', ?, ?, ?, ?, ?, 500) RETURNING id`
+    ).get(game.id, old.id, next.id, a.decided_at, a.decided_at, a.decided_at, a.decided_at, slotStartsAt(game.date, game.startHour, game.timeZone).toISOString())) as { id: number };
+    expect(REPLACEMENT_REFUND_READY).toBe(false);
+    expect(await reviewReplacementAllocation(candidate.id, next.id)).toMatchObject({
+      ok: true, additionalRefund: 500, netBookingIncrease: 0, countedAfterReplacement: 500,
+    });
+    expect(await applyReplacementAllocation(candidate.id, next.id)).toEqual({ ok: false, reason: "disabled" });
+    expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 5 });
+    expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE id = ?").get(old.id)).toEqual({ due: 0 });
+    expect(await db.prepare("SELECT COUNT(*)::int AS n FROM game_replacement_refund_allocations WHERE game_id = ?").get(game.id)).toEqual({ n: 0 });
+    expect(await reviewReplacementAllocation(candidate.id, old.id)).toEqual({ ok: false, reason: "ineligible" });
+    await db.prepare("UPDATE online_payments SET refund_due = 1 WHERE id = ?").run(old.id);
+    expect(await reviewReplacementAllocation(candidate.id, next.id)).toEqual({ ok: false, reason: "ineligible" });
   });
 
   it("handed back after the host paid the rest online, leave the host owing just that share", async () => {
