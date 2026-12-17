@@ -274,7 +274,7 @@ describe("the hosting form", () => {
     const location = window.location;
     Object.defineProperty(window, "location", { configurable: true, value: { ...location, assign, search: "", pathname: "/games", hash: "" } });
     try {
-      render(<GamesPage />);
+      render(<GamesPage manageOnly />);
       await settle();
       await act(async () => fireEvent.click(screen.getByRole("button", { name: "Show 1 past game" })));
       await act(async () => fireEvent.click(within(screen.getByTestId("hosted-30")).getByTestId("organise-again-30")));
@@ -287,7 +287,7 @@ describe("the hosting form", () => {
   it("tells the host of a game over its booking's players, and sets its places to the booking's on a tap (B151)", async () => {
     mine.hosting = [game({ id: 31, yours: true, spots: 3, joined: 2, overCap: { places: 10, booked: 4, inGame: 3 }, players: [] })];
     routes["POST /api/games/31"] = { body: { game: game({ id: 31 }) } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const note = screen.getByTestId("over-cap-31");
     expect(note.textContent).toContain("opened with 10 places, more than your booking is for: 4 players, you included");
@@ -298,7 +298,7 @@ describe("the hosting form", () => {
 
   it("offers no fix where more are in it than booked: nobody is taken out (B151)", async () => {
     mine.hosting = [game({ id: 32, yours: true, spots: 3, joined: 4, overCap: { places: 10, booked: 4, inGame: 5 }, players: [] })];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     expect(within(screen.getByTestId("over-cap-32")).queryByRole("button")).toBeNull();
   });

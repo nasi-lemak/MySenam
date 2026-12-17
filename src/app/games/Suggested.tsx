@@ -24,12 +24,19 @@ export function reasonText(t: T, r: Reason): string {
  */
 export function Suggested({ t, refreshKey, join }: { t: T; refreshKey: number; join: (g: GameMatch) => React.ReactNode }) {
   const [rec, setRec] = useState<GameRecommendations | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
+    let active = true;
+    setFailed(false);
     fetch("/api/games/recommended?limit=6", { cache: "no-store" })
-      .then((r) => (r.ok ? readJson(r) : null))
-      .then(setRec);
-  }, [refreshKey]);
-  if (!rec) return null;
+      .then((r) => { if (!r.ok) throw new Error("Unavailable"); return readJson(r); })
+      .then((data) => { if (active) setRec(data); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [refreshKey, retry]);
+  if (failed) return <div className="text-sm"><p role="alert">{t("err.SITE_BUSY")}</p><button type="button" className="min-h-11 text-brand-700 underline" onClick={() => setRetry((n) => n + 1)}>{t("error.retry")}</button></div>;
+  if (!rec) return <p role="status" className="text-sm text-slate-600">{t("classes.loading")}</p>;
   const out = Object.entries(rec.excluded) as [ExclusionCode, number][];
   return (
     <section className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4" data-testid="suggested">

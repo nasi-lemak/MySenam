@@ -32,6 +32,18 @@ async function games(a: Actor) {
   await a.page.waitForLoadState("networkidle");
 }
 
+async function mine(a: Actor) {
+  await a.page.goto(`${url}/games/mine`);
+  await a.page.getByTestId("my-games-page").waitFor();
+  await a.page.waitForLoadState("networkidle");
+}
+
+async function hostForm(a: Actor) {
+  await a.page.goto(`${url}/games/host`);
+  await a.page.getByTestId("open-game").waitFor();
+  await a.page.getByTestId("host-more-options").locator("summary").click();
+}
+
 describe("matchmaking", () => {
   scenario("A: a player finds a game that suits them, and sees why", async (s) => {
     const host = await signUp(await s.actor("Host"), { profile: { adult: true }, level: LEVEL });
@@ -41,7 +53,7 @@ describe("matchmaking", () => {
     const booking = await bookCourt(host, when.courtId, when.date, when.hour);
 
     await s.step(host, "opens their booking to players: intermediate, casual, two places", async () => {
-      await games(host);
+      await hostForm(host);
       // The form fits a phone's width: the booking picker is not as wide as its longest booking's name.
       await host.page.setViewportSize({ width: 390, height: 844 });
       expect(await fitsScreen(host.page)).toBeLessThanOrEqual(0);
@@ -69,6 +81,7 @@ describe("matchmaking", () => {
     const gameId = ((await host.api("GET", "/api/my/games")).body.hosting as { id: number }[])[0].id;
     await s.step(player, "sees the game suggested, with the reasons beside it", async () => {
       await games(player);
+      await player.page.getByTestId("suggestions-disclosure").getByRole("button", { name: "Suggested for you" }).click();
       const card = player.page.getByTestId(`suggested-${gameId}`);
       await card.waitFor();
       for (const reason of ["You play Badminton", "The level you gave", "The kind of game you like", "The host decides who joins"])
@@ -77,6 +90,7 @@ describe("matchmaking", () => {
 
     await s.step(player, "asks to join from the suggestion", async () => {
       await player.page.getByTestId(`suggested-${gameId}`).getByRole("button", { name: "Ask to join", exact: true }).click();
+      await mine(player);
       await player.page.getByTestId(`playing-${gameId}`).getByText(/Asked: waiting for Host/).waitFor();
     });
   });
@@ -91,7 +105,7 @@ describe("matchmaking", () => {
       await player.page.getByTestId(`game-${gameId}`).getByText(/Asked: waiting for/).waitFor();
     });
     await s.step(host, "sees the request in their games and accepts it", async () => {
-      await games(host);
+      await mine(host);
       const hosted = host.page.getByTestId(`hosted-${gameId}`);
       await hosted.getByText("wants to join").waitFor();
       await hosted.getByRole("button", { name: "Accept" }).click();
@@ -99,7 +113,7 @@ describe("matchmaking", () => {
       await hosted.getByText(/2 of 3 players, host included/).waitFor();
     });
     await s.step(player, "is in the game", async () => {
-      await games(player);
+      await mine(player);
       await player.page.getByTestId(`playing-${gameId}`).getByText("You're in").waitFor();
     });
   });
@@ -112,21 +126,23 @@ describe("matchmaking", () => {
     await s.step(first, "joins the one place", async () => {
       await games(first);
       await first.page.getByTestId(`game-${gameId}`).getByRole("button", { name: "Join", exact: true }).click();
+      await mine(first);
       await first.page.getByTestId(`playing-${gameId}`).getByText("You're in").waitFor();
     });
     await s.step(second, "finds it full and joins the waiting list", async () => {
       await games(second);
       const card = second.page.getByTestId(`game-${gameId}`);
       await card.getByRole("button", { name: "Join the waiting list" }).click();
+      await mine(second);
       await second.page.getByTestId(`playing-${gameId}`).getByText("On the waiting list").waitFor();
     });
     await s.step(first, "drops out", async () => {
-      await games(first);
+      await mine(first);
       await first.page.getByTestId(`playing-${gameId}`).getByRole("button", { name: "Leave" }).click();
       await gone(first.page.getByTestId(`playing-${gameId}`));
     });
     await s.step(second, "is offered the freed place, held for them, and takes it", async () => {
-      await games(second);
+      await mine(second);
       const row = second.page.getByTestId(`playing-${gameId}`);
       await row.getByText(/A place is held for you until/).waitFor();
       await row.getByRole("button", { name: "Take the place" }).click();
@@ -141,12 +157,12 @@ describe("matchmaking", () => {
     const outsider = await signUp(await s.actor("Outsider"), { profile: { adult: true } });
 
     await s.step(host, "invites a friend by email, and sees an invitation by email, not who holds the address", async () => {
-      await games(host);
+      await mine(host);
       const tools = host.page.getByTestId(`host-tools-${gameId}`);
       await tools.getByPlaceholder("Invite by email").fill(friend.email);
       await tools.getByRole("button", { name: "Invite", exact: true }).click();
       await host.page.getByText("Invitation sent, if they can be invited.").waitFor();
-      await games(host);
+      await mine(host);
       const hosted = host.page.getByTestId(`hosted-${gameId}`);
       await hosted.getByText("Invited by email, not yet accepted").waitFor();
       expect(await hosted.getByText(/Friend/).count()).toBe(0);
@@ -156,7 +172,7 @@ describe("matchmaking", () => {
       expect((await host.api("POST", `/api/games/${gameId}`, { action: "invite", userId: friend.id })).status).toBe(200);
     });
     await s.step(friend, "sees the invitation and says yes: the host's invitation is the host's yes", async () => {
-      await games(friend);
+      await mine(friend);
       const row = friend.page.getByTestId(`playing-${gameId}`);
       await row.getByText(/Host invited you/).waitFor();
       await row.getByRole("button", { name: "Say yes" }).click();
@@ -164,13 +180,13 @@ describe("matchmaking", () => {
     });
     await s.step(host, "invites another player they know by name, then withdraws it", async () => {
       await host.api("POST", `/api/games/${gameId}`, { action: "invite", userId: other.id });
-      await games(host);
+      await mine(host);
       const invited = host.page.getByTestId(`hosted-${gameId}`).locator("li").filter({ hasText: "Other" });
       await invited.getByRole("button", { name: "Remove" }).click();
       await gone(host.page.getByTestId(`hosted-${gameId}`).locator("li").filter({ hasText: "Other" }));
     });
     await s.step(other, "finds the withdrawn invitation gone, and cannot use it", async () => {
-      await games(other);
+      await mine(other);
       await gone(other.page.getByTestId(`playing-${gameId}`));
       // A private game they are no longer invited to is, to them, no game at all.
       expect((await other.api("POST", `/api/games/${gameId}`, { action: "join" })).status).toBe(404);
@@ -188,7 +204,9 @@ describe("matchmaking", () => {
       await outsider.page.getByTestId("shared-game").getByRole("button", { name: "Ask to join", exact: true }).waitFor();
     });
     await s.step(host, "withdraws every link", async () => {
-      await host.page.getByTestId(`host-tools-${gameId}`).getByRole("button", { name: "Withdraw links" }).click();
+      const tools = host.page.getByTestId(`host-tools-${gameId}`);
+      await tools.getByRole("button", { name: "Withdraw links" }).click();
+      await tools.getByRole("button", { name: "Withdraw links" }).last().click();
       await host.page.waitForLoadState("networkidle");
     });
     await s.step(outsider, "finds the link no longer leads anywhere", async () => {
@@ -212,13 +230,14 @@ describe("matchmaking", () => {
     if (!booking) throw new Error("No weekly slot free two weeks running.");
 
     await s.step(host, "makes the weekly booking a weekly game", async () => {
-      await games(host);
+      await hostForm(host);
       const form = host.page.locator("form").filter({ has: host.page.getByRole("button", { name: "Find players" }) });
       await form.locator("select").filter({ has: host.page.locator(`option[value="${booking!.code}"]`) }).selectOption(booking!.code);
       await form.getByLabel("Let anybody join without asking me").check();
       await form.getByLabel("Every week (this booking repeats weekly)").check();
       await form.getByRole("button", { name: "Find players" }).click();
       await host.page.getByText("Weekly game set up: a game on each date of the booking.").waitFor();
+      await mine(host);
       await host.page.getByTestId("weekly-games").getByText("2 dates to come").waitFor();
     });
     const series = (await host.api("GET", "/api/games/series")).body.series as { games: { id: number }[] }[];
@@ -226,17 +245,18 @@ describe("matchmaking", () => {
     await s.step(regular, "plays the first week", async () => {
       await games(regular);
       await regular.page.getByTestId(`game-${week1}`).getByRole("button", { name: "Join", exact: true }).click();
+      await mine(regular);
       await regular.page.getByTestId(`playing-${week1}`).getByText("You're in").waitFor();
     });
     await s.step(host, "invites last week's players to the second week", async () => {
-      await games(host);
+      await mine(host);
       // A later date of a weekly game is one line until opened.
       await host.page.getByTestId(`hosted-line-${week2}`).click();
       await host.page.getByTestId(`host-tools-${week2}`).getByRole("button", { name: "Invite last week's players" }).click();
       await host.page.getByText("Invitation sent, if they can be invited.").waitFor();
     });
     await s.step(regular, "is invited, not enrolled, to the second week", async () => {
-      await games(regular);
+      await mine(regular);
       await regular.page.getByTestId(`playing-${week2}`).getByRole("button", { name: "Say yes" }).waitFor();
     });
   });
@@ -260,7 +280,7 @@ describe("matchmaking", () => {
       expect((await stranger.api("GET", `/api/games/${priv.gameId}`)).status).toBe(404);
     });
     await s.step(priv.host, "looks for players: only the one who opted in is suggested, by first name and distance band", async () => {
-      await games(priv.host);
+      await mine(priv.host);
       await priv.host.page.getByTestId(`host-tools-${priv.gameId}`).getByRole("button", { name: "Players who might suit this game" }).click();
       const list = priv.host.page.getByTestId("candidates");
       await list.getByText(/Findable \(Intermediate\)/).waitFor();
@@ -270,10 +290,11 @@ describe("matchmaking", () => {
     await s.step(pest, "asks to join the public game", async () => {
       await games(pest);
       await pest.page.getByTestId(`game-${pub.id}`).getByRole("button", { name: "Ask to join", exact: true }).click();
+      await mine(pest);
       await pest.page.getByTestId(`playing-${pub.id}`).waitFor();
     });
     await s.step(priv.host, "blocks them from the roster", async () => {
-      await games(priv.host);
+      await mine(priv.host);
       const row = priv.host.page.getByTestId(`hosted-${pub.id}`).locator("li").filter({ hasText: "Pest" });
       // Block and Report sit under the player's More, apart from Accept and Decline.
       await row.locator("summary", { hasText: "More" }).click();
@@ -281,7 +302,7 @@ describe("matchmaking", () => {
       await priv.host.page.getByText("Blocked. Neither of you will see the other's games.").waitFor();
     });
     await s.step(pest, "is turned down, and cannot ask again", async () => {
-      await games(pest);
+      await mine(pest);
       await gone(pest.page.getByTestId(`playing-${pub.id}`));
       expect(await pest.api("POST", `/api/games/${pub.id}`, { action: "join" })).toMatchObject({ status: 409 });
     });
@@ -304,6 +325,7 @@ describe("matchmaking", () => {
     });
     await s.step(player, "joins, and is told to pay the share at the venue, which takes no payment online here", async () => {
       await player.page.getByTestId(`game-${gameId}`).getByRole("button", { name: "Join", exact: true }).click();
+      await mine(player);
       const row = player.page.getByTestId(`playing-${gameId}`);
       await row.getByText(/Pay your RM\s?6\.00 share at the venue/).waitFor();
       await gone(row.getByRole("button", { name: /Pay my/ }));
@@ -311,7 +333,7 @@ describe("matchmaking", () => {
       expect((await player.api("GET", "/api/my/bookings")).body.bookings).toEqual([]);
     });
     await s.step(host, "calls the game off: the court stays booked, and the player is told", async () => {
-      await games(host);
+      await mine(host);
       await host.page.getByTestId(`host-tools-${gameId}`).getByRole("button", { name: "Call it off" }).click();
       // Asked first, with who will be told; then confirmed.
       const ask = host.page.getByTestId(`cancel-ask-${gameId}`);
@@ -334,7 +356,7 @@ describe("matchmaking", () => {
     const before = ((await host.api("GET", "/api/my/games")).body.hosting as { id: number; date: string; startHour: number }[]).find((g) => g.id === gameId)!;
 
     await s.step(host, "picks a new time, sees who is in the game, and proposes it", async () => {
-      await games(host);
+      await mine(host);
       await host.page.getByTestId(`move-game-${gameId}`).click();
       await host.page.getByText("Change to when?").waitFor();
       await host.page.locator("button", { hasText: /\d{1,2}:\d{2} [AP]M–/ }).first().click();
@@ -348,7 +370,7 @@ describe("matchmaking", () => {
     const proposed = ((await host.api("GET", "/api/my/games")).body.hosting as { id: number; move: { to: { date: string; startMin: number } } }[]).find((g) => g.id === gameId)!.move.to;
 
     await s.step(stays, "is asked, and keeps their place at the new time", async () => {
-      await games(stays);
+      await mine(stays);
       const asked = stays.page.getByTestId(`move-asked-${gameId}`);
       await asked.getByText(/wants to move this game/).waitFor();
       await asked.getByRole("button", { name: "Keep my place" }).click();
@@ -359,12 +381,12 @@ describe("matchmaking", () => {
       expect([now.date, now.startHour]).toEqual([before.date, before.startHour]);
     });
     await s.step(goes, "would rather not, and leaves the game", async () => {
-      await games(goes);
+      await mine(goes);
       await goes.page.getByTestId(`move-asked-${gameId}`).getByRole("button", { name: "Leave the game" }).click();
       await gone(goes.page.getByTestId(`playing-${gameId}`));
     });
     await s.step(host, "sees the game at its new time, with the player who stayed", async () => {
-      await games(host);
+      await mine(host);
       await gone(host.page.getByTestId(`move-waiting-${gameId}`));
       const now = ((await host.api("GET", "/api/my/games")).body.hosting as { id: number; date: string; startHour: number; joined: number }[]).find((g) => g.id === gameId)!;
       expect([now.date, Math.round(now.startHour * 60)]).toEqual([proposed.date, proposed.startMin]);

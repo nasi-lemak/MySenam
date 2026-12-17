@@ -325,6 +325,15 @@ player must deliberately start another hosting flow. A failed availability read
 is retryable and offers no unchecked booking; duplicate form submissions are
 guarded while the request is in flight.
 
+Discovery keeps sport, date, location and game results up front. Groups, teams,
+messages and preferences sit under More; personal level editing is under More
+filters. Suggestions are explicitly opened, and use the existing matching
+engine without treating the discovery filters as preference changes. The normal
+list does not read the personal roster or weekly series. A named shared address
+still resolves the viewer’s own card first, but shows just that game. Successful
+joining provides a way to the personal game, and owned or joined public cards
+link to it. All personal management remains in the workspace.
+
 *Your games* on discovery opens `/games/mine`, the personal workspace with
 hosted and joined games, marks, and weekly management, without public search
 or suggestions. An individual game address displays only the matching game

@@ -368,6 +368,7 @@ describe("a court already paid in full (B113)", () => {
     };
     routes["/api/games"] = { body: { games: [], signedIn: true } };
     routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    routes["/api/games/hostable"] = { body: { codes: ["MS-PAID1"] } };
     routes["POST /api/games"] = { body: { ok: true } };
     render(<GamesPage hostOnly />);
     await settle();
@@ -484,5 +485,37 @@ describe("Have an invitation code?", () => {
     render(<GamesPage />);
     await settle();
     expect(screen.getByTestId("invite-code")).toBeTruthy();
+  });
+});
+
+describe("task-focused discovery", () => {
+  it("leaves personal games and weekly tools in their workspace; recommendations are on demand", async () => {
+    routes["/api/games"] = { body: { games: [game()], signedIn: true } };
+    routes["/api/my/levels"] = { body: { levels: {} } };
+    routes["/api/my/games"] = { body: { hosting: [game({ id: 77, yours: true })], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    routes["/api/games/series"] = { body: { series: [] } };
+    routes["/api/games/recommended"] = { body: { games: [], excluded: {}, basis: { hasPoint: false, area: null, levels: {} } } };
+    render(<GamesPage />);
+    await settle();
+    expect(screen.getByTestId("game-12")).toBeTruthy();
+    expect(screen.queryByTestId("hosted-77")).toBeNull();
+    expect(screen.queryByTestId("weekly-games")).toBeNull();
+    expect(calls.some((c) => c.url === "/api/my/games" || c.url === "/api/games/series" || c.url.startsWith("/api/games/recommended"))).toBe(false);
+    expect(screen.getByTestId("my-games-link").getAttribute("href")).toBe("/games/mine");
+    await act(async () => fireEvent.click(within(screen.getByTestId("suggestions-disclosure")).getByRole("button", { name: "Suggested for you" })));
+    await settle();
+    expect(screen.getByTestId("suggested")).toBeTruthy();
+  });
+
+  it("opens just the owned game on a legacy shared address", async () => {
+    window.history.replaceState(null, "", "/games?game=77");
+    routes["/api/games"] = { body: { games: [], signedIn: true } };
+    routes["/api/my/levels"] = { body: { levels: {} } };
+    routes["/api/my/games"] = { body: { hosting: [game({ id: 77, yours: true }), game({ id: 78, yours: true })], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    render(<GamesPage />);
+    await settle();
+    expect(screen.getByTestId("hosted-77")).toBeTruthy();
+    expect(screen.queryByTestId("hosted-78")).toBeNull();
+    expect(calls.some((c) => c.url === "/api/games/series")).toBe(false);
   });
 });

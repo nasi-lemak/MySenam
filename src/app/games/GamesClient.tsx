@@ -116,6 +116,10 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
   const [shared, setShared] = useState<{ game: OpenGame; link?: string } | null>(null);
   // A game named in the address that is one of this player's own (a roll call shared on WhatsApp): its card, picked out.
   const [focus, setFocus] = useState<number | null>(null);
+  const [sharedQuery, setSharedQuery] = useState("");
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [joinedHref, setJoinedHref] = useState<string | null>(null);
+  const discoveryRun = useRef(0);
   // A game named in the address that this viewer cannot see: the address to come back to once signed in.
   const [sharedMissing, setSharedMissing] = useState<string | null>(null);
   // What came of the last thing done to one game, shown beside it: `at` names the place on the page.
@@ -146,6 +150,10 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
         setManageNext(valid ? `/games/mine?game=${id}` : "/games/mine");
         return;
       }
+      const sharedParams = new URLSearchParams();
+      if (q.has("game")) sharedParams.set("game", q.get("game")!);
+      if (q.has("link")) sharedParams.set("link", q.get("link")!);
+      setSharedQuery(sharedParams.toString());
       const f = readGameFilters(q, 15);
       // Old booking, repeat and group-plan links still work, but open the focused host view.
       const hosting = hostOnly || window.location.hash === "#open-game" || q.has("booking") || q.has("again");
@@ -208,6 +216,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
 
   const load = useCallback(async () => {
     if (!ready) return;
+    const run = ++discoveryRun.current;
     if (hostMode || manageOnly) {
       // Task-specific screens do not need discovery, suggestions or player levels.
       setHostLoadFailed(false);
@@ -246,43 +255,54 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     narrowingParams({ venue, price, places }, params);
     const res = await fetch(`/api/games?${params}`, { cache: "no-store" });
     const data = await readJson(res);
+    if (run !== discoveryRun.current) return;
     setGames(data.games ?? []);
     setDays(data.days ?? null);
     setVenues(Array.isArray(data.venues) ? data.venues : []);
     setSignedIn(Boolean(data.signedIn));
-    let ownGames: OpenGame[] = [];
-    if (data.signedIn) {
-      const [m, l] = await Promise.all([fetch("/api/my/games", { cache: "no-store" }), fetch("/api/my/levels", { cache: "no-store" })]);
-      if (m.ok) {
-        const myGames = await readJson(m);
-        setMine(myGames);
-        ownGames = [...(myGames.hosting ?? []), ...(myGames.playing ?? [])];
-      }
-      if (l.ok) setLevels((await readJson(l)).levels);
-      const s = await fetch("/api/games/series", { cache: "no-store" });
-      if (s.ok) {
-        const data = await readJson(s);
-        setSeries(data.series);
-        setWeeklyBookings(data.weeklyBookings ?? []);
-      }
-    }
-    const q = new URLSearchParams(window.location.search);
+    const q = new URLSearchParams(sharedQuery);
     const sharedId = Number(q.get("game"));
     const link = q.get("link") || undefined;
-    if (Number.isInteger(sharedId) && sharedId > 0) {
-      if (ownGames.some((g) => g.id === sharedId)) {
-        // Already the player's: answered from their own card (I'm in, I'm out), not as a stranger asking.
-        setShared(null);
-        setSharedMissing(null);
-        setFocus(sharedId);
-      } else {
-        const one = await fetch(`/api/games/${sharedId}${link ? `?link=${encodeURIComponent(link)}` : ""}`, { cache: "no-store" });
-        setShared(one.ok ? { game: (await readJson(one)).game, ...(link ? { link } : {}) } : null);
-        setSharedMissing(one.ok ? null : `${window.location.pathname}${window.location.search}`);
-      }
+    const named = Number.isSafeInteger(sharedId) && sharedId > 0;
+    let ownGames: OpenGame[] = [];
+    if (data.signedIn) {
+      // Discovery needs levels for joining advice, not the personal roster or weekly series.
+      // Only an explicitly opened game needs the viewer's own card (roll call, invitation, payment, etc.).
+      const [l, m] = await Promise.all([
+        fetch("/api/my/levels", { cache: "no-store" }),
+        named ? fetch("/api/my/games", { cache: "no-store" }) : Promise.resolve(null),
+      ]);
+      if (run !== discoveryRun.current) return;
+      if (l.ok) setLevels((await readJson(l)).levels);
+      if (m?.ok) {
+        const myGames = await readJson(m);
+        if (run !== discoveryRun.current) return;
+        setMine(myGames);
+        ownGames = [...(myGames.hosting ?? []), ...(myGames.playing ?? [])];
+      } else setMine(null);
+    } else {
+      setMine(null);
+      setLevels({});
+    }
+    if (run !== discoveryRun.current) return;
+    if (named && ownGames.some((g) => g.id === sharedId)) {
+      setShared(null);
+      setSharedMissing(null);
+      setFocus(sharedId);
+    } else if (named) {
+      setFocus(null);
+      const one = await fetch(`/api/games/${sharedId}${link ? `?link=${encodeURIComponent(link)}` : ""}`, { cache: "no-store" });
+      const game = one.ok ? (await readJson(one)).game : null;
+      if (run !== discoveryRun.current) return;
+      setShared(game ? { game, ...(link ? { link } : {}) } : null);
+      setSharedMissing(game ? null : `${window.location.pathname}${window.location.search}`);
+    } else {
+      setFocus(null);
+      setShared(null);
+      setSharedMissing(null);
     }
     setRefreshKey((k) => k + 1);
-  }, [sport, date, level, who, near, venue, price, places, ready, hostMode, manageOnly, manageId]);
+  }, [sport, date, level, who, near, venue, price, places, ready, hostMode, manageOnly, manageId, sharedQuery]);
 
   useEffect(() => {
     void load();
@@ -310,6 +330,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     setError(null);
     setNotice(null);
     setOutcome(null);
+    setJoinedHref(null);
     let reply: { res: Response; data: Awaited<ReturnType<typeof readJson>> };
     try {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -339,6 +360,10 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
       const id = Number(data.game?.id);
       setCreatedHref(Number.isSafeInteger(id) && id > 0 ? `/games/mine?game=${id}` : "/games/mine");
       return;
+    }
+    if (!manageOnly && at && /^(?:list|suggested|shared)-\d+$/.test(at) && "action" in body && (body.action === "join" || body.action === "joinWithFriend")) {
+      const id = Number(at.split("-").at(-1));
+      setJoinedHref(`/games/mine?game=${id}`);
     }
     await load();
   }
@@ -472,7 +497,9 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
       <div>
         <h1 className="text-2xl font-bold">{t("games.title")}</h1>
         <p className="mt-1 text-sm text-slate-600">{t("games.intro")}</p>
-        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <details className="mt-2 text-sm" data-testid="game-discovery-more">
+          <summary className="w-fit cursor-pointer py-1 font-medium text-brand-700">{t("games.more")}</summary>
+          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <Link href="/games/groups" className="whitespace-nowrap text-brand-700 underline">
             {t("groups.title")}
           </Link>
@@ -489,7 +516,8 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
               {t("games.preferences")}
             </Link>
           )}
-        </p>
+          </div>
+        </details>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
           {/* Hosting has its own task-focused screen; sign-in returns there. */}
           {games !== null && (
@@ -536,15 +564,11 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
         </section>
       )}
 
-      {signedIn && mine && (mine.hosting.length > 0 || mine.playing.length > 0) && (
-        <MyGames t={t} mine={mine} act={act} refresh={load} focus={focus} say={(msg, err) => (err ? fail(err) : msg ? tell(msg) : setNotice(null))} />
+      {signedIn && mine && focus !== null && (
+        <MyGames t={t} mine={{ ...mine, hosting: mine.hosting.filter((g) => g.id === focus), playing: mine.playing.filter((g) => g.id === focus), noShows: 0, marks: [] }} act={act} refresh={load} focus={focus} say={(msg, err) => (err ? fail(err) : msg ? tell(msg) : setNotice(null))} />
       )}
 
-      {weeklyManagement}
-
-      {signedIn && (
-        <Suggested t={t} refreshKey={refreshKey} join={(g) => join(g, "suggested")} />
-      )}
+      {joinedHref && <Link href={joinedHref} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline" data-testid="joined-game-link">{t("games.mineTitle")} →</Link>}
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap gap-2">
@@ -598,7 +622,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
             <Narrower t={t} venues={venues} venue={venue} price={price} places={places} setVenue={setVenue} setPrice={setPrice} setPlaces={setPlaces} />
           )}
         </div>
-        {signedIn && sport && (
+        {signedIn && sport && moreOpen && (
           <label className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
             {t("games.yourLevel", { sport: sportLabel(t, sport).toLowerCase() })}
             <select
@@ -615,8 +639,15 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
             </select>
           </label>
         )}
-        {signedIn && sport && <LevelHint level={levels[sport]} sport={sport} />}
+        {signedIn && sport && moreOpen && <LevelHint level={levels[sport]} sport={sport} />}
       </div>
+
+      {signedIn && (
+        <div className="space-y-2" data-testid="suggestions-disclosure">
+          <button type="button" className="min-h-11 text-sm font-semibold text-brand-700 underline" aria-expanded={suggestionsOpen} onClick={() => setSuggestionsOpen((v) => !v)}>{t("match.title")}</button>
+          {suggestionsOpen && <Suggested t={t} refreshKey={refreshKey} join={(g) => join(g, "suggested")} />}
+        </div>
+      )}
 
       {games === null ? null : games.length === 0 ? (
         // Nothing at all to join, or nothing for these choices: said differently, with a way on from each (brief §27).
@@ -824,7 +855,7 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
         {t("games.signInToJoin")}
       </Link>
     );
-  if (g.yours) return <span className="text-sm text-slate-500">{t("games.yours")}</span>;
+  if (g.yours) return <Link href={`/games/mine?game=${g.id}`} className={quiet}>{t("games.yours")} · {t("games.manageGame")}</Link>;
   if (g.mine?.status === "requested")
     return (
       <span className="text-sm text-slate-600">
@@ -834,7 +865,7 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
         </button>
       </span>
     );
-  if (g.mine?.status === "accepted") return <span className="text-sm font-semibold text-emerald-700">{t("games.in")}</span>;
+  if (g.mine?.status === "accepted") return <Link href={`/games/mine?game=${g.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 underline">{t("games.in")} · {t("games.mineTitle")}</Link>;
   if (g.mine?.status === "waitlisted")
     return (
       <span className="text-sm text-slate-600">
