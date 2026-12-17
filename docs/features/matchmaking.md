@@ -101,7 +101,11 @@ and only that (`src/lib/games.ts`).
   cancelled by anyone, puts their paid share on the venue's list of refunds to
   make, like any online payment for something that did not happen. A share
   that arrives after the court was paid for in full, or after they left, is
-  owed back at once. The host owes a handed-back share again; one who had
+  owed back at once. If two checkout pages are paid for the same player, only
+  the first valid share counts; a later duplicate, or a share larger than the
+  remaining booking balance, is owed back in full without marking another
+  share paid or reducing the outstanding balance. A dispute on a fully
+  owed-back payment must not undo a separate valid share. The host owes a handed-back share again; one who had
   already paid the rest online owes just that share, and what they paid keeps
   its own receipt ([business rules](../product/business-rules.md#money)).
 - **No-shows.** After the game, the host can mark a player who did not come, with a reason; the
