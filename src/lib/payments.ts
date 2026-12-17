@@ -2014,11 +2014,11 @@ async function refundToCredit(row: PaymentRow, bookingIds: number[], amount: num
  * players (ADR 0016). A share already paid follows the owed-back rule
  * (`settleShare`).
  */
-export async function startSharePayment(user: { id: number; name: string; phone: string; email: string }, gameId: number): Promise<StartResult> {
+export async function startSharePayment(user: { id: number; name: string; phone: string; email: string }, gameId: number, review?: { version: unknown; confirmed: unknown }): Promise<StartResult> {
   const db = getDb();
   const row = (await db
     .prepare(
-      `SELECT p.id AS player_id, p.status, p.paid_at, g.share::float AS share, b.id AS booking_id, b.code,
+      `SELECT p.id AS player_id, p.status, p.paid_at, p.share_generation, g.share::float AS share, b.id AS booking_id, b.code,
               b.status AS booking_status, b.payment_status, c.venue_id, c.name AS court_name, b.date, b.start_min, b.end_min
          FROM open_game_players p
          JOIN open_games g ON g.id = p.game_id
@@ -2031,6 +2031,7 @@ export async function startSharePayment(user: { id: number; name: string; phone:
         player_id: number;
         status: string;
         paid_at: string | null;
+        share_generation: number;
         share: number;
         booking_id: number;
         code: string;
@@ -2054,6 +2055,18 @@ export async function startSharePayment(user: { id: number; name: string; phone:
     return { ok: false, error: `${venue.name} is not taking payment online at the moment.`, status: 409 };
   const account = await venueAccount(row.venue_id);
   if (!account) return { ok: false, error: `${venue.name} does not take payment online. Pay at the venue.`, status: 409 };
+
+  // The public API always supplies review; trusted internal legacy callers
+  // retain their current behavior. Evidence is for the current refund policy,
+  // not permission to impose a future penalty.
+  if (review) {
+    const consent = await (await import("./game-share-cancellation-consent")).recordGameShareConsent(user.id, gameId, review.version, review.confirmed);
+    if (!consent || consent.playerId !== row.player_id || consent.generation !== row.share_generation ||
+        consent.bookingId !== row.booking_id || consent.venueId !== row.venue_id ||
+        consent.share !== Number(row.share) || consent.date !== row.date ||
+        consent.courtName !== row.court_name || consent.startHour !== hoursOf(row.start_min) || consent.endHour !== hoursOf(row.end_min))
+      return { ok: false, error: "Review the current share payment and refund terms before paying.", code: "GAME_SHARE_CONSENT_REQUIRED", status: 409 };
+  }
 
   const reusable = (await db
     .prepare(
