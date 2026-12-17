@@ -26,6 +26,18 @@ and for finding an opponent, [ADR 0091](../architecture/decisions/0091-finding-a
 
 ## Hosting and joining
 
+The existing next-session card on signed-in marketplace Home and Play can offer
+*Find players or invite your group* for its own future court only after the
+same server eligibility check as the hosting form. If that booking already
+carries a game, it offers *Your game* only after checking actual host ownership.
+It adds no separate recruitment section, does not change directions, parking or
+check-in, does not offer family, lesson or competition hosting, and hides its
+game action when the session starts. A failed additional read leaves arrival
+information intact. Booking and game links use the existing address format,
+which is also understood by the separate focused hosting and management changes
+(PRs #95–100); neither stack needs the other deployed first.
+
+
 A player who has booked a court can open it to others at `/games` (*Games* in
 the menu): how many players they want ([how many](#how-many-a-game-looks-for)),
 at what level ([what each level means](#what-each-level-means)), casual or competitive,

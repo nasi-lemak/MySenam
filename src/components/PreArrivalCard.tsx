@@ -13,7 +13,7 @@ import { VenueArrivalDetails } from "@/components/VenueArrivalDetails";
 import { ArrivalMap } from "./ArrivalMap";
 import { hasParkingGuidance } from "@/lib/arrival-details";
 import { arrivalDirections } from "@/lib/venue-arrival";
-import { arrivalPhase, type PreArrival } from "@/lib/pre-arrival";
+import { arrivalPhase, visibleArrivalGameAction, type PreArrival } from "@/lib/pre-arrival";
 
 export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; renderedAt: number }) {
   const t = useT();
@@ -37,6 +37,7 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
   const phase = arrivalPhase(next, now);
   if (!phase) return null;
   const { row, venue } = next;
+  const gameAction = visibleArrivalGameAction(next, now);
   const directions = venue && arrivalDirections(venue);
   const parkingKnown = venue && (venue.amenities.some(a => a === "free_parking" || a === "paid_parking") ||
     hasParkingGuidance(venue.arrivalDetails));
@@ -60,6 +61,9 @@ export function PreArrivalCard({ next, renderedAt }: { next: PreArrival | null; 
         className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover">{t("arrival.directions")}</a>}
       <Link href={row.link} prefetch={false} className={PLAYER_LINK + " inline-flex min-h-11 items-center px-2"}>{t("arrival.sessionDetails")}</Link>
       {next.entryHref && <Link href={next.entryHref} prefetch={false} className={PLAYER_LINK + " inline-flex min-h-11 items-center px-2"}>{t("arrival.entry")}</Link>}
+      {gameAction && <Link href={gameAction.href} prefetch={false} className={PLAYER_LINK + " inline-flex min-h-11 items-center px-2"} data-testid="arrival-game-action">
+        {t(gameAction.kind === "host" ? "done.findPlayers" : "games.yours")}
+      </Link>}
     </div>
     {venue && <LocationAttribution source={venue.locationCredit} />}
     {venue && <details className="rounded-xl border border-line px-3 py-2">
