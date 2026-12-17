@@ -26,7 +26,7 @@ const ZH: Record<keyof typeof games, string> = {
   "games.paid": "分摊费已付",
   "games.paymentDeadline.pending": "待付款",
   "games.paymentDeadline.by": "付款截止时间：{when}。",
-  "games.paymentDeadline.passed": "付款期限已过；您的名额可能被释放。",
+  "games.paymentDeadline.passed": "付款期限已过；该名额可能被释放。",
   "games.paymentDeadline.remaining": "剩余 {n} 分钟",
   "games.courtPaid": "场地已付清：无需支付分摊费",
   "games.payAtVenue": "请在场馆支付您的 {cur}{amount} 分摊费",
