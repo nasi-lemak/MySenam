@@ -2784,7 +2784,13 @@ the booking keeps no account, so the venue's records, limits and any
 participant on it are as they were; the account may cancel it, take somebody
 off it, and do what My Booking does with it.
 
-Each booking still to come shows what My Booking shows for it, through the
+Each booking still to come shows a concise summary and a direct link to its
+detail on My Booking. Payment, hold notices, check-in status and time-limited
+venue-moved lesson notices remain visible where applicable. Other existing
+management controls (including the check-in QR, sharing, private share ledger,
+change and cancellation) remain available under a folded *Actions* disclosure
+during the management-parity transition. Past rows also link to My Booking;
+their original actions remain available. These controls use the
 same components (`src/components/BookingPayment.tsx`, `ChangeTime`,
 `SplitCost`): a booking held until paid online says *Held* and *Held until
 6:45 PM while you pay online*, its price *pay online to keep it*, with the

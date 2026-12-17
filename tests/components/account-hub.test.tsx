@@ -186,7 +186,30 @@ describe("venue entry in account settings", () => {
   });
 });
 
+async function openBookingActions(code = "MS-HUB001") {
+  const details = within(screen.getByTestId(`booking-card-${code}`)).getByTestId("account-booking-actions") as HTMLDetailsElement;
+  await act(async () => { details.open = true; });
+}
+
 describe("a booking on the hub", () => {
+  it("keeps management folded by default and provides a direct booking link", async () => {
+    await show(<AccountHub initial={accountSummaryOf([row()])} />);
+    const card = within(screen.getByTestId("booking-card-MS-HUB001"));
+    const details = card.getByTestId("account-booking-actions") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(card.getByTestId("manage-booking-MS-HUB001").getAttribute("href")).toBe("/my-booking?code=MS-HUB001");
+    expect(details.contains(card.getByTestId("manage-booking-MS-HUB001"))).toBe(false);
+    await openBookingActions();
+    expect(within(details).getByRole("button", { name: "Cancel booking" })).toBeTruthy();
+  });
+
+  it("keeps the held booking notice visible outside the folded management actions", async () => {
+    await show(<AccountHub initial={accountSummaryOf([row({ paymentStatus: "unpaid", holdUntil: "2030-05-01 10:45:00" })])} />);
+    const card = within(screen.getByTestId("booking-card-MS-HUB001"));
+    const details = card.getByTestId("account-booking-actions") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.contains(card.getByTestId("hold-notice"))).toBe(false);
+  });
   it("says who it is for, what it is and how it is paid", async () => {
     await show(
       <AccountHub
@@ -203,6 +226,7 @@ describe("a booking on the hub", () => {
     await show(<AccountHub initial={accountSummaryOf([row({ openGameId: 4, openGamePlayers: 2 })])} />);
     const card = within(screen.getByTestId("booking-card-MS-HUB001"));
     expect(card.getByTestId("carries-game-MS-HUB001").getAttribute("href")).toBe("/games/mine?game=4");
+    await openBookingActions();
     expect(card.getByTestId("move-game-MS-HUB001").getAttribute("href")).toBe("/games/mine?game=4");
     expect(card.queryByRole("button", { name: "Change date or time" })).toBeNull();
   });
@@ -211,6 +235,7 @@ describe("a booking on the hub", () => {
     await show(<AccountHub initial={accountSummaryOf([row({ openGameId: 4, openGamePlayers: 0 })])} />);
     const card = within(screen.getByTestId("booking-card-MS-HUB001"));
     expect(card.getByTestId("carries-game-MS-HUB001")).toBeTruthy();
+    await openBookingActions();
     expect(card.queryByTestId("move-game-MS-HUB001")).toBeNull();
     expect(card.getByRole("button", { name: "Change date or time" })).toBeTruthy();
   });
@@ -223,6 +248,7 @@ describe("cancelling from the hub", () => {
         ? json({ preview: { refund: 20, kept: 0, late: false, keptPercent: null, how: "credit", game: { id: 4, told: 2 } } })
         : undefined;
     await show(<AccountHub initial={accountSummaryOf([row({ openGameId: 4, openGamePlayers: 1 })])} />);
+    await openBookingActions();
     await act(async () => void within(screen.getByTestId("booking-card-MS-HUB001")).getByRole("button", { name: "Cancel booking" }).click());
     await settle();
     const dialog = screen.getByRole("dialog", { name: "Cancel this booking?" });
@@ -258,6 +284,7 @@ describe("cancelling from the hub", () => {
       window.dispatchEvent(new Event("hashchange"));
     });
     await settle();
+    await openBookingActions();
     await act(async () => void within(screen.getByTestId("booking-card-MS-HUB001")).getByRole("button", { name: "Cancel booking" }).click());
     await settle();
     await act(async () => void within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel booking" }).click());

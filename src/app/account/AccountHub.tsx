@@ -619,7 +619,8 @@ function PastBookings({ t, past, counterRefunds }: { t: T; past: AccountBooking[
                       ))}
                   </td>
                   <td className="basis-full sm:table-cell sm:basis-auto sm:px-3 sm:py-2 sm:text-right">
-                    <span className="inline-flex items-center gap-3">
+                    <span className="inline-flex flex-wrap items-center gap-3">
+                      <Link href={`/my-booking?code=${encodeURIComponent(b.code)}`} prefetch={false} className={buttonClass({ variant: "link", size: "lg" })}>{t("nav.myBooking")}</Link>
                       {b.reviewUrl && (
                         <a href={b.reviewUrl} className={buttonClass({ variant: "link", size: "lg" })}>
                           {t("review.rate")}
@@ -891,16 +892,11 @@ function BookingCard({
         {/* Its number, for whatever here says to call the venue (audit R8 X2-10). */}
         <VenueContact t={t} venue={b.venueName} contact={b.venueContact} code={b.code} className="text-fg-muted" />
       </div>
+      <Link href={`/my-booking?code=${encodeURIComponent(b.code)}`} prefetch={false} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline" data-testid={`manage-booking-${b.code}`}>{t("nav.myBooking")} <span aria-hidden="true">›</span></Link>
       <HoldNotice booking={b} timeZone={b.venueTimeZone} />
-      {/* Pay online, or split the cost: the same as My Booking offers (components/BookingPayment.tsx). */}
+      {/* Unpaid reservations keep their payment path visible, including an expiring hold. */}
       <BookingPayment booking={b} phone={b.phone} payOnline={!!b.payOnline} depositPercent={b.depositPercent ?? null} venueName={b.venueName} openGameId={b.openGameId ?? null} />
-      {/* Paid in full by them: their own private list of who owes them a share, apart from the venue's records (lib/share-lists.ts). */}
-      {b.whoOwes && <WhoOwesYou bookingId={b.id} initial={b.whoOwes} />}
-      {b.checkedInAt ? (
-        <p className="mt-3 rounded-lg bg-success-soft px-3 py-2 text-center text-sm font-medium text-success">{t("mine.checkedIn")}</p>
-      ) : (
-        b.checkInToken && <CheckInQr token={b.checkInToken} />
-      )}
+      {b.checkedInAt && <p className="mt-3 rounded-lg bg-success-soft px-3 py-2 text-center text-sm font-medium text-success">{t("mine.checkedIn")}</p>}
       {/* A lesson the venue moved: cancelling it with everything back, the customer's own act (lib/lesson-venue-moves.ts). */}
       {onChanged && b.movedLesson && (
         <MovedLesson
@@ -910,6 +906,13 @@ function BookingCard({
           onCancelled={() => onChanged(t("clsb.moved.done"))}
         />
       )}
+      {/* My Booking is the main destination; keep the existing account actions available
+          during the management-parity transition, without showing every tool at once. */}
+      <details className="mt-3 border-t border-line pt-2" data-testid="account-booking-actions">
+        <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-fg">{t("hub.actions")}</summary>
+        <div className="space-y-2">
+      {b.whoOwes && <WhoOwesYou bookingId={b.id} initial={b.whoOwes} />}
+      {!b.checkedInAt && b.checkInToken && <CheckInQr token={b.checkInToken} />}
       {/* Another time, as My Booking moves it: by its code and the phone it was booked with; with players in its game, through the game. */}
       {onChanged && b.classId === null && gameMoves && (
         <div className="mt-3">
@@ -994,6 +997,8 @@ function BookingCard({
           <Button variant="secondary" size="md" onClick={() => downloadIcs(shareInfo)}>
             .ics
           </Button>
+        </div>
+      </details>
         </div>
       </details>
     </div>
