@@ -142,11 +142,12 @@ describe("the hosting form", () => {
     routes["/api/games/series"] = { body: { series: [] } };
     routes["/api/games/recommended"] = { status: 404, body: {} };
     routes["/api/my/bookings"] = { body: { bookings: [booking()] } };
+    routes["/api/games/hostable"] = { body: { codes: ["MS-NEW1"] } };
     routes["POST /api/games"] = { body: { game: game() } };
   });
 
   it("offers the activity's own formats and kit, and sends a title, format and kit only where given", async () => {
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     const format = screen.getByLabelText("Format") as HTMLSelectElement;
     expect([...format.options].map((o) => o.textContent)).toEqual(["Not said", "Singles", "Doubles", "Mixed doubles", "Friendly rotation"]);
@@ -169,7 +170,8 @@ describe("the hosting form", () => {
 
   it("offers a pitch a pitch's words: no racket, no doubles", async () => {
     routes["/api/my/bookings"] = { body: { bookings: [booking({ code: "MS-PITCH", sport: "football", courtName: "Pitch 1", mostSpots: 21 })] } };
-    render(<GamesPage />);
+    routes["/api/games/hostable"] = { body: { codes: ["MS-PITCH"] } };
+    render(<GamesPage hostOnly />);
     await settle();
     const options = [...(screen.getByLabelText("Format") as HTMLSelectElement).options].map((o) => o.textContent);
     expect(options).not.toContain("Doubles");
@@ -202,7 +204,7 @@ describe("the hosting form", () => {
     routes["/api/games/44/again"] = { body: { settings: was } };
     routes["POST /api/games"] = { body: { game: game({ id: 45 }), invited: 2 } };
     window.history.replaceState(null, "", "/games?booking=MS-NEW1&again=44");
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     await settle();
     expect(calls.some((c) => c.url === "/api/games/44/again?prefill=1")).toBe(true);
@@ -240,7 +242,7 @@ describe("the hosting form", () => {
   it("sends no invitations from the old game unless ticked", async () => {
     routes["/api/games/44/again"] = { body: { settings: { gameId: 44, sport: "badminton", venueName: "Arena PJ", date: day, spots: 2, level: null, intensity: "any", autoAccept: false, waitlist: true, visibility: "public", who: "anyone", adultsOnly: false, note: null, title: null, format: null, equipment: [], players: 2 } } };
     window.history.replaceState(null, "", "/games?booking=MS-NEW1&again=44");
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     await settle();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find players" })));
@@ -252,7 +254,7 @@ describe("the hosting form", () => {
     routes["/api/games/44/again"] = { body: { settings: { gameId: 44, sport: "badminton", venueName: "Arena PJ", date: day, spots: 2, level: null, intensity: "any", autoAccept: false, waitlist: true, visibility: "public", who: "anyone", adultsOnly: false, note: null, title: null, format: null, equipment: [], players: 2 } } };
     routes["POST /api/games/series"] = { body: { series: { games: [] }, invited: 1 } };
     window.history.replaceState(null, "", "/games?booking=MS-NEW1&again=44");
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     await settle();
     fireEvent.click(document.querySelector('input[name="weekly"]')!);
@@ -272,7 +274,7 @@ describe("the hosting form", () => {
     const location = window.location;
     Object.defineProperty(window, "location", { configurable: true, value: { ...location, assign, search: "", pathname: "/games", hash: "" } });
     try {
-      render(<GamesPage />);
+      render(<GamesPage manageOnly />);
       await settle();
       await act(async () => fireEvent.click(screen.getByRole("button", { name: "Show 1 past game" })));
       await act(async () => fireEvent.click(within(screen.getByTestId("hosted-30")).getByTestId("organise-again-30")));
@@ -285,7 +287,7 @@ describe("the hosting form", () => {
   it("tells the host of a game over its booking's players, and sets its places to the booking's on a tap (B151)", async () => {
     mine.hosting = [game({ id: 31, yours: true, spots: 3, joined: 2, overCap: { places: 10, booked: 4, inGame: 3 }, players: [] })];
     routes["POST /api/games/31"] = { body: { game: game({ id: 31 }) } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const note = screen.getByTestId("over-cap-31");
     expect(note.textContent).toContain("opened with 10 places, more than your booking is for: 4 players, you included");
@@ -296,7 +298,7 @@ describe("the hosting form", () => {
 
   it("offers no fix where more are in it than booked: nobody is taken out (B151)", async () => {
     mine.hosting = [game({ id: 32, yours: true, spots: 3, joined: 4, overCap: { places: 10, booked: 4, inGame: 5 }, players: [] })];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     expect(within(screen.getByTestId("over-cap-32")).queryByRole("button")).toBeNull();
   });

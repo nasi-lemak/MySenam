@@ -154,7 +154,7 @@ describe("the host's game", () => {
     routes["/api/my/bookings"] = { body: { bookings: [] } };
     routes["/api/sports"] = { body: { sports: ["badminton"] } };
     routes["POST /api/games/15"] = { body: { withdrawn: true, game: game() } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const [out, gone] = within(screen.getByTestId("hosted-15")).getAllByTestId("email-invite");
     expect(gone.textContent).toBe(en("rv7.withdrawnEmail"));

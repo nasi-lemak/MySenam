@@ -308,8 +308,49 @@ its host's invitations, links and codes ([below](#invitations-links-and-private-
 
 ### Hosting: where it starts and what it costs
 
-*Host a game* is at the top of `/games`: signed in, it leads to the form
-(`#open-game`); signed out, to signing in and back to it. The account page
+*Host a game* is at the top of `/games`: signed in, it leads to the focused
+`/games/host` screen (the chosen sport is carried); signed out, to signing in
+and back to it. The discovery page no longer mounts the hosting form. Hosting
+shows the booking first, places, share and visibility, with additional settings
+under *More*; after opening, the host can go directly to their own game in
+`/games/mine?game=ID` (a weekly creation goes to `/games/mine`). Private game
+confirmation says it is invitation-only, not that strangers can discover it.
+Existing Play, My Booking, account and court-confirmation shortcuts point to
+`/games/host` with their booking and repeat parameters intact. The account and
+owned booking’s existing game, and the host’s own Play reminders, link directly
+to `/games/mine?game=ID`; shared and invitation links keep their original route.
+The hosting form waits for both the booking list and the server’s eligibility
+result. The recommendation is the next eligible booking for the selected sport,
+ordered by actual start instant (venue time zone), or the next eligible booking
+across all sports when none is selected. A different sport is never chosen
+implicitly: book the requested sport or explicitly choose another booking.
+An eligible booking named in the URL takes priority. The selected booking is
+summarised with sport, venue, court, date and time; a single choice needs no
+visible picker. Switching bookings clears a custom share, weekly scope and
+repeat invitations so they are not silently applied to a different court. An unavailable named booking never falls back to another booking; the
+player must deliberately start another hosting flow. A failed availability read
+is retryable and offers no unchecked booking; duplicate form submissions are
+guarded while the request is in flight.
+
+Discovery keeps sport, date, location and game results up front. Groups, teams,
+messages and preferences sit under More; personal level editing is under More
+filters. Suggestions are explicitly opened, and use the existing matching
+engine without treating the discovery filters as preference changes. The normal
+list does not read the personal roster or weekly series. A named shared address
+still resolves the viewer’s own card first, but shows just that game. Successful
+joining provides a way to the personal game, and owned or joined public cards
+link to it. All personal management remains in the workspace.
+
+*Your games* on discovery opens `/games/mine`, the personal workspace with
+hosted and joined games, marks, and weekly management, without public search
+or suggestions. An individual game address displays only the matching game
+from the signed-in player’s own list; it does not fetch an arbitrary game by
+ID or use a share token. The full legacy discovery management cards and shared
+game links still work. Existing
+`/games#open-game`, booking, repeat and group-plan links open the same focused
+view and retain their parameters. Hosting does not load discovery results,
+levels or weekly management data. A player with an eligible booking may also
+book another court. The account page
 offers *Open this booking to players* on each booking still to come that a
 game could be opened on now, leading to the form with that booking chosen
 (`/games?booking=CODE`); the form's list of bookings is the same set. Both
@@ -738,6 +779,15 @@ is under the past games with the host's, not among those to come (staging walk
 of 15 December 2026, B228; `tests/components/games-screens.test.tsx`).
 
 ## Invitations, links and private games
+
+On an individual game in `/games/mine`, the host sees actual unclaimed places,
+accepted players (host included), held places, requests awaiting approval and
+the waiting list separately. Requests come first in the player list. Creating
+a share link is an explicit action; additional invitations and game management
+are separate disclosures. The shared WhatsApp message subtracts held places
+as well as joined players. A refused invitation retains its input or candidate;
+withdrawal of all links asks first and clears the local link only on success.
+The personal workspace links each hosted game to this focused view.
 
 The host can invite a player suggested to them, or anybody by email address;
 a player in a public game can invite somebody too, but where the host decides
@@ -1451,7 +1501,7 @@ how many things a person waits on others for, in *Your play*):
 
 1. **A short welcome**: *Good games. Great company.* and that nobody needs a
    group to play; *Find a game* (to the games below) and *+ Host a game*
-   (signed in, the form on `/games#open-game`; signed out, signing in and back
+   (signed in, the focused hosting view (legacy `/games#open-game` link); signed out, signing in and back
    to it). Low on a phone, so the choice of activity and the first listings
    are on the first screen.
 2. **Your play**, for somebody signed in with something waiting or coming
@@ -1725,3 +1775,23 @@ Which parts are verified, and how, is in
 - Messages between players are built ([messages](player-messages.md)); group news is a
   proposal in the [roadmap](../roadmap/roadmap.md). Persistent teams are built: see
   [teams](tournaments.md#teams); earned levels are built ([above](#earned-levels)).
+
+### Focused games integration review (17 December 2026)
+
+PRs #95–100 are a six-commit stack on the newer default branch. PR #101 is
+on #94, a separate older arrival stack. They are not a single linear release:
+the comparison reports divergent histories, with an earlier common ancestor.
+Integrate changes against the current release base, not by replacing entire
+files from the older branch. In particular reconcile account, booking and
+Play surfaces, booking confirmation, phrase dictionary layout, and the
+matchmaking/feature-status documentation. Preserve newer group-plan, booking
+and payment rules and the independent arrival/provider work.
+
+This hardening round isolates weekly management failures from personal game
+reads, distinguishes service failures from missing invitations, ignores stale
+responses, remounts the focused task for a new booking/game URL, and computes
+the suggested share from the actual capped number of players. Switching the
+court also clears the selected group. No test execution is claimed. Verify
+typecheck, lint, phrase completeness, PGlite and PostgreSQL suites, and the
+browser matchmaking, group plan, booking/reschedule and arrival journeys on a
+single integrated branch before deployment.

@@ -2,7 +2,10 @@
 
 import { readJson } from "@/lib/read-response";
 import { announce } from "@/components/ui/Announcer";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { gamePlaces } from "@/components/games/GameCard";
+import { buttonClass } from "@/components/ui/Button";
+import { accountDetour } from "@/lib/phone-detour";
 import { translateError, type T } from "@/lib/i18n";
 import { formatHour } from "@/lib/time";
 import { shortDate } from "@/lib/region";
@@ -25,7 +28,7 @@ const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 /** A game's link as a WhatsApp message, in the host's language: where and when, places left, the link and its code. */
 export function linkMessage(t: T, g: OpenGame, link: { url: string; code?: string }): string {
   const when = `${shortDate(g.date, t.locale, true)}, ${formatHour(g.startHour, t.locale)}–${formatHour(g.endHour, t.locale)}`;
-  const text = t("games.linkShareText", { venue: g.venueName, when, left: Math.max(g.spots - g.joined, 0), link: link.url });
+  const text = t("games.linkShareText", { venue: g.venueName, when, left: gamePlaces(g).left, link: link.url });
   return link.code ? `${text}\n${t("games.linkShareCode", { code: link.code })}` : text;
 }
 
@@ -34,7 +37,7 @@ export function linkMessage(t: T, g: OpenGame, link: { url: string; code?: strin
  * suit it (only those who opted in), inviting by email, a link to share,
  * changing its details, and calling the game off, which asks first.
  */
-export function HostTools({ t, g, act, refresh }: { t: T; g: OpenGame; act: Act; refresh?: () => Promise<void> }) {
+export function HostTools({ t, g, act, refresh, focused = false }: { t: T; g: OpenGame; act: Act; refresh?: () => Promise<void>; focused?: boolean }) {
   const [candidates, setCandidates] = useState<PlayerSuggestion[] | null>(null);
   const [email, setEmail] = useState("");
   const [link, setLink] = useState<{ url: string; code?: string; expiresAt: string } | null>(null);
@@ -42,66 +45,111 @@ export function HostTools({ t, g, act, refresh }: { t: T; g: OpenGame; act: Act;
   const [groups, setGroups] = useState<{ id: number; name: string }[] | null>(null);
   const [cancelAsk, setCancelAsk] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [withdrawAsk, setWithdrawAsk] = useState(false);
+  const lock = useRef(false);
+  const places = gamePlaces(g);
   const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
   if (g.status !== "open") return null;
 
+  // Only explicit actions send invitations or create/withdraw a share link.
+  // Keep inputs and suggestions intact on refusal or an uncertain network result.
+  async function request(url: string, body?: object) {
+    if (lock.current) return null;
+    lock.current = true;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(url, body ? {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      } : { cache: "no-store" });
+      const data = await readJson(res);
+      if (!res.ok) {
+        if (accountDetour(data)) return null;
+        const message = translateError(t, data) || data.error;
+        setError(message);
+        announce(message);
+        return null;
+      }
+      return data;
+    } catch {
+      const message = t("err.SITE_BUSY");
+      setError(message);
+      announce(message);
+      return null;
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  function said(message: string) {
+    setNotice(message);
+    announce(message);
+  }
+
   async function showGroups() {
-    // The groups this host is a member of, read by their own membership rather than sifted from a page of all (B119).
-    const res = await fetch("/api/groups?mine=1", { cache: "no-store" });
-    const data = res.ok ? await readJson(res) : { groups: [] };
-    setGroups(((data.groups ?? []) as Group[]).filter((x) => x.mine?.status === "member").map((x) => ({ id: x.id, name: x.name })));
+    const data = await request("/api/groups?mine=1");
+    if (data) setGroups(((data.groups ?? []) as Group[]).filter((x) => x.mine?.status === "member").map((x) => ({ id: x.id, name: x.name })));
   }
 
   async function showCandidates() {
-    const res = await fetch(`/api/games/${g.id}/candidates`, { cache: "no-store" });
-    const data = await readJson(res);
-    if (!res.ok) return setError(data.error);
-    setCandidates(data.players);
+    const data = await request(`/api/games/${g.id}/candidates`);
+    if (data) setCandidates(data.players ?? []);
   }
 
   async function makeLink() {
-    setError(null);
-    const res = await fetch(`/api/games/${g.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "link", hours: 72 }) });
-    const data = await readJson(res);
-    if (!res.ok) {
-      setError(data.error);
-      announce(data.error);
-      return;
+    const data = await request(`/api/games/${g.id}`, { action: "link", hours: 72 });
+    if (data && typeof data.url === "string" && typeof data.expiresAt === "string") {
+      setLink(data);
+      announce(t("ann.done"));
     }
-    setLink(data);
-    announce(t("ann.done"));
+  }
+
+  async function withdrawLinks() {
+    const data = await request(`/api/games/${g.id}`, { action: "unlink" });
+    if (data) {
+      setLink(null);
+      setWithdrawAsk(false);
+      said(t("games.linksWithdrawn"));
+    }
+  }
+
+  async function invite(url: string, body: object, onSuccess?: () => void) {
+    const data = await request(url, body);
+    if (!data) return;
+    onSuccess?.();
+    said(t("games.inviteSent"));
+    try { await refresh?.(); } catch { /* Invitation already succeeded; do not ask the host to send it again. */ }
   }
 
   return (
     <div className="mt-2 space-y-2 border-t border-slate-100 pt-2" data-testid={`host-tools-${g.id}`}>
-      {error && <p className="text-xs text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {notice && <p role="status" className="text-sm text-brand-700">{notice}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={() => void showCandidates()} className={small}>
-          {t("games.suggestedPlayers")}
-        </button>
-        <button onClick={() => void makeLink()} className={small}>
+        <button type="button" disabled={busy} onClick={() => void makeLink()} className={focused && !places.full ? buttonClass({ variant: "primary", size: "lg" }) : small}>
           {t("games.shareLink")}
         </button>
-        <button onClick={() => void act(`/api/games/${g.id}`, { action: "unlink" })} className={small}>
-          {t("games.unlink")}
-        </button>
-        {g.seriesId !== null && (
-          <button onClick={() => void act(`/api/games/${g.id}`, { action: "inviteRegulars" }, t("games.inviteSent"))} className={small}>
-            {t("games.inviteRegulars")}
-          </button>
-        )}
-        <button onClick={() => void showGroups()} className={small}>
-          {t("groups.inviteToGame")}
-        </button>
-        <button onClick={() => setEditing((on) => !on)} className={small} aria-expanded={editing}>
-          {t("games.edit.button")}
-        </button>
-        <button onClick={() => setCancelAsk(true)} className={`${small} text-red-700`}>
-          {t("games.cancelGame")}
-        </button>
       </div>
-      {cancelAsk && <CancelAsk t={t} g={g} act={act} close={() => setCancelAsk(false)} />}
-      {editing && <EditGame t={t} g={g} refresh={refresh} />}
+      {link && (
+        <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm text-slate-700" data-testid="recruit-share">
+          <p>{t("games.linkMade", { time: link.expiresAt.slice(0, 16) })}</p>
+          <input readOnly aria-label={t("games.shareLink")} value={link.url} onFocus={(e) => e.target.select()} className="w-full rounded border border-slate-200 px-2 py-1 font-mono" data-testid="game-link" />
+          {link.code && <p>{t("games.codeMade")} <strong className="font-mono text-slate-900" data-testid="game-code">{link.code}</strong></p>}
+          <a href={`https://wa.me/?text=${encodeURIComponent(linkMessage(t, g, link))}`} target="_blank" rel="noopener noreferrer" className="inline-block font-medium text-brand-700 underline" data-testid="game-link-share">{t("games.linkShare")}</a>
+        </div>
+      )}
+      <details open={focused ? undefined : true} className="rounded-lg border border-slate-200 p-3" data-testid="recruit-invite-options">
+        <summary className="cursor-pointer font-medium">{t("games.inviteOptions")}</summary>
+        <div className="mt-3 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" disabled={busy} onClick={() => void showCandidates()} className={focused ? buttonClass({ variant: "secondary", size: "lg" }) : small}>{t("games.suggestedPlayers")}</button>
+            <button type="button" disabled={busy} onClick={() => void showGroups()} className={focused ? buttonClass({ variant: "secondary", size: "lg" }) : small}>{t("groups.inviteToGame")}</button>
+            {g.seriesId !== null && <button type="button" disabled={busy} onClick={() => void invite(`/api/games/${g.id}`, { action: "inviteRegulars" })} className={small}>{t("games.inviteRegulars")}</button>}
+          </div>
       {groups && (
         <div className="flex flex-wrap gap-2" data-testid="my-groups">
           {groups.length === 0 ? (
@@ -110,7 +158,8 @@ export function HostTools({ t, g, act, refresh }: { t: T; g: OpenGame; act: Act;
             groups.map((x) => (
               <button
                 key={x.id}
-                onClick={() => void act(`/api/groups/${x.id}`, { action: "inviteToGame", gameId: g.id }, t("games.inviteSent")).then(() => setGroups(null))}
+                disabled={busy}
+                onClick={() => void invite(`/api/groups/${x.id}`, { action: "inviteToGame", gameId: g.id }, () => setGroups(null))}
                 className={small}
               >
                 {x.name}
@@ -119,33 +168,10 @@ export function HostTools({ t, g, act, refresh }: { t: T; g: OpenGame; act: Act;
           )}
         </div>
       )}
-      {link && (
-        <p className="text-xs text-slate-600">
-          {t("games.linkMade", { time: link.expiresAt.slice(0, 16) })}{" "}
-          <input readOnly value={link.url} onFocus={(e) => e.target.select()} className="w-full rounded border border-slate-200 px-1 py-0.5 font-mono" data-testid="game-link" />
-          {link.code && (
-            <span className="mt-1 block">
-              {t("games.codeMade")}{" "}
-              <strong className="font-mono text-sm tracking-wider text-slate-900" data-testid="game-code">
-                {link.code}
-              </strong>
-            </span>
-          )}
-          <a
-            href={`https://wa.me/?text=${encodeURIComponent(linkMessage(t, g, link))}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-1 inline-block font-medium text-brand-700 underline"
-            data-testid="game-link-share"
-          >
-            {t("games.linkShare")}
-          </a>
-        </p>
-      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void act(`/api/games/${g.id}`, { action: "invite", email }, t("games.inviteSent")).then(() => setEmail(""));
+          void invite(`/api/games/${g.id}`, { action: "invite", email }, () => setEmail(""));
         }}
         className="flex flex-wrap items-center gap-2"
       >
@@ -158,7 +184,7 @@ export function HostTools({ t, g, act, refresh }: { t: T; g: OpenGame; act: Act;
           className="rounded-md border border-slate-300 px-2 py-1 text-xs"
           name="inviteEmail"
         />
-        <button className={small}>{t("games.invite")}</button>
+        <button disabled={busy} className={small}>{t("games.invite")}</button>
       </form>
       {candidates &&
         (candidates.length === 0 ? (
@@ -172,11 +198,8 @@ export function HostTools({ t, g, act, refresh }: { t: T; g: OpenGame; act: Act;
                 </span>
                 <span className="text-slate-500">{c.reasons.map((r) => reasonText(t, r)).join(" · ")}</span>
                 <button
-                  onClick={() =>
-                    void act(`/api/games/${g.id}`, { action: "invite", userId: c.userId }, t("games.inviteSent")).then(() =>
-                      setCandidates((list) => list?.filter((x) => x.userId !== c.userId) ?? null)
-                    )
-                  }
+                  disabled={busy}
+                  onClick={() => void invite(`/api/games/${g.id}`, { action: "invite", userId: c.userId }, () => setCandidates((list) => list?.filter((x) => x.userId !== c.userId) ?? null))}
                   className={small}
                 >
                   {t("games.invite")}
@@ -185,6 +208,25 @@ export function HostTools({ t, g, act, refresh }: { t: T; g: OpenGame; act: Act;
             ))}
           </ul>
         ))}
+        </div>
+      </details>
+      <details open={focused ? undefined : true} className="rounded-lg border border-slate-200 p-3" data-testid="recruit-management-options">
+        <summary className="cursor-pointer font-medium">{t("games.manageOptions")}</summary>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" disabled={busy} onClick={() => setWithdrawAsk(true)} className={small}>{t("games.unlink")}</button>
+          <button type="button" onClick={() => setEditing((on) => !on)} className={small} aria-expanded={editing}>{t("games.edit.button")}</button>
+          <button type="button" onClick={() => setCancelAsk(true)} className={`${small} text-red-700`}>{t("games.cancelGame")}</button>
+        </div>
+        {withdrawAsk && <div className="mt-2 space-y-2 rounded-lg border border-slate-200 p-2 text-sm">
+          <p>{t("games.unlinkConfirm")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => void withdrawLinks()} className={small}>{t("games.unlink")}</button>
+            <button type="button" disabled={busy} onClick={() => setWithdrawAsk(false)} className={small}>{t("dlg.notNow")}</button>
+          </div>
+        </div>}
+        {cancelAsk && <CancelAsk t={t} g={g} act={act} close={() => setCancelAsk(false)} />}
+        {editing && <EditGame t={t} g={g} refresh={refresh} />}
+      </details>
     </div>
   );
 }

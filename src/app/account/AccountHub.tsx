@@ -881,7 +881,7 @@ function BookingCard({
         </p>
         {b.openGameId ? (
           <p>
-            <Link href={`/games?game=${b.openGameId}`} className="font-medium text-primary underline" data-testid={`carries-game-${b.code}`}>
+            <Link href={`/games/mine?game=${b.openGameId}`} className="font-medium text-primary underline" data-testid={`carries-game-${b.code}`}>
               {(b.openGamePlayers ?? 0) > 0 ? t("bw.gamePlayers", { n: b.openGamePlayers ?? 0 }) : t("bw.game")}
             </Link>
           </p>
@@ -914,7 +914,7 @@ function BookingCard({
       {onChanged && b.classId === null && gameMoves && (
         <div className="mt-3">
           <p className="text-sm text-fg-muted">{t("bw.moveGameNote")}</p>
-          <ButtonLink href={`/games?game=${b.openGameId}`} variant="secondary" size="lg" full className="mt-2" data-testid={`move-game-${b.code}`}>
+          <ButtonLink href={`/games/mine?game=${b.openGameId}`} variant="secondary" size="lg" full className="mt-2" data-testid={`move-game-${b.code}`}>
             {t("bw.moveGame")}
           </ButtonLink>
         </div>
@@ -958,7 +958,7 @@ function BookingCard({
         ))}
       {/* The host's way in to finding players, only where opening a game on it would be accepted (docs/features/matchmaking.md#hosting-and-joining). */}
       {hostable && !b.openGameId && (
-        <ButtonLink href={`/games?booking=${encodeURIComponent(b.code)}`} variant="quiet" size="lg" full className="mt-2" data-testid={`open-to-players-${b.code}`}>
+        <ButtonLink href={`/games/host?booking=${encodeURIComponent(b.code)}`} variant="quiet" size="lg" full className="mt-2" data-testid={`open-to-players-${b.code}`}>
           {t("games.openThisBooking")}
         </ButtonLink>
       )}

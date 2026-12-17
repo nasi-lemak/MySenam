@@ -246,7 +246,7 @@ describe("the confirmation", () => {
     await act(async () => void fireEvent.submit(form));
     await settle(0);
     const dialog = screen.getByRole("dialog", { name: "Booking confirmed!" });
-    expect(within(dialog).getByRole("link", { name: /Find players or invite your group/ }).getAttribute("href")).toBe("/games?booking=MS-AAAAA1");
+    expect(within(dialog).getByRole("link", { name: /Find players or invite your group/ }).getAttribute("href")).toBe("/games/host?booking=MS-AAAAA1");
   });
 
   it("booked to host a game (/games' Book a court to host, ?host=1), leads straight on to hosting it (docs/features/matchmaking.md#hosting-where-it-starts-and-what-it-costs)", async () => {
@@ -257,7 +257,7 @@ describe("the confirmation", () => {
       await act(async () => void fireEvent.submit(form));
       await settle(0);
       const link = within(screen.getByRole("dialog", { name: "Booking confirmed!" })).getByTestId("find-players");
-      expect(link.getAttribute("href")).toBe("/games?booking=MS-AAAAA1");
+      expect(link.getAttribute("href")).toBe("/games/host?booking=MS-AAAAA1");
       expect(link.textContent).toContain("Open this booking to players");
       expect(link.className).toContain("min-h-11");
     } finally {

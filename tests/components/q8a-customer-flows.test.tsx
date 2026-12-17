@@ -264,7 +264,7 @@ describe("My Booking, signed in", () => {
     route = (u) => (u.startsWith("/api/bookings?") ? json(confirmed) : undefined);
     await show(<MyBookingClient start={myBookingStartOf({ mine: [soon] })} />);
     await act(async () => void screen.getByTestId("my-booking-MS-SOON01").click());
-    expect(screen.getByTestId("find-players").getAttribute("href")).toBe("/games?booking=MS-SOON01");
+    expect(screen.getByTestId("find-players").getAttribute("href")).toBe("/games/host?booking=MS-SOON01");
   });
 
   it("points to the account page, where everything for the account is, and keeps its own list for the emails' links", async () => {
@@ -284,7 +284,9 @@ describe("My Booking, signed in", () => {
     await act(async () => void screen.getByTestId("my-booking-MS-SOON01").click());
     expect(screen.queryByTestId("my-booking-to-account")).toBeNull();
     expect(screen.getByText("Lesson with Ravi · Court 1")).toBeTruthy();
-    expect(screen.getByTestId("move-game").getAttribute("href")).toBe("/games?game=9");
+    expect(screen.getByTestId("move-game").getAttribute("href")).toBe("/games/mine?game=9");
+    expect(screen.getByTestId("manage-booking-game").getAttribute("href")).toBe("/games/mine?game=9");
+    expect(screen.queryByTestId("find-players")).toBeNull();
     expect(screen.queryByRole("button", { name: "Change date or time" })).toBeNull();
   });
 

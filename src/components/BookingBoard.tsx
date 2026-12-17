@@ -2873,7 +2873,7 @@ function ConfirmationModal({
         {/* The court booked on the account: a tap from finding players or inviting a group, each answering in or out. */}
         {confirmation.signedIn && !booking.classId && !booking.participantId && !isGroup && (
           <a
-            href={`/games?booking=${encodeURIComponent(booking.code)}${againIntent() ? `&again=${againIntent()}` : ""}`}
+            href={`/games/host?booking=${encodeURIComponent(booking.code)}${againIntent() ? `&again=${againIntent()}` : ""}`}
             className={`mt-4 block rounded-lg px-3 py-2 text-center text-sm font-semibold ${
               // Booked to host a game ("Book a court to host" on /games, `?host=1`): the way on, said as such.
               hostingIntent() ? "min-h-11 bg-primary text-white hover:bg-primary-hover" : "border border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100"

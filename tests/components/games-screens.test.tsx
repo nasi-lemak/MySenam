@@ -127,6 +127,7 @@ describe("the /games page, signed out", () => {
     expect(row.className).toContain("justify-between");
     expect(row.textContent).toContain("RM12.50 each");
     expect(row.lastElementChild).toBe(screen.getByTestId("game-action-12"));
+    screen.getByTestId("game-discovery-more").setAttribute("open", "");
     for (const name of ["Groups", "My teams"]) expect(screen.getByRole("link", { name }).className).toContain("whitespace-nowrap");
     expect(screen.getByRole("link", { name: "Groups" }).parentElement!.className).toContain("flex-wrap");
   });
@@ -248,9 +249,10 @@ describe("the /games page, signed in", () => {
     expect(label(12)).toEqual(["Ask to join", "Ask to join with a friend"]);
     expect(label(13)).toEqual(["Join", "Join with a friend"]);
     expect(label(14)).toEqual(["Join the waiting list"]);
-    expect(within(screen.getByTestId("game-15")).getByText("Your game")).toBeTruthy();
+    expect(within(screen.getByTestId("game-15")).getByRole("link", { name: /Your game/ }).getAttribute("href")).toBe("/games/mine?game=15");
     expect(within(screen.getByTestId("game-16")).getByText(/Asked: waiting for Aina/)).toBeTruthy();
     expect(label(16)).toEqual(["Withdraw"]);
+    screen.getByTestId("game-discovery-more").setAttribute("open", "");
     expect(screen.getByRole("link", { name: "Playing preferences" })).toBeTruthy();
   });
 
@@ -287,6 +289,9 @@ describe("the /games page, signed in", () => {
     await settle();
     fireEvent.click(screen.getByRole("button", { name: "Ask to join with a friend" }));
     expect(screen.getByTestId("pair-13").textContent).toContain("Two places · Free to join ·");
+    cleanup();
+    render(<GamesPage manageOnly />);
+    await settle();
     const line = screen.getByTestId("friend-19");
     expect(line.textContent).toContain("Your friend's place is kept until");
     fireEvent.click(within(line).getByRole("button", { name: "Withdraw my friend's invitation" }));
@@ -310,7 +315,7 @@ describe("the /games page, signed in", () => {
         emailInvites: [{ id: 6, expiresAt: "2026-12-01 10:00:00", pairOf: 104 }],
       }),
     ];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const hosted = screen.getByTestId("hosted-15");
     expect(within(hosted).getByText(/Bala · with a friend · wants to join/)).toBeTruthy();
@@ -348,7 +353,7 @@ describe("the /games page, signed in", () => {
     ];
     routes["POST /api/games/15/players/101"] = { body: { ok: true } };
     routes["POST /api/games/15"] = { body: { ok: true } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const hosted = screen.getByTestId("hosted-15");
     expect(within(hosted).getByText(/2 of 4 players, host included/)).toBeTruthy();
@@ -377,7 +382,7 @@ describe("the /games page, signed in", () => {
       game({ id: 17, date: yesterday, venueName: "Played Hall", mine: { playerId: 9, status: "requested", paid: false, expiresAt: null } }),
       game({ id: 18, venueName: "Coming Hall", mine: { playerId: 10, status: "requested", paid: false, expiresAt: null } }),
     ];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     // Still to come: the request is answered as before; the game that has started is out of the way, not listed as waiting.
     expect(within(screen.getByTestId("hosted-16")).getByRole("button", { name: "Accept" })).toBeTruthy();
@@ -401,7 +406,7 @@ describe("the /games page, signed in", () => {
 
   it("tells a player in a game with no online payment to pay their share at the venue", async () => {
     mine.playing = [game({ id: 17, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null } })];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const playing = screen.getByTestId("playing-17");
     expect(within(playing).getByText("Pay your RM12.50 share at the venue")).toBeTruthy();
@@ -411,7 +416,7 @@ describe("the /games page, signed in", () => {
   it("says shares are closed on a game whose court is paid in full, and offers no payment, nor the host to pay (B113)", async () => {
     mine.playing = [game({ id: 17, courtPaid: true, payOnline: true, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null } })];
     mine.hosting = [game({ id: 15, yours: true, courtPaid: true, joined: 2, players: [] })];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const playing = screen.getByTestId("playing-17");
     expect(within(playing).getByTestId("court-paid-17").textContent).toBe("Court paid: no share to pay");
@@ -431,8 +436,9 @@ describe("the /games page, signed in", () => {
         ],
       },
     };
+    routes["/api/games/hostable"] = { body: { codes: ["MS-OPEN1"] } };
     routes["POST /api/games"] = { body: { ok: true } };
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     const booking = screen.getByLabelText("Booking") as HTMLSelectElement;
     expect([...booking.options].map((o) => o.value)).toEqual(["MS-OPEN1"]);
@@ -457,7 +463,7 @@ describe("the /games page, signed in", () => {
       intensity: "any",
       adultsOnly: true,
     });
-    expect(screen.getByText("Your game is open. Players can find it now.")).toBeTruthy();
+    expect(screen.getByText("Your private game is open. Invite the people you want to play with.")).toBeTruthy();
   });
 
   it("looks for as many as a team sport's game takes, and says what the level wanted means for it", async () => {
@@ -468,7 +474,8 @@ describe("the /games page, signed in", () => {
         ],
       },
     };
-    render(<GamesPage />);
+    routes["/api/games/hostable"] = { body: { codes: ["MS-PITCH"] } };
+    render(<GamesPage hostOnly />);
     await settle();
     expect((screen.getByLabelText("Players wanted") as HTMLInputElement).max).toBe("21");
     fireEvent.change(screen.getByLabelText("Level"), { target: { value: "advanced" } });
@@ -509,7 +516,7 @@ describe("the /games page, signed in", () => {
       },
     };
     routes["/api/games/hostable"] = { body: { codes: [], notHostable: [{ code: "MS-SPLIT", error: "This booking is split with friends, so a game cannot be opened on it." }] } };
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     const why = screen.getByTestId("not-hostable");
     expect(why.textContent).toContain("Arena PJ, Court 1");
@@ -523,7 +530,7 @@ describe("the /games page, signed in", () => {
 
   it("with no bookings at all, leads to the search for a court, carrying the wish to host through it (B127)", async () => {
     routes["/api/games/hostable"] = { body: { codes: [], notHostable: [] } };
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     expect(screen.queryByTestId("not-hostable")).toBeNull();
     expect(screen.getByTestId("book-to-host").getAttribute("href")).toBe("/search?host=1");
@@ -538,7 +545,7 @@ describe("the /games page, signed in", () => {
         move: { id: 3, kind: "proposal", status: "pending", from: { date: day, startMin: 1200, endMin: 1320, courtName: "Court 2" }, to: { date: day, startMin: 1260, endMin: 1380, courtName: "Court 2" }, reason: null, expiresAt, waitingFor: 1 },
       }),
     ];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const card = screen.getByTestId("playing-19");
     const more = within(card).getByTestId("safety-more");

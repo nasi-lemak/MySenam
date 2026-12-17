@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import GamesPage from "../../src/app/games/GamesClient";
 import type { GamePlayer, OpenGame } from "../../src/lib/games";
@@ -122,7 +122,7 @@ describe("the host's roll call", () => {
         players: [p(1, "Bala", "accepted"), p(2, "Chen", "left"), p(3, "Dara", "invited"), p(4, "Eli", "waitlisted"), p(5, "Fay", "left", false)],
       }),
     ];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const hosted = screen.getByTestId("hosted-15");
     expect(within(hosted).getByTestId("roll-call").textContent).toBe("Roll call to Tuesday Smashers: 1 in · 1 out · 1 not answered yet · 1 waiting");
@@ -134,7 +134,7 @@ describe("the host's roll call", () => {
 
   it("says when a weekly date's roll call goes, before it has", async () => {
     mine.hosting = [game({ id: 16, yours: true, seriesId: 3, rollCall: { groupId: 7, groupName: "Tuesday Smashers", groupPublic: true, sentAt: null }, players: [] })];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     expect(within(screen.getByTestId("hosted-16")).getByTestId("roll-call").textContent).toBe("Roll call to Tuesday Smashers goes out 6 days before.");
     expect(within(screen.getByTestId("hosted-16")).queryByText("Nobody has asked yet.")).toBeNull();
@@ -145,7 +145,7 @@ describe("a member answering", () => {
   it("answers I'm in or I'm out to the group's roll call", async () => {
     mine.playing = [game({ id: 17, mine: { playerId: 9, status: "invited", paid: false, expiresAt: null }, rollCall: { groupId: 7, groupName: "Tuesday Smashers", groupPublic: true, sentAt: "x" } })];
     routes["POST /api/games/17"] = { body: { ok: true } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const card = screen.getByTestId("playing-17");
     expect(within(card).getByText(/Tuesday Smashers: are you in\?/)).toBeTruthy();
@@ -162,7 +162,7 @@ describe("a member answering", () => {
   it("once out, may say I'm in after all, with nothing to leave", async () => {
     mine.playing = [game({ id: 18, mine: { playerId: 9, status: "left", paid: false, expiresAt: null }, rollCall: { groupId: 7, groupName: "Tuesday Smashers", groupPublic: true, sentAt: "x" } })];
     routes["POST /api/games/18"] = { body: { ok: true } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const card = screen.getByTestId("playing-18");
     expect(within(card).getByText(/You said you're out/)).toBeTruthy();
@@ -176,7 +176,7 @@ describe("a member answering", () => {
 
   it("an ordinary invitation keeps its own words", async () => {
     mine.playing = [game({ id: 19, mine: { playerId: 9, status: "invited", paid: false, expiresAt: null } })];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const card = screen.getByTestId("playing-19");
     expect(within(card).getByRole("button", { name: "Say yes" })).toBeTruthy();
@@ -192,8 +192,9 @@ describe("opening a game with a group", () => {
 
   it("offers only the groups the player is in, and sends the one chosen", async () => {
     routes["/api/my/bookings"] = { body: { bookings } };
+    routes["/api/games/hostable"] = { body: { codes: bookings.map((b) => b.code) } };
     routes["POST /api/games"] = { body: { ok: true } };
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     const select = screen.getByLabelText("Invite a group") as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent)).toEqual(["No group", "Tuesday Smashers"]);
@@ -209,8 +210,9 @@ describe("opening a game with a group", () => {
   it("chooses the booking named in the address, and makes a weekly booking's group each week's", async () => {
     window.history.replaceState(null, "", "/games?booking=ms-week1");
     routes["/api/my/bookings"] = { body: { bookings } };
+    routes["/api/games/hostable"] = { body: { codes: bookings.map((b) => b.code) } };
     routes["POST /api/games/series"] = { body: { ok: true } };
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     expect((screen.getByLabelText("Booking") as HTMLSelectElement).value).toBe("MS-WEEK1");
     fireEvent.click(screen.getByLabelText("Every week (this booking repeats weekly)"));
@@ -229,12 +231,16 @@ describe("opening a game with a group", () => {
     };
     routes["GET /api/groups?mine=1"] = { body: { groups: [{ id: 40, name: "Old crowd", status: "active", mine: { memberId: 4, role: "member", status: "member" } }] } };
     routes["/api/my/bookings"] = { body: { bookings } };
+    routes["/api/games/hostable"] = { body: { codes: bookings.map((b) => b.code) } };
     mine.hosting = [game({ id: 15, yours: true, players: [] })];
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     const select = screen.getByLabelText("Invite a group") as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent)).toEqual(["No group", "Old crowd"]);
     // A hosted game's *Invite a group* reads the same.
+    cleanup();
+    render(<GamesPage manageOnly />);
+    await settle();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Invite a group" }));
     });
@@ -247,7 +253,8 @@ describe("opening a game with a group", () => {
   it("asks nothing about groups of a player in none", async () => {
     routes["/api/groups"] = { body: { groups: [] } };
     routes["/api/my/bookings"] = { body: { bookings } };
-    render(<GamesPage />);
+    routes["/api/games/hostable"] = { body: { codes: bookings.map((b) => b.code) } };
+    render(<GamesPage hostOnly />);
     await settle();
     expect(screen.queryByLabelText("Invite a group")).toBeNull();
   });
@@ -257,7 +264,7 @@ describe("a weekly game's group", () => {
   it("is shown and changed on the weekly game", async () => {
     routes["/api/games/series"] = { body: { series: [{ id: 3, title: "Tuesday nights", group: { id: 7, name: "Tuesday Smashers" }, games: [game({ seriesId: 3 })] }] } };
     routes["POST /api/games/series/3"] = { body: { ok: true } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const select = screen.getByTestId("weekly-group-3") as HTMLSelectElement;
     expect(select.value).toBe("7");
@@ -277,7 +284,7 @@ describe("sharing on WhatsApp", () => {
       game({ id: 16, yours: true, rollCall: { groupId: 8, groupName: "Quiet ones", groupPublic: false, sentAt: "2026-11-21 08:00:00" }, players: [] }),
       game({ id: 17, yours: true, status: "closed", rollCall: { groupId: 7, groupName: "Tuesday Smashers", groupPublic: true, sentAt: "2026-11-21 08:00:00" }, players: [] }),
     ];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const share = within(screen.getByTestId("hosted-15")).getByTestId("roll-call-share");
     expect(share.getAttribute("href")!.startsWith("https://wa.me/?text=")).toBe(true);
@@ -325,7 +332,7 @@ describe("sharing on WhatsApp", () => {
   it("the host posts a game's link: where and when, places left, the link and its code", async () => {
     mine.hosting = [game({ id: 21, yours: true, spots: 4, joined: 1, players: [] })];
     routes["POST /api/games/21"] = { body: { ok: true, url: "https://mysenam.com/games?game=21&link=SECRET", code: "K7Q4-MXR2", expiresAt: "2026-11-24 20:00:00" } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     await act(async () => {
       fireEvent.click(within(screen.getByTestId("hosted-21")).getByRole("button", { name: "Make a link" }));
@@ -344,7 +351,7 @@ describe("a player passing on a listed game", () => {
       game({ id: 31, visibility: "public", mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null } }),
       game({ id: 32, visibility: "private", mine: { playerId: 10, status: "accepted", paid: false, expiresAt: null } }),
     ];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const text = new URL(screen.getByTestId("game-share-31").getAttribute("href")!).searchParams.get("text")!;
     expect(text).toContain(`Ask to join: ${window.location.origin}/games?game=31`);

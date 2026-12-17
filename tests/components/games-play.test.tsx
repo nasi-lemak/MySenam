@@ -199,13 +199,13 @@ describe("the choices in the address", () => {
     await settle();
     expect(screen.getByText("No open games match. Open your own booking and players will find you.")).toBeTruthy();
     const host = within(screen.getByTestId("empty-state")).getByRole("link", { name: "Sign in to host a game" });
-    expect(host.getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games#open-game")}`);
+    expect(host.getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games/host")}`);
   });
 });
 
 describe("the sport /games opens on (decision D2)", () => {
   it("is the server's default when the address names no sport: shown at once, written into the address in place", async () => {
-    window.history.replaceState(null, "", "/games?date=" + day + "#open-game");
+    window.history.replaceState(null, "", "/games?date=" + day);
     routes["/api/games"] = { body: { games: [game()], days: null, signedIn: false } };
     const before = window.history.length;
     render(<GamesPage defaultSport="badminton" />);
@@ -213,7 +213,7 @@ describe("the sport /games opens on (decision D2)", () => {
     // The first load already asks for the default: nothing loads for all sports and then switches.
     expect(gameCalls()).toEqual([`/api/games?sport=badminton&date=${day}`]);
     expect(window.location.search).toBe(`?sport=badminton&date=${day}`);
-    expect(window.location.hash).toBe("#open-game");
+    expect(window.location.hash).toBe("");
     expect(window.history.length).toBe(before);
     expect(screen.getByRole("button", { name: /Badminton/ }).className).toContain("bg-brand-600");
   });
@@ -236,11 +236,21 @@ describe("the sport /games opens on (decision D2)", () => {
 });
 
 describe("Host a game", () => {
+  it("keeps legacy anchor links focused and preserves the booking query for sign-in", async () => {
+    window.history.replaceState(null, "", "/games?booking=MS-OLD#open-game");
+    routes["/api/my/games"] = { status: 401, body: {} };
+    render(<GamesPage />);
+    await settle();
+    expect(screen.getByTestId("host-game-page")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sign in to host a game" }).getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games/host?booking=MS-OLD")}`);
+    expect(gameCalls()).toEqual([]);
+  });
+
   it("sends somebody signed out to sign in and back to the form; somebody signed in straight to it", async () => {
     routes["/api/games"] = { body: { games: [game()], signedIn: false } };
     render(<GamesPage />);
     await settle();
-    expect(screen.getByTestId("host-game").getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games#open-game")}`);
+    expect(screen.getByTestId("host-game").getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games/host")}`);
     cleanup();
     routes["/api/games"] = { body: { games: [game()], signedIn: true } };
     routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
@@ -258,7 +268,17 @@ describe("Host a game", () => {
     routes["/api/games/hostable"] = { body: { codes: ["MS-OK"] } };
     render(<GamesPage />);
     await settle();
-    expect(screen.getByTestId("host-game").getAttribute("href")).toBe("#open-game");
+    expect(screen.getByTestId("host-game").getAttribute("href")).toBe("/games/host");
+    expect(screen.getByTestId("my-games-link").getAttribute("href")).toBe("/games/mine");
+    expect(screen.queryByTestId("open-game")).toBeNull();
+    cleanup();
+    calls = [];
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect(screen.getByTestId("host-game-page")).toBeTruthy();
+    expect(gameCalls()).toEqual([]);
+    expect(screen.queryByTestId("host-game")).toBeNull();
+    expect(screen.getByTestId("host-more-options").hasAttribute("open")).toBe(false);
     const booking = screen.getByLabelText("Booking") as HTMLSelectElement;
     expect([...booking.options].map((o) => o.value)).toEqual(["MS-OK"]);
     // The cost, worked out from the form: RM40 court, three players wanted at RM10 each (the even split).
@@ -269,6 +289,37 @@ describe("Host a game", () => {
     expect(cost.textContent).toContain("If every place fills, your part is RM10.00.");
     expect(cost.textContent).toContain("Places left empty are yours: each adds RM10.00 to your part");
     expect(cost.textContent).toContain("Nobody pays you: shares go to the venue.");
+    routes["POST /api/games"] = { body: { game: game({ id: 42 }) } };
+    await act(async () => fireEvent.submit(screen.getByTestId("open-game").querySelector("form")!));
+    await settle();
+    expect(screen.getByTestId("host-success-actions").querySelector("a")?.getAttribute("href")).toBe("/games/mine?game=42");
+    expect(screen.queryByTestId("open-game")).toBeNull();
+  });
+
+  it("does not silently choose another booking when the named booking is unavailable", async () => {
+    window.history.replaceState(null, "", "/games/host?booking=MS-GONE");
+    routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    routes["/api/my/bookings"] = { body: { bookings: [{ code: "MS-OTHER", date: day, startHour: 19, endHour: 21, status: "confirmed", totalPrice: 40, classId: null, courtName: "Court 1", venueName: "Arena PJ", venueTimeZone: "Asia/Kuala_Lumpur", sport: "badminton" }] } };
+    routes["/api/games/hostable"] = { body: { codes: ["MS-OTHER"] } };
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect(screen.getByTestId("named-booking-unavailable")).toBeTruthy();
+    expect(screen.queryByLabelText("Booking")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Find players" })).toBeNull();
+  });
+
+  it("waits for server eligibility and allows a retry without offering unchecked bookings", async () => {
+    routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    routes["/api/my/bookings"] = { body: { bookings: [{ code: "MS-OK", date: day, startHour: 19, endHour: 21, status: "confirmed", totalPrice: 40, classId: null, courtName: "Court 1", venueName: "Arena PJ", venueTimeZone: "Asia/Kuala_Lumpur", sport: "badminton" }] } };
+    routes["/api/games/hostable"] = { status: 503, body: {} };
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect(screen.getByTestId("host-bookings-error")).toBeTruthy();
+    expect(screen.queryByLabelText("Booking")).toBeNull();
+    routes["/api/games/hostable"] = { body: { codes: ["MS-OK"] } };
+    await act(async () => fireEvent.click(within(screen.getByTestId("host-bookings-error")).getByRole("button")));
+    await settle();
+    expect((screen.getByLabelText("Booking") as HTMLSelectElement).value).toBe("MS-OK");
   });
 
   it("says a free game is free, and the host's part is the court", () => {
@@ -317,8 +368,9 @@ describe("a court already paid in full (B113)", () => {
     };
     routes["/api/games"] = { body: { games: [], signedIn: true } };
     routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    routes["/api/games/hostable"] = { body: { codes: ["MS-PAID1"] } };
     routes["POST /api/games"] = { body: { ok: true } };
-    render(<GamesPage />);
+    render(<GamesPage hostOnly />);
     await settle();
     await settle();
     const share = screen.getByLabelText(/Each player pays/) as HTMLInputElement;
@@ -433,5 +485,103 @@ describe("Have an invitation code?", () => {
     render(<GamesPage />);
     await settle();
     expect(screen.getByTestId("invite-code")).toBeTruthy();
+  });
+});
+
+describe("task-focused discovery", () => {
+  it("leaves personal games and weekly tools in their workspace; recommendations are on demand", async () => {
+    routes["/api/games"] = { body: { games: [game()], signedIn: true } };
+    routes["/api/my/levels"] = { body: { levels: {} } };
+    routes["/api/my/games"] = { body: { hosting: [game({ id: 77, yours: true })], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    routes["/api/games/series"] = { body: { series: [] } };
+    routes["/api/games/recommended"] = { body: { games: [], excluded: {}, basis: { hasPoint: false, area: null, levels: {} } } };
+    render(<GamesPage />);
+    await settle();
+    expect(screen.getByTestId("game-12")).toBeTruthy();
+    expect(screen.queryByTestId("hosted-77")).toBeNull();
+    expect(screen.queryByTestId("weekly-games")).toBeNull();
+    expect(calls.some((c) => c.url === "/api/my/games" || c.url === "/api/games/series" || c.url.startsWith("/api/games/recommended"))).toBe(false);
+    expect(screen.getByTestId("my-games-link").getAttribute("href")).toBe("/games/mine");
+    await act(async () => fireEvent.click(within(screen.getByTestId("suggestions-disclosure")).getByRole("button", { name: "Suggested for you" })));
+    await settle();
+    expect(screen.getByTestId("suggested")).toBeTruthy();
+  });
+
+  it("opens just the owned game on a legacy shared address", async () => {
+    window.history.replaceState(null, "", "/games?game=77");
+    routes["/api/games"] = { body: { games: [], signedIn: true } };
+    routes["/api/my/levels"] = { body: { levels: {} } };
+    routes["/api/my/games"] = { body: { hosting: [game({ id: 77, yours: true }), game({ id: 78, yours: true })], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    render(<GamesPage />);
+    await settle();
+    expect(screen.getByTestId("hosted-77")).toBeTruthy();
+    expect(screen.queryByTestId("hosted-78")).toBeNull();
+    expect(calls.some((c) => c.url === "/api/games/series")).toBe(false);
+  });
+});
+
+describe("booking recommendations for hosting", () => {
+  const booked = (code: string, sport: "badminton" | "pickleball", startHour: number) => ({
+    code, sport, date: day, startHour, endHour: startHour + 1, status: "confirmed", totalPrice: 40,
+    classId: null, courtName: code, venueName: "Arena PJ", venueTimeZone: "Asia/Kuala_Lumpur",
+  });
+  function setup(bookings: ReturnType<typeof booked>[], codes = bookings.map((b) => b.code)) {
+    routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    routes["/api/my/bookings"] = { body: { bookings } };
+    routes["/api/games/hostable"] = { body: { codes } };
+  }
+
+  it("recommends the soonest eligible booking for the selected sport, not the API's first row", async () => {
+    window.history.replaceState(null, "", "/games/host?sport=badminton");
+    setup([booked("MS-LATE", "badminton", 21), booked("MS-OTHER", "pickleball", 8), booked("MS-NEXT", "badminton", 18), booked("MS-REFUSED", "badminton", 9)], ["MS-LATE", "MS-OTHER", "MS-NEXT"]);
+    render(<GamesPage hostOnly />);
+    await settle();
+    const picker = screen.getByLabelText("Booking") as HTMLSelectElement;
+    expect(picker.value).toBe("MS-NEXT");
+    expect([...picker.options].map((o) => o.value)).toEqual(["MS-NEXT", "MS-LATE", "MS-OTHER"]);
+    expect(screen.getByTestId("host-selected-booking").textContent).toContain("Your next eligible Badminton booking.");
+    fireEvent.change(screen.getByLabelText(/Each player pays/), { target: { value: "7.5" } });
+    fireEvent.change(picker, { target: { value: "MS-LATE" } });
+    expect((screen.getByLabelText(/Each player pays/) as HTMLInputElement).value).toBe("");
+    expect(screen.getByTestId("host-selected-booking").textContent).toContain("Selected booking");
+  });
+
+  it("does not substitute another sport automatically", async () => {
+    window.history.replaceState(null, "", "/games/host?sport=badminton");
+    setup([booked("MS-OTHER", "pickleball", 18)]);
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect(screen.getByTestId("host-other-sports")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Find players" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Book a Badminton court to host" }).getAttribute("href")).toBe("/search?sport=badminton&host=1");
+    fireEvent.change(screen.getByLabelText("Use another booking"), { target: { value: "MS-OTHER" } });
+    expect(screen.getByTestId("host-selected-booking").textContent).toContain("Pickleball");
+    expect(screen.getByRole("button", { name: "Find players" })).toBeTruthy();
+  });
+
+  it("preserves an explicitly named eligible booking even if another is earlier or matches the sport", async () => {
+    window.history.replaceState(null, "", "/games/host?sport=badminton&booking=ms-chosen");
+    setup([booked("MS-EARLY", "badminton", 8), booked("MS-CHOSEN", "pickleball", 19)]);
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect((screen.getByLabelText("Booking") as HTMLSelectElement).value).toBe("MS-CHOSEN");
+    expect(screen.getByTestId("host-selected-booking").textContent).toContain("Selected booking");
+  });
+});
+
+describe("discovery partial failure", () => {
+  it("does not mistake a failed shared-game lookup for an invalid invitation", async () => {
+    window.history.replaceState(null, "", "/games?game=77&link=secret");
+    routes["/api/games"] = { body: { games: [], signedIn: false } };
+    routes["/api/games/77"] = { status: 503, body: {} };
+    render(<GamesPage />);
+    await settle();
+    expect(screen.getByTestId("discovery-load-error")).toBeTruthy();
+    expect(screen.queryByTestId("shared-missing")).toBeNull();
+    routes["/api/games/77"] = { body: { game: game({ id: 77 }) } };
+    await act(async () => fireEvent.click(within(screen.getByTestId("discovery-load-error")).getByRole("button")));
+    await settle();
+    expect(screen.getByTestId("shared-game")).toBeTruthy();
+    expect(screen.queryByTestId("discovery-load-error")).toBeNull();
   });
 });

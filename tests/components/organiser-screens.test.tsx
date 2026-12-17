@@ -7,7 +7,7 @@ import type { GamePlayer, OpenGame } from "../../src/lib/games";
 import { addDays, todayISO } from "../../src/lib/time";
 
 /**
- * A regular group's organiser on `/games` (docs/features/matchmaking.md): the roll call's reminder and its tally on
+ * A regular group's organiser on `/games/mine` (docs/features/matchmaking.md): the roll call's reminder and its tally on
  * WhatsApp, calling off a date only once asked, the week at a glance, changing a game, and carrying a weekly game on.
  */
 
@@ -112,7 +112,7 @@ describe("the roll call's reminder and tally", () => {
   it("reminds those who have not answered in one tap, and then says when it did", async () => {
     mine.hosting = [game({ id: 15, joined: 2, rollCall, players: [p(1, "Bala", "accepted"), p(2, "Chong", "accepted"), p(3, "Devi", "invited"), p(4, "Eng", "invited")] })];
     routes["POST /api/games/15"] = { body: { ok: true, reminded: 2, at: "2026-11-21 04:00:00" } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const card = screen.getByTestId("hosted-15");
     const nudge = within(card).getByTestId("roll-call-nudge");
@@ -125,7 +125,7 @@ describe("the roll call's reminder and tally", () => {
 
   it("offers no second reminder: the host sees when it went, in the venue's time", async () => {
     mine.hosting = [game({ id: 15, rollCall: { ...rollCall, nudgedAt: "2026-11-21 04:00:00" }, players: [p(3, "Devi", "invited")] })];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const card = screen.getByTestId("hosted-15");
     expect(within(card).queryByTestId("roll-call-nudge")).toBeNull();
@@ -135,7 +135,7 @@ describe("the roll call's reminder and tally", () => {
 
   it("puts how many are in and the places left in the WhatsApp post, never a name", async () => {
     mine.hosting = [game({ id: 15, spots: 8, joined: 6, held: 1, rollCall, players: [p(1, "Bala", "accepted"), p(3, "Devi", "invited")] })];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const text = textOf(within(screen.getByTestId("hosted-15")).getByTestId("roll-call-share"));
     expect(text).toContain("6 in, 1 place left");
@@ -154,7 +154,7 @@ describe("calling off one date", () => {
       }),
     ];
     routes["POST /api/games/15"] = { body: { game: game({ id: 15, status: "cancelled" }) } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const tools = screen.getByTestId("host-tools-15");
     await act(async () => fireEvent.click(within(tools).getByRole("button", { name: "Call it off" })));
@@ -175,7 +175,7 @@ describe("calling off one date", () => {
 
   it("says nobody is told where nobody has joined", async () => {
     mine.hosting = [game({ id: 15, players: [] })];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     await act(async () => fireEvent.click(within(screen.getByTestId("host-tools-15")).getByRole("button", { name: "Call it off" })));
     expect(screen.getByTestId("cancel-ask-15").textContent).toContain("Nobody has joined or asked yet, so nobody is told.");
@@ -192,7 +192,7 @@ describe("the week at a glance", () => {
       game({ id: 33, seriesId: 4, date: addDays(day, 14), status: "cancelled" }),
       game({ id: 40, date: addDays(day, 1), joined: 0, share: 0 }),
     ];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     // The next date in full: in, paid, still owed (one unpaid at RM5).
     expect(screen.getByTestId("glance-31").textContent).toBe("3 in · 2 paid · RM5.00 still owed");
@@ -212,9 +212,9 @@ describe("the week at a glance", () => {
   });
 
   it("opens a later date the address picks out", async () => {
-    window.history.replaceState(null, "", "/games?game=32");
+    window.history.replaceState(null, "", "/games/mine?game=32");
     mine.hosting = [game({ id: 31, seriesId: 4, date: day }), game({ id: 32, seriesId: 4, date: addDays(day, 7) })];
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     expect(screen.getByTestId("hosted-32")).toBeTruthy();
     expect(screen.queryByTestId("hosted-line-32")).toBeNull();
@@ -225,7 +225,7 @@ describe("changing a game", () => {
   it("sends places, share, level and note, for this and later dates of a weekly game", async () => {
     mine.hosting = [game({ id: 31, seriesId: 4, spots: 8, share: 5, note: "Bring water" })];
     routes["POST /api/games/31"] = { body: { game: game({ id: 31 }), later: { changed: 2, skipped: [{ date: addDays(day, 14), reason: "Somebody has paid their share, or is paying it: the share stays as it is." }] } } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     await act(async () => fireEvent.click(within(screen.getByTestId("host-tools-31")).getByRole("button", { name: "Change details" })));
     const form = screen.getByTestId("edit-game-31");
@@ -250,7 +250,7 @@ describe("changing a game", () => {
       status: 409,
       body: { error: "1 player is in or holds a place already: no fewer places than that.", code: "GAME_EDIT_FEWER", vars: { n: 1 } },
     };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     await act(async () => fireEvent.click(within(screen.getByTestId("host-tools-31")).getByRole("button", { name: "Change details" })));
     const form = screen.getByTestId("edit-game-31");
@@ -273,7 +273,7 @@ describe("a weekly game carried on", () => {
         weeklyBookings: [],
       },
     };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const weekly = screen.getByTestId("weekly-games");
     expect(within(weekly).getByRole("link", { name: "Book the next 8 weeks" }).getAttribute("href")).toBe(link);
@@ -291,7 +291,7 @@ describe("a weekly game carried on", () => {
       },
     };
     routes["POST /api/games/series/4"] = { body: { series: {}, skipped: [] } };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     const weekly = screen.getByTestId("weekly-games");
     // Run out: no dates left, and the booking already made is what is offered, not another.
@@ -311,8 +311,109 @@ describe("a weekly game carried on", () => {
         weeklyBookings: [],
       },
     };
-    render(<GamesPage />);
+    render(<GamesPage manageOnly />);
     await settle();
     expect(screen.getByTestId("carry-on-4").textContent).toMatch(/^The next weeks, from .+, can be booked from .+\.$/);
+  });
+});
+
+describe("the focused personal games workspace", () => {
+  it("shows just the selected owned game and no discovery or other games", async () => {
+    window.history.replaceState(null, "", "/games/mine?game=32");
+    mine.hosting = [game({ id: 31 }), game({ id: 32 })];
+    mine.playing = [game({ id: 40 })];
+    render(<GamesPage manageOnly />);
+    await settle();
+    expect(screen.getByTestId("my-games-page")).toBeTruthy();
+    expect(screen.getByTestId("hosted-32")).toBeTruthy();
+    expect(screen.queryByTestId("hosted-31")).toBeNull();
+    expect(screen.queryByTestId("playing-40")).toBeNull();
+    expect(calls.some((c) => c.url.startsWith("/api/games?") || c.url === "/api/my/levels" || c.url === "/api/games/series")).toBe(false);
+  });
+
+  it("does not look up a game outside the player's own list", async () => {
+    window.history.replaceState(null, "", "/games/mine?game=99&link=private-token");
+    mine.hosting = [game({ id: 31 })];
+    render(<GamesPage manageOnly />);
+    await settle();
+    expect(screen.getByTestId("my-games-empty")).toBeTruthy();
+    expect(screen.queryByTestId("hosted-31")).toBeNull();
+    expect(calls.some((c) => c.url.startsWith("/api/games/99"))).toBe(false);
+  });
+
+  it("returns to the intended personal game after sign-in", async () => {
+    window.history.replaceState(null, "", "/games/mine?game=32");
+    routes["/api/my/games"] = { status: 401, body: {} };
+    render(<GamesPage manageOnly />);
+    await settle();
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(`/login?next=${encodeURIComponent("/games/mine?game=32")}`);
+    expect(calls.some((c) => c.url === "/api/games/series")).toBe(false);
+  });
+});
+
+describe("focused game recruitment", () => {
+  it("counts held places separately and keeps invitation and management options secondary", async () => {
+    window.history.replaceState(null, "", "/games/mine?game=31");
+    mine.hosting = [game({ id: 31, spots: 4, joined: 1, held: 1, players: [p(1, "Bala", "accepted"), p(2, "Devi", "requested")] })];
+    render(<GamesPage manageOnly />);
+    await settle();
+    const summary = screen.getByTestId("recruitment-summary");
+    expect(summary.textContent).toContain("2 spots left");
+    expect(summary.textContent).toContain("1 held");
+    expect(summary.textContent).toContain("1 awaiting approval");
+    expect(screen.getByTestId("recruit-invite-options").hasAttribute("open")).toBe(false);
+    expect(screen.getByTestId("recruit-management-options").hasAttribute("open")).toBe(false);
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("creates a link only on request, shares the true remaining places and clears it after confirmed withdrawal", async () => {
+    window.history.replaceState(null, "", "/games/mine?game=31");
+    mine.hosting = [game({ id: 31, spots: 4, joined: 1, held: 1 })];
+    routes["POST /api/games/31"] = (init) => JSON.parse(String(init?.body)).action === "link"
+      ? { body: { url: "https://example.test/games?game=31&link=abc", code: "ABCD", expiresAt: "2026-12-19T12:00:00Z" } }
+      : { body: { revoked: 1 } };
+    render(<GamesPage manageOnly />);
+    await settle();
+    expect(posts()).toHaveLength(0);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Make a link" })));
+    expect(textOf(screen.getByTestId("game-link-share"))).toContain("Places left: 2");
+    const management = screen.getByTestId("recruit-management-options");
+    management.setAttribute("open", "");
+    await act(async () => fireEvent.click(within(management).getByRole("button", { name: "Withdraw links" })));
+    expect(posts()).toHaveLength(1);
+    await act(async () => fireEvent.click(within(management).getAllByRole("button", { name: "Withdraw links" })[1]));
+    expect(posts()).toHaveLength(2);
+    expect(screen.queryByTestId("game-link")).toBeNull();
+  });
+
+  it("retains an email on a refused invitation instead of pretending it was sent", async () => {
+    window.history.replaceState(null, "", "/games/mine?game=31");
+    mine.hosting = [game({ id: 31 })];
+    routes["POST /api/games/31"] = { status: 409, body: { error: "Invitation refused." } };
+    render(<GamesPage manageOnly />);
+    await settle();
+    const options = screen.getByTestId("recruit-invite-options");
+    options.setAttribute("open", "");
+    const field = within(options).getByPlaceholderText("Invite by email") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "friend@example.test" } });
+    await act(async () => fireEvent.submit(field.closest("form")!));
+    expect(field.value).toBe("friend@example.test");
+    expect(screen.getByRole("alert").textContent).toContain("Invitation refused.");
+  });
+});
+
+describe("personal games partial failure", () => {
+  it("keeps valid personal games visible if weekly management fails and allows retry", async () => {
+    mine.hosting = [game({ id: 31 })];
+    routes["/api/games/series"] = { status: 503, body: {} };
+    render(<GamesPage manageOnly />);
+    await settle();
+    expect(screen.getByTestId("hosted-31")).toBeTruthy();
+    expect(screen.getByTestId("weekly-load-error")).toBeTruthy();
+    routes["/api/games/series"] = { body: { series: [], weeklyBookings: [] } };
+    await act(async () => fireEvent.click(within(screen.getByTestId("weekly-load-error")).getByRole("button")));
+    await settle();
+    expect(screen.queryByTestId("weekly-load-error")).toBeNull();
+    expect(screen.getByTestId("hosted-31")).toBeTruthy();
   });
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import "@/lib/phrases/games";
+
 import { PLAYER_PAGE, PLAYER_RECORD, PLAYER_PANEL, PLAYER_LINK } from "@/components/ui/player-surface";
 import { PlayerHeading } from "@/components/ui/PlayerHeading";
 import { readJson } from "@/lib/read-response";
@@ -713,8 +715,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           )}
           {/* One of the account's own courts still to come: a tap from finding players or inviting a group (lib/roll-call.ts). */}
           {signedIn && b.status === "confirmed" && !b.classId && !b.participantId && (mine ?? []).some((m) => m.code === b.code) && (
-            <Link href={`/games?booking=${encodeURIComponent(b.code)}`} className="mt-3 inline-block text-sm font-semibold text-brand-700 underline" data-testid="find-players">
-              👥 {t("done.findPlayers")}
+            <Link href={result.openGameId ? `/games/mine?game=${result.openGameId}` : `/games/host?booking=${encodeURIComponent(b.code)}`} className="mt-3 inline-block text-sm font-semibold text-brand-700 underline" data-testid={result.openGameId ? "manage-booking-game" : "find-players"}>
+              👥 {t(result.openGameId ? "games.manageGame" : "done.findPlayers")}
             </Link>
           )}
           {/* One of the account's own team-sport pitches still to come: look for an opposing team (components/Opponents.tsx). */}
@@ -898,7 +900,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               {b.classId === null && (result.openGamePlayers ?? 0) > 0 && result.openGameId ? (
                 <div className="mt-3">
                   <p className="text-sm text-fg-muted">{t("bw.moveGameNote")}</p>
-                  <ButtonLink href={`/games?game=${result.openGameId}`} variant="secondary" size="lg" full className="mt-2" data-testid="move-game">
+                  <ButtonLink href={signedIn && (mine ?? []).some((m) => m.code === b.code) ? `/games/mine?game=${result.openGameId}` : `/games?game=${result.openGameId}`} variant="secondary" size="lg" full className="mt-2" data-testid="move-game">
                     {t("bw.moveGame")}
                   </ButtonLink>
                 </div>

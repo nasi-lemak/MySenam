@@ -15,9 +15,9 @@ import { addDays } from "@/lib/time";
 import { BookAgain } from "@/components/BookAgain";
 import { PLAY_MODES, playHref, type PlayMode } from "./play-hub";
 
-/** Where hosting starts: the form on /games for somebody signed in, else signing in first and coming back to it. */
+/** Where hosting starts: the focused form on /games/host for somebody signed in, else signing in first and coming back to it. */
 export function hostHref(signedIn: boolean): string {
-  return signedIn ? "/games#open-game" : `/login?next=${encodeURIComponent("/games#open-game")}`;
+  return signedIn ? "/games/host" : `/login?next=${encodeURIComponent("/games/host")}`;
 }
 
 const button = (primary: boolean) =>
@@ -190,10 +190,10 @@ export function YourPlay({ t, dashboard, today }: { t: T; dashboard: PlayDashboa
   const hosted = dashboard.lastHosted ?? null;
   if (items.length === 0 && waiting.length === 0 && competitions.length === 0 && !hosted) return null;
   const shown = items.slice(0, YOUR_PLAY_SHOWN);
-  // The rest, and everything else of theirs, where it already lives: games on /games, matches on the account page (only
+  // The rest, and everything else of theirs, where it already lives: games on /games/mine, matches on the account page (only
   // when it has some, as it shows nothing without), else their competitions here.
   const places = [
-    { href: "/games", label: t("play.yours.games") },
+    { href: "/games/mine", label: t("play.yours.games") },
     dashboard.hasMatches
       ? { href: "/account#your-matches", label: t("play.yours.matches") }
       : competitions.length > 0
