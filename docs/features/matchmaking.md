@@ -320,7 +320,14 @@ Existing Play, My Booking, account and court-confirmation shortcuts point to
 owned booking’s existing game, and the host’s own Play reminders, link directly
 to `/games/mine?game=ID`; shared and invitation links keep their original route.
 The hosting form waits for both the booking list and the server’s eligibility
-result. An unavailable named booking never falls back to another booking; the
+result. The recommendation is the next eligible booking for the selected sport,
+ordered by actual start instant (venue time zone), or the next eligible booking
+across all sports when none is selected. A different sport is never chosen
+implicitly: book the requested sport or explicitly choose another booking.
+An eligible booking named in the URL takes priority. The selected booking is
+summarised with sport, venue, court, date and time; a single choice needs no
+visible picker. Switching bookings clears a custom share, weekly scope and
+repeat invitations so they are not silently applied to a different court. An unavailable named booking never falls back to another booking; the
 player must deliberately start another hosting flow. A failed availability read
 is retryable and offers no unchecked booking; duplicate form submissions are
 guarded while the request is in flight.

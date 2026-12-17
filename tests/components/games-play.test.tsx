@@ -519,3 +519,52 @@ describe("task-focused discovery", () => {
     expect(calls.some((c) => c.url === "/api/games/series")).toBe(false);
   });
 });
+
+describe("booking recommendations for hosting", () => {
+  const booked = (code: string, sport: "badminton" | "pickleball", startHour: number) => ({
+    code, sport, date: day, startHour, endHour: startHour + 1, status: "confirmed", totalPrice: 40,
+    classId: null, courtName: code, venueName: "Arena PJ", venueTimeZone: "Asia/Kuala_Lumpur",
+  });
+  function setup(bookings: ReturnType<typeof booked>[], codes = bookings.map((b) => b.code)) {
+    routes["/api/my/games"] = { body: { hosting: [], playing: [], noShows: 0, maxNoShows: 3, marks: [] } };
+    routes["/api/my/bookings"] = { body: { bookings } };
+    routes["/api/games/hostable"] = { body: { codes } };
+  }
+
+  it("recommends the soonest eligible booking for the selected sport, not the API's first row", async () => {
+    window.history.replaceState(null, "", "/games/host?sport=badminton");
+    setup([booked("MS-LATE", "badminton", 21), booked("MS-OTHER", "pickleball", 8), booked("MS-NEXT", "badminton", 18), booked("MS-REFUSED", "badminton", 9)], ["MS-LATE", "MS-OTHER", "MS-NEXT"]);
+    render(<GamesPage hostOnly />);
+    await settle();
+    const picker = screen.getByLabelText("Booking") as HTMLSelectElement;
+    expect(picker.value).toBe("MS-NEXT");
+    expect([...picker.options].map((o) => o.value)).toEqual(["MS-NEXT", "MS-LATE", "MS-OTHER"]);
+    expect(screen.getByTestId("host-selected-booking").textContent).toContain("Your next eligible Badminton booking.");
+    fireEvent.change(screen.getByLabelText(/Each player pays/), { target: { value: "7.5" } });
+    fireEvent.change(picker, { target: { value: "MS-LATE" } });
+    expect((screen.getByLabelText(/Each player pays/) as HTMLInputElement).value).toBe("");
+    expect(screen.getByTestId("host-selected-booking").textContent).toContain("Selected booking");
+  });
+
+  it("does not substitute another sport automatically", async () => {
+    window.history.replaceState(null, "", "/games/host?sport=badminton");
+    setup([booked("MS-OTHER", "pickleball", 18)]);
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect(screen.getByTestId("host-other-sports")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Find players" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Book a Badminton court to host" }).getAttribute("href")).toBe("/search?sport=badminton&host=1");
+    fireEvent.change(screen.getByLabelText("Use another booking"), { target: { value: "MS-OTHER" } });
+    expect(screen.getByTestId("host-selected-booking").textContent).toContain("Pickleball");
+    expect(screen.getByRole("button", { name: "Find players" })).toBeTruthy();
+  });
+
+  it("preserves an explicitly named eligible booking even if another is earlier or matches the sport", async () => {
+    window.history.replaceState(null, "", "/games/host?sport=badminton&booking=ms-chosen");
+    setup([booked("MS-EARLY", "badminton", 8), booked("MS-CHOSEN", "pickleball", 19)]);
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect((screen.getByLabelText("Booking") as HTMLSelectElement).value).toBe("MS-CHOSEN");
+    expect(screen.getByTestId("host-selected-booking").textContent).toContain("Selected booking");
+  });
+});

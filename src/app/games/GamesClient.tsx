@@ -7,6 +7,7 @@ import { WHO, type Who } from "@/lib/who-shared";
 import { accountDetour } from "@/lib/phone-detour";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { rankHostBookings } from "@/lib/host-bookings";
 import { useT } from "@/components/Language";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import { sportLabel, translateError } from "@/lib/i18n";
@@ -401,7 +402,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
       on ? "bg-brand-600 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"
     }`;
 
-  const hostHref = sport ? `/games/host?sport=${encodeURIComponent(sport)}` : "/games/host";
+  const hostHref = sport ? `/games/host?sport=${encodeURIComponent(sport)}` : sportAll ? "/games/host?sport=all" : "/games/host";
   const hostLink = signedIn ? hostHref : `/login?next=${encodeURIComponent(hostHref)}`;
 
   const weeklyManagement = (series.length > 0 && (
@@ -1794,18 +1795,23 @@ function OpenOne({
         .catch(() => {});
   }, []);
 
-  const now = new Date();
-  const upcoming = bookings.filter(
-    (b) =>
-      b.status === "confirmed" &&
-      b.classId === null &&
-      (planBooking === null || b.code.toUpperCase() === planBooking) &&
-      !hosted.includes(b.code) &&
-      hostable !== null && hostable.includes(b.code) &&
-      slotStartsAt(b.date, b.startHour, b.venueTimeZone) > now
-  );
-  // An explicit booking must never silently become another court or date.
-  const chosen = code ? upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) : planBooking === null ? upcoming[0] : undefined;
+  const upcoming = rankHostBookings(bookings, hostable ?? [], hosted, sport, new Date())
+    .filter((b) => planBooking === null || b.code.toUpperCase() === planBooking);
+  const recommended = upcoming.find((b) => !sport || b.sport === sport);
+  // An explicit booking wins over a sport preference, but never falls back.
+  // A different sport is an alternative, not an implicit substitute.
+  const chosen = code ? upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) : planBooking === null ? recommended : undefined;
+  const recommendation = !code && chosen !== undefined;
+  const otherSportOnly = !code && !chosen && upcoming.length > 0 && Boolean(sport);
+  const bookingLabel = (b: MyBooking) => `${sportLabel(t, b.sport)} · ${b.venueName}, ${b.courtName} · ${shortDate(b.date, t.locale, true)} ${formatHour(b.startHour, t.locale)}–${formatHour(b.endHour, t.locale)}`;
+  function pickBooking(next: string) {
+    if (next === chosen?.code) return;
+    setCode(next);
+    // Never silently carry a custom charge or weekly scope to a different booking.
+    setShare(planBooking !== null ? "0" : "");
+    setWeekly(false);
+    setInviteAgain(false);
+  }
   // A booking already paid in full takes no shares (B113): the game is free to join, and the form says so.
   const courtPaid = chosen?.paymentStatus === "paid";
   // Split the court evenly among everybody playing, to the 50 sen.
@@ -1836,6 +1842,18 @@ function OpenOne({
           <p role="status" className="text-sm text-slate-600">{t("poll.hostUnavailable")}</p>
           <Link href="/my-booking" className="block text-sm text-brand-700 underline">{t("nav.myBooking")}</Link>
           {planBooking === null && <Link href="/games/host" className="block text-sm text-brand-700 underline">{t("games.host")}</Link>}
+        </div>
+      ) : otherSportOnly ? (
+        <div className="mt-3 space-y-3 text-sm" data-testid="host-other-sports">
+          <p>{t("games.host.noMatchingSport", { sport: sportLabel(t, sport) })}</p>
+          <Link href={`/search?${new URLSearchParams({ sport, host: "1" })}`} className={buttonClass({ variant: "primary", size: "lg" })}>{t("games.host.bookSport", { sport: sportLabel(t, sport) })}</Link>
+          <label className="flex flex-col gap-1">
+            {t("games.host.otherBooking")}
+            <select value="" onChange={(e) => pickBooking(e.target.value)} className={input}>
+              <option value="" disabled>{t("games.host.chooseBooking")}</option>
+              {upcoming.map((b) => <option key={b.code} value={b.code}>{bookingLabel(b)}</option>)}
+            </select>
+          </label>
         </div>
       ) : !chosen ? (
         <NoBookingToHost t={t} sport={sport} bookings={bookings} refused={refused} />
@@ -1887,14 +1905,18 @@ function OpenOne({
               {t("games.again.filled", { date: shortDate(again.date, t.locale, true), venue: again.venueName })}
             </p>
           )}
-          {/* min-w-0 and max-w-full: a select is as wide as its longest option (venue, court, day and hour), wider than a phone. */}
-          <label className="flex basis-full min-w-0 max-w-full flex-col text-xs text-slate-500">
+          <div className="basis-full min-w-0 space-y-2 rounded-lg border border-line bg-canvas p-3" data-testid="host-selected-booking">
+            <p className="text-xs font-medium text-fg-muted">{t(recommendation ? "games.host.recommendedBooking" : "games.host.selectedBooking")}</p>
+            <p className="font-semibold text-fg">{sportLabel(t, chosen.sport)} · {chosen.venueName}</p>
+            <p className="text-sm text-fg-muted">{chosen.courtName} · {shortDate(chosen.date, t.locale, true)} · {formatHour(chosen.startHour, t.locale)}–{formatHour(chosen.endHour, t.locale)}</p>
+            {recommendation && <p className="text-xs text-fg-muted">{sport ? t("games.host.matchingSoonest", { sport: sportLabel(t, sport) }) : t("games.host.soonest")}</p>}
+          </div>
+          {/* Keep a native, accessible selector, but don't make a single choice look editable. */}
+          <label className={`flex basis-full min-w-0 max-w-full flex-col text-xs text-slate-500 ${upcoming.length === 1 ? "sr-only" : ""}`}>
             {t("games.booking")}
-            <select value={chosen?.code} onChange={(e) => setCode(e.target.value)} className={`max-w-full ${input}`}>
+            <select value={chosen.code} onChange={(e) => pickBooking(e.target.value)} disabled={submitting || upcoming.length === 1} className={`max-w-full ${input}`}>
               {upcoming.map((b) => (
-                <option key={b.code} value={b.code}>
-                  {b.venueName}, {b.courtName}, {shortDate(b.date, t.locale, true)} {formatHour(b.startHour, t.locale)}
-                </option>
+                <option key={b.code} value={b.code}>{bookingLabel(b)}</option>
               ))}
             </select>
           </label>
