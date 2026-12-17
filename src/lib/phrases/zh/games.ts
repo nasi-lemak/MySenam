@@ -188,7 +188,7 @@ const ZH: Record<keyof typeof games, string> = {
   "games.finance.total": "预订总价",
   "games.finance.covered": "已覆盖金额",
   "games.finance.outstanding": "当前未付余额",
-  "games.finance.ifPay": "若所有 {n} 名已获接纳但未付款的球员付款",
+  "games.finance.ifPay": "{n} 名已获接纳但未付款球员的潜在分摊款（不超过余额）",
   "games.finance.estimate": "预计剩余余额",
   "games.finance.refundable": "可能需退还的已记录球员分摊款",
   "games.finance.warning": "未付款或未填补的名额不代表保证收入。预订余额仍由您负责；退还分摊款可能增加余额。",
