@@ -3174,6 +3174,13 @@ export async function recordDispute(provider: string, billId: string, event: Dis
  */
 async function disputeLost(payment: PaymentRow, disputed: number): Promise<void> {
   const db = getDb();
+  // The notification's initial read is outside noteDispute's transaction.
+  // A withdrawal or refund may have changed the cumulative obligation since then.
+  if (payment.purpose === "share") {
+    const current = (await db.prepare("SELECT * FROM online_payments WHERE id = ? FOR UPDATE").get(payment.id)) as PaymentRow | undefined;
+    if (!current) return;
+    payment = current;
+  }
   const paid = Number(payment.amount);
   const share = paid > 0 ? Math.min(1, disputed / paid) : 1;
   const credit = new Set<string>();
@@ -3310,12 +3317,22 @@ async function takeBackWhatItBought(payment: PaymentRow, amount: number): Promis
       }
       break;
     case "share": {
+      // refund_due is the cumulative amount already removed from counted shares.
+      // A bank return satisfies that obligation first. Only an increase in the
+      // obligation can make the host owe more. refunded includes claimed refunds,
+      // as elsewhere in this ledger; provider/claim overlap needs reconciliation.
+      const paidCents = Math.max(0, Math.round(Number(payment.amount) * 100));
+      const returnedCents = Math.min(paidCents, Math.max(0, Math.round(Number(payment.refunded) * 100)) + Math.max(0, Math.round(amount * 100)));
+      const dueCents = Math.min(paidCents, Math.max(0, Math.round(Number(payment.refund_due) * 100)));
+      const additional = Math.max(0, returnedCents - dueCents);
+      if (additional === 0 || payment.status !== "paid") break;
       const place = (await db
-        .prepare("SELECT g.booking_id FROM open_game_players p JOIN open_games g ON g.id = p.game_id WHERE p.id = ? AND p.paid_at IS NOT NULL")
+        .prepare("SELECT g.booking_id FROM open_game_players p JOIN open_games g ON g.id = p.game_id JOIN bookings b ON b.id = g.booking_id WHERE p.id = ? AND p.paid_at IS NOT NULL AND b.status = 'confirmed'")
         .get(payment.game_player_id)) as { booking_id: number } | undefined;
-      if (!place) break;
-      if (whole) await db.prepare("UPDATE open_game_players SET paid_at = NULL WHERE id = ?").run(payment.game_player_id);
-      await unpayShare(place.booking_id, amount);
+      // Only a share that was actually counted has its sale receipt.
+      if (!place || !(await documentFor(`payment:${payment.id}`))) break;
+      if (returnedCents >= paidCents) await db.prepare("UPDATE open_game_players SET paid_at = NULL WHERE id = ?").run(payment.game_player_id);
+      await unpayShare(place.booking_id, additional / 100);
       break;
     }
     case "split": {
