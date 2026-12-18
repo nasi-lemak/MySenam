@@ -1820,4 +1820,9 @@ minimum. This is a count, not a guarantee of the court balance or future attenda
 The `closeIfReady` action rechecks the booking, game and roster in one
 transaction. A shortfall leaves recruitment open. Success uses the same
 close operation as **Stop taking players**, which remains available separately.
-No targets are saved. No booking, cancellation, payment or refund terms change.
+Hosts can also save or clear private advisory targets for that game. Saved
+targets populate the form on later visits; saving never closes recruitment.
+An explicit check refuses while a move is pending. Targets may become
+unreachable after capacity or price changes and must then be adjusted by the
+host. No automatic confirmation, booking, cancellation, payment or refund
+terms change.
