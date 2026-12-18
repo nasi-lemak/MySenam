@@ -35,6 +35,12 @@ it is let go for somebody else and the customer is charged nothing.
   is sent again only while it has time left. Billplz pages cannot be closed: a
   payment that still lands after the hold was let go is listed under *Refunds
   owed*, as for any booking cancelled after paying.
+- **Recruitment conversions (staged, not enabled).** The [group-plan
+  checkout adapter](group-planning.md#recruitment-checkout-conversion-staged-not-enabled)
+  uses this ordinary payment-hold flow, not a separate gateway. Its hold
+  and payment page are bounded by the venue's prior resale deadline.
+  This has no live route; late payment/refund and gateway verification
+  remain activation blockers.
 - **Class places are held the same way** ([ADR 0070](../architecture/decisions/0070-class-places-held-for-payment-and-several-offers-at-once.md)):
   an enrolment made online and still to pay (one session, a term, a family's or
   group's places) is held for the same minutes and let go the same way, its place

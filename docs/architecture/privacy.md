@@ -1735,8 +1735,14 @@ owner export includes terminal times and reason codes but no staff
 identifier. Released or erased grants queue only the affected court/day
 for ordinary waitlist processing, with no plan, request or account ID.
 The queue is removed after processing if no future waiter remains.
-Approval/withdrawal retention review and database verification remain
-required before activation.
+A staged converted request privately points to its one ordinary booking
+for retries; the pointer is nulled if the booking is erased, and erased
+with the request on plan deletion. The booking's own payment resale
+deadline survives plan deletion, but contains no plan identifier. Owner
+export's release reason records conversion, not the booking's private
+identifier. The booking itself follows ordinary booking retention and
+erasure. Approval/withdrawal retention review and database verification
+remain required before activation.
 
 What a [group plan](../features/group-planning.md) holds and shows. Anyone
 with the plan's link (an unguessable 144-bit token) sees its activity, broad

@@ -265,9 +265,10 @@ rollout; the internal approval-to-claim adapter is described below. Before activ
 revalidate the current plan revision, venue opt-in, exact manager-approved
 slot, public whole paid court eligibility, the host and venue quotas, the
 global cooldown and resale window, and online pay-to-hold checkout. The
-ordinary checkout must convert atomically, with neither unpaid bookings nor
-platform financial guarantees, and must handle payment failures, retries,
-cancellation, changed plans and venue withdrawals. The database fixtures in
+ordinary checkout converts to a time-limited, unconfirmed ordinary payment
+hold, never a booking standing without its required payment or a platform
+financial guarantee. The staged checkout adapter is described below;
+payment failures and late-payment recovery remain to be verified. The database fixtures in
 `tests/group-plan-recruitment-claims.test.ts` cover the staged capacity
 source; PostgreSQL and PGlite verification is still required.
 
@@ -295,9 +296,10 @@ external side effects. Requests and approval records are not public; an owner
 export excludes the share token and manager identifier.
 
 No customer or staff route is enabled in this draft. The internal release
-lifecycle is described below. The approval list, customer/manager interface,
-checkout conversion, retention review, independent migration integration and
-real PostgreSQL race verification remain prerequisites.
+lifecycle and checkout adapter are described below. The approval list,
+customer/manager interface, gateway settlement/recovery verification, retention
+review, independent migration integration and real PostgreSQL race
+verification remain prerequisites.
 The approval tests substitute policy and eligibility, but now exercise the
 real capacity adapter in the database. They do not make payments or bookings.
 
@@ -319,8 +321,8 @@ arrival-assigned, class-only, per-player, hired, free, private and
 approval-required resources are excluded at this stage. No payments,
 bookings or game access are created. Both readiness constants remain false.
 
-Before activation: manager/host routes and interfaces, atomic conversion
-to ordinary paid checkout, late payment/refund handling, abuse throttling,
+Before activation: manager/host routes and interfaces, checkout and late
+payment/refund handling verification, abuse throttling,
 and real database and browser verification. See the [roadmap](../roadmap/roadmap.md).
 
 ## Recruitment release and waitlist recovery (staged, not enabled)
@@ -347,9 +349,52 @@ entries after 15 minutes; another successful release makes the day due again.
 Ordinary bookings can take free inventory before the scheduler offers it;
 this does not introduce an exclusive priority guarantee. Adjacent business
 days affected by turnover or overnight intervals, arbitrary court configuration
-edits, cross-connection lock contention, recovery after migration, and the
-future checkout conversion require further verification before activation.
-The regression fixtures are authored but not executed.
+edits, cross-connection lock contention, and recovery after migration
+require further verification before activation. The regression fixtures
+are authored but not executed.
+
+## Recruitment checkout conversion (staged, not enabled)
+
+The authenticated organiser can internally hand the exact active grant
+to the ordinary booking engine, not to a separate provider or shared-money
+ledger. The server rechecks account/phone, current proposal generation and
+range, full court spaces, current venue policy and online pay-to-hold,
+ordinary access, house rules, unpaid limits, safety and the current waiver
+(already signed if required). The organiser supplies an explicitly accepted
+total in cents; the ordinary booking price is authoritative. A changed or
+zero price, refused booking or missing capacity rolls back the whole
+handoff. No network operation takes place inside it.
+
+Migration 0604 records the terminal conversion and its one booking ID,
+replaces provisional claims with ordinary booking claims under the venue,
+plan, request and space locks, and writes the payment hold and confirmation
+owed record in the same transaction. The ordinary waitlist has no free
+space from conversion. A deferred constraint refuses a terminal conversion
+with no link, and the link writer checks the exact ordinary held booking.
+A retry by the same host returns the same booking and payment status, even
+if that booking has expired or been cancelled; it never restarts the timer
+or grants another booking. A lost/erased booking cannot be replaced by
+replaying the grant. Deleting the plan does not cancel the actual booking.
+
+The ordinary initial hold and one payment-page extension cannot overrun the
+approved resale floor (or a stricter current floor); the deadline belongs
+to the booking independently of the plan. A new gateway page must fit the
+full normal payment-page duration with a one-minute margin. Near the cutoff
+only an otherwise reusable page is allowed. The venue's own required
+payment or deposit determines when it stands. Remaining balance is the
+booker's responsibility under normal terms, not a payout to the host or a
+platform guarantee. The existing game and split restrictions refuse
+unpaid held bookings, and the unpaid hold cannot confirm the shared plan.
+Ordinary expiry cancels it and releases the booking for the waitlist.
+
+This is a server-only adapter, no public customer/manager routes or UI and
+neither readiness flag switched on. The future route must use authenticated
+session authority and ordinary request/rate limiting, verified current quote
+and terms, and private booking-response filtering. Verify migration 0604
+on PGlite and PostgreSQL, real separate-connection races, gateway page
+start/late payment/duplicate callbacks/partial payment/refund reconciliation,
+deposit and counter settlement, and all booking/payment-hold consumers
+before activation.
 
 ## Code
 

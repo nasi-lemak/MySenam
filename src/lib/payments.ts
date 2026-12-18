@@ -30,7 +30,7 @@ import { Booking, MAX_TOP_UP } from "./types";
 import { settleInvoice } from "./billing";
 import { settlePack } from "./whatsapp-credit";
 import { notifyBookingConfirmed, notifyPaid } from "./notify";
-import { extendHolds, holdPolicy, PAYMENT_PAGE_MINUTES, releaseExpiredHolds } from "./holds";
+import { extendHolds, holdPolicy, PAYMENT_PAGE_MINUTES, recruitmentPaymentWindow, releaseExpiredHolds } from "./holds";
 import { venueBaseUrl } from "./storefront";
 import { errorText, isLocale, translator, type ErrorCode } from "./i18n";
 import { money, region, isAmount, roundMoney } from "./region";
@@ -552,6 +552,21 @@ export async function startBookingPayment(input: {
   // page closes when the hold does; one opened earlier is used again only
   // while it has time left.
   const held = due.some((b) => b.holdUntil);
+  if (held) {
+    // Only staged recruitment conversions have this hard resale cutoff.
+    // A gateway page needs its ordinary full payment window (Stripe's
+    // minimum is 30 minutes). Don't open a fresh page that outlasts the
+    // deadline, or restart an already-expired hold. An existing valid page
+    // can still be reused; ordinary late-settlement/refund rules stand.
+    const window = await recruitmentPaymentWindow(ids);
+    if (window === "expired")
+      return { ok: false, error: "This booking's payment hold has ended.", status: 409 };
+    if (window === "reuseOnly") {
+      const existing = await pendingPaymentFor(ids, charge, PAYMENT_PAGE_MINUTES - 5, asDeposit);
+      if (existing) return { ok: true, url: existing.url, amount: charge, reused: true };
+      return { ok: false, error: "There is not enough time left to open another payment page for this booking.", status: 409 };
+    }
+  }
   await extendHolds(ids);
   const reusable = await pendingPaymentFor(ids, charge, held ? PAYMENT_PAGE_MINUTES - 5 : 23 * 60, asDeposit);
   if (reusable) return { ok: true, url: reusable.url, amount: charge, reused: true };

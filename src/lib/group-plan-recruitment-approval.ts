@@ -51,7 +51,8 @@ async function clock(): Promise<number> {
   return Math.floor(row.ms);
 }
 
-async function proposalLocked(planId: string, ownerId: number): Promise<Proposal | null> {
+/** Read and lock the current exact proposal inside an existing transaction. */
+export async function proposalLocked(planId: string, ownerId: number): Promise<Proposal | null> {
   const row = await getDb().prepare(`
     SELECT p.choices, p.dates, p.selected_option, p.recovery_revision, p.recruitment_proposal_generation,
       p.proposed_start_min, c.id AS court_id, v.id AS venue_id, v.time_zone, v.lat, v.lng,

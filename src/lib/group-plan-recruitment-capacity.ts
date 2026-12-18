@@ -30,7 +30,7 @@ export async function writeRecruitmentCapacity(grant: RecruitmentGrant): Promise
 }
 
 /** Concrete internal composition, deliberately without any HTTP route.
- * Checkout conversion and release/withdrawal are activation blockers. */
+ * Checkout and release are staged separately; routes and verification remain blockers. */
 export function approveRecruitmentHold(admin: Admin, venueId: number, requestId: number) {
   return approveRecruitmentRequest(admin, venueId, requestId, writeRecruitmentCapacity);
 }
