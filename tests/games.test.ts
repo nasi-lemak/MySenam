@@ -22,6 +22,7 @@ vi.mock("../src/lib/outbox", async (original) => {
 import { NextRequest } from "next/server";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
 import { closeIfReady } from "../src/lib/game-recruitment";
+import { setRecruitmentTargets } from "../src/lib/game-recruitment-targets";
 import { getDb } from "../src/lib/db";
 import {
   askToJoin,
@@ -30,6 +31,7 @@ import {
   editGame,
   findGames,
   gameById,
+  gameForViewer,
   remindPlayers,
   leaveGame,
   MAX_NO_SHOWS,
@@ -453,6 +455,27 @@ describe("reminders", () => {
 });
 
 describe("checking minimums before stopping recruitment", () => {
+  it("persists private advisory targets without closing recruitment and can clear them", async () => {
+    const { game, host, booking: b } = await hostGame({ autoAccept: true, share: 0 });
+    const a = await player();
+    expect(await setRecruitmentTargets(a.id, game.id, 2, 0)).toMatchObject({ ok: false, status: 404 });
+    expect(await setRecruitmentTargets(host.id, game.id, game.spots + 2, 0)).toMatchObject({ ok: false, status: 400 });
+    expect(await setRecruitmentTargets(host.id, game.id, 2, 1)).toMatchObject({ ok: false, status: 400 });
+    expect(await setRecruitmentTargets(host.id, game.id, null, 0)).toMatchObject({ ok: false, status: 400 });
+    const targets = { minimumPlayers: 2, minimumPaid: 0 };
+    expect(await setRecruitmentTargets(host.id, game.id, 2, 0)).toEqual({ ok: true, targets });
+    expect((await gameForViewer(game.id, host.id))?.recruitmentTargets).toEqual(targets);
+    expect((await myGames(host.id)).hosting.find(g => g.id === game.id)?.recruitmentTargets).toEqual(targets);
+    expect((await gameForViewer(game.id, a.id))?.recruitmentTargets).toBeUndefined();
+    expect((await gameForViewer(game.id, null))?.recruitmentTargets).toBeUndefined();
+    await askToJoin(a, game.id);
+    expect((await myGames(a.id)).playing.find(g => g.id === game.id)?.recruitmentTargets).toBeUndefined();
+    expect((await gameById(game.id))?.status).toBe("open");
+    expect(await getDb().prepare("SELECT status FROM bookings WHERE id = ?").get(b.id)).toMatchObject({ status: "confirmed" });
+    expect(await setRecruitmentTargets(host.id, game.id, null, null)).toEqual({ ok: true, targets: null });
+    expect((await gameForViewer(game.id, host.id))?.recruitmentTargets).toBeUndefined();
+  });
+
   it("refuses other users, malformed targets and pending requests", async () => {
     const { game, host } = await hostGame();
     const a = await player();
