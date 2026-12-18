@@ -447,6 +447,45 @@ describe("shares", () => {
     expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 5 });
     expect(await db.prepare("SELECT refund_due::float AS due, refunded::float AS returned FROM online_payments WHERE bill_id = ?").get(oldBill)).toEqual({ due: 5, returned: 5 });
     expect((await myGames(a.id)).playing[0].mine?.paid).toBe(true);
+  it("binds dormant replacement allocations to distinct, same-game payment generations and rejects reuse", async () => {
+    fakeBillplz();
+    const { game } = await hostGame({ autoAccept: true, share: 5 });
+    const original = await player(), replacement = await player();
+    const db = getDb();
+    // Tag test payments explicitly: the independent reservation-generation settlement PR is not merged.
+    async function paidPlace(user: User, gameId: number) {
+      expect(await askToJoin(user, gameId)).toMatchObject({ ok: true });
+      expect(await startSharePayment(user, gameId)).toMatchObject({ ok: true });
+      const bill = lastBill();
+      await settleBill({ billId: bill, paid: true, paidAt: null });
+      const place = (await db.prepare("SELECT id, share_generation FROM open_game_players WHERE game_id = ? AND user_id = ?").get(gameId, user.id)) as { id: number; share_generation: number };
+      const payment = (await db.prepare("UPDATE online_payments SET game_share_generation = ? WHERE bill_id = ? RETURNING id").get(place.share_generation, bill)) as { id: number };
+      return { playerId: place.id, generation: place.share_generation, paymentId: payment.id };
+    }
+    const a = await paidPlace(original, game.id);
+    await leaveGame(original.id, game.id);
+    const b = await paidPlace(replacement, game.id);
+    const unrelated = await hostGame({ autoAccept: true, share: 5 });
+    const c = await paidPlace(await player(), unrelated.game.id);
+    const insert = (first: typeof a, next: typeof a, allocated = 500) =>
+      db.prepare(
+        `INSERT INTO game_replacement_refund_allocations
+          (game_id, original_player_id, original_generation, original_payment_id,
+           replacement_player_id, replacement_generation, replacement_payment_id, currency,
+           original_paid_minor, original_refund_due_before_minor, replacement_paid_minor, allocated_minor)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'MYR', 500, 0, 500, ?)`
+      ).run(game.id, first.playerId, first.generation, first.paymentId, next.playerId, next.generation, next.paymentId, allocated);
+    // These direct SQL fixtures test schema constraints only, not a live allocation.
+    await expect(insert(a, c)).rejects.toThrow();
+    await expect(insert(a, { ...b, generation: b.generation + 1 })).rejects.toThrow();
+    await expect(insert(a, { ...b, paymentId: c.paymentId })).rejects.toThrow();
+    await expect(insert(a, a)).rejects.toThrow();
+    await expect(insert(a, b, 501)).rejects.toThrow();
+    expect((await insert(a, b)).changes).toBe(1);
+    await expect(insert(a, b)).rejects.toThrow();
+    expect(await db.prepare("SELECT COUNT(*)::int AS n FROM game_replacement_refund_allocations WHERE game_id = ?").get(game.id)).toEqual({ n: 1 });
+    // No payment or refund side effects are attached to these records.
+    expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE id = ?").get(b.paymentId)).toEqual({ due: 0 });
   });
 
   it("handed back after the host paid the rest online, leave the host owing just that share", async () => {

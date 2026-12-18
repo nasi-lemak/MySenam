@@ -203,6 +203,19 @@ and only that (`src/lib/games.ts`).
   define what happens if the replacement subsequently withdraws or disputes.
   A cheaper replacement does not yet establish a partial-refund entitlement;
   whether to allow that is an open product decision.
+
+  **Proposed replacement allocation records (not active):** migration 0594
+  records both payment IDs and their reservation generations, linked to the
+  same game, with the currency and integer minor-unit amounts. Unique keys
+  prevent reuse of a payment or reservation in the same allocation role;
+  amount checks prevent an allocation exceeding replacement funds or the
+  original remaining share. Legacy untagged payments cannot be allocated.
+  There is no live writer, and a record does not itself create a refund or
+  authorize payment. Before activation, verify eligibility and actual ledger
+  amounts under transaction locks, ensure the allocation and refund obligation
+  commit together, define reversal and cross-role reuse rules, and review
+  the effects of foreign keys on account erasure and retention. Existing
+  refund entitlements and B113 remain unchanged.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
