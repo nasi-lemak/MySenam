@@ -204,6 +204,36 @@ organiser lost) and the ones it follows.
 | Revisions | Every change carries the plan's revision; a page left open across a restart is refused and asked to refresh |
 | Courts suggested or shown | Public, listed venues only; whole courts sold by time (no shared-places resource, game-sold lane or lane given on arrival, nothing needing a sign-off); on a venue's own storefront, only its venues |
 
+## Recruitment approval and quota fencing (staged, not enabled)
+
+A host explicitly requests a hold for the exact currently proposed court,
+date and interval. The private request expires after at most 30 minutes;
+it occupies no time and uses no grant allowance. Each changed proposal,
+including a change back to its former time, advances its separate generation
+so a prior request cannot be approved. A freshly authenticated manager at
+that venue must approve the exact request. Before recording a grant the
+transaction checks verified ownership, expiry, current unbooked proposal,
+current venue opt-in and bounds, available ordinary paid exclusive court
+and active online pay-to-hold. It clips the grant to the venue's resale
+window and plan expiry.
+
+The grant transaction writes account and venue fences in that order to
+serialize competing approvals. It checks one lifetime grant per plan, one
+live grant across venues per host, each venue's configured simultaneous
+limit (one to three), and a 24-hour cross-venue account cooldown. Its
+watermark survives plan deletion; account erasure removes it. A future
+capacity adapter must write the real shared-ledger claim in that transaction:
+a failed adapter rolls back approval and cooldown. It may not perform
+external side effects. Requests and approval records are not public; an owner
+export excludes the share token and manager identifier.
+
+No customer or staff route is enabled in this draft. Integration with the
+capacity source, approval list and denial/withdrawal, release and checkout
+conversion, cleanup of expired cooldown rows, independent migration
+integration and real PostgreSQL race verification remain prerequisites.
+The approval tests substitute the policy and capacity adapter; no real
+hold, payment or booking is created by them.
+
 ## Code
 
 `src/lib/group-plans.ts` (the plan, ballots and voting modes, the date, expiry and retention),
