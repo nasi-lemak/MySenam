@@ -16,6 +16,16 @@ would not prove a production race. Independent-connection conversion versus
 approval, release, ordinary booking, outage and payment expiry remains a
 pre-activation verification requirement.
 
+For a converted payment, migration 0605 and `settleOnce` keep the payment
+claim, booked payment/deposit, cleared hold, received amount and excess
+refund liability in the same transaction. Retry-local result arrays and
+flags are reset on each serializable attempt. Only the committed winner
+dispatches confirmation; normal cancellation and expiry remain the booking
+authority, even if a paid callback reports an earlier timestamp. Synthetic
+concurrent callback coverage is authored but not executed. Independent
+connection tests (payment vs expiry/cancellation, two distinct page
+payments) and provider page creation/recovery still need verification.
+
 ## Mechanisms
 
 - **Serializable transactions.** On Postgres every `withTransaction` runs

@@ -390,11 +390,46 @@ Ordinary expiry cancels it and releases the booking for the waitlist.
 This is a server-only adapter, no public customer/manager routes or UI and
 neither readiness flag switched on. The future route must use authenticated
 session authority and ordinary request/rate limiting, verified current quote
-and terms, and private booking-response filtering. Verify migration 0604
-on PGlite and PostgreSQL, real separate-connection races, gateway page
-start/late payment/duplicate callbacks/partial payment/refund reconciliation,
-deposit and counter settlement, and all booking/payment-hold consumers
-before activation.
+and terms, and private booking-response filtering. Verify migrations 0604–0605 on PGlite and PostgreSQL, real
+separate-connection races, gateway page start, counter settlement and all
+booking/payment-hold consumers before activation. The staged settlement
+rules below also require verification.
+
+### Recruitment payment settlement (staged, not enabled)
+
+Migration 0605 marks the ordinary online payment as a recruitment checkout;
+the non-personal marker survives removal of its booking link. A payment
+page is for precisely one converted booking, including subsequent balance
+payments. It cannot be bundled with other unpaid bookings. An amount-less
+or unconfirmed paid observation leaves it pending; an explicit gateway
+mismatch uses the existing unapplied-payment and staff-review path.
+
+For a matching gateway observation, the payment claim, confirmed payment
+or required deposit, removal of the payment hold, recorded received amount,
+and excess/unapplied refund liability commit together. A deposit stands
+the booking but leaves the remaining balance due. Repeated callbacks do
+not apply the money twice. A second distinct paid page, a paid report after
+the hold expired, or a payment with no longer-valid booking linkage is owed
+back rather than counted again. A trustworthy on-time provider timestamp
+may settle a still-live booking, never one already released. An underpayment
+does not stand the booking; an overpayment applies only what was owed and
+records the excess for refund. Subsequent inconsistent observations need
+staff reconciliation; no second automatic allocation takes place.
+
+The normal venue refund and receipt mechanisms remain: Billplz refunds
+are made by staff in the provider dashboard and marked refunded; Stripe
+uses its existing refund mechanism. Returning unapplied excess does not
+credit a valid deposit receipt; ordinary cancellation/adjustment rules
+credit the actual sale. No host payout, new platform wallet or supplier
+payment guarantee. These are staged rules, not verified results: the
+regression fixtures cover synthetic Billplz page creation and settlement
+observations, not actual signed provider reports, counter payment,
+chargebacks, simultaneous provider page creation, or real refunds.
+Billplz pages may remain payable after the hold ends; money arriving after
+expiry is recorded as refundable, not as a reopened booking. Gateway
+page creation still uses ordinary reuse, not a new cross-request
+provider idempotency guarantee. Real gateway, database, refund and
+recovery checks remain activation blockers.
 
 ## Code
 

@@ -39,8 +39,11 @@ it is let go for somebody else and the customer is charged nothing.
   checkout adapter](group-planning.md#recruitment-checkout-conversion-staged-not-enabled)
   uses this ordinary payment-hold flow, not a separate gateway. Its hold
   and payment page are bounded by the venue's prior resale deadline.
-  This has no live route; late payment/refund and gateway verification
-  remain activation blockers.
+  A staged [converted-payment settlement](group-planning.md#recruitment-payment-settlement-staged-not-enabled)
+  marks one booking per page, requires verified amounts, clears a paid hold
+  and records excess/refund liability atomically. Returning excess does not
+  credit the valid deposit sale. No live route; real gateway, callback,
+  refund and concurrency verification remain activation blockers.
 - **Class places are held the same way** ([ADR 0070](../architecture/decisions/0070-class-places-held-for-payment-and-several-offers-at-once.md)):
   an enrolment made online and still to pay (one session, a term, a family's or
   group's places) is held for the same minutes and let go the same way, its place

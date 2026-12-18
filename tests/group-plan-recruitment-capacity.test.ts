@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 process.env.MYSENAM_DB = ":memory:";
+process.env.MYSENAM_URL = "https://book.example.my";
 
 import { createAdmin } from "../src/lib/admin-auth";
 import { registerUser } from "../src/lib/auth";
@@ -10,13 +11,16 @@ import { createGroupPlan } from "../src/lib/group-plans";
 import { requestRecruitmentApproval, RECRUITMENT_APPROVAL_READY } from "../src/lib/group-plan-recruitment-approval";
 import { approveRecruitmentHold } from "../src/lib/group-plan-recruitment-capacity";
 import { extendHolds, recruitmentPaymentWindow, releaseExpiredHolds, setHoldPolicy } from "../src/lib/holds";
-import { savePaymentSettings } from "../src/lib/payments";
+import { markRefunded, refundsOwed, savePaymentSettings, settleBill, startBookingPayment } from "../src/lib/payments";
+import { documentFor } from "../src/lib/documents";
+import { toMinor } from "../src/lib/payment-settlement";
+import { region } from "../src/lib/region";
 import { convertRecruitmentHold } from "../src/lib/group-plan-recruitment-checkout";
 import { linkGroupBooking } from "../src/lib/group-plan-booking";
 import { phoneNumber } from "../src/lib/phone-check";
 import { RECRUITMENT_HOLDS_READY } from "../src/lib/recruitment-hold-policy";
 import { setVenueRecruitmentHoldPolicy } from "../src/lib/venue-recruitment-hold-policy";
-import { closeVenueDay, createBooking, createCourt, createVenue, joinSlotWaitlist, reopenVenueDay } from "../src/lib/store";
+import { cancelBooking, closeVenueDay, createBooking, createCourt, createVenue, joinSlotWaitlist, reopenVenueDay } from "../src/lib/store";
 import { declineOrReleaseRecruitmentRequest, passOnRecruitmentReleases, withdrawRecruitmentRequest } from "../src/lib/group-plan-recruitment-release";
 import { createOutage } from "../src/lib/outages";
 import { setCourtParts } from "../src/lib/court-links";
@@ -58,7 +62,7 @@ async function fixture(configured = true) {
   const q = await requestRecruitmentApproval(user.user.id, { planId, venueId, courtId: court.court.id, date,
     startMin: 600, endMin: 660, revision: 0, generation: row.generation, minutes: 30 });
   if (!q.ok) throw new Error(q.reason);
-  return { venueId, court: court.court, cheap: cheap.court, manager: manager.admin, host: user.user.id, date, planId, requestId: q.requestId };
+  return { venueId, court: court.court, cheap: cheap.court, manager: manager.admin, host: user.user.id, phone: user.user.phone, date, planId, requestId: q.requestId };
 }
 const approve = (f: Awaited<ReturnType<typeof fixture>>) => approveRecruitmentHold(f.manager, f.venueId, f.requestId);
 const book = (f: Awaited<ReturnType<typeof fixture>>, courtId = f.court.id) => createBooking({
@@ -308,5 +312,178 @@ describe("staged recruitment checkout conversion", () => {
     expect(await checkout(f, cents)).toMatchObject({ ok: true, state: "ended", bookingId: r.bookingId, replayed: true });
     expect(await approve(f)).toMatchObject({ ok: false, reason: "planUsed" });
     expect(await book(f)).toMatchObject({ ok: true });
+  });
+});
+
+describe("staged recruitment payment lifecycle through the ordinary booking pipeline", () => {
+  let billNumber = 0;
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  async function converted(depositPercent: number | null = null) {
+    const f = await fixture();
+    expect((await setHoldPolicy(f.venueId, { on: true, minutes: 60, depositPercent })).ok).toBe(true);
+    expect(await approve(f)).toMatchObject({ ok: true });
+    const convert = (expectedTotalCents: number) => convertRecruitmentHold(f.host, {
+      planId: f.planId, requestId: f.requestId, expectedTotalCents, locale: "en",
+    });
+    const quote = await convert(1);
+    if (quote.ok || quote.reason !== "priceChanged" || !quote.currentTotalCents) throw new Error("Expected quote");
+    const r = await convert(quote.currentTotalCents);
+    if (!r.ok) throw new Error(r.reason);
+    // No live calls; an ordinary synthetic Billplz page is created by the gateway adapter.
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (!String(url).includes("billplz-sandbox.com/api/v3/bills")) throw new Error("Unexpected outbound test call");
+      const id = "recruitment-lifecycle-" + ++billNumber;
+      return Response.json({ id, url: `https://www.billplz-sandbox.com/bills/${id}` });
+    }));
+    const open = async (deposit = false) => {
+      const page = await startBookingPayment({ codes: [r.code], phone: f.phone, deposit });
+      if (!page.ok) throw new Error(page.error);
+      const row = await db().prepare("SELECT id, bill_id, recruitment_checkout FROM online_payments WHERE url = ?").get(page.url) as { id: number; bill_id: string; recruitment_checkout: number };
+      expect(row.recruitment_checkout).toBe(1);
+      const report = { billId: row.bill_id, paid: true, paidAt: null, billedMinor: toMinor(page.amount), receivedMinor: toMinor(page.amount), currency: region().currency.code };
+      return { ...page, id: row.id, report };
+    };
+    const booking = () => db().prepare("SELECT status, payment_status, hold_until, released_unpaid, deposit_paid::float AS deposit_paid, shares_paid::float AS shares_paid FROM bookings WHERE id = ?").get(r.bookingId);
+    return { f, r, open, booking, replay: () => convert(Math.round(r.totalPrice * 100)) };
+  }
+
+  it("requires verified amounts, settles duplicate concurrent observations once, clears hold and permits plan linkage", async () => {
+    const { f, r, open, booking, replay } = await converted();
+    const p = await open();
+    const before = await booking();
+    expect((await settleBill({ billId: p.report.billId, paid: true, paidAt: null }))?.payment.status).toBe("pending");
+    expect((await settleBill({ ...p.report, unconfirmed: true }))?.payment.status).toBe("pending");
+    expect(await booking()).toEqual(before);
+    expect(await linkGroupBooking(f.planId, f.host)).toBe(false);
+    const [a, b] = await Promise.all([settleBill(p.report), settleBill(p.report)]);
+    expect((a?.newlyPaid.length ?? 0) + (b?.newlyPaid.length ?? 0)).toBe(1);
+    expect(await booking()).toMatchObject({ payment_status: "paid", hold_until: null });
+    expect(await replay()).toMatchObject({ ok: true, state: "standing", bookingId: r.bookingId });
+    expect(await linkGroupBooking(f.planId, f.host)).toBe(true);
+    expect(await refundsOwed(f.venueId)).toEqual([]);
+  });
+
+  it("owes a late payment back once and releases the court without reviving the grant", async () => {
+    const { f, r, open, booking, replay } = await converted();
+    const p = await open();
+    await db().prepare("UPDATE bookings SET hold_until = datetime('now', '-1 minute') WHERE id = ?").run(r.bookingId);
+    expect((await settleBill(p.report))?.newlyPaid).toEqual([]);
+    await settleBill(p.report);
+    expect(await booking()).toMatchObject({ status: "cancelled", released_unpaid: 1 });
+    expect(await replay()).toMatchObject({ ok: true, state: "ended", bookingId: r.bookingId });
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: p.id, refundOwed: p.amount, settlementIssue: "hold_lapsed" }]);
+    expect(await book(f)).toMatchObject({ ok: true });
+    expect((await markRefunded(p.id, f.venueId + 100000)).ok).toBe(false);
+    expect((await markRefunded(p.id, f.venueId)).ok).toBe(true);
+    expect((await markRefunded(p.id, f.venueId)).ok).toBe(false);
+    expect(await refundsOwed(f.venueId)).toEqual([]);
+  });
+
+  it("honors an on-time gateway timestamp while the booking has not yet been released", async () => {
+    const { r, open, booking } = await converted();
+    const p = await open();
+    await db().prepare("UPDATE online_payments SET created_at = datetime('now', '-20 minutes') WHERE id = ?").run(p.id);
+    await db().prepare("UPDATE bookings SET hold_until = datetime('now', '-5 minutes') WHERE id = ?").run(r.bookingId);
+    const paidAt = new Date(Date.now() - 10 * 60_000).toISOString();
+    expect((await settleBill({ ...p.report, paidAt }))?.newlyPaid).toHaveLength(1);
+    expect(await booking()).toMatchObject({ status: "confirmed", payment_status: "paid", hold_until: null });
+  });
+
+  it("never revives a released booking even when the provider timestamp was on time", async () => {
+    const { f, r, open, booking } = await converted();
+    const p = await open();
+    await db().prepare("UPDATE online_payments SET created_at = datetime('now', '-20 minutes') WHERE id = ?").run(p.id);
+    await db().prepare("UPDATE bookings SET hold_until = datetime('now', '-5 minutes') WHERE id = ?").run(r.bookingId);
+    await releaseExpiredHolds();
+    expect(await book(f)).toMatchObject({ ok: true });
+    const paidAt = new Date(Date.now() - 10 * 60_000).toISOString();
+    expect((await settleBill({ ...p.report, paidAt }))?.newlyPaid).toEqual([]);
+    expect(await booking()).toMatchObject({ status: "cancelled", released_unpaid: 1 });
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: p.id, refundOwed: p.amount }]);
+  });
+
+  it("keeps only the required deposit, records excess atomically and does not credit a valid deposit receipt when excess is refunded", async () => {
+    const { f, r, open, booking, replay } = await converted(50);
+    const p = await open(true);
+    expect(p.deposit).toBe(true);
+    expect(p.amount).toBe(Math.round(r.totalPrice * 50) / 100);
+    const report = { ...p.report, receivedMinor: p.report.receivedMinor + toMinor(5) };
+    await settleBill(report);
+    await settleBill(report);
+    expect(await booking()).toMatchObject({ status: "confirmed", payment_status: "unpaid", hold_until: null, deposit_paid: p.amount, shares_paid: p.amount });
+    expect(await replay()).toMatchObject({ ok: true, state: "standing" });
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: p.id, amount: p.amount + 5, billedAmount: p.amount, refundOwed: 5, settlementIssue: "overpaid" }]);
+    const receipt = await documentFor("payment:" + p.id);
+    expect(receipt?.total).toBe(p.amount);
+    expect((await markRefunded(p.id, f.venueId)).ok).toBe(true);
+    expect(await documentFor("credit:" + receipt?.id)).toBeNull();
+    expect(await refundsOwed(f.venueId)).toEqual([]);
+    const balance = await open();
+    expect(balance.amount).toBeCloseTo(r.totalPrice - p.amount, 2);
+    await settleBill(balance.report);
+    expect(await booking()).toMatchObject({ payment_status: "paid", hold_until: null });
+  });
+
+  it("does not stand a booking on an underpayment and accepts a later correct page without double counting", async () => {
+    const { f, open, booking } = await converted();
+    const p = await open();
+    const short = { ...p.report, receivedMinor: p.report.receivedMinor - toMinor(1) };
+    const before = await booking();
+    await settleBill(short);
+    await settleBill(short);
+    expect(await booking()).toEqual(before);
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: p.id, refundOwed: p.amount - 1, settlementIssue: "underpaid" }]);
+    const next = await open();
+    expect(next.id).not.toBe(p.id);
+    await settleBill(next.report);
+    expect(await booking()).toMatchObject({ payment_status: "paid", hold_until: null });
+  });
+
+  it("owes a second distinct paid page in full, including an excess, without counting it on the booking", async () => {
+    const { f, open, booking } = await converted();
+    const a = await open();
+    await db().prepare("UPDATE online_payments SET created_at = datetime('now', '-26 minutes') WHERE id = ?").run(a.id);
+    const b = await open();
+    expect(b.id).not.toBe(a.id);
+    await settleBill(a.report);
+    expect((await settleBill({ ...b.report, receivedMinor: b.report.receivedMinor + toMinor(3) }))?.newlyPaid).toEqual([]);
+    expect(await booking()).toMatchObject({ payment_status: "paid", hold_until: null });
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: b.id, refundOwed: b.amount + 3 }]);
+  });
+
+  it("keeps an applied deposit refund separate from excess and credits the sale only on ordinary cancellation", async () => {
+    const { f, r, open, booking } = await converted(50);
+    const p = await open(true);
+    await settleBill({ ...p.report, receivedMinor: p.report.receivedMinor + toMinor(5) });
+    const receipt = await documentFor("payment:" + p.id);
+    if (!receipt) throw new Error("Missing deposit receipt");
+    expect((await markRefunded(p.id, f.venueId)).ok).toBe(true);
+    expect(await cancelBooking(r.code, f.phone)).toMatchObject({ ok: true });
+    expect(await booking()).toMatchObject({ status: "cancelled" });
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: p.id, refundOwed: p.amount }]);
+    expect(await db().prepare("SELECT COALESCE(SUM(total), 0)::float AS total FROM receipts WHERE credits_id = ?").get(receipt.id))
+      .toMatchObject({ total: p.amount });
+    expect((await markRefunded(p.id, f.venueId)).ok).toBe(true);
+    expect(await db().prepare("SELECT COALESCE(SUM(total), 0)::float AS total FROM receipts WHERE credits_id = ?").get(receipt.id))
+      .toMatchObject({ total: p.amount });
+  });
+
+  it("refuses to mix a converted booking with another court in the same payment page", async () => {
+    const { f, r } = await converted();
+    const other = await createBooking({ courtId: f.cheap.id, date: f.date, start: 600, end: 660, name: "Same host", phone: f.phone });
+    if (!other.ok) throw new Error(other.error);
+    expect(await startBookingPayment({ codes: [r.code, other.booking.code], phone: f.phone })).toMatchObject({ ok: false, status: 409 });
+    expect(await db().prepare("SELECT COUNT(*)::int AS n FROM online_payments WHERE venue_id = ?").get(f.venueId)).toMatchObject({ n: 0 });
+  });
+
+  it("preserves the payment marker when a booking link is erased and owes all money back", async () => {
+    const { f, open, booking } = await converted();
+    const p = await open();
+    await db().prepare("DELETE FROM online_payment_bookings WHERE payment_id = ?").run(p.id);
+    const before = await booking();
+    expect((await settleBill({ ...p.report, receivedMinor: p.report.receivedMinor + toMinor(2) }))?.newlyPaid).toEqual([]);
+    expect(await booking()).toEqual(before);
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: p.id, refundOwed: p.amount + 2, bookingCodes: [] }]);
   });
 });

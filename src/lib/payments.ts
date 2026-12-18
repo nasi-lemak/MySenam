@@ -299,6 +299,8 @@ interface PaymentRow {
   refunded: number;
   /** 1: a page for the venue's deposit only, not the whole price. */
   deposit?: number;
+  /** Converted booking payment, even if its booking link is erased. */
+  recruitment_checkout?: number;
   purpose: "booking" | "invoice" | "share" | "entry" | "league" | "pack" | "topup" | "membership" | "voucher" | "split" | "coach" | "pass" | "addon";
   /** A dearer coach's difference (lib/lesson-coaches.ts): the change, and which attempt at paying it this page is. */
   coach_change_id?: number | null;
@@ -548,6 +550,13 @@ export async function startBookingPayment(input: {
   // Pressing the button twice, or coming back to it, should not make a second
   // bill for the same thing.
   const ids = due.map((b) => b.id).sort((a, b) => a - b);
+  const recruitment = !!await getDb().prepare(`SELECT id FROM bookings WHERE id IN (${ids.map(() => "?").join(",")})
+    AND recruitment_resale_deadline IS NOT NULL LIMIT 1`).get(...ids);
+  // One ordinary booking per converted payment page, including its later balance.
+  if (recruitment && ids.length !== 1)
+    return { ok: false, error: "Pay for the recruitment booking separately.", status: 409 };
+  if (recruitment && charge <= 0)
+    return { ok: false, error: "This payment amount must be greater than zero.", status: 409 };
   // A held booking stays held while they are on the payment page, and the
   // page closes when the hold does; one opened earlier is used again only
   // while it has time left.
@@ -603,10 +612,10 @@ export async function startBookingPayment(input: {
   await db.transaction(async () => {
     const info = await db
       .prepare(
-        `INSERT INTO online_payments (provider, bill_id, url, venue_id, amount, payer_name, payer_phone, deposit)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO online_payments (provider, bill_id, url, venue_id, amount, payer_name, payer_phone, deposit, recruitment_checkout)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(account.provider, bill.id, bill.url, venueId, charge, first.name, first.phone, asDeposit ? 1 : 0);
+      .run(account.provider, bill.id, bill.url, venueId, charge, first.name, first.phone, asDeposit ? 1 : 0, recruitment ? 1 : 0);
     const link = db.prepare(
       "INSERT INTO online_payment_bookings (payment_id, booking_id, amount) VALUES (?, ?, ?)"
     );
@@ -692,13 +701,23 @@ export async function settleBill(result: PaymentResult): Promise<Settled | null>
   if (!row || !result.paid) return settleOnce(result);
   // A signed return whose amount could not be confirmed: nothing to apply, and nothing to let go either. Only the callback decides.
   if (result.unconfirmed) return { payment: await toPayment(row), newlyPaid: [] };
-  const check = assessSettlement(row, result);
+  const converted = row.recruitment_checkout === 1;
+  // An amount-less paid observation cannot confirm a converted booking.
+  // Await gateway confirmation; explicit mismatches still use the existing check.
+  if (converted && !result.mismatch &&
+      (!Number.isSafeInteger(result.billedMinor) || !Number.isSafeInteger(result.receivedMinor) ||
+       (result.receivedMinor ?? -1) < 0 || !result.currency))
+    return { payment: await toPayment(row), newlyPaid: [] };
+  const check = assessSettlement(converted ? { amount: row.billed_amount ?? row.amount } : row, result);
   const applied = row.status === "paid";
   if (check.kind === "hold" && !applied && (await holdUnapplied(row, result, check)))
     return { payment: await toPayment((await getDb().prepare("SELECT * FROM online_payments WHERE id = ?").get(row.id)) as PaymentRow), newlyPaid: [] };
-  const settled = await settleOnce(result);
+  const settled = await settleOnce(result, check);
   // Written down once, under the guard that nothing was recorded: a repeat, or a redirect after the callback, adds nothing.
-  await recordReceived(row, check, applied || check.kind === "hold");
+  if (!converted) await recordReceived(row, check, applied || check.kind === "hold");
+  // Converted payments have already recorded the observation and any liability
+  // atomically. A later inconsistent report needs human reconciliation, not a
+  // second automatic allocation or change to the amount already held.
   return settled;
 }
 
@@ -717,6 +736,7 @@ async function holdUnapplied(row: PaymentRow, result: PaymentResult, check: Extr
   const kept = fromMinor(receivedMinor ?? result.billedMinor ?? toMinor(row.amount));
   let held = false;
   await db.transaction(async () => {
+    held = false;
     const claimed = await db
       .prepare(
         `UPDATE online_payments
@@ -773,7 +793,7 @@ export function paidInstant(reported: string | null | undefined, pageOpened: str
   return utc(at);
 }
 
-async function settleOnce(result: PaymentResult): Promise<Settled | null> {
+async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Settled | null> {
   const db = getDb();
   const row = await db.prepare("SELECT * FROM online_payments WHERE bill_id = ?").get(result.billId) as
     | PaymentRow
@@ -1044,13 +1064,25 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
     return { payment: await toPayment(fresh), newlyPaid: [] };
   }
 
+  const converted = row.recruitment_checkout === 1;
+  if (converted && (!check || check.kind === "hold")) return { payment: await reread(row.id), newlyPaid: [] };
   const paidAt = new Date().toISOString();
   const newlyPaid: number[] = [];
   // Bookings a deposit was just paid on: held no longer, the rest due at the counter.
   const deposited: number[] = [];
   // A booking this payment came too late for: its hold had run out (let go already, or not yet, on the scheduler's tick).
   let lapsed = false;
+  const clearedConvertedHolds = new Set<number>();
+  let convertedOver = false;
+  let lostConversion = false;
   await db.transaction(async () => {
+    // Each serializable retry must describe only its own committed writes.
+    newlyPaid.length = 0;
+    deposited.length = 0;
+    clearedConvertedHolds.clear();
+    lapsed = false;
+    convertedOver = false;
+    lostConversion = false;
     const claimed = await db
       .prepare("UPDATE online_payments SET status = 'paid', paid_at = ? WHERE id = ? AND status = 'pending'")
       .run(paidAt, row.id);
@@ -1060,8 +1092,9 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
       .prepare(`
         SELECT b.id, b.status, b.payment_status, b.total_price::float AS total_price, b.shares_paid::float AS shares_paid,
                b.deposit_paid::float AS deposit_paid, pb.amount::float AS billed, b.released_unpaid,
+               b.hold_until, b.recruitment_resale_deadline,
                CASE WHEN b.hold_until IS NOT NULL AND b.hold_until < ?
-                     AND NOT EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.booking_id = b.id) THEN 1 ELSE 0 END AS expired
+                     AND (b.recruitment_resale_deadline IS NOT NULL OR NOT EXISTS (SELECT 1 FROM approval_requests ar WHERE ar.booking_id = b.id)) THEN 1 ELSE 0 END AS expired
           FROM online_payment_bookings pb JOIN bookings b ON b.id = pb.booking_id
          WHERE pb.payment_id = ?
       `)
@@ -1074,8 +1107,18 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
       deposit_paid: number;
       billed: number | null;
       released_unpaid: number | null;
+      hold_until: string | null;
+      recruitment_resale_deadline: string | null;
       expired: number;
     }[];
+    // An erased, missing or malformed single link must never keep money.
+    if (converted && (linked.length !== 1 || linked[0].recruitment_resale_deadline === null ||
+        linked[0].billed === null || toMinor(linked[0].billed) !== toMinor(row.amount))) {
+      await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(row.id);
+      convertedOver = await recordConvertedAmount(row, check!);
+      lostConversion = true;
+      return;
+    }
     let owed = 0;
     // A payment is never taken into a booking whose hold has run out, and never brings one back (ADR 0065): the money is
     // owed back, and what becomes of the booking is the hold's own doing: let go (below), for somebody else to book through
@@ -1087,10 +1130,13 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
       for (const b of linked) {
         const due = Math.round((Number(b.total_price) - Number(b.shares_paid)) * 100) / 100;
         const billed = Number(b.billed ?? 0);
-        if (b.status === "confirmed" && b.payment_status === "unpaid" && Number(b.deposit_paid) === 0 && billed <= due + 0.005 && Number(b.expired) !== 1) {
+        if (b.status === "confirmed" && b.payment_status === "unpaid" && Number(b.deposit_paid) === 0 && billed <= due + 0.005 && Number(b.expired) !== 1 &&
+            (!converted || (billed > 0 && !wasLapsed(b)))) {
+          // Converted deposit and hold clearance commit together.
           await db
-            .prepare("UPDATE bookings SET shares_paid = shares_paid + ?, deposit_paid = deposit_paid + ? WHERE id = ?")
-            .run(billed, billed, b.id);
+            .prepare("UPDATE bookings SET shares_paid = shares_paid + ?, deposit_paid = deposit_paid + ?, hold_until = CASE WHEN ? THEN NULL ELSE hold_until END WHERE id = ?")
+            .run(billed, billed, converted, b.id);
+          if (converted && b.hold_until !== null) clearedConvertedHolds.add(b.id);
           deposited.push(b.id);
         } else {
           owed += billed;
@@ -1114,16 +1160,18 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
           { description: said("srv.line.deposit", { codes: codes.map((c) => c.code).join(", ") }), userId: null, taxable: true }
         );
       }
+      if (converted) convertedOver = await recordConvertedAmount(row, check!);
       return;
     }
     for (const b of linked) {
       const due = Math.round((Number(b.total_price) - Number(b.shares_paid)) * 100) / 100;
       // What this page asked for it; a page made before that was recorded asked what it cost.
       const billed = b.billed === null ? due : Number(b.billed);
-      if (b.status === "confirmed" && b.payment_status === "unpaid" && billed >= due - 0.005 && Number(b.expired) !== 1) {
+      if (b.status === "confirmed" && b.payment_status === "unpaid" && billed >= due - 0.005 && Number(b.expired) !== 1 && (!converted || !wasLapsed(b))) {
         await db.prepare(
-          "UPDATE bookings SET payment_status = 'paid', paid_at = ?, paid_via = 'online' WHERE id = ?"
-        ).run(paidAt, b.id);
+          "UPDATE bookings SET payment_status = 'paid', paid_at = ?, paid_via = 'online', hold_until = CASE WHEN ? THEN NULL ELSE hold_until END WHERE id = ?"
+        ).run(paidAt, converted, b.id);
+        if (converted && b.hold_until !== null) clearedConvertedHolds.add(b.id);
         newlyPaid.push(b.id);
         // It came down while the page was open (a promo code, a cheaper time): the difference is owed back,
         // and what the payment keeps for it is what it now costs.
@@ -1145,7 +1193,18 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
       await db
         .prepare("UPDATE online_payments SET settlement_issue = COALESCE(settlement_issue, 'hold_lapsed'), settlement_issue_at = COALESCE(settlement_issue_at, datetime('now')) WHERE id = ?")
         .run(row.id);
+    if (converted) convertedOver = await recordConvertedAmount(row, check!);
   })();
+  // Money and its refund liability are durable before telling anybody.
+  if (lostConversion) {
+    await logSettlement(row.venue_id, `Payment ${row.id} (${row.bill_id}) no longer had its exact single converted booking; the entire payment is owed back`)
+      .catch((err) => console.error("[mysenam] recording lost conversion settlement failed:", err));
+    await tellPayerNotApplied(row.id);
+  }
+  if (convertedOver && check?.kind === "over") {
+    await logSettlement(row.venue_id, `Payment ${row.id} (${row.bill_id}): ${money(Number(row.amount))} asked, ${money(fromMinor(check.receivedMinor))} received; ${money(fromMinor(check.excessMinor))} is owed back`).catch((err) => console.error("[mysenam] recording converted overpayment failed:", err));
+    await alertPaymentToCheck(row.id);
+  }
   if (lapsed) {
     // A booking whose hold ran out but that the tick has not let go yet is let go now (the waiting list offered the slot),
     // and the payer is told their money is owed back and the booking was not confirmed.
@@ -1161,10 +1220,10 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
     const holding: Booking[] = [];
     for (const id of deposited) {
       const b = await bookingById(id);
-      if (b?.holdUntil) holding.push(b);
+      if (b && (b.holdUntil || clearedConvertedHolds.has(id)) && (!converted || b.status === "confirmed")) holding.push(b);
     }
     if (holding.length > 0) {
-      await db.prepare(`UPDATE bookings SET hold_until = NULL WHERE id IN (${holding.map(() => "?").join(",")})`).run(...holding.map((b) => b.id));
+      if (!converted) await db.prepare(`UPDATE bookings SET hold_until = NULL WHERE id IN (${holding.map(() => "?").join(",")})`).run(...holding.map((b) => b.id));
       for (const group of Map.groupBy(holding, (b) => b.seriesCode ?? b.groupCode ?? b.code).values()) {
         const stored = (await db.prepare("SELECT locale FROM bookings WHERE id = ?").get(group[0].id)) as { locale: string | null };
         await notifyBookingConfirmed(
@@ -1183,14 +1242,14 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
   const bookings: Booking[] = [];
   for (const id of newlyPaid) {
     const b = await bookingById(id);
-    if (b) bookings.push(b);
+    if (b && (!converted || b.status === "confirmed")) bookings.push(b);
   }
   // Held until paid: it stands now, and this is the confirmation the
   // customer was waiting for, calendar invite and all. Anything else gets a
   // receipt, by email, for what was just paid.
-  const held = bookings.filter((b) => b.holdUntil);
+  const held = bookings.filter((b) => b.holdUntil || clearedConvertedHolds.has(b.id));
   if (held.length > 0) {
-    await db
+    if (!converted) await db
       .prepare(`UPDATE bookings SET hold_until = NULL WHERE id IN (${held.map(() => "?").join(",")})`)
       .run(...held.map((b) => b.id));
     for (const group of Map.groupBy(held, (b) => b.seriesCode ?? b.groupCode ?? b.code).values()) {
@@ -1203,7 +1262,7 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
     }
   }
   await notifyPaid(
-    bookings.filter((b) => !b.holdUntil),
+    bookings.filter((b) => !b.holdUntil && !clearedConvertedHolds.has(b.id)),
     "online"
   );
   // Made for a ladder challenge and held until paid: confirmed now, so attached to it as its code would be, or its booker told why not (lib/ladders.ts).
@@ -1212,6 +1271,25 @@ async function settleOnce(result: PaymentResult): Promise<Settled | null> {
   // was let go becomes the booking again where it still can (lib/approvals.ts).
   await (await import("./approvals")).approvalPaymentSettled(row.id);
   return { payment: await reread(row.id), newlyPaid: bookings };
+}
+
+/**
+ * Keep actual money and excess refund liability inside the converted
+ * booking settlement transaction, without the ordinary postcommit recorder.
+ */
+async function recordConvertedAmount(row: PaymentRow, check: Assessment): Promise<boolean> {
+  if (check.kind === "match" && check.receivedMinor !== null) {
+    await getDb().prepare("UPDATE online_payments SET received_amount = ? WHERE id = ? AND received_amount IS NULL AND status = 'paid'")
+      .run(fromMinor(check.receivedMinor), row.id);
+  } else if (check.kind === "over") {
+    const done = await getDb().prepare(`
+      UPDATE online_payments SET received_amount = ?, billed_amount = amount, amount = ?, refund_due = refund_due + ?,
+        settlement_issue = COALESCE(settlement_issue, 'overpaid'), settlement_issue_at = COALESCE(settlement_issue_at, datetime('now'))
+        WHERE id = ? AND received_amount IS NULL AND status = 'paid'
+    `).run(fromMinor(check.receivedMinor), fromMinor(check.receivedMinor), fromMinor(check.excessMinor), row.id);
+    return done.changes === 1;
+  }
+  return false;
 }
 
 /**
@@ -1584,8 +1662,9 @@ async function recordRefund(
       .run(amount, row.id, amount);
     if (done.changes === 0) throw new Error("REFUND_RACE");
     await also?.();
-    // What its receipt said was sold is reversed. A booking's is reversed when it is cancelled.
-    await creditReceipt(`payment:${row.id}`, "receipt.why.refunded");
+    // Conversion excess or unapplied money was never a sale. Its deposit
+    // receipt is credited by ordinary booking cancellation/adjustment rules.
+    if (row.recruitment_checkout !== 1) await creditReceipt(`payment:${row.id}`, "receipt.why.refunded");
     return true;
   })();
 }
@@ -1614,8 +1693,8 @@ async function finishClaim(paymentId: number, amount: number, claim: string, ref
     }
     const kept = await db.prepare("UPDATE online_refunds SET provider_ref = ?, pending = ? WHERE provider_ref = ?").run(refundId, pending ? 1 : 0, claim);
     if (kept.changes === 0) return;
-    // What its receipt said was sold is reversed, as for any refund.
-    await creditReceipt(`payment:${paymentId}`, "receipt.why.refunded");
+    const payment = await db.prepare("SELECT recruitment_checkout FROM online_payments WHERE id = ?").get(paymentId) as { recruitment_checkout: number } | undefined;
+    if (payment?.recruitment_checkout !== 1) await creditReceipt(`payment:${paymentId}`, "receipt.why.refunded");
   })();
 }
 
