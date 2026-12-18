@@ -91,6 +91,7 @@ venues, Billplz or the counter) waits on it.
 | TX8 | Venue | Rates such as 1.1 were refused by float noise | Exact float comparison | Tolerant check. M41 | `tests/tax.test.ts` | No | P4, fixed |
 | U4 | Customer, host, staff | Four of the drafts' screens (the organiser's recruitment panel, the hold-policy editor, the recruitment queue, the host's money) used phrases from parts they never import, so a language's chunk could be missing on a page that loads only them (ADR 0116) | Drafts written without running the phrase check | Each imports its part | `tests/phrase-parts.test.ts` | No | P2, fixed |
 | U5 | Staff using a screen reader | The recruitment queue's decisions were shown but not announced | Draft | Announced, as other staff screens are | `tests/announce-staff.test.ts` | No | P3, fixed |
+| RD1 | Venue manager, payer | A converted dispute held for review paused refunds and collection on its payment with no way to clear it | Clearance not built | A manager reconciles it with the gateway's result, won or lost with the amount taken back (refused while a refund awaits the gateway's answer, which could have counted the same money twice). M44 holds the cases it refuses | `tests/recruitment-dispute-clearance.test.ts`, `tests/components/dispute-reconcile.test.tsx` | Before recruitment holds | P1, built |
 | T1 | Engineer | Two Fill My Empty Courts tests failed on a Friday (tomorrow a weekend, peak all day) | Tests used tomorrow | They choose an off-peak day | `tests/court-fill.test.ts` | No | P3, fixed |
 
 **A rule the drafts changed, kept:** leaving a game the host has called off is
@@ -173,9 +174,8 @@ None of these stops the first launch; each must be done before its switch.
 
 ## Next
 
-1. **Recruitment dispute clearance** (activation blocker of the recruitment
-   holds): a manager reconciles a review case after checking the gateway, won
-   or lost with the amount taken back; in progress on this branch.
+1. **Recruitment dispute clearance**: built (RD1), migration 0611. Still open
+   for it: the cases M44 refuses, and PostgreSQL.
 2. PostgreSQL 19: the whole suite, as the release profile does (16 was run on
    the changed files only).
 3. A browser walk of the new screens (join, leave and pay reviews, the host's
@@ -215,4 +215,4 @@ For an agent resuming this work without repeating it:
   (`tests/phrase-parts.test.ts`); staff screens that write announce it
   (`tests/announce-staff.test.ts`); manager-only routes are listed in
   `src/lib/roles.ts` and `tests/admin-route-classes.test.ts`; the next free
-  limitation numbers are S68, B256 and M44.
+  limitation numbers are S68, B256 and M45.
