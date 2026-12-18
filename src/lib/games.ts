@@ -2769,14 +2769,24 @@ async function shareOwedBack(playerId: number, bookingGone = false): Promise<num
   const db = getDb();
   // Extras they added for themselves go with their place, in full (lib/addon-purchases.ts); the booking gone, they go with it.
   if (!bookingGone) await (await import("./addon-purchases")).playerLeftGame(playerId);
+  // refund_due is cumulative, including money already returned. Only its
+  // increase can reduce the booking's counted shares again.
   const repaid = (await db
     .prepare(
-      `UPDATE online_payments SET refund_due = amount
+      `SELECT id, amount::float AS amount, refund_due::float AS refund_due
+         FROM online_payments
         WHERE game_player_id = ? AND purpose = 'share' AND status = 'paid' AND refund_due < amount
-        RETURNING amount::float AS amount`
+        ORDER BY id FOR UPDATE`
     )
-    .all(playerId)) as { amount: number }[];
-  const total = Math.round(repaid.reduce((sum, r) => sum + Number(r.amount), 0) * 100) / 100;
+    .all(playerId)) as { id: number; amount: number; refund_due: number }[];
+  let cents = 0;
+  for (const r of repaid) {
+    const additional = Math.max(0, Math.round(Number(r.amount) * 100) - Math.round(Number(r.refund_due) * 100));
+    if (additional === 0) continue;
+    await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(r.id);
+    cents += additional;
+  }
+  const total = cents / 100;
   if (total <= 0 || bookingGone) return total;
   const place = (await db
     .prepare("SELECT g.booking_id FROM open_game_players p JOIN open_games g ON g.id = p.game_id WHERE p.id = ?")

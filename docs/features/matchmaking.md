@@ -171,6 +171,14 @@ and only that (`src/lib/games.ts`).
   this preview changes the existing full-refund rule for pre-start departures,
   removals or cancellation. Late retention and replacement funding require
   separate approved accounting and cancellation terms.
+
+  When a paid share is owed back on departure, its refund obligation is
+  cumulative. Only the newly owed portion is removed from the booking's
+  counted shares: if RM2 of a RM5 payment has already been refunded or
+  accounted for, the remaining RM3 is removed, not another RM5. This assumes
+  earlier refund obligations were correctly reflected in the booking ledger.
+  Existing full-refund entitlement remains unchanged; no late retention or
+  replacement-funded refund policy is enabled by this accounting change.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
