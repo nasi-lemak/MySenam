@@ -131,6 +131,51 @@ browser.
   chosen again then. Either way voting reserves and buys nothing, and the
   organiser picks the date.
 
+## Recruitment hold preferences (not active)
+
+The plan itself reserves nothing, and an open game still requires a standing
+booking. A future recruitment hold would reserve a public, paid, whole timed
+court separately from a booking, without a promise that a player will pay or
+that the host will be reimbursed. A venue manager may record proposed bounds
+under Online payments, beside (but distinct from) the ordinary pay-to-hold
+settings. It is clearly labelled inactive; the default is no preference.
+Only managers of that venue may read or save its preference. The settings do
+not approve a slot and neither a request nor an environment setting can turn
+the feature on.
+
+The candidate rules in `src/lib/recruitment-hold-policy.ts` are provisional
+until reviewed:
+
+- An upcoming unbooked proposal on the organiser's own current plan, from
+  an account with confirmed email; only an ordinary whole paid court with
+  live availability and an online-pay-to-hold checkout. No free, shared,
+  private, approval-only, arrival-assigned or game-priced inventory.
+- Separate manager approval of that exact proposal, not merely saving a
+  venue preference. The proposed maximum duration is 15–120 whole minutes;
+  the venue can select a maximum of 1–3 simultaneous holds and a resale
+  window of 120–1440 minutes before session start.
+- At most one capacity hold over the life of a plan, one active hold per
+  organiser across venues and one new hold per organiser per 24 hours,
+  including holds they let lapse or release. No automatic extension.
+- Expire at the earliest of requested duration, plan expiry or the resale
+  window before start, rounded down to whole minutes. Refuse if fewer than
+  15 minutes remain. Never treat this calculation as a claim of capacity.
+
+No approval/request record, claim writer, availability change, booking
+conversion or automatic expiry job is implemented here. The future writer
+must validate those facts and bounds transactionally against the real
+inventory, using the existing [claims constraints](../architecture/booking-concurrency.md#mechanisms),
+while coordinating with competing bookings and the venue's current policy.
+A real capacity hold must use a dedicated expiring claim rather than an
+artificial confirmed booking. Checkout must convert only its own live
+claim through the ordinary, server-priced booking and payment rules, without
+a release/reacquire race; expiration, cancellation or changed proposals
+must relinquish capacity without creating a charge. Neither interest nor
+date votes qualify as payment consent. Review expiry/sweep, buffer and
+linked-court handling, venue closure, privacy, caps, staff release and
+late/duplicate payments; require fresh venue approval on rollout and run
+both database engines and mobile journeys before activating anything.
+
 ## What the link shows, and what it never does
 
 Anyone with the link sees: the activity, broad area, time window, headcount,
