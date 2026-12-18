@@ -279,6 +279,16 @@ and only that (`src/lib/games.ts`).
   proof of settlement; provider checkout and callback integration still need
   generation fencing and final race verification. Existing refund rights remain
   unchanged.
+
+  **Host financial summary:** the host alone sees the recorded booking total,
+  covered amount and outstanding balance in their game workspace. Potential
+  contributions from accepted unpaid players are conditional, capped at the
+  remaining balance and excluded after session start or full payment. Recorded
+  potentially refundable online game shares are shown separately, capped by
+  counted non-deposit money; they are not added to the current debt. The
+  summary does not promise settlement, include unaccepted places as funding,
+  or make a payment. Cancelled and account-billed bookings are excluded. The
+  existing payment and refund rules remain unchanged.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is

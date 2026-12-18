@@ -33,6 +33,7 @@ import {
   gameById,
   joinWithFriend,
   previewGameLeave,
+  gameForViewer,
   remindPlayers,
   leaveGame,
   MAX_NO_SHOWS,
@@ -51,6 +52,7 @@ import { reviewReplacementReversal } from "../src/lib/game-replacement-refund-re
 import { region } from "../src/lib/region";
 import { classifyProposedWithdrawal, parseGameWithdrawalPreference, setVenueGameWithdrawalPreference, venueGameWithdrawalPreference } from "../src/lib/game-withdrawal-cutoff";
 import { recordGameShareConsent, reviewGameShareTerms } from "../src/lib/game-share-cancellation-consent";
+import { calculateHostFinancialExposure, hostFinancialExposureOf } from "../src/lib/game-financial-exposure";
 import { eraseCustomer } from "../src/lib/privacy";
 import { adminCancelBooking, cancelBooking, createBooking, listVenues } from "../src/lib/store";
 import { addDays, slotStartsAt, todayISO } from "../src/lib/time";
@@ -1012,6 +1014,42 @@ describe("explicit current share refund terms", () => {
     await settleBill({ billId: bill, paid: true, paidAt: null });
     await leaveGame(p.id, game.id);
     expect(await getDb().prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 5 });
+describe("host financial exposure", () => {
+  it("uses recorded coverage, caps projected contributions, and excludes host deposits from share refund risk", () => {
+    const facts = { total: 100, counted: 60, deposit: 20, paid: false, share: 25, unpaidAccepted: 2, canProject: true, refundableShares: 50 };
+    expect(calculateHostFinancialExposure(facts)).toEqual({
+      bookingTotal: 100, covered: 60, outstanding: 40, unpaidAccepted: 2,
+      possibleAcceptedContribution: 40, outstandingIfAcceptedPay: 0, refundablePlayerShares: 40,
+    });
+    expect(calculateHostFinancialExposure({ ...facts, paid: true })).toMatchObject({ covered: 100, outstanding: 0, possibleAcceptedContribution: 0 });
+    expect(calculateHostFinancialExposure({ ...facts, canProject: false })).toMatchObject({ outstandingIfAcceptedPay: 40, possibleAcceptedContribution: 0 });
+    expect(calculateHostFinancialExposure({ ...facts, counted: 101 })).toBeNull();
+    expect(calculateHostFinancialExposure({ ...facts, deposit: 61 })).toBeNull();
+  });
+
+  it("only exposes host-scoped balances and adjusts them after a paid player leaves", async () => {
+    await savePaymentSettings(venueId, { apiKey: "key-123", collectionId: "col-123", xSignatureKey: "sig-123", sandbox: true, enabled: true });
+    fakeBillplz();
+    const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
+    const a = await player(), unpaid = await player(), outsider = await player();
+    await askToJoin(a, game.id);
+    await askToJoin(unpaid, game.id);
+    await startSharePayment(a, game.id);
+    await settleBill({ billId: lastBill(), paid: true, paidAt: null });
+    const db = getDb();
+    const price = (await db.prepare("SELECT total_price::float AS total FROM bookings WHERE id = ?").get(b.id)) as { total: number };
+    const exposure = (await gameForViewer(game.id, host.id))?.financialExposure;
+    expect(exposure).toMatchObject({ bookingTotal: price.total, covered: 5, outstanding: price.total - 5,
+      unpaidAccepted: 1, possibleAcceptedContribution: Math.min(5, price.total - 5), refundablePlayerShares: 5 });
+    expect((await myGames(host.id)).hosting.find(g => g.id === game.id)?.financialExposure).toEqual(exposure);
+    expect((await gameForViewer(game.id, a.id))?.financialExposure).toBeUndefined();
+    expect((await gameForViewer(game.id, null))?.financialExposure).toBeUndefined();
+    expect((await hostFinancialExposureOf(outsider.id, [game.id])).size).toBe(0);
+    expect((await myGames(a.id)).playing.find(g => g.id === game.id)?.financialExposure).toBeUndefined();
+    await leaveGame(a.id, game.id);
+    expect((await gameForViewer(game.id, host.id))?.financialExposure).toMatchObject({
+      covered: 0, outstanding: price.total, refundablePlayerShares: 0, unpaidAccepted: 1,
+    });
   });
 });
 

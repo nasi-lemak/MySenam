@@ -2,6 +2,7 @@ import { locationCredit, storedIndependentLocation, type LocationCredit } from "
 import crypto from "node:crypto";
 import { getDb, withTransaction } from "./db";
 import { proposedGameWithdrawalCutoff } from "./game-withdrawal-cutoff";
+import { hostFinancialExposureOf, type HostFinancialExposure } from "./game-financial-exposure";
 import { hoursOf } from "./interval";
 import { venueZoneOf } from "./zones";
 import { isBlocked } from "./limits";
@@ -229,6 +230,8 @@ export interface OpenGame {
   move?: GameMove | null;
   /** For whoever is asking: it is their own game. */
   yours?: boolean;
+  /** Only attached on the authenticated host’s own game view. */
+  financialExposure?: HostFinancialExposure;
   /** For its host: everybody who asked. */
   players?: GamePlayer[];
   /** For its host: invitations by email not yet accepted, shown as "invited (email)", never who. */
@@ -2009,6 +2012,7 @@ export async function gameForViewer(gameId: number, viewerId: number | null, lin
   if (yours) {
     game.players = await gamePlayers(gameId);
     game.emailInvites = await openEmailInvitations({ gameId });
+    game.financialExposure = (await hostFinancialExposureOf(viewerId!, [gameId])).get(gameId);
   }
   if (yours || mine?.status === "accepted") game.move = await moveOf(gameId);
   return game;
@@ -2534,16 +2538,18 @@ export async function myGames(userId: number): Promise<{ hosting: OpenGame[]; pl
     .all(since, userId)) as GameRow[]).map(toGame);
   const hostIds = hosting.map((g) => g.id);
   const allIds = [...hostIds, ...playing.map((g) => g.id)];
-  const [players, invites, moves, rollCalls, places, overCap] = await Promise.all([
+  const [players, invites, moves, rollCalls, places, overCap, exposure] = await Promise.all([
     playersOf(hostIds),
     emailInvitesOf(hostIds),
     movesOf(allIds),
     rollCallsOf(allIds),
     myPlaces(userId, playing.map((g) => g.id)),
     overCapOf(hostIds),
+    hostFinancialExposureOf(userId, hostIds),
   ]);
   for (const g of hosting) {
     g.overCap = overCap.get(g.id) ?? null;
+    g.financialExposure = exposure.get(g.id);
     g.players = players.get(g.id) ?? [];
     g.emailInvites = invites.get(g.id) ?? [];
     g.move = moves.get(g.id) ?? null;
