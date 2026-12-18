@@ -741,8 +741,16 @@ export interface CustomerExport {
   groupPlanFollows: unknown[];
   /** Group plans this account organises: what was asked and decided, without link tokens or anybody's ballot. */
   groupPlans: unknown[];
+  /** Recruitment holds on courts for plans this account organises, without link tokens or the approving manager. */
+  groupPlanRecruitmentHolds: unknown[];
+  /** This account's exact-slot recruitment requests and what became of them, without link tokens or manager identity. */
+  recruitmentRequests: unknown[];
+  /** When this account was last granted a recruitment hold (the cross-venue cooldown), if any. */
+  recruitmentCooldown: unknown[];
   /** The account's own ballots on plans that count one vote per account (verified voting), without link tokens. */
   groupPlanBallots: unknown[];
+  /** The account's own non-binding interest in a chosen plan date, without link tokens or anybody else's answer. */
+  groupPlanInterests: unknown[];
   /** The account’s saved play requests, without internal identifiers. */
   playIntents: unknown[];
   /** Sessions it proposed or was proposed (lib/session-proposals.ts): what, where, when and how it stands, never the other person. */

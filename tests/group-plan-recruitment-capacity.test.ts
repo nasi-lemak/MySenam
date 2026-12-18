@@ -477,7 +477,7 @@ describe("staged recruitment payment lifecycle through the ordinary booking pipe
     await settleBill({ ...newer.report, billId: staleId });
     expect(await booking()).toEqual(before);
     expect(await refundsOwed(f.venueId)).toMatchObject([{ id: stale.id, refundOwed: newer.amount }]);
-    expect((await settleBill(newer.report))?.newlyPaid).toEqual([r.bookingId]);
+    expect((await settleBill(newer.report))?.newlyPaid.map((b) => b.id)).toEqual([r.bookingId]);
   });
 
   it("does not open or reveal a converted checkout with another phone or storefront scope", async () => {

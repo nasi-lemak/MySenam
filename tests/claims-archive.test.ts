@@ -586,7 +586,10 @@ describe("the integrity check", () => {
     expect((await checkIntegrity()).filter((p) => p.kind === "claim_archived_early")).toEqual([]);
     // Something went round the code: a booking's claim moved to the archive by hand.
     const soon = await future(2);
-    await db().prepare("INSERT INTO claims_archive SELECT c.*, now() FROM claims c WHERE c.booking_id = ?").run(soon.id);
+    // By name, not position: columns added later sit after archived_at in the archive.
+    const list = ((await db().prepare("SELECT column_name FROM information_schema.columns WHERE table_name = 'claims' ORDER BY ordinal_position").all()) as { column_name: string }[])
+      .map((c) => c.column_name).join(", ");
+    await db().prepare(`INSERT INTO claims_archive (${list}, archived_at) SELECT ${list}, now() FROM claims WHERE booking_id = ?`).run(soon.id);
     await db().prepare("DELETE FROM claims WHERE booking_id = ?").run(soon.id);
     const found = (await checkIntegrity()).filter((p) => p.kind === "claim_archived_early");
     expect(found).toHaveLength(1);
@@ -594,7 +597,7 @@ describe("the integrity check", () => {
     // A manager of another venue is not shown it.
     expect((await checkIntegrity([venueId + 999])).filter((p) => p.kind === "claim_archived_early")).toEqual([]);
     expect((await checkIntegrity([venueId])).filter((p) => p.kind === "claim_archived_early")).toHaveLength(1);
-    await db().prepare("INSERT INTO claims SELECT id, venue_id, court_id, space_id, places, kind, booking_id, class_id, block_id, outage_id, waitlist_id, during, occupied, buffer_before, buffer_after, active, expires_at, created_at, move_id, approval_id, separation_before, separation_after, facility_wide FROM claims_archive WHERE booking_id = ?").run(soon.id);
+    await db().prepare(`INSERT INTO claims (${list}) SELECT ${list} FROM claims_archive WHERE booking_id = ?`).run(soon.id);
     await db().prepare("DELETE FROM claims_archive WHERE booking_id = ?").run(soon.id);
     expect((await checkIntegrity()).filter((p) => p.kind === "claim_archived_early")).toEqual([]);
   });

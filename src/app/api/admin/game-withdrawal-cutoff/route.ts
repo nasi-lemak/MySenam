@@ -5,9 +5,7 @@ import { parseGameWithdrawalPreference, setVenueGameWithdrawalPreference, venueG
 
 export const dynamic = "force-dynamic";
 
-async function venueOf(req: NextRequest, raw: unknown) {
-  const admin = await requireAdmin(req);
-  if (admin instanceof NextResponse) return admin;
+async function venueOf(req: NextRequest, raw: unknown, admin: Exclude<Awaited<ReturnType<typeof requireAdmin>>, NextResponse>) {
   const venueId = Number(raw);
   if (!Number.isSafeInteger(venueId) || venueId <= 0) return NextResponse.json({ error: "venueId is required." }, { status: 400 });
   const denied = denyVenue(admin, venueId);
@@ -17,7 +15,9 @@ async function venueOf(req: NextRequest, raw: unknown) {
 }
 
 export async function GET(req: NextRequest) {
-  const venueId = await venueOf(req, req.nextUrl.searchParams.get("venueId"));
+  const admin = await requireAdmin(req);
+  if (admin instanceof NextResponse) return admin;
+  const venueId = await venueOf(req, req.nextUrl.searchParams.get("venueId"), admin);
   if (venueId instanceof NextResponse) return venueId;
   const policy = await venueGameWithdrawalPreference(venueId);
   return policy ? NextResponse.json({ policy, active: false }, { headers: { "Cache-Control": "private, no-store" } })
@@ -25,9 +25,12 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // Staff sign-in is checked before the body is read.
+  const admin = await requireAdmin(req);
+  if (admin instanceof NextResponse) return admin;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
-  const venueId = await venueOf(req, body.venueId);
+  const venueId = await venueOf(req, body.venueId, admin);
   if (venueId instanceof NextResponse) return venueId;
   const policy = parseGameWithdrawalPreference(body);
   if (!policy) return NextResponse.json({ error: "Choose no cutoff or a whole number of minutes from 15 to 10080." }, { status: 400 });
