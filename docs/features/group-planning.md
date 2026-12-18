@@ -424,11 +424,20 @@ credit the actual sale. No host payout, new platform wallet or supplier
 payment guarantee. These are staged rules, not verified results: the
 regression fixtures cover synthetic Billplz page creation and settlement
 observations, not actual signed provider reports, counter payment,
-chargebacks, simultaneous provider page creation, or real refunds.
+chargebacks or real refunds. Synthetic concurrent page-creation tests are
+authored but not executed.
 Billplz pages may remain payable after the hold ends; money arriving after
-expiry is recorded as refundable, not as a reopened booking. Gateway
-page creation still uses ordinary reuse, not a new cross-request
-provider idempotency guarantee. Real gateway, database, refund and
+expiry is recorded as refundable, not as a reopened booking. Converted page
+creation now takes a two-minute database lease per booking (migration 0609),
+revalidates the credential, venue, price and payment window before reuse and
+after provider creation, and refuses a competing deposit/full/provider page
+during the ordinary reuse window. The payment API also enforces the request
+storefront's venue scope. A stale provider response with a known bill
+reference is recorded but its URL is not issued; any verified money received
+on it is owed back. This is not provider-side idempotency: a crash or uncertain
+network result may leave a bill with no known reference, and older Billplz
+pages can still be payable. Independent-connection and real provider
+verification remains necessary. Real gateway, database, refund and
 recovery checks remain activation blockers.
 
 ### Private recruitment workflow (staged, not enabled)

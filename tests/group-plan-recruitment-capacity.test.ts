@@ -419,6 +419,80 @@ describe("staged recruitment payment lifecycle through the ordinary booking pipe
     expect(await db().prepare("SELECT COUNT(*)::int AS n FROM online_payments WHERE venue_id = ?").get(f.venueId)).toMatchObject({ n: 1 });
   });
 
+  it("fences simultaneous full/deposit page openings and reuses only the exact existing converted page", async () => {
+    const { f, r, open } = await converted(50);
+    const gateway = vi.mocked(globalThis.fetch);
+    let enter!: () => void;
+    let finish!: (response: Response) => void;
+    const started = new Promise<void>(resolve => { enter = resolve; });
+    const delayed = new Promise<Response>(resolve => { finish = resolve; });
+    gateway.mockImplementationOnce(async () => { enter(); return delayed; });
+    const original = startBookingPayment({ codes: [r.code], phone: f.phone, deposit: true });
+    await started;
+    try {
+      expect(await startBookingPayment({ codes: [r.code], phone: f.phone, deposit: true })).toMatchObject({ ok: false, status: 409 });
+      expect(await startBookingPayment({ codes: [r.code], phone: f.phone })).toMatchObject({ ok: false, status: 409 });
+      expect(gateway).toHaveBeenCalledTimes(1);
+    } finally {
+      const id = "recruitment-concurrent-" + ++billNumber;
+      finish(Response.json({ id, url: `https://www.billplz-sandbox.com/bills/${id}` }));
+    }
+    const first = await original;
+    expect(first).toMatchObject({ ok: true, deposit: true, reused: false });
+    const reused = await open(true);
+    expect(reused).toMatchObject({ reused: true, deposit: true });
+    expect(first.ok && reused.url === first.url).toBe(true);
+    expect(await startBookingPayment({ codes: [r.code], phone: f.phone })).toMatchObject({ ok: false, status: 409 });
+    expect(gateway).toHaveBeenCalledTimes(1);
+    await settleBill(reused.report);
+    const balance = await open();
+    expect(balance.amount).toBeCloseTo(r.totalPrice - reused.amount, 2);
+    expect(gateway).toHaveBeenCalledTimes(2);
+  });
+
+  it("records a stale provider-created page without issuing it and refunds it if paid", async () => {
+    const { f, r, open, booking } = await converted();
+    const gateway = vi.mocked(globalThis.fetch);
+    let enter!: () => void;
+    let finish!: (response: Response) => void;
+    const started = new Promise<void>(resolve => { enter = resolve; });
+    const delayed = new Promise<Response>(resolve => { finish = resolve; });
+    gateway.mockImplementationOnce(async () => { enter(); return delayed; });
+    const original = startBookingPayment({ codes: [r.code], phone: f.phone });
+    await started;
+    const staleId = "recruitment-fenced-" + ++billNumber;
+    let newer: Awaited<ReturnType<typeof open>> | undefined;
+    try {
+      await db().prepare("UPDATE recruitment_checkout_openings SET lease_until = clock_timestamp() - interval '1 second' WHERE booking_id = ?").run(r.bookingId);
+      newer = await open();
+    } finally {
+      finish(Response.json({ id: staleId, url: `https://www.billplz-sandbox.com/bills/${staleId}` }));
+    }
+    expect(await original).toMatchObject({ ok: false, status: 409 });
+    const stale = await db().prepare("SELECT id, page_closed_at FROM online_payments WHERE bill_id = ?").get(staleId) as { id: number; page_closed_at: string | null };
+    expect(stale.page_closed_at).not.toBeNull();
+    expect((await open()).id).toBe(newer?.id);
+    const before = await booking();
+    if (!newer) throw new Error("Replacement page missing");
+    await settleBill({ ...newer.report, billId: staleId });
+    expect(await booking()).toEqual(before);
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: stale.id, refundOwed: newer.amount }]);
+    expect((await settleBill(newer.report))?.newlyPaid).toEqual([r.bookingId]);
+  });
+
+  it("does not open or reveal a converted checkout with another phone or storefront scope", async () => {
+    const { f, r, open } = await converted();
+    const input = { codes: [r.code], phone: f.phone };
+    expect(await startBookingPayment({ ...input, phone: "0128881234" })).toMatchObject({ ok: false, status: 404 });
+    expect(await startBookingPayment({ ...input, venueScope: [f.venueId + 100000] })).toMatchObject({ ok: false, status: 404 });
+    expect(await startBookingPayment({ ...input, venueScope: [] })).toMatchObject({ ok: false, status: 404 });
+    expect(vi.mocked(globalThis.fetch)).not.toHaveBeenCalled();
+    const page = await open();
+    expect(await startBookingPayment({ ...input, venueScope: [f.venueId + 100000] })).toMatchObject({ ok: false, status: 404 });
+    expect(await startBookingPayment({ ...input, venueScope: [f.venueId] })).toMatchObject({ ok: true, reused: true, url: page.url });
+    expect(vi.mocked(globalThis.fetch)).toHaveBeenCalledTimes(1);
+  });
+
   it("owes a late payment back once and releases the court without reviving the grant", async () => {
     const { f, r, open, booking, replay } = await converted();
     const p = await open();

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isOpen, venueIsOpen } from "./listing";
 import { closingRefusalFor } from "./venue-closing";
 import { hoursOf } from "./interval";
@@ -301,6 +302,8 @@ interface PaymentRow {
   deposit?: number;
   /** Converted booking payment, even if its booking link is erased. */
   recruitment_checkout?: number;
+  /** A provider page returned after its converted checkout opening was fenced out. */
+  page_closed_at?: string | null;
   purpose: "booking" | "invoice" | "share" | "entry" | "league" | "pack" | "topup" | "membership" | "voucher" | "split" | "coach" | "pass" | "addon";
   /** A dearer coach's difference (lib/lesson-coaches.ts): the change, and which attempt at paying it this page is. */
   coach_change_id?: number | null;
@@ -500,6 +503,8 @@ export async function startBookingPayment(input: {
   phone: string;
   /** Only the venue's deposit now, where it takes one (lib/holds.ts): the rest at the counter. */
   deposit?: boolean;
+  /** A storefront may accept payments only for its own venues. */
+  venueScope?: readonly number[];
 }): Promise<StartResult> {
   const codes = [...new Set(input.codes.map((c) => c.trim().toUpperCase()).filter(Boolean))];
   if (codes.length === 0) return { ok: false, error: "Which booking is this for?", status: 400 };
@@ -516,8 +521,11 @@ export async function startBookingPayment(input: {
   for (const b of bookings) venueIds.add((await getCourt(b.courtId))?.venueId);
   if (venueIds.size !== 1)
     return { ok: false, error: "Bookings at different venues are paid separately.", status: 400 };
-  const venueId = [...venueIds][0]!;
-  const venue = (await getVenue(venueId))!;
+  const venueId = [...venueIds][0];
+  if (venueId === undefined || (input.venueScope && !input.venueScope.includes(venueId)))
+    return { ok: false, error: "Booking not found. Check the code and phone number.", status: 404 };
+  const venue = await getVenue(venueId);
+  if (!venue) return { ok: false, error: "Booking not found. Check the code and phone number.", status: 404 };
   // Not to a draft, nor a venue off the marketplace (lib/listing.ts).
   if (!isOpen(venue))
     return { ok: false, error: `${venue.name} is not taking payment online at the moment.`, status: 409 };
@@ -564,81 +572,127 @@ export async function startBookingPayment(input: {
   // page closes when the hold does; one opened earlier is used again only
   // while it has time left.
   const held = due.some((b) => b.holdUntil);
-  if (recruitment && await getDb().prepare(`SELECT 1 FROM online_payments p JOIN online_payment_bookings pb ON pb.payment_id = p.id
-    WHERE pb.booking_id = ? AND p.recruitment_checkout = 1 AND p.status = 'pending' AND p.settlement_issue IS NOT NULL LIMIT 1`).get(ids[0]))
-    return { ok: false, error: "A previous payment for this booking is awaiting verification. Check its status before paying again.", status: 409 };
-  if (held || recruitment) {
-    // Only staged recruitment conversions have this hard resale cutoff.
-    // A gateway page needs its ordinary full payment window (Stripe's
-    // minimum is 30 minutes). Don't open a fresh page that outlasts the
-    // deadline, or restart an already-expired hold. An existing valid page
-    // can still be reused; ordinary late-settlement/refund rules stand.
-    const window = await recruitmentPaymentWindow(ids);
-    if (window === "expired")
-      return { ok: false, error: "This booking's payment hold has ended.", status: 409 };
-    if (window === "reuseOnly") {
-      const existing = await pendingPaymentFor(ids, charge, PAYMENT_PAGE_MINUTES - 5, asDeposit);
-      if (existing) return { ok: true, url: existing.url, amount: charge, reused: true };
-      return { ok: false, error: "There is not enough time left to open another payment page for this booking.", status: 409 };
-    }
-  }
-  await extendHolds(ids);
-  const reusable = await pendingPaymentFor(ids, charge, held ? PAYMENT_PAGE_MINUTES - 5 : 23 * 60, asDeposit);
-  if (reusable) return { ok: true, url: reusable.url, amount: charge, reused: true };
-  // Recheck after the one-time extension; no fresh page on a stale hold,
-  // different amount, or an already settled/cancelled converted booking.
-  if (recruitment) {
-    const current = await getDb().prepare(`SELECT status, payment_status, hold_until, released_unpaid, total_price::float AS total_price,
-      shares_paid::float AS shares_paid, deposit_paid::float AS deposit_paid FROM bookings WHERE id = ?`).get(ids[0]) as
-      { status: string; payment_status: string; hold_until: string | null; released_unpaid: number; total_price: number; shares_paid: number; deposit_paid: number } | undefined;
-    if (!current || current.status !== "confirmed" || current.payment_status !== "unpaid" || Number(current.released_unpaid) === 1 ||
-        !!current.hold_until !== held || toMinor(current.total_price - current.shares_paid) !== toMinor(amount) || (asDeposit && current.deposit_paid > 0) ||
-        (await recruitmentPaymentWindow(ids)) !== "normal")
-      return { ok: false, error: "This booking or its payment window changed. Refresh before paying.", status: 409 };
-  }
-
   const first = due[0];
-  const court = (await getCourt(first.courtId))!;
-  const what =
-    due.length === 1
-      ? `${court.name}, ${first.date} ${formatHour(first.startHour)}-${formatHour(first.endHour)}`
-      : `${due.length} sessions, ${court.name}, from ${first.date}`;
-
-  let bill;
-  try {
-    bill = await openCheckout(account, {
-      amount: charge,
-      name: first.name,
-      email: first.email,
-      mobile: first.phone ? toWhatsAppNumber(first.phone) : null,
-      description: `${venue.name}: ${asDeposit ? `deposit, ${what}` : what} (${first.seriesCode && due.length > 1 ? first.seriesCode : first.code})`,
-      // The customer comes back to the site they paid on; the gateway reports to ours.
-      redirectUrl: `${await venueBaseUrl(venueId)}/payments/return`,
-      reference: { label: "Booking", value: due.map((b) => b.code).join(" ") },
-      ...(held ? { expiresInMinutes: PAYMENT_PAGE_MINUTES } : {}),
-    });
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "The payment page could not be opened.",
-      status: 502,
-    };
-  }
-
   const db = getDb();
-  await db.transaction(async () => {
-    const info = await db
-      .prepare(
-        `INSERT INTO online_payments (provider, bill_id, url, venue_id, amount, payer_name, payer_phone, deposit, recruitment_checkout)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(account.provider, bill.id, bill.url, venueId, charge, first.name, first.phone, asDeposit ? 1 : 0, recruitment ? 1 : 0);
-    const link = db.prepare(
-      "INSERT INTO online_payment_bookings (payment_id, booking_id, amount) VALUES (?, ?, ?)"
-    );
-    for (const b of due) await link.run(info.lastInsertRowid, b.id, billedFor.get(b.id)!);
-  })();
-  return { ok: true, url: bill.url, amount: charge, reused: false, ...(asDeposit ? { deposit: true } : {}) };
+  const retry: StartResult = { ok: false, error: "This booking or its payment window changed. Refresh before paying.", status: 409 };
+  // A short, committed database lease coordinates separate processes without
+  // holding a transaction open during provider I/O. Never publish a stale response.
+  const token = recruitment ? randomUUID() : null;
+  if (token) {
+    const claimed = await db.prepare(`INSERT INTO recruitment_checkout_openings (booking_id, token, lease_until)
+      SELECT id, ?, clock_timestamp() + interval '2 minutes' FROM bookings WHERE id = ? AND recruitment_resale_deadline IS NOT NULL
+      ON CONFLICT (booking_id) DO UPDATE SET token = EXCLUDED.token, lease_until = EXCLUDED.lease_until
+      WHERE recruitment_checkout_openings.lease_until <= clock_timestamp() RETURNING token`).get(token, first.id);
+    if (!claimed) return { ok: false, error: "A checkout is already opening for this booking. Try again shortly.", status: 409 };
+  }
+  // Called both before reuse and after provider I/O. Revalidate the original
+  // customer credential, booking identity, venue, amount and held/paid state.
+  const stillCurrent = async () => {
+    const current = await findBooking(first.code, input.phone);
+    if (!current || current.id !== first.id || (await getCourt(current.courtId))?.venueId !== venueId) return false;
+    const row = await db.prepare(`SELECT released_unpaid, recruitment_resale_deadline FROM bookings WHERE id = ?`).get(first.id) as
+      { released_unpaid: number; recruitment_resale_deadline: string | null } | undefined;
+    return !!row?.recruitment_resale_deadline && Number(row.released_unpaid) !== 1 && current.status === "confirmed" &&
+      current.paymentStatus === "unpaid" && !!current.holdUntil === held && toMinor(current.totalPrice - current.sharesPaid) === toMinor(amount) &&
+      (!asDeposit || (current.depositPaid ?? 0) === 0);
+  };
+  const maxAge = held ? PAYMENT_PAGE_MINUTES - 5 : 23 * 60;
+  const reuse = async (minutes: number) => pendingPaymentFor(ids, charge, minutes, asDeposit,
+    recruitment ? { venueId, provider: account.provider } : undefined);
+  const reused = (row: PaymentRow): StartResult => ({ ok: true, url: row.url, amount: charge, reused: true, ...(recruitment && asDeposit ? { deposit: true } : {}) });
+
+  try {
+    if (recruitment && !await stillCurrent()) return retry;
+    if (recruitment && await getDb().prepare(`SELECT 1 FROM online_payments p JOIN online_payment_bookings pb ON pb.payment_id = p.id
+      WHERE pb.booking_id = ? AND p.recruitment_checkout = 1 AND p.status = 'pending' AND p.settlement_issue IS NOT NULL LIMIT 1`).get(ids[0]))
+      return { ok: false, error: "A previous payment for this booking is awaiting verification. Check its status before paying again.", status: 409 };
+    if (held || recruitment) {
+      // Only staged recruitment conversions have this hard resale cutoff.
+      // A gateway page needs its ordinary full payment window (Stripe's
+      // minimum is 30 minutes). Don't open a fresh page that outlasts the
+      // deadline, or restart an already-expired hold. An existing valid page
+      // can still be reused; ordinary late-settlement/refund rules stand.
+      const window = await recruitmentPaymentWindow(ids);
+      if (window === "expired")
+        return { ok: false, error: "This booking's payment hold has ended.", status: 409 };
+      if (window === "reuseOnly") {
+        const existing = await reuse(PAYMENT_PAGE_MINUTES - 5);
+        if (existing) return reused(existing);
+        return { ok: false, error: "There is not enough time left to open another payment page for this booking.", status: 409 };
+      }
+    }
+    await extendHolds(ids);
+    if (recruitment && !await stillCurrent()) return retry;
+    const reusable = await reuse(maxAge);
+    if (reusable) return reused(reusable);
+    // Do not offer a competing deposit/full/provider page during the existing
+    // page's ordinary reuse window. Older provider pages may still pay late.
+    if (recruitment && await db.prepare(`SELECT 1 FROM online_payments p JOIN online_payment_bookings pb ON pb.payment_id = p.id
+      WHERE pb.booking_id = ? AND p.recruitment_checkout = 1 AND p.status = 'pending' AND p.page_closed_at IS NULL
+        AND p.created_at > datetime('now', ?) LIMIT 1`).get(first.id, `-${maxAge} minutes`))
+      return { ok: false, error: "Another payment page is open for this booking. Return to that payment before opening a different one.", status: 409 };
+    // Recheck after the one-time extension; no fresh page on a stale hold,
+    // different amount, or an already settled/cancelled converted booking.
+    if (recruitment && (!await stillCurrent() || (await recruitmentPaymentWindow(ids)) !== "normal")) return retry;
+
+    const court = (await getCourt(first.courtId))!;
+    const what =
+      due.length === 1
+        ? `${court.name}, ${first.date} ${formatHour(first.startHour)}-${formatHour(first.endHour)}`
+        : `${due.length} sessions, ${court.name}, from ${first.date}`;
+
+    let bill;
+    try {
+      bill = await openCheckout(account, {
+        amount: charge,
+        name: first.name,
+        email: first.email,
+        mobile: first.phone ? toWhatsAppNumber(first.phone) : null,
+        description: `${venue.name}: ${asDeposit ? `deposit, ${what}` : what} (${first.seriesCode && due.length > 1 ? first.seriesCode : first.code})`,
+        // The customer comes back to the site they paid on; the gateway reports to ours.
+        redirectUrl: `${await venueBaseUrl(venueId)}/payments/return`,
+        reference: { label: "Booking", value: due.map((b) => b.code).join(" ") },
+        ...(held ? { expiresInMinutes: PAYMENT_PAGE_MINUTES } : {}),
+      });
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "The payment page could not be opened.",
+        status: 502,
+      };
+    }
+
+    const issued = await db.transaction(async () => {
+      // Fence the response in the same transaction that persists its bill.
+      // If cancellation, erasure or another opener won, still track the known
+      // provider reference for refund reconciliation, but never issue its URL.
+      let valid = true;
+      if (token) {
+        const lease = await db.prepare(`SELECT token FROM recruitment_checkout_openings WHERE booking_id = ? AND token = ? AND lease_until > clock_timestamp() FOR UPDATE`).get(first.id, token);
+        const booking = await db.prepare("SELECT id FROM bookings WHERE id = ? FOR UPDATE").get(first.id);
+        valid = !!lease && !!booking && await stillCurrent() && (await recruitmentPaymentWindow(ids)) === "normal";
+      }
+      const info = await db
+        .prepare(
+          `INSERT INTO online_payments (provider, bill_id, url, venue_id, amount, payer_name, payer_phone, deposit, recruitment_checkout, page_closed_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? THEN NULL ELSE datetime('now') END)`
+        )
+        .run(account.provider, bill.id, bill.url, venueId, charge, first.name, first.phone, asDeposit ? 1 : 0, recruitment ? 1 : 0, valid);
+      const link = db.prepare(
+        "INSERT INTO online_payment_bookings (payment_id, booking_id, amount) VALUES (?, ?, ?)"
+      );
+      for (const b of due) {
+        if (!token || await db.prepare("SELECT id FROM bookings WHERE id = ?").get(b.id))
+          await link.run(info.lastInsertRowid, b.id, billedFor.get(b.id)!);
+      }
+      return valid;
+    })();
+    if (!issued) return retry;
+    return { ok: true, url: bill.url, amount: charge, reused: false, ...(asDeposit ? { deposit: true } : {}) };
+  } finally {
+    if (token) await db.prepare("DELETE FROM recruitment_checkout_openings WHERE booking_id = ? AND token = ?").run(first.id, token)
+      .catch(err => console.error("[mysenam] converted checkout lease cleanup failed:", err));
+  }
 }
 
 /**
@@ -646,16 +700,18 @@ export async function startBookingPayment(input: {
  * within `maxAgeMinutes` (so its page is still open: a day at most, which is
  * as long as Stripe keeps one).
  */
-async function pendingPaymentFor(bookingIds: number[], amount: number, maxAgeMinutes: number, deposit = false): Promise<PaymentRow | null> {
+async function pendingPaymentFor(bookingIds: number[], amount: number, maxAgeMinutes: number, deposit = false,
+  converted?: { venueId: number; provider: ProviderId }): Promise<PaymentRow | null> {
   const candidates = await getDb()
     .prepare(`
       SELECT p.* FROM online_payments p
        WHERE p.status = 'pending' AND p.purpose = 'booking' AND p.deposit = ${deposit ? 1 : 0} AND p.amount = ?
          AND p.created_at > datetime('now', '-${Math.round(maxAgeMinutes)} minutes')
+         ${converted ? "AND p.recruitment_checkout = 1 AND p.page_closed_at IS NULL AND p.venue_id = ? AND p.provider = ?" : ""}
          AND p.id IN (SELECT payment_id FROM online_payment_bookings WHERE booking_id = ?)
        ORDER BY p.id DESC
     `)
-    .all(amount, bookingIds[0]) as PaymentRow[];
+    .all(amount, ...(converted ? [converted.venueId, converted.provider] : []), bookingIds[0]) as PaymentRow[];
   for (const row of candidates) {
     const linked = (
       await getDb()
@@ -1166,7 +1222,7 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
       expired: number;
     }[];
     // An erased, missing or malformed single link must never keep money.
-    if (converted && (linked.length !== 1 || linked[0].recruitment_resale_deadline === null ||
+    if (converted && (row.page_closed_at != null || linked.length !== 1 || linked[0].recruitment_resale_deadline === null ||
         linked[0].billed === null || toMinor(linked[0].billed) !== toMinor(row.amount))) {
       await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(row.id);
       convertedOver = await recordConvertedAmount(row, check!);
@@ -1251,7 +1307,7 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
   })();
   // Money and its refund liability are durable before telling anybody.
   if (lostConversion) {
-    await logSettlement(row.venue_id, `Payment ${row.id} (${row.bill_id}) no longer had its exact single converted booking; the entire payment is owed back`)
+    await logSettlement(row.venue_id, `Payment ${row.id} (${row.bill_id}) had no payable exact single converted booking or was never issued; the entire payment is owed back`)
       .catch((err) => console.error("[mysenam] recording lost conversion settlement failed:", err));
     await tellPayerNotApplied(row.id);
   }
