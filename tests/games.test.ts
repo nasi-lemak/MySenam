@@ -49,6 +49,7 @@ import { recordDispute, savePaymentSettings, settleBill, startBookingPayment, st
 import { applyReplacementAllocation, reviewReplacementAllocation, REPLACEMENT_REFUND_READY } from "../src/lib/game-replacement-refund-transaction";
 import { reviewReplacementReversal } from "../src/lib/game-replacement-refund-reversals";
 import { region } from "../src/lib/region";
+import { classifyProposedWithdrawal, parseGameWithdrawalPreference, setVenueGameWithdrawalPreference, venueGameWithdrawalPreference } from "../src/lib/game-withdrawal-cutoff";
 import { eraseCustomer } from "../src/lib/privacy";
 import { adminCancelBooking, cancelBooking, createBooking, listVenues } from "../src/lib/store";
 import { addDays, slotStartsAt, todayISO } from "../src/lib/time";
@@ -277,6 +278,53 @@ describe("finding games", () => {
     const v = (await listVenues()).find((x) => x.id === venueId)!;
     expect((await findGames({ near: { lat: v.lat!, lng: v.lng!, km: 5 } })).some((g) => g.id === game.id)).toBe(true);
     expect((await findGames({ near: { lat: 5.98, lng: 116.07, km: 50 } })).some((g) => g.id === game.id)).toBe(false);
+  });
+});
+
+describe("proposed player withdrawal cutoff", () => {
+  it("validates boundaries and classifies exact cutoff and session start in venue time", () => {
+    expect(parseGameWithdrawalPreference({ cutoffMinutes: null })).toEqual({ cutoffMinutes: null });
+    for (const cutoffMinutes of [15, 10080]) expect(parseGameWithdrawalPreference({ cutoffMinutes })).toEqual({ cutoffMinutes });
+    for (const cutoffMinutes of [undefined, 0, 14, 10081, 15.5, "120"]) expect(parseGameWithdrawalPreference({ cutoffMinutes })).toBeNull();
+    const session = { date: "2027-01-15", startHour: 20, timeZone: "Asia/Kuala_Lumpur" };
+    const cutoff = "2027-01-15T10:00:00.000Z";
+    expect(classifyProposedWithdrawal(120, session, new Date("2027-01-15T09:59:59.999Z"))).toEqual({ timing: "early", cutoffAt: cutoff });
+    expect(classifyProposedWithdrawal(120, session, new Date(cutoff))).toEqual({ timing: "late", cutoffAt: cutoff });
+    expect(classifyProposedWithdrawal(120, session, new Date("2027-01-15T12:00:00.000Z"))).toEqual({ timing: "started", cutoffAt: cutoff });
+    expect(classifyProposedWithdrawal(null, session, new Date("2027-01-15T11:59:00.000Z"))).toEqual({ timing: "early", cutoffAt: null });
+  });
+
+  it("snapshots proposals only for new eligible games and never changes their existing refund entitlement", async () => {
+    await savePaymentSettings(venueId, { apiKey: "key-123", collectionId: "col-123", xSignatureKey: "sig-123", sandbox: true, enabled: true });
+    fakeBillplz();
+    const previous = (await venueGameWithdrawalPreference(venueId))!;
+    const db = getDb();
+    const snapshot = (id: number) => db.prepare("SELECT proposed_withdrawal_cutoff_minutes AS minutes FROM open_games WHERE id = ?").get(id);
+    try {
+      expect(await setVenueGameWithdrawalPreference(venueId, { cutoffMinutes: 120 })).toBe(true);
+      const original = await hostGame({ share: 5, autoAccept: true });
+      expect(await snapshot(original.game.id)).toEqual({ minutes: 120 });
+      expect(await setVenueGameWithdrawalPreference(venueId, { cutoffMinutes: 1440 })).toBe(true);
+      expect(await snapshot(original.game.id)).toEqual({ minutes: 120 });
+      const next = await hostGame({ share: 5 });
+      expect(await snapshot(next.game.id)).toEqual({ minutes: 1440 });
+      const free = await hostGame({ share: 0 });
+      expect(await snapshot(free.game.id)).toEqual({ minutes: null });
+      expect(await setVenueGameWithdrawalPreference(venueId, { cutoffMinutes: null })).toBe(true);
+      const off = await hostGame({ share: 5 });
+      expect(await snapshot(off.game.id)).toEqual({ minutes: null });
+      const p = await player();
+      await askToJoin(p, original.game.id);
+      await startSharePayment(p, original.game.id);
+      const bill = lastBill();
+      await settleBill({ billId: bill, paid: true, paidAt: null });
+      // Even if the proposal would classify departure as late, the existing refund rule remains.
+      await db.prepare("UPDATE open_games SET proposed_withdrawal_cutoff_minutes = 10080 WHERE id = ?").run(original.game.id);
+      expect(await leaveGame(p.id, original.game.id)).toMatchObject({ ok: true });
+      expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 5 });
+    } finally {
+      await setVenueGameWithdrawalPreference(venueId, previous);
+    }
   });
 });
 

@@ -1,6 +1,7 @@
 import { locationCredit, storedIndependentLocation, type LocationCredit } from "./independent-location";
 import crypto from "node:crypto";
 import { getDb, withTransaction } from "./db";
+import { proposedGameWithdrawalCutoff } from "./game-withdrawal-cutoff";
 import { hoursOf } from "./interval";
 import { venueZoneOf } from "./zones";
 import { isBlocked } from "./limits";
@@ -719,11 +720,12 @@ export async function openGame(
     if (venuePolicy) return { ok: false, ...venuePolicy };
     if (await db.prepare("SELECT 1 FROM open_games WHERE booking_id = ?").get(booking.id)) return { ok: false, error: "That booking is already open to other players." };
     const paymentWindow = await newGamePaymentWindow(booking.id, Math.round(input.share * 100) / 100, groupId !== null);
+    const proposedCutoff = await proposedGameWithdrawalCutoff(booking.id, Math.round(input.share * 100) / 100, groupId !== null);
     const info = await db
       .prepare(
         `INSERT INTO open_games (booking_id, host_id, level, who, spots, share, auto_accept, note, visibility, waitlist, intensity, adults_only, series_id,
-                                 roll_call_group_id, title, format, equipment, share_payment_minutes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?)`
+                                 roll_call_group_id, title, format, equipment, share_payment_minutes, proposed_withdrawal_cutoff_minutes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?, ?)`
       )
       .run(
         booking.id,
@@ -743,7 +745,8 @@ export async function openGame(
         details.title,
         details.format,
         details.equipment,
-        paymentWindow
+        paymentWindow,
+        proposedCutoff
       );
     return { id: info.lastInsertRowid as number };
   });

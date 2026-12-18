@@ -244,6 +244,20 @@ and only that (`src/lib/games.ts`).
   the review does not confirm provider delivery or repair the ledger. There
   is no live allocation writer or new reversal hook. Chained replacements,
   claim reconciliation and receipt handling remain activation blockers.
+
+  **Proposed player withdrawal cutoff (inactive):** venue managers can save a
+  nonbinding preference of 15–10080 whole minutes before session start, or
+  none. It is separate from the venue's court-booking cancellation terms.
+  Eligible new online paid games snapshot the proposal at creation; later
+  settings changes do not update them. Free, counter-only, demo, fully paid
+  and roll-call games are excluded at creation. The internal timing helper
+  treats the exact cutoff as late and the session start as started, using
+  venue-local session time. Neither snapshot nor helper changes refund
+  eligibility, and there is no activation switch. Future approved active
+  terms require a separate consent snapshot; never promote a historical
+  proposal to binding terms automatically. Changed sessions, late joins,
+  withdrawals due to host/venue actions, replacement allocation and fiscal
+  reconciliation require separate treatment before activation.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
