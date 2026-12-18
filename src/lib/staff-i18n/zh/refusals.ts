@@ -1526,4 +1526,6 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "This counter payment confirmed a recruitment hold. Do not undo it as an unpaid booking; ask a manager to correct or cancel it.": "此次柜台付款已确认招募球员的保留预订。请勿撤销为未付款预订；请让经理更正或取消。",
   "The amount due has changed or was not confirmed. Refresh the booking and confirm the current counter payment amount.": "应付金额已改变或未确认。请刷新预订并确认当前柜台付款金额。",
   "expectedCounterCents must be a positive whole number.": "expectedCounterCents 必须为正整数。",
+  "A payment dispute for this booking needs reconciliation before collecting again.": "此预订的付款争议需要对账后才能再次收款。",
+  "This payment has a dispute awaiting reconciliation. Check the gateway before refunding.": "此付款有待对账的争议。请先核实支付网关，再进行退款。",
 };

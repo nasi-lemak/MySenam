@@ -1555,6 +1555,8 @@ export const REFUSAL_SENTENCES = [
   "This counter payment confirmed a recruitment hold. Do not undo it as an unpaid booking; ask a manager to correct or cancel it.",
   "The amount due has changed or was not confirmed. Refresh the booking and confirm the current counter payment amount.",
   "expectedCounterCents must be a positive whole number.",
+  "A payment dispute for this booking needs reconciliation before collecting again.",
+  "This payment has a dispute awaiting reconciliation. Check the gateway before refunding.",
 ] as const;
 
 export type RefusalSentence = (typeof REFUSAL_SENTENCES)[number];

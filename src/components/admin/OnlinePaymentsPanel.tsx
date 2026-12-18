@@ -317,7 +317,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
             {disputes.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
-                  <span className="font-semibold">{money(d.amount)}</span> · {d.payerName ?? t("opay.customer")}
+                  <span className="font-semibold">{d.recruitmentAmountVerified === false ? t("opay.disputeAmountUnverified") : money(d.amount)}</span> · {d.payerName ?? t("opay.customer")}
                   {d.bookingCodes.length > 0 && ` · ${d.bookingCodes.join(", ")}`} · {t.known(`srv.dispute.reason.${d.reason}`) ?? d.reason.replace(/_/g, " ")}
                   <span className="block text-xs text-red-800">
                     {d.outcome
@@ -326,8 +326,9 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                         : t("opay.decidedReturned")
                       : `${t.known(`srv.dispute.status.${d.status}`) ?? d.status.replace(/_/g, " ")}${d.dueBy ? ` · ${t("opay.answerBy", { date: clock.day(d.dueBy, venueId) })}` : ""}`}
                   </span>
+                  {d.recruitmentReview && <span className="block font-semibold text-xs text-red-900">{t("opay.disputeReview")}</span>}
                 </span>
-                {!d.outcome && (
+                {(!d.outcome || d.recruitmentReview) && (
                   <a
                     href={`https://dashboard.stripe.com/disputes/${encodeURIComponent(d.providerDisputeId)}`}
                     target="_blank"
@@ -436,7 +437,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                     </>
                   )}
                 </span>
-                <span className="flex gap-1.5">
+                {p.recruitmentDisputeBlocked ? <span className="text-xs font-semibold text-red-800">{t("opay.disputeRefundBlocked")}</span> : <span className="flex gap-1.5">
                   {p.refundsByApi && (
                     <button
                       disabled={busy}
@@ -481,7 +482,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                   >
                     {p.refundsByApi ? t("opay.refundedIn", { gateway: p.providerName }) : t("opay.refunded")}
                   </button>
-                </span>
+                </span>}
               </li>
             ))}
           </ul>

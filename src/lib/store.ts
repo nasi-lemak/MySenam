@@ -20,6 +20,7 @@ import { recordPriceOverride, type CounterPriceOverride } from "./counter-prices
 import { LAPSING_DAYS, pageSql, paged, textMatch, type ListQuery, type Page } from "./list-search";
 import { reviewPath } from "./review-links";
 import { getDb, isBusy, isUniqueViolation, withTransaction } from "./db";
+import { recruitmentCollectionBlocked } from "./recruitment-disputes";
 import { inSameBusiness, SAME_CREDIT, sameBusiness } from "./branches";
 import { listRule, OPEN_TO_CUSTOMERS } from "./listing";
 import { distanceM, inCountry, readPoint } from "./geo";
@@ -6233,6 +6234,7 @@ export async function setPaymentStatus(
           AND (p.settlement_issue IS NOT NULL OR (p.page_closed_at IS NULL AND p.created_at > datetime('now', '-24 hours')))
         LIMIT 1`).get(booking.id);
       if (opening || pending) return { ok: false, error: "An online payment for this recruitment booking is open or awaiting verification. Check the payment before taking money at the counter." };
+      if (await recruitmentCollectionBlocked(booking.id)) return { ok: false, error: "A payment dispute for this booking needs reconciliation before collecting again." };
       // Known older pages may still receive money; if paid subsequently they
       // are owed back, even if a later counter correction makes a balance due.
       await db.prepare(`UPDATE online_payments SET page_closed_at = COALESCE(page_closed_at, datetime('now'))

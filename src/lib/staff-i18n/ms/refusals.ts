@@ -1526,4 +1526,6 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "This counter payment confirmed a recruitment hold. Do not undo it as an unpaid booking; ask a manager to correct or cancel it.": "Bayaran di kaunter ini telah mengesahkan pegangan pengambilan pemain. Jangan kembalikannya kepada tempahan belum dibayar; minta pengurus membetulkan atau membatalkannya.",
   "The amount due has changed or was not confirmed. Refresh the booking and confirm the current counter payment amount.": "Jumlah yang perlu dibayar telah berubah atau belum disahkan. Muat semula tempahan dan sahkan jumlah bayaran di kaunter semasa.",
   "expectedCounterCents must be a positive whole number.": "expectedCounterCents mestilah nombor bulat positif.",
+  "A payment dispute for this booking needs reconciliation before collecting again.": "Pertikaian bayaran bagi tempahan ini perlu diselaraskan sebelum menerima bayaran lagi.",
+  "This payment has a dispute awaiting reconciliation. Check the gateway before refunding.": "Bayaran ini mempunyai pertikaian yang menunggu penyelarasan. Semak gerbang pembayaran sebelum memulangkan wang.",
 };

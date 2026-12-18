@@ -34,6 +34,7 @@ import { notifyBookingConfirmed, notifyPaid } from "./notify";
 import { extendHolds, holdPolicy, PAYMENT_PAGE_MINUTES, recruitmentPaymentWindow, releaseExpiredHolds } from "./holds";
 import { venueBaseUrl } from "./storefront";
 import { errorText, isLocale, translator, type ErrorCode } from "./i18n";
+import { recordConvertedDispute, recruitmentCollectionBlocked, recruitmentRefundBlocked } from "./recruitment-disputes";
 import { money, region, isAmount, roundMoney } from "./region";
 import { creditReceipt, documentFor, entrySale, issueReceipt, keepBookingReceipt, paidVia, placeSale, saidLine, type Line } from "./documents";
 import { venueTax } from "./tax";
@@ -302,6 +303,7 @@ interface PaymentRow {
   deposit?: number;
   /** Converted booking payment, even if its booking link is erased. */
   recruitment_checkout?: number;
+  recruitment_applied_amount?: number | null;
   /** A provider page returned after its converted checkout opening was fenced out. */
   page_closed_at?: string | null;
   purpose: "booking" | "invoice" | "share" | "entry" | "league" | "pack" | "topup" | "membership" | "voucher" | "split" | "coach" | "pass" | "addon";
@@ -383,6 +385,7 @@ export interface OnlinePayment {
   billedAmount?: number;
   /** Converted booking checkout, even if the booking link was erased. */
   recruitmentCheckout?: true;
+  recruitmentDisputeBlocked?: true;
   /** The pass a payment for one issued (lib/pass-purchases.ts). */
   pass?: { code: string; name: string; venueId: number; venueName: string; expiresOn: string; holderName: string | null };
 }
@@ -451,7 +454,7 @@ async function toPayment(r: PaymentRow): Promise<OnlinePayment> {
     ...(r.addon_purchase_id ? { addonPurchaseId: r.addon_purchase_id } : {}),
     ...(r.pass_id ? { pass: await passSummary(r.pass_id) } : {}),
     ...(r.settlement_issue ? { settlementIssue: r.settlement_issue } : {}),
-    ...(r.recruitment_checkout === 1 ? { recruitmentCheckout: true as const } : {}),
+    ...(r.recruitment_checkout === 1 ? { recruitmentCheckout: true as const, ...(await recruitmentRefundBlocked(r.id) ? { recruitmentDisputeBlocked: true as const } : {}) } : {}),
     ...(r.billed_amount != null ? { billedAmount: Number(r.billed_amount) } : {}),
   };
 }
@@ -602,6 +605,8 @@ export async function startBookingPayment(input: {
   const reused = (row: PaymentRow): StartResult => ({ ok: true, url: row.url, amount: charge, reused: true, ...(recruitment && asDeposit ? { deposit: true } : {}) });
 
   try {
+    if (recruitment && await recruitmentCollectionBlocked(first.id))
+      return { ok: false, error: "A payment dispute for this booking needs reconciliation before collecting again.", status: 409 };
     if (recruitment && !await stillCurrent()) return retry;
     if (recruitment && await getDb().prepare(`SELECT 1 FROM online_payments p JOIN online_payment_bookings pb ON pb.payment_id = p.id
       WHERE pb.booking_id = ? AND p.recruitment_checkout = 1 AND p.status = 'pending' AND p.settlement_issue IS NOT NULL LIMIT 1`).get(ids[0]))
@@ -617,14 +622,14 @@ export async function startBookingPayment(input: {
         return { ok: false, error: "This booking's payment hold has ended.", status: 409 };
       if (window === "reuseOnly") {
         const existing = await reuse(PAYMENT_PAGE_MINUTES - 5);
-        if (existing) return reused(existing);
+        if (existing && (!recruitment || !await recruitmentCollectionBlocked(first.id))) return reused(existing);
         return { ok: false, error: "There is not enough time left to open another payment page for this booking.", status: 409 };
       }
     }
     await extendHolds(ids);
     if (recruitment && !await stillCurrent()) return retry;
     const reusable = await reuse(maxAge);
-    if (reusable) return reused(reusable);
+    if (reusable && (!recruitment || !await recruitmentCollectionBlocked(first.id))) return reused(reusable);
     // Do not offer a competing deposit/full/provider page during the existing
     // page's ordinary reuse window. Older provider pages may still pay late.
     if (recruitment && await db.prepare(`SELECT 1 FROM online_payments p JOIN online_payment_bookings pb ON pb.payment_id = p.id
@@ -633,7 +638,7 @@ export async function startBookingPayment(input: {
       return { ok: false, error: "Another payment page is open for this booking. Return to that payment before opening a different one.", status: 409 };
     // Recheck after the one-time extension; no fresh page on a stale hold,
     // different amount, or an already settled/cancelled converted booking.
-    if (recruitment && (!await stillCurrent() || (await recruitmentPaymentWindow(ids)) !== "normal")) return retry;
+    if (recruitment && (!await stillCurrent() || await recruitmentCollectionBlocked(first.id) || (await recruitmentPaymentWindow(ids)) !== "normal")) return retry;
 
     const court = (await getCourt(first.courtId))!;
     const what =
@@ -670,7 +675,7 @@ export async function startBookingPayment(input: {
       if (token) {
         const lease = await db.prepare(`SELECT token FROM recruitment_checkout_openings WHERE booking_id = ? AND token = ? AND lease_until > clock_timestamp() FOR UPDATE`).get(first.id, token);
         const booking = await db.prepare("SELECT id FROM bookings WHERE id = ? FOR UPDATE").get(first.id);
-        valid = !!lease && !!booking && await stillCurrent() && (await recruitmentPaymentWindow(ids)) === "normal";
+        valid = !!lease && !!booking && await stillCurrent() && !await recruitmentCollectionBlocked(first.id) && (await recruitmentPaymentWindow(ids)) === "normal";
       }
       const info = await db
         .prepare(
@@ -854,6 +859,7 @@ async function holdUnapplied(row: PaymentRow, result: PaymentResult, check: Extr
       )
       .run(receivedMinor === null ? null : fromMinor(receivedMinor), kept, kept, check.issue, row.id);
     if (claimed.changes !== 1) return;
+    if (row.recruitment_checkout === 1) await db.prepare("UPDATE online_payments SET recruitment_applied_amount = 0 WHERE id = ?").run(row.id);
     held = true;
     await logSettlement(
       row.venue_id,
@@ -1232,13 +1238,14 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
     const closed = converted ? await db.prepare("SELECT page_closed_at FROM online_payments WHERE id = ?").get(row.id) as
       { page_closed_at: string | null } | undefined : undefined;
     if (converted && (closed?.page_closed_at != null || linked.length !== 1 || linked[0].recruitment_resale_deadline === null ||
-        linked[0].billed === null || toMinor(linked[0].billed) !== toMinor(row.amount))) {
+        linked[0].billed === null || toMinor(linked[0].billed) !== toMinor(row.amount) || await recruitmentCollectionBlocked(linked[0].id))) {
       await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(row.id);
       convertedOver = await recordConvertedAmount(row, check!);
       lostConversion = true;
       return;
     }
     let owed = 0;
+    let applied = 0; // Actual sale allocation, not the amount of the linked page.
     // A payment is never taken into a booking whose hold has run out, and never brings one back (ADR 0065): the money is
     // owed back, and what becomes of the booking is the hold's own doing: let go (below), for somebody else to book through
     // the ordinary availability and consent flow. A booking made on approval has its own late-payment rule (lib/approvals.ts).
@@ -1255,7 +1262,11 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
           await db
             .prepare("UPDATE bookings SET shares_paid = shares_paid + ?, deposit_paid = deposit_paid + ?, hold_until = CASE WHEN ? THEN NULL ELSE hold_until END WHERE id = ?")
             .run(billed, billed, converted, b.id);
-          if (converted && b.hold_until !== null) clearedConvertedHolds.add(b.id);
+          if (converted) {
+            applied += billed;
+            await db.prepare("UPDATE bookings SET recruitment_deposit_payment_id = ? WHERE id = ?").run(row.id, b.id);
+            if (b.hold_until !== null) clearedConvertedHolds.add(b.id);
+          }
           deposited.push(b.id);
         } else {
           owed += billed;
@@ -1279,7 +1290,7 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
           { description: said("srv.line.deposit", { codes: codes.map((c) => c.code).join(", ") }), userId: null, taxable: true }
         );
       }
-      if (converted) convertedOver = await recordConvertedAmount(row, check!);
+      if (converted) convertedOver = await recordConvertedAmount(row, check!, applied);
       return;
     }
     for (const b of linked) {
@@ -1290,7 +1301,11 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
         await db.prepare(
           "UPDATE bookings SET payment_status = 'paid', paid_at = ?, paid_via = 'online', hold_until = CASE WHEN ? THEN NULL ELSE hold_until END WHERE id = ?"
         ).run(paidAt, converted, b.id);
-        if (converted && b.hold_until !== null) clearedConvertedHolds.add(b.id);
+        if (converted) {
+          applied += due;
+          await db.prepare("UPDATE bookings SET recruitment_full_payment_id = ? WHERE id = ?").run(row.id, b.id);
+          if (b.hold_until !== null) clearedConvertedHolds.add(b.id);
+        }
         newlyPaid.push(b.id);
         // It came down while the page was open (a promo code, a cheaper time): the difference is owed back,
         // and what the payment keeps for it is what it now costs.
@@ -1312,7 +1327,7 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
       await db
         .prepare("UPDATE online_payments SET settlement_issue = COALESCE(settlement_issue, 'hold_lapsed'), settlement_issue_at = COALESCE(settlement_issue_at, datetime('now')) WHERE id = ?")
         .run(row.id);
-    if (converted) convertedOver = await recordConvertedAmount(row, check!);
+    if (converted) convertedOver = await recordConvertedAmount(row, check!, applied);
   })();
   // Money and its refund liability are durable before telling anybody.
   if (lostConversion) {
@@ -1396,16 +1411,16 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
  * Keep actual money and excess refund liability inside the converted
  * booking settlement transaction, without the ordinary postcommit recorder.
  */
-async function recordConvertedAmount(row: PaymentRow, check: Assessment): Promise<boolean> {
+async function recordConvertedAmount(row: PaymentRow, check: Assessment, applied = 0): Promise<boolean> {
   if (check.kind === "match" && check.receivedMinor !== null) {
-    await getDb().prepare("UPDATE online_payments SET received_amount = ? WHERE id = ? AND received_amount IS NULL AND status = 'paid'")
-      .run(fromMinor(check.receivedMinor), row.id);
+    await getDb().prepare("UPDATE online_payments SET received_amount = ?, recruitment_applied_amount = ? WHERE id = ? AND received_amount IS NULL AND status = 'paid'")
+      .run(fromMinor(check.receivedMinor), roundMoney(applied), row.id);
   } else if (check.kind === "over") {
     const done = await getDb().prepare(`
-      UPDATE online_payments SET received_amount = ?, billed_amount = amount, amount = ?, refund_due = refund_due + ?,
+      UPDATE online_payments SET received_amount = ?, billed_amount = amount, amount = ?, refund_due = refund_due + ?, recruitment_applied_amount = ?,
         settlement_issue = COALESCE(settlement_issue, 'overpaid'), settlement_issue_at = COALESCE(settlement_issue_at, datetime('now'))
         WHERE id = ? AND received_amount IS NULL AND status = 'paid'
-    `).run(fromMinor(check.receivedMinor), fromMinor(check.receivedMinor), fromMinor(check.excessMinor), row.id);
+    `).run(fromMinor(check.receivedMinor), fromMinor(check.receivedMinor), fromMinor(check.excessMinor), roundMoney(applied), row.id);
     return done.changes === 1;
   }
   return false;
@@ -1765,10 +1780,15 @@ async function recordRefund(
   /** Whatever else the refund is, in the same transaction: credit it became. */
   also?: () => Promise<void>,
   /** What staff wrote down making it by hand: a transfer reference. */
-  note: string | null = null
+  note: string | null = null,
+  initiating = false
 ): Promise<boolean> {
   const db = getDb();
   return db.transaction(async () => {
+    if (initiating && row.recruitment_checkout === 1) {
+      await db.prepare("SELECT id FROM online_payments WHERE id = ? FOR UPDATE").get(row.id);
+      if (await recruitmentRefundBlocked(row.id)) throw new Error("RECRUITMENT_DISPUTE_REVIEW");
+    }
     const added = await db
       .prepare(
         `INSERT INTO online_refunds (payment_id, amount, provider_ref, pending, admin_id, note) VALUES (?, ?, ?, ?, ?, ?)
@@ -1835,6 +1855,9 @@ export async function settleRefundClaims(olderThanMinutes = 10): Promise<number>
     .all(cutoff)) as { payment_id: number; amount: number; provider_ref: string; provider: string; bill_id: string }[];
   let settled = 0;
   for (const c of claims) {
+    // Do not re-send an ambiguous refund request while the same converted
+    // payment is disputed. Incoming provider evidence still reconciles it.
+    if (await recruitmentRefundBlocked(c.payment_id)) continue;
     const gateway = gatewayFor(c.provider);
     const account = gateway?.refund ? await accountForBill(c.provider, c.bill_id) : null;
     if (!gateway?.refund || !account) {
@@ -2010,12 +2033,13 @@ export async function settleOwedRefunds(): Promise<number> {
 export async function markRefunded(paymentId: number, venueId: number | null, adminId: number | null = null, note: string | null = null): Promise<RefundDone> {
   const owed = await owedRow(paymentId, venueId);
   if (!owed) return { ok: false, error: "Nothing is owed back on that payment." };
+  if (owed.recruitment_checkout === 1 && await recruitmentRefundBlocked(owed.id)) return { ok: false, error: "This payment has a dispute awaiting reconciliation. Check the gateway before refunding." };
   // Money the gateway already gave back that nothing owed counts first (`applyUnaskedRefunds`).
   const row = (await applyUnaskedRefunds(owed.id)) > 0 ? await owedRow(paymentId, venueId) : owed;
   if (!row) return { ok: true, payment: await reread(paymentId), pending: false };
   const written = note?.trim().slice(0, 200) || null;
   try {
-    await recordRefund(row, roundMoney(row.refund_due - row.refunded), null, false, adminId, undefined, written);
+    await recordRefund(row, roundMoney(row.refund_due - row.refunded), null, false, adminId, undefined, written, true);
   } catch {
     return { ok: false, error: "Nothing is owed back on that payment." };
   }
@@ -2030,6 +2054,7 @@ export async function markRefunded(paymentId: number, venueId: number | null, ad
 export async function refundOnline(paymentId: number, venueId: number | null, adminId: number | null = null): Promise<RefundDone> {
   const owed = await owedRow(paymentId, venueId);
   if (!owed) return { ok: false, error: "Nothing is owed back on that payment." };
+  if (owed.recruitment_checkout === 1 && await recruitmentRefundBlocked(owed.id)) return { ok: false, error: "This payment has a dispute awaiting reconciliation. Check the gateway before refunding." };
   // Money the gateway already gave back that nothing owed counts first: the gateway is not asked for it twice.
   const row = (await applyUnaskedRefunds(owed.id)) > 0 ? await owedRow(paymentId, venueId) : owed;
   if (!row) return { ok: true, payment: await reread(paymentId), pending: false };
@@ -2055,6 +2080,10 @@ export async function refundOnline(paymentId: number, venueId: number | null, ad
   // hand mark or a second click meanwhile finds nothing owed and cannot send
   // it twice. Given back if the gateway refuses.
   const claimed = await db.transaction(async () => {
+    if (row.recruitment_checkout === 1) {
+      await db.prepare("SELECT id FROM online_payments WHERE id = ? FOR UPDATE").get(row.id);
+      if (await recruitmentRefundBlocked(row.id)) return false;
+    }
     const reserved = await db
       .prepare("UPDATE online_payments SET refunded = refunded + ? WHERE id = ? AND refunded + ? <= refund_due")
       .run(amount, row.id, amount);
@@ -2161,6 +2190,9 @@ export async function refundOwedByVenue(paymentIds: number[]): Promise<CancelRef
 /** One payment's owed money, as the venue's policy has it (see `refundCancelled`, `refundOwedByVenue`). */
 async function settleOwed(row: PaymentRow, byVenue: boolean, bookingIds: number[]): Promise<CancelRefund[] | null> {
   const done: CancelRefund[] = [];
+  // Hold outgoing refunds and credit while an unresolved dispute exists.
+  // The refund remains visible as owed, not as having been sent.
+  if (row.recruitment_checkout === 1 && await recruitmentRefundBlocked(row.id)) return null;
   // Money the gateway already gave back that nothing owed (refunded in its dashboard) counts first.
   const covered = await applyUnaskedRefunds(row.id);
   if (covered > 0) done.push({ how: "gateway", amount: covered });
@@ -2209,7 +2241,7 @@ async function refundToCredit(row: PaymentRow, bookingIds: number[], amount: num
         .prepare("INSERT INTO wallet_entries (user_id, amount, reason, reason_phrase, booking_id, venue_id) VALUES (?, ?, ?, ?, ?, ?)")
         // Into the same pot a top-up there would go: the venue's own, or the one spendable anywhere.
         .run(booking.user_id, amount, ...withPhrase(said("srv.wallet.refundAsCredit", { code: booking.code })), booking.id, creditScope() === "venue" ? row.venue_id : null);
-    });
+    }, null, true);
   } catch {
     return false;
   }
@@ -3194,6 +3226,9 @@ export interface PaymentDispute {
   openedAt: string;
   payerName: string | null;
   bookingCodes: string[];
+  recruitmentReview?: boolean;
+  recruitmentAmountVerified?: boolean;
+  recruitmentReconciledAmount?: number;
 }
 
 /** Paid to the platform rather than to a venue: a venue's monthly invoice, a WhatsApp pack. */
@@ -3351,28 +3386,35 @@ export async function recordDispute(provider: string, billId: string, event: Dis
   // What a venue paid the platform is the platform's to answer.
   if (PLATFORM_PURPOSES.includes(payment.purpose)) return null;
   const minor = region().currency.minorUnits;
-  const amount = roundMoney(event.amountMinor / 10 ** minor);
-  const { opened, decided } = await noteDispute(payment.id, amount, event, () => disputeLost(payment, amount));
+  const converted = payment.recruitment_checkout === 1;
+  const amount = converted && (!Number.isSafeInteger(event.amountMinor) || event.amountMinor <= 0 || event.amountMinor > 999999999999 || typeof event.currency !== "string" || event.currency.toUpperCase() !== region().currency.code)
+    ? 0 : roundMoney(event.amountMinor / 10 ** minor);
+  const tracked = converted ? await recordConvertedDispute(payment.id, event) : null;
+  if (tracked && !tracked.found) return null;
+  const { opened, decided } = tracked ?? await noteDispute(payment.id, amount, event, () => disputeLost(payment, amount));
   const venue = await getVenue(payment.venue_id);
   const name = (t: StaffT) => venue?.name ?? t("r9d.yourVenue");
   const gateway = gatewayFor(provider)?.name ?? provider;
   const sum = money(amount);
   const venueId = payment.venue_id;
-  if (opened)
+  if (tracked?.reviewChanged) {
+    await logSettlement(venueId, `Converted payment ${payment.id}: dispute ${event.disputeId} needs reconciliation; no automatic adjustment of ambiguous money or booking.`);
+    await tellVenueStaffEach(venueId, (t) => ({ subject: t("r9d.dispute.review.s"), body: t("r9d.dispute.review.b", { bill: payment.bill_id }) }));
+  } else if (opened)
     await tellVenueStaffEach(venueId, (t) => ({
       subject: t("r9d.dispute.s", { amount: sum }),
       body: [
         t("r9d.dispute.b", { who: payment.payer_name ?? t("r9d.dispute.aCustomer"), amount: sum, venue: name(t), reason: event.reason.replace(/_/g, " ") }),
         event.dueBy ? t("r9d.dispute.answerBy", { gateway, date: event.dueBy.slice(0, 10) }) : t("r9d.dispute.answer", { gateway }),
-        t("r9d.dispute.ifLost"),
+        t(converted ? "r9d.dispute.converted" : "r9d.dispute.ifLost"),
       ].join("\n\n"),
     }));
-  if (decided && !opened)
+  if (decided && !opened && !tracked?.review)
     await tellVenueStaffEach(venueId, (t) => ({
       subject: t(decided === "won" ? "r9d.dispute.won.s" : "r9d.dispute.lost.s", { amount: sum }),
-      body: decided === "won" ? t("r9d.dispute.won.b", { venue: name(t), amount: sum }) : t("r9d.dispute.lost.b", { amount: sum }),
+      body: decided === "won" ? t("r9d.dispute.won.b", { venue: name(t), amount: sum }) : converted ? t("r9d.dispute.convertedLost", { amount: sum }) : t("r9d.dispute.lost.b", { amount: sum }),
     }));
-  return (await disputesFor(payment.venue_id)).find((d) => d.providerDisputeId === event.disputeId) ?? null;
+  return (await disputesFor(payment.venue_id)).find((d) => d.paymentId === payment.id && d.providerDisputeId === event.disputeId) ?? null;
 }
 
 /**
@@ -3577,7 +3619,7 @@ export async function disputesFor(venueId: number): Promise<PaymentDispute[]> {
               (SELECT STRING_AGG(b.code, ', ') FROM online_payment_bookings pb JOIN bookings b ON b.id = pb.booking_id WHERE pb.payment_id = p.id) AS codes
          FROM payment_disputes d JOIN online_payments p ON p.id = d.payment_id
         WHERE p.venue_id = ? AND p.purpose NOT IN ('invoice', 'pack')
-        ORDER BY (d.outcome IS NULL) DESC, d.id DESC LIMIT 50`
+        ORDER BY (d.recruitment_review_reason IS NOT NULL) DESC, (d.outcome IS NULL) DESC, d.id DESC LIMIT 50`
     )
     .all(venueId)) as {
     id: number;
@@ -3591,6 +3633,9 @@ export async function disputesFor(venueId: number): Promise<PaymentDispute[]> {
     opened_at: string;
     payer_name: string | null;
     codes: string | null;
+    recruitment_amount_verified: boolean | null;
+    recruitment_review_reason: string | null;
+    recruitment_reconciled_amount: number | string;
   }[];
   return rows.map((r) => ({
     id: r.id,
@@ -3604,6 +3649,8 @@ export async function disputesFor(venueId: number): Promise<PaymentDispute[]> {
     openedAt: r.opened_at,
     payerName: r.payer_name,
     bookingCodes: r.codes ? r.codes.split(", ") : [],
+    ...(r.recruitment_amount_verified !== null ? { recruitmentAmountVerified: r.recruitment_amount_verified, recruitmentReconciledAmount: Number(r.recruitment_reconciled_amount) } : {}),
+    ...(r.recruitment_review_reason ? { recruitmentReview: true } : {}),
   }));
 }
 

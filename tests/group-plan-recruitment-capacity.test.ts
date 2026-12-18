@@ -11,7 +11,7 @@ import { createGroupPlan } from "../src/lib/group-plans";
 import { requestRecruitmentApproval, RECRUITMENT_APPROVAL_READY } from "../src/lib/group-plan-recruitment-approval";
 import { approveRecruitmentHold } from "../src/lib/group-plan-recruitment-capacity";
 import { extendHolds, recruitmentPaymentWindow, releaseExpiredHolds, setHoldPolicy } from "../src/lib/holds";
-import { markRefunded, refundsOwed, savePaymentSettings, settleBill, startBookingPayment } from "../src/lib/payments";
+import { disputesFor, markRefunded, paymentByBill, recordDispute, refundsOwed, savePaymentSettings, settleBill, startBookingPayment } from "../src/lib/payments";
 import { documentFor } from "../src/lib/documents";
 import { bookingTerms } from "../src/lib/booking-terms";
 import { paymentsToCheck, reviewPayment, toMinor } from "../src/lib/payment-settlement";
@@ -585,6 +585,119 @@ describe("staged recruitment payment lifecycle through the ordinary booking pipe
     const before = await booking();
     expect(await setPaymentStatus(r.code, true, "cash", "manager", f.manager, f.venueId, toMinor(balance.amount))).toMatchObject({ ok: false });
     expect(await booking()).toEqual(before);
+  });
+
+  // Synthetic direct service observations: Stripe's signed event adapter supplies
+  // the same verified currency and minor units. No actual provider is contacted.
+  const dispute = (billId: string, amountMinor: number, outcome: "lost" | "won" | null = "lost", disputeId = "converted-dispute-" + billId) =>
+    ({ disputeId, paymentRef: "synthetic-" + billId, amountMinor, currency: region().currency.code,
+      reason: "duplicate", status: outcome ?? "needs_response", dueBy: null, outcome });
+
+  it("does not reverse a real online booking on a duplicate-page chargeback, even after conflicting repeats", async () => {
+    const { f, open, booking } = await converted();
+    const real = await open();
+    await db().prepare("UPDATE online_payments SET created_at = datetime('now', '-26 minutes') WHERE id = ?").run(real.id);
+    const duplicate = await open();
+    await settleBill(real.report);
+    await settleBill(duplicate.report);
+    const allocation = () => db().prepare("SELECT recruitment_applied_amount::float AS applied FROM online_payments WHERE id = ?").get(duplicate.id);
+    expect(await allocation()).toMatchObject({ applied: 0 });
+    const before = await booking();
+    const opened = dispute(duplicate.report.billId, toMinor(duplicate.amount), null);
+    await recordDispute("billplz", duplicate.report.billId, opened);
+    expect((await markRefunded(duplicate.id, f.venueId)).ok).toBe(false);
+    const closed = { ...opened, outcome: "lost" as const, status: "lost" };
+    await Promise.all([recordDispute("billplz", duplicate.report.billId, closed), recordDispute("billplz", duplicate.report.billId, closed)]);
+    expect(await booking()).toEqual(before);
+    expect(await paymentByBill(duplicate.report.billId)).toMatchObject({ refundOwed: 0, refunded: duplicate.amount });
+    expect(await disputesFor(f.venueId)).toMatchObject([{ outcome: "lost", recruitmentReconciledAmount: duplicate.amount, recruitmentAmountVerified: true }]);
+    // A stale open event and wrong-payment identity cannot rewrite the decision.
+    await recordDispute("billplz", duplicate.report.billId, opened);
+    expect(await recordDispute("billplz", real.report.billId, closed)).toBeNull();
+    await recordDispute("billplz", duplicate.report.billId, { ...closed, outcome: "won", status: "won" });
+    await recordDispute("billplz", duplicate.report.billId, closed);
+    expect(await disputesFor(f.venueId)).toMatchObject([{ outcome: "lost", recruitmentReview: true, recruitmentReconciledAmount: duplicate.amount }]);
+    expect(await booking()).toEqual(before);
+    expect(await paymentByBill(real.report.billId)).toMatchObject({ refundOwed: 0, refunded: 0 });
+  });
+
+  it("reconciles a chargeback for only the excess without crediting the actual deposit sale", async () => {
+    const { f, open, booking } = await converted(50);
+    const p = await open(true);
+    const excess = 5;
+    await settleBill({ ...p.report, receivedMinor: p.report.receivedMinor + toMinor(excess) });
+    const receipt = await documentFor("payment:" + p.id);
+    if (!receipt) throw new Error("Missing receipt");
+    const before = await booking();
+    await recordDispute("billplz", p.report.billId, dispute(p.report.billId, toMinor(excess)));
+    expect(await booking()).toEqual(before);
+    expect(await paymentByBill(p.report.billId)).toMatchObject({ refundOwed: 0, refunded: excess });
+    expect(await documentFor("credit:" + receipt.id)).toBeNull();
+    expect(await disputesFor(f.venueId)).toMatchObject([{ recruitmentReconciledAmount: excess }]);
+  });
+
+  it("reverses only the exact whole online payment, credits its sale and never reinstates the provisional hold", async () => {
+    const { f, r, open, booking } = await converted();
+    const original = await open();
+    await settleBill(original.report);
+    expect(await db().prepare("SELECT recruitment_full_payment_id FROM bookings WHERE id = ?").get(r.bookingId)).toMatchObject({ recruitment_full_payment_id: original.id });
+    const event = dispute(original.report.billId, toMinor(original.amount));
+    await recordDispute("billplz", original.report.billId, event);
+    await recordDispute("billplz", original.report.billId, event);
+    expect(await booking()).toMatchObject({ status: "confirmed", payment_status: "unpaid", hold_until: null, shares_paid: 0 });
+    const receipt = await documentFor(`booking-paid:${r.bookingId}:${original.id}`);
+    expect(receipt?.total).toBe(original.amount);
+    expect(await documentFor("credit:" + receipt?.id)).toMatchObject({ total: original.amount });
+    expect(await paymentByBill(original.report.billId)).toMatchObject({ refundOwed: 0, refunded: original.amount });
+    expect(await disputesFor(f.venueId)).toMatchObject([{ recruitmentReconciledAmount: original.amount }]);
+    const replacement = await open();
+    await settleBill(replacement.report);
+    await recordDispute("billplz", original.report.billId, event);
+    expect(await booking()).toMatchObject({ payment_status: "paid", hold_until: null });
+  });
+
+  it("reverses an exact lost deposit when no balance or other contribution has been paid", async () => {
+    const { r, open, booking } = await converted(50);
+    const p = await open(true);
+    await settleBill(p.report);
+    expect(await db().prepare("SELECT recruitment_deposit_payment_id FROM bookings WHERE id = ?").get(r.bookingId)).toMatchObject({ recruitment_deposit_payment_id: p.id });
+    const receipt = await documentFor("payment:" + p.id);
+    if (!receipt) throw new Error("Missing deposit receipt");
+    await recordDispute("billplz", p.report.billId, dispute(p.report.billId, toMinor(p.amount)));
+    expect(await booking()).toMatchObject({ status: "confirmed", payment_status: "unpaid", hold_until: null, deposit_paid: 0, shares_paid: 0 });
+    expect(await paymentByBill(p.report.billId)).toMatchObject({ refundOwed: 0, refunded: p.amount });
+    expect(await documentFor("credit:" + receipt.id)).toMatchObject({ total: p.amount });
+  });
+
+  it("holds partial applied or foreign-currency loss for reconciliation rather than collecting or refunding blindly", async () => {
+    const { f, r, open, booking } = await converted(50);
+    const p = await open(true);
+    await settleBill(p.report);
+    const before = await booking();
+    await recordDispute("billplz", p.report.billId, dispute(p.report.billId, toMinor(1)));
+    expect(await booking()).toEqual(before);
+    expect(await paymentByBill(p.report.billId)).toMatchObject({ refundOwed: 0, refunded: 0, recruitmentDisputeBlocked: true });
+    expect(await disputesFor(f.venueId)).toMatchObject([{ outcome: "lost", recruitmentReview: true, recruitmentReconciledAmount: 0 }]);
+    expect(await startBookingPayment({ codes: [r.code], phone: f.phone })).toMatchObject({ ok: false, status: 409 });
+    expect(await setPaymentStatus(r.code, true, "cash", "manager", f.manager, f.venueId, toMinor(r.totalPrice - p.amount))).toMatchObject({ ok: false });
+    const second = dispute(p.report.billId, toMinor(3), "lost", "foreign-" + p.report.billId);
+    await recordDispute("billplz", p.report.billId, { ...second, currency: region().currency.code === "MYR" ? "SGD" : "MYR" });
+    expect(await disputesFor(f.venueId)).toEqual(expect.arrayContaining([expect.objectContaining({ recruitmentReview: true, recruitmentAmountVerified: false, recruitmentReconciledAmount: 0 })]));
+    expect(await booking()).toEqual(before);
+  });
+
+  it("does not infer received funds on a lost dispute delivered before payment settlement", async () => {
+    const { f, open, booking } = await converted();
+    const p = await open();
+    const before = await booking();
+    await recordDispute("billplz", p.report.billId, dispute(p.report.billId, toMinor(p.amount)));
+    expect(await booking()).toEqual(before);
+    expect(await paymentByBill(p.report.billId)).toMatchObject({ status: "pending", refundOwed: 0, refunded: 0, recruitmentDisputeBlocked: true });
+    await settleBill(p.report);
+    expect(await booking()).toEqual(before);
+    expect(await paymentByBill(p.report.billId)).toMatchObject({ status: "paid", refundOwed: p.amount, refunded: 0, recruitmentDisputeBlocked: true });
+    expect((await markRefunded(p.id, f.venueId)).ok).toBe(false);
+    expect(await disputesFor(f.venueId)).toMatchObject([{ recruitmentReview: true }]);
   });
 
   it("owes a late payment back once and releases the court without reviving the grant", async () => {

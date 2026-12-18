@@ -473,6 +473,43 @@ paths (credit, passes, accounts), chargebacks and provider reconciliation
 still require review before activation. Synthetic counter/online race cases
 are authored, not executed.
 
+### Chargeback reconciliation (staged, not enabled)
+
+Migration 0610 records a converted payment's actual booking allocation at
+settlement, and records the exact full/deposit payment identity on the
+booking. A duplicate, late, retired or otherwise unapplied page has a zero
+allocation, even though its original booking link may remain. Pre-migration
+synthetic paid rows deliberately have an unknown allocation.
+
+For a converted dispute, the signed provider report must identify the
+payment and have a positive safe-integer amount in the install currency.
+The dispute identity belongs to that payment, and a terminal outcome is
+monotonic: duplicate or stale open observations cannot reapply a loss.
+Contradictory terminal reports, changed evidence, unverified amounts, an
+unknown settlement, or overlap with in-flight/unmatched refunds require
+review. A verified loss covering only an outstanding unapplied/excess
+amount is counted against that refund liability, with no booking or sale
+reversal. A clean whole loss of the exact current online full payment (or
+the exact sole deposit before another contribution), with no refund
+overlap, credits that sale and removes only that allocation. It leaves
+the booking confirmed but unpaid as applicable; there is no new hold or
+automatic court release. Recover the debt through the ordinary booking
+payment/cancellation flow.
+
+Partial applied losses, mixed/adjusted sales and losses against a pending
+payment are deliberately not guessed at. They are visible review cases
+in the venue's dispute panel. Open or unresolved review disputes suspend
+new outgoing refunds, credit refunds and retry of ambiguous refund claims
+on that payment; incoming refund evidence is still recorded. Unresolved
+applied/unknown disputes also prevent new online or counter collection
+against the booking. A late successful settlement of a page with unresolved
+dispute evidence is held unapplied with outgoing refunds paused. This
+requires a manager reconciliation/clearance workflow before activation;
+the current panel does not assert that a provider refund or chargeback
+has been returned twice, and no manual clearance action is implemented
+yet. Synthetic regression cases are authored but not executed. Ordinary
+non-recruitment dispute processing is unchanged.
+
 ### Private recruitment workflow (staged, not enabled)
 
 The organiser's signed-in session, never the shared plan token alone, reads

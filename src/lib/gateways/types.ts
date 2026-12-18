@@ -131,6 +131,8 @@ export interface DisputeEvent {
   /** The gateway's id for the payment disputed, to find the page it was made on. */
   paymentRef: string;
   amountMinor: number;
+  /** Currency reported by the gateway for this dispute. */
+  currency?: string | null;
   reason: string;
   status: string;
   /** Answer by then, or lose it. */
