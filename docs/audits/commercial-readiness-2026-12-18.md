@@ -173,11 +173,46 @@ None of these stops the first launch; each must be done before its switch.
 
 ## Next
 
-1. PostgreSQL 19: the whole suite, as the release profile does (16 was run on
+1. **Recruitment dispute clearance** (activation blocker of the recruitment
+   holds): a manager reconciles a review case after checking the gateway, won
+   or lost with the amount taken back; in progress on this branch.
+2. PostgreSQL 19: the whole suite, as the release profile does (16 was run on
    the changed files only).
-2. A browser walk of the new screens (join, leave and pay reviews, the host's
-   money, minimums, interest, the manager's editors) on the preview build.
-3. The persona journeys and the Malaysia and Singapore localisation and tax
-   review the brief asks for, starting with the counter and the front desk.
-4. Restore the drafts' screens where the reconciliation kept the released ones
+3. A browser walk of the new screens (join, leave and pay reviews, the host's
+   money, minimums, interest, the manager's editors, *By invoice* and the
+   owed-back return page) on the preview build.
+4. The persona journeys the brief lists, beyond the money paths already
+   reviewed: first-time and returning player, parent, coach, front desk,
+   single- and multi-venue owner, platform admin; empty, loading, failed,
+   expired and interrupted states.
+5. Restore the drafts' screens where the reconciliation kept the released ones
    ([reconciliation](draft-reconciliation-2026-12-16.md)).
+
+## Handover
+
+For an agent resuming this work without repeating it:
+
+- **Branch** `claude/preview-recruitment` (pushed), built on
+  `claude/preview-stack` at `90eef352` with the drafts #113 to #134 and #138
+  merged. Previews are published with `node scripts/publish-preview.mjs`
+  (staging only; it cannot delete old preview branches from this session).
+- **Already reviewed, don't redo:** recruitment (#138), game-share money,
+  booking payments, counter against online payment, Malaysian and Singapore
+  tax. Their findings and fixes are in the table above; open ones are in
+  [known limitations](../roadmap/known-limitations.md) (M32, M33, M34, M42,
+  M43) and the owner's decisions above.
+- **Waiting on the owner:** M32 and M33 (above), the tax questions for the
+  adviser, and closing the draft pull requests #55 to #138 (with a comment
+  each). Nothing on this branch is merged into the default branch; that needs
+  a release check (`node scripts/verify.mjs release --pg docker`).
+- **How it was tested here:** PGlite for the whole suite; a throwaway
+  PostgreSQL 16 server (`TEST_DATABASE_URL`) for the changed database files.
+  The reviewers' reproductions are kept outside the repository and are
+  summarised in the findings, so they need not be rerun.
+- **Rules that bite:** migrations from 0324 must be rerunnable
+  (`tests/migrations-rerun.test.ts`); 0535 and 0590 onwards exist only on this
+  branch; every client file imports the phrase parts it says
+  (`tests/phrase-parts.test.ts`); staff screens that write announce it
+  (`tests/announce-staff.test.ts`); manager-only routes are listed in
+  `src/lib/roles.ts` and `tests/admin-route-classes.test.ts`; the next free
+  limitation numbers are S68, B256 and M44.
