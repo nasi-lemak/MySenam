@@ -5,6 +5,7 @@ import { readJson } from "@/lib/read-response";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type { GroupPlanView } from "@/lib/group-plans";
+import type { GroupPlanInterestView } from "@/lib/group-plan-interest";
 import type { CourtProposalView } from "@/lib/group-plan-court";
 import type { GroupPlanPaymentShareView } from "@/lib/group-plan-payment-share";
 import { friendNext, leadingOption, organiserNext, planStage, type PlanStage } from "@/lib/group-plan-stage";
@@ -29,8 +30,9 @@ const noSubscription = () => () => {};
  * court is booked in the ordinary booking flow, and shares are paid on the booking's own split page. `children` is the
  * follow switch, put where a friend waiting on the organiser looks next.
  */
-export function GroupPlanPanel({ plan, proposal, paymentShare = { published: false, canEnable: false, canDisable: false }, bookingReady = false, children }: {
-  plan: GroupPlanView; proposal: CourtProposalView | null; paymentShare?: GroupPlanPaymentShareView; bookingReady?: boolean; children?: ReactNode;
+export function GroupPlanPanel({ plan, proposal, paymentShare = { published: false, canEnable: false, canDisable: false }, bookingReady = false, interest = null, children }: {
+  plan: GroupPlanView; proposal: CourtProposalView | null; paymentShare?: GroupPlanPaymentShareView; bookingReady?: boolean;
+  interest?: GroupPlanInterestView | null; children?: ReactNode;
 }) {
   const t = useT();
   const router = useRouter();
@@ -49,6 +51,7 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
   const [recoverError, setRecoverError] = useState(false);
   const [paymentShareError, setPaymentShareError] = useState(false);
   const [votingError, setVotingError] = useState(false);
+  const [interestError, setInterestError] = useState(false);
   const [newDates, setNewDates] = useState(["", "", ""]);
 
   const stage = planStage(plan, proposal);
@@ -83,6 +86,7 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
     }
   }
 
+  const setInterest = (interested: boolean) => send(`/api/plans/${plan.id}/interest`, "POST", { interested, revision: plan.revision }, setInterestError);
   const vote = (option: number) => send(`/api/plans/${plan.id}`, "POST", { option, revision: plan.revision }, setError);
   const pickDate = (option: number) => send(`/api/plans/${plan.id}`, "PATCH", { option, revision: plan.revision }, setError);
   const changeVoting = (mode: GroupPlanView["voting"]) => send(`/api/plans/${plan.id}/voting`, "POST", { mode, revision: plan.revision }, setVotingError);
@@ -290,6 +294,12 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
                 <p className="text-sm text-slate-600">{t("poll.proposalWarning")}</p>
               </div>
             ) : <p className="text-sm text-slate-600">{t("poll.noProposal")}</p>}
+            {interest?.owner === true && (
+              <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <h3 className="font-semibold">{t("poll.interestCount", { n: interest.count })}</h3>
+                <p className="text-sm text-slate-600">{t("poll.interestOwnerHelp")}</p>
+              </div>
+            )}
             {next === "showBooking" && <>
               <p className="text-sm text-slate-600">{t("poll.bookingReady")}</p>
               <Button size="lg" disabled={busy || loadingCourts} onClick={() => void shareBooking()}>{t("poll.shareBooking")}</Button>
@@ -377,6 +387,24 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
           )}
 
           {next === null && stage === "over" && <p className="text-sm text-slate-600">{t("poll.overOrganiser")}</p>}
+        </section>
+      )}
+
+      {friend === "waitForBooking" && interest?.owner === false && (
+        <section className={cardClass} aria-labelledby="plan-interest">
+          <h2 id="plan-interest" className="font-semibold">{t("poll.interestTitle")}</h2>
+          <p className="text-sm text-slate-600">{t("poll.interestExplain")}</p>
+          {interest.mine ? <>
+            <p role="status" className="text-sm font-medium text-success">{t("poll.interestRecorded")}</p>
+            <Button variant="secondary" disabled={busy} onClick={() => void setInterest(false)}>{t("poll.interestWithdraw")}</Button>
+          </> : interest.access === "yes" ? (
+            <Button variant="secondary" disabled={busy} onClick={() => void setInterest(true)}>{t("poll.interestYes")}</Button>
+          ) : interest.access === "signIn" ? (
+            <Link href={`/login?next=${encodeURIComponent(`/plan/${plan.id}`)}`} className={linkClass}>{t("poll.interestSignIn")}</Link>
+          ) : (
+            <p className="text-sm">{t("poll.interestConfirmEmail")} <Link href="/forgot-password" className={linkClass}>{t("poll.confirmToVoteLink")}</Link></p>
+          )}
+          {interestError && <p role="alert" className="text-sm text-red-700">{t("poll.interestError")}</p>}
         </section>
       )}
 

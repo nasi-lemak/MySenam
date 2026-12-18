@@ -108,6 +108,8 @@ export async function linkGroupBooking(id: string, ownerId: number, scope?: numb
     if (plan.booking_linked_at !== null) return plan.linked_booking_id === booking.id;
     await db.prepare(`UPDATE group_plans SET proposed_venue_id = ?, proposed_court_id = ?, proposed_start_min = ?,
       linked_booking_id = ?, booking_linked_at = now() WHERE id = ?`).run(booking.venue_id, booking.court_id, booking.start_min, booking.id, id);
+    // Interest is not a confirmed place, and is never carried into bookings, games or a replacement.
+    await db.prepare("DELETE FROM group_plan_interests WHERE plan_id = ?").run(id);
     return true;
   });
 }

@@ -17,7 +17,7 @@ export type PlanVoting = (typeof PLAN_VOTING)[number];
 
 /**
  * When a plan stops opening and the retention step deletes it with everything hanging off it (ballots, poll history,
- * payment-share consent, followers and their notice emails, its link to a booking): the end of the day after its last
+ * pre-booking interest, payment-share consent, followers and their notice emails, its link to a booking): the end of the day after its last
  * date (owner decision D9), so the link still works on the day played and the morning after.
  */
 export function planExpiry(dates: string[]): Date {
@@ -215,7 +215,7 @@ export async function closeGroupPlan(id: string, ownerId: number, option: number
 
 /**
  * The retention step for plans (D9, docs/architecture/privacy.md#date-polls), run by the scheduler's retention pass: a
- * plan past its expiry goes with its ballots, poll history, payment-share consent, followers and link to a booking (all
+ * plan past its expiry goes with its ballots, poll history, pre-booking interest, payment-share consent, followers and link to a booking (all
  * by cascade), and first the change notices its followers were emailed, which would otherwise stay the outbox's 90 days.
  * The notices are found by their exact keys (follower id and version), so nothing else in the outbox is read or touched.
  */

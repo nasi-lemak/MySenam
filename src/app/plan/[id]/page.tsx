@@ -10,6 +10,7 @@ import { groupPlanPaymentShare } from "@/lib/group-plan-payment-share";
 import { planFollowStatus } from "@/lib/group-plan-notices";
 import { groupBookingReady } from "@/lib/group-plan-booking";
 import { PlanFollow } from "@/components/PlanFollow";
+import { groupPlanInterest } from "@/lib/group-plan-interest";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -25,10 +26,11 @@ export default async function GroupPlanPage({ params }: { params: Promise<{ id: 
   const proposal = await groupCourtProposal(plan, scope, userId);
   const paymentShare = await groupPlanPaymentShare(plan, scope);
   const follow = await planFollowStatus(id, userId);
+  const interest = await groupPlanInterest(id, userId, plan.revision);
   // Only the organiser's own session asks whether their booking is ready to show; the answer only changes their next step.
   const bookingReady = plan.owner && userId !== null ? await groupBookingReady(plan, userId, scope) : false;
   return (
-    <GroupPlanPanel key={`${plan.id}:${plan.revision}`} plan={plan} proposal={proposal} paymentShare={paymentShare} bookingReady={bookingReady}>
+    <GroupPlanPanel key={`${plan.id}:${plan.revision}`} plan={plan} proposal={proposal} paymentShare={paymentShare} bookingReady={bookingReady} interest={interest}>
       <PlanFollow key={id} id={id} status={follow} />
     </GroupPlanPanel>
   );

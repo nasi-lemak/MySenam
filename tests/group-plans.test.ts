@@ -20,6 +20,8 @@ import { GET as payment } from "../src/app/api/plans/[id]/payment/route";
 import { GET as payShare, POST as togglePayShare } from "../src/app/api/plans/[id]/payment-share/route";
 import { POST as follow } from "../src/app/api/plans/[id]/follow/route";
 import { POST as setVoting } from "../src/app/api/plans/[id]/voting/route";
+import { POST as interest } from "../src/app/api/plans/[id]/interest/route";
+import { groupPlanInterest, setGroupPlanInterest } from "../src/lib/group-plan-interest";
 import { followedPlans, groupPlanNoticeStillAllowed, planFollowStatus, queueGroupPlanNotices, setPlanFollow } from "../src/lib/group-plan-notices";
 import { groupPlanPaymentShare, groupPlanPaymentSharePath, setGroupPlanPaymentShare } from "../src/lib/group-plan-payment-share";
 import { splitBooking, closeSplit, splitFor } from "../src/lib/splits";
@@ -131,6 +133,74 @@ describe("group date polls", () => {
     expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(404);
     expect(await groupPlan(id, null)).toMatchObject({ closed: false, selected: null });
   });
+  it("records optional verified pre-booking interest privately, separately from votes and money", async () => {
+    const organiser = await user(29);
+    const friend = await user(30);
+    const visitor = await user(31);
+    const db = getDb();
+    await db.prepare("UPDATE users SET email_confirmed_at = NULL WHERE id = ?").run(friend.id);
+    await db.prepare("UPDATE users SET email_confirmed_at = now() WHERE id = ?").run(visitor.id);
+    const values = input();
+    const created = await create(request("/api/plans", "POST", values, organiser.cookie));
+    expect(created.status).toBe(201);
+    const id = (await created.json()).path.split("/").at(-1) as string;
+    const context = { params: Promise.resolve({ id }) };
+    const path = `/api/plans/${id}/interest`;
+    const response = { interested: true, revision: 0 };
+    expect(await groupPlanInterest(id, organiser.id, 0)).toBeNull();
+    expect(await setGroupPlanInterest(id, visitor.id, 0, true)).toBe("closed");
+    expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(200);
+    expect(await groupPlanInterest(id, organiser.id, 0)).toEqual({ owner: true, count: 0 });
+    expect(await groupPlanInterest(id, null, 0)).toEqual({ owner: false, mine: false, access: "signIn" });
+    expect((await interest(request(path, "POST", response), context)).status).toBe(401);
+    expect((await interest(request(path, "POST", { interested: "true", revision: 0 }, friend.cookie), context)).status).toBe(400);
+    expect((await interest(request(path, "POST", response, friend.cookie), context)).status).toBe(403);
+    expect(await groupPlanInterest(id, friend.id, 0)).toEqual({ owner: false, mine: false, access: "confirmEmail" });
+    await db.prepare("UPDATE users SET email_confirmed_at = now() WHERE id = ?").run(friend.id);
+    expect(await setGroupPlanInterest(id, organiser.id, 0, true)).toBe("closed");
+    expect(await setGroupPlanInterest(id, friend.id, 1, true)).toBe("closed");
+    const financialRows = async () => db.prepare(`SELECT
+      (SELECT COUNT(*)::int FROM bookings) AS bookings,
+      (SELECT COUNT(*)::int FROM online_payments) AS payments,
+      (SELECT COUNT(*)::int FROM open_games) AS games`).get();
+    const before = await financialRows();
+    const posted = await interest(request(path, "POST", response, friend.cookie), context);
+    expect(posted.status).toBe(200);
+    expect(posted.headers.get("cache-control")).toContain("no-store");
+    expect(await posted.json()).toEqual({ ok: true });
+    expect(await setGroupPlanInterest(id, friend.id, 0, true)).toBe("ok");
+    expect(await groupPlanInterest(id, organiser.id, 0)).toEqual({ owner: true, count: 1 });
+    expect(await groupPlanInterest(id, friend.id, 0)).toEqual({ owner: false, mine: true, access: "yes" });
+    expect(await groupPlanInterest(id, visitor.id, 0)).toEqual({ owner: false, mine: false, access: "yes" });
+    expect(await groupPlanInterest(id, null, 0)).toEqual({ owner: false, mine: false, access: "signIn" });
+    expect((await groupPlan(id, organiser.id))?.options.map(o => o.votes)).toEqual([0, 0]);
+    expect(await financialRows()).toEqual(before);
+
+    // An account may withdraw its own response, not a friend's; a stale revision cannot withdraw a current response.
+    expect(await setGroupPlanInterest(id, visitor.id, 0, false)).toBe("ok");
+    expect(await setGroupPlanInterest(id, friend.id, 1, false)).toBe("closed");
+    expect(await groupPlanInterest(id, organiser.id, 0)).toEqual({ owner: true, count: 1 });
+    expect((await interest(request(path, "POST", { interested: false, revision: 0 }, friend.cookie), context)).status).toBe(200);
+    expect(await groupPlanInterest(id, organiser.id, 0)).toEqual({ owner: true, count: 0 });
+    expect(await setGroupPlanInterest(id, friend.id, 0, true)).toBe("ok");
+    const out = (await exportCustomerData(friend.id))!;
+    expect(out.groupPlanInterests).toHaveLength(1);
+    expect(JSON.stringify(out.groupPlanInterests)).not.toContain(id);
+    expect((await eraseCustomer(friend.id)).ok).toBe(true);
+    expect(await groupPlanInterest(id, organiser.id, 0)).toEqual({ owner: true, count: 0 });
+    expect(await setGroupPlanInterest(id, visitor.id, 0, true)).toBe("ok");
+
+    // An open plan with a past selected window cannot accept new responses.
+    await db.prepare("UPDATE group_plans SET dates = ? WHERE id = ?")
+      .run(JSON.stringify([addDays(todayISO(), -1), values.dates[1]]), id);
+    expect(await groupPlanInterest(id, organiser.id, 0)).toBeNull();
+    expect(await setGroupPlanInterest(id, visitor.id, 0, true)).toBe("closed");
+    await db.prepare("UPDATE group_plans SET expires_at = now() - INTERVAL '1 day' WHERE id = ?").run(id);
+    expect(await groupPlanInterest(id, visitor.id, 0)).toBeNull();
+    await pruneGroupPlans();
+    expect(await db.prepare("SELECT 1 FROM group_plan_interests WHERE plan_id = ?").get(id)).toBeUndefined();
+  });
+
   it("validates proposal identifiers without accepting price or arbitrary paths", () => {
     expect(readCourtProposal({ venueId: 1, courtId: 2, startMin: 1080, price: 1, path: "https://example.com" }))
       .toEqual({ venueId: 1, courtId: 2, startMin: 1080 });
@@ -198,6 +268,9 @@ describe("group date polls", () => {
     expect(originalVote.status).toBe(200);
     const originalVoter = originalVote.cookies.get(PLAN_VOTER_COOKIE)!;
     expect((await close(request(`/api/plans/${id}`, "PATCH", { option: 0 }, organiser.cookie), context)).status).toBe(200);
+    await getDb().prepare("UPDATE users SET email_confirmed_at = now() WHERE id = ?").run(other.id);
+    expect(await setGroupPlanInterest(id, other.id, 0, true)).toBe("ok");
+    expect(await groupPlanInterest(id, organiser.id, 0)).toEqual({ owner: true, count: 1 });
     expect((await propose(request(`/api/plans/${id}/court`, "POST", choice, organiser.cookie), context)).status).toBe(200);
     expect((await shareBooking(request(path, "POST", {}), context)).status).toBe(401);
     expect((await shareBooking(request(path, "POST", {}, organiser.cookie), context)).status).toBe(409);
@@ -220,6 +293,9 @@ describe("group date polls", () => {
     expect((await shareBooking(request(path, "POST", {}, organiser.cookie), context)).status).toBe(200);
     expect((await shareBooking(request(path, "POST", {}, organiser.cookie), context)).status).toBe(200);
 
+    expect(await groupPlanInterest(id, organiser.id, 0)).toBeNull();
+    expect(await setGroupPlanInterest(id, other.id, 0, true)).toBe("closed");
+    expect(await getDb().prepare("SELECT 1 FROM group_plan_interests WHERE plan_id = ?").get(id)).toBeUndefined();
     const recoveryPath = `/api/plans/${id}/recover`;
     expect((await recover(request(recoveryPath, "POST", { option: 1, revision: 0 }), context)).status).toBe(401);
     expect((await recover(request(recoveryPath, "POST", { option: 1, revision: 0 }, other.cookie), context)).status).toBe(409);
@@ -296,6 +372,9 @@ describe("group date polls", () => {
     expect((await recover(request(recoveryPath, "POST", { option: 1, revision: 0 }, organiser.cookie), context)).status).toBe(200);
     const restarted = (await groupPlan(id, null))!;
     expect(restarted).toMatchObject({ id, linked: false, selected: 1, revision: 1, closed: true });
+    expect(await groupPlanInterest(id, organiser.id, 1)).toEqual({ owner: true, count: 0 });
+    expect(await setGroupPlanInterest(id, other.id, 0, true)).toBe("closed");
+    expect(await setGroupPlanInterest(id, other.id, 1, true)).toBe("ok");
     expect(restarted.options.map(o => o.votes)).toEqual(publicPlan.options.map(o => o.votes));
     expect(await getDb().prepare("SELECT expires_at FROM group_plans WHERE id = ?").get(id)).toEqual(expiry);
     expect(await groupCourtProposal(publicPlan)).toBeNull();
@@ -309,6 +388,7 @@ describe("group date polls", () => {
     if (!replacement.ok) throw new Error(JSON.stringify(replacement));
     await getDb().prepare("UPDATE bookings SET payment_status = 'paid' WHERE id = ?").run(replacement.booking.id);
     expect(await linkGroupBooking(id, organiser.id, undefined, 1)).toBe(true);
+    expect(await getDb().prepare("SELECT 1 FROM group_plan_interests WHERE plan_id = ?").get(id)).toBeUndefined();
     expect((await groupCourtProposal((await groupPlan(id, null))!))?.state).toBe("confirmed");
     expect(await getDb().prepare("SELECT status, payment_status FROM bookings WHERE id = ?").get(booking.id))
       .toEqual({ status: "cancelled", payment_status: "paid" });
