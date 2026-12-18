@@ -7,7 +7,8 @@ import { registerUser, createSession, SESSION_COOKIE } from "../src/lib/auth";
 import { createAdmin, createAdminSession, ADMIN_SESSION_COOKIE } from "../src/lib/admin-auth";
 import { createCourt, createVenue } from "../src/lib/store";
 import { getDb } from "../src/lib/db";
-import { createGroupPlan } from "../src/lib/group-plans";
+import { queueRecruitmentNotices, recruitmentNoticeStillAllowed, ownedRecruitmentStatuses } from "../src/lib/group-plan-recruitment-notices";
+import { createGroupPlan, pruneGroupPlans } from "../src/lib/group-plans";
 import { savePaymentSettings } from "../src/lib/payments";
 import { setHoldPolicy } from "../src/lib/holds";
 import { phoneNumber } from "../src/lib/phone-check";
@@ -132,6 +133,9 @@ describe("private recruitment endpoints (staged gate)", () => {
     const requestId = await ask(host, p);
     const approved = await staffCall(v.venueId, v.manager, { action: "approve", requestId });
     expect(approved.status).toBe(200);
+    await queueRecruitmentNotices();
+    const approvalNotice = `recruitment-notice:${requestId}:held`;
+    expect(await recruitmentNoticeStillAllowed(approvalNotice, host.email)).toBe(true);
     const own = await (await hostCall(p.planId, host.cookie)).json();
     expect(own.request.state).toBe("held");
     expect(own.checkout.totalCents).toBeGreaterThan(0);
@@ -150,6 +154,7 @@ describe("private recruitment endpoints (staged gate)", () => {
     expect(converted.status).toBe(200);
     const result = await converted.json();
     expect(result).toMatchObject({ ok: true, code: expect.any(String), state: "awaitingPayment", replayed: false });
+    expect(await recruitmentNoticeStillAllowed(approvalNotice, host.email)).toBe(false);
     expect(result).not.toHaveProperty("bookingId");
     expect(result).not.toHaveProperty("phone");
     expect((await hostCall(p.planId, stranger.cookie)).status).toBe(404);
@@ -185,5 +190,74 @@ describe("private recruitment endpoints (staged gate)", () => {
     expect(await db().prepare("SELECT COUNT(*)::int AS n FROM claims WHERE court_id = ? AND active").get(v.courtId)).toMatchObject({ n: 0 });
     expect(await db().prepare("SELECT COUNT(*)::int AS n FROM bookings WHERE court_id = ?").get(v.courtId)).toMatchObject({ n: 0 });
     expect(await db().prepare("SELECT COUNT(*)::int AS n FROM online_payments WHERE venue_id = ?").get(v.venueId)).toMatchObject({ n: 0 });
+  });
+});
+
+describe("private recruitment status notices", () => {
+  const key = (id: number, state: string) => `recruitment-notice:${id}:${state}`;
+  const message = (id: number, state: string) => db().prepare("SELECT recipient, channel, venue_id, body, params, status FROM messages WHERE dedupe_key = ?").get(key(id, state)) as Promise<{ recipient: string; channel: string; venue_id: number | null; body: string; params: string; status: string } | undefined>;
+
+  it("queues one verified-owner approval, never a booking confirmation or shared token, and suppresses it after release", async () => {
+    const host = await player(), stranger = await player(), v = await arena(), p = await proposal(host, v);
+    const id = await ask(host, p);
+    await queueRecruitmentNotices();
+    expect(await message(id, "held")).toBeUndefined();
+    expect((await staffCall(v.venueId, v.manager, { action: "approve", requestId: id })).status).toBe(200);
+    vi.mocked(recruitmentWorkflowReady).mockReturnValue(false);
+    expect(await queueRecruitmentNotices()).toBe(0);
+    expect(await message(id, "held")).toBeUndefined();
+    expect((await ownedRecruitmentStatuses(host.id, [p.planId])).size).toBe(0);
+    vi.mocked(recruitmentWorkflowReady).mockReturnValue(true);
+    await queueRecruitmentNotices();
+    await queueRecruitmentNotices();
+    const approval = await message(id, "held");
+    expect(approval).toMatchObject({ recipient: host.email, channel: "email", venue_id: null, status: "queued" });
+    expect(approval!.body).toContain("/my-plans");
+    expect(approval!.body).toContain("not a confirmed booking");
+    expect(JSON.stringify(approval)).not.toContain(p.planId);
+    expect(await db().prepare("SELECT COUNT(*)::int AS n FROM messages WHERE dedupe_key = ?").get(key(id, "held"))).toMatchObject({ n: 1 });
+    expect(await recruitmentNoticeStillAllowed(key(id, "held"), host.email)).toBe(true);
+    expect(await recruitmentNoticeStillAllowed(key(id, "held"), stranger.email)).toBe(false);
+    expect((await ownedRecruitmentStatuses(host.id, [p.planId])).get(p.planId)).toBe("held");
+    expect((await ownedRecruitmentStatuses(stranger.id, [p.planId])).size).toBe(0);
+    expect((await staffCall(v.venueId, v.manager, { action: "end", requestId: id, expectedState: "held" })).status).toBe(200);
+    expect(await recruitmentNoticeStillAllowed(key(id, "held"), host.email)).toBe(false);
+    await queueRecruitmentNotices();
+    expect(await message(id, "released")).toMatchObject({ recipient: host.email, channel: "email" });
+    expect(await recruitmentNoticeStillAllowed(key(id, "released"), host.email)).toBe(true);
+    // No duplicate after outbox retention removes the previous copy.
+    await db().prepare("DELETE FROM messages WHERE dedupe_key = ?").run(key(id, "released"));
+    await queueRecruitmentNotices();
+    expect(await message(id, "released")).toBeUndefined();
+  });
+
+  it("notifies on pending expiry without a separate expiry sweep, and cancels retry if the verified address changes", async () => {
+    const host = await player(), v = await arena(), p = await proposal(host, v);
+    const id = await ask(host, p);
+    await db().prepare(`UPDATE group_plan_recruitment_requests SET requested_at = clock_timestamp() - INTERVAL '20 minutes',
+      request_expires_at = clock_timestamp() - INTERVAL '1 minute' WHERE id = ?`).run(id);
+    await queueRecruitmentNotices();
+    expect(await message(id, "expired")).toMatchObject({ recipient: host.email, channel: "email" });
+    expect(await recruitmentNoticeStillAllowed(key(id, "expired"), host.email)).toBe(true);
+    await db().prepare("UPDATE users SET email = ?, email_confirmed_at = NULL WHERE id = ?").run("changed-" + host.id + "@example.my", host.id);
+    expect(await recruitmentNoticeStillAllowed(key(id, "expired"), host.email)).toBe(false);
+    vi.mocked(recruitmentWorkflowReady).mockReturnValue(false);
+    expect(await recruitmentNoticeStillAllowed(key(id, "expired"), host.email)).toBe(false);
+  });
+
+  it("does not queue a declined request for an unverified owner; removes notice copies when the plan expires", async () => {
+    const host = await player(), v = await arena(), p = await proposal(host, v);
+    const id = await ask(host, p);
+    await db().prepare("UPDATE users SET email_confirmed_at = NULL WHERE id = ?").run(host.id);
+    expect((await staffCall(v.venueId, v.manager, { action: "end", requestId: id, expectedState: "pending" })).status).toBe(200);
+    await queueRecruitmentNotices();
+    expect(await message(id, "declined")).toBeUndefined();
+    await db().prepare("UPDATE users SET email_confirmed_at = now() WHERE id = ?").run(host.id);
+    await queueRecruitmentNotices();
+    expect(await message(id, "declined")).toMatchObject({ recipient: host.email, channel: "email" });
+    await db().prepare("UPDATE group_plans SET expires_at = now() - INTERVAL '1 minute' WHERE id = ?").run(p.planId);
+    expect(await recruitmentNoticeStillAllowed(key(id, "declined"), host.email)).toBe(false);
+    await pruneGroupPlans();
+    expect(await message(id, "declined")).toBeUndefined();
   });
 });

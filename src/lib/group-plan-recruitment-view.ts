@@ -5,6 +5,7 @@ import { recruitmentApprovalPolicy, recruitmentSlotEligible } from "./recruitmen
 import { bookingTerms } from "./booking-terms";
 import { quoteFor } from "./store";
 import type { User } from "./auth";
+import { RECRUITMENT_STATE, type RecruitmentRequestState } from "./group-plan-recruitment-state";
 
 type Scope = readonly number[] | undefined;
 export const recruitmentVenueInScope = (venueId: number, scope: Scope) => scope === undefined || scope.includes(venueId);
@@ -31,28 +32,17 @@ export async function ownedRecruitmentRequestVenue(planId: string, ownerId: numb
   return row && recruitmentVenueInScope(row.venue_id, scope) ? row.venue_id : null;
 }
 
-type RequestState = "pending" | "held" | "expired" | "withdrawn" | "declined" | "released" | "invalidated" | "converted";
 type RequestRow = {
   id: number; venue_id: number; venue_name: string; court_id: number; court_name: string; slot_date: string;
   start_min: number; end_min: number; requested_minutes: number; proposal_generation: number; recovery_revision: number;
-  request_expires_ms: number; grant_expires_ms: number | null; state: RequestState;
+  request_expires_ms: number; grant_expires_ms: number | null; state: RecruitmentRequestState;
 };
 const requestFields = `
   r.id, r.venue_id, v.name AS venue_name, r.court_id, c.name AS court_name, r.slot_date, r.start_min, r.end_min,
   r.requested_minutes, r.proposal_generation, r.recovery_revision,
   (extract(epoch FROM r.request_expires_at) * 1000)::float8 AS request_expires_ms,
   (extract(epoch FROM r.grant_expires_at) * 1000)::float8 AS grant_expires_ms,
-  CASE
-    WHEN r.release_reason = 'converted' THEN 'converted'
-    WHEN r.release_reason = 'expired' THEN 'expired'
-    WHEN r.release_reason = 'host_withdrew' OR r.request_close_reason = 'host_withdrew' THEN 'withdrawn'
-    WHEN r.request_close_reason = 'manager_declined' THEN 'declined'
-    WHEN r.release_reason = 'venue_withdrew' OR r.release_reason = 'released' THEN 'released'
-    WHEN r.request_closed_at IS NOT NULL OR r.released_at IS NOT NULL THEN 'invalidated'
-    WHEN r.approved_at IS NOT NULL AND r.grant_expires_at > clock_timestamp() THEN 'held'
-    WHEN r.approved_at IS NULL AND r.request_expires_at > clock_timestamp() THEN 'pending'
-    ELSE 'expired'
-  END AS state`;
+  ${RECRUITMENT_STATE} AS state`;
 const fromRequest = `FROM group_plan_recruitment_requests r
   JOIN venues v ON v.id = r.venue_id JOIN courts c ON c.id = r.court_id AND c.venue_id = r.venue_id`;
 

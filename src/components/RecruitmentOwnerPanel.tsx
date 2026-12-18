@@ -212,6 +212,7 @@ export function RecruitmentOwnerPanel({ planId, view, disabled, showTitle = true
     </>}
     {candidate && !live && !inaccessible && <>
       <p className="text-sm text-slate-600">{t("recruit.offer")}</p>
+      <p className="text-sm text-slate-600">{t("recruit.noticeExplain")}</p>
       <p className="text-sm">{range(candidate.date, candidate.startMin, candidate.endMin)}</p>
       <label className="block text-sm font-medium">
         {t("recruit.duration")}

@@ -795,6 +795,13 @@ const ZH: Record<keyof typeof account, string> = {
   "recruit.venueLimit": "场馆已达到招募请求或暂留数量上限。可尝试正常预订。",
   "recruit.bookingRefused": "未满足正常预订要求。请检查账户及场馆要求，然后刷新。",
   "recruit.actionError": "无法完成请求。请刷新状态，在可用时重试。",
+  "recruit.noticeSubject": "球员招募请求状态更新",
+  "recruit.noticeHeld": "场馆已批准你的招募球员临时留场请求。这并非已确认的预订。请登录查看剩余时间和最新预订条款；如要预订，请完成正常付款或支付订金：{link}",
+  "recruit.noticeExpired": "你的招募请求或临时留场已过期。请登录查看当前计划和其他预订选项：{link}",
+  "recruit.noticeDeclined": "场馆已拒绝你的招募请求。此请求未保留场地。请登录查找其他选项：{link}",
+  "recruit.noticeReleased": "你的临时留场已解除。请勿再依赖该场地安排比赛。请登录查看计划：{link}",
+  "recruit.noticeInvalidated": "你的招募请求或临时留场已失效。请在安排活动前登录查看计划和可用选项：{link}",
+  "recruit.noticeExplain": "状态更新可能发送到你已验证的账户邮箱。你的群组不会收到这些私人通知。",
 };
 
 export default ZH;

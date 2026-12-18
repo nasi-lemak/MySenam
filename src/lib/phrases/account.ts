@@ -812,4 +812,11 @@ export default english({
   "recruit.venueLimit": "This venue has reached its recruitment request or hold limit. Try ordinary booking instead.",
   "recruit.bookingRefused": "The normal booking requirements were not met. Check your account and venue requirements, then refresh.",
   "recruit.actionError": "The request could not be completed. Refresh the status and try again if available.",
+  "recruit.noticeSubject": "Update to your recruitment request",
+  "recruit.noticeHeld": "The venue has approved your temporary recruitment hold. It is not a confirmed booking. Sign in to check how much time remains, review the current terms and complete normal payment or deposit if you wish to book: {link}",
+  "recruit.noticeExpired": "Your recruitment request or temporary hold has expired. Sign in to see your current plan and other booking options: {link}",
+  "recruit.noticeDeclined": "The venue has declined your recruitment request. No court was reserved by this request. Sign in to find another option: {link}",
+  "recruit.noticeReleased": "Your temporary recruitment hold has been released. Do not rely on the held court for play. Sign in to check your plan: {link}",
+  "recruit.noticeInvalidated": "Your recruitment request or temporary hold is no longer valid. Sign in to check your plan and available options before arranging play: {link}",
+  "recruit.noticeExplain": "Status updates may be sent to your verified account email. Your group will not receive these private notices.",
 });

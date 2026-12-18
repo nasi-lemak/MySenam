@@ -810,6 +810,13 @@ const MS: Record<keyof typeof account, string> = {
   "recruit.venueLimit": "Pusat ini telah mencapai had permintaan atau pegangan. Cuba tempahan biasa.",
   "recruit.bookingRefused": "Syarat tempahan biasa belum dipenuhi. Semak akaun dan syarat pusat, kemudian muat semula.",
   "recruit.actionError": "Permintaan tidak dapat diselesaikan. Muat semula status dan cuba lagi jika tersedia.",
+  "recruit.noticeSubject": "Kemas kini permintaan untuk mencari pemain",
+  "recruit.noticeHeld": "Pusat telah meluluskan pegangan sementara gelanggang anda untuk mencari pemain. Ini bukan tempahan yang disahkan. Daftar masuk untuk menyemak baki masa, terma semasa dan membuat bayaran atau deposit biasa jika mahu menempah: {link}",
+  "recruit.noticeExpired": "Permintaan atau pegangan sementara anda untuk mencari pemain telah tamat tempoh. Daftar masuk untuk melihat rancangan semasa dan pilihan tempahan lain: {link}",
+  "recruit.noticeDeclined": "Pusat telah menolak permintaan anda. Tiada gelanggang ditempah melalui permintaan ini. Daftar masuk untuk mencari pilihan lain: {link}",
+  "recruit.noticeReleased": "Pegangan sementara gelanggang anda telah dilepaskan. Jangan bergantung pada gelanggang tersebut untuk bermain. Daftar masuk untuk menyemak rancangan: {link}",
+  "recruit.noticeInvalidated": "Permintaan atau pegangan sementara anda tidak lagi sah. Daftar masuk untuk menyemak rancangan dan pilihan yang tersedia sebelum mengatur permainan: {link}",
+  "recruit.noticeExplain": "Kemas kini status boleh dihantar ke e-mel akaun anda yang disahkan. Kumpulan anda tidak akan menerima notis peribadi ini.",
 };
 
 export default MS;

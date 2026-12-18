@@ -1721,7 +1721,7 @@ rather than TimescaleDB, is in
 
 ### Date polls
 
-The staged recruitment hold source, not exposed through a live writer, keeps the plan-owner relationship, venue, court, interval and expiry privately. Its owner export omits the share token. Deleting the plan (including on retention or account erasure) cascades to the hold and its live or archived claims. The staff schedule never shows the host identity or plan token for these claims. Before activation, review cooldown retention, consent and the approval/withdrawal audit trail.
+The staged recruitment hold source, not exposed through a live writer, keeps the plan-owner relationship, venue, court, interval and expiry privately. Its owner export omits the share token. Deleting the plan (including on retention or account erasure) cascades to the hold and its live or archived claims. The staff schedule never shows the host identity or plan token for these claims. Before activation, review cooldown retention, consent and the approval/withdrawal audit trail. The gated recruitment decision outbox uses only a verified organiser account email and a signed-in My Plans link (never a plan token, venue or slot, booking code, or participant information); existing email rules apply. A request-local notice marker and request-ID/state dedupe key prevent repeat copies; the request deletion trigger removes all associated notice copies, including on plan expiry or account/venue/court erasure. Existing account address changes and latest-state checks block stale sends. Friends, followers and managers do not receive these emails.
 
 The staged recruitment approval source (private routes gated off)
 stores the host's request, exact slot, venue, approval decision/times and
