@@ -39,7 +39,9 @@ plan is kept are decided in
    with most votes, or *Pick this date* on any), which closes voting. Friends
    then read that the date is chosen and that the organiser still needs to
    book a court, so nobody goes to a venue yet. A chosen date is never changed; a poll closed through the
-   API with no date can still be given one.
+   API with no date can still be given one. Friends may separately express
+   non-binding interest for that date and the plan's broad time window
+   ([interest check](#pre-booking-interest-check)).
 4. **Suggest a court** (optional). *Find a court for this date* lists up to
    eight of the cheapest public, whole-court, timed results for that date,
    hours and length; *Suggest this to the group* saves one after the server
@@ -99,7 +101,7 @@ friend's is the status line, and once booked the session itself.
 | Poll open, no votes | Send the poll (*Share on WhatsApp*); choose casual or verified voting | Vote for the date that suits them; voting books nothing |
 | Poll open, votes in | *Pick <date>*, the date with most votes (any other date on its card) | Their vote, which they can change; *Email me updates* |
 | Verified poll | as above | Signed out: *Sign in to vote*; email not confirmed: how to confirm it |
-| Date picked | *Find a court for this date*; *Show the group my booking* if they booked already | *<date> it is. Not booked yet: the organiser still needs to book a court*; *Email me updates* |
+| Date picked | *Find a court for this date*; *Show the group my booking* if they booked already; private advisory interest total | *<date> it is. Not booked yet: the organiser still needs to book a court*; optional interest check and *Email me updates* |
 | Court suggested | *Book this court* | the same (the suggestion is not shown) |
 | Booked elsewhere, matching | *Show the group my booking* | the same |
 | Booked | *Tell the group on WhatsApp*; host a game, manage the booking, the payment link | The booked game first: venue, court, date, time, address, *How to get there*, *Add to calendar*; *Pay your share* and *Open group game* where they apply |
@@ -131,6 +133,37 @@ browser.
   chosen again then. Either way voting reserves and buys nothing, and the
   organiser picks the date.
 
+## Pre-booking interest check
+
+Once the organiser chooses a date, but before a standing booking is shown,
+friends with the link can separately say *I'm interested*. Date votes do not
+count as interest, and there is no automatic enrolment or payment consent.
+The response is for the chosen date, activity, broad area and time window,
+not the private court suggestion, a particular price or the exact start.
+It is optional and does not change the organiser's next booking action.
+
+One response per signed-in account with confirmed email, on any device,
+up to 50 accounts per plan. The organiser is not counted. Only the organiser
+sees the aggregate; each friend sees their own response and may withdraw it
+while the check is open. No names, contacts or response list are shared.
+This counts accounts, not verified individual people, attendance or funds.
+It never blocks or automatically proceeds with a booking, reserves inventory,
+joins a game, sends an invitation, creates a liability, or guarantees payment.
+
+The check opens only for a chosen, not-past date in the current recovery
+revision, and closes when the proposed time window passes or the booking is
+shown. Showing a booking deletes interest records; a successful recovery
+also clears them, even when original date votes are retained. The same link
+may then collect fresh interest after a choice is made. A stale revision
+cannot add or withdraw a response. Rows go with their account or plan on
+deletion, including the ordinary plan retention pass. The account's own
+export includes the response without the plan link. No new marketing consent
+or matching demand signal is inferred.
+
+There is no extended court hold in this check. The ordinary court search,
+availability revalidation and checkout still determine whether a court can
+be booked and what it costs.
+
 ## What the link shows, and what it never does
 
 Anyone with the link sees: the activity, broad area, time window, headcount,
@@ -143,6 +176,9 @@ a game's identifier.
   browser cookie and the plan, never the cookie itself, or on a verified plan
   from the account and the plan, with the account; the plan shows totals and
   the viewer's own choice only.
+- **Interest** is separate from votes: only the organiser sees the number
+  of responses, and a signed-in friend sees their own response; no names or
+  identities are shown.
 - **The booking** is linked by its row, not by a code or phone number; the
   plan answers *booked*, *changed* or nothing. Managing it, paying for it and
   its refunds stay on [My Booking](booking.md#my-booking-drawn-on-the-server), reached from

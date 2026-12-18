@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push:
 import { GroupPlanPanel } from "../../src/components/GroupPlanPanel";
 import { LanguageProvider } from "../../src/components/Language";
 import type { GroupPlanView } from "../../src/lib/group-plans";
+import type { GroupPlanInterestView } from "../../src/lib/group-plan-interest";
 import type { CourtProposalView } from "../../src/lib/group-plan-court";
 import type { GroupPlanPaymentShareView } from "../../src/lib/group-plan-payment-share";
 import { friendNext, organiserNext, planStage } from "../../src/lib/group-plan-stage";
@@ -41,10 +42,44 @@ const booked: CourtProposalView = {
 };
 const suggested: CourtProposalView = { ...booked, state: "proposed", path: "/venue/7?court=2", calendarAvailable: false, venueAddress: null, arrivalPath: null };
 const changed: CourtProposalView = { ...booked, state: "unavailable", calendarAvailable: false, venueAddress: null, arrivalPath: null };
-const show = (p: GroupPlanView, proposal: CourtProposalView | null = null, extra: { paymentShare?: GroupPlanPaymentShareView; bookingReady?: boolean } = {}) =>
+const show = (p: GroupPlanView, proposal: CourtProposalView | null = null, extra: { paymentShare?: GroupPlanPaymentShareView; bookingReady?: boolean; interest?: GroupPlanInterestView | null } = {}) =>
   render(<LanguageProvider locale="en"><GroupPlanPanel plan={p} proposal={proposal} {...extra}><p>Follow switch</p></GroupPlanPanel></LanguageProvider>);
 const whatsappText = (name = "Share on WhatsApp") => new URL((screen.getByRole("link", { name }) as HTMLAnchorElement).href).searchParams.get("text")!;
 const nextStep = () => within(screen.getByTestId("plan-organiser")).getByRole("heading", { level: 2 }).textContent;
+
+describe("non-binding pre-booking interest", () => {
+  it("shows only the organiser's total and keeps the court search as the primary action", () => {
+    show(plan({ closed: true, selected: 0, owner: true }), null, { interest: { owner: true, count: 3 } });
+    expect(within(screen.getByTestId("plan-organiser")).getByText("Interested accounts: 3")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "I'm interested" })).toBeNull();
+  });
+
+  it("lets a friend express interest without showing the aggregate or proposed court", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+    show(plan({ closed: true, selected: 0, revision: 2 }), suggested, { interest: { owner: false, mine: false, access: "yes" } });
+    expect(screen.getByText(/not a reservation or a payment commitment/i)).toBeTruthy();
+    expect(screen.queryByText("Interested accounts: 3")).toBeNull();
+    expect(screen.queryByText("Arena · Court 2")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "I'm interested" }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledWith(`/api/plans/${id}/interest`, expect.objectContaining({
+      method: "POST", body: JSON.stringify({ interested: true, revision: 2 }),
+    })));
+  });
+
+  it("offers withdrawal of a recorded response and does not display the check after booking", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+    show(plan({ closed: true, selected: 0 }), null, { interest: { owner: false, mine: true, access: "yes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Withdraw interest" }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledWith(`/api/plans/${id}/interest`, expect.objectContaining({
+      method: "POST", body: JSON.stringify({ interested: false, revision: 0 }),
+    })));
+    cleanup();
+    show(plan({ closed: true, selected: 0, linked: true }), booked, { interest: { owner: false, mine: true, access: "yes" } });
+    expect(screen.queryByRole("heading", { name: "Interested in playing?" })).toBeNull();
+  });
+});
 
 describe("each stage's one next action", () => {
   it("reads the stage from the plan and the court, and names one action for each side", () => {

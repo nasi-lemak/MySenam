@@ -1034,6 +1034,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     groupPlans: await all("SELECT choices, dates, closed_at, selected_option, booking_linked_at, expires_at FROM group_plans WHERE owner_id = ? ORDER BY expires_at", userId),
     // The account's own ballots on plans that count one vote per account: the dates and the one chosen, not the link.
     groupPlanBallots: await all("SELECT p.dates, v.option_index, p.expires_at FROM group_plan_votes v JOIN group_plans p ON p.id = v.plan_id WHERE v.user_id = ? ORDER BY p.expires_at", userId),
+    groupPlanInterests: await all("SELECT p.choices, p.dates, p.selected_option, p.expires_at, i.expressed_at FROM group_plan_interests i JOIN group_plans p ON p.id = i.plan_id AND p.recovery_revision = i.recovery_revision WHERE i.user_id = ? ORDER BY p.expires_at", userId),
     playIntents: await all("SELECT sport, area, play_date, from_hour, to_hour, minutes, people, max_share, expires_at, created_at, venue_demand_opted_at FROM play_intents WHERE user_id = ?", userId),
     sessionProposals: await (await import("./session-proposals")).proposalsExport(userId),
     ratings: await (await import("./ratings")).ratingsExport(userId),

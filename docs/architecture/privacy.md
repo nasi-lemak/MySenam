@@ -1738,6 +1738,14 @@ redirects are private, no-store, no-referrer and not indexed.
   but the server knows whose it is; it is in that account's export (without
   the link) and deleted when the account is closed. A fresh poll deletes the
   previous round's ballots and keeps only its totals.
+- **Pre-booking interest** on a chosen date is an optional separate
+  account response (confirmed email on opt-in). The organiser sees only the
+  number of responding accounts, excluding their own; another visitor sees
+  only their own response, not the count or identities. The row stores the
+  account, plan, recovery revision and response time. It is in the
+  account's export without the plan token, deleted on withdrawal, booking
+  publication, recovery, account deletion or plan retention. No contact,
+  marketing, payment or participation consent is inferred.
 - **How long** (owner decision D9): a plan lasts until the end of the day
   after its last date, in the install's time zone (a fresh poll extends it to
   the day after its new last date). At that moment it stops opening and no

@@ -27,6 +27,7 @@ export async function recoverGroupPlan(id: string, ownerId: number, option: numb
     const stands = await db.prepare(`SELECT ${LINKED_BOOKING_STANDS} AS stands FROM group_plans p WHERE p.id = ?`).get(id) as { stands: boolean };
     if (stands.stands) return false;
     const choices = JSON.parse(plan.choices) as GroupPlanView["choices"];
+    // Interest is separate from the original date ballots. Clear it only in a successful recovery below.
     if (Array.isArray(option)) {
       const fresh = readPlanInput({ ...choices, dates: option });
       if (!fresh) return false;
@@ -38,6 +39,7 @@ export async function recoverGroupPlan(id: string, ownerId: number, option: numb
       await db.prepare("INSERT INTO group_plan_poll_history (plan_id, poll_revision, dates, vote_totals, selected_option) VALUES (?, ?, ?, ?, ?)")
         .run(id, plan.poll_revision, plan.dates, JSON.stringify(totals), plan.selected_option);
       await db.prepare("DELETE FROM group_plan_votes WHERE plan_id = ?").run(id);
+      await db.prepare("DELETE FROM group_plan_interests WHERE plan_id = ?").run(id);
       await db.prepare("DELETE FROM group_plan_payment_shares WHERE plan_id = ?").run(id);
       await db.prepare(`
         UPDATE group_plans SET dates = ?, closed_at = NULL, selected_option = NULL,
@@ -51,6 +53,7 @@ export async function recoverGroupPlan(id: string, ownerId: number, option: numb
     }
     const date = (JSON.parse(plan.dates) as string[])[option];
     if (!date || !isBookableDate(date, undefined, MAX_VENUE_AHEAD_DAYS) || isPastSlot(date, choices.toHour)) return false;
+    await db.prepare("DELETE FROM group_plan_interests WHERE plan_id = ?").run(id);
     await db.prepare("DELETE FROM group_plan_payment_shares WHERE plan_id = ?").run(id);
     await db.prepare(`
       UPDATE group_plans SET selected_option = ?, proposed_venue_id = NULL, proposed_court_id = NULL,
