@@ -213,6 +213,7 @@ const ms: Record<keyof typeof en, string> = {
   "act.a.paymentPaid": "Menanda dibayar",
   "act.a.paymentUnpaid": "Menanda belum dibayar",
   "act.a.paymentRefunded": "Merekod bayaran balik",
+  "act.a.paymentDisputeReconciled": "Menyelaraskan pertikaian bayaran dengan gerbang pembayaran",
   "act.a.paymentSettlementCheck": "Satu bayaran direkodkan seperti yang dilaporkan gerbang pembayaran",
   "act.a.paymentSettlementReviewed": "Menyemak satu bayaran yang tidak sepadan",
   "act.a.courtCreated": "Menambah gelanggang",

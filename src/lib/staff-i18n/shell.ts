@@ -213,6 +213,7 @@ const en = {
   "act.a.paymentPaid": "Marked paid",
   "act.a.paymentUnpaid": "Marked unpaid",
   "act.a.paymentRefunded": "Recorded a refund",
+  "act.a.paymentDisputeReconciled": "Reconciled a payment dispute with the gateway",
   "act.a.paymentSettlementCheck": "A payment was recorded as the gateway reported it",
   "act.a.paymentSettlementReviewed": "Checked a payment that did not match",
   "act.a.courtCreated": "Added a court",

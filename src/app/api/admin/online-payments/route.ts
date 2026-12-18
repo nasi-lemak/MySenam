@@ -14,10 +14,27 @@ import { cancelPolicy } from "@/lib/cancel-policy";
 import { gatewayFor } from "@/lib/gateways";
 import { paymentsToCheck, reviewPayment } from "@/lib/payment-settlement";
 import { schedulerEnabled } from "@/lib/scheduler";
+import { deskTurnedAway } from "@/lib/roles";
 import { money } from "@/lib/region";
 import { logAction } from "@/lib/activity";
+import { clearRecruitmentDispute, type DisputeClearanceRefusal } from "@/lib/recruitment-disputes";
 
 export const dynamic = "force-dynamic";
+
+/** What a refused reconciliation of a dispute is told; another venue's case is not found, as one that does not exist. */
+const CLEARANCE_REFUSED: Record<Exclude<DisputeClearanceRefusal, "forbidden">, [number, string]> = {
+  invalid: [400, "Say whether the dispute was won or lost, the amount taken back if lost, and a note of 3 to 500 characters."],
+  notFound: [404, "Dispute not found."],
+  stale: [409, "This dispute has changed since you opened it. Reload and check it again."],
+  notUnderReview: [409, "This dispute is not waiting for reconciliation."],
+  alreadyCleared: [409, "This dispute has already been reconciled."],
+  tooMuch: [409, "That is more than is left on this payment after what has already gone back."],
+  notSettled: [409, "This payment is not recorded here as paid in full yet. Check it in the gateway first."],
+  bookingChanged: [409, "The booking has changed since this payment was applied, so this case cannot be reconciled here yet. Refunds and collection on it stay paused."],
+  receiptChanged: [409, "The receipt for this payment cannot be credited by that amount, so this case cannot be reconciled here yet. Refunds and collection on it stay paused."],
+  earlierAdjustment: [409, "An automatic adjustment was already made on this dispute, so this case cannot be reconciled here yet. Refunds and collection on it stay paused."],
+  legacy: [409, "This dispute was recorded before reconciliations were kept, so it cannot be reconciled here yet. Refunds and collection on it stay paused."],
+};
 
 /**
  * `?venueId=` → the venue's recent online payments, what it owes back, and
@@ -59,6 +76,8 @@ export async function GET(req: NextRequest) {
  * `{ venueId, paymentId, action: "review", note? }` → staff have looked at a
  * payment on the list of payments to check (`paymentsToCheck`); money owed on
  * it stays under Refunds owed until it is refunded.
+ * `{ venueId, action: "reconcile-dispute", disputeId, outcome: "won" | "lost", amountMinor?, note, token }` → a manager
+ * reconciles one converted dispute held for review, with what they checked in the gateway (lib/recruitment-disputes.ts).
  */
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin(req);
@@ -70,6 +89,29 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
   const { venueId, paymentId, through, note, action } = (body ?? {}) as Record<string, unknown>;
+  if (action === "reconcile-dispute") {
+    if (!Number.isInteger(venueId)) return NextResponse.json({ error: "venueId is required." }, { status: 400 });
+    const denied = denyVenue(admin, venueId as number);
+    if (denied) return denied;
+    const { disputeId, outcome, amountMinor, token } = body as Record<string, unknown>;
+    const cleared = await clearRecruitmentDispute(admin, venueId as number, { disputeId, outcome, amountMinor, note, token });
+    if (!cleared.ok) {
+      if (cleared.reason === "forbidden") return deskTurnedAway();
+      const [status, error] = CLEARANCE_REFUSED[cleared.reason];
+      // `reason`, not `code`: these are this action's own, not the customer refusal codes (lib/i18n.ts).
+      return NextResponse.json({ error, reason: cleared.reason }, { status });
+    }
+    if (!cleared.replayed)
+      await logAction(admin, {
+        venueId: venueId as number,
+        action: "payment.dispute_reconciled",
+        bookingCode: cleared.bookingCode,
+        detail: `Online payment ${cleared.paymentId}, dispute ${disputeId as number}: ${
+          cleared.outcome === "won" ? "won, nothing went back" : `lost, ${money(cleared.amount)} taken back (${money(cleared.fromRefundOwed)} of a refund owed, ${money(cleared.fromBooking)} off the booking)`
+        } (${(note as string).trim().slice(0, 200)})`,
+      });
+    return NextResponse.json(cleared);
+  }
   if (!Number.isInteger(venueId) || !Number.isInteger(paymentId))
     return NextResponse.json({ error: "venueId and paymentId are required." }, { status: 400 });
   const denied = denyVenue(admin, venueId as number);

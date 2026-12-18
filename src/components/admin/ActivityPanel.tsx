@@ -96,6 +96,7 @@ const ACTION_PHRASES: Record<string, StaffPhrase> = {
   "payment.refunded": "act.a.paymentRefunded",
   "payment.settlement_check": "act.a.paymentSettlementCheck",
   "payment.settlement_reviewed": "act.a.paymentSettlementReviewed",
+  "payment.dispute_reconciled": "act.a.paymentDisputeReconciled",
   "court.created": "act.a.courtCreated",
   "court.changed": "act.a.courtChanged",
   "credit.changed": "act.a.creditChanged",

@@ -8,6 +8,7 @@ import type { ManagedVenue } from "./shared";
 import { HoldPolicyEditor } from "./HoldPolicyEditor";
 import { RecruitmentHoldPolicySection } from "./RecruitmentHoldPolicyEditor";
 import { RecruitmentQueue } from "./RecruitmentQueue";
+import { DisputeReconcile } from "./DisputeReconcile";
 import { money } from "@/lib/region";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
@@ -327,6 +328,16 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                       : `${t.known(`srv.dispute.status.${d.status}`) ?? d.status.replace(/_/g, " ")}${d.dueBy ? ` · ${t("opay.answerBy", { date: clock.day(d.dueBy, venueId) })}` : ""}`}
                   </span>
                   {d.recruitmentReview && <span className="block font-semibold text-xs text-red-900">{t("opay.disputeReview")}</span>}
+                  {d.recruitmentCleared && (
+                    <span className="block text-xs text-red-800">
+                      {t("opay.rec.cleared", {
+                        who: d.recruitmentCleared.byName ?? t("opay.rec.someone"),
+                        date: clock.day(d.recruitmentCleared.at, venueId),
+                        result: d.recruitmentCleared.outcome === "won" ? t("opay.rec.clearedWon") : t("opay.rec.clearedLost", { amount: money(d.recruitmentCleared.amount) }),
+                        note: d.recruitmentCleared.note,
+                      })}
+                    </span>
+                  )}
                 </span>
                 {(!d.outcome || d.recruitmentReview) && (
                   <a
@@ -338,6 +349,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                     {t("opay.answerIt")}
                   </a>
                 )}
+                <DisputeReconcile key={`${venueId}-${d.id}`} venueId={venueId} dispute={d} onDone={load} />
               </li>
             ))}
           </ul>

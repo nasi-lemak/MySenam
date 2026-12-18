@@ -213,6 +213,7 @@ const zh: Record<keyof typeof en, string> = {
   "act.a.paymentPaid": "标记为已付款",
   "act.a.paymentUnpaid": "标记为未付款",
   "act.a.paymentRefunded": "记录退款",
+  "act.a.paymentDisputeReconciled": "已与支付网关核对付款争议",
   "act.a.paymentSettlementCheck": "一笔付款已按支付网关的报告记录",
   "act.a.paymentSettlementReviewed": "已核查一笔不一致的付款",
   "act.a.courtCreated": "添加场地",

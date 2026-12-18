@@ -34,7 +34,7 @@ import { notifyBookingConfirmed, notifyPaid } from "./notify";
 import { extendHolds, holdPolicy, PAYMENT_PAGE_MINUTES, recruitmentPaymentWindow, releaseExpiredHolds } from "./holds";
 import { venueBaseUrl } from "./storefront";
 import { errorText, isLocale, translator, type ErrorCode } from "./i18n";
-import { recordConvertedDispute, recruitmentCollectionBlocked, recruitmentRefundBlocked } from "./recruitment-disputes";
+import { disputeReviewToken, recordConvertedDispute, recruitmentCollectionBlocked, recruitmentRefundBlocked } from "./recruitment-disputes";
 import { money, region, isAmount, roundMoney } from "./region";
 import { creditReceipt, documentFor, entrySale, issueReceipt, keepBookingReceipt, paidVia, placeSale, saidLine, type Line } from "./documents";
 import { venueTax } from "./tax";
@@ -3292,6 +3292,12 @@ export interface PaymentDispute {
   recruitmentReview?: boolean;
   recruitmentAmountVerified?: boolean;
   recruitmentReconciledAmount?: number;
+  /** A review case: what a manager's reconciliation sends back, so a stale screen is refused (lib/recruitment-disputes.ts). */
+  recruitmentReviewToken?: string;
+  /** Most a manager may say the gateway took back on it, in all: the payment less what already went back otherwise. */
+  recruitmentMaxLoss?: number;
+  /** A manager's reconciliation of it, once. */
+  recruitmentCleared?: { at: string; byName: string | null; outcome: "won" | "lost"; amount: number; note: string };
 }
 
 /** Paid to the platform rather than to a venue: a venue's monthly invoice, a WhatsApp pack. */
@@ -3698,7 +3704,8 @@ export async function disputesFor(venueId: number): Promise<PaymentDispute[]> {
   const rows = (await getDb()
     .prepare(
       `SELECT d.*, p.payer_name,
-              (SELECT STRING_AGG(b.code, ', ') FROM online_payment_bookings pb JOIN bookings b ON b.id = pb.booking_id WHERE pb.payment_id = p.id) AS codes
+              (SELECT STRING_AGG(b.code, ', ') FROM online_payment_bookings pb JOIN bookings b ON b.id = pb.booking_id WHERE pb.payment_id = p.id) AS codes,
+              p.amount - p.refunded - (SELECT COALESCE(SUM(g.unasked_left), 0) FROM gateway_refunds g WHERE g.payment_id = p.id) AS max_loss
          FROM payment_disputes d JOIN online_payments p ON p.id = d.payment_id
         WHERE p.venue_id = ? AND p.purpose NOT IN ('invoice', 'pack')
         ORDER BY (d.recruitment_review_reason IS NOT NULL) DESC, (d.outcome IS NULL) DESC, d.id DESC LIMIT 50`
@@ -3718,6 +3725,16 @@ export async function disputesFor(venueId: number): Promise<PaymentDispute[]> {
     recruitment_amount_verified: boolean | null;
     recruitment_review_reason: string | null;
     recruitment_reconciled_amount: number | string;
+    recruitment_reported_minor: number | string | null;
+    recruitment_reported_currency: string | null;
+    recruitment_review_version: number;
+    updated_at: string;
+    max_loss: number | string;
+    recruitment_cleared_at: string | null;
+    recruitment_cleared_by_name: string | null;
+    recruitment_cleared_outcome: "won" | "lost" | null;
+    recruitment_cleared_amount: number | string | null;
+    recruitment_cleared_note: string | null;
   }[];
   return rows.map((r) => ({
     id: r.id,
@@ -3732,7 +3749,13 @@ export async function disputesFor(venueId: number): Promise<PaymentDispute[]> {
     payerName: r.payer_name,
     bookingCodes: r.codes ? r.codes.split(", ") : [],
     ...(r.recruitment_amount_verified !== null ? { recruitmentAmountVerified: r.recruitment_amount_verified, recruitmentReconciledAmount: Number(r.recruitment_reconciled_amount) } : {}),
-    ...(r.recruitment_review_reason ? { recruitmentReview: true } : {}),
+    ...(r.recruitment_review_reason
+      ? { recruitmentReview: true, recruitmentReviewToken: disputeReviewToken(r), recruitmentMaxLoss: roundMoney(Number(r.recruitment_reconciled_amount) + Math.max(0, Number(r.max_loss))) }
+      : {}),
+    ...(r.recruitment_cleared_at && r.recruitment_cleared_outcome
+      ? { recruitmentCleared: { at: r.recruitment_cleared_at, byName: r.recruitment_cleared_by_name, outcome: r.recruitment_cleared_outcome,
+          amount: Number(r.recruitment_cleared_amount ?? 0), note: r.recruitment_cleared_note ?? "" } }
+      : {}),
   }));
 }
 

@@ -539,12 +539,49 @@ new outgoing refunds, credit refunds and retry of ambiguous refund claims
 on that payment; incoming refund evidence is still recorded. Unresolved
 applied/unknown disputes also prevent new online or counter collection
 against the booking. A late successful settlement of a page with unresolved
-dispute evidence is held unapplied with outgoing refunds paused. This
-requires a manager reconciliation/clearance workflow before activation;
-the current panel does not assert that a provider refund or chargeback
-has been returned twice, and no manual clearance action is implemented
-yet. Synthetic regression cases are authored but not executed. Ordinary
-non-recruitment dispute processing is unchanged.
+dispute evidence is held unapplied with outgoing refunds paused. The
+panel does not assert that a provider refund or chargeback has been
+returned twice. Ordinary non-recruitment dispute processing is unchanged.
+
+A venue manager (never the desk) reconciles one review case at a time
+with *Reconcile* on that panel: the final result they checked in the
+venue's own gateway dashboard, *won* (no money left the venue) or *lost*
+with the whole amount the gateway took back on that dispute, and a note
+of 3 to 500 characters, confirmed before it is sent. The money went
+between the customer's bank and the venue's account; MySenam records
+what the manager verified and holds none of it. The request carries the
+case's token as the screen read it, and every provider report written to
+the dispute changes it, so a stale screen is refused and reloaded.
+Another venue's case is not found. In one transaction, under the
+booking, payment and dispute locks:
+
+- *Won* changes no booking, payment, refund or receipt.
+- *Lost* is refused above the payment less what already went back
+  (refunds, earlier reconciled losses and unmatched gateway refunds), or
+  on a payment not recorded as paid in full here. What this dispute has
+  not already reconciled first settles any refund still owed on the
+  payment, as the customer has that money back; only the rest comes off
+  what the booking counts as paid: a full online payment's booking is
+  unpaid with all but that counted, a deposit counts that much less. The
+  booking stays confirmed with exactly that balance due again (no hold,
+  no court release, no cancellation), and its receipt is credited by
+  exactly that amount (a credit note at the receipt's tax). No refund
+  becomes owed for it; recover the balance through ordinary collection.
+- Either way the outcome, who, when, the amount, the note and the review
+  reason it cleared are kept on the dispute, the review reason is
+  cleared, so refunds and online or counter collection on it resume,
+  and the staff activity log records it (`payment.dispute_reconciled`).
+
+A case is reconciled once: the same request again changes nothing, and a
+different one is refused. Cases the screen cannot reconcile stay paused
+and say so: a booking changed since the payment was applied (a deposit
+then a balance, cancelled, several bookings), an earlier automatic
+adjustment on the dispute that would need undoing, or a dispute recorded
+before migration 0610 (M44 in
+[known limitations](../roadmap/known-limitations.md#money-m)). The
+cases in `tests/group-plan-recruitment-capacity.test.ts` and
+`tests/recruitment-dispute-clearance.test.ts` were run on PGlite with a
+fake gateway, not on PostgreSQL or against a real dispute.
 
 ### Private recruitment workflow (staged, not enabled)
 

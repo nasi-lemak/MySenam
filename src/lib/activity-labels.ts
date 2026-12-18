@@ -96,6 +96,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "payment.refunded": "Recorded a refund",
   "payment.settlement_check": "A payment was recorded as the gateway reported it",
   "payment.settlement_reviewed": "Checked a payment that did not match",
+  "payment.dispute_reconciled": "Reconciled a payment dispute with the gateway",
   "court.created": "Added a court",
   "court.changed": "Changed a court",
   "credit.changed": "Changed stored credit",

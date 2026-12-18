@@ -1557,6 +1557,17 @@ export const REFUSAL_SENTENCES = [
   "expectedCounterCents must be a positive whole number.",
   "A payment dispute for this booking needs reconciliation before collecting again.",
   "This payment has a dispute awaiting reconciliation. Check the gateway before refunding.",
+  "Say whether the dispute was won or lost, the amount taken back if lost, and a note of 3 to 500 characters.",
+  "Dispute not found.",
+  "This dispute has changed since you opened it. Reload and check it again.",
+  "This dispute is not waiting for reconciliation.",
+  "This dispute has already been reconciled.",
+  "That is more than is left on this payment after what has already gone back.",
+  "This payment is not recorded here as paid in full yet. Check it in the gateway first.",
+  "The booking has changed since this payment was applied, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.",
+  "The receipt for this payment cannot be credited by that amount, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.",
+  "An automatic adjustment was already made on this dispute, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.",
+  "This dispute was recorded before reconciliations were kept, so it cannot be reconciled here yet. Refunds and collection on it stay paused.",
 ] as const;
 
 export type RefusalSentence = (typeof REFUSAL_SENTENCES)[number];
