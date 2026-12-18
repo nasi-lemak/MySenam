@@ -1,0 +1,147 @@
+# Commercial readiness: recruitment and game-share money
+
+18 December 2026. A review of the ChatGPT drafts #113 to #138 put together on
+the preview branch `claude/preview-recruitment` (from `claude/preview-stack`
+at `90eef352`), with the money they touch: group-plan recruitment, game shares,
+booking payments, refunds, disputes and the screens that explain them. This
+document is a working record: the findings, what was fixed and how it was
+checked, what waits on the owner, and what comes next. Where a finding stands
+later is kept in [known limitations](../roadmap/known-limitations.md) and the
+[feature status](../product/feature-status.md); this record is not rewritten to
+match later code.
+
+**The money model this was checked against.** Customers pay the venue: into the
+venue's own Billplz or Stripe account, or at its counter. MySenam holds nobody's
+money, guarantees no payment and moves nothing between players. A refund is
+something the venue owes and makes; the app keeps the list. Every finding
+below was judged by whether the venue ends up with the right amount, whether
+the organiser can see what they owe, and whether a player can get a place,
+a court or money they should not.
+
+## What was integrated
+
+| Drafts | What they add | Live or staged |
+| ------ | ------------- | -------------- |
+| #113, #114, #124, #125 | Each share's payment tied to the place's generation; duplicate and over-balance money owed back; cumulative refunds and disputes on a share | Live |
+| #118 | A venue's rules for paid games (shares allowed, online payment required, host's minimum paid) | Live, manager only |
+| #119, #120, #121 | What joining costs, said before joining; the terms fingerprint checked on join, join with a friend and invitation acceptance | Live |
+| #123 | What leaving owes back, reviewed before leaving | Live |
+| #131 | The share's terms reviewed and recorded as consent before paying | Live |
+| #132 | The host's money for a game | Live |
+| #133 | Minimum players and paid shares checked before closing recruitment | Live |
+| #116, #117, #122 | Payment deadlines for shares, their screens and a venue preference | Staged: `GAME_SHARE_DEADLINES_READY` false |
+| #126 to #129 | Replacement-funded refunds: planner, records, transaction, reversal review | Staged: `REPLACEMENT_REFUND_READY` false |
+| #130 | A proposed withdrawal cutoff | Staged: stored, read by nothing that refunds |
+| #134 | Optional interest before booking on a group plan | Live |
+| #138 (contains #135 to #137) | Bounded recruitment holds: approval, capacity, checkout conversion, payment lifecycle, notices, operational pause | Staged: `RECRUITMENT_APPROVAL_READY` and `RECRUITMENT_HOLDS_READY` false, and a database admission switch |
+
+#135, #136 and #137 were not merged separately: #138 carries each of them.
+The drafts' copies of shared migrations were byte-identical. Nothing staged
+can be turned on by a setting, an environment variable or an API.
+
+## How it was checked
+
+- **Executed:** type-check, lint and `npm run docs:check` on the branch;
+  every test file the drafts added or changed; the whole suite on PGlite on
+  commit `8c9f5cce` (failures listed below, each fixed and rerun) and again on
+  the fix commit ([results](#verified-results)).
+- **Reproduced:** three independent reviews (recruitment, game-share money,
+  booking payments) each wrote a failing test for what they reported; the
+  tests for G1, G2, G5, P1-2 and P2-1 below were seen to fail without the fix
+  and pass with it.
+- **Not checked:** PostgreSQL (no database was available to this session); a
+  browser; Billplz or Stripe themselves. Everything about real gateways stays
+  `INTEGRATION_VERIFICATION_REQUIRED`.
+
+## Findings
+
+Severity: **P0** money, data or security wrong now; **P1** needed for a
+reliable launch; **P2** important before wider use; **P3** worth doing;
+**P4** polish. *Blocker* says whether the first launch (Malaysia, pilot
+venues, Billplz or the counter) waits on it.
+
+| ID | Who it affects | What was found (evidence) | Root cause | What was done | Tests | Blocker | Status |
+| -- | -------------- | ------------------------- | ---------- | ------------- | ----- | ------- | ------ |
+| G1 | Venue, player | A share paid after the host called the game off counted towards the court and marked the place paid (reproduced) | `settleShare` checked the booking, not the game | Money for a game that is off is owed back; no page opens for one | `tests/game-share-settlement-guards.test.ts` | Yes | P0, fixed |
+| G2 | Venue, host | A page opened for a share larger than what was left on the court; paid, the excess was owed back but the page should not have been offered (reproduced) | No balance check before opening the page | Refused with `SHARE_OVER_BALANCE`: pay the venue at the counter | `tests/game-share-settlement-guards.test.ts` | Yes | P1, fixed |
+| G5 | Venue, player | A page opened for an old share amount, paid after the host changed the share, counted the old amount (reproduced) | Settlement did not compare the page's amount with the game's share | Owed back in full when they differ | `tests/game-share-settlement-guards.test.ts` | Yes | P2, fixed |
+| G3 | Venue, host | A share handed back on a booking the host paid at the counter leaves it marked paid; the venue refunds the share and nobody owes it | `unpayShare` reopens only online payments | Recorded as M33 | — | Owner decision | P1, [open](#owner-decisions) |
+| G4 | Player | Staged deadlines are judged by when the callback arrives, not when the player paid | `settleShare` compares with `now()` | Recorded as M34; an activation blocker | — | No (staged) | P2, open |
+| P1-1 | Venue, customer | Once a venue removes its payment account or connects another gateway, callbacks for pages opened before are refused and the money is never recorded | `accountForBill` uses the venue's account as it is now | Recorded as M32 | — | Owner decision | P1, [open](#owner-decisions) |
+| P1-2 | Venue | Turning a cancelled booking's online payment into credit could credit money still owed back for another booking on the same payment | The credit step looked at one booking | No credit while the payment carries another cancelled booking; staff refund it | `tests/booking-refund-guards.test.ts` | Yes | P1, fixed |
+| P2-1 | Customer, venue | A payment page could open for a booking whose hold had already lapsed | No hold check before opening | Refused with `HOLD_LAPSED` | `tests/booking-refund-guards.test.ts` | Yes | P2, fixed |
+| P2-2 | Customer | Receipts and held-payment notices said "We received" | Copy | They say the venue received it, in all four languages | `tests/booking-refund-guards.test.ts` | Yes | P2, fixed |
+| R1 | Operator | The new migrations failed when applied twice, as the runner requires from 0324 | Not written rerunnable | Rerunnable, with a test that applies each again | `tests/migrations-rerun.test.ts` | Yes | P1, fixed |
+| R2 | Operator | 0609's booking key was not deferred, against the booking-reference rule | Draft | Deferred | `tests/booking-references-deferred.test.ts` | Yes | P1, fixed |
+| R3 | Owner | Feature status said the recruitment tests were "authored, not run", and the drafts' live game-share work had no rows | Drafts could not run tests | Rows updated to what was run, six rows added | `tests/docs.test.ts` | No | P2, fixed |
+| R4 | Operator | 0594's composite keys stopped a draft venue being purged | No delete action on multi-column keys | They cascade (the table has no writer) | `tests/draft-purge.test.ts` | Yes | P1, fixed |
+| U1 | Player | *Leave the game* on a host's new-time notice left without the review the ordinary *Leave* shows | The notice called leave directly | It opens the same review | `tests/components/games-screens.test.tsx` | Yes | P2, fixed |
+| U2 | Desk | The three game-payment editors loaded and showed for the desk, which the routes then refused | No role check in the components | Managers only, routes too | `tests/components/desk-sees-what-it-may.test.tsx`, `tests/admin-route-classes.test.ts` | No | P3, fixed |
+| U3 | Customer | `CustomerExport` lacked the recruitment and interest records the export now writes | Type not updated | Added | type-check | No | P3, fixed |
+| T1 | Engineer | Two Fill My Empty Courts tests failed on a Friday (tomorrow a weekend, peak all day) | Tests used tomorrow | They choose an off-peak day | `tests/court-fill.test.ts` | No | P3, fixed |
+
+**A rule the drafts changed, kept:** leaving a game the host has called off is
+now refused (*That game is no longer taking withdrawals*). Calling a game off
+already owes every share back and tells every player, so leaving afterwards
+had nothing left to do; it could only have recorded a second refund. Kept as
+the drafts wrote it, recorded here so it is not silent.
+
+**Looked at and not a defect:** a recruitment page that would outlast the
+resale cutoff is not opened (`recruitmentPaymentWindow`); the documented rule
+that a Stripe page closes with its hold holds for ordinary holds.
+
+## Owner decisions
+
+1. **M32: pages opened before a venue changes its payment account.** Either
+   keep, for each page, the key it was opened with (the key stays encrypted at
+   rest as today; more key material is kept), or refuse to remove or replace an
+   account while its pages can still be paid (a venue whose key leaked must
+   then wait or ask the operator). Until decided, staff can record such a
+   payment by hand from the gateway's own record.
+2. **M33: a share handed back after the host paid at the counter.** Either the
+   booking reopens and the host owes the share at the counter (as online), or
+   the venue absorbs it and the app says so. Both are business rules about
+   who owes the venue.
+3. **Closing the draft pull requests.** #113 to #138 are integrated here (#135
+   to #137 through #138); closing them, with a comment, waits on the owner's
+   yes.
+
+## Activation blockers
+
+None of these stops the first launch; each must be done before its switch.
+
+- **Payment deadlines** (`GAME_SHARE_DEADLINES_READY`): M34 (judge by the
+  gateway's paid time); delayed and repeated callbacks; roll-call games;
+  disclosure of the deadline at joining checked in a browser; PostgreSQL.
+- **Withdrawal cutoff**: approved late-withdrawal terms; consent to them
+  recorded separately from today's full-refund consent; changed sessions and
+  late joins treated; nothing reads the stored proposal as binding.
+- **Replacement-funded refunds** (`REPLACEMENT_REFUND_READY`): a consent and
+  vacancy writer; the allocation committed with the refund it creates; the
+  replacement withdrawing or disputing; receipts and credit notes; whether a
+  cheaper replacement earns a partial refund (an owner decision).
+- **Bounded recruitment holds**: as in
+  [group planning](../features/group-planning.md#recruitment-checkout-conversion-staged-not-enabled)
+  and [known limitations](../roadmap/known-limitations.md#blockers-only-where-a-feature-is-switched-on);
+  above all PostgreSQL and races on separate connections.
+
+## Verified results
+
+- On commit `8c9f5cce`, the whole PGlite suite: 11 files failed (docs, the
+  desk's view, booking-attempt recovery, Fill My Empty Courts, draft purge,
+  game pairs, the games query count, matchmaking and its routes, staff
+  branches, who). Each is fixed above except `tests/staff-branches.test.ts`,
+  which passed alone and failed only under the full run's load.
+- After the fixes, each of those files run alone passes; the 9 files the
+  recruitment rows cite: 127 tests, all passed.
+- The whole suite on the fix commit: see the next update of this record.
+
+## Next
+
+1. PostgreSQL: run the suite against PostgreSQL 19 as the release profile does.
+2. A browser walk of the new screens (join, leave and pay reviews, the host's
+   money, minimums, interest, the manager's editors) on the preview build.
+3. The persona journeys and the Malaysia and Singapore localisation and tax
+   review the brief asks for, starting with the counter and the front desk.
+4. Restore the drafts' screens where the reconciliation kept the released ones
+   ([reconciliation](draft-reconciliation-2026-12-16.md)).

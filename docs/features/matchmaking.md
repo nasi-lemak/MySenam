@@ -71,224 +71,75 @@ and only that (`src/lib/games.ts`).
   the rest. Shares that cover the court mark it paid. Where the venue does not
   take payment online, shares are paid at the counter. The platform never
   holds anybody's money, nothing is charged because players match, and
-  nothing moves between players.
-  Each online checkout belongs to the player's current accepted place, not
-  simply their reusable player row. Leaving and later being accepted again
-  starts a new reservation generation; an old checkout is neither reused nor
-  counted towards the court, and money arriving on it is owed back. Pending
-  checkout pages created before reservation generations were introduced are
-  likewise not reused or counted: players must open a fresh payment page.
-  Existing paid shares are not rewritten.
+  nothing moves between players. Receipts say the venue received the money,
+  never MySenam.
+- **What a player agrees to, and when.** Before joining, the game's summary
+  and its join controls say that joining or asking to join charges nothing,
+  that shares go to the venue, that leaving before the start makes a paid
+  share owed back, and that unfilled places do not raise anyone else's share;
+  an accepted place is described as held, not paid. Free games and courts paid
+  in full show none of this. Every game carries a fingerprint of its terms
+  (`joinTermsVersion`: share, venue, session, payment method, any payment
+  window and acceptance mode). Joining, joining with a friend, accepting an
+  email invitation (its private, read-only preview gives the same version),
+  leaving a place with an online share, and opening a share's payment page
+  each send the version the player was shown; the server compares it under the
+  game's lock and refuses a stale one (`409`) without using up an invitation or
+  waitlist offer, and the page reloads so the player decides again. Leaving
+  first shows what the venue will owe back, and so does *Leave the game* from a
+  host's new-time notice. Paying first shows the amount, venue, session and the
+  full-refund-before-start terms; confirming records that consent once per
+  place and version, and the payment page is tied to it. Free games without a
+  version stay valid. None of this freezes a share, guarantees a place or
+  changes a refund right.
+- **One share per accepted place.** A share's payment belongs to the player's
+  current accepted place: leaving and being accepted again starts a new
+  generation, and a page from an earlier one is neither reused nor counted. A
+  page is reused only for the same place, generation and amount; one tied to
+  other terms is refused (*Contact the venue before paying*) rather than a
+  second bill. No page opens for a game that is off, a court paid in full, or
+  a share larger than what is left on the court (`409 SHARE_OVER_BALANCE`:
+  pay the venue at the counter). Money that arrives anyway is owed back in
+  full and counts for nothing: after the game was called off or the place
+  left, a second page for a place already paid, a page for an old share
+  amount, a share over the remaining balance, or one after the court was
+  paid ([payments](payments-and-credit.md)). Refunds owed on a share are
+  cumulative: only the newly owed part comes off the booking's counted shares,
+  and a lost dispute does the same, so a payment already owed back cannot undo
+  a separate valid share.
+- **The venue's rules for paid games.** In its financial settings a manager
+  can disallow paid shares, require online payment to be available when a
+  game opens, and require the host to have paid 0–99% of the booking
+  (rounded up to the sen). They apply when a game opens or a free game
+  becomes paid, never to games already open; they are admission checks, not a
+  deposit collected or a payment guaranteed. Only a manager sees or saves them.
+- **The host's money at a glance.** The host alone sees the booking's total,
+  what is covered and what is outstanding. Shares accepted players have not
+  paid are shown as possible, capped at the balance and dropped once the game
+  starts or the court is paid; paid online shares that could be owed back are
+  shown apart, not added to the debt. It promises no settlement and moves no
+  money.
 
-  **Payment-deadline foundation (not enabled):** migration 0591 adds an optional
-  per-game payment window (5–1440 minutes) and a deadline for each newly accepted
-  online paid place, no later than the session start. No public API or UI sets
-  the window. A late checkout or late settlement cannot pay the place; money
-  arriving late is owed back. The existing hold sweep expires unpaid places
-  under the game lock and reuses the waitlist, friend invitation and move-answer
-  paths. A fully paid court, free game or disabled online payments does not
-  trigger expiry. Rescheduling cannot extend an existing deadline. Existing
-  games and places keep their terms. Newly accepted players receive a deadline
-  email, then at most one reminder for that deadline during its final ten
-  minutes (not immediately after the first email). When expiry actually
-  releases a place, both the player and host receive a notice; the booking
-  remains the host's responsibility. Queued due/reminder messages are checked
-  again before delivery, suppressing obsolete deadlines and paid/cancelled
-  bookings. The four account languages and existing email outbox are reused.
-  Do not enable until venue settings, pre-join disclosures, reservation-generation
-  fencing, duplicate-payment safeguards and integration tests are complete.
-
-  For a place with an optional payment deadline, the player's own game workspace
-  and the host's roster distinguish payment pending from a paid place. The
-  deadline is displayed in the venue's time zone with a local countdown; the
-  workspace stops offering checkout after the deadline, without claiming that
-  the server has already released the place. Paid shares, fully paid courts,
-  free games and counter-payment games do not show a deadline. No public API
-  enables the deadline policy yet; the countdown is informational, never the
-  authority for checkout, settlement or expiry.
-
-  A venue manager may restrict admission of new paid games from the venue's
-  financial settings: allow or disallow paid shares, require online payments
-  to be available at opening, and require a recorded host deposit of 0–99%
-  of the booking price (rounded up to the minor unit). The defaults preserve
-  current behaviour. The rules also apply when a free game becomes paid;
-  existing paid games are not retrospectively changed. These are admission
-  checks, not a new deposit collection mechanism, guaranteed payment, or a
-  change to cancellation terms. A fully paid court still cannot take shares.
-  Payment deadline activation is separate and is not enabled by these settings.
-
-  Before joining, the shared summary and in-app join controls explain that
-  joining or asking to join does not charge the player, shares go to the venue,
-  leaving before the game starts makes a paid share owed back, and unfilled
-  places do not increase another player's share. If a game has an applicable
-  payment window, the stated deadline is the earlier of that window after
-  acceptance and the game's start. The summary describes acceptance as a held
-  place rather than confirmed payment. Free games and fully paid courts have
-  no paid-game disclosure, and counter-payment games have no online deadline.
-  The display does not enable the policy, record consent, change refunds, or
-  guarantee a place. Email-token invitation previews require separate review.
-
-  Email invitations have a read-only, non-cacheable preview for the signed-in
-  account matching a live token, subject to game visibility and player-safety
-  checks. It shows the venue, time, share, payment method and any applicable
-  payment window, but not the booking code, roster or contact details.
-  Acceptance of a paid game requires the reviewed financial-terms version;
-  changed terms must be reviewed again, without consuming the invitation.
-  The check occurs under the game lock before claiming the token. No charge
-  is made by acceptance. Free legacy invitations and group acceptance keep
-  their existing server behaviour. This does not freeze a share after joining
-  or implement new refund rules.
-
-  The game read model includes a fingerprint of its current share, venue,
-  session time, payment method, payment window and acceptance mode. The join
-  and join-with-friend endpoints require the reviewed version for a paid
-  game, and check any supplied version even for a free game. They compare
-  it under the game lock before writing a player place or friend invitation.
-  Stale terms return a conflict and the game workspace reloads its data; a
-  player must deliberately join again. A stale waitlist acceptance does not
-  consume its offer. Legacy free requests without a version remain valid.
-  This check does not freeze prices after joining, change host approval or
-  roll-call re-entry rules, or enable the optional payment window.
-
-  Venue managers can save a future payment-window preference (none, or 5–1440
-  whole minutes) in their financial settings. The UI explicitly states it is
-  inactive; the code-level readiness gate in lib/game-payment-window.ts is
-  false and neither the settings API nor an environment variable can enable it.
-  Once separately reviewed and activated, new eligible online paid games
-  snapshot the venue preference at creation. Free, fully paid, counter-only,
-  demo and group roll-call games are excluded. Existing games never acquire
-  or shorten a deadline because the venue changes its preference. Review the
-  full payment engine, disclosures, delayed callbacks, roll-call behaviour,
-  refunds and notification integration before changing the readiness gate.
-
-  Before voluntarily leaving an accepted place, the player's workspace shows
-  the additional refund liability for their recorded online share, including
-  a warning for pending checkout attempts. Extras and counter payments are
-  excluded from this preview. It is not a promise of immediate payment.
-  The leave API requires a reviewed version where an online share refund or
-  pending checkout is present and rechecks it under the game lock before
-  writing. A changed payment or session requires another review. Nothing in
-  this preview changes the existing full-refund rule for pre-start departures,
-  removals or cancellation. Late retention and replacement funding require
-  separate approved accounting and cancellation terms.
-
-  When a paid share is owed back on departure, its refund obligation is
-  cumulative. Only the newly owed portion is removed from the booking's
-  counted shares: if RM2 of a RM5 payment has already been refunded or
-  accounted for, the remaining RM3 is removed, not another RM5. This assumes
-  earlier refund obligations were correctly reflected in the booking ledger.
-  Existing full-refund entitlement remains unchanged; no late retention or
-  replacement-funded refund policy is enabled by this accounting change.
-
-  A lost dispute on a game share first satisfies the existing cumulative
-  refund obligation; only a newly owed portion reduces the booking's counted
-  shares. Several partial losses are cumulative, and an already fully owed-back
-  payment cannot unsettle a later paid place. The payment is re-read under lock
-  when recording the loss. This relies on correctly accounted earlier refund
-  obligations. Provider refunds already in flight, credit-note allocation and
-  historical inconsistencies require separate reconciliation; no retention or
-  replacement-funded refund rule is introduced.
-
-  **Proposed replacement-funded refunds (not active):** the pure planner in
-  `lib/game-replacement-refunds.ts` models a future opt-in late-withdrawal
-  policy. One verified replacement payment funds at most one explicitly linked
-  departure on the same game and booking. It refunds only the retained amount
-  not already owed back, counts only the net increase towards the court, and
-  refuses underfunding, inconsistent balances, reused payments and overcollection.
-  B113 still prohibits collecting shares on fully paid courts. The existing
-  checkout and settlement paths do not call the planner; all current refund
-  entitlements remain unchanged. Before activation, approve the late-withdrawal
-  terms, record consent and vacancy/payment identity, implement atomic allocation
-  and idempotency, reconcile provider refunds, receipts and chargebacks, and
-  define what happens if the replacement subsequently withdraws or disputes.
-  A cheaper replacement does not yet establish a partial-refund entitlement;
-  whether to allow that is an open product decision.
-
-  **Proposed replacement allocation records (not active):** migration 0594
-  records both payment IDs and their reservation generations, linked to the
-  same game, with the currency and integer minor-unit amounts. Unique keys
-  prevent reuse of a payment or reservation in the same allocation role;
-  amount checks prevent an allocation exceeding replacement funds or the
-  original remaining share. Legacy untagged payments cannot be allocated.
-  There is no live writer, and a record does not itself create a refund or
-  authorize payment. Before activation, verify eligibility and actual ledger
-  amounts under transaction locks, ensure the allocation and refund obligation
-  commit together, define reversal and cross-role reuse rules, and review
-  the effects of foreign keys on account erasure and retention. Existing
-  refund entitlements and B113 remain unchanged.
-
-  **Staged replacement transaction (not active):** a future consent flow must
-  record explicit vacancy and replacement evidence, policy version, consent
-  times and late cutoff before the service can consider the allocation. The
-  internal review locks the candidate, game, booking and payments and verifies
-  matching generations, session, venue, paid statuses and receipt evidence.
-  Initial scope excludes disputed, partially refunded, previously allocated,
-  demo, roll-call, moved and fully paid bookings, and respects both gross and
-  net collection limits. The guarded writer would atomically insert the
-  allocation, increase the original refund obligation, update the two place
-  payment markers and net booking balance, and issue the replacement receipt.
-  No live caller or consent writer exists; the readiness constant is false.
-  Future settlement integration must call this instead of ordinary share
-  accounting inside the verified callback transaction. Reversal, refund
-  claim, fiscal-document and data-retention review remain activation blockers.
-
-  **Proposed replacement reversal handling (not active):** an earned original
-  refund must remain owed even if a replacement withdraws, is removed or loses
-  a payment dispute. The replacement keeps their own ordinary refund rights;
-  a no-show alone does not create a new financial deduction. The internal
-  read-only reversal review in `lib/game-replacement-refund-reversals.ts`
-  compares the allocation against both payments and the current booking,
-  flags missing refund obligations and open disputes, and reports replacement
-  funding loss separately from the current host balance. Never add that loss
-  to an already adjusted balance. Recorded refunds can include pending claims;
-  the review does not confirm provider delivery or repair the ledger. There
-  is no live allocation writer or new reversal hook. Chained replacements,
-  claim reconciliation and receipt handling remain activation blockers.
-
-  **Proposed player withdrawal cutoff (inactive):** venue managers can save a
-  nonbinding preference of 15–10080 whole minutes before session start, or
-  none. It is separate from the venue's court-booking cancellation terms.
-  Eligible new online paid games snapshot the proposal at creation; later
-  settings changes do not update them. Free, counter-only, demo, fully paid
-  and roll-call games are excluded at creation. The internal timing helper
-  treats the exact cutoff as late and the session start as started, using
-  venue-local session time. Neither snapshot nor helper changes refund
-  eligibility, and there is no activation switch. Future approved active
-  terms require a separate consent snapshot; never promote a historical
-  proposal to binding terms automatically. Changed sessions, late joins,
-  withdrawals due to host/venue actions, replacement allocation and fiscal
-  reconciliation require separate treatment before activation.
-
-  A newly opened reviewed share checkout records the exact consent record
-  that authorized it. An already linked pending checkout cannot be reused
-  under a different consent version; the player is asked to contact the
-  venue instead of issuing another bill. Legacy unlinked attempts retain
-  existing reuse behavior pending reservation-generation integration, and
-  are not retroactively relabeled as reviewed. This evidence is not proof
-  of payment or permission to apply a future retention policy.
-  **Review before paying an online share:** the accepted player sees their
-  current amount, venue, session and existing full-refund terms before opening
-  a payment page. The signed-in preview is private and read-only. Confirming
-  sends an affirmative flag and a version digest; the server compares it to
-  current terms under the game and reservation locks and records the snapshot
-  once per reservation generation and version. Missing or stale review is
-  refused by the public pay action. Rejoining or changed terms require fresh
-  confirmation. Free games and counter shares do not use this online checkout
-  step. The evidence covers only the current full-refund-before-start policy,
-  never future retention or a proposed cutoff. It is not a payment receipt or
-  proof of settlement; provider checkout and callback integration still need
-  generation fencing and final race verification. Existing refund rights remain
-  unchanged.
-
-  **Host financial summary:** the host alone sees the recorded booking total,
-  covered amount and outstanding balance in their game workspace. Potential
-  contributions from accepted unpaid players are conditional, capped at the
-  remaining balance and excluded after session start or full payment. Recorded
-  potentially refundable online game shares are shown separately, capped by
-  counted non-deposit money; they are not added to the current debt. The
-  summary does not promise settlement, include unaccepted places as funding,
-  or make a payment. Cancelled and account-billed bookings are excluded. The
-  existing payment and refund rules remain unchanged.
+  **Built but not active.** Each of these is behind a readiness constant that
+  is `false` in code, with no setting or environment variable to turn it on;
+  what each needs before activation is in the
+  [commercial-readiness audit](../audits/commercial-readiness-2026-12-18.md).
+  - *Payment deadlines* (`GAME_SHARE_DEADLINES_READY`, migration 0591): a
+    per-game window of 5–1440 minutes after acceptance, never past the start;
+    a reminder in its last ten minutes; unpaid places released by the hold
+    sweep under the game's lock to the waitlist; late money owed back. A
+    manager can save a window preference, marked inactive; once active, new
+    eligible games would take a copy of it. The player's and host's screens
+    already show a deadline when one exists, as information only.
+  - *Withdrawal cutoff* (migration 0596): a manager's preference of 15–10080
+    minutes before the start, copied onto new eligible games; nothing reads it
+    to change a refund.
+  - *Replacement-funded refunds* (`REPLACEMENT_REFUND_READY`, migrations
+    0594–0595): a planner, allocation records (each tied to both payments and
+    places by composite keys, deleted with them), a guarded transaction and a
+    read-only reversal review for a future policy where a replacement's
+    payment funds a late leaver's refund. There is no writer and no consent
+    flow; today every leaver before the start is owed back in full.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
@@ -315,13 +166,9 @@ and only that (`src/lib/games.ts`).
 - **Owed back when the game does not happen to them**: a player leaving or
   being removed, the host calling the game off, or the booking being
   cancelled by anyone, puts their paid share on the venue's list of refunds to
-  make, like any online payment for something that did not happen. A share
-  that arrives after the court was paid for in full, or after they left, is
-  owed back at once. If two checkout pages are paid for the same player, only
-  the first valid share counts; a later duplicate, or a share larger than the
-  remaining booking balance, is owed back in full without marking another
-  share paid or reducing the outstanding balance. A dispute on a fully
-  owed-back payment must not undo a separate valid share. The host owes a handed-back share again; one who had
+  make, like any online payment for something that did not happen; money that
+  arrives too late to count is owed back as [above](#hosting-and-joining).
+  The host owes a handed-back share again; one who had
   already paid the rest online owes just that share, and what they paid keeps
   its own receipt ([business rules](../product/business-rules.md#money)).
 - **No-shows.** After the game, the host can mark a player who did not come, with a reason; the
@@ -2025,10 +1872,10 @@ This hardening round isolates weekly management failures from personal game
 reads, distinguishes service failures from missing invitations, ignores stale
 responses, remounts the focused task for a new booking/game URL, and computes
 the suggested share from the actual capped number of players. Switching the
-court also clears the selected group. No test execution is claimed. Verify
-typecheck, lint, phrase completeness, PGlite and PostgreSQL suites, and the
-browser matchmaking, group plan, booking/reschedule and arrival journeys on a
-single integrated branch before deployment.
+court also clears the selected group. The suite was run on PGlite on the
+integrated branch on 18 December 2026; PostgreSQL and the browser journeys
+(matchmaking, group plan, booking and reschedule, arrival) are still to be
+checked before deployment.
 
 ### Check minimums before stopping recruitment
 
