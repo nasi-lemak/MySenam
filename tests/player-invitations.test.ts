@@ -108,6 +108,58 @@ beforeAll(async () => {
 
 beforeEach(() => resetRateLimits());
 
+describe("email invitation payment review", () => {
+  const review = (who: Person | null, token: unknown) => acceptRoute.POST(req("http://localhost/api/player-invitations", "POST", who?.cookie ?? null, { token, preview: true }));
+  const acceptReviewed = (who: Person, token: string, termsVersion: string) => acceptRoute.POST(req("http://localhost/api/player-invitations", "POST", who.cookie, { token, termsVersion }));
+
+  it("previews only for the intended recipient and does not use the invitation", async () => {
+    const { host, game } = await hostGame({ share: 5, visibility: "private" });
+    const intended = await person({ adult: true, invitable: true });
+    const other = await person({ adult: true, invitable: true });
+    expect((await inviteToGameRoute(host, game.id, intended.email)).status).toBe(200);
+    const token = await tokenFor(intended.email);
+    expect((await review(null, token)).status).toBe(401);
+    const wrong = await review(other, token);
+    const missing = await review(other, "x".repeat(32));
+    expect(wrong.status).toBe(404);
+    expect(await wrong.json()).toEqual(await missing.json());
+    const valid = await review(intended, token);
+    expect(valid.status).toBe(200);
+    expect(valid.headers.get("cache-control")).toContain("no-store");
+    const { preview } = await valid.json();
+    expect(preview).toMatchObject({ kind: "game", share: 5, venue: game.venueName, version: expect.any(String) });
+    expect(preview).not.toHaveProperty("bookingCode");
+    expect(preview).not.toHaveProperty("players");
+    expect(preview).not.toHaveProperty("hostId");
+    expect(await statusOf(game.id, intended.id)).toBeUndefined();
+    expect(await statusOf(game.id, other.id)).toBeUndefined();
+    expect((await review(intended, token)).status).toBe(200);
+  });
+
+  it("requires review for paid invitations and rejects stale terms without spending the token", async () => {
+    const { host, game } = await hostGame({ share: 5 });
+    const intended = await person({ adult: true, invitable: true });
+    expect((await inviteToGameRoute(host, game.id, intended.email)).status).toBe(200);
+    const token = await tokenFor(intended.email);
+    const first = (await (await review(intended, token)).json()).preview;
+    expect(first.share).toBe(5);
+    const unreviewed = await accept(intended, token);
+    expect(unreviewed.status).toBe(409);
+    expect(await unreviewed.json()).toMatchObject({ code: "GAME_INVITATION_TERMS_CHANGED" });
+    await getDb().prepare("UPDATE open_games SET share = ? WHERE id = ?").run(6, game.id);
+    const stale = await acceptReviewed(intended, token, first.version);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ code: "GAME_INVITATION_TERMS_CHANGED" });
+    expect(await statusOf(game.id, intended.id)).toBeUndefined();
+    const fresh = (await (await review(intended, token)).json()).preview;
+    expect(fresh.share).toBe(6);
+    expect(fresh.version).not.toBe(first.version);
+    const result = await acceptReviewed(intended, token, fresh.version);
+    expect(result.status).toBe(200);
+    expect(await statusOf(game.id, intended.id)).toBe("accepted");
+  });
+});
+
 describe("inviting to a game by email", () => {
   it("answers the same, does the same work and queues the same email whether or not an account holds the address", async () => {
     const { host, game } = await hostGame({ spots: 10 });

@@ -106,6 +106,7 @@ export default english({
   "err.GAME_VENUE_PAID_DISABLED": "This venue does not allow new games with paid shares.",
   "err.GAME_VENUE_ONLINE_REQUIRED": "This venue requires online payments to be available for paid games.",
   "err.GAME_VENUE_DEPOSIT_REQUIRED": "This venue requires a host deposit of at least {percent}% before opening a paid game.",
+  "err.GAME_INVITATION_TERMS_CHANGED": "The game payment terms have changed or need review. Review them before accepting.",
   "err.SHARE_COURT_PAID": "The court is paid already, so this game takes no shares: you have nothing to pay for it.",
   "err.GAME_ONE_PLACE": "Each player in a game here takes one of your booking's places, and it holds only your own: book more places to host a game.",
   "err.GAME_PLACES_HELD": "Your booking holds {places} places: a game here looks for 1 to {most} players, one for each place beyond your own.",

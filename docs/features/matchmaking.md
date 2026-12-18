@@ -127,6 +127,17 @@ and only that (`src/lib/games.ts`).
   no paid-game disclosure, and counter-payment games have no online deadline.
   The display does not enable the policy, record consent, change refunds, or
   guarantee a place. Email-token invitation previews require separate review.
+
+  Email invitations have a read-only, non-cacheable preview for the signed-in
+  account matching a live token, subject to game visibility and player-safety
+  checks. It shows the venue, time, share, payment method and any applicable
+  payment window, but not the booking code, roster or contact details.
+  Acceptance of a paid game requires the reviewed financial-terms version;
+  changed terms must be reviewed again, without consuming the invitation.
+  The check occurs under the game lock before claiming the token. No charge
+  is made by acceptance. Free legacy invitations and group acceptance keep
+  their existing server behaviour. This does not freeze a share after joining
+  or implement new refund rules.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is

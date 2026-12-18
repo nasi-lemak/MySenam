@@ -98,6 +98,7 @@ const MS: Record<keyof typeof errors, string> = {
   "err.GAME_VENUE_PAID_DISABLED": "Venue ini tidak membenarkan permainan baharu dengan bayaran bahagian.",
   "err.GAME_VENUE_ONLINE_REQUIRED": "Venue ini memerlukan bayaran dalam talian tersedia untuk permainan berbayar.",
   "err.GAME_VENUE_DEPOSIT_REQUIRED": "Venue ini memerlukan deposit hos sekurang-kurangnya {percent}% sebelum membuka permainan berbayar.",
+  "err.GAME_INVITATION_TERMS_CHANGED": "Syarat bayaran permainan telah berubah atau perlu disemak. Semak sebelum menerima.",
   "err.SHARE_COURT_PAID": "Gelanggang sudah dibayar, jadi permainan ini tidak mengambil sebarang bahagian: anda tidak perlu membayar apa-apa untuknya.",
   "err.GAME_ONE_PLACE": "Setiap pemain dalam permainan di sini mengambil satu tempat daripada tempahan anda, dan tempahan itu hanya memegang tempat anda sendiri: tempah lebih banyak tempat untuk menganjurkan permainan.",
   "err.GAME_PLACES_HELD": "Tempahan anda memegang {places} tempat: permainan di sini mencari 1 hingga {most} pemain, seorang bagi setiap tempat selain tempat anda.",

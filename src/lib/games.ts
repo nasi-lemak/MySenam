@@ -40,6 +40,7 @@ import {
   type EmailInvitation,
   type InvitationRow,
   type PlayerAcceptResult,
+  type GameInvitationPreview,
   type WithdrawResult,
 } from "./player-invitations";
 
@@ -1698,7 +1699,43 @@ export async function withdrawEmailInvitation(userId: number, gameId: number, in
  * Whatever takes a place does so under the game's row lock, in its one row
  * per person.
  */
-export async function acceptGameInvitation(user: { id: number; phone: string }, invitation: InvitationRow): Promise<PlayerAcceptResult> {
+/** Financial terms shown to the intended recipient; never includes booking code, player roster or contact details. */
+async function invitationGameTerms(game: OpenGame, invitation: InvitationRow): Promise<GameInvitationPreview> {
+  const row = (await getDb().prepare("SELECT share_payment_minutes FROM open_games WHERE id = ?").get(game.id)) as { share_payment_minutes: number | null } | undefined;
+  const share = game.courtPaid ? 0 : game.share;
+  const minutes = share > 0 && game.payOnline && row?.share_payment_minutes != null ? Number(row.share_payment_minutes) : null;
+  const terms = { venue: game.venueName, date: game.date, startHour: game.startHour, endHour: game.endHour,
+    timeZone: game.timeZone, share, payOnline: share > 0 && game.payOnline, courtPaid: game.courtPaid === true, paymentMinutes: minutes };
+  const version = crypto.createHash("sha256").update(JSON.stringify(["game-invite-v1", invitation.id, game.id, game.venueId, game.courtName, terms])).digest("hex");
+  return { kind: "game", ...terms, version };
+}
+
+/** Read-only invitation preview. Token/address verification is done by usableInvitation before calling.
+ * Repeat the invitation visibility and player-safety checks; never consume or release a place on preview.
+ */
+export async function previewGameInvitation(user: { id: number }, invitation: InvitationRow): Promise<GameInvitationPreview | null> {
+  const gameId = invitation.gameId!;
+  const game = await gameById(gameId);
+  if (!game || game.status !== "open" || game.hostId === user.id || isPastSlot(game.date, game.startHour, game.timeZone)) return null;
+  const pairLead = invitation.pairPlayerId ?? null;
+  const byHost = game.hostId === invitation.invitedBy;
+  const inviter = await myPlace(invitation.invitedBy, gameId);
+  if (pairLead !== null) {
+    if (game.visibility === "private" || !["accepted", "requested"].includes(inviter?.status ?? "")) return null;
+    const lead = await getDb().prepare("SELECT 1 FROM open_game_players WHERE id = ? AND game_id = ? AND user_id = ? AND status IN ('accepted','requested')").get(pairLead, gameId, invitation.invitedBy);
+    if (!lead) return null;
+  } else if (!byHost && (game.visibility === "private" || inviter?.status !== "accepted")) return null;
+  const pairConsent = pairLead !== null && user.id !== invitation.invitedBy
+    && (await declaredAdult(user.id)) === true && (await declaredAdult(invitation.invitedBy)) === true
+    && !(await blockedBetween(invitation.invitedBy, user.id));
+  if ((!pairConsent && !(await mayInvite(invitation.invitedBy, user.id))) || (await blockedInGame(user.id, gameId))) return null;
+  if (game.adultsOnly && (await declaredAdult(user.id)) !== true) return null;
+  const existing = await myPlace(user.id, gameId);
+  if (!byHost && (existing?.status === "declined" || existing?.status === "removed")) return null;
+  return invitationGameTerms(game, invitation);
+}
+
+export async function acceptGameInvitation(user: { id: number; phone: string }, invitation: InvitationRow, expectedTerms?: unknown): Promise<PlayerAcceptResult> {
   const gameId = invitation.gameId!;
   const pairLead = invitation.pairPlayerId ?? null;
   const db = getDb();
@@ -1764,6 +1801,11 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
       if (!places.waitlist) return { refused: { ok: false, error: "That game is full.", status: 409 } };
       status = "waitlisted";
     } else status = places.autoAccept || byHost ? "accepted" : "requested";
+    // Check current terms under the game lock before consuming the token or assigning a place.
+    // Legacy free invitations can still be accepted without a version; paid invitations must be reviewed.
+    const terms = await invitationGameTerms(game, invitation);
+    if ((terms.share > 0 || expectedTerms !== undefined) && expectedTerms !== terms.version)
+      return { refused: { ok: false, error: "The game payment terms have changed or need review. Review them before accepting.", code: "GAME_INVITATION_TERMS_CHANGED", status: 409 } };
     if (!(await claimInvitation(invitation.id, user.id))) return { refused: invitationInvalid() };
     if (existing?.status === "accepted") {
       if (pairLead !== null) await fillPlaces(game);
