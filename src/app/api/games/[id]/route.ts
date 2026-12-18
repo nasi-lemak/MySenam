@@ -21,6 +21,7 @@ import {
   type Level,
 } from "@/lib/games";
 import { startSharePayment } from "@/lib/payments";
+import { reviewGameShareTerms } from "@/lib/game-share-cancellation-consent";
 import { inviteRegulars } from "@/lib/game-series";
 import { backIn, nudgeRollCall } from "@/lib/roll-call";
 import { keepPlace } from "@/lib/game-moves";
@@ -80,10 +81,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return quote ? NextResponse.json({ quote }, { headers: { "Cache-Control": "private, no-store" } })
       : NextResponse.json({ error: "That place is no longer available to withdraw." }, { status: 404 });
   }
+  if (body.action === "shareTerms") {
+    const limited = await rateLimit(req, "payment");
+    if (limited) return limited;
+    const terms = await reviewGameShareTerms(user.id, gameId);
+    return terms ? NextResponse.json({ terms }, { headers: { "Cache-Control": "private, no-store" } })
+      : NextResponse.json({ error: "That share is not available to pay." }, { status: 404 });
+  }
   if (body.action === "pay") {
     const limited = await rateLimit(req, "payment");
     if (limited) return limited;
-    const paying = await startSharePayment(user, gameId);
+    const paying = await startSharePayment(user, gameId, { version: body.termsVersion, confirmed: body.confirmed });
     if (!paying.ok) return NextResponse.json({ error: paying.error, ...(paying.code ? { code: paying.code } : {}) }, { status: paying.status });
     return NextResponse.json({ url: paying.url, amount: paying.amount });
   }

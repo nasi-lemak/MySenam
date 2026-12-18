@@ -96,6 +96,8 @@ const ZH: Record<keyof typeof errors, string> = {
   "err.GAME_INVITATION_TERMS_CHANGED": "球局付款条款已变更或需要确认，请查看后再接受。",
   "err.GAME_JOIN_TERMS_CHANGED": "球局条款已变更或需要确认，请查看后再加入。",
   "err.GAME_LEAVE_REVIEW_REQUIRED": "您的付款或退出详情已变更或需要确认，请查看后再退出。",
+  "err.GAME_SHARE_CONSENT_REQUIRED": "付款前请查看当前分摊费用及退款条款。",
+  "err.GAME_SHARE_CHECKOUT_TERMS_CHANGED": "先前的付款链接条款不同，请先联系场馆再付款。",
   "err.SHARE_COURT_PAID": "场地已付清，因此本球局不收分摊费：您无需为此支付任何费用。",
   "err.GAME_ONE_PLACE": "在这里，球局的每位玩家都占用您预订中的一个名额，而您的预订只有您自己的名额：请多订几个名额再发起球局。",
   "err.GAME_PLACES_HELD": "您的预订有 {places} 个名额：这里的球局可找 1 到 {most} 位玩家，除您自己外每个名额一位。",

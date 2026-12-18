@@ -258,6 +258,27 @@ and only that (`src/lib/games.ts`).
   proposal to binding terms automatically. Changed sessions, late joins,
   withdrawals due to host/venue actions, replacement allocation and fiscal
   reconciliation require separate treatment before activation.
+
+  A newly opened reviewed share checkout records the exact consent record
+  that authorized it. An already linked pending checkout cannot be reused
+  under a different consent version; the player is asked to contact the
+  venue instead of issuing another bill. Legacy unlinked attempts retain
+  existing reuse behavior pending reservation-generation integration, and
+  are not retroactively relabeled as reviewed. This evidence is not proof
+  of payment or permission to apply a future retention policy.
+  **Review before paying an online share:** the accepted player sees their
+  current amount, venue, session and existing full-refund terms before opening
+  a payment page. The signed-in preview is private and read-only. Confirming
+  sends an affirmative flag and a version digest; the server compares it to
+  current terms under the game and reservation locks and records the snapshot
+  once per reservation generation and version. Missing or stale review is
+  refused by the public pay action. Rejoining or changed terms require fresh
+  confirmation. Free games and counter shares do not use this online checkout
+  step. The evidence covers only the current full-refund-before-start policy,
+  never future retention or a proposed cutoff. It is not a payment receipt or
+  proof of settlement; provider checkout and callback integration still need
+  generation fencing and final race verification. Existing refund rights remain
+  unchanged.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
