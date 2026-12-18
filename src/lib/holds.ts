@@ -30,6 +30,9 @@ import { offerFreedPlace, settleCancelled, venueHours } from "./store";
  * so nobody pays for a slot already let go.
  */
 export const PAYMENT_PAGE_MINUTES = 30;
+// A converted checkout gets a small one-time retry allowance, always capped
+// by the original resale floor. Ordinary bookings retain their 30-minute rule.
+const RECRUITMENT_PAGE_HOLD_MINUTES = PAYMENT_PAGE_MINUTES + 5;
 
 export interface HoldPolicy {
   /** Asked for, by the venue. */
@@ -126,7 +129,8 @@ export async function holdNewBookings(bookingIds: number[], minutes: number): Pr
   const db = getDb();
   await db
     .prepare(
-      `UPDATE bookings SET hold_until = datetime('now', '+${Math.round(minutes)} minutes')
+      `UPDATE bookings SET hold_until = LEAST(datetime('now', '+${Math.round(minutes)} minutes'),
+          COALESCE(recruitment_resale_deadline, datetime('now', '+${Math.round(minutes)} minutes')))
         WHERE id IN (${bookingIds.map(() => "?").join(",")}) AND payment_status = 'unpaid' AND total_price > 0`
     )
     .run(...bookingIds);
@@ -148,7 +152,8 @@ export async function holdAsMade(bookingIds: number[], minutes: number): Promise
   if (bookingIds.length === 0) return;
   await getDb()
     .prepare(
-      `UPDATE bookings SET hold_until = datetime(created_at, '+${Math.round(minutes)} minutes')
+      `UPDATE bookings SET hold_until = LEAST(datetime(created_at, '+${Math.round(minutes)} minutes'),
+          COALESCE(recruitment_resale_deadline, datetime(created_at, '+${Math.round(minutes)} minutes')))
         WHERE id IN (${bookingIds.map(() => "?").join(",")}) AND hold_until IS NULL AND status = 'confirmed' AND payment_status = 'unpaid'
           AND total_price > 0 AND deposit_paid = 0 AND account_id IS NULL`
     )
@@ -190,7 +195,8 @@ export async function holdStrandedBookings(): Promise<number> {
     if (!active.get(r.venue_id)) continue;
     const done = await db
       .prepare(
-        `UPDATE bookings SET hold_until = datetime(created_at, '+${Math.round(r.hold_minutes ?? 15)} minutes')
+        `UPDATE bookings SET hold_until = LEAST(datetime(created_at, '+${Math.round(r.hold_minutes ?? 15)} minutes'),
+          COALESCE(recruitment_resale_deadline, datetime(created_at, '+${Math.round(r.hold_minutes ?? 15)} minutes')))
           WHERE id = ? AND hold_until IS NULL AND status = 'confirmed' AND payment_status = 'unpaid' AND deposit_paid = 0`
       )
       .run(r.id);
@@ -208,14 +214,38 @@ export async function extendHolds(bookingIds: number[]): Promise<void> {
   if (bookingIds.length === 0) return;
   await getDb()
     .prepare(
-      `UPDATE bookings SET hold_until = datetime('now', '+${PAYMENT_PAGE_MINUTES} minutes'), hold_extended = 1
+      `UPDATE bookings SET hold_until = LEAST(CASE WHEN recruitment_resale_deadline IS NOT NULL THEN datetime('now', '+${RECRUITMENT_PAGE_HOLD_MINUTES} minutes')
+          ELSE datetime('now', '+${PAYMENT_PAGE_MINUTES} minutes') END,
+          COALESCE(recruitment_resale_deadline, datetime('now', '+${PAYMENT_PAGE_MINUTES} minutes'))), hold_extended = 1
         WHERE id IN (${bookingIds.map(() => "?").join(",")}) AND hold_until IS NOT NULL AND hold_extended = 0
           AND payment_status = 'unpaid' AND hold_until > datetime('now')
-          AND hold_until < datetime('now', '+${PAYMENT_PAGE_MINUTES} minutes')`
+          AND hold_until < CASE WHEN recruitment_resale_deadline IS NOT NULL THEN datetime('now', '+${RECRUITMENT_PAGE_HOLD_MINUTES} minutes')
+            ELSE datetime('now', '+${PAYMENT_PAGE_MINUTES} minutes') END`
     )
     .run(...bookingIds);
   // An open payment page does not hold a class place past the class's start either (ADR 0070).
   await capHoldsAtClassStart(bookingIds);
+}
+
+/**
+ * Staged conversion only: no new gateway page may outlast the venue's
+ * resale cutoff, including when the one-time extension has been used.
+ * A live existing page may be reused within the ordinary age checks.
+ */
+export async function recruitmentPaymentWindow(bookingIds: number[]): Promise<"normal" | "expired" | "reuseOnly"> {
+  if (bookingIds.length === 0) return "normal";
+  const timing = await getDb().prepare(`
+    SELECT COUNT(*) FILTER (WHERE status <> 'confirmed' OR payment_status <> 'unpaid' OR released_unpaid = 1)::int AS unavailable,
+      MIN(hold_until) AS held_until,
+      MIN(CASE WHEN hold_until IS NULL THEN NULL WHEN hold_extended = 1 THEN hold_until ELSE recruitment_resale_deadline END) AS page_limit,
+      datetime('now') AS now_text, datetime('now', '+${PAYMENT_PAGE_MINUTES + 1} minutes') AS new_page_until
+    FROM bookings WHERE id IN (${bookingIds.map(() => "?").join(",")})
+      AND recruitment_resale_deadline IS NOT NULL
+  `).get(...bookingIds) as { unavailable: number; held_until: string | null; page_limit: string | null; now_text: string; new_page_until: string };
+  if (timing.unavailable > 0) return "expired";
+  if (timing.held_until !== null && timing.held_until <= timing.now_text) return "expired";
+  if (timing.page_limit !== null && timing.page_limit < timing.new_page_until) return "reuseOnly";
+  return "normal";
 }
 
 /**

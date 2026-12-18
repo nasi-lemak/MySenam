@@ -35,6 +35,15 @@ it is let go for somebody else and the customer is charged nothing.
   is sent again only while it has time left. Billplz pages cannot be closed: a
   payment that still lands after the hold was let go is listed under *Refunds
   owed*, as for any booking cancelled after paying.
+- **Recruitment conversions (staged, not enabled).** The [group-plan
+  checkout adapter](group-planning.md#recruitment-checkout-conversion-staged-not-enabled)
+  uses this ordinary payment-hold flow, not a separate gateway. Its hold
+  and payment page are bounded by the venue's prior resale deadline.
+  A staged [converted-payment settlement](group-planning.md#recruitment-payment-settlement-staged-not-enabled)
+  marks one booking per page, requires verified amounts, clears a paid hold
+  and records excess/refund liability atomically. Returning excess does not
+  credit the valid deposit sale. No live route; real gateway, callback,
+  refund and concurrency verification remain activation blockers.
 - **Class places are held the same way** ([ADR 0070](../architecture/decisions/0070-class-places-held-for-payment-and-several-offers-at-once.md)):
   an enrolment made online and still to pay (one session, a term, a family's or
   group's places) is held for the same minutes and let go the same way, its place
@@ -287,6 +296,8 @@ running booking software and running a payments business.
   owed* for the one-click or by-hand refund.
 
 ### Settlement checks
+
+For staged converted recruitment bookings, incomplete/mismatched/wrong-currency receipt evidence leaves the payment pending, with its requested amount clearly labelled in Payments to check and no inferred refund liability. New pages for the same booking are blocked pending reliable evidence. A correct later report settles under the normal amount/expiry rules. The return page describes fully refundable payments as refunds, not successful court confirmation. The one-time converted checkout extension allows a short retry (up to 35 minutes total, capped at the original resale deadline); ordinary payments retain the prior extension.
 
 A report that a payment page was paid is believed for the amount the page asked for,
 never on its own (audit C19 and C18, [ADR 0065](../architecture/decisions/0065-a-payment-is-settled-for-the-amount-the-gateway-took-and-never-into-a-lapsed-hold.md);

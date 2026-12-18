@@ -67,19 +67,22 @@ export default async function PaymentReturnPage({
   // Money that arrived and was applied to nothing (ADR 0065): a payment after the booking's hold was let go, one short of
   // what the page asked for, one that could not be matched to it. Said plainly whatever it was for, never as "received, thank you".
   const settled = payment?.status === "paid" ? payment : null;
-  const notApplied =
-    settled?.settlementIssue &&
+  // A converted duplicate or erased-link payment is fully refundable even
+  // if there is no settlement issue. A later evidence conflict on an already
+  // applied payment must not be mistaken for an unapplied sale.
+  const convertedFullRefund = !!settled && settled.recruitmentCheckout === true && settled.refundOwed + settled.refunded >= settled.amount - 0.005;
+  const notApplied = convertedFullRefund || (!settled?.recruitmentCheckout && settled?.settlementIssue &&
     (settled.settlementIssue === "hold_lapsed"
       ? settled.refundOwed + settled.refunded >= settled.amount - 0.005
-      : settled.settlementIssue !== "overpaid" && settled.settlementIssue !== "short_after_settled");
+      : settled.settlementIssue !== "overpaid" && settled.settlementIssue !== "short_after_settled"));
   if (settled && notApplied) {
     const lapsed = settled.settlementIssue === "hold_lapsed";
     return (
       <div className="mx-auto max-w-sm">
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm" data-testid="payment-not-applied">
           <div className="text-4xl">↩️</div>
-          <h1 className="mt-2 text-xl font-bold">{lapsed ? t("hd1.pay.lateTitle") : t("hd1.pay.heldTitle")}</h1>
-          <p className="mt-2 text-sm text-slate-600">{lapsed ? t("hd1.pay.lateBody", { amount: money(settled.amount) }) : t("hd1.pay.heldBody", { amount: money(settled.amount) })}</p>
+          <h1 className="mt-2 text-xl font-bold">{convertedFullRefund && !lapsed ? t("recruit.refundTitle") : lapsed ? t("hd1.pay.lateTitle") : t("hd1.pay.heldTitle")}</h1>
+          <p className="mt-2 text-sm text-slate-600">{convertedFullRefund && !lapsed ? t("recruit.refundBody", { amount: money(settled.amount) }) : lapsed ? t("hd1.pay.lateBody", { amount: money(settled.amount) }) : t("hd1.pay.heldBody", { amount: money(settled.amount) })}</p>
           {settled.bookingCodes.length > 0 && (
             <div className="mt-4 rounded-xl bg-slate-50 py-3 font-mono text-xl font-bold tracking-widest text-slate-700">{settled.bookingCodes.join(", ")}</div>
           )}
@@ -385,7 +388,7 @@ export default async function PaymentReturnPage({
     ? "unknown"
     : payment?.status === "paid"
       ? "paid"
-      : result.paid
+      : result.paid || (payment?.recruitmentCheckout && payment.settlementIssue)
         ? "unknown"
         : "notPaid";
 

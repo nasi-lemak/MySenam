@@ -1549,6 +1549,14 @@ export const REFUSAL_SENTENCES = [
   "Something already booked falls outside those hours. Move or cancel it first, then save again.",
   "Those special hours are not set.",
   "Leave contact details, links and certificate or identity numbers out of specialities and qualifications: customers see them.",
+  "Choose how the counter payment was received before marking this recruitment booking paid.",
+  "This recruitment booking's payment hold has ended. Check availability and make a new booking instead.",
+  "An online payment for this recruitment booking is open or awaiting verification. Check the payment before taking money at the counter.",
+  "This counter payment confirmed a recruitment hold. Do not undo it as an unpaid booking; ask a manager to correct or cancel it.",
+  "The amount due has changed or was not confirmed. Refresh the booking and confirm the current counter payment amount.",
+  "expectedCounterCents must be a positive whole number.",
+  "A payment dispute for this booking needs reconciliation before collecting again.",
+  "This payment has a dispute awaiting reconciliation. Check the gateway before refunding.",
 ] as const;
 
 export type RefusalSentence = (typeof REFUSAL_SENTENCES)[number];

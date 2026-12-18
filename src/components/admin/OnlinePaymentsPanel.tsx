@@ -6,6 +6,8 @@ import type { OnlinePayment, PaymentDispute, PaymentSettings, RefundInFlight, Re
 import type { PaymentToCheck } from "@/lib/payment-settlement";
 import type { ManagedVenue } from "./shared";
 import { HoldPolicyEditor } from "./HoldPolicyEditor";
+import { RecruitmentHoldPolicySection } from "./RecruitmentHoldPolicyEditor";
+import { RecruitmentQueue } from "./RecruitmentQueue";
 import { money } from "@/lib/region";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
@@ -61,6 +63,8 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
   };
   const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
   const [settings, setSettings] = useState<PaymentSettings | null>(null);
+  const [recruitmentReadyVenue, setRecruitmentReadyVenue] = useState<number | null>(null);
+  const [recruitmentQueueVenue, setRecruitmentQueueVenue] = useState<number | null>(null);
   const [payments, setPayments] = useState<OnlinePayment[]>([]);
   const [owed, setOwed] = useState<OnlinePayment[]>([]);
   const [inFlight, setInFlight] = useState<RefundInFlight[]>([]);
@@ -94,6 +98,8 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
         if (!s.ok) throw new Error(t.err(settingsData, t("opay.couldNotLoadSettings")));
         const current: PaymentSettings = settingsData.settings;
         setSettings(current);
+        setRecruitmentReadyVenue(settingsData.recruitmentReady === true ? venueId : null);
+        setRecruitmentQueueVenue(settingsData.recruitmentQueueAvailable === true ? venueId : null);
         setForm({
           provider: current.provider,
           credentials: plainFields(current, current.provider),
@@ -298,6 +304,8 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
       </form>
 
       <HoldPolicyEditor venueId={venueId} canPayOnline={settings?.configured === true && settings.enabled} />
+      {recruitmentQueueVenue === venueId && <RecruitmentQueue key={venueId} venueId={venueId} />}
+      <RecruitmentHoldPolicySection key={venueId} venueId={venueId} ready={recruitmentReadyVenue === venueId} recovery={recruitmentQueueVenue === venueId && recruitmentReadyVenue !== venueId} />
         </>
       )}
 
@@ -309,7 +317,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
             {disputes.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
-                  <span className="font-semibold">{money(d.amount)}</span> · {d.payerName ?? t("opay.customer")}
+                  <span className="font-semibold">{d.recruitmentAmountVerified === false ? t("opay.disputeAmountUnverified") : money(d.amount)}</span> · {d.payerName ?? t("opay.customer")}
                   {d.bookingCodes.length > 0 && ` · ${d.bookingCodes.join(", ")}`} · {t.known(`srv.dispute.reason.${d.reason}`) ?? d.reason.replace(/_/g, " ")}
                   <span className="block text-xs text-red-800">
                     {d.outcome
@@ -318,8 +326,9 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                         : t("opay.decidedReturned")
                       : `${t.known(`srv.dispute.status.${d.status}`) ?? d.status.replace(/_/g, " ")}${d.dueBy ? ` · ${t("opay.answerBy", { date: clock.day(d.dueBy, venueId) })}` : ""}`}
                   </span>
+                  {d.recruitmentReview && <span className="block font-semibold text-xs text-red-900">{t("opay.disputeReview")}</span>}
                 </span>
-                {!d.outcome && (
+                {(!d.outcome || d.recruitmentReview) && (
                   <a
                     href={`https://dashboard.stripe.com/disputes/${encodeURIComponent(d.providerDisputeId)}`}
                     target="_blank"
@@ -365,16 +374,16 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                   <div className="min-w-0">
                     <p className="font-medium">{ISSUE[p.issue]}</p>
                     <p className="text-xs text-slate-600">
-                      {p.billedAmount !== null && p.billedAmount !== p.amount
+                      {p.evidencePending ? t("hd1.chk.evidencePending", { asked: money(p.amount) }) : p.billedAmount !== null && p.billedAmount !== p.amount
                         ? t("hd1.chk.amounts", { received: money(p.amount), asked: money(p.billedAmount) })
                         : t("hd1.chk.received", { received: money(p.amount) })}{" "}
-                      · {p.refundOwed > 0 ? t("hd1.chk.owed", { amount: money(p.refundOwed) }) : t("hd1.chk.noneOwed")} · {p.payerName ?? ""} {p.payerPhone ?? ""} ·{" "}
+                      · {!p.evidencePending && (p.refundOwed > 0 ? t("hd1.chk.owed", { amount: money(p.refundOwed) }) : t("hd1.chk.noneOwed"))} · {p.payerName ?? ""} {p.payerPhone ?? ""} ·{" "}
                       {p.bookingCodes.length > 0 ? <span className="font-mono">{p.bookingCodes.join(", ")}</span> : (PURPOSES[p.purpose] ?? p.purpose)} · {p.providerName}{" "}
                       <span className="font-mono">{p.billId}</span>
                     </p>
-                    <p className={`text-xs ${p.contact === "verified" ? "text-slate-500" : "font-medium text-red-800"}`}>{CONTACT[p.contact]}</p>
+                    {!p.evidencePending && <p className={`text-xs ${p.contact === "verified" ? "text-slate-500" : "font-medium text-red-800"}`}>{CONTACT[p.contact]}</p>}
                   </div>
-                  <button
+                  {!p.evidencePending && <button
                     disabled={busy}
                     onClick={async () => {
                       const note = await askText({
@@ -390,7 +399,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                     className="rounded-md border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-900 hover:bg-red-100 disabled:opacity-50"
                   >
                     {t("hd1.chk.markChecked")}
-                  </button>
+                  </button>}
                 </div>
               </li>
             ))}
@@ -428,7 +437,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                     </>
                   )}
                 </span>
-                <span className="flex gap-1.5">
+                {p.recruitmentDisputeBlocked ? <span className="text-xs font-semibold text-red-800">{t("opay.disputeRefundBlocked")}</span> : <span className="flex gap-1.5">
                   {p.refundsByApi && (
                     <button
                       disabled={busy}
@@ -473,7 +482,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                   >
                     {p.refundsByApi ? t("opay.refundedIn", { gateway: p.providerName }) : t("opay.refunded")}
                   </button>
-                </span>
+                </span>}
               </li>
             ))}
           </ul>

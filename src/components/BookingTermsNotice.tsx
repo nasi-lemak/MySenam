@@ -105,6 +105,42 @@ export default function BookingTermsNotice({ venueId, sport, memo }: { venueId: 
       }).catch(() => undefined);
   }
 
+
+  return (
+    <div className="space-y-2 text-xs">
+      {you && (
+        <p
+          role="alert"
+          className={`rounded-lg px-3 py-2 font-medium ${you.out ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}
+        >
+          ⚠{" "}
+          {you.out
+            ? t(terms.struckOutPays ? "terms.struck" : "terms.struckCounter", { limit: you.limit })
+            : t("terms.yours", { n: you.strikes, limit: you.limit })}
+        </p>
+      )}
+      {open ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-amber-950">
+          <p className="font-semibold">📋 {t("terms.title")}</p>
+          <BookingTermsList terms={terms} />
+          <button type="button" onClick={dismiss} className="mt-1.5 inline-flex min-h-6 items-center font-medium text-amber-900 underline">
+            {t("terms.dismiss")}
+          </button>
+          <span className="text-amber-800"> · {t("terms.dismissNote")}</span>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="font-medium text-slate-500 underline">
+          📋 {t("terms.reopen")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The exact supplied terms, without another fetch or dismissal. Also used
+ * by recruitment checkout, where accepting a specific version is required. */
+export function BookingTermsList({ terms }: { terms: BookingTerms }) {
+  const t = useT();
   const lines = [
     terms.cutoffHours > 0 ? t.plural("mine.freeCancel", terms.cutoffHours) : t("terms.untilStart"),
     ...(terms.cutoffHours > 0
@@ -124,37 +160,5 @@ export default function BookingTermsNotice({ venueId, sport, memo }: { venueId: 
     ...(terms.refundsAsCredit ? [t("terms.creditRefund")] : []),
   ];
 
-  return (
-    <div className="space-y-2 text-xs">
-      {you && (
-        <p
-          role="alert"
-          className={`rounded-lg px-3 py-2 font-medium ${you.out ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}
-        >
-          ⚠{" "}
-          {you.out
-            ? t(terms.struckOutPays ? "terms.struck" : "terms.struckCounter", { limit: you.limit })
-            : t("terms.yours", { n: you.strikes, limit: you.limit })}
-        </p>
-      )}
-      {open ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-amber-950">
-          <p className="font-semibold">📋 {t("terms.title")}</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4">
-            {lines.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ul>
-          <button type="button" onClick={dismiss} className="mt-1.5 inline-flex min-h-6 items-center font-medium text-amber-900 underline">
-            {t("terms.dismiss")}
-          </button>
-          <span className="text-amber-800"> · {t("terms.dismissNote")}</span>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setOpen(true)} className="font-medium text-slate-500 underline">
-          📋 {t("terms.reopen")}
-        </button>
-      )}
-    </div>
-  );
+  return <ul className="mt-1 list-disc space-y-0.5 pl-4">{lines.map(line => <li key={line}>{line}</li>)}</ul>;
 }

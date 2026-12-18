@@ -247,6 +247,7 @@ const ms: Record<keyof typeof en, string> = {
   "srv.sch.class": "Kelas",
   "srv.sch.offer": "Ditawarkan kepada senarai menunggu",
   "srv.sch.move": "Ditahan untuk masa baharu yang dicadangkan bagi permainan",
+  "srv.sch.recruitment": "Dipegang sementara untuk mencari ahli kumpulan",
   "srv.sch.outOfService": "Tidak beroperasi",
   "srv.sch.closed": "Tutup",
   "srv.sch.kept.before": "Dikosongkan sebelum {label}",
@@ -581,6 +582,7 @@ const ms: Record<keyof typeof en, string> = {
   "srv.work.ownerDigest": "memaklumkan pemilik platform tentang bayaran balik di kaunter yang terhutang oleh pusat",
   "srv.dig.noRecipient.alert": "Ringkasan bayaran balik harian platform tidak dapat dihantar kepada sesiapa",
   "srv.dig.noRecipient.detail": "Ringkasan harian bayaran balik kaunter dan bayaran untuk disemak bagi {day} tidak dihantar: tiada akaun pemilik platform yang mempunyai alamat e-mel. Berikan alamat kepada akaun pemilik platform; senarai setiap pusat masih menyimpan segala-galanya.",
+  "srv.vis.pay.evidence": "Bayaran {ref} di {venue} meminta {amount}. Penerimaan wang dalam akaun dan mata wang yang betul belum disahkan. Jangan anggap jumlah diminta telah diterima atau boleh dibayar balik; siasat gerbang. Item ini kekal terbuka sehingga bukti yang boleh dipercayai diterima.",
 };
 
 export default ms;

@@ -291,6 +291,7 @@ const zh: Record<keyof typeof en, string> = {
   "sch.kind.booking": "预订",
   "sch.kind.offer": "保留",
   "sch.kind.move": "调整",
+  "sch.kind.recruitment": "组队临时保留",
   "sch.kind.class": "课程",
   "sch.kind.block": "封场",
   "sch.kind.outage": "停用",

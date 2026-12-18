@@ -1520,4 +1520,12 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "Something already booked falls outside those hours. Move or cancel it first, then save again.": "Ada tempahan yang sudah dibuat di luar waktu itu. Pindahkan atau batalkannya dahulu, kemudian simpan semula.",
   "Those special hours are not set.": "Waktu khas itu tidak ditetapkan.",
   "Leave contact details, links and certificate or identity numbers out of specialities and qualifications: customers see them.": "Jangan masukkan butiran hubungan, pautan dan nombor sijil atau pengenalan dalam kepakaran dan kelayakan: pelanggan dapat melihatnya.",
+  "Choose how the counter payment was received before marking this recruitment booking paid.": "Pilih cara bayaran di kaunter diterima sebelum menandakan tempahan pengambilan pemain ini sebagai dibayar.",
+  "This recruitment booking's payment hold has ended. Check availability and make a new booking instead.": "Tempoh pegangan bayaran bagi tempahan pengambilan pemain ini telah tamat. Semak kekosongan dan buat tempahan baharu.",
+  "An online payment for this recruitment booking is open or awaiting verification. Check the payment before taking money at the counter.": "Bayaran dalam talian untuk tempahan pengambilan pemain ini masih dibuka atau menunggu pengesahan. Semak bayaran sebelum menerima wang di kaunter.",
+  "This counter payment confirmed a recruitment hold. Do not undo it as an unpaid booking; ask a manager to correct or cancel it.": "Bayaran di kaunter ini telah mengesahkan pegangan pengambilan pemain. Jangan kembalikannya kepada tempahan belum dibayar; minta pengurus membetulkan atau membatalkannya.",
+  "The amount due has changed or was not confirmed. Refresh the booking and confirm the current counter payment amount.": "Jumlah yang perlu dibayar telah berubah atau belum disahkan. Muat semula tempahan dan sahkan jumlah bayaran di kaunter semasa.",
+  "expectedCounterCents must be a positive whole number.": "expectedCounterCents mestilah nombor bulat positif.",
+  "A payment dispute for this booking needs reconciliation before collecting again.": "Pertikaian bayaran bagi tempahan ini perlu diselaraskan sebelum menerima bayaran lagi.",
+  "This payment has a dispute awaiting reconciliation. Check the gateway before refunding.": "Bayaran ini mempunyai pertikaian yang menunggu penyelarasan. Semak gerbang pembayaran sebelum memulangkan wang.",
 };

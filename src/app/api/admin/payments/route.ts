@@ -26,11 +26,13 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  const { code, seriesCode, paid, via } = (body ?? {}) as Record<string, unknown>;
+  const { code, seriesCode, paid, via, expectedCounterCents } = (body ?? {}) as Record<string, unknown>;
   // How the desk took the money: cash, DuitNow QR, a transfer or a card terminal.
   if (via !== undefined && via !== null && !COUNTER_METHODS.includes(via as CounterMethod))
     return NextResponse.json({ error: `via must be one of ${COUNTER_METHODS.join(", ")}.` }, { status: 400 });
   const method = (via ?? null) as CounterMethod | null;
+  if (expectedCounterCents !== undefined && (typeof expectedCounterCents !== "number" || !Number.isSafeInteger(expectedCounterCents) || expectedCounterCents <= 0))
+    return NextResponse.json({ error: "expectedCounterCents must be a positive whole number." }, { status: 400 });
 
   if (typeof seriesCode === "string" && seriesCode.trim() !== "") {
     const venueIds = await getVenueIdsForSeriesCode(seriesCode);
@@ -64,11 +66,11 @@ export async function POST(req: NextRequest) {
 
   // Paid, the way staff said (lib/counter-pay.ts): the same payment as *In & paid* and an extension paid for.
   if (paid && method) {
-    const taken = await takeCounterPayment(admin, venueId, code, method);
+    const taken = await takeCounterPayment(admin, venueId, code, method, undefined, expectedCounterCents as number | undefined);
     if (!taken.ok) return refusal(taken);
     return NextResponse.json({ booking: taken.booking });
   }
-  const result = await setPaymentStatus(code, paid, method, admin.role, admin);
+  const result = await setPaymentStatus(code, paid, method, admin.role, admin, venueId, expectedCounterCents as number | undefined);
   if (!result.ok) return refusal(result);
   await logAction(admin, {
     venueId,

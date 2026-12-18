@@ -87,7 +87,7 @@ time, not of storing it.
 
 | Column | Meaning |
 | ------ | ------- |
-| `kind` | `booking`, `offer`, `class`, `block`, `outage`, `move` (an open game's proposed new time) or `approval` (a slot held for an [approval application](../features/activities.md#registering-online-for-approval), migration 0114), with exactly the matching `booking_id`, `waitlist_id`, `class_id`, `block_id`, `outage_id`, `move_id` or `approval_id` |
+| `kind` | `booking`, `offer`, `class`, `block`, `outage`, `move` (an open game's proposed new time) or `approval` (a slot held for an [approval application](../features/activities.md#registering-online-for-approval), migration 0114), or `recruitment` (staged group recruitment hold, migration 0535), with exactly the matching `booking_id`, `waitlist_id`, `class_id`, `block_id`, `outage_id`, `move_id`, `approval_id` or `recruitment_hold_id` |
 | `court_id`, `venue_id` | What was claimed; a trigger (`claims_belong`) refuses a court of another venue, a space the court does not cover, places on an exclusive court and spaces on a shared one |
 | `space_id` or `places` | One claim per space for an exclusive court; one claim with a number of places for a shared facility |
 | `during` | The time sold or held |
@@ -95,7 +95,7 @@ time, not of storing it.
 | `separation_before`, `separation_after` | The minimum separation the claim keeps, as it was when made (0 to 240 minutes; 0 for claims made before migration 0118) |
 | `facility_wide` | Made on a shared facility turned over whole (migration 0131): `occupied` is `during`, `buffer_before`/`buffer_after` are the setup and cleaning the whole facility needs, and the separation is kept by the whole facility; false for every claim made before |
 | `active` | Cancelling, releasing or expiring a claim sets it false; the row stays for history |
-| `expires_at` | When a waiting-list offer, a proposed move or an approval application's hold lapses (an `approval` claim always has one) |
+| `expires_at` | When a waiting-list offer, a proposed move, an approval application's hold or a recruitment hold lapses (`approval` and `recruitment` claims always have one) |
 
 - **Exclusive space**: `EXCLUDE USING gist (int4range(space_id, space_id,
   '[]') WITH &&, occupied WITH &&) WHERE (active AND space_id IS NOT NULL)`.

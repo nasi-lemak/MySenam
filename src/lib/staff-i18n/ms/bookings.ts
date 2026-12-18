@@ -291,6 +291,7 @@ const ms: Record<keyof typeof en, string> = {
   "sch.kind.booking": "tempahan",
   "sch.kind.offer": "tawaran",
   "sch.kind.move": "pindahan",
+  "sch.kind.recruitment": "pegangan sementara kumpulan",
   "sch.kind.class": "kelas",
   "sch.kind.block": "sekatan",
   "sch.kind.outage": "gangguan",

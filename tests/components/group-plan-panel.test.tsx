@@ -6,6 +6,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push:
 
 import { GroupPlanPanel } from "../../src/components/GroupPlanPanel";
 import { LanguageProvider } from "../../src/components/Language";
+import type { OwnerRecruitmentView } from "../../src/lib/group-plan-recruitment-view";
 import type { GroupPlanView } from "../../src/lib/group-plans";
 import type { GroupPlanInterestView } from "../../src/lib/group-plan-interest";
 import type { CourtProposalView } from "../../src/lib/group-plan-court";
@@ -42,7 +43,7 @@ const booked: CourtProposalView = {
 };
 const suggested: CourtProposalView = { ...booked, state: "proposed", path: "/venue/7?court=2", calendarAvailable: false, venueAddress: null, arrivalPath: null };
 const changed: CourtProposalView = { ...booked, state: "unavailable", calendarAvailable: false, venueAddress: null, arrivalPath: null };
-const show = (p: GroupPlanView, proposal: CourtProposalView | null = null, extra: { paymentShare?: GroupPlanPaymentShareView; bookingReady?: boolean; interest?: GroupPlanInterestView | null } = {}) =>
+const show = (p: GroupPlanView, proposal: CourtProposalView | null = null, extra: { paymentShare?: GroupPlanPaymentShareView; bookingReady?: boolean; interest?: GroupPlanInterestView | null; recruitment?: OwnerRecruitmentView } = {}) =>
   render(<LanguageProvider locale="en"><GroupPlanPanel plan={p} proposal={proposal} {...extra}><p>Follow switch</p></GroupPlanPanel></LanguageProvider>);
 const whatsappText = (name = "Share on WhatsApp") => new URL((screen.getByRole("link", { name }) as HTMLAnchorElement).href).searchParams.get("text")!;
 const nextStep = () => within(screen.getByTestId("plan-organiser")).getByRole("heading", { level: 2 }).textContent;
@@ -321,5 +322,27 @@ describe("each stage's one next action", () => {
     expect(screen.getByRole("status").textContent).toBe("This plan's date has passed.");
     expect(screen.queryByRole("link", { name: "Share on WhatsApp" })).toBeNull();
     expect(within(screen.getByTestId("plan-organiser")).queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+describe("private recruitment controls", () => {
+  const held: OwnerRecruitmentView = {
+    request: { requestId: 1, venueId: 7, venueName: "Arena", courtId: 2, courtName: "Court 2",
+      date: "2027-03-01", startMin: 1080, endMin: 1140, minutes: 30, state: "held",
+      requestExpiresAtMs: Date.now() + 600_000, grantExpiresAtMs: Date.now() + 1_800_000 },
+    candidate: null, checkout: null, bookingCode: null, bookingState: null, used: true,
+  };
+  it("never displays the organiser's recruitment grant to a friend", () => {
+    show(plan({ closed: true, selected: 0 }), suggested, { recruitment: held });
+    expect(screen.queryByTestId("recruitment-owner")).toBeNull();
+    expect(screen.queryByText("Court temporarily held")).toBeNull();
+  });
+  it("replaces the ordinary court checkout while a hold is active", () => {
+    show(plan({ owner: true, closed: true, selected: 0 }), suggested, { recruitment: held });
+    expect(screen.getByTestId("recruitment-owner")).toBeTruthy();
+    expect(screen.getByText("Court temporarily held")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Book this court" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Continue to payment" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Release court" })).toBeTruthy();
   });
 });

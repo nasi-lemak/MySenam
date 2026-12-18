@@ -5,6 +5,27 @@ each guarantee is proven. The decision behind it is
 [ADR 0002](decisions/0002-database-enforced-concurrency.md); the booking rules
 themselves are in [booking](../features/booking.md).
 
+A [staged recruitment conversion](../features/group-planning.md#recruitment-checkout-conversion-staged-not-enabled)
+uses the same transaction and shared-space locks. The venue, plan and request
+are locked and the grant terminal transition, claim replacement, payment
+hold and retry pointer commit together; a failure rolls them back. The
+deferred completion constraint rejects a conversion with no booking. The
+new case in `tests/group-plan-recruitment-capacity.test.ts` exercises two
+submissions, but the case has not been executed and PGlite's one connection
+would not prove a production race. Independent-connection conversion versus
+approval, release, ordinary booking, outage and payment expiry remains a
+pre-activation verification requirement.
+
+For a converted payment, migration 0605 and `settleOnce` keep the payment
+claim, booked payment/deposit, cleared hold, received amount and excess
+refund liability in the same transaction. Retry-local result arrays and
+flags are reset on each serializable attempt. Only the committed winner
+dispatches confirmation; normal cancellation and expiry remain the booking
+authority, even if a paid callback reports an earlier timestamp. Synthetic
+concurrent callback coverage is authored but not executed. Independent
+connection tests (payment vs expiry/cancellation, two distinct page
+payments) and provider page creation/recovery still need verification.
+
 ## Mechanisms
 
 - **Serializable transactions.** On Postgres every `withTransaction` runs

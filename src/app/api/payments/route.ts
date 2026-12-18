@@ -4,6 +4,7 @@ import { refusal } from "@/lib/api";
 import { phoneForLink } from "@/lib/booking-access";
 import { refuse } from "@/lib/entitlements";
 import { startBookingPayment } from "@/lib/payments";
+import { storefrontForRequest } from "@/lib/storefront";
 import { MAX_SERIES_WEEKS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +46,8 @@ export async function POST(req: NextRequest) {
   }
 
   // `deposit: true` for the venue's deposit only, where it takes one.
-  const result = await startBookingPayment({ codes: list as string[], phone: phone as string, deposit: deposit === true });
+  const storefront = await storefrontForRequest(req);
+  const result = await startBookingPayment({ codes: list as string[], phone: phone as string, deposit: deposit === true, venueScope: storefront?.venueIds });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  return NextResponse.json({ url: result.url, amount: result.amount, deposit: result.deposit === true });
+  return NextResponse.json({ url: result.url, amount: result.amount, deposit: result.deposit === true }, { headers: { "Cache-Control": "private, no-store" } });
 }

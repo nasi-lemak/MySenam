@@ -54,6 +54,7 @@ interface Dispute {
   payment_intent?: string | null;
   charge?: string | null;
   amount: number;
+  currency?: string | null;
   reason?: string;
   status: string;
   evidence_details?: { due_by?: number | null };
@@ -400,6 +401,7 @@ export const stripe: PaymentGateway = {
             disputeId: dispute.id,
             paymentRef,
             amountMinor: dispute.amount,
+            currency: dispute.currency ?? null,
             reason: dispute.reason ?? "general",
             status: dispute.status,
             dueBy: due ? new Date(due * 1000).toISOString() : null,

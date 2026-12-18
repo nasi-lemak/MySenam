@@ -3,6 +3,7 @@ import type { Turnover } from "./booking-rules";
 import { LATEST_MINUTE, freeWithin, instantOf, merge, minuteOfDay, overlaps, rangeLiteral, type Span } from "./interval";
 import { READ_THROUGH_DAYS } from "./claims-archive";
 import { sweepExpiredHolds } from "./ladder-hold-sweep";
+import { expireRecruitmentGrants, releaseRecruitmentClaimSource } from "./recruitment-release-db";
 
 /**
  * Claims: everything that occupies a court's time, as exact intervals
@@ -18,7 +19,7 @@ import { sweepExpiredHolds } from "./ladder-hold-sweep";
  * to have kept a conflict out.
  */
 
-export type ClaimKind = "booking" | "offer" | "class" | "block" | "outage" | "move" | "approval";
+export type ClaimKind = "booking" | "offer" | "class" | "block" | "outage" | "move" | "approval" | "recruitment";
 
 /** What a claim belongs to. */
 export type ClaimSource =
@@ -30,7 +31,9 @@ export type ClaimSource =
   /** A proposed new time for an open game's booking, held while its players answer (lib/game-moves.ts). */
   | { kind: "move"; moveId: number }
   /** A slot asked for with an approval request, held while it is reviewed (lib/approvals.ts). */
-  | { kind: "approval"; approvalId: number };
+  | { kind: "approval"; approvalId: number }
+  /** Staged source: a finite, unbooked recruitment hold, not a booking. */
+  | { kind: "recruitment"; recruitmentHoldId: number };
 
 /**
  * What a claim keeps around its time (docs/architecture/booking-time-model.md#buffers-separation-and-operational-time).
@@ -141,6 +144,7 @@ const SOURCE_COLUMN: Record<ClaimKind, string> = {
   outage: "outage_id",
   move: "move_id",
   approval: "approval_id",
+  recruitment: "recruitment_hold_id",
 };
 const sourceId = (s: ClaimSource): number =>
   s.kind === "booking"
@@ -155,7 +159,9 @@ const sourceId = (s: ClaimSource): number =>
             ? s.moveId
             : s.kind === "approval"
               ? s.approvalId
-              : s.outageId;
+              : s.kind === "recruitment"
+                ? s.recruitmentHoldId
+                : s.outageId;
 
 /**
  * Claim `span` of business day `date` on a court for `source`: each of its
@@ -185,6 +191,9 @@ export async function claim(input: {
   /** Only these of the court's spaces (a proposed move beside a booking that already holds the rest). */
   onlySpaces?: number[];
 }): Promise<void> {
+  if (input.source.kind === "recruitment" &&
+      (input.court.capacity !== 1 || !input.expiresAt || input.openEnded || input.onlySpaces !== undefined))
+    throw new Error("Recruitment holds require a finite whole-court claim with an expiry");
   const db = getDb();
   const sepBefore = input.separationBefore ?? 0;
   const sepAfter = input.separationAfter ?? 0;
@@ -269,6 +278,7 @@ async function tryTwice(insert: () => Promise<unknown>, courtId: number): Promis
  * a booking being cancelled for a day to come never reads it.
  */
 export async function release(source: ClaimSource): Promise<number> {
+  if (source.kind === "recruitment") return releaseRecruitmentClaimSource(source.recruitmentHoldId);
   const db = getDb();
   const done = await db.prepare(`UPDATE claims SET active = false WHERE ${SOURCE_COLUMN[source.kind]} = ? AND active`).run(sourceId(source));
   if (done.changes === 0)
@@ -284,6 +294,7 @@ export async function releaseBooking(bookingId: number): Promise<void> {
 
 /** Remove a source's claims altogether, to claim again (a moved booking, a narrowed block). */
 export async function unclaim(source: ClaimSource): Promise<void> {
+  if (source.kind === "recruitment") throw new Error("Recruitment grants must be released, not unclaimed");
   const db = getDb();
   const done = await db.prepare(`DELETE FROM claims WHERE ${SOURCE_COLUMN[source.kind]} = ?`).run(sourceId(source));
   // As for `release`: only a source with nothing live can have archived claims.
@@ -291,12 +302,13 @@ export async function unclaim(source: ClaimSource): Promise<void> {
 }
 
 /**
- * Waiting-list offers, proposed moves and approval requests' holds past their time stop holding anything, and so does a ladder's hold of court
+ * Waiting-list offers, proposed moves, approval requests and recruitment holds past their time stop holding anything, and so does a ladder's hold of court
  * time that its players did not confirm in time (ADR 0048: its block claims carry the confirm-by moment as their `expires_at`; the hold and its
  * blocks are let go here, so the court is free for whoever it refused).
  */
 export async function releaseExpiredOffers(courtId?: number): Promise<number> {
   const holds = (await sweepExpiredHolds()).length;
+  const recruitment = await expireRecruitmentGrants(courtId);
   const done = await getDb()
     .prepare(
       `UPDATE claims SET active = false
@@ -304,7 +316,7 @@ export async function releaseExpiredOffers(courtId?: number): Promise<number> {
           ${courtId === undefined ? "" : "AND (court_id = ? OR space_id IN (SELECT space_id FROM court_spaces WHERE court_id = ?))"}`
     )
     .run(...(courtId === undefined ? [] : [courtId, courtId]));
-  return done.changes + holds;
+  return done.changes + holds + recruitment;
 }
 
 /** Something holding a court's time on a day, in that day's minutes. */
@@ -385,6 +397,7 @@ export async function occupantsOn(
     waitlist_id: number | null;
     move_id: number | null;
     approval_id: number | null;
+    recruitment_hold_id: number | null;
     places: number | null;
     lo: number;
     hi: number | null;
@@ -398,7 +411,7 @@ export async function occupantsOn(
   };
   // Moments as epoch milliseconds: numbers are much quicker to read than timestamps.
   const ms = (e: string) => `(extract(epoch FROM ${e}) * 1000)::float8`;
-  const cols = `c.kind, c.court_id, c.booking_id, c.class_id, c.block_id, c.outage_id, c.waitlist_id, c.move_id, c.approval_id, c.places,
+  const cols = `c.kind, c.court_id, c.booking_id, c.class_id, c.block_id, c.outage_id, c.waitlist_id, c.move_id, c.approval_id, c.recruitment_hold_id, c.places,
     ${ms("lower(c.during)")} AS lo, ${ms("upper(c.during)")} AS hi, ${ms("lower(c.occupied)")} AS olo, ${ms("upper(c.occupied)")} AS ohi,
     c.buffer_before, c.buffer_after, c.separation_before, c.separation_after, c.facility_wide`;
   const live = "c.active AND (c.expires_at IS NULL OR c.expires_at > now())";
@@ -443,7 +456,7 @@ export async function occupantsOn(
   const seen = new Set<string>();
   for (const r of rows) {
     const court = byId.get(r.for_court)!;
-    const key = `${r.for_court}|${r.kind}|${r.booking_id ?? r.class_id ?? r.block_id ?? r.outage_id ?? r.waitlist_id ?? r.move_id ?? r.approval_id}|${r.lo}`;
+    const key = `${r.for_court}|${r.kind}|${r.booking_id ?? r.class_id ?? r.block_id ?? r.outage_id ?? r.waitlist_id ?? r.move_id ?? r.approval_id ?? r.recruitment_hold_id}|${r.lo}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const z = zoneOf(court.venueId);

@@ -919,7 +919,7 @@ export function BookingsTab({
     }
   }
 
-  async function togglePaid(code: string, paid: boolean, via?: CounterMethod) {
+  async function togglePaid(code: string, paid: boolean, via?: CounterMethod, expectedCounterCents?: number) {
     setError(null);
     setPaying(null);
     if (!paid && !(await ask({ title: t("bk.unpaidConfirm", { code }), confirmLabel: t("bk.unpaidGo"), cancelLabel: t("c.neverMind") }))) return;
@@ -927,7 +927,7 @@ export function BookingsTab({
       const res = await fetch("/api/admin/payments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, paid, via }),
+        body: JSON.stringify({ code, paid, via, expectedCounterCents }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("bk.paymentFailed")));
@@ -1178,7 +1178,7 @@ export function BookingsTab({
     failure: null,
     readAt,
     dismissFailure: () => setFailure(null),
-    togglePaid: (code: string, paid: boolean, via?: CounterMethod) => whilePending(`pay:${code}`, () => togglePaid(code, paid, via)),
+    togglePaid: (code: string, paid: boolean, via?: CounterMethod, expectedCounterCents?: number) => whilePending(`pay:${code}`, () => togglePaid(code, paid, via, expectedCounterCents)),
     toggleCheckIn: (code: string, out: boolean) => whilePending(`in:${code}`, () => toggleCheckIn(code, out)),
     toggleNoShow: (code: string, noShow: boolean) => whilePending(`noshow:${code}`, () => toggleNoShow(code, noShow)),
     markPerson,
@@ -2111,7 +2111,7 @@ interface Act {
   /** When the day was last read: kit still out past its booking's end by then is *Overdue*. */
   readAt: number;
   dismissFailure: () => void;
-  togglePaid: (code: string, paid: boolean, via?: CounterMethod) => void;
+  togglePaid: (code: string, paid: boolean, via?: CounterMethod, expectedCounterCents?: number) => void;
   toggleCheckIn: (code: string, out: boolean) => void;
   toggleNoShow: (code: string, noShow: boolean) => void;
   markPerson: (code: string, placeId: number, mark: "arrived" | "no_show" | "clear") => void;
@@ -2275,11 +2275,13 @@ function RowPanel({ b, act }: { b: AdminBookingRow; act: Act }) {
                 >
                   {t("fd.ext.owed")}
                 </button>
-                <MethodPicker
-                  label={ext.quote.breakdown?.arrangement === "partPaid" ? t("fd.ext.restAs", { amount: money(ext.quote.breakdown.outstanding) }) : t("fd.ext.paidAs")}
-                  onPick={(via) => act.extend(b, ext.minutes!, via)}
-                  onCancel={act.closeExtend}
-                />
+                {!b.recruitmentCheckout && (
+                  <MethodPicker
+                    label={ext.quote.breakdown?.arrangement === "partPaid" ? t("fd.ext.restAs", { amount: money(ext.quote.breakdown.outstanding) }) : t("fd.ext.paidAs")}
+                    onPick={(via) => act.extend(b, ext.minutes!, via)}
+                    onCancel={act.closeExtend}
+                  />
+                )}
               </div>
             </div>
           )}
@@ -2659,7 +2661,7 @@ function PaymentChip({ b, act }: { b: AdminBookingRow; act: Act }) {
   const clock = useStaffClock();
   if (b.status !== "confirmed") return <span className="text-xs text-slate-500">—</span>;
   // Held for payment online: it goes by itself if not paid in time.
-  if (b.paymentStatus === "unpaid" && b.holdUntil)
+  if (b.paymentStatus === "unpaid" && b.holdUntil && !b.recruitmentCheckout)
     return (
       <span
         title={t("bk.heldTitle")}
@@ -2696,15 +2698,34 @@ function PaymentChip({ b, act }: { b: AdminBookingRow; act: Act }) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1">
         <MethodPicker
-          label={series ? t("bk.seriesPaidBy", { series: b.seriesCode ?? "" }) : t("bk.paidBy")}
-          onPick={(via) => (series ? act.paySeries(b.seriesCode!, via) : act.togglePaid(b.code, true, via))}
+          label={series ? t("bk.seriesPaidBy", { series: b.seriesCode ?? "" }) : b.recruitmentCheckout ? t("bk.due", { amount: money(b.totalPrice - b.sharesPaid) }) : t("bk.paidBy")}
+          onPick={(via) => (series ? act.paySeries(b.seriesCode!, via) : act.togglePaid(b.code, true, via, b.recruitmentCheckout ? Math.round((b.totalPrice - b.sharesPaid) * 100) : undefined))}
           onCancel={() => act.setPaying(null)}
         />
         {/* Or with passes: one for the booking, or each person's own for their place. Not a booking with extras. */}
-        {!series && !b.addons?.length && <CounterPassPay code={b.code} act={act} />}
+        {!series && !b.recruitmentCheckout && !b.addons?.length && <CounterPassPay code={b.code} act={act} />}
       </span>
     );
   }
+  if (!paid && b.recruitmentCheckout && b.holdUntil)
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1">
+        <span className={`${CHIP} bg-amber-50 text-amber-700 ring-1 ring-amber-200`} title={t("bk.heldTitle")}>
+          {t("bk.heldTill", { time: clock.time(b.holdUntil, b.venueId) })}
+        </span>
+        <button type="button" className={`${CHIP} bg-amber-100 text-amber-700 hover:bg-amber-200`} onClick={() => act.setPaying(b.code)}>
+          {t("bk.due", { amount: money(b.totalPrice - b.sharesPaid) })}
+        </button>
+      </span>
+    );
+  if (!paid && b.recruitmentCheckout) return (
+    <button type="button" className={`${CHIP} bg-amber-100 text-amber-700 hover:bg-amber-200`} onClick={() => act.setPaying(b.code)}>
+      {t("bk.due", { amount: money(b.totalPrice - b.sharesPaid) })}
+    </button>
+  );
+  // Do not present a simple undo for an initial counter-confirmed recruitment hold.
+  if (paid && b.recruitmentCheckout && (b.depositPaid ?? 0) <= 0)
+    return <span className={`${CHIP} bg-emerald-100 text-emerald-700`}>{`✓ ${b.paidVia ? shortVia(t)[b.paidVia] : t("bk.paidShort")}`}</span>;
   return (
     <button
       onClick={() => (paid ? act.togglePaid(b.code, false) : act.setPaying(b.code))}
@@ -2972,7 +2993,7 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
       </button>
     );
   // Unpaid, with something to take at the counter: in and paid (how, as staff say), or in and paid later, in one tap more.
-  const owes = b.paymentStatus !== "paid" && b.totalPrice > 0 && !b.holdUntil && !b.accountName;
+  const owes = !b.recruitmentCheckout && b.paymentStatus !== "paid" && b.totalPrice > 0 && !b.holdUntil && !b.accountName;
   if (owes && act.checkingIn === b.code)
     return (
       <span className="inline-flex flex-wrap items-center gap-1" title={t("fd.in.title")}>

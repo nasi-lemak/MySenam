@@ -750,6 +750,11 @@ async function staleReason(message: OutboxMessage): Promise<string | null> {
       new Date(current.share_payment_deadline).getTime() === Number(shareDeadline[2])
       ? null : "Not sent: the game payment window changed, ended or is no longer payable.";
   }
+  if (message.dedupeKey?.startsWith("recruitment-notice:")) {
+    const { recruitmentNoticeStillAllowed } = await import("./group-plan-recruitment-notices");
+    return message.channel === "email" && await recruitmentNoticeStillAllowed(message.dedupeKey, message.recipient)
+      ? null : "Not sent: the recruitment decision changed, the owner or verified address changed, or recruitment is unavailable.";
+  }
   if (message.dedupeKey?.startsWith("groupplan-notice:")) {
     const { groupPlanNoticeStillAllowed } = await import("./group-plan-notices");
     return message.channel === "email" && await groupPlanNoticeStillAllowed(message.dedupeKey, message.recipient)

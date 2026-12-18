@@ -240,6 +240,390 @@ organiser lost) and the ones it follows.
 | Revisions | Every change carries the plan's revision; a page left open across a restart is refused and asked to refresh |
 | Courts suggested or shown | Public, listed venues only; whole courts sold by time (no shared-places resource, game-sold lane or lane given on arrival, nothing needing a sign-off); on a venue's own storefront, only its venues |
 
+## Recruitment hold preferences (not active)
+
+The plan itself reserves nothing, and an open game still requires a standing
+booking. A future recruitment hold would reserve a public, paid, whole timed
+court separately from a booking, without a promise that a player will pay or
+that the host will be reimbursed. A venue manager may record proposed bounds
+under Online payments, beside (but distinct from) the ordinary pay-to-hold
+settings. It is clearly labelled inactive; the default is no preference.
+Only managers of that venue may read or save its preference. The settings do
+not approve a slot and neither a request nor an environment setting can turn
+the feature on.
+
+The candidate rules in `src/lib/recruitment-hold-policy.ts` are provisional
+until reviewed:
+
+- An upcoming unbooked proposal on the organiser's own current plan, from
+  an account with confirmed email; only an ordinary whole paid court with
+  live availability and an online-pay-to-hold checkout. No free, shared,
+  private, approval-only, arrival-assigned or game-priced inventory.
+- Separate manager approval of that exact proposal, not merely saving a
+  venue preference. The proposed maximum duration is 15–120 whole minutes;
+  the venue can select a maximum of 1–3 simultaneous holds and a resale
+  window of 120–1440 minutes before session start.
+- At most one capacity hold over the life of a plan, one active hold per
+  organiser across venues and one new hold per organiser per 24 hours,
+  including holds they let lapse or release. No automatic extension.
+- Expire at the earliest of requested duration, plan expiry or the resale
+  window before start, rounded down to whole minutes. Refuse if fewer than
+  15 minutes remain. Never treat this calculation as a claim of capacity.
+
+The preference editor alone creates no approval, request or claim. The
+staged integrated writer below validates these facts and bounds transactionally
+against the real inventory, using the existing [claims constraints](../architecture/booking-concurrency.md#mechanisms),
+while coordinating with competing bookings and the venue's current policy.
+A real capacity hold must use a dedicated expiring claim rather than an
+artificial confirmed booking. Checkout must convert only its own live
+claim through the ordinary, server-priced booking and payment rules, without
+a release/reacquire race; expiration, cancellation or changed proposals
+must relinquish capacity without creating a charge. Neither interest nor
+date votes qualify as payment consent. Review expiry/sweep, buffer and
+linked-court handling, venue closure, privacy, caps, staff release and
+late/duplicate payments; require fresh venue approval on rollout and run
+both database engines and mobile journeys before activating anything.
+
+## Recruitment holds (staged, not enabled)
+
+A group plan, an interest check or its votes still reserve nothing. Migration
+0535 adds a private source for finite, exclusive-court recruitment claims in
+the same capacity ledger as normal bookings. The claims use the regular space
+locks, exclusion and buffer rules; when the expiry passes they are no longer
+shown as occupying time and the expiry sweep or conflicting booking releases
+them. A hold has no booking code, payment, game or player contact details, and
+does not entitle anyone to check in. Staff see a generic temporary hold, not
+the plan token or host's identity. The source binds the exact court, interval,
+expiry and plan owner, with at most one record for the lifetime of a plan.
+
+This is infrastructure only, with no customer or staff approval route or live
+rollout; the internal approval-to-claim adapter is described below. Before activation, the approval and checkout transactions must
+revalidate the current plan revision, venue opt-in, exact manager-approved
+slot, public whole paid court eligibility, the host and venue quotas, the
+global cooldown and resale window, and online pay-to-hold checkout. The
+ordinary checkout converts to a time-limited, unconfirmed ordinary payment
+hold, never a booking standing without its required payment or a platform
+financial guarantee. The staged checkout adapter is described below;
+payment failures and late-payment recovery remain to be verified. The database fixtures in
+`tests/group-plan-recruitment-claims.test.ts` cover the staged capacity
+source; PostgreSQL and PGlite verification is still required.
+
+## Recruitment approval and quota fencing (staged, not enabled)
+
+A host explicitly requests a hold for the exact currently proposed court,
+date and interval. The private request expires after at most 30 minutes;
+it occupies no time and uses no grant allowance. Each changed proposal,
+including a change back to its former time, advances its separate generation
+so a prior request cannot be approved. A freshly authenticated manager at
+that venue must approve the exact request. Before recording a grant the
+transaction checks verified ownership, expiry, current unbooked proposal,
+current venue opt-in and bounds, available ordinary paid exclusive court
+and active online pay-to-hold. It clips the grant to the venue's resale
+window and plan expiry.
+
+The grant transaction writes account and venue fences in that order to
+serialize competing approvals. It checks one lifetime grant per plan, one
+live grant across venues per host, each venue's configured simultaneous
+limit (one to three), and a 24-hour cross-venue account cooldown. Its
+watermark survives plan deletion; account erasure removes it. The integrated
+capacity adapter writes the real shared-ledger claim in that transaction:
+a failed adapter rolls back approval and cooldown. It may not perform
+external side effects. Requests and approval records are not public; an owner
+export excludes the share token and manager identifier.
+
+No customer or staff route is enabled in this draft. The internal release
+lifecycle and checkout adapter are described below. The approval list,
+customer/manager interface, gateway settlement/recovery verification, retention
+review, independent migration integration and real PostgreSQL race
+verification remain prerequisites.
+The approval tests substitute policy and eligibility, but now exercise the
+real capacity adapter in the database. They do not make payments or bookings.
+
+## Integrated recruitment grant (staged, not enabled)
+
+The exact-slot manager-approval transaction now calls the ordinary claim writer
+for the selected court with that activity's real operational buffers and
+separation. An additive foreign key binds every recruitment hold to the
+manager-approved request's plan, owner, venue, court, recovery revision,
+interval and grant timestamps. Before approval commits the transaction
+verifies that every space of the court has an active claim. A false return,
+no-op writer, database conflict or other failure rolls back both grant and
+cooldown. A real claim cannot be made by requesting approval alone.
+
+Exact-court eligibility is checked from the ordinary public booking policy,
+quote, advance window, approval requirements and occupancy; choosing a
+different cheaper court is not a substitute. Shared-place, game-sold,
+arrival-assigned, class-only, per-player, hired, free, private and
+approval-required resources are excluded at this stage. No payments,
+bookings or game access are created. Both readiness constants remain false.
+
+Before activation: manager/host routes and interfaces, checkout and late
+payment/refund handling verification, abuse throttling,
+and real database and browser verification. See the [roadmap](../roadmap/roadmap.md).
+
+## Recruitment release and waitlist recovery (staged, not enabled)
+
+Migration 0603 gives an unapproved request a terminal withdrawal or decline;
+a manager's decline is final for the same proposal generation. An approved
+grant can be withdrawn by its authenticated owner or a freshly authorized
+venue manager. Duplicate release is idempotent; the consumed plan and
+24-hour cooldown remain consumed. No booking, charge, refund, or payment
+obligation is created. The scheduler prunes expired cooldown watermarks.
+
+Expiry (including an ordinary checkout's lazy expiry sweep), proposal
+generation changes, shortened plan expiry, date closure, venue opt-out or
+unavailability, payment account removal/disablement, overlapping court
+outages and changes to a whole court's linked parts end the affected grant.
+The grant's release reason, deactivation of its live/archived claims, and
+deduplicated court/day work for the existing waitlist commit together.
+A plan/account deletion cascades to inventory and also queues court/day
+work without a personal identifier; a released grant cannot be revived.
+
+The scheduler processes up to 100 due court/day entries per run with
+the normal eligibility and offer writer. It retries still-waiting future
+entries after 15 minutes; another successful release makes the day due again.
+Ordinary bookings can take free inventory before the scheduler offers it;
+this does not introduce an exclusive priority guarantee. Adjacent business
+days affected by turnover or overnight intervals, arbitrary court configuration
+edits, cross-connection lock contention, and recovery after migration
+require further verification before activation. The regression fixtures
+are authored but not executed.
+
+## Recruitment checkout conversion (staged, not enabled)
+
+The authenticated organiser can internally hand the exact active grant
+to the ordinary booking engine, not to a separate provider or shared-money
+ledger. The server rechecks account/phone, current proposal generation and
+range, full court spaces, current venue policy and online pay-to-hold,
+ordinary access, house rules, unpaid limits, safety and the current waiver
+(already signed if required). The organiser supplies an explicitly accepted
+total in cents; the ordinary booking price is authoritative. A changed or
+zero price, refused booking or missing capacity rolls back the whole
+handoff. No network operation takes place inside it.
+
+Migration 0604 records the terminal conversion and its one booking ID,
+replaces provisional claims with ordinary booking claims under the venue,
+plan, request and space locks, and writes the payment hold and confirmation
+owed record in the same transaction. The ordinary waitlist has no free
+space from conversion. A deferred constraint refuses a terminal conversion
+with no link, and the link writer checks the exact ordinary held booking.
+A retry by the same host returns the same booking and payment status, even
+if that booking has expired or been cancelled; it never restarts the timer
+or grants another booking. A lost/erased booking cannot be replaced by
+replaying the grant. Deleting the plan does not cancel the actual booking.
+
+The ordinary initial hold and one payment-page extension cannot overrun the
+approved resale floor (or a stricter current floor); the deadline belongs
+to the booking independently of the plan. A new gateway page must fit the
+full normal payment-page duration with a one-minute margin. Near the cutoff
+only an otherwise reusable page is allowed. The venue's own required
+payment or deposit determines when it stands. Remaining balance is the
+booker's responsibility under normal terms, not a payout to the host or a
+platform guarantee. The existing game and split restrictions refuse
+unpaid held bookings, and the unpaid hold cannot confirm the shared plan.
+Ordinary expiry cancels it and releases the booking for the waitlist.
+
+This adapter and the gated private customer and manager routes below are
+staged; neither readiness flag is switched on. No user-facing UI is exposed.
+The route uses session authority and storefront scope, explicit current
+booking terms and accepted price, rate limiting and private response filtering. Verify migrations 0604–0605 on PGlite and PostgreSQL, real
+separate-connection races, gateway page start, counter settlement and all
+booking/payment-hold consumers before activation. The staged settlement
+rules below also require verification.
+
+### Recruitment payment settlement (staged, not enabled)
+
+Migration 0605 marks the ordinary online payment as a recruitment checkout;
+the non-personal marker survives removal of its booking link. A payment
+page is for precisely one converted booking, including subsequent balance
+payments. It cannot be bundled with other unpaid bookings. An amount-less
+or unconfirmed paid observation leaves it pending; an explicit gateway
+mismatch uses the existing unapplied-payment and staff-review path.
+
+For a matching gateway observation, the payment claim, confirmed payment
+or required deposit, removal of the payment hold, recorded received amount,
+and excess/unapplied refund liability commit together. A deposit stands
+the booking but leaves the remaining balance due. Repeated callbacks do
+not apply the money twice. A second distinct paid page, a paid report after
+the hold expired, or a payment with no longer-valid booking linkage is owed
+back rather than counted again. A trustworthy on-time provider timestamp
+may settle a still-live booking, never one already released. An underpayment
+does not stand the booking; an overpayment applies only what was owed and
+records the excess for refund. Subsequent inconsistent observations need
+staff reconciliation; no second automatic allocation takes place.
+
+The normal venue refund and receipt mechanisms remain: Billplz refunds
+are made by staff in the provider dashboard and marked refunded; Stripe
+uses its existing refund mechanism. Returning unapplied excess does not
+credit a valid deposit receipt; ordinary cancellation/adjustment rules
+credit the actual sale. No host payout, new platform wallet or supplier
+payment guarantee. These are staged rules, not verified results: the
+regression fixtures cover synthetic Billplz page creation and settlement
+observations, not actual signed provider reports, counter payment,
+chargebacks or real refunds. Synthetic concurrent page-creation tests are
+authored but not executed.
+Billplz pages may remain payable after the hold ends; money arriving after
+expiry is recorded as refundable, not as a reopened booking. Converted page
+creation now takes a two-minute database lease per booking (migration 0609),
+revalidates the credential, venue, price and payment window before reuse and
+after provider creation, and refuses a competing deposit/full/provider page
+during the ordinary reuse window. The payment API also enforces the request
+storefront's venue scope. A stale provider response with a known bill
+reference is recorded but its URL is not issued; any verified money received
+on it is owed back. This is not provider-side idempotency: a crash or uncertain
+network result may leave a bill with no known reference, and older Billplz
+pages can still be payable. Independent-connection and real provider
+verification remains necessary. Real gateway, database, refund and
+recovery checks remain activation blockers.
+
+### Counter settlement (staged, not enabled)
+
+A converted booking can be marked fully paid at the authorised venue's
+counter while its exact hold is still live (or for the remaining balance
+after a deposit). The booking-list payment action shows the amount due,
+asks for the payment method and sends the amount in cents that staff saw.
+The booking lock verifies that amount again: a deposit or price change
+makes the previous counter intent stale, even if payment status is still
+unpaid. An expired or released hold, active gateway-opening lease, payment
+page younger than 24 hours, or unresolved gateway evidence blocks counter
+collection. Staff should confirm the payment before accepting cash; the
+software cannot stop a physical payment independently of the record.
+
+A counter payment clears the initial hold in the same transaction and
+queues the normal booking confirmation, or records the outstanding balance
+without changing an earlier deposit. An initial counter confirmation
+cannot be toggled back to unpaid (use manager correction/cancellation);
+a counter balance with a valid deposit can use the usual desk/manager
+correction rules. Older known pending pages are retired for application
+before taking counter payment; any later verified funds are refundable,
+even after a counter balance correction. Converted callback settlement
+locks the booking before the payment and rereads the closed-page flag
+under that lock. No synchronous request to void a provider bill is implied.
+
+Combined check-in-and-payment and unpaid extension-and-payment are not
+offered for converted booking-list rows; record payment separately against
+the current balance. An older client calling those combined routes without
+the required amount cannot mark a converted booking paid; it may still
+complete the attendance or time change, with a payment error. Other tender
+paths (credit, passes, accounts), chargebacks and provider reconciliation
+still require review before activation. Synthetic counter/online race cases
+are authored, not executed.
+
+### Chargeback reconciliation (staged, not enabled)
+
+Migration 0610 records a converted payment's actual booking allocation at
+settlement, and records the exact full/deposit payment identity on the
+booking. A duplicate, late, retired or otherwise unapplied page has a zero
+allocation, even though its original booking link may remain. Pre-migration
+synthetic paid rows deliberately have an unknown allocation.
+
+For a converted dispute, the signed provider report must identify the
+payment and have a positive safe-integer amount in the install currency.
+The dispute identity belongs to that payment, and a terminal outcome is
+monotonic: duplicate or stale open observations cannot reapply a loss.
+Contradictory terminal reports, changed evidence, unverified amounts, an
+unknown settlement, or overlap with in-flight/unmatched refunds require
+review. A verified loss covering only an outstanding unapplied/excess
+amount is counted against that refund liability, with no booking or sale
+reversal. A clean whole loss of the exact current online full payment (or
+the exact sole deposit before another contribution), with no refund
+overlap, credits that sale and removes only that allocation. It leaves
+the booking confirmed but unpaid as applicable; there is no new hold or
+automatic court release. Recover the debt through the ordinary booking
+payment/cancellation flow.
+
+Partial applied losses, mixed/adjusted sales and losses against a pending
+payment are deliberately not guessed at. They are visible review cases
+in the venue's dispute panel. Open or unresolved review disputes suspend
+new outgoing refunds, credit refunds and retry of ambiguous refund claims
+on that payment; incoming refund evidence is still recorded. Unresolved
+applied/unknown disputes also prevent new online or counter collection
+against the booking. A late successful settlement of a page with unresolved
+dispute evidence is held unapplied with outgoing refunds paused. This
+requires a manager reconciliation/clearance workflow before activation;
+the current panel does not assert that a provider refund or chargeback
+has been returned twice, and no manual clearance action is implemented
+yet. Synthetic regression cases are authored but not executed. Ordinary
+non-recruitment dispute processing is unchanged.
+
+### Private recruitment workflow (staged, not enabled)
+
+The organiser's signed-in session, never the shared plan token alone, reads
+and acts on the exact requested proposal. The owner read returns a current
+eligibility candidate, the request/hold state with server expiry, and a
+normal member-aware quote and versioned booking terms only when relevant.
+Converted booking codes are visible only to their booking owner, never to
+friends on the plan. The owner must explicitly accept the current ordinary
+terms version and the exact price before conversion; stale terms or price
+make no booking. Existing waiver checks remain, including a prior signature
+where needed. Withdrawal remains possible regardless of the request
+throttle, without cancelling an already converted booking. Storefront
+scope limits all these reads and actions.
+
+The manager queue is a private, branch-scoped read of still-pending requests
+and active grants, with a maximum of 50 rows. Front desk cannot read or
+decide it. It returns no host name, contact, plan ID, participant data or
+booking credential; approval rechecks the exact snapshot and actual
+capacity. Decline/release has no approval throttle. Successful decisions
+are logged using the numeric request reference, not the plan token.
+Expired rows do not occupy the queue.
+
+Requests recheck current eligibility at admission and again at approval.
+Pending admission reuses the real account and venue fences in the existing
+lock order. Limits are three live unanswered requests per account across
+plans/venues and 24 per venue across accounts, separate from the one
+active grant and venue grant cap. A live grant or cooldown prevents a new
+request. Retries of the same unanswered request return the same ID; a
+withdrawal or expiry frees a pending allowance. Requests use a four-per-hour
+account throttle and 20-per-hour address throttle; reads and checkout/
+approval have independent limits. Neither changing a proposal nor moving
+to another venue gives a fresh account request allowance. These fixed
+limits are conservative initial defaults; shared rate-limit deployment is
+needed for multi-instance HTTP limits. Empty account fences are pruned
+once no unexpired pending request or recent grant remains.
+
+Both readiness constants must be true and the shared operational switch
+must be open for new requests or approvals. Both constants remain false.
+Recovery endpoints for an already committed, correctly scoped request
+remain available to its owner or venue manager during shutdown. Test
+fixtures substitute only the code gates, not the database pause, and
+exercise real synthetic database data, role checks and booking conversion;
+they have not been run. Accessibility, native language review, actual
+notification/Gateway/refund/terms verification and independent database
+races remain activation prerequisites.
+
+### Private recruitment screens (staged, not enabled)
+
+Only the signed-in organiser sees the private request, exact interval, expiry and checkout state; no private fields enter friends' responses. A pending request does not reserve a court. A held grant replaces the ordinary court checkout action: the organiser must explicitly accept the current total and booking terms before converting. A changed quote clears consent. Conversion moves to ordinary My Booking for payment, not a group confirmation. An uncertain network result blocks conflicting actions until a verified refresh. Visible tabs poll at 30-second intervals; the countdown is informational and the server makes the expiry decision.
+
+Managers see a venue-scoped pending/active queue beneath Online payments when admissions are open or their venue has recruitment history; paused queues have no approval action. Every approve, decline or release is confirmed against the displayed slot; an end decision requires the expected pending/held state so a stale decline cannot release an already approved grant. No organiser or participant contact is displayed. Customer copy is supplied in four languages and manager copy in three; native review is outstanding. Component and route regression tests are authored, not run. Automatic private email notices are staged below; shutdown and actual accessibility/browser verification remain prerequisites.
+
+### Private recruitment decision notices (staged, not enabled)
+
+An explicit request discloses that the organiser may receive status updates at their verified account email. The existing outbox tick looks once a minute for the latest request's approval, pending or grant expiry, manager decline/release or operational invalidation. It queues at most 100 per pass, prioritising live approvals. It does not send a message for submission, voluntary withdrawal or conversion; normal booking/payment notifications are unchanged. Queue progress and the outbox entry commit together, with at most one notice per request and state. A new request, linked booking, conversion, elapsed deadline, address change, lost verification, expired/erased plan suppresses obsolete messages and retries before delivery. An admission shutdown does not suppress notices for existing valid decisions. No friend, follower, venue email, booking contact or WhatsApp number receives these private messages. Managers see the existing authenticated queue, not a new automatic marketing or email campaign.
+
+Notices contain no venue/slot details, share token, booking code or payment link. They direct the organiser to the signed-in My Plans list, where only organised plans display a private recruitment status; followed rows never do. Approval says clearly that it is not a confirmed booking. Ordinary email limits and transport rules apply; delivery is best effort, never authoritative. A verified email is not required for the in-app status read. The outbox cannot recall an already delivered notice, and the current page/server remains authoritative. Migration 0607 keeps a private progress marker on the existing request and erases corresponding queued/sent/abandoned notice copies atomically when the request is deleted, including plan/account/venue/court erasure. Native translations, provider delivery, outbox concurrency, accessibility, retention and shutdown verification remain outstanding.
+
+### Operational pause and drain (staged, not enabled)
+
+Migration 0608 creates a singleton shared admission switch. The two hard code readiness constants are still false; the operational switch cannot enable a build with either code gate false. The default unpaused database value is not activation. No public, staff or environment parameter can toggle this switch. New request and grant transactions first take a shared lock on the switch, and a database trigger enforces it for direct writes; the pause takes an exclusive row update and closes live unanswered requests atomically with reason `workflow_paused`. Existing grants, capacity claims, resale deadlines, account cooldowns and converted payment/refund records are not modified. Do not disable the venue payment account or ordinary pay-to-hold policy as a way to pause this feature.
+
+**Operator procedure (after deployment of the migration; not executed):**
+
+1. In an authorised database operator session, run `SELECT pause_recruitment_admissions();` and commit. The returned integer is the number of pending requests closed without reserving or charging anything. If the switch transaction is rejected for contention or serialization, retry the whole operator transaction and verify the result, rather than assuming it paused.
+2. Read `SELECT paused FROM recruitment_operations WHERE singleton;` — it must be true. Check `SELECT COUNT(*) FROM group_plan_recruitment_requests WHERE approved_at IS NOT NULL AND released_at IS NULL AND grant_expires_at > clock_timestamp();` and verify there are no new approvals after the committed pause. For a staggered deployment, use the database pause before switching code gates off. Keep the recovery code and migration installed.
+3. Signed-in organisers can view and withdraw their existing requests, release their held court or convert a still-active hold using ordinary accepted terms, price, verified account and eligibility checks. A converted booking's retry pointer and My Booking remain accessible; no new grant or extension is possible. Scoped managers can decline/release existing requests, not approve them. Pending closure, valid approval, expiry and release notices still run. Waitlist and expiry sweeps continue.
+4. Leave the existing online payment callbacks, payment pages, expiry, reconciliation, refunds and provider processing running. A gateway payment or refund already in flight belongs to its ordinary booking ledger and must not be stopped or reversed by this switch. Review outstanding balances/refund liabilities independently; the grant count is not a payment-liability count. Do not remove tables, roll back migration or roll back to an incompatible build while any dependent booking/payment/refund workflow remains.
+5. Only after incident review and verification, run `SELECT resume_recruitment_admissions();` and commit. Both hard readiness constants and ordinary venue eligibility still apply. Former closed requests/grants are not resurrected; a customer must explicitly make a fresh eligible request. No cooldown is reset.
+
+In a hard-off build with no prior recruitment records, no customer candidate or manager queue is exposed. If a hard gate is closed without the database pause, scoped pending records can be withdrawn/declined or expire, but not approved by that build; use the shared pause for all-instance fencing and immediate pending closure. Independent-connection, concurrent pause/approval/conversion and actual payment/refund recovery checks are outstanding.
+
+### Integration hardening: converted payment evidence and retry window (staged)
+
+A signed paid observation on a converted page cannot establish funds if the gateway cannot match the account/collection or supply a positive safe integer received and billed amount in the installation's currency. Keep that page pending and visible under Payments to check (asked amount, not received); do not infer a refund, send a refund notice, mark the check complete or offer a second payment while the evidence remains incomplete. A later reliable report can settle or record its real refund liability normally, clearing or replacing the evidence-only alert. Contradictory observations after a verified settlement are flagged without changing the recorded amount or booking. A fully refundable duplicate or erased-link payment shows a refund status, not a successful confirmation, on the return page.
+
+Converted pages get up to five additional minutes on their existing one-time **30-minute** payment-page extension only to allow a short retry after a failed gateway open; the original resale deadline remains absolute and a fresh page still needs a full payment window. Recheck booking status, charge and time after the extension; never renew the extension on retries. Ordinary booking extension and settlement behavior is unchanged. Real gateway creation latency, simultaneous independent page opens and provider evidence reconciliation remain unverified; duplicate received funds must still use the existing refund path. No live activation or test execution.
+
 ## Code
 
 `src/lib/group-plans.ts` (the plan, ballots and voting modes, the date, expiry and retention),

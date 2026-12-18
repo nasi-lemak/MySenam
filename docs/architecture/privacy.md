@@ -1721,6 +1721,36 @@ rather than TimescaleDB, is in
 
 ### Date polls
 
+The staged recruitment hold source, not exposed through a live writer, keeps the plan-owner relationship, venue, court, interval and expiry privately. Its owner export omits the share token. Deleting the plan (including on retention or account erasure) cascades to the hold and its live or archived claims. The staff schedule never shows the host identity or plan token for these claims. Before activation, review cooldown retention, consent and the approval/withdrawal audit trail. The gated recruitment decision outbox uses only a verified organiser account email and a signed-in My Plans link (never a plan token, venue or slot, booking code, or participant information); existing email rules apply. A request-local notice marker and request-ID/state dedupe key prevent repeat copies; the request deletion trigger removes all associated notice copies, including on plan expiry or account/venue/court erasure. Existing account address changes and latest-state checks block stale sends. A global admission pause creates no new account or contact data and does not suppress valid existing private status notices; no new recruitment candidate is exposed. Friends, followers and managers do not receive these emails.
+
+The staged recruitment approval source (private routes gated off)
+stores the host's request, exact slot, venue, approval decision/times and
+manager identifier privately. Owner export omits both the share token and
+staff identifier. Plan deletion cascades to requests and grants; the
+single last-grant watermark on the host's account survives that deletion
+so it cannot bypass the 24-hour cooldown. Account erasure deletes the
+watermark. The staged lifecycle scheduler deletes expired (24-hour)
+watermarks in bounded batches, including empty pending-only fences after their last live request; account erasure remains immediate. An
+owner export includes terminal times and reason codes but no staff
+identifier. Released or erased grants queue only the affected court/day
+for ordinary waitlist processing, with no plan, request or account ID.
+The queue is removed after processing if no future waiter remains.
+A staged converted request privately points to its one ordinary booking
+for retries; the pointer is nulled if the booking is erased, and erased
+with the request on plan deletion. The booking's own payment resale
+deadline survives plan deletion, but contains no plan identifier. Owner
+export's release reason records conversion, not the booking's private
+identifier. The booking itself follows ordinary booking retention and
+erasure. The gated manager queue deliberately shows only slot, venue, court, numeric
+request ID, state and deadlines; it omits names, contacts, account and plan
+IDs, booking codes and participants. Staff decision activity uses the
+numeric request reference, not the share token. The separate owner-session
+read/checkout can show a quote and current terms plus its own converted
+booking code, but the public plan view is unchanged. The ordinary account
+and address rate-limit mechanisms also apply to request admission.
+Approval/withdrawal retention review and database verification remain
+required before activation.
+
 What a [group plan](../features/group-planning.md) holds and shows. Anyone
 with the plan's link (an unguessable 144-bit token) sees its activity, broad
 area, hours, headcount, dates and vote totals and, once the organiser shows a

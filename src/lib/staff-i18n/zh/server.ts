@@ -247,6 +247,7 @@ const zh: Record<keyof typeof en, string> = {
   "srv.sch.class": "课程",
   "srv.sch.offer": "已通知候补名单",
   "srv.sch.move": "为球局提议的新时间保留",
+  "srv.sch.recruitment": "为招募队员临时保留",
   "srv.sch.outOfService": "停用",
   "srv.sch.closed": "闭馆",
   "srv.sch.kept.before": "{label} 之前留空",
@@ -581,6 +582,7 @@ const zh: Record<keyof typeof en, string> = {
   "srv.work.ownerDigest": "通知平台所有者各场馆需在柜台退还的款项",
   "srv.dig.noRecipient.alert": "平台的每日退款摘要无法发送给任何人",
   "srv.dig.noRecipient.detail": "{day} 的柜台退款与待核查付款每日摘要未发送：没有任何平台所有者账户设有电子邮件地址。请为一个平台所有者账户设置地址；各场馆自己的清单仍保存所有内容。",
+  "srv.vis.pay.evidence": "{venue} 的付款 {ref} 请求金额为 {amount}。尚未核实款项是否以正确币种进入正确账户。请勿将请求金额视为已到账或可退款；请核查支付网关。此项目将保留至获得可靠凭证。",
 };
 
 export default zh;
