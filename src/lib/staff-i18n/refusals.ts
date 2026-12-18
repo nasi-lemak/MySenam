@@ -1563,6 +1563,7 @@ export const REFUSAL_SENTENCES = [
   "This dispute is not waiting for reconciliation.",
   "This dispute has already been reconciled.",
   "That is more than is left on this payment after what has already gone back.",
+  "A refund on this payment is still waiting for the gateway's answer. Reconcile this dispute once it has gone through or failed.",
   "This payment is not recorded here as paid in full yet. Check it in the gateway first.",
   "The booking has changed since this payment was applied, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.",
   "The receipt for this payment cannot be credited by that amount, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.",

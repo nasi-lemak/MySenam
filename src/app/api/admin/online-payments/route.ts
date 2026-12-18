@@ -29,6 +29,7 @@ const CLEARANCE_REFUSED: Record<Exclude<DisputeClearanceRefusal, "forbidden">, [
   notUnderReview: [409, "This dispute is not waiting for reconciliation."],
   alreadyCleared: [409, "This dispute has already been reconciled."],
   tooMuch: [409, "That is more than is left on this payment after what has already gone back."],
+  refundInFlight: [409, "A refund on this payment is still waiting for the gateway's answer. Reconcile this dispute once it has gone through or failed."],
   notSettled: [409, "This payment is not recorded here as paid in full yet. Check it in the gateway first."],
   bookingChanged: [409, "The booking has changed since this payment was applied, so this case cannot be reconciled here yet. Refunds and collection on it stay paused."],
   receiptChanged: [409, "The receipt for this payment cannot be credited by that amount, so this case cannot be reconciled here yet. Refunds and collection on it stay paused."],

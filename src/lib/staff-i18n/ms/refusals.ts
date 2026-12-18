@@ -1534,6 +1534,7 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "This dispute is not waiting for reconciliation.": "Pertikaian ini tidak menunggu penyelarasan.",
   "This dispute has already been reconciled.": "Pertikaian ini telah pun diselaraskan.",
   "That is more than is left on this payment after what has already gone back.": "Jumlah itu melebihi baki bayaran ini selepas wang yang telah dipulangkan.",
+  "A refund on this payment is still waiting for the gateway's answer. Reconcile this dispute once it has gone through or failed.": "Bayaran balik pada bayaran ini masih menunggu jawapan gateway. Selaraskan pertikaian ini setelah ia berjaya atau gagal.",
   "This payment is not recorded here as paid in full yet. Check it in the gateway first.": "Bayaran ini belum direkodkan di sini sebagai dibayar penuh. Semak di gerbang pembayaran dahulu.",
   "The booking has changed since this payment was applied, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.": "Tempahan telah berubah sejak bayaran ini digunakan, jadi kes ini belum boleh diselaraskan di sini. Bayaran balik dan kutipan bagi kes ini kekal digantung.",
   "The receipt for this payment cannot be credited by that amount, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.": "Resit bagi bayaran ini tidak boleh dikreditkan sebanyak itu, jadi kes ini belum boleh diselaraskan di sini. Bayaran balik dan kutipan bagi kes ini kekal digantung.",

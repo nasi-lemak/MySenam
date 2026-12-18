@@ -243,6 +243,27 @@ describe("a manager's reconciliation of a converted dispute held for review", ()
     expect(await ask({ token: fresh.recruitmentReviewToken })).toMatchObject({ ok: true });
   });
 
+  it("refuses a loss while a refund on the payment awaits the gateway's answer, and reconciles it once that refund is answered", async () => {
+    const { f, p, d, booking } = await partialFullLoss(5);
+    const before = { booking: await booking(), payment: await paymentRow(p.id) };
+    // A refund claimed of the gateway that has not been answered: it may or may not have gone through.
+    const claim = await db().prepare("INSERT INTO online_refunds (payment_id, amount, provider_ref, pending) VALUES (?, 2, ?, 1) RETURNING id")
+      .get(p.id, `claim:clearance-${p.id}`) as { id: number };
+    const ask = () => clearRecruitmentDispute(f.manager, f.venueId, { disputeId: d.id, outcome: "lost", amountMinor: toMinor(5), note: "Checked in gateway", token: d.recruitmentReviewToken });
+    expect(await ask()).toEqual({ ok: false, reason: "refundInFlight" });
+    expect(await booking()).toEqual(before.booking);
+    expect(await paymentRow(p.id)).toEqual(before.payment);
+    expect(await creditNotes(f.venueId)).toEqual([]);
+    // The route says so to the manager in words.
+    const res = await paymentsPost(request(await cookieFor(f.manager), { venueId: f.venueId, action: "reconcile-dispute", disputeId: d.id, outcome: "lost",
+      amountMinor: toMinor(5), note: "Checked in gateway", token: d.recruitmentReviewToken }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ reason: "refundInFlight" });
+    // The gateway refused that refund: nothing went back through it, so the loss can now be reconciled.
+    await db().prepare("UPDATE online_refunds SET pending = 0, failed_at = datetime('now') WHERE id = ?").run(claim.id);
+    expect(await ask()).toMatchObject({ ok: true, replayed: false, fromBooking: 5 });
+  });
+
   it("refuses a dispute that is not under review, such as one reversed automatically", async () => {
     const { f, open } = await converted();
     const p = await open();

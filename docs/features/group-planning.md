@@ -557,8 +557,10 @@ booking, payment and dispute locks:
 
 - *Won* changes no booking, payment, refund or receipt.
 - *Lost* is refused above the payment less what already went back
-  (refunds, earlier reconciled losses and unmatched gateway refunds), or
-  on a payment not recorded as paid in full here. What this dispute has
+  (refunds, earlier reconciled losses and unmatched gateway refunds), on
+  a payment not recorded as paid in full here, or while a refund on the
+  payment still waits for the gateway's answer (it may or may not have
+  gone through; reconcile once it has gone through or failed). What this dispute has
   not already reconciled first settles any refund still owed on the
   payment, as the customer has that money back; only the rest comes off
   what the booking counts as paid: a full online payment's booking is

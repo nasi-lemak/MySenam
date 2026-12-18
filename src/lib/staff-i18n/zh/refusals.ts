@@ -1534,6 +1534,7 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "This dispute is not waiting for reconciliation.": "此争议并未等待对账。",
   "This dispute has already been reconciled.": "此争议已完成对账。",
   "That is more than is left on this payment after what has already gone back.": "该金额超过此付款扣除已退回款项后的剩余金额。",
+  "A refund on this payment is still waiting for the gateway's answer. Reconcile this dispute once it has gone through or failed.": "此付款的一笔退款仍在等待支付网关的答复。请在其完成或失败后再核对此争议。",
   "This payment is not recorded here as paid in full yet. Check it in the gateway first.": "此付款在本系统中尚未记录为全额已付。请先在支付网关中核实。",
   "The booking has changed since this payment was applied, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.": "此付款入账后预订已有变化，因此暂时无法在此对账。该付款的退款和收款仍保持暂停。",
   "The receipt for this payment cannot be credited by that amount, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.": "此付款的收据无法按该金额开具贷项，因此暂时无法在此对账。该付款的退款和收款仍保持暂停。",

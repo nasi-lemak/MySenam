@@ -203,7 +203,7 @@ export function disputeReviewToken(d: {
 
 export type DisputeClearanceRefusal =
   | "invalid" | "forbidden" | "notFound" | "stale" | "notUnderReview" | "alreadyCleared"
-  | "tooMuch" | "notSettled" | "bookingChanged" | "receiptChanged" | "earlierAdjustment" | "legacy";
+  | "tooMuch" | "notSettled" | "refundInFlight" | "bookingChanged" | "receiptChanged" | "earlierAdjustment" | "legacy";
 
 export type DisputeClearanceResult =
   | { ok: true; replayed: boolean; outcome: "won" | "lost"; amount: number; fromRefundOwed: number; fromBooking: number; bookingCode: string | null; paymentId: number }
@@ -292,6 +292,10 @@ export async function clearRecruitmentDispute(
       let fromOwed = 0, fromBooking = 0;
       if (add > 0) {
         if (p.status !== "paid" || p.received_amount == null || toMinor(p.received_amount) !== toMinor(p.amount)) throw new Refused("notSettled");
+        // A refund asked of the gateway and not yet answered may or may not have gone
+        // through: counting it either way could return the same money twice.
+        if (await db.prepare(`SELECT 1 FROM online_refunds WHERE payment_id = ? AND failed_at IS NULL AND (pending = 1 OR provider_ref LIKE 'claim:%')`).get(p.id))
+          throw new Refused("refundInFlight");
         const gross = toMinor(p.amount), refunded = toMinor(p.refunded), due = toMinor(p.refund_due);
         // Money the gateway gave back that nothing has matched yet is part of what already left the venue.
         const unasked = toMinor((await db.prepare("SELECT COALESCE(SUM(unasked_left), 0)::float AS left FROM gateway_refunds WHERE payment_id = ?")
