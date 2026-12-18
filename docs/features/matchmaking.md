@@ -188,6 +188,21 @@ and only that (`src/lib/games.ts`).
   obligations. Provider refunds already in flight, credit-note allocation and
   historical inconsistencies require separate reconciliation; no retention or
   replacement-funded refund rule is introduced.
+
+  **Proposed replacement-funded refunds (not active):** the pure planner in
+  `lib/game-replacement-refunds.ts` models a future opt-in late-withdrawal
+  policy. One verified replacement payment funds at most one explicitly linked
+  departure on the same game and booking. It refunds only the retained amount
+  not already owed back, counts only the net increase towards the court, and
+  refuses underfunding, inconsistent balances, reused payments and overcollection.
+  B113 still prohibits collecting shares on fully paid courts. The existing
+  checkout and settlement paths do not call the planner; all current refund
+  entitlements remain unchanged. Before activation, approve the late-withdrawal
+  terms, record consent and vacancy/payment identity, implement atomic allocation
+  and idempotency, reconcile provider refunds, receipts and chargebacks, and
+  define what happens if the replacement subsequently withdraws or disputes.
+  A cheaper replacement does not yet establish a partial-refund entitlement;
+  whether to allow that is an open product decision.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
