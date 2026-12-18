@@ -1,4 +1,5 @@
 import { getDb, withTransaction } from "./db";
+import { bookingTerms } from "./booking-terms";
 import { validPlanToken } from "./group-plans";
 import { proposalLocked } from "./group-plan-recruitment-approval";
 import { eligibleRecruitmentSlot, recruitmentApprovalPolicy } from "./recruitment-approval-eligibility";
@@ -16,7 +17,7 @@ import { rememberLocale } from "./notify";
 import type { Booking, Refusal } from "./types";
 import type { Locale } from "./i18n";
 
-type Failure = { ok: false; reason: "invalid" | "notFound" | "inactive" | "stale" | "unavailable" | "tooLate" | "priceChanged" | "bookingRefused";
+type Failure = { ok: false; reason: "invalid" | "notFound" | "inactive" | "stale" | "unavailable" | "tooLate" | "priceChanged" | "termsChanged" | "bookingRefused";
   currentTotalCents?: number; refusal?: Refusal };
 type Success = { ok: true; bookingId: number; code: string; holdUntil: string | null; totalPrice: number;
   state: "awaitingPayment" | "standing" | "ended"; replayed: boolean };
@@ -62,10 +63,11 @@ function answer(booking: Booking, now: number, replayed: boolean): Success {
  * as one. The usual payment pipeline determines whether it ever stands.
  */
 export async function convertRecruitmentHold(ownerId: number, input: {
-  planId: string; requestId: number; expectedTotalCents: number; locale: Locale;
+  planId: string; requestId: number; expectedTotalCents: number; expectedTermsVersion: string; locale: Locale;
 }): Promise<Result> {
   if (!validId(ownerId) || !validId(input.requestId) || !validPlanToken(input.planId) ||
-      !Number.isSafeInteger(input.expectedTotalCents) || input.expectedTotalCents <= 0) return failure("invalid");
+      !Number.isSafeInteger(input.expectedTotalCents) || input.expectedTotalCents <= 0 ||
+      typeof input.expectedTermsVersion !== "string" || !/^[a-f0-9]{16}$/.test(input.expectedTermsVersion)) return failure("invalid");
   try {
     return await withTransaction(async (): Promise<Result> => {
       const db = getDb();
@@ -101,6 +103,9 @@ export async function convertRecruitmentHold(ownerId: number, input: {
       // stricter current venue floor too. A full payment-page window must fit.
       const cutoff = p.startsAtMs - Math.max(r.resale_minutes, policy.resaleMinutes) * 60_000;
       if (cutoff - await time() < (PAYMENT_PAGE_MINUTES + 1) * 60_000) return failure("tooLate");
+
+      const terms = await bookingTerms(p.venueId, p.choices.sport);
+      if (!terms || terms.version !== input.expectedTermsVersion) return failure("termsChanged");
 
       const contact = contactRefusal(account) ?? await phoneRefusal(ownerId);
       if (contact) return failure("bookingRefused", { refusal: contact });

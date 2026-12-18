@@ -6,11 +6,13 @@ import { LISTED_PUBLICLY } from "./listing";
 import { venueZoneOf } from "./zones";
 import { recruitmentApprovalPolicy, recruitmentSlotEligible, type RecruitmentSlot } from "./recruitment-approval-eligibility";
 
-/** No customer or staff endpoint exists for this staged workflow. */
+/** Staged endpoints fail closed while this and the capacity gate are false. */
 export const RECRUITMENT_APPROVAL_READY = false;
 const MINUTE = 60_000;
 const COOLDOWN = 1440 * MINUTE;
 const REQUEST_MINUTES = 30;
+// Pending requests consume no court space, but must not overwhelm managers.
+export const RECRUITMENT_PENDING_LIMITS = { account: 3, venue: 24 } as const;
 const timestamp = (ms: number) => new Date(ms).toISOString();
 const int = (value: unknown, min: number, max: number): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
@@ -43,7 +45,7 @@ type RequestRow = {
   request_expires_ms: number; approved_at: unknown | null; request_closed_at: unknown | null;
 };
 type Refusal = { ok: false; reason: "invalid" | "notFound" | "stale" | "disabled" | "ineligible" | "planUsed" |
-  "accountLimit" | "venueLimit" | "cooldown" | "tooLate" | "pending" };
+  "accountLimit" | "venueLimit" | "cooldown" | "tooLate" | "pending" | "accountPending" | "queueFull" };
 const refuse = (reason: Refusal["reason"]): Refusal => ({ ok: false, reason });
 
 async function clock(): Promise<number> {
@@ -52,7 +54,7 @@ async function clock(): Promise<number> {
 }
 
 /** Read and lock the current exact proposal inside an existing transaction. */
-export async function proposalLocked(planId: string, ownerId: number): Promise<Proposal | null> {
+export async function recruitmentProposal(planId: string, ownerId: number, lock = false): Promise<Proposal | null> {
   const row = await getDb().prepare(`
     SELECT p.choices, p.dates, p.selected_option, p.recovery_revision, p.recruitment_proposal_generation,
       p.proposed_start_min, c.id AS court_id, v.id AS venue_id, v.time_zone, v.lat, v.lng,
@@ -65,7 +67,7 @@ export async function proposalLocked(planId: string, ownerId: number): Promise<P
       AND p.selected_option IS NOT NULL AND p.closed_at IS NOT NULL
       AND p.booking_linked_at IS NULL AND p.linked_booking_id IS NULL
       AND p.expires_at > clock_timestamp() AND ${LISTED_PUBLICLY} AND v.access = 'public' AND c.capacity = 1
-    FOR UPDATE OF p
+    ${lock ? "FOR UPDATE OF p" : ""}
   `).get(planId, ownerId) as {
     choices: string; dates: string; selected_option: number; recovery_revision: number; recruitment_proposal_generation: number;
     proposed_start_min: number; court_id: number; venue_id: number; time_zone: string | null; lat: number | null; lng: number | null; expires_ms: number;
@@ -82,6 +84,8 @@ export async function proposalLocked(planId: string, ownerId: number): Promise<P
   return { planId, ownerId, generation: row.recruitment_proposal_generation, revision: row.recovery_revision,
     venueId: row.venue_id, courtId: row.court_id, choices, date, startMin, endMin, zone, startsAtMs, planExpiresAtMs: row.expires_ms };
 }
+
+export const proposalLocked = (planId: string, ownerId: number) => recruitmentProposal(planId, ownerId, true);
 
 function matches(p: Proposal, r: RecruitmentRequestInput): boolean {
   return p.planId === r.planId && p.generation === r.generation && p.revision === r.revision &&
@@ -104,6 +108,16 @@ export async function requestRecruitmentApproval(ownerId: number, input: Recruit
   if (!validPlanToken(input.planId) || !int(ownerId, 1, 2147483647) || !int(input.minutes, 15, 120)) return refuse("invalid");
   return withTransaction(async () => {
     const db = getDb();
+    // Reject guessed or stale snapshots before taking quota fences. Then take
+    // the same account, venue and plan order as approval and recheck.
+    const initial = await recruitmentProposal(input.planId, ownerId);
+    if (!initial) return refuse("notFound");
+    if (!matches(initial, input)) return refuse("stale");
+    await db.prepare(`INSERT INTO recruitment_grant_account_fences (owner_id) VALUES (?)
+      ON CONFLICT (owner_id) DO UPDATE SET owner_id = EXCLUDED.owner_id`).run(ownerId);
+    await db.prepare(`INSERT INTO recruitment_grant_venue_fences (venue_id) VALUES (?)
+      ON CONFLICT (venue_id) DO UPDATE SET venue_id = EXCLUDED.venue_id`).run(initial.venueId);
+    await db.prepare("SELECT id FROM venues WHERE id = ? FOR UPDATE").get(initial.venueId);
     const p = await proposalLocked(input.planId, ownerId);
     if (!p) return refuse("notFound");
     if (!matches(p, input)) return refuse("stale");
@@ -126,6 +140,21 @@ export async function requestRecruitmentApproval(ownerId: number, input: Recruit
       ORDER BY id DESC LIMIT 1
     `).get(p.planId, p.generation, timestamp(now)) as { id: number; requested_minutes: number } | undefined;
     if (existing) return existing.requested_minutes === input.minutes ? { ok: true, requestId: existing.id } : refuse("pending");
+    const quotas = await db.prepare(`
+      SELECT
+        (SELECT COUNT(*)::int FROM group_plan_recruitment_requests WHERE owner_id = ? AND approved_at IS NULL
+          AND request_closed_at IS NULL AND request_expires_at > ?::timestamptz) AS account,
+        (SELECT COUNT(*)::int FROM group_plan_recruitment_requests WHERE venue_id = ? AND approved_at IS NULL
+          AND request_closed_at IS NULL AND request_expires_at > ?::timestamptz) AS venue,
+        (SELECT COUNT(*)::int FROM group_plan_recruitment_requests WHERE owner_id = ? AND approved_at IS NOT NULL
+          AND released_at IS NULL AND grant_expires_at > ?::timestamptz) AS active,
+        (SELECT (extract(epoch FROM last_granted_at) * 1000)::float8 FROM recruitment_grant_account_fences WHERE owner_id = ?) AS last_ms
+    `).get(ownerId, timestamp(now), p.venueId, timestamp(now), ownerId, timestamp(now), ownerId) as { account: number; venue: number; active: number; last_ms: number | null };
+    if (quotas.active > 0) return refuse("accountLimit");
+    if (quotas.last_ms !== null && now - quotas.last_ms < COOLDOWN) return refuse("cooldown");
+    if (quotas.account >= RECRUITMENT_PENDING_LIMITS.account) return refuse("accountPending");
+    if (quotas.venue >= RECRUITMENT_PENDING_LIMITS.venue) return refuse("queueFull");
+    if (!(await recruitmentSlotEligible(p))) return refuse("ineligible");
     const expires = Math.min(now + REQUEST_MINUTES * MINUTE, p.planExpiresAtMs);
     const result = await db.prepare(`
       INSERT INTO group_plan_recruitment_requests
@@ -148,6 +177,9 @@ export interface RecruitmentGrant extends Proposal {
  * or any thrown error rolls back approval and cooldown. No emails, gateway
  * calls or other external side effects here: serializable transactions retry. */
 export type WriteRecruitmentCapacity = (grant: RecruitmentGrant) => Promise<boolean>;
+export class RecruitmentCapacityUnavailable extends Error {
+  constructor() { super("Recruitment capacity was not written"); }
+}
 
 async function loadRequest(id: number, venueId: number, lock = false): Promise<RequestRow | undefined> {
   return await getDb().prepare(`
@@ -159,8 +191,7 @@ async function loadRequest(id: number, venueId: number, lock = false): Promise<R
 
 /** Internal transaction for a future manager-only route. The caller must be
  * a freshly authenticated, branch-scoped manager and must supply the real
- * capacity adapter; until that adapter and checkout exist, do not wire this
- * function to a route. Only the owner request is approved, never a bare link. */
+ * capacity adapter; the staged route must keep both readiness gates closed. Only the owner request is approved, never a bare link. */
 export async function approveRecruitmentRequest(
   admin: Admin, venueId: number, requestId: number, writeCapacity: WriteRecruitmentCapacity,
 ): Promise<Refusal | { ok: true; requestId: number; expiresAtMs: number }> {
@@ -206,7 +237,7 @@ export async function approveRecruitmentRequest(
     await db.prepare(`UPDATE group_plan_recruitment_requests SET approved_at = ?::timestamptz, approved_by = ?,
       grant_expires_at = ?::timestamptz, resale_minutes = ?, approved_during = ?::tstzrange WHERE id = ?`).run(timestamp(now), admin.id, timestamp(expiresAtMs), policy.resaleMinutes, rangeLiteral(p.date, p.startMin, p.endMin, p.zone), requestId);
     await db.prepare("UPDATE recruitment_grant_account_fences SET last_granted_at = ?::timestamptz WHERE owner_id = ?").run(timestamp(now), p.ownerId);
-    if (!(await writeCapacity(grant))) throw new Error("Recruitment capacity was not written");
+    if (!(await writeCapacity(grant))) throw new RecruitmentCapacityUnavailable();
     // Do not accept a callback that reports success without writing the
     // exact approval-bound source and every live space claim. The composite
     // source FKs verify the identity/interval/expiry, even on another writer.
@@ -218,7 +249,7 @@ export async function approveRecruitmentRequest(
           SELECT 1 FROM claims c WHERE c.recruitment_hold_id = h.id AND c.space_id = s.space_id AND c.active
         ))
     `).get(requestId);
-    if (!held) throw new Error("Recruitment capacity was not written");
+    if (!held) throw new RecruitmentCapacityUnavailable();
     return { ok: true, requestId, expiresAtMs };
   });
 }

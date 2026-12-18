@@ -6,10 +6,11 @@ import { createAdmin } from "../src/lib/admin-auth";
 import { registerUser } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { createGroupPlan } from "../src/lib/group-plans";
-import { approveRecruitmentRequest, requestRecruitmentApproval, RECRUITMENT_APPROVAL_READY, type RecruitmentRequestInput } from "../src/lib/group-plan-recruitment-approval";
+import { approveRecruitmentRequest, requestRecruitmentApproval, RECRUITMENT_APPROVAL_READY, RECRUITMENT_PENDING_LIMITS, type RecruitmentRequestInput } from "../src/lib/group-plan-recruitment-approval";
 import { eligibleRecruitmentSlot, recruitmentApprovalPolicy, recruitmentSlotEligible } from "../src/lib/recruitment-approval-eligibility";
 import { createCourt, createVenue, getCourt, courtDay } from "../src/lib/store";
 import { claimBuffers } from "../src/lib/booking-rules";
+import { withdrawRecruitmentRequest } from "../src/lib/group-plan-recruitment-release";
 import { writeRecruitmentCapacity } from "../src/lib/group-plan-recruitment-capacity";
 import { addDays, todayISO } from "../src/lib/time";
 
@@ -121,7 +122,7 @@ describe("staged exact-slot recruitment approval and quota fencing", () => {
     const host = await owner(), v = await venue(), id = await ask(host, await plan(host, v));
     await expect(approveRecruitmentRequest(v.manager, v.venueId, id, async () => false)).rejects.toThrow("capacity was not written");
     expect(await db().prepare("SELECT approved_at FROM group_plan_recruitment_requests WHERE id = ?").get(id)).toMatchObject({ approved_at: null });
-    expect(await db().prepare("SELECT owner_id FROM recruitment_grant_account_fences WHERE owner_id = ?").get(host)).toBeUndefined();
+    expect(await db().prepare("SELECT last_granted_at FROM recruitment_grant_account_fences WHERE owner_id = ?").get(host)).toMatchObject({ last_granted_at: null });
     // Claim success cannot be asserted by returning true without a real claim.
     await expect(approveRecruitmentRequest(v.manager, v.venueId, id, async () => true)).rejects.toThrow("capacity was not written");
     expect(await db().prepare("SELECT approved_at FROM group_plan_recruitment_requests WHERE id = ?").get(id)).toMatchObject({ approved_at: null });
@@ -130,6 +131,33 @@ describe("staged exact-slot recruitment approval and quota fencing", () => {
     expect(await approveRecruitmentRequest(v.manager, v.venueId, id, write)).toMatchObject({ ok: false, reason: "planUsed" });
     expect(write).toHaveBeenCalledTimes(1);
   });
+  it("caps pending requests across plans and venues atomically while allowing duplicate retries and withdrawal", async () => {
+    const host = await owner(), a = await venue(), b = await venue();
+    const inputs = await Promise.all([plan(host, a, 600), plan(host, b, 660), plan(host, a, 720), plan(host, b, 780)]);
+    const results = await Promise.all(inputs.map(input => requestRecruitmentApproval(host, input)));
+    expect(results.filter(r => r.ok)).toHaveLength(RECRUITMENT_PENDING_LIMITS.account);
+    expect(results.find(r => !r.ok)).toMatchObject({ ok: false, reason: "accountPending" });
+    const i = results.findIndex(r => r.ok), j = results.findIndex(r => !r.ok);
+    const first = results[i];
+    if (!first.ok) throw new Error("No pending request");
+    expect(await requestRecruitmentApproval(host, inputs[i])).toMatchObject({ ok: true, requestId: first.requestId });
+    expect(await withdrawRecruitmentRequest(host, first.requestId)).toMatchObject({ ok: true, state: "withdrawn" });
+    expect(await requestRecruitmentApproval(host, inputs[j])).toMatchObject({ ok: true });
+  });
+
+  it("caps the venue's pending queue independently of per-account allowances", async () => {
+    const v = await venue();
+    for (let i = 0; i < RECRUITMENT_PENDING_LIMITS.venue / RECRUITMENT_PENDING_LIMITS.account; i++) {
+      const host = await owner();
+      for (let j = 0; j < RECRUITMENT_PENDING_LIMITS.account; j++)
+        await ask(host, await plan(host, v));
+    }
+    const next = await owner();
+    expect(await requestRecruitmentApproval(next, await plan(next, v))).toMatchObject({ ok: false, reason: "queueFull" });
+    // A venue's queue cap is not a global cap for the new organiser.
+    expect(await requestRecruitmentApproval(next, await plan(next, await venue()))).toMatchObject({ ok: true });
+  }, 60_000);
+
   it("fences simultaneous venue approvals across different hosts", async () => {
     const v = await venue(), a = await owner(), b = await owner();
     const ra = await ask(a, await plan(a, v)), rb = await ask(b, await plan(b, v, 720)), write = writer();

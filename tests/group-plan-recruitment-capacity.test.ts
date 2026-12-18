@@ -13,6 +13,7 @@ import { approveRecruitmentHold } from "../src/lib/group-plan-recruitment-capaci
 import { extendHolds, recruitmentPaymentWindow, releaseExpiredHolds, setHoldPolicy } from "../src/lib/holds";
 import { markRefunded, refundsOwed, savePaymentSettings, settleBill, startBookingPayment } from "../src/lib/payments";
 import { documentFor } from "../src/lib/documents";
+import { bookingTerms } from "../src/lib/booking-terms";
 import { toMinor } from "../src/lib/payment-settlement";
 import { region } from "../src/lib/region";
 import { convertRecruitmentHold } from "../src/lib/group-plan-recruitment-checkout";
@@ -61,8 +62,11 @@ async function fixture(configured = true) {
   const row = await db().prepare("SELECT recruitment_proposal_generation AS generation FROM group_plans WHERE id = ?").get(planId) as { generation: number };
   const q = await requestRecruitmentApproval(user.user.id, { planId, venueId, courtId: court.court.id, date,
     startMin: 600, endMin: 660, revision: 0, generation: row.generation, minutes: 30 });
-  if (!q.ok) throw new Error(q.reason);
-  return { venueId, court: court.court, cheap: cheap.court, manager: manager.admin, host: user.user.id, phone: user.user.phone, date, planId, requestId: q.requestId };
+  if (configured && !q.ok) throw new Error(q.reason);
+  if (!configured) expect(q).toMatchObject({ ok: false, reason: "ineligible" });
+  const terms = await bookingTerms(venueId, "badminton");
+  if (!terms) throw new Error("Missing terms");
+  return { venueId, court: court.court, cheap: cheap.court, manager: manager.admin, host: user.user.id, phone: user.user.phone, date, planId, requestId: q.ok ? q.requestId : 0, termsVersion: terms.version };
 }
 const approve = (f: Awaited<ReturnType<typeof fixture>>) => approveRecruitmentHold(f.manager, f.venueId, f.requestId);
 const book = (f: Awaited<ReturnType<typeof fixture>>, courtId = f.court.id) => createBooking({
@@ -98,7 +102,8 @@ describe("integrated staged approval to real capacity", () => {
   });
   it("never grants a recruitment hold if ordinary online pay-to-hold is unavailable", async () => {
     const f = await fixture(false);
-    expect(await approve(f)).toMatchObject({ ok: false, reason: "ineligible" });
+    expect(f.requestId).toBe(0);
+    expect(await db().prepare("SELECT id FROM group_plan_recruitment_requests WHERE plan_id = ?").get(f.planId)).toBeUndefined();
     expect(await db().prepare("SELECT id FROM group_plan_recruitment_holds WHERE plan_id = ?").get(f.planId)).toBeUndefined();
   });
   it("plan erasure removes the bound inventory but not the host cooldown", async () => {
@@ -204,7 +209,7 @@ describe("integrated staged approval to real capacity", () => {
 
 describe("staged recruitment checkout conversion", () => {
   const checkout = (f: Awaited<ReturnType<typeof fixture>>, expectedTotalCents: number, owner = f.host) =>
-    convertRecruitmentHold(owner, { planId: f.planId, requestId: f.requestId, expectedTotalCents, locale: "en" });
+    convertRecruitmentHold(owner, { planId: f.planId, requestId: f.requestId, expectedTotalCents, expectedTermsVersion: f.termsVersion, locale: "en" });
   // Discover the ordinary server-priced total through an explicit mismatch;
   // it must leave the original grant intact and not make a booking.
   async function acceptedPrice(f: Awaited<ReturnType<typeof fixture>>): Promise<number> {
@@ -323,8 +328,10 @@ describe("staged recruitment payment lifecycle through the ordinary booking pipe
     const f = await fixture();
     expect((await setHoldPolicy(f.venueId, { on: true, minutes: 60, depositPercent })).ok).toBe(true);
     expect(await approve(f)).toMatchObject({ ok: true });
+    const currentTerms = await bookingTerms(f.venueId, "badminton");
+    if (!currentTerms) throw new Error("Missing terms");
     const convert = (expectedTotalCents: number) => convertRecruitmentHold(f.host, {
-      planId: f.planId, requestId: f.requestId, expectedTotalCents, locale: "en",
+      planId: f.planId, requestId: f.requestId, expectedTotalCents, expectedTermsVersion: currentTerms.version, locale: "en",
     });
     const quote = await convert(1);
     if (quote.ok || quote.reason !== "priceChanged" || !quote.currentTotalCents) throw new Error("Expected quote");

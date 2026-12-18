@@ -73,6 +73,12 @@ export const POLICIES = {
    * off (following, the pay link) is never counted, so a person can always withdraw.
    */
   planCreate: { limit: 10, windowMs: 60 * MINUTE },
+  // Recruitment request limits follow the account across proposals and venues.
+  recruitmentRequest: { limit: 4, windowMs: 60 * MINUTE },
+  recruitmentAddress: { limit: 20, windowMs: 60 * MINUTE },
+  recruitmentRead: { limit: 60, windowMs: 10 * MINUTE },
+  recruitmentCheckout: { limit: 10, windowMs: 10 * MINUTE },
+  recruitmentApprove: { limit: 20, windowMs: 10 * MINUTE },
   /** Votes on a group plan, per address: a group's friends on one network, not a script stuffing a poll. */
   planVote: { limit: 30, windowMs: 10 * MINUTE },
   /** Saving a Make It Happen request or agreeing to count it in venues' demand (lib/play-intents.ts), per account; removing one or withdrawing is never counted. */

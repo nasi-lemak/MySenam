@@ -387,10 +387,10 @@ platform guarantee. The existing game and split restrictions refuse
 unpaid held bookings, and the unpaid hold cannot confirm the shared plan.
 Ordinary expiry cancels it and releases the booking for the waitlist.
 
-This is a server-only adapter, no public customer/manager routes or UI and
-neither readiness flag switched on. The future route must use authenticated
-session authority and ordinary request/rate limiting, verified current quote
-and terms, and private booking-response filtering. Verify migrations 0604–0605 on PGlite and PostgreSQL, real
+This adapter and the gated private customer and manager routes below are
+staged; neither readiness flag is switched on. No user-facing UI is exposed.
+The route uses session authority and storefront scope, explicit current
+booking terms and accepted price, rate limiting and private response filtering. Verify migrations 0604–0605 on PGlite and PostgreSQL, real
 separate-connection races, gateway page start, counter settlement and all
 booking/payment-hold consumers before activation. The staged settlement
 rules below also require verification.
@@ -430,6 +430,53 @@ expiry is recorded as refundable, not as a reopened booking. Gateway
 page creation still uses ordinary reuse, not a new cross-request
 provider idempotency guarantee. Real gateway, database, refund and
 recovery checks remain activation blockers.
+
+### Private recruitment workflow (staged, not enabled)
+
+The organiser's signed-in session, never the shared plan token alone, reads
+and acts on the exact requested proposal. The owner read returns a current
+eligibility candidate, the request/hold state with server expiry, and a
+normal member-aware quote and versioned booking terms only when relevant.
+Converted booking codes are visible only to their booking owner, never to
+friends on the plan. The owner must explicitly accept the current ordinary
+terms version and the exact price before conversion; stale terms or price
+make no booking. Existing waiver checks remain, including a prior signature
+where needed. Withdrawal remains possible regardless of the request
+throttle, without cancelling an already converted booking. Storefront
+scope limits all these reads and actions.
+
+The manager queue is a private, branch-scoped read of still-pending requests
+and active grants, with a maximum of 50 rows. Front desk cannot read or
+decide it. It returns no host name, contact, plan ID, participant data or
+booking credential; approval rechecks the exact snapshot and actual
+capacity. Decline/release has no approval throttle. Successful decisions
+are logged using the numeric request reference, not the plan token.
+Expired rows do not occupy the queue.
+
+Requests recheck current eligibility at admission and again at approval.
+Pending admission reuses the real account and venue fences in the existing
+lock order. Limits are three live unanswered requests per account across
+plans/venues and 24 per venue across accounts, separate from the one
+active grant and venue grant cap. A live grant or cooldown prevents a new
+request. Retries of the same unanswered request return the same ID; a
+withdrawal or expiry frees a pending allowance. Requests use a four-per-hour
+account throttle and 20-per-hour address throttle; reads and checkout/
+approval have independent limits. Neither changing a proposal nor moving
+to another venue gives a fresh account request allowance. These fixed
+limits are conservative initial defaults; shared rate-limit deployment is
+needed for multi-instance HTTP limits. Empty account fences are pruned
+once no unexpired pending request or recent grant remains.
+
+Both readiness constants must be true for any recruitment endpoint to
+operate; no environment flag, venue preference, body parameter or user role
+can override them. Both are false. Route fixtures substitute only the gate
+and a storefront scope, and exercise real synthetic database data, role
+checks, quota admission and booking conversion; they have not been run.
+Customer/manager screens, accessibility, four-language text, notification
+delivery, independent database races, and gateways/refund/terms verification
+are still activation prerequisites. Before live enablement decide and test
+the operational shutdown path for already-active holds; the gates currently
+close the endpoints even for an existing grant, while normal expiry runs.
 
 ## Code
 

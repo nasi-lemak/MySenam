@@ -42,6 +42,7 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   { path: /^\/api\/admin\/(reschedule-observations|reschedule-counter-fee)$/, methods: "all" },
   { path: /^\/api\/admin\/(hold-policy|house-rules|venue-access|venue-tax|booking-alerts|peak-rules|booking-policies|venue-time-zone|cancel-policy|reschedule-policy|calendar-feed|court-links|sport-rules)$/, methods: ["POST"] },
   { path: /^\/api\/admin\/recruitment-hold-policy$/, methods: "all" },
+  { path: /^\/api\/admin\/recruitment-requests$/, methods: "all" },
   { path: /^\/api\/admin\/holidays$/, methods: ["POST", "DELETE"] },
   { path: /^\/api\/admin\/loyalty$/, methods: ["POST"] },
   { path: /^\/api\/admin\/concessions$/, methods: ["POST", "DELETE"] },

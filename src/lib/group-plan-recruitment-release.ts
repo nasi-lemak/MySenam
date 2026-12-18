@@ -81,7 +81,10 @@ export async function sweepRecruitmentHoldsAndWaitlist(): Promise<void> {
   // its plan was erased; no need to keep it indefinitely once it is old.
   await getDb().prepare(`DELETE FROM recruitment_grant_account_fences WHERE owner_id IN (
     SELECT owner_id FROM recruitment_grant_account_fences
-    WHERE last_granted_at <= clock_timestamp() - INTERVAL '24 hours'
-    ORDER BY last_granted_at LIMIT 100 FOR UPDATE SKIP LOCKED
+    WHERE (last_granted_at <= clock_timestamp() - INTERVAL '24 hours' OR last_granted_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM group_plan_recruitment_requests r
+        WHERE r.owner_id = recruitment_grant_account_fences.owner_id AND r.approved_at IS NULL
+          AND r.request_closed_at IS NULL AND r.request_expires_at > clock_timestamp())
+    ORDER BY last_granted_at NULLS FIRST LIMIT 100 FOR UPDATE SKIP LOCKED
   )`).run();
 }
