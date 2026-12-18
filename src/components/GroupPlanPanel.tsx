@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { readJson } from "@/lib/read-response";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
+import { RecruitmentOwnerPanel, recruitmentBlocksOrdinaryBooking } from "@/components/RecruitmentOwnerPanel";
+import type { OwnerRecruitmentView } from "@/lib/group-plan-recruitment-view";
 import type { GroupPlanView } from "@/lib/group-plans";
 import type { CourtProposalView } from "@/lib/group-plan-court";
 import type { GroupPlanPaymentShareView } from "@/lib/group-plan-payment-share";
@@ -29,8 +31,8 @@ const noSubscription = () => () => {};
  * court is booked in the ordinary booking flow, and shares are paid on the booking's own split page. `children` is the
  * follow switch, put where a friend waiting on the organiser looks next.
  */
-export function GroupPlanPanel({ plan, proposal, paymentShare = { published: false, canEnable: false, canDisable: false }, bookingReady = false, children }: {
-  plan: GroupPlanView; proposal: CourtProposalView | null; paymentShare?: GroupPlanPaymentShareView; bookingReady?: boolean; children?: ReactNode;
+export function GroupPlanPanel({ plan, proposal, paymentShare = { published: false, canEnable: false, canDisable: false }, bookingReady = false, recruitment = null, children }: {
+  plan: GroupPlanView; proposal: CourtProposalView | null; paymentShare?: GroupPlanPaymentShareView; bookingReady?: boolean; recruitment?: OwnerRecruitmentView | null; children?: ReactNode;
 }) {
   const t = useT();
   const router = useRouter();
@@ -50,10 +52,20 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
   const [paymentShareError, setPaymentShareError] = useState(false);
   const [votingError, setVotingError] = useState(false);
   const [newDates, setNewDates] = useState(["", "", ""]);
+  const [recruitmentShadow, setRecruitmentShadow] = useState<{ base: OwnerRecruitmentView; view: OwnerRecruitmentView } | null>(null);
+  const [recruitmentLocked, setRecruitmentLocked] = useState(false);
+  // A new server render (e.g. another court/revision) supersedes an older private polling response.
+  const recruitmentView = plan.owner && recruitment ? (recruitmentShadow && recruitmentShadow.base === recruitment ? recruitmentShadow.view : recruitment) : null;
+  const updateRecruitment = useCallback((view: OwnerRecruitmentView) => {
+    if (recruitment) setRecruitmentShadow({ base: recruitment, view });
+  }, [recruitment]);
 
   const stage = planStage(plan, proposal);
   const next = plan.owner ? organiserNext(stage, plan, bookingReady) : null;
   const friend = plan.owner ? null : friendNext(stage, plan);
+  const privateRecruitment = !!recruitmentView && !plan.linked && stage !== "over" && (stage === "courtSuggested" || !!recruitmentView.request);
+  // An already-standing booking may still be shown to friends by the ordinary link action.
+  const recruitmentBlocks = privateRecruitment && (recruitmentLocked || recruitmentBlocksOrdinaryBooking(recruitmentView));
   const selectedDate = plan.selected === null ? null : plan.options[plan.selected];
   const linked = stage === "booked" || stage === "changed" || (stage === "over" && plan.linked);
   const leader = leadingOption(plan);
@@ -256,7 +268,7 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
       {plan.owner && (
         <section aria-labelledby="plan-next" className="space-y-3 rounded-xl border border-brand-600 bg-slate-50 p-4" data-testid="plan-organiser">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">{t("poll.organiser")}</p>
-          <h2 id="plan-next" className="text-lg font-semibold">{t(nextTitle(next), statusVars)}</h2>
+          <h2 id="plan-next" className="text-lg font-semibold">{t(recruitmentBlocks && next !== "showBooking" ? "recruit.title" : nextTitle(next), statusVars)}</h2>
 
           {next === "share" && <>
             <p className="text-sm text-slate-600">{t("poll.nextShareExplain")}</p>
@@ -283,19 +295,19 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
           </>}
 
           {(next === "findCourt" || next === "bookCourt" || next === "showBooking") && selectedDate && <>
-            {proposal ? (
+            {!recruitmentBlocks && (proposal ? (
               <div className="space-y-1">
                 <p className="font-medium">{proposal.venueName} · {proposal.courtName}</p>
                 <p className="text-sm">{day(selectedDate.date)} · {hours(proposal.startMin / 60, proposal.endMin / 60)}</p>
-                <p className="text-sm text-slate-600">{t("poll.proposalWarning")}</p>
+                {!recruitmentBlocks && <p className="text-sm text-slate-600">{t("poll.proposalWarning")}</p>}
               </div>
-            ) : <p className="text-sm text-slate-600">{t("poll.noProposal")}</p>}
+            ) : <p className="text-sm text-slate-600">{t("poll.noProposal")}</p>)}
             {next === "showBooking" && <>
               <p className="text-sm text-slate-600">{t("poll.bookingReady")}</p>
-              <Button size="lg" disabled={busy || loadingCourts} onClick={() => void shareBooking()}>{t("poll.shareBooking")}</Button>
+              <Button size="lg" disabled={busy || loadingCourts || recruitmentLocked} onClick={() => void shareBooking()}>{t("poll.shareBooking")}</Button>
             </>}
-            {next === "bookCourt" && proposal?.path && <ButtonLink href={proposal.path} size="lg">{t("poll.reviewBooking")}</ButtonLink>}
-            <div>
+            {!recruitmentBlocks && next === "bookCourt" && proposal?.path && <ButtonLink href={proposal.path} size="lg">{t("poll.reviewBooking")}</ButtonLink>}
+            {!recruitmentBlocks && <div>
               <button type="button" disabled={loadingCourts || busy} onClick={() => void loadCourts()}
                 className={next === "findCourt" ? buttonClass({ variant: "primary", size: "lg" }) : `${linkClass} text-sm`}>
                 {t(loadingCourts ? "poll.loadingCourts" : proposal ? "poll.changeCourt" : "poll.showCourts")}
@@ -312,8 +324,8 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
                   ))}
                 </ul>
               )}
-            </div>
-            {next !== "showBooking" && (
+            </div>}
+            {!recruitmentBlocks && next !== "showBooking" && (
               <div className="space-y-1 border-t border-slate-200 pt-3">
                 <Button variant="secondary" disabled={busy || loadingCourts} onClick={() => void shareBooking()}>{t("poll.shareBooking")}</Button>
                 <p className="text-sm text-slate-600">{t("poll.shareBookingExplain")}</p>
@@ -321,6 +333,9 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
             )}
             {linkingError && <p role="alert" className="text-sm text-red-700">{t("poll.shareBookingError")}</p>}
           </>}
+
+          {privateRecruitment && recruitmentView && <RecruitmentOwnerPanel planId={plan.id} view={recruitmentView}
+            onView={updateRecruitment} onLock={setRecruitmentLocked} disabled={busy || loadingCourts} showTitle={!recruitmentBlocks || next === "showBooking"} />}
 
           {next === "tellGroup" && proposal && <>
             <p className="text-sm text-slate-600">{t("poll.nextTellExplain")}</p>
@@ -398,10 +413,10 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
                 ? <p className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-success"><span aria-hidden="true">✓</span>{t("poll.voted")}</p>
                 : <Button variant={friend === "vote" ? "primary" : "secondary"} disabled={busy} onClick={() => void vote(index)}>{t("poll.vote")}</Button>)}
               {/* Looking at courts is for choosing a date; once one is chosen, booking is the organiser's. */}
-              {(votingOpen || (plan.owner && !linked)) && !option.past && <Link className={`${linkClass} text-sm`} href={option.path}>{t("poll.check")}</Link>}
+              {(votingOpen || (plan.owner && !linked && !recruitmentBlocks)) && !option.past && <Link className={`${linkClass} text-sm`} href={option.path}>{t("poll.check")}</Link>}
             </div>
             {plan.owner && plan.selected === null && !option.past && (
-              <button type="button" className={`${linkClass} text-sm`} disabled={busy} onClick={() => void pickDate(index)}>{t("poll.finalise")}</button>
+              <button type="button" className={`${linkClass} text-sm`} disabled={busy || recruitmentBlocks} onClick={() => void pickDate(index)}>{t("poll.finalise")}</button>
             )}
           </li>
         ))}

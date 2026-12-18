@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { paymentSettings, removePaymentSettings, savePaymentSettings } from "@/lib/payments";
 import { logFromRequest } from "@/lib/activity";
+import { recruitmentWorkflowReady } from "@/lib/recruitment-workflow-ready";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ async function venueFor(
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const venueId = await venueFor(req, params);
   if (venueId instanceof NextResponse) return venueId;
-  return NextResponse.json({ settings: await paymentSettings(venueId) });
+  return NextResponse.json({ settings: await paymentSettings(venueId), recruitmentReady: recruitmentWorkflowReady() }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -59,7 +60,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
   await logFromRequest(req, { venueId, action: "settings.changed", detail: `Online payment account saved (${result.settings.providerName})` });
-  return NextResponse.json({ settings: result.settings });
+  return NextResponse.json({ settings: result.settings, recruitmentReady: recruitmentWorkflowReady() }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

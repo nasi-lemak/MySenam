@@ -47,9 +47,11 @@ export async function POST(req: NextRequest) {
   if (body instanceof NextResponse) return privateResponse(body);
   const venueId = authorisedVenue(admin, body.venueId);
   if (venueId instanceof NextResponse) return venueId;
-  const { action, requestId } = body;
+  const { action, requestId, expectedState } = body;
   if (!recruitmentId(requestId) || (action !== "approve" && action !== "end"))
     return json({ error: "Choose a current recruitment request and action." }, 400);
+  if (action === "end" && expectedState !== "pending" && expectedState !== "held")
+    return json({ error: "Choose the current request state." }, 400);
   // Never prevent an authorised manager from releasing actual capacity.
   if (action === "approve") {
     const limited = await rateLimitSubject("recruitmentApprove", String(admin.id));
@@ -59,7 +61,7 @@ export async function POST(req: NextRequest) {
     const done = await withTransaction(async () => {
     // Both operations independently re-read the manager's branch authority.
     const result = action === "approve" ? await approveRecruitmentHold(admin, venueId, requestId)
-      : await declineOrReleaseRecruitmentRequest(admin, venueId, requestId);
+      : await declineOrReleaseRecruitmentRequest(admin, venueId, requestId, expectedState === "held" ? "held" : "pending");
     if (result.ok && (!("state" in result) || result.state !== "alreadyEnded"))
       await logAction(admin, { venueId, action: "recruitment." + action, detail: `Request ${requestId}: ${"state" in result ? result.state : "approved"}` });
     return result;

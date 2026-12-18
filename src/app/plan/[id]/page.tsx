@@ -10,6 +10,8 @@ import { groupPlanPaymentShare } from "@/lib/group-plan-payment-share";
 import { planFollowStatus } from "@/lib/group-plan-notices";
 import { groupBookingReady } from "@/lib/group-plan-booking";
 import { PlanFollow } from "@/components/PlanFollow";
+import { recruitmentWorkflowReady } from "@/lib/recruitment-workflow-ready";
+import { ownerRecruitmentView } from "@/lib/group-plan-recruitment-view";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -18,7 +20,8 @@ export default async function GroupPlanPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const jar = await cookies();
   const session = jar.get(SESSION_COOKIE)?.value;
-  const userId = session ? ((await getUserByToken(session))?.id ?? null) : null;
+  const user = session ? await getUserByToken(session) : null;
+  const userId = user?.id ?? null;
   const plan = await groupPlan(id, userId, jar.get(PLAN_VOTER_COOKIE)?.value);
   if (!plan) notFound();
   const scope = (await currentStorefront())?.venueIds;
@@ -27,8 +30,10 @@ export default async function GroupPlanPage({ params }: { params: Promise<{ id: 
   const follow = await planFollowStatus(id, userId);
   // Only the organiser's own session asks whether their booking is ready to show; the answer only changes their next step.
   const bookingReady = plan.owner && userId !== null ? await groupBookingReady(plan, userId, scope) : false;
+  // The shareable plan never contains this private quote or recruitment state.
+  const recruitment = recruitmentWorkflowReady() && plan.owner && user ? await ownerRecruitmentView(id, user, scope) : null;
   return (
-    <GroupPlanPanel key={`${plan.id}:${plan.revision}`} plan={plan} proposal={proposal} paymentShare={paymentShare} bookingReady={bookingReady}>
+    <GroupPlanPanel key={`${plan.id}:${plan.revision}`} plan={plan} proposal={proposal} paymentShare={paymentShare} bookingReady={bookingReady} recruitment={recruitment}>
       <PlanFollow key={id} id={id} status={follow} />
     </GroupPlanPanel>
   );

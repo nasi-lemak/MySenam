@@ -7,13 +7,13 @@ import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 
 /** Closed by default, so an inactive future feature adds no requests to the ordinary payment dashboard. */
-export function RecruitmentHoldPolicySection({ venueId }: { venueId: number }) {
+export function RecruitmentHoldPolicySection({ venueId, ready = false }: { venueId: number; ready?: boolean }) {
   const t = useStaffT();
   const [opened, setOpened] = useState(false);
   return (
     <details className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm"
       onToggle={e => { if (e.currentTarget.open) setOpened(true); }}>
-      <summary className="cursor-pointer font-semibold">{t("hold.recruitTitle")}</summary>
+      <summary className="cursor-pointer font-semibold">{t(ready ? "hold.recruitLiveTitle" : "hold.recruitTitle")}</summary>
       {opened && <RecruitmentHoldPolicyEditor venueId={venueId} />}
     </details>
   );
@@ -24,6 +24,7 @@ export function RecruitmentHoldPolicyEditor({ venueId }: { venueId: number }) {
   const t = useStaffT();
   const l = RECRUITMENT_HOLD_LIMITS;
   const [loadedVenue, setLoadedVenue] = useState<number | null>(null);
+  const [ready, setReady] = useState(false);
   const [proposed, setProposed] = useState(false);
   const [minutes, setMinutes] = useState("60");
   const [active, setActive] = useState("1");
@@ -32,11 +33,12 @@ export function RecruitmentHoldPolicyEditor({ venueId }: { venueId: number }) {
   const [notice, setNotice] = useState(false);
   const [error, setError] = useState(false);
   useAnnounce(error ? t("hold.recruitError") : null);
-  useAnnounce(notice ? t("hold.recruitSaved") : null);
+  useAnnounce(notice ? t(ready ? "hold.recruitLiveSaved" : "hold.recruitSaved") : null);
 
   useEffect(() => {
     let cancelled = false;
     setLoadedVenue(null);
+    setReady(false);
     setNotice(false);
     setBusy(false);
     setError(false);
@@ -45,8 +47,9 @@ export function RecruitmentHoldPolicyEditor({ venueId }: { venueId: number }) {
         const res = await fetch(`/api/admin/recruitment-hold-policy?venueId=${venueId}`, { cache: "no-store" });
         const data = await readJson(res);
         const policy = data.policy && readRecruitmentHoldPolicy(data.policy);
-        if (!res.ok || !policy || data.ready !== false) throw new Error();
+        if (!res.ok || !policy || typeof data.ready !== "boolean") throw new Error();
         if (cancelled) return;
+        setReady(data.ready);
         setProposed(policy.minutes !== null);
         setMinutes(String(policy.minutes ?? 60));
         setActive(String(policy.maxActive));
@@ -74,7 +77,8 @@ export function RecruitmentHoldPolicyEditor({ venueId }: { venueId: number }) {
         body: JSON.stringify({ venueId, ...planned }),
       });
       const data = await readJson(res);
-      if (!res.ok || !data.policy || data.ready !== false) throw new Error();
+      if (!res.ok || !data.policy || typeof data.ready !== "boolean") throw new Error();
+      setReady(data.ready);
       if (!proposed) {
         setMinutes("60");
         setActive(String(DEFAULT_RECRUITMENT_HOLD_POLICY.maxActive));
@@ -90,14 +94,14 @@ export function RecruitmentHoldPolicyEditor({ venueId }: { venueId: number }) {
 
   const readyToEdit = loadedVenue === venueId;
   return (
-    <section aria-label={t("hold.recruitTitle")} className="mt-3 text-sm">
-      <p className="mt-1 font-medium text-amber-700">{t("hold.recruitInactive")}</p>
-      <p className="mt-1 text-slate-600">{t("hold.recruitExplain")}</p>
+    <section aria-label={t(ready ? "hold.recruitLiveTitle" : "hold.recruitTitle")} className="mt-3 text-sm">
+      {!ready && <p className="mt-1 font-medium text-amber-700">{t("hold.recruitInactive")}</p>}
+      <p className="mt-1 text-slate-600">{t(ready ? "hold.recruitLiveExplain" : "hold.recruitExplain")}</p>
       {readyToEdit && (
         <>
           <label className="mt-3 block">
             <input type="checkbox" checked={proposed} disabled={busy} onChange={e => { setProposed(e.target.checked); setNotice(false); }} />
-            {" "}{t("hold.recruitPlan")}
+            {" "}{t(ready ? "hold.recruitLivePlan" : "hold.recruitPlan")}
           </label>
           {proposed && (
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -121,7 +125,7 @@ export function RecruitmentHoldPolicyEditor({ venueId }: { venueId: number }) {
               </label>
             </div>
           )}
-          <p className="mt-2 text-xs text-slate-600">{t("hold.recruitRules")}</p>
+          <p className="mt-2 text-xs text-slate-600">{t(ready ? "hold.recruitLiveRules" : "hold.recruitRules")}</p>
           <button type="button" disabled={!planned || busy} onClick={() => void save()}
             className="mt-3 rounded-md border border-slate-300 px-3 py-2 font-semibold disabled:opacity-50">
             {t("hold.recruitSave")}
@@ -129,7 +133,7 @@ export function RecruitmentHoldPolicyEditor({ venueId }: { venueId: number }) {
         </>
       )}
       {error && <p role="alert" className="mt-2 text-red-700">{t("hold.recruitError")}</p>}
-      {notice && <p role="status" className="mt-2 text-emerald-700">{t("hold.recruitSaved")}</p>}
+      {notice && <p role="status" className="mt-2 text-emerald-700">{t(ready ? "hold.recruitLiveSaved" : "hold.recruitSaved")}</p>}
     </section>
   );
 }

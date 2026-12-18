@@ -85,10 +85,13 @@ export async function ownerRecruitmentView(planId: string, user: User, scope: Sc
     const db = getDb();
     const owns = await db.prepare("SELECT id FROM group_plans WHERE id = ? AND owner_id = ?").get(planId, user.id);
     if (!owns) return null;
-    const row = await db.prepare(`SELECT ${requestFields}, r.converted_booking_id, b.code AS booking_code
+    const row = await db.prepare(`SELECT ${requestFields}, r.converted_booking_id, b.code AS booking_code,
+      CASE WHEN b.status = 'confirmed' AND (b.payment_status = 'paid' OR b.deposit_paid > 0) THEN 'standing'
+        WHEN b.status = 'confirmed' AND b.hold_until > datetime('now') THEN 'awaitingPayment'
+        ELSE 'ended' END AS booking_state
       ${fromRequest} LEFT JOIN bookings b ON b.id = r.converted_booking_id AND b.user_id = r.owner_id
       WHERE r.plan_id = ? AND r.owner_id = ? ORDER BY (r.approved_at IS NOT NULL) DESC, r.id DESC LIMIT 1`)
-      .get(planId, user.id) as (RequestRow & { converted_booking_id: number | null; booking_code: string | null }) | undefined;
+      .get(planId, user.id) as (RequestRow & { converted_booking_id: number | null; booking_code: string | null; booking_state: "awaitingPayment" | "standing" | "ended" }) | undefined;
     const ownRequest = row && recruitmentVenueInScope(row.venue_id, scope) ? row : null;
     const request = ownRequest ? requestView(ownRequest) : null;
     const p = await recruitmentProposal(planId, user.id);
@@ -96,8 +99,9 @@ export async function ownerRecruitmentView(planId: string, user: User, scope: Sc
     // if its chosen venue has changed. Retrying a converted booking is private.
     const used = !!await db.prepare("SELECT id FROM group_plan_recruitment_requests WHERE plan_id = ? AND approved_at IS NOT NULL").get(planId);
     const bookingCode = ownRequest?.state === "converted" ? ownRequest.booking_code : null;
+    const bookingState = ownRequest?.state === "converted" ? ownRequest.booking_state : null;
     if (!p || !recruitmentVenueInScope(p.venueId, scope))
-      return { request, candidate: null, checkout: null, bookingCode, used };
+      return { request, candidate: null, checkout: null, bookingCode, bookingState, used };
     const policy = await recruitmentApprovalPolicy(p.venueId);
     const current = ownRequest !== null && ownRequest.proposal_generation === p.generation && ownRequest.recovery_revision === p.revision;
     let candidate = null;
@@ -116,6 +120,11 @@ export async function ownerRecruitmentView(planId: string, user: User, scope: Sc
       if (q.ok && q.allowed && q.span.start === p.startMin && q.span.end === p.endMin && terms && q.quote.total > 0)
         checkout = { totalCents: Math.round(q.quote.total * 100), terms };
     }
-    return { request, candidate, checkout, bookingCode, used };
+    return { request, candidate, checkout, bookingCode, bookingState, used };
   });
 }
+
+/** Type-only contracts for the staged screens; the data readers stay server-side. */
+export type OwnerRecruitmentView = NonNullable<Awaited<ReturnType<typeof ownerRecruitmentView>>>;
+export type VenueRecruitmentQueue = Awaited<ReturnType<typeof venueRecruitmentQueue>>;
+export type RecruitmentRequestView = VenueRecruitmentQueue["requests"][number];

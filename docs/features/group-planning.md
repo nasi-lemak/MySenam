@@ -472,11 +472,15 @@ operate; no environment flag, venue preference, body parameter or user role
 can override them. Both are false. Route fixtures substitute only the gate
 and a storefront scope, and exercise real synthetic database data, role
 checks, quota admission and booking conversion; they have not been run.
-Customer/manager screens, accessibility, four-language text, notification
-delivery, independent database races, and gateways/refund/terms verification
-are still activation prerequisites. Before live enablement decide and test
+Private customer/manager screens and their text are staged below. Accessibility, native-language review, notification delivery, independent database races, and gateways/refund/terms verification are still activation prerequisites. Before live enablement decide and test
 the operational shutdown path for already-active holds; the gates currently
 close the endpoints even for an existing grant, while normal expiry runs.
+
+### Private recruitment screens (staged, not enabled)
+
+Only the signed-in organiser sees the private request, exact interval, expiry and checkout state; no private fields enter friends' responses. A pending request does not reserve a court. A held grant replaces the ordinary court checkout action: the organiser must explicitly accept the current total and booking terms before converting. A changed quote clears consent. Conversion moves to ordinary My Booking for payment, not a group confirmation. An uncertain network result blocks conflicting actions until a verified refresh. Visible tabs poll at 30-second intervals; the countdown is informational and the server makes the expiry decision.
+
+Managers see a venue-scoped pending/active queue beneath Online payments only when both readiness switches are true. Every approve, decline or release is confirmed against the displayed slot; an end decision requires the expected pending/held state so a stale decline cannot release an already approved grant. No organiser or participant contact is displayed. Customer copy is supplied in four languages and manager copy in three; native review is outstanding. Component and route regression tests are authored, not run. Notifications, shutdown handling and actual accessibility/browser verification remain prerequisites.
 
 ## Code
 

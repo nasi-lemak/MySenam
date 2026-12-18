@@ -153,7 +153,7 @@ describe("private recruitment endpoints (staged gate)", () => {
     expect(result).not.toHaveProperty("bookingId");
     expect(result).not.toHaveProperty("phone");
     expect((await hostCall(p.planId, stranger.cookie)).status).toBe(404);
-    expect(await (await hostCall(p.planId, host.cookie)).json()).toMatchObject({ request: { state: "converted" }, bookingCode: result.code });
+    expect(await (await hostCall(p.planId, host.cookie)).json()).toMatchObject({ request: { state: "converted" }, bookingCode: result.code, bookingState: "awaitingPayment" });
     expect(await (await hostCall(p.planId, host.cookie, accepted)).json()).toMatchObject({ code: result.code, replayed: true, holdUntil: result.holdUntil });
     expect(await db().prepare("SELECT COUNT(*)::int AS n FROM bookings WHERE court_id = ?").get(v.courtId)).toMatchObject({ n: 1 });
   });
@@ -170,14 +170,18 @@ describe("private recruitment endpoints (staged gate)", () => {
   it("allows only scoped manager decline/release and writes no payment or booking", async () => {
     const host = await player(), v = await arena(), other = await arena(), p = await proposal(host, v);
     const id = await ask(host, p);
-    expect((await staffCall(other.venueId, other.manager, { action: "end", requestId: id })).status).toBe(404);
-    expect(await (await staffCall(v.venueId, v.manager, { action: "end", requestId: id })).json()).toMatchObject({ ok: true, state: "declined" });
-    expect(await (await staffCall(v.venueId, v.manager, { action: "end", requestId: id })).json()).toMatchObject({ ok: true, state: "alreadyEnded" });
+    expect((await staffCall(other.venueId, other.manager, { action: "end", requestId: id, expectedState: "pending" })).status).toBe(404);
+    expect(await (await staffCall(v.venueId, v.manager, { action: "end", requestId: id, expectedState: "pending" })).json()).toMatchObject({ ok: true, state: "declined" });
+    expect(await (await staffCall(v.venueId, v.manager, { action: "end", requestId: id, expectedState: "pending" })).json()).toMatchObject({ ok: true, state: "alreadyEnded" });
     expect((await hostCall(p.planId, host.cookie, p.body)).status).toBe(409);
     const again = await proposal(host, v);
     const granted = await ask(host, again);
     expect((await staffCall(v.venueId, v.manager, { action: "approve", requestId: granted })).status).toBe(200);
-    expect(await (await staffCall(v.venueId, v.manager, { action: "end", requestId: granted })).json()).toMatchObject({ ok: true, state: "released" });
+    const staleDecline = await staffCall(v.venueId, v.manager, { action: "end", requestId: granted, expectedState: "pending" });
+    expect(staleDecline.status).toBe(409);
+    expect(await staleDecline.json()).toMatchObject({ reason: "stale" });
+    expect(await db().prepare("SELECT COUNT(*)::int AS n FROM claims WHERE court_id = ? AND active").get(v.courtId)).toMatchObject({ n: 1 });
+    expect(await (await staffCall(v.venueId, v.manager, { action: "end", requestId: granted, expectedState: "held" })).json()).toMatchObject({ ok: true, state: "released" });
     expect(await db().prepare("SELECT COUNT(*)::int AS n FROM claims WHERE court_id = ? AND active").get(v.courtId)).toMatchObject({ n: 0 });
     expect(await db().prepare("SELECT COUNT(*)::int AS n FROM bookings WHERE court_id = ?").get(v.courtId)).toMatchObject({ n: 0 });
     expect(await db().prepare("SELECT COUNT(*)::int AS n FROM online_payments WHERE venue_id = ?").get(v.venueId)).toMatchObject({ n: 0 });
