@@ -1576,7 +1576,7 @@ function RecruitmentSummary({ t, g, act }: { t: T; g: OpenGame; act: (url: strin
             if (checking) return;
             const fields = new FormData(event.currentTarget);
             const submitter = (event.nativeEvent as SubmitEvent).submitter;
-            const saveOnly = submitter instanceof HTMLButtonElement && submitter.value === "save";
+            const saveOnly = !(submitter instanceof HTMLButtonElement && submitter.value === "close");
             setChecking(true);
             try {
               await act(`/api/games/${g.id}`, {
