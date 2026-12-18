@@ -32,6 +32,7 @@ import { AddExtras } from "@/components/AddExtras";
 import { withSource } from "@/lib/booking-source";
 import { GAME_ACTION_KEY, GameCard, gameAction, gamePlaces, levelGap } from "@/components/games/GameCard";
 import { GameSummary } from "@/components/games/GameSummary";
+import { GamePaymentTerms } from "@/components/games/GamePaymentTerms";
 import { InviteCodeEntry } from "@/components/games/InviteCodeEntry";
 import { BookAgain } from "@/components/BookAgain";
 import { CostExplained } from "@/components/games/CostExplained";
@@ -418,6 +419,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
         myLevel={levels[g.sport] ?? null}
         act={(url, body, done) => act(url, body, done, at)}
         link={link}
+        termsInSummary={place === "shared"}
         outcome={outcome?.at === at ? outcome : null}
       />
     );
@@ -750,6 +752,7 @@ type JoinProps = {
   signedIn: boolean;
   act: (url: string, body: object, done?: string) => Promise<void>;
   link?: string;
+  termsInSummary?: boolean;
   /** The level the viewer gave for the game's sport, for the word on a level far from the game's (never a block). */
   myLevel?: Level | null;
 };
@@ -881,7 +884,7 @@ function JoinButton({ outcome, ...props }: JoinProps & { outcome: Outcome | null
   );
 }
 
-function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) {
+function JoinControls({ t, g, signedIn, act, link, myLevel = null, termsInSummary = false }: JoinProps) {
   const button = buttonClass({ variant: "primary", size: "lg" });
   const quiet = buttonClass({ variant: "quiet", size: "lg" });
   // A level two or more steps from the game's: said once, before joining, and joining anyway is one tap (DSC-13).
@@ -919,6 +922,7 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
   if (g.mine?.status === "offered" || g.mine?.status === "invited")
     return (
       <span className="flex flex-wrap items-center justify-end gap-2 text-sm">
+        <GamePaymentTerms t={t} g={g} showPrice />
         <button onClick={() => void act(`/api/games/${g.id}`, { action: "join" })} className={button}>
           {g.mine.status === "offered" ? t("games.takePlace") : t("games.acceptInvite")}
         </button>
@@ -951,6 +955,7 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
           })}
         </p>
         <p className="text-fg-muted">{t(way === "ask" ? "games.pair.howAsk" : "games.pair.how", { hours: PAIR_HOLD_HOURS })}</p>
+        <GamePaymentTerms t={t} g={g} showPrice />
         <label className="block font-medium">
           {t("games.pair.email")}
           <input
@@ -975,6 +980,7 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
     return (
       <div className="max-w-xs space-y-2 rounded-lg bg-warning-soft p-3 text-sm text-fg" role="group" aria-label={t("games.gap.label")} data-testid={`level-gap-${g.id}`}>
         <p>{t("games.gap.notice", { game: levelLabel(t, gap.game), mine: levelLabel(t, gap.mine) })}</p>
+        <GamePaymentTerms t={t} g={g} showPrice />
         <div className="flex flex-wrap gap-2">
           <button onClick={joinIt} className={button}>
             {t("games.gap.anyway")}
@@ -987,6 +993,7 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null }: JoinProps) 
     );
   return (
     <span className="flex flex-wrap items-center justify-end gap-2">
+      {!termsInSummary && <GamePaymentTerms t={t} g={g} />}
       <button onClick={() => (gap ? setGapAsked(true) : joinIt())} className={button}>
         {t(GAME_ACTION_KEY[way])}
       </button>
@@ -1376,9 +1383,12 @@ function MyGames({
                 <span className="text-xs text-slate-600">{t("games.payAtVenue", { amount: g.share.toFixed(2) })}</span>
               ))}
             {!started(g) && (g.mine?.status === "invited" || g.mine?.status === "offered") && (
-              <button onClick={() => void act(`/api/games/${g.id}`, { action: "join" })} className={answer("primary")}>
-                {g.mine.status === "offered" ? t("games.takePlace") : g.rollCall ? t("games.rollCall.imIn") : t("games.acceptInvite")}
-              </button>
+              <>
+                <GamePaymentTerms t={t} g={g} showPrice />
+                <button onClick={() => void act(`/api/games/${g.id}`, { action: "join" })} className={answer("primary")}>
+                  {g.mine.status === "offered" ? t("games.takePlace") : g.rollCall ? t("games.rollCall.imIn") : t("games.acceptInvite")}
+                </button>
+              </>
             )}
             {!started(g) && g.mine?.status === "left" && g.rollCall && (
               <button onClick={() => void act(`/api/games/${g.id}`, { action: "backIn" })} className={answer("primary")}>
