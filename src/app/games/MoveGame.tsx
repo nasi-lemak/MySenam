@@ -74,7 +74,8 @@ export function HostMove({ t, g, act, done }: { t: T; g: OpenGame; act: Act; don
 }
 
 /** A player in a game being moved: keep their place at the new time, or leave (their share refunded). */
-export function PlayerMove({ t, g, act }: { t: T; g: OpenGame; act: Act }) {
+/** `leave` is the caller's reviewed withdrawal: a paid place shows what the venue owes back before it is released. */
+export function PlayerMove({ t, g, act, leave }: { t: T; g: OpenGame; act: Act; leave?: (g: OpenGame) => void }) {
   if (!g.move || !g.mine?.toConfirm) return null;
   const m = g.move;
   return (
@@ -89,7 +90,7 @@ export function PlayerMove({ t, g, act }: { t: T; g: OpenGame; act: Act }) {
         <Button variant="primary" size="lg" onClick={() => void act(`/api/games/${g.id}`, { action: "keepPlace" })}>
           {m.kind === "proposal" ? t("move.keep") : t("move.stillComing")}
         </Button>
-        <Button variant="secondary" size="lg" onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })}>
+        <Button variant="secondary" size="lg" onClick={() => (leave ? leave(g) : void act(`/api/games/${g.id}`, { action: "leave" }))}>
           {t("move.leave")}
         </Button>
       </div>

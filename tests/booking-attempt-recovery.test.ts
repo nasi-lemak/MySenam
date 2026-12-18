@@ -675,7 +675,7 @@ describe("at a venue that holds bookings for payment online (B150)", () => {
     const phone = guestPhone();
     const attemptKey = key();
     const body = { courtId: holdCourt, sport: "badminton", start: 8 * 60, end: 9 * 60, name: "Lina Test", phone, attemptKey };
-    diesAt(/SET hold_until = datetime\('now'/);
+    diesAt(/SET hold_until = LEAST\(datetime\('now'/);
     await expect(post(body)).rejects.toThrow("process died");
     vi.restoreAllMocks();
     const [id] = await linkedIds(attemptKey);
@@ -694,7 +694,7 @@ describe("at a venue that holds bookings for payment online (B150)", () => {
     const phone = guestPhone();
     const attemptKey = key();
     const body = { courtId: holdCourt, sport: "badminton", start: 10 * 60, end: 11 * 60, name: "Lina Test", phone, attemptKey };
-    diesAt(/SET hold_until = datetime\('now'/);
+    diesAt(/SET hold_until = LEAST\(datetime\('now'/);
     await expect(post(body)).rejects.toThrow("process died");
     vi.restoreAllMocks();
     const [id] = await linkedIds(attemptKey);
@@ -710,7 +710,7 @@ describe("at a venue that holds bookings for payment online (B150)", () => {
     const phone = guestPhone();
     const attemptKey = key();
     const body = { courtId: holdCourt, sport: "badminton", start: 12 * 60, end: 13 * 60, name: "Lina Test", phone, attemptKey };
-    diesAt(/SET hold_until = datetime\('now'/);
+    diesAt(/SET hold_until = LEAST\(datetime\('now'/);
     await expect(post(body)).rejects.toThrow("process died");
     vi.restoreAllMocks();
     const [id] = await linkedIds(attemptKey);

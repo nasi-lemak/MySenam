@@ -2294,12 +2294,12 @@ export default english({
   // Hardening (BILL, ADR 0065): a payment that was not applied, and what its payer is told
   "hd1.pna.subject": "Your payment to {venue} was not applied to booking {code}",
   "hd1.pna.body.lapsed": "Hello {name},\n\nYour payment of {amount} to {venue} arrived after the time your booking {code} was held for you had ended. The booking had already been let go, so this payment has not confirmed it. The {amount} is owed back to you, and the venue will refund it.\n\nYou can follow it here: {link}\n\nIf you still want to play, please make a new booking: it depends on the time being free.",
-  "hd1.pna.body.underpaid": "Hello {name},\n\nWe received a payment to {venue} for booking {code}, but it was less than the amount asked for, so it has not been applied to the booking. The {amount} we received is owed back to you, and the venue will refund it.\n\nYou can follow it here: {link}",
-  "hd1.pna.body.held": "Hello {name},\n\nWe received a payment to {venue} for booking {code}, but it could not be matched to what you were paying for, so it has not been applied. The {amount} is owed back to you, and the venue will check it and refund it.\n\nYou can follow it here: {link}",
+  "hd1.pna.body.underpaid": "Hello {name},\n\n{venue} received a payment for booking {code}, but it was less than the amount asked for, so it has not been applied to the booking. The {amount} {venue} received is owed back to you, and {venue} will refund it.\n\nYou can follow it here: {link}",
+  "hd1.pna.body.held": "Hello {name},\n\n{venue} received a payment for booking {code}, but it could not be matched to what you were paying for, so it has not been applied. The {amount} is owed back to you, and {venue} will check it and refund it.\n\nYou can follow it here: {link}",
   "hd1.pay.lateTitle": "Payment received, booking not confirmed",
   "hd1.pay.lateBody": "Your payment of {amount} came after the hold on your booking had ended, so the booking was let go and this payment did not confirm it. {amount} is owed back to you, and the venue refunds it. If you still want to play, make a new booking.",
   "hd1.pay.heldTitle": "Payment received, not applied",
-  "hd1.pay.heldBody": "We received {amount}, but it could not be applied to what you were paying for, because it did not match what was asked. Nothing was confirmed by it. {amount} is owed back to you, and the venue refunds it. Ask the venue if you need help.",
+  "hd1.pay.heldBody": "The venue received {amount}, but it could not be applied to what you were paying for, because it did not match what was asked. Nothing was confirmed by it. {amount} is owed back to you, and the venue refunds it. Ask the venue if you need help.",
   "hd1.pay.overBody": "Thank you. {amount} has been paid for {codes}. You paid {extra} more than was asked: the venue owes that back to you.",
   // Back from paying: ask again while the answer is not in; back to the very tournament, league or game paid for.
   "cf1.pay.checkAgain": "Check again",

@@ -1,13 +1,14 @@
 -- Admission-only emergency switch. Hard rollout gates remain false in code.
 -- A shared row lock fences admissions across processes; the operator's
 -- exclusive update waits for earlier admissions and blocks subsequent ones.
-CREATE TABLE recruitment_operations (
+CREATE TABLE IF NOT EXISTS recruitment_operations (
   singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
   paused BOOLEAN NOT NULL DEFAULT FALSE
 );
-INSERT INTO recruitment_operations(singleton, paused) VALUES (TRUE, FALSE);
+INSERT INTO recruitment_operations(singleton, paused) VALUES (TRUE, FALSE) ON CONFLICT DO NOTHING;
 
-ALTER TABLE group_plan_recruitment_requests DROP CONSTRAINT recruitment_request_close_state;
+ALTER TABLE group_plan_recruitment_requests DROP CONSTRAINT IF EXISTS recruitment_request_close_state;
+ALTER TABLE group_plan_recruitment_requests DROP CONSTRAINT IF EXISTS recruitment_request_close_state;
 ALTER TABLE group_plan_recruitment_requests ADD CONSTRAINT recruitment_request_close_state CHECK (
   (request_closed_at IS NULL) = (request_close_reason IS NULL)
   AND (request_closed_at IS NULL OR (approved_at IS NULL AND request_closed_at >= requested_at
@@ -27,6 +28,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_admission_guard ON group_plan_recruitment_requests;
 CREATE TRIGGER recruitment_admission_guard BEFORE INSERT OR UPDATE OF approved_at ON group_plan_recruitment_requests
   FOR EACH ROW EXECUTE FUNCTION guard_recruitment_admission();
 
@@ -46,4 +48,4 @@ END $$;
 CREATE OR REPLACE FUNCTION resume_recruitment_admissions() RETURNS VOID LANGUAGE sql AS $$
   UPDATE recruitment_operations SET paused = FALSE WHERE singleton;
 $$;
-CREATE INDEX idx_recruitment_venue_history ON group_plan_recruitment_requests(venue_id, id);
+CREATE INDEX IF NOT EXISTS idx_recruitment_venue_history ON group_plan_recruitment_requests(venue_id, id);

@@ -99,6 +99,8 @@ const ZH: Record<keyof typeof errors, string> = {
   "err.GAME_SHARE_CONSENT_REQUIRED": "付款前请查看当前分摊费用及退款条款。",
   "err.GAME_SHARE_CHECKOUT_TERMS_CHANGED": "先前的付款链接条款不同，请先联系场馆再付款。",
   "err.SHARE_COURT_PAID": "场地已付清，因此本球局不收分摊费：您无需为此支付任何费用。",
+  "err.SHARE_OVER_BALANCE": "场地剩余应付金额少于一份分摊费，因此不在线收取：请到场馆柜台付款。",
+  "err.HOLD_LAPSED": "此预订的保留时间已过。如果仍有空位，请重新预订。",
   "err.GAME_ONE_PLACE": "在这里，球局的每位玩家都占用您预订中的一个名额，而您的预订只有您自己的名额：请多订几个名额再发起球局。",
   "err.GAME_PLACES_HELD": "您的预订有 {places} 个名额：这里的球局可找 1 到 {most} 位玩家，除您自己外每个名额一位。",
   "err.GAME_ONE_PLAYER": "您的预订只包括您自己，而这里的球局只能有您预订的人数：请为更多玩家预订后再发起球局。",

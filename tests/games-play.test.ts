@@ -148,7 +148,9 @@ describe("a player's own games, read in a fixed number of queries", () => {
     expect(await count(() => myGames(host.id))).toBe(hostOne);
     expect(await count(() => myGames(guest.id))).toBe(guestOne);
     expect(await count(() => findGames({ forUser: guest.id }))).toBe(listOne);
-    expect(hostOne).toBeLessThanOrEqual(8);
+    // Two games' lists, then one batched read each: players, invites, moves, roll calls, over-cap, and the host's
+    // financial summary and recruitment targets (one query each, whatever the number of games).
+    expect(hostOne).toBeLessThanOrEqual(9);
 
     // And says the same as before: who asked, for the host; where they stand, for the player and in the list.
     const { hosting } = await myGames(host.id);

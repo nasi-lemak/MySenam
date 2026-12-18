@@ -649,6 +649,34 @@ describe("the /games page, signed in", () => {
     expect(asked.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     for (const b of within(asked).getAllByRole("button")) expect(b.className).toContain("min-h-11");
   });
+
+  it("leaving from a host's new-time notice reviews a paid share first, as the ordinary Leave does", async () => {
+    mine.playing = [
+      game({
+        id: 19, share: 5, payOnline: true,
+        mine: { playerId: 9, status: "accepted", paid: true, expiresAt: null, toConfirm: true },
+        move: { id: 3, kind: "proposal", status: "pending", from: { date: day, startMin: 1200, endMin: 1320, courtName: "Court 2" }, to: { date: day, startMin: 1260, endMin: 1380, courtName: "Court 2" }, reason: null, expiresAt: null, waitingFor: 1 },
+      }),
+    ];
+    routes["POST /api/games/19"] = (init?: RequestInit) =>
+      JSON.parse(String(init?.body)).action === "leavePreview"
+        ? { body: { quote: { refundAmount: 5, pendingPayment: false, version: "v-19" } } }
+        : { body: { game: null } };
+    render(<GamesPage manageOnly />);
+    await settle();
+    const asked = within(screen.getByTestId("playing-19")).getByTestId("move-asked-19");
+    await act(async () => {
+      fireEvent.click(within(asked).getByRole("button", { name: "Leave the game" }));
+    });
+    // Nothing is released before the player has seen what the venue owes back.
+    expect(posts("/api/games/19").map((c) => c.body)).toEqual([{ action: "leavePreview" }]);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("5.00");
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Confirm leaving" }));
+    });
+    expect(posts("/api/games/19").map((c) => c.body)).toEqual([{ action: "leavePreview" }, { action: "leave", leaveVersion: "v-19" }]);
+  });
 });
 
 function group(over: Partial<Group> = {}): Group {

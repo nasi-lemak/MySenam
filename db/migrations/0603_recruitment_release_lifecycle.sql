@@ -1,31 +1,33 @@
 -- Staged lifecycle: a grant's terminal state and all its claims change in
 -- one transaction. A private request can also be withdrawn/declined before
 -- approval without ever having held capacity.
-ALTER TABLE group_plan_recruitment_requests ADD COLUMN request_closed_at TIMESTAMPTZ;
-ALTER TABLE group_plan_recruitment_requests ADD COLUMN request_close_reason TEXT;
-ALTER TABLE group_plan_recruitment_requests ADD COLUMN release_reason TEXT;
+ALTER TABLE group_plan_recruitment_requests ADD COLUMN IF NOT EXISTS request_closed_at TIMESTAMPTZ;
+ALTER TABLE group_plan_recruitment_requests ADD COLUMN IF NOT EXISTS request_close_reason TEXT;
+ALTER TABLE group_plan_recruitment_requests ADD COLUMN IF NOT EXISTS release_reason TEXT;
 UPDATE group_plan_recruitment_requests SET release_reason = 'released' WHERE released_at IS NOT NULL;
+ALTER TABLE group_plan_recruitment_requests DROP CONSTRAINT IF EXISTS recruitment_request_close_state;
 ALTER TABLE group_plan_recruitment_requests ADD CONSTRAINT recruitment_request_close_state CHECK (
   (request_closed_at IS NULL) = (request_close_reason IS NULL)
   AND (request_closed_at IS NULL OR (approved_at IS NULL AND request_closed_at >= requested_at
     AND request_close_reason IN ('host_withdrew','manager_declined','proposal_changed','venue_unavailable','court_changed'))));
+ALTER TABLE group_plan_recruitment_requests DROP CONSTRAINT IF EXISTS recruitment_release_state;
 ALTER TABLE group_plan_recruitment_requests ADD CONSTRAINT recruitment_release_state CHECK (
   (released_at IS NULL) = (release_reason IS NULL)
   AND (release_reason IS NULL OR release_reason IN
     ('released','expired','host_withdrew','venue_withdrew','proposal_changed','venue_unavailable','outage','court_changed')));
-CREATE INDEX idx_recruitment_grant_expiry ON group_plan_recruitment_requests(grant_expires_at)
+CREATE INDEX IF NOT EXISTS idx_recruitment_grant_expiry ON group_plan_recruitment_requests(grant_expires_at)
   WHERE approved_at IS NOT NULL AND released_at IS NULL;
 
 -- Non-personal, deduplicated, durable work. No host, request, booking or plan
 -- identity survives here. Include other courts sharing the released floor.
-CREATE TABLE recruitment_freed_court_days (
+CREATE TABLE IF NOT EXISTS recruitment_freed_court_days (
   court_id INTEGER NOT NULL REFERENCES courts(id) ON DELETE CASCADE,
   slot_date TEXT NOT NULL,
   queued_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
   next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (court_id, slot_date)
 );
-CREATE INDEX idx_recruitment_freed_due ON recruitment_freed_court_days(next_attempt_at);
+CREATE INDEX IF NOT EXISTS idx_recruitment_freed_due ON recruitment_freed_court_days(next_attempt_at);
 
 CREATE OR REPLACE FUNCTION queue_recruitment_freed_day(p_court INTEGER, p_date TEXT) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
@@ -49,6 +51,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_terminal_state ON group_plan_recruitment_requests;
 CREATE TRIGGER recruitment_terminal_state BEFORE UPDATE ON group_plan_recruitment_requests
   FOR EACH ROW EXECUTE FUNCTION guard_recruitment_terminal_state();
 
@@ -63,6 +66,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_end_grant ON group_plan_recruitment_requests;
 CREATE TRIGGER recruitment_end_grant AFTER UPDATE OF released_at ON group_plan_recruitment_requests
   FOR EACH ROW EXECUTE FUNCTION recruitment_end_grant();
 
@@ -75,6 +79,7 @@ BEGIN
   END IF;
   RETURN OLD;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_deleted_grant ON group_plan_recruitment_requests;
 CREATE TRIGGER recruitment_deleted_grant BEFORE DELETE ON group_plan_recruitment_requests
   FOR EACH ROW EXECUTE FUNCTION recruitment_deleted_grant();
 
@@ -90,6 +95,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_active_grant ON claims;
 CREATE TRIGGER recruitment_active_grant BEFORE INSERT OR UPDATE ON claims
   FOR EACH ROW EXECUTE FUNCTION recruitment_active_grant_required();
 
@@ -106,6 +112,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_plan_changed ON group_plans;
 CREATE TRIGGER recruitment_plan_changed AFTER UPDATE ON group_plans
   FOR EACH ROW EXECUTE FUNCTION recruitment_plan_changed();
 
@@ -122,6 +129,7 @@ BEGIN
   PERFORM recruitment_venue_unavailable(NEW.venue_id, NEW.date::text);
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_venue_day_closed ON venue_closures;
 CREATE TRIGGER recruitment_venue_day_closed AFTER INSERT OR UPDATE ON venue_closures
   FOR EACH ROW EXECUTE FUNCTION recruitment_venue_day_closed();
 
@@ -133,6 +141,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_venue_changed ON venues;
 CREATE TRIGGER recruitment_venue_changed AFTER UPDATE OF published_at, suspended_at, closed_at, closed_marked_at,
   access, pay_to_hold, recruitment_hold_minutes ON venues FOR EACH ROW EXECUTE FUNCTION recruitment_venue_changed();
 
@@ -147,8 +156,10 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_payment_account_disabled ON venue_payment_accounts;
 CREATE TRIGGER recruitment_payment_account_disabled AFTER UPDATE OF enabled ON venue_payment_accounts
   FOR EACH ROW EXECUTE FUNCTION recruitment_payment_account_changed();
+DROP TRIGGER IF EXISTS recruitment_payment_account_deleted ON venue_payment_accounts;
 CREATE TRIGGER recruitment_payment_account_deleted AFTER DELETE ON venue_payment_accounts
   FOR EACH ROW EXECUTE FUNCTION recruitment_payment_account_changed();
 

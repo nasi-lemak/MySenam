@@ -5,6 +5,7 @@ import { readJson } from "@/lib/read-response";
 import type { GamePaymentWindow } from "@/lib/game-payment-window";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
+import { useStaffRole } from "./useStaffRole";
 
 export function GamePaymentWindowEditor({ venueId }: { venueId: number }) {
   const t = useStaffT();
@@ -17,7 +18,10 @@ export function GamePaymentWindowEditor({ venueId }: { venueId: number }) {
   useAnnounce(error);
   useAnnounce(notice);
 
+  // A manager's setting: the desk is not shown it, and nothing is asked of the server for them (the route refuses the desk).
+  const manager = useStaffRole()?.role === "manager";
   useEffect(() => {
+    if (!manager) return;
     let live = true;
     setPolicy(null);
     setSaved(null);
@@ -35,7 +39,7 @@ export function GamePaymentWindowEditor({ venueId }: { venueId: number }) {
         }
       }).catch(err => { if (live) setError(err instanceof Error ? err.message : t("cxl.gameWindow.loadError")); });
     return () => { live = false; };
-  }, [venueId, t]);
+  }, [venueId, t, manager]);
 
   const valid = !!policy && (policy.minutes === null || (Number.isInteger(policy.minutes) && policy.minutes >= 5 && policy.minutes <= 1440));
   const dirty = !!policy && !!saved && policy.minutes !== saved.minutes;
@@ -63,6 +67,7 @@ export function GamePaymentWindowEditor({ venueId }: { venueId: number }) {
     }
   }
 
+  if (!manager) return null;
   return (
     <section className="mt-4 border-t border-slate-200 pt-4" aria-label={t("cxl.gameWindow.title")}>
       <h3 className="font-semibold">{t("cxl.gameWindow.title")}</h3>

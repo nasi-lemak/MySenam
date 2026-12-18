@@ -1,20 +1,24 @@
 -- The provisional grant is consumed by exactly one ordinary payment-held
 -- booking. The booking's own deadline survives plan erasure; the plan's
 -- private retry pointer is erased with its request or nulled on booking erasure.
-ALTER TABLE group_plan_recruitment_requests DROP CONSTRAINT recruitment_release_state;
+ALTER TABLE group_plan_recruitment_requests DROP CONSTRAINT IF EXISTS recruitment_release_state;
+ALTER TABLE group_plan_recruitment_requests DROP CONSTRAINT IF EXISTS recruitment_release_state;
 ALTER TABLE group_plan_recruitment_requests ADD CONSTRAINT recruitment_release_state CHECK (
   (released_at IS NULL) = (release_reason IS NULL)
   AND (release_reason IS NULL OR release_reason IN
     ('released','expired','host_withdrew','venue_withdrew','proposal_changed','venue_unavailable','outage','court_changed','converted')));
-ALTER TABLE group_plan_recruitment_requests ADD COLUMN converted_booking_id INTEGER UNIQUE REFERENCES bookings(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE group_plan_recruitment_requests ADD COLUMN IF NOT EXISTS converted_booking_id INTEGER UNIQUE REFERENCES bookings(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE group_plan_recruitment_requests DROP CONSTRAINT IF EXISTS recruitment_conversion_terminal;
 ALTER TABLE group_plan_recruitment_requests ADD CONSTRAINT recruitment_conversion_terminal CHECK (
   converted_booking_id IS NULL OR (released_at IS NOT NULL AND release_reason IS NOT DISTINCT FROM 'converted'));
+ALTER TABLE group_plan_recruitment_requests DROP CONSTRAINT IF EXISTS recruitment_conversion_before_expiry;
 ALTER TABLE group_plan_recruitment_requests ADD CONSTRAINT recruitment_conversion_before_expiry CHECK (
   release_reason IS DISTINCT FROM 'converted' OR released_at < grant_expires_at);
 
 -- UTC seconds in the same form as hold_until. A normal payment-page
 -- extension cannot eat the venue's approved minimum resale window.
-ALTER TABLE bookings ADD COLUMN recruitment_resale_deadline TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS recruitment_resale_deadline TEXT;
+ALTER TABLE bookings DROP CONSTRAINT IF EXISTS recruitment_booking_resale_deadline;
 ALTER TABLE bookings ADD CONSTRAINT recruitment_booking_resale_deadline CHECK (
   recruitment_resale_deadline IS NULL OR hold_until IS NULL OR hold_until <= recruitment_resale_deadline);
 
@@ -63,6 +67,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_conversion_link ON group_plan_recruitment_requests;
 CREATE TRIGGER recruitment_conversion_link BEFORE UPDATE OF converted_booking_id ON group_plan_recruitment_requests
   FOR EACH ROW EXECUTE FUNCTION guard_recruitment_conversion_link();
 
@@ -76,6 +81,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_conversion_complete ON group_plan_recruitment_requests;
 CREATE CONSTRAINT TRIGGER recruitment_conversion_complete AFTER UPDATE ON group_plan_recruitment_requests
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
   WHEN (OLD.released_at IS NULL AND NEW.release_reason = 'converted')

@@ -27,7 +27,7 @@ import {
   setPlayerLevel,
 } from "../src/lib/games";
 import { distanceBand, recommendGames, recommendPlayers, WEIGHTS } from "../src/lib/matchmaking";
-import { acceptPlayerInvitation } from "../src/lib/player-invitations";
+import { acceptPlayerInvitation, previewPlayerInvitation } from "../src/lib/player-invitations";
 import { playerProfile, saveProfile } from "../src/lib/player-profiles";
 import { blockPlayer, listPlayerReports, myBlocks, reportPlayer, reviewPlayerReport, unblockPlayer } from "../src/lib/player-safety";
 import { setPlayerGender } from "../src/lib/who";
@@ -475,7 +475,9 @@ describe("invitations", () => {
     expect(await statusOf(game.id, no.id)).toBeUndefined();
     const link = (await getDb().prepare("SELECT body FROM messages WHERE lower(recipient) = lower(?) ORDER BY id DESC").get(yes.email)) as { body: string };
     const token = /player-invitation\?token=([A-Za-z0-9_-]+)/.exec(link.body)![1];
-    expect(await acceptPlayerInvitation(yes, token)).toMatchObject({ ok: true, kind: "game", status: "accepted" });
+    // A paid game is accepted on the terms the player reviewed.
+    const preview = await previewPlayerInvitation(yes, token);
+    expect(await acceptPlayerInvitation(yes, token, preview && "version" in preview ? preview.version : undefined)).toMatchObject({ ok: true, kind: "game", status: "accepted" });
     expect(await statusOf(game.id, yes.id)).toBe("accepted");
 
     await getDb()

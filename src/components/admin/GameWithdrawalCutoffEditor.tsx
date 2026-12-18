@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { GameWithdrawalPreference } from "@/lib/game-withdrawal-cutoff";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
+import { useStaffRole } from "./useStaffRole";
 
 export function GameWithdrawalCutoffEditor({ venueId }: { venueId: number }) {
   const t = useStaffT();
@@ -16,7 +17,10 @@ export function GameWithdrawalCutoffEditor({ venueId }: { venueId: number }) {
   useAnnounce(error);
   useAnnounce(notice);
 
+  // A manager's setting: the desk is not shown it, and nothing is asked of the server for them (the route refuses the desk).
+  const manager = useStaffRole()?.role === "manager";
   useEffect(() => {
+    if (!manager) return;
     let live = true;
     setPolicy(null);
     setSaved(null);
@@ -33,7 +37,7 @@ export function GameWithdrawalCutoffEditor({ venueId }: { venueId: number }) {
       })
       .catch(err => { if (live) setError(err instanceof Error ? err.message : t("cxl.gameCutoff.loadError")); });
     return () => { live = false; };
-  }, [venueId, t]);
+  }, [venueId, t, manager]);
 
   const valid = !!policy && (policy.cutoffMinutes === null ||
     (Number.isInteger(policy.cutoffMinutes) && policy.cutoffMinutes >= 15 && policy.cutoffMinutes <= 10080));
@@ -61,6 +65,7 @@ export function GameWithdrawalCutoffEditor({ venueId }: { venueId: number }) {
     }
   }
 
+  if (!manager) return null;
   return (
     <section className="mt-4 border-t border-slate-200 pt-4" aria-label={t("cxl.gameCutoff.title")}>
       <h3 className="font-semibold">{t("cxl.gameCutoff.title")}</h3>

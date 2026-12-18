@@ -48,6 +48,6 @@ export async function POST(req: NextRequest) {
   // `deposit: true` for the venue's deposit only, where it takes one.
   const storefront = await storefrontForRequest(req);
   const result = await startBookingPayment({ codes: list as string[], phone: phone as string, deposit: deposit === true, venueScope: storefront?.venueIds });
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) return NextResponse.json({ error: result.error, ...(result.code ? { code: result.code } : {}) }, { status: result.status });
   return NextResponse.json({ url: result.url, amount: result.amount, deposit: result.deposit === true }, { headers: { "Cache-Control": "private, no-store" } });
 }

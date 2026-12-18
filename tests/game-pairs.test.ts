@@ -27,7 +27,7 @@ import {
   withdrawEmailInvitation,
 } from "../src/lib/games";
 import { createGroup, decideMember, joinGroup } from "../src/lib/groups";
-import { acceptPlayerInvitation, declinePlayerInvitation } from "../src/lib/player-invitations";
+import { acceptPlayerInvitation, previewPlayerInvitation, declinePlayerInvitation } from "../src/lib/player-invitations";
 import { blockPlayer } from "../src/lib/player-safety";
 import { saveProfile } from "../src/lib/player-profiles";
 import { startSharePayment } from "../src/lib/payments";
@@ -136,7 +136,9 @@ describe("joining a game with a friend, where the host lets everybody in", () =>
     // Nothing is charged to the requester for the friend: no payment of any kind was started.
     expect(((await getDb().prepare("SELECT COUNT(*)::int AS n FROM online_payments").get()) as { n: number }).n).toBe(0);
 
-    expect(await acceptPlayerInvitation(friend, await tokenFor(friend.email))).toMatchObject({ ok: true, kind: "game", status: "accepted" });
+    // A paid game is accepted on the terms the friend reviewed.
+    const preview = await previewPlayerInvitation(friend, await tokenFor(friend.email));
+    expect(await acceptPlayerInvitation(friend, await tokenFor(friend.email), preview && "version" in preview ? preview.version : undefined)).toMatchObject({ ok: true, kind: "game", status: "accepted" });
     expect(await places(game.id)).toMatchObject({ joined: 2, held: 0 });
     expect((await gameForViewer(game.id, me.id))?.mine?.friend).toMatchObject({ state: "in" });
   });

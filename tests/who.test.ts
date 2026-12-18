@@ -11,7 +11,7 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import { ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
-import { askToJoin, findGames, openGame } from "../src/lib/games";
+import { askToJoin, findGames, gameById, openGame } from "../src/lib/games";
 import { createLeague, join } from "../src/lib/leagues";
 import { exportCustomerData } from "../src/lib/privacy";
 import { resetRateLimits } from "../src/lib/rate-limit";
@@ -113,9 +113,11 @@ describe("open games", () => {
     const newcomer = await player();
     const cookie = `${SESSION_COOKIE}=${(await createSession(newcomer.id)).token}`;
     const route = await import("../src/app/api/games/[id]/route");
+    // A paid game is joined on the terms the player saw (the game workspace sends them).
+    const termsVersion = (await gameById(opened.game.id))?.joinTermsVersion;
     const ask = () =>
       route.POST(
-        new NextRequest(`http://localhost/api/games/${opened.game.id}`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ action: "join" }) }),
+        new NextRequest(`http://localhost/api/games/${opened.game.id}`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ action: "join", termsVersion }) }),
         { params: Promise.resolve({ id: String(opened.game.id) }) }
       );
     const first = await ask();

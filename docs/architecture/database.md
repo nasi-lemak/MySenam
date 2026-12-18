@@ -14,7 +14,11 @@ why not TimescaleDB is [ADR 0004](decisions/0004-plain-postgres-not-timescaledb.
   apply one; each file runs in its own transaction.
 - **A released migration is never edited or deleted.** Change the schema with
   a new file; write it to be safe to run on a database that already holds
-  data (`IF NOT EXISTS`, backfills in the same file).
+  data (`IF NOT EXISTS`, backfills in the same file). From 0324 on a file
+  must also be safe to apply a second time: a constraint or trigger is dropped
+  `IF EXISTS` before it is re-added (or added only when missing, if something
+  depends on it), and a singleton row is inserted `ON CONFLICT DO NOTHING`
+  (`tests/migrations-rerun.test.ts`).
 - There is no down-migration. Take a backup before deploying a version with
   new migrations ([deployment](../operations/deployment.md#upgrading)).
 - **A migration that settles existing rows says what it settled,** in a table

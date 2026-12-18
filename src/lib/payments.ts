@@ -580,6 +580,9 @@ export async function startBookingPayment(input: {
   const held = due.some((b) => b.holdUntil);
   const first = due[0];
   const db = getDb();
+  // A hold that has run out but is not yet swept gets no new page: whatever was paid on it would only be owed back.
+  if (held && (await db.prepare(`SELECT 1 FROM bookings WHERE id IN (${due.map(() => "?").join(",")}) AND hold_until IS NOT NULL AND hold_until <= datetime('now') LIMIT 1`).get(...due.map((b) => b.id))))
+    return { ok: false, error: "The time this booking was held for has run out. Book it again if it is still free.", code: "HOLD_LAPSED", status: 409 };
   const retry: StartResult = { ok: false, error: "This booking or its payment window changed. Refresh before paying.", status: 409 };
   // A short, committed database lease coordinates separate processes without
   // holding a transaction open during provider I/O. Never publish a stale response.
@@ -2216,12 +2219,27 @@ async function settleOwed(row: PaymentRow, byVenue: boolean, bookingIds: number[
       done.push({ how: "gateway", amount, pending: true });
       return done;
     }
-  } else if (onlineRefunds === "credit" && bookingIds.length > 0 && (await refundToCredit(row, bookingIds, amount))) {
+  } else if (onlineRefunds === "credit" && bookingIds.length > 0 && !(await owesForAnotherCancellation(row.id, bookingIds)) &&
+             (await refundToCredit(row, bookingIds, amount))) {
     done.push({ how: "credit", amount });
     return done;
   }
   done.push({ how: "staff", amount, dueBy: refundClock(null, venuePolicy.refundWithinDays, new Date(), (await zoneSettings(row.venue_id!))?.zone).dueBy });
   return done;
+}
+
+/**
+ * Whether a payment also carries another cancelled booking: what is owed on it is then not known to be this
+ * cancellation's alone (the payment keeps one running total), and part may be owed for a cancellation by the venue,
+ * which never becomes credit the customer did not choose. Such a payment's money goes back as it was paid instead.
+ */
+async function owesForAnotherCancellation(paymentId: number, bookingIds: number[]): Promise<boolean> {
+  return !!(await getDb()
+    .prepare(
+      `SELECT 1 FROM online_payment_bookings pb JOIN bookings b ON b.id = pb.booking_id
+        WHERE pb.payment_id = ? AND b.status = 'cancelled' AND pb.booking_id NOT IN (${bookingIds.map(() => "?").join(",")}) LIMIT 1`
+    )
+    .get(paymentId, ...bookingIds));
 }
 
 /** What is owed on a payment, as stored credit at its venue for the account that booked. */
@@ -2267,8 +2285,9 @@ export async function startSharePayment(user: { id: number; name: string; phone:
   const row = (await db
     .prepare(
       `SELECT p.id AS player_id, p.status, p.paid_at, p.share_generation,
-              COALESCE(p.share_payment_deadline <= now(), false) AS deadline_passed, g.share::float AS share, b.id AS booking_id, b.code,
-              b.status AS booking_status, b.payment_status, c.venue_id, c.name AS court_name, b.date, b.start_min, b.end_min
+              COALESCE(p.share_payment_deadline <= now(), false) AS deadline_passed, g.share::float AS share, g.status AS game_status, b.id AS booking_id, b.code,
+              b.status AS booking_status, b.payment_status, b.total_price::float AS total_price, b.shares_paid::float AS shares_paid,
+              c.venue_id, c.name AS court_name, b.date, b.start_min, b.end_min
          FROM open_game_players p
          JOIN open_games g ON g.id = p.game_id
          JOIN bookings b ON b.id = g.booking_id
@@ -2283,10 +2302,13 @@ export async function startSharePayment(user: { id: number; name: string; phone:
         share_generation: number;
         deadline_passed: boolean;
         share: number;
+        game_status: string;
         booking_id: number;
         code: string;
         booking_status: string;
         payment_status: string;
+        total_price: number;
+        shares_paid: number;
         venue_id: number;
         court_name: string;
         date: string;
@@ -2297,9 +2319,12 @@ export async function startSharePayment(user: { id: number; name: string; phone:
   if (!row || row.status !== "accepted") return { ok: false, error: "You are not in that game.", status: 404 };
   if (row.paid_at) return { ok: false, error: "Your share is paid already.", status: 409 };
   if (row.share <= 0) return { ok: false, error: "There is nothing to pay for this game.", status: 409 };
-  if (row.booking_status !== "confirmed") return { ok: false, error: "That game is off.", status: 409 };
+  if (row.booking_status !== "confirmed" || row.game_status === "cancelled") return { ok: false, error: "That game is off.", status: 409 };
   if (row.payment_status === "paid")
     return { ok: false, error: "The court is paid already, so this game takes no shares: you have nothing to pay for it.", code: "SHARE_COURT_PAID", status: 409 };
+  // Settlement owes back a share larger than what is left on the court, so no page is opened for one: it would only be refunded.
+  if (roundMoney(row.share) > roundMoney(row.total_price - row.shares_paid))
+    return { ok: false, error: "Less than a share is left to pay on the court: pay the venue at the counter.", code: "SHARE_OVER_BALANCE", status: 409 };
   const venue = (await getVenue(row.venue_id))!;
   if (!isOpen(venue))
     return { ok: false, error: `${venue.name} is not taking payment online at the moment.`, status: 409 };
@@ -2368,19 +2393,21 @@ async function settleShare(row: PaymentRow): Promise<void> {
   const target = (await db
     .prepare(
       `SELECT p.id, p.status, p.paid_at, b.id AS booking_id, b.status AS booking_status, b.payment_status,
-              COALESCE(p.share_payment_deadline <= now(), false) AS deadline_passed,
+              COALESCE(p.share_payment_deadline <= now(), false) AS deadline_passed, g.status AS game_status, g.share::float AS current_share,
               b.total_price::float AS total_price, b.shares_paid::float AS shares_paid
          FROM open_game_players p JOIN open_games g ON g.id = p.game_id JOIN bookings b ON b.id = g.booking_id
         WHERE p.id = ? AND p.share_generation = ?`
     )
     .get(row.game_player_id, row.game_share_generation ?? null)) as
-    | { id: number; status: string; paid_at: string | null; booking_id: number; booking_status: string; payment_status: string; total_price: number; shares_paid: number; deadline_passed: boolean }
+    | { id: number; status: string; paid_at: string | null; booking_id: number; booking_status: string; payment_status: string; total_price: number; shares_paid: number; deadline_passed: boolean; game_status: string; current_share: number }
     | undefined;
   // Different checkout pages can settle for the same player. The surrounding serializable transaction
   // ensures only one can count, even when their callbacks arrive together. Never apply a share larger
   // than the remaining court balance (including deposits and other counted payments). Money arriving
-  // after the place's payment deadline is owed back.
+  // after the place's payment deadline is owed back, as is money for a game the host called off, or for a
+  // share the host has since changed (an older page still open for the old amount).
   if (!target || target.status !== "accepted" || target.paid_at !== null || target.deadline_passed || target.booking_status !== "confirmed" || target.payment_status === "paid" ||
+      target.game_status === "cancelled" || roundMoney(Number(row.amount)) !== roundMoney(target.current_share) ||
       roundMoney(Number(row.amount)) <= 0 || roundMoney(Number(row.amount)) > roundMoney(target.total_price - target.shares_paid)) {
     await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(row.id);
     return;

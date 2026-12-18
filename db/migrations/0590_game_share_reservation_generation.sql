@@ -16,6 +16,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS game_share_generation_on_accept ON open_game_players;
+DROP TRIGGER IF EXISTS game_share_generation_on_accept ON open_game_players;
 CREATE TRIGGER game_share_generation_on_accept
 BEFORE UPDATE OF status ON open_game_players
 FOR EACH ROW EXECUTE FUNCTION bump_game_share_generation();

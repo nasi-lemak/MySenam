@@ -1,8 +1,8 @@
 -- Private, durable notice progress. No email address or share token is
 -- stored here, and this does not enable recruitment or send any message.
-ALTER TABLE group_plan_recruitment_requests ADD COLUMN notice_state TEXT
+ALTER TABLE group_plan_recruitment_requests ADD COLUMN IF NOT EXISTS notice_state TEXT
   CHECK (notice_state IN ('held','expired','declined','released','invalidated'));
-CREATE INDEX idx_recruitment_notice_work ON group_plan_recruitment_requests(id)
+CREATE INDEX IF NOT EXISTS idx_recruitment_notice_work ON group_plan_recruitment_requests(id)
   WHERE notice_state IS NULL OR notice_state IN ('held','expired');
 
 -- Notice copies carry only a private request ID and a state in their
@@ -16,5 +16,6 @@ BEGIN
   );
   RETURN OLD;
 END $$;
+DROP TRIGGER IF EXISTS recruitment_notice_copies_deleted ON group_plan_recruitment_requests;
 CREATE TRIGGER recruitment_notice_copies_deleted BEFORE DELETE ON group_plan_recruitment_requests
   FOR EACH ROW EXECUTE FUNCTION delete_recruitment_notice_copies();

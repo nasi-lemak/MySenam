@@ -23,14 +23,18 @@ CREATE TABLE IF NOT EXISTS group_plan_recruitment_holds (
 CREATE INDEX IF NOT EXISTS idx_recruitment_hold_owner ON group_plan_recruitment_holds(owner_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_recruitment_hold_venue ON group_plan_recruitment_holds(venue_id, expires_at);
 
-ALTER TABLE claims ADD COLUMN recruitment_hold_id INTEGER;
-ALTER TABLE claims DROP CONSTRAINT claims_kind_check;
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS recruitment_hold_id INTEGER;
+ALTER TABLE claims DROP CONSTRAINT IF EXISTS claims_kind_check;
+ALTER TABLE claims DROP CONSTRAINT IF EXISTS claims_kind_check;
 ALTER TABLE claims ADD CONSTRAINT claims_kind_check
   CHECK (kind IN ('booking', 'offer', 'class', 'block', 'outage', 'move', 'approval', 'recruitment'));
+ALTER TABLE claims DROP CONSTRAINT IF EXISTS claims_recruitment_source;
 ALTER TABLE claims ADD CONSTRAINT claims_recruitment_source
   CHECK ((kind = 'recruitment') = (recruitment_hold_id IS NOT NULL));
+ALTER TABLE claims DROP CONSTRAINT IF EXISTS claims_recruitment_expires;
 ALTER TABLE claims ADD CONSTRAINT claims_recruitment_expires
   CHECK (kind <> 'recruitment' OR (expires_at IS NOT NULL AND space_id IS NOT NULL AND NOT upper_inf(during)));
+ALTER TABLE claims DROP CONSTRAINT IF EXISTS claims_recruitment_identity;
 ALTER TABLE claims ADD CONSTRAINT claims_recruitment_identity
   FOREIGN KEY (recruitment_hold_id, venue_id, court_id, expires_at, during)
   REFERENCES group_plan_recruitment_holds(id, venue_id, court_id, expires_at, during) ON DELETE CASCADE;
@@ -39,14 +43,18 @@ CREATE INDEX IF NOT EXISTS idx_claims_recruitment ON claims(recruitment_hold_id)
 -- Preserve historical reads and the same erasure cascade. Explicit insert
 -- columns are used by the archive job; archived_at precedes the new column
 -- physically on an existing archive but is not exposed by claims_all.
-ALTER TABLE claims_archive ADD COLUMN recruitment_hold_id INTEGER;
-ALTER TABLE claims_archive DROP CONSTRAINT claims_kind_check;
+ALTER TABLE claims_archive ADD COLUMN IF NOT EXISTS recruitment_hold_id INTEGER;
+ALTER TABLE claims_archive DROP CONSTRAINT IF EXISTS claims_kind_check;
+ALTER TABLE claims_archive DROP CONSTRAINT IF EXISTS claims_kind_check;
 ALTER TABLE claims_archive ADD CONSTRAINT claims_kind_check
   CHECK (kind IN ('booking', 'offer', 'class', 'block', 'outage', 'move', 'approval', 'recruitment'));
+ALTER TABLE claims_archive DROP CONSTRAINT IF EXISTS claims_recruitment_source;
 ALTER TABLE claims_archive ADD CONSTRAINT claims_recruitment_source
   CHECK ((kind = 'recruitment') = (recruitment_hold_id IS NOT NULL));
+ALTER TABLE claims_archive DROP CONSTRAINT IF EXISTS claims_recruitment_expires;
 ALTER TABLE claims_archive ADD CONSTRAINT claims_recruitment_expires
   CHECK (kind <> 'recruitment' OR (expires_at IS NOT NULL AND space_id IS NOT NULL AND NOT upper_inf(during)));
+ALTER TABLE claims_archive DROP CONSTRAINT IF EXISTS claims_recruitment_identity;
 ALTER TABLE claims_archive ADD CONSTRAINT claims_recruitment_identity
   FOREIGN KEY (recruitment_hold_id, venue_id, court_id, expires_at, during)
   REFERENCES group_plan_recruitment_holds(id, venue_id, court_id, expires_at, during) ON DELETE CASCADE;

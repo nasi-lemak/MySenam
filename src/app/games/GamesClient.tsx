@@ -1476,7 +1476,7 @@ function MyGames({
               </button>
             )}
           </span>
-          {!started(g) && <PlayerMove t={t} g={g} act={act} />}
+          {!started(g) && <PlayerMove t={t} g={g} act={act} leave={(x) => void reviewLeave(x)} />}
           {g.mine?.friend && <FriendLine t={t} g={g} act={act} ask={ask} />}
           {/* Block and report: apart from the answers, under More. */}
           <div className="basis-full">

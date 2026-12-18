@@ -336,6 +336,8 @@ describe("Fill My Empty Courts: approving and redeeming an offer", () => {
   it("gives no offer to an hour that starts sooner than the venue's lead time", async () => {
     const v = await venue(1);
     const tomorrow = addDays(todayISO(), 1);
+    // Peak only in the evening, weekend too, so tomorrow has off-peak hours to be "soon" whatever day it is.
+    expect((await setCourtOwnPeak(v.courts[0], { weekday: { from: H(18), until: H(23) }, weekend: { from: H(18), until: H(23) } })).ok).toBe(true);
     expect(await saveFillSettings(v.admin, v.venueId, { maxPercent: 20, maxUses: 5, leadMinutes: 48 * 60 })).toBe(true);
     const r = await report(v.admin, v.venueId, tomorrow);
     expect(r.slots.length).toBeGreaterThan(0);
@@ -423,7 +425,8 @@ describe("Fill My Empty Courts: the routes", () => {
     const theirs = await venue(1);
     const manager = await cookieFor(mine.venueId, "manager");
     const desk = await cookieFor(mine.venueId, "desk");
-    const date = addDays(todayISO(), 1);
+    // Off-peak at 10:00 whatever today is: a weekend morning is peak, and refused for that instead.
+    const date = weekday();
     const approve = (cookie: string, venueId: number) => fillApprove(new NextRequest("http://localhost/api/admin/court-fill", {
       method: "POST", headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify({ venueId, sport: "badminton", date, startMin: 600, percent: 10, expectedTotal: 30, confirmed: true }),

@@ -1,7 +1,8 @@
 -- Dormant schema: no live writers until cancellation consent and settlement
 -- integration are reviewed. Requires the reservation generation from 0590.
 -- Composite keys ensure a payment belongs to the recorded reservation and
--- both reservations belong to the same game, not merely the same venue.
+-- both reservations belong to the same game, not merely the same venue. A record
+-- goes with the players and payments it names (a purge walks single-column keys only).
 CREATE UNIQUE INDEX IF NOT EXISTS game_players_id_game_key
   ON open_game_players (id, game_id);
 CREATE UNIQUE INDEX IF NOT EXISTS game_share_payment_identity_key
@@ -30,12 +31,12 @@ CREATE TABLE IF NOT EXISTS game_replacement_refund_allocations (
   CHECK (allocated_minor <= replacement_paid_minor),
   UNIQUE (original_player_id, original_generation),
   UNIQUE (replacement_player_id, replacement_generation),
-  FOREIGN KEY (original_player_id, game_id) REFERENCES open_game_players(id, game_id),
-  FOREIGN KEY (replacement_player_id, game_id) REFERENCES open_game_players(id, game_id),
+  FOREIGN KEY (original_player_id, game_id) REFERENCES open_game_players(id, game_id) ON DELETE CASCADE,
+  FOREIGN KEY (replacement_player_id, game_id) REFERENCES open_game_players(id, game_id) ON DELETE CASCADE,
   FOREIGN KEY (original_payment_id, original_player_id, original_generation)
-    REFERENCES online_payments(id, game_player_id, game_share_generation),
+    REFERENCES online_payments(id, game_player_id, game_share_generation) ON DELETE CASCADE,
   FOREIGN KEY (replacement_payment_id, replacement_player_id, replacement_generation)
-    REFERENCES online_payments(id, game_player_id, game_share_generation)
+    REFERENCES online_payments(id, game_player_id, game_share_generation) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS game_replacement_refund_allocations_game

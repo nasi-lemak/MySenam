@@ -93,8 +93,12 @@ describe("one game", () => {
     expect((await post(stranger.cookie, { action: "link" })).status).toBe(404);
     const made = await (await post(host.cookie, { action: "link", hours: 6 })).json();
     const link = new URL(made.url).searchParams.get("link")!;
-    expect((await get(stranger.cookie, `?link=${link}`)).status).toBe(200);
-    expect((await post(stranger.cookie, { action: "join", link })).status).toBe(200);
+    const seen = await get(stranger.cookie, `?link=${link}`);
+    expect(seen.status).toBe(200);
+    // Joining answers the terms the link holder was shown, as the page sends them.
+    const { joinTermsVersion } = (await seen.json()).game;
+    expect(joinTermsVersion).toEqual(expect.any(String));
+    expect((await post(stranger.cookie, { action: "join", link, termsVersion: joinTermsVersion })).status).toBe(200);
     expect((await post(stranger.cookie, { action: "cancel" })).status).toBe(404);
     expect(await (await post(host.cookie, { action: "unlink" })).json()).toEqual({ revoked: 1 });
     expect((await get(null, `?link=${link}`)).status).toBe(404);

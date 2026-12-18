@@ -5,6 +5,7 @@ import { readJson } from "@/lib/read-response";
 import type { GamePaymentPolicy } from "@/lib/game-payment-policy";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
+import { useStaffRole } from "./useStaffRole";
 
 export function GamePaymentPolicyEditor({ venueId }: { venueId: number }) {
   const t = useStaffT();
@@ -16,7 +17,10 @@ export function GamePaymentPolicyEditor({ venueId }: { venueId: number }) {
   useAnnounce(error);
   useAnnounce(notice);
 
+  // A manager's setting: the desk is not shown it, and nothing is asked of the server for them (the route refuses the desk).
+  const manager = useStaffRole()?.role === "manager";
   useEffect(() => {
+    if (!manager) return;
     let live = true;
     setPolicy(null);
     setSaved(null);
@@ -32,7 +36,7 @@ export function GamePaymentPolicyEditor({ venueId }: { venueId: number }) {
         }
       }).catch(err => { if (live) setError(err instanceof Error ? err.message : t("cxl.gamePayment.loadError")); });
     return () => { live = false; };
-  }, [venueId, t]);
+  }, [venueId, t, manager]);
 
   const valid = !!policy && Number.isInteger(policy.minHostDepositPercent) && policy.minHostDepositPercent >= 0 && policy.minHostDepositPercent <= 99;
   const dirty = !!policy && !!saved && (policy.allowPaidGames !== saved.allowPaidGames || policy.requireOnlinePayments !== saved.requireOnlinePayments || policy.minHostDepositPercent !== saved.minHostDepositPercent);
@@ -59,6 +63,7 @@ export function GamePaymentPolicyEditor({ venueId }: { venueId: number }) {
     }
   }
 
+  if (!manager) return null;
   return (
     <section className="mt-4 border-t border-slate-200 pt-4" aria-label={t("cxl.gamePayment.title")}>
       <h3 className="font-semibold">{t("cxl.gamePayment.title")}</h3>

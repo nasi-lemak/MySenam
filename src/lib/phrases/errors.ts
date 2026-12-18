@@ -112,6 +112,8 @@ export default english({
   "err.GAME_SHARE_CONSENT_REQUIRED": "Review the current share payment and refund terms before paying.",
   "err.GAME_SHARE_CHECKOUT_TERMS_CHANGED": "An earlier payment link has different terms. Contact the venue before paying.",
   "err.SHARE_COURT_PAID": "The court is paid already, so this game takes no shares: you have nothing to pay for it.",
+  "err.SHARE_OVER_BALANCE": "Less than a share is left to pay on the court, so it is not taken online: pay the venue at the counter.",
+  "err.HOLD_LAPSED": "The time this booking was held for has run out. Book it again if it is still free.",
   "err.GAME_ONE_PLACE": "Each player in a game here takes one of your booking's places, and it holds only your own: book more places to host a game.",
   "err.GAME_PLACES_HELD": "Your booking holds {places} places: a game here looks for 1 to {most} players, one for each place beyond your own.",
   "err.GAME_ONE_PLAYER": "Your booking is for you alone, and a game here has only the players your booking is for: book for more players to host a game.",

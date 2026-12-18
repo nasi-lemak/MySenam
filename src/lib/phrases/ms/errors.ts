@@ -104,6 +104,8 @@ const MS: Record<keyof typeof errors, string> = {
   "err.GAME_SHARE_CONSENT_REQUIRED": "Semak syarat bayaran bahagian dan bayaran balik semasa sebelum membayar.",
   "err.GAME_SHARE_CHECKOUT_TERMS_CHANGED": "Pautan bayaran terdahulu mempunyai syarat berbeza. Hubungi venue sebelum membayar.",
   "err.SHARE_COURT_PAID": "Gelanggang sudah dibayar, jadi permainan ini tidak mengambil sebarang bahagian: anda tidak perlu membayar apa-apa untuknya.",
+  "err.SHARE_OVER_BALANCE": "Baki bayaran gelanggang kurang daripada satu bahagian, jadi ia tidak diterima dalam talian: bayar kepada tempat sukan di kaunter.",
+  "err.HOLD_LAPSED": "Masa tempahan ini ditahan sudah tamat. Tempah semula jika masih kosong.",
   "err.GAME_ONE_PLACE": "Setiap pemain dalam permainan di sini mengambil satu tempat daripada tempahan anda, dan tempahan itu hanya memegang tempat anda sendiri: tempah lebih banyak tempat untuk menganjurkan permainan.",
   "err.GAME_PLACES_HELD": "Tempahan anda memegang {places} tempat: permainan di sini mencari 1 hingga {most} pemain, seorang bagi setiap tempat selain tempat anda.",
   "err.GAME_ONE_PLAYER": "Tempahan anda untuk anda seorang sahaja, dan permainan di sini hanya mempunyai pemain yang ditempah: tempah untuk lebih ramai pemain untuk menganjurkan permainan.",
