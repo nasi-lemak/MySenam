@@ -1,5 +1,5 @@
 import { getDb, withTransaction } from "./db";
-import { closeGame, gameById, type GameResult } from "./games";
+import { closeGame, gameById, pendingMove, type GameResult } from "./games";
 import { isPastSlot } from "./time";
 
 /** A one-time host decision. No reservation, payment or cancellation changes. */
@@ -30,7 +30,7 @@ export async function closeIfReady(hostId: number, gameId: number, players: unkn
     if (isPastSlot(game.date, game.startHour, game.timeZone)) {
       return { ok: false, status: 409, error: "That game has started." };
     }
-    if (players > game.spots + 1 || paid > game.spots || (paid > 0 && game.share <= 0) ||
+    if ((await pendingMove(gameId)) !== null || players > game.spots + 1 || paid > game.spots || (paid > 0 && game.share <= 0) ||
         game.joined > game.spots || roster.length + 1 < players || roster.filter(p => p.paid_at !== null).length < paid) {
       return { ok: false, status: 409, code: "GAME_NOT_READY", error: "Check the current players and paid shares. Recruitment is still open." };
     }
