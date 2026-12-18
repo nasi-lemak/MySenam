@@ -179,6 +179,15 @@ and only that (`src/lib/games.ts`).
   earlier refund obligations were correctly reflected in the booking ledger.
   Existing full-refund entitlement remains unchanged; no late retention or
   replacement-funded refund policy is enabled by this accounting change.
+
+  A lost dispute on a game share first satisfies the existing cumulative
+  refund obligation; only a newly owed portion reduces the booking's counted
+  shares. Several partial losses are cumulative, and an already fully owed-back
+  payment cannot unsettle a later paid place. The payment is re-read under lock
+  when recording the loss. This relies on correctly accounted earlier refund
+  obligations. Provider refunds already in flight, credit-note allocation and
+  historical inconsistencies require separate reconciliation; no retention or
+  replacement-funded refund rule is introduced.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
