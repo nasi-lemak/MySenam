@@ -1570,17 +1570,20 @@ function RecruitmentSummary({ t, g, act }: { t: T; g: OpenGame; act: (url: strin
       {g.spots > 0 && !g.overCap && (
         <details className="text-sm">
           <summary className="cursor-pointer font-medium">{t("games.checkMinimum")}</summary>
-          <form className="mt-2 space-y-2" onSubmit={async event => {
+          {g.recruitmentTargets && <p className="mt-2 text-xs font-medium">{t("games.savedMinimums", { players: g.recruitmentTargets.minimumPlayers, paid: g.recruitmentTargets.minimumPaid })}</p>}
+          <form key={`${g.id}:${g.recruitmentTargets?.minimumPlayers ?? "none"}:${g.recruitmentTargets?.minimumPaid ?? "none"}`} className="mt-2 space-y-2" onSubmit={async event => {
             event.preventDefault();
             if (checking) return;
             const fields = new FormData(event.currentTarget);
+            const submitter = (event.nativeEvent as SubmitEvent).submitter;
+            const saveOnly = submitter instanceof HTMLButtonElement && submitter.value === "save";
             setChecking(true);
             try {
               await act(`/api/games/${g.id}`, {
-                action: "closeIfReady",
+                action: saveOnly ? "saveRecruitmentTargets" : "closeIfReady",
                 minimumPlayers: Number(fields.get("players")),
                 minimumPaid: Number(fields.get("paid") ?? 0),
-              }, t("games.closed"));
+              }, t(saveOnly ? "games.minimumsSaved" : "games.closed"));
             } finally {
               setChecking(false);
             }
@@ -1589,17 +1592,26 @@ function RecruitmentSummary({ t, g, act }: { t: T; g: OpenGame; act: (url: strin
             <p className="text-xs">{t("games.minimumHelp")}</p>
             <label className="flex flex-wrap items-center justify-between gap-2">
               {t("games.minimumPlayers")}
-              <input required type="number" name="players" min={2} max={places.of} defaultValue={places.of} className="w-20 rounded border p-2" />
+              <input required type="number" name="players" min={2} max={places.of} defaultValue={g.recruitmentTargets?.minimumPlayers ?? places.of} className="w-20 rounded border p-2" />
             </label>
-            {g.share > 0 && !g.courtPaid && (
+            {(g.share > 0 || (g.recruitmentTargets?.minimumPaid ?? 0) > 0) && (
               <label className="flex flex-wrap items-center justify-between gap-2">
                 {t("games.minimumPaid")}
-                <input required type="number" name="paid" min={0} max={g.spots} defaultValue={0} className="w-20 rounded border p-2" />
+                <input required type="number" name="paid" min={0} max={g.spots} defaultValue={g.recruitmentTargets?.minimumPaid ?? 0} className="w-20 rounded border p-2" />
               </label>
             )}
-            <button type="submit" disabled={checking} className="rounded border border-brand-500 bg-white px-3 py-2 font-medium">
-              {t("games.checkAndClose")}
-            </button>
+            <p className="text-xs">{t("games.minimumsAdvisory")}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" value="save" disabled={checking} className="rounded border border-brand-500 bg-white px-3 py-2 font-medium">{t("games.saveMinimums")}</button>
+              <button type="submit" value="close" disabled={checking} className="rounded border border-brand-500 bg-white px-3 py-2 font-medium">{t("games.checkAndClose")}</button>
+              {g.recruitmentTargets && <button type="button" disabled={checking} className="rounded border border-slate-300 bg-white px-3 py-2" onClick={async () => {
+                if (checking) return;
+                setChecking(true);
+                try {
+                  await act(`/api/games/${g.id}`, { action: "saveRecruitmentTargets", minimumPlayers: null, minimumPaid: null }, t("games.minimumsCleared"));
+                } finally { setChecking(false); }
+              }}>{t("games.clearMinimums")}</button>}
+            </div>
           </form>
         </details>
       )}
