@@ -1,3 +1,5 @@
+import { closeIfReady } from "@/lib/game-recruitment";
+import { setRecruitmentTargets } from "@/lib/game-recruitment-targets";
 import { NextRequest, NextResponse } from "next/server";
 import { phoneRefusal } from "@/lib/phone-check";
 import { jsonObject, refusal } from "@/lib/api";
@@ -87,6 +89,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const terms = await reviewGameShareTerms(user.id, gameId);
     return terms ? NextResponse.json({ terms }, { headers: { "Cache-Control": "private, no-store" } })
       : NextResponse.json({ error: "That share is not available to pay." }, { status: 404 });
+  }
+  if (body.action === "saveRecruitmentTargets") {
+    const saved = await setRecruitmentTargets(user.id, gameId, body.minimumPlayers, body.minimumPaid);
+    if (!saved.ok) return NextResponse.json({ error: saved.error }, { status: saved.status });
+    return NextResponse.json({ targets: saved.targets });
+  }
+  if (body.action === "closeIfReady") {
+    const checked = await closeIfReady(user.id, gameId, body.minimumPlayers, body.minimumPaid);
+    if (!checked.ok) return NextResponse.json({ error: checked.error, code: checked.code }, { status: checked.status ?? 409 });
+    return NextResponse.json({ game: checked.game });
   }
   if (body.action === "pay") {
     const limited = await rateLimit(req, "payment");
