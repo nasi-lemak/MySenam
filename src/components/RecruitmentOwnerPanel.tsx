@@ -176,6 +176,7 @@ export function RecruitmentOwnerPanel({ planId, view, disabled, showTitle = true
   return <div data-testid="recruitment-owner" className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
     {dialog}
     {showTitle && <h3 className="font-semibold">{t("recruit.title")}</h3>}
+    {view.acceptingNewRequests === false && !inaccessible && <p className="text-sm text-amber-800" role="status">{t("recruit.admissionsPaused")}</p>}
     {request && !inaccessible && <>
       <p className="text-sm font-medium" role="status">{t(statePhrase[request.state])}</p>
       {(live || request.state === "converted") && <div className="text-sm">

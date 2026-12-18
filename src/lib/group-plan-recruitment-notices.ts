@@ -1,7 +1,6 @@
 import { getDb, withTransaction } from "./db";
 import { accountLocale, baseUrl, enqueue } from "./outbox";
 import { linkIn } from "./link-locale";
-import { recruitmentWorkflowReady } from "./recruitment-workflow-ready";
 import { RECRUITMENT_LATEST, RECRUITMENT_STATE, type RecruitmentRequestState } from "./group-plan-recruitment-state";
 import type { Phrase } from "./i18n";
 
@@ -27,7 +26,6 @@ const OWED = `(r.notice_state IS NULL OR r.notice_state IN ('held','expired'))
  * or an explicit grant expiry sweep. A crash cannot advance the notice
  * marker without writing the existing outbox row in the same transaction. */
 export async function queueRecruitmentNotices(): Promise<number> {
-  if (!recruitmentWorkflowReady()) return 0;
   const db = getDb();
   const candidates = await db.prepare(`SELECT r.id ${CURRENT}
     WHERE ${ELIGIBLE} AND ${OWED}
@@ -56,10 +54,9 @@ export async function queueRecruitmentNotices(): Promise<number> {
 }
 
 /** Delivery and every retry recheck the current decision, ownership /
- * verification, address, plan lifetime, latest-request rule and gates.
+ * verification, address, plan lifetime and latest-request rule. Admission shutdown must not strand notices for existing decisions.
  * This also makes a queued approval obsolete after conversion or expiry. */
 export async function recruitmentNoticeStillAllowed(key: string, recipient: string): Promise<boolean> {
-  if (!recruitmentWorkflowReady()) return false;
   const match = /^recruitment-notice:([1-9]\d{0,9}):([a-z]+)$/.exec(key);
   if (!match || Number(match[1]) > 2147483647 || !isNoticeState(match[2])) return false;
   return !!await getDb().prepare(`SELECT 1 ${CURRENT}
@@ -70,7 +67,7 @@ export async function recruitmentNoticeStillAllowed(key: string, recipient: stri
 /** Only the owner's displayed plans; never query or decorate followed plans.
  * Limit the parameter set independently of the page's existing 20-plan cap. */
 export async function ownedRecruitmentStatuses(ownerId: number, planIds: string[]): Promise<Map<string, RecruitmentRequestState>> {
-  if (!recruitmentWorkflowReady() || !planIds.length) return new Map();
+  if (!planIds.length) return new Map();
   const ids = [...new Set(planIds)].slice(0, 20);
   const rows = await getDb().prepare(`SELECT r.plan_id, ${RECRUITMENT_STATE} AS state
     FROM group_plan_recruitment_requests r JOIN group_plans p ON p.id = r.plan_id AND p.owner_id = r.owner_id

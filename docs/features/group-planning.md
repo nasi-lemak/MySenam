@@ -467,26 +467,41 @@ limits are conservative initial defaults; shared rate-limit deployment is
 needed for multi-instance HTTP limits. Empty account fences are pruned
 once no unexpired pending request or recent grant remains.
 
-Both readiness constants must be true for any recruitment endpoint to
-operate; no environment flag, venue preference, body parameter or user role
-can override them. Both are false. Route fixtures substitute only the gate
-and a storefront scope, and exercise real synthetic database data, role
-checks, quota admission and booking conversion; they have not been run.
-Private customer/manager screens and their text are staged below. Accessibility, native-language review, notification transport verification, independent database races, and gateways/refund/terms verification are still activation prerequisites. Before live enablement decide and test
-the operational shutdown path for already-active holds; the gates currently
-close the endpoints even for an existing grant, while normal expiry runs.
+Both readiness constants must be true and the shared operational switch
+must be open for new requests or approvals. Both constants remain false.
+Recovery endpoints for an already committed, correctly scoped request
+remain available to its owner or venue manager during shutdown. Test
+fixtures substitute only the code gates, not the database pause, and
+exercise real synthetic database data, role checks and booking conversion;
+they have not been run. Accessibility, native language review, actual
+notification/Gateway/refund/terms verification and independent database
+races remain activation prerequisites.
 
 ### Private recruitment screens (staged, not enabled)
 
 Only the signed-in organiser sees the private request, exact interval, expiry and checkout state; no private fields enter friends' responses. A pending request does not reserve a court. A held grant replaces the ordinary court checkout action: the organiser must explicitly accept the current total and booking terms before converting. A changed quote clears consent. Conversion moves to ordinary My Booking for payment, not a group confirmation. An uncertain network result blocks conflicting actions until a verified refresh. Visible tabs poll at 30-second intervals; the countdown is informational and the server makes the expiry decision.
 
-Managers see a venue-scoped pending/active queue beneath Online payments only when both readiness switches are true. Every approve, decline or release is confirmed against the displayed slot; an end decision requires the expected pending/held state so a stale decline cannot release an already approved grant. No organiser or participant contact is displayed. Customer copy is supplied in four languages and manager copy in three; native review is outstanding. Component and route regression tests are authored, not run. Automatic private email notices are staged below; shutdown handling and actual accessibility/browser verification remain prerequisites.
+Managers see a venue-scoped pending/active queue beneath Online payments when admissions are open or their venue has recruitment history; paused queues have no approval action. Every approve, decline or release is confirmed against the displayed slot; an end decision requires the expected pending/held state so a stale decline cannot release an already approved grant. No organiser or participant contact is displayed. Customer copy is supplied in four languages and manager copy in three; native review is outstanding. Component and route regression tests are authored, not run. Automatic private email notices are staged below; shutdown and actual accessibility/browser verification remain prerequisites.
 
 ### Private recruitment decision notices (staged, not enabled)
 
-An explicit request discloses that the organiser may receive status updates at their verified account email. The existing outbox tick looks once a minute for the latest request's approval, pending or grant expiry, manager decline/release or operational invalidation. It queues at most 100 per pass, prioritising live approvals. It does not send a message for submission, voluntary withdrawal or conversion; normal booking/payment notifications are unchanged. Queue progress and the outbox entry commit together, with at most one notice per request and state. A new request, linked booking, conversion, elapsed deadline, address change, lost verification, expired/erased plan or disabled gate suppresses obsolete messages and retries before delivery. No friend, follower, venue email, booking contact or WhatsApp number receives these private messages. Managers see the existing authenticated queue, not a new automatic marketing or email campaign.
+An explicit request discloses that the organiser may receive status updates at their verified account email. The existing outbox tick looks once a minute for the latest request's approval, pending or grant expiry, manager decline/release or operational invalidation. It queues at most 100 per pass, prioritising live approvals. It does not send a message for submission, voluntary withdrawal or conversion; normal booking/payment notifications are unchanged. Queue progress and the outbox entry commit together, with at most one notice per request and state. A new request, linked booking, conversion, elapsed deadline, address change, lost verification, expired/erased plan suppresses obsolete messages and retries before delivery. An admission shutdown does not suppress notices for existing valid decisions. No friend, follower, venue email, booking contact or WhatsApp number receives these private messages. Managers see the existing authenticated queue, not a new automatic marketing or email campaign.
 
 Notices contain no venue/slot details, share token, booking code or payment link. They direct the organiser to the signed-in My Plans list, where only organised plans display a private recruitment status; followed rows never do. Approval says clearly that it is not a confirmed booking. Ordinary email limits and transport rules apply; delivery is best effort, never authoritative. A verified email is not required for the in-app status read. The outbox cannot recall an already delivered notice, and the current page/server remains authoritative. Migration 0607 keeps a private progress marker on the existing request and erases corresponding queued/sent/abandoned notice copies atomically when the request is deleted, including plan/account/venue/court erasure. Native translations, provider delivery, outbox concurrency, accessibility, retention and shutdown verification remain outstanding.
+
+### Operational pause and drain (staged, not enabled)
+
+Migration 0608 creates a singleton shared admission switch. The two hard code readiness constants are still false; the operational switch cannot enable a build with either code gate false. The default unpaused database value is not activation. No public, staff or environment parameter can toggle this switch. New request and grant transactions first take a shared lock on the switch, and a database trigger enforces it for direct writes; the pause takes an exclusive row update and closes live unanswered requests atomically with reason `workflow_paused`. Existing grants, capacity claims, resale deadlines, account cooldowns and converted payment/refund records are not modified. Do not disable the venue payment account or ordinary pay-to-hold policy as a way to pause this feature.
+
+**Operator procedure (after deployment of the migration; not executed):**
+
+1. In an authorised database operator session, run `SELECT pause_recruitment_admissions();` and commit. The returned integer is the number of pending requests closed without reserving or charging anything. If the switch transaction is rejected for contention or serialization, retry the whole operator transaction and verify the result, rather than assuming it paused.
+2. Read `SELECT paused FROM recruitment_operations WHERE singleton;` — it must be true. Check `SELECT COUNT(*) FROM group_plan_recruitment_requests WHERE approved_at IS NOT NULL AND released_at IS NULL AND grant_expires_at > clock_timestamp();` and verify there are no new approvals after the committed pause. For a staggered deployment, use the database pause before switching code gates off. Keep the recovery code and migration installed.
+3. Signed-in organisers can view and withdraw their existing requests, release their held court or convert a still-active hold using ordinary accepted terms, price, verified account and eligibility checks. A converted booking's retry pointer and My Booking remain accessible; no new grant or extension is possible. Scoped managers can decline/release existing requests, not approve them. Pending closure, valid approval, expiry and release notices still run. Waitlist and expiry sweeps continue.
+4. Leave the existing online payment callbacks, payment pages, expiry, reconciliation, refunds and provider processing running. A gateway payment or refund already in flight belongs to its ordinary booking ledger and must not be stopped or reversed by this switch. Review outstanding balances/refund liabilities independently; the grant count is not a payment-liability count. Do not remove tables, roll back migration or roll back to an incompatible build while any dependent booking/payment/refund workflow remains.
+5. Only after incident review and verification, run `SELECT resume_recruitment_admissions();` and commit. Both hard readiness constants and ordinary venue eligibility still apply. Former closed requests/grants are not resurrected; a customer must explicitly make a fresh eligible request. No cooldown is reset.
+
+In a hard-off build with no prior recruitment records, no customer candidate or manager queue is exposed. If a hard gate is closed without the database pause, scoped pending records can be withdrawn/declined or expire, but not approved by that build; use the shared pause for all-instance fencing and immediate pending closure. Independent-connection, concurrent pause/approval/conversion and actual payment/refund recovery checks are outstanding.
 
 ## Code
 

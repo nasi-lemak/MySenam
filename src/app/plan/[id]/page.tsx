@@ -10,7 +10,7 @@ import { groupPlanPaymentShare } from "@/lib/group-plan-payment-share";
 import { planFollowStatus } from "@/lib/group-plan-notices";
 import { groupBookingReady } from "@/lib/group-plan-booking";
 import { PlanFollow } from "@/components/PlanFollow";
-import { recruitmentWorkflowReady } from "@/lib/recruitment-workflow-ready";
+import { recruitmentAcceptingNewRequests } from "@/lib/recruitment-workflow-ready";
 import { ownerRecruitmentView } from "@/lib/group-plan-recruitment-view";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export default async function GroupPlanPage({ params }: { params: Promise<{ id: 
   // Only the organiser's own session asks whether their booking is ready to show; the answer only changes their next step.
   const bookingReady = plan.owner && userId !== null ? await groupBookingReady(plan, userId, scope) : false;
   // The shareable plan never contains this private quote or recruitment state.
-  const recruitment = recruitmentWorkflowReady() && plan.owner && user ? await ownerRecruitmentView(id, user, scope) : null;
+  const recruitment = plan.owner && user ? await ownerRecruitmentView(id, user, scope, await recruitmentAcceptingNewRequests()) : null;
   return (
     <GroupPlanPanel key={`${plan.id}:${plan.revision}`} plan={plan} proposal={proposal} paymentShare={paymentShare} bookingReady={bookingReady} recruitment={recruitment}>
       <PlanFollow key={id} id={id} status={follow} />

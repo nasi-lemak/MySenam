@@ -848,6 +848,7 @@ const zh: Record<keyof typeof en, string> = {
   "recruit.decisionError": "请求已变化或无法处理。请查看刷新后的列表。",
   "recruit.queueLoadError": "无法核实当前招募列表。请刷新后再处理。",
   "recruit.loading": "正在加载请求…",
+  "recruit.admissionsPaused": "新的招募请求和审批已暂停。已有临时留场可解除或由组织者完成预订；正常付款与退款继续处理。",
 };
 
 export default zh;

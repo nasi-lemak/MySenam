@@ -13,6 +13,7 @@ import { savePaymentSettings } from "../src/lib/payments";
 import { setHoldPolicy } from "../src/lib/holds";
 import { phoneNumber } from "../src/lib/phone-check";
 import { setVenueRecruitmentHoldPolicy } from "../src/lib/venue-recruitment-hold-policy";
+import { requestRecruitmentApproval } from "../src/lib/group-plan-recruitment-approval";
 import { recruitmentWorkflowReady } from "../src/lib/recruitment-workflow-ready";
 import { storefrontForRequest } from "../src/lib/storefront";
 import { addDays, todayISO } from "../src/lib/time";
@@ -21,7 +22,11 @@ import * as manager from "../src/app/api/admin/recruitment-requests/route";
 
 // Only the test substitutes the hard rollout gate. All session, scope,
 // database, claims and booking operations are real, with synthetic data.
-vi.mock("../src/lib/recruitment-workflow-ready", () => ({ recruitmentWorkflowReady: vi.fn(() => false) }));
+vi.mock("../src/lib/recruitment-workflow-ready", async () => {
+  const { recruitmentAdmissionsPaused } = await import("../src/lib/recruitment-operations");
+  const ready = vi.fn(() => false);
+  return { recruitmentWorkflowReady: ready, recruitmentAcceptingNewRequests: async () => ready() && !(await recruitmentAdmissionsPaused()) };
+});
 vi.mock("../src/lib/storefront", async (original) => {
   const actual = await original<typeof import("../src/lib/storefront")>();
   return { ...actual, storefrontForRequest: vi.fn(actual.storefrontForRequest) };
@@ -29,7 +34,9 @@ vi.mock("../src/lib/storefront", async (original) => {
 
 const db = () => getDb();
 let n = 0;
+let testAddress = 0;
 beforeEach(() => {
+  testAddress++;
   vi.mocked(recruitmentWorkflowReady).mockReturnValue(true);
   vi.mocked(storefrontForRequest).mockResolvedValue(null);
 });
@@ -70,7 +77,7 @@ async function proposal(host: Awaited<ReturnType<typeof player>>, v: Awaited<Ret
   return { planId, body: { action: "request", venueId: v.venueId, courtId: v.courtId, date, startMin: 600, endMin: 660, minutes: 30, revision: 0, generation: row.generation } };
 }
 function req(path: string, cookie?: string, body?: unknown) {
-  const headers = { "content-type": "application/json", ...(cookie ? { cookie } : {}) };
+  const headers = { "content-type": "application/json", "x-forwarded-for": `192.0.2.${testAddress}`, ...(cookie ? { cookie } : {}) };
   return new NextRequest("http://localhost" + path, body === undefined ? { headers } : { method: "POST", headers, body: JSON.stringify(body) });
 }
 async function hostCall(planId: string, cookie?: string, body?: unknown) {
@@ -133,11 +140,15 @@ describe("private recruitment endpoints (staged gate)", () => {
     const requestId = await ask(host, p);
     const approved = await staffCall(v.venueId, v.manager, { action: "approve", requestId });
     expect(approved.status).toBe(200);
+    // Drain existing approved grants even if the hard admission gates close.
+    vi.mocked(recruitmentWorkflowReady).mockReturnValue(false);
     await queueRecruitmentNotices();
     const approvalNotice = `recruitment-notice:${requestId}:held`;
     expect(await recruitmentNoticeStillAllowed(approvalNotice, host.email)).toBe(true);
     const own = await (await hostCall(p.planId, host.cookie)).json();
     expect(own.request.state).toBe("held");
+    expect(own.acceptingNewRequests).toBe(false);
+    expect(own.candidate).toBeNull();
     expect(own.checkout.totalCents).toBeGreaterThan(0);
     const input = { action: "checkout", requestId, expectedTotalCents: own.checkout.totalCents, expectedTermsVersion: own.checkout.terms.version, acceptTerms: true };
     expect((await hostCall(p.planId, host.cookie, { ...input, acceptTerms: false })).status).toBe(400);
@@ -204,9 +215,10 @@ describe("private recruitment status notices", () => {
     expect(await message(id, "held")).toBeUndefined();
     expect((await staffCall(v.venueId, v.manager, { action: "approve", requestId: id })).status).toBe(200);
     vi.mocked(recruitmentWorkflowReady).mockReturnValue(false);
-    expect(await queueRecruitmentNotices()).toBe(0);
-    expect(await message(id, "held")).toBeUndefined();
-    expect((await ownedRecruitmentStatuses(host.id, [p.planId])).size).toBe(0);
+    // An admission shutdown must still deliver an already approved hold.
+    await queueRecruitmentNotices();
+    expect(await message(id, "held")).toMatchObject({ recipient: host.email });
+    expect((await ownedRecruitmentStatuses(host.id, [p.planId])).get(p.planId)).toBe("held");
     vi.mocked(recruitmentWorkflowReady).mockReturnValue(true);
     await queueRecruitmentNotices();
     await queueRecruitmentNotices();
@@ -259,5 +271,44 @@ describe("private recruitment status notices", () => {
     expect(await recruitmentNoticeStillAllowed(key(id, "declined"), host.email)).toBe(false);
     await pruneGroupPlans();
     expect(await message(id, "declined")).toBeUndefined();
+  });
+});
+
+describe("operational recruitment drain", () => {
+  it("atomically closes pending requests and fences new admission while preserving granted capacity and private recovery", async () => {
+    const host = await player(), waiting = await player(), other = await player();
+    const v = await arena(), w = await arena();
+    const active = await proposal(host, v), pending = await proposal(waiting, w), fresh = await proposal(other, w);
+    const heldId = await ask(host, active), pendingId = await ask(waiting, pending);
+    expect((await staffCall(v.venueId, v.manager, { action: "approve", requestId: heldId })).status).toBe(200);
+    const before = await db().prepare("SELECT grant_expires_at, resale_minutes FROM group_plan_recruitment_requests WHERE id = ?").get(heldId);
+    await db().prepare("SELECT pause_recruitment_admissions()").get();
+    try {
+      expect(await db().prepare("SELECT paused FROM recruitment_operations WHERE singleton").get()).toMatchObject({ paused: true });
+      expect(await db().prepare("SELECT request_close_reason FROM group_plan_recruitment_requests WHERE id = ?").get(pendingId)).toMatchObject({ request_close_reason: "workflow_paused" });
+      expect((await hostCall(pending.planId, waiting.cookie)).status).toBe(200);
+      expect(await (await hostCall(pending.planId, waiting.cookie)).json()).toMatchObject({ request: { state: "invalidated" }, candidate: null, acceptingNewRequests: false });
+      expect((await hostCall(fresh.planId, other.cookie, fresh.body)).status).toBe(404);
+      expect(await requestRecruitmentApproval(other.id, { ...fresh.body, planId: fresh.planId })).toMatchObject({ ok: false, reason: "disabled" });
+      expect((await staffCall(w.venueId, w.manager, { action: "approve", requestId: pendingId })).status).toBe(404);
+      // Direct lower-level approval is fenced in the database as well.
+      await expect(db().prepare("UPDATE group_plan_recruitment_requests SET approved_at = clock_timestamp() WHERE id = ?").run(pendingId)).rejects.toThrow(/admission is paused/i);
+      expect(await db().prepare("SELECT grant_expires_at, resale_minutes FROM group_plan_recruitment_requests WHERE id = ?").get(heldId)).toEqual(before);
+      expect(await db().prepare("SELECT COUNT(*)::int AS n FROM claims WHERE court_id = ? AND active").get(v.courtId)).toMatchObject({ n: 1 });
+      expect(await (await staffCall(v.venueId, v.manager)).json()).toMatchObject({ acceptingNewRequests: false, requests: [{ requestId: heldId, state: "held" }] });
+      expect((await staffCall(v.venueId, v.desk)).status).toBe(403);
+      expect((await hostCall(active.planId, other.cookie)).status).toBe(404);
+      await queueRecruitmentNotices();
+      expect(await recruitmentNoticeStillAllowed(`recruitment-notice:${pendingId}:invalidated`, waiting.email)).toBe(true);
+      // No extension, refund or payment is made by the pause. The owner can
+      // explicitly release; the manager sees the now empty private queue.
+      expect(await (await hostCall(active.planId, host.cookie, { action: "withdraw", requestId: heldId })).json()).toMatchObject({ ok: true, state: "released" });
+      expect(await db().prepare("SELECT COUNT(*)::int AS n FROM claims WHERE court_id = ? AND active").get(v.courtId)).toMatchObject({ n: 0 });
+      expect(await (await staffCall(v.venueId, v.manager)).json()).toMatchObject({ requests: [], acceptingNewRequests: false });
+    } finally {
+      await db().prepare("SELECT resume_recruitment_admissions()").get();
+    }
+    expect(await db().prepare("SELECT request_close_reason FROM group_plan_recruitment_requests WHERE id = ?").get(pendingId)).toMatchObject({ request_close_reason: "workflow_paused" });
+    expect((await hostCall(fresh.planId, other.cookie, fresh.body)).status).toBe(200);
   });
 });

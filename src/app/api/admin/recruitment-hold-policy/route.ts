@@ -3,7 +3,7 @@ import { denyVenue, requireAdmin, roleAt, type Admin } from "@/lib/admin-auth";
 import { logFromRequest } from "@/lib/activity";
 import { readJsonObject } from "@/lib/api";
 import { readRecruitmentHoldPolicy } from "@/lib/recruitment-hold-policy";
-import { recruitmentWorkflowReady } from "@/lib/recruitment-workflow-ready";
+import { recruitmentAcceptingNewRequests } from "@/lib/recruitment-workflow-ready";
 import { setVenueRecruitmentHoldPolicy, venueRecruitmentHoldPolicy } from "@/lib/venue-recruitment-hold-policy";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   const id = authorisedVenue(admin, req.nextUrl.searchParams.get("venueId"));
   if (id instanceof NextResponse) return id;
   const policy = await venueRecruitmentHoldPolicy(id);
-  return policy ? json({ policy, ready: recruitmentWorkflowReady() }) : json({ error: "Venue not found." }, 404);
+  return policy ? json({ policy, ready: await recruitmentAcceptingNewRequests() }) : json({ error: "Venue not found." }, 404);
 }
 
 export async function POST(req: NextRequest) {
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   if (!(await setVenueRecruitmentHoldPolicy(id, policy))) return json({ error: "Venue not found." }, 404);
   await logFromRequest(req, {
     venueId: id, action: "settings.changed",
-    detail: `Recruitment holds (${recruitmentWorkflowReady() ? "ready" : "inactive"}): ${policy.minutes ?? "off"} minutes, max ${policy.maxActive} active, resale notice ${policy.resaleMinutes} minutes`,
+    detail: `Recruitment holds (${await recruitmentAcceptingNewRequests() ? "ready" : "inactive"}): ${policy.minutes ?? "off"} minutes, max ${policy.maxActive} active, resale notice ${policy.resaleMinutes} minutes`,
   });
-  return json({ policy, ready: recruitmentWorkflowReady() });
+  return json({ policy, ready: await recruitmentAcceptingNewRequests() });
 }

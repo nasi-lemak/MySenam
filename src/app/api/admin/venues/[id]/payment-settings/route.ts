@@ -1,33 +1,41 @@
 import { NextRequest, NextResponse } from "next/server";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyVenue, requireAdmin, roleAt } from "@/lib/admin-auth";
 import { paymentSettings, removePaymentSettings, savePaymentSettings } from "@/lib/payments";
 import { logFromRequest } from "@/lib/activity";
-import { recruitmentWorkflowReady } from "@/lib/recruitment-workflow-ready";
+import { venueHasRecruitmentHistory } from "@/lib/group-plan-recruitment-view";
+import { recruitmentAcceptingNewRequests } from "@/lib/recruitment-workflow-ready";
 
 export const dynamic = "force-dynamic";
 
 async function venueFor(
   req: NextRequest,
   params: Promise<{ id: string }>
-): Promise<number | NextResponse> {
+): Promise<{ venueId: number; manager: boolean } | NextResponse> {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
   const venueId = Number((await params).id);
   if (!Number.isInteger(venueId) || venueId <= 0)
     return NextResponse.json({ error: "Invalid venue id." }, { status: 400 });
-  return denyVenue(admin, venueId) ?? venueId;
+  return denyVenue(admin, venueId) ?? { venueId, manager: roleAt(admin, venueId) === "manager" };
+}
+
+async function recruitmentFlags(venueId: number, manager: boolean) {
+  const ready = await recruitmentAcceptingNewRequests();
+  return { recruitmentReady: ready, recruitmentQueueAvailable: manager && (ready || await venueHasRecruitmentHistory(venueId)) };
 }
 
 /** The venue's gateway account as staff may see it: never the keys. */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const venueId = await venueFor(req, params);
-  if (venueId instanceof NextResponse) return venueId;
-  return NextResponse.json({ settings: await paymentSettings(venueId), recruitmentReady: recruitmentWorkflowReady() }, { headers: { "Cache-Control": "private, no-store" } });
+  const access = await venueFor(req, params);
+  if (access instanceof NextResponse) return access;
+  const { venueId, manager } = access;
+  return NextResponse.json({ settings: await paymentSettings(venueId), ...await recruitmentFlags(venueId, manager) }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const venueId = await venueFor(req, params);
-  if (venueId instanceof NextResponse) return venueId;
+  const access = await venueFor(req, params);
+  if (access instanceof NextResponse) return access;
+  const { venueId, manager } = access;
 
   let body: unknown;
   try {
@@ -60,13 +68,14 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
   await logFromRequest(req, { venueId, action: "settings.changed", detail: `Online payment account saved (${result.settings.providerName})` });
-  return NextResponse.json({ settings: result.settings, recruitmentReady: recruitmentWorkflowReady() }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ settings: result.settings, ...await recruitmentFlags(venueId, manager) }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const venueId = await venueFor(req, params);
-  if (venueId instanceof NextResponse) return venueId;
+  const access = await venueFor(req, params);
+  if (access instanceof NextResponse) return access;
+  const { venueId, manager } = access;
   await removePaymentSettings(venueId);
   await logFromRequest(req, { venueId, action: "settings.changed", detail: "Online payment account removed" });
-  return NextResponse.json({ settings: await paymentSettings(venueId) });
+  return NextResponse.json({ settings: await paymentSettings(venueId), ...await recruitmentFlags(venueId, manager) }, { headers: { "Cache-Control": "private, no-store" } });
 }

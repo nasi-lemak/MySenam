@@ -9,7 +9,7 @@ import { requestRecruitmentApproval } from "@/lib/group-plan-recruitment-approva
 import { withdrawRecruitmentRequest } from "@/lib/group-plan-recruitment-release";
 import { convertRecruitmentHold } from "@/lib/group-plan-recruitment-checkout";
 import { ownerRecruitmentView, ownedRecruitmentRequestVenue, readRecruitmentRequest, recruitmentId, recruitmentVenueInScope } from "@/lib/group-plan-recruitment-view";
-import { recruitmentWorkflowReady } from "@/lib/recruitment-workflow-ready";
+import { recruitmentAcceptingNewRequests } from "@/lib/recruitment-workflow-ready";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
@@ -26,18 +26,16 @@ function privateResponse(response: NextResponse) {
 export async function GET(req: NextRequest, { params }: Context) {
   const user = await getSessionUser(req);
   if (!user) return json({ error: "Sign in." }, 401);
-  if (!recruitmentWorkflowReady()) return notFound();
   const limited = await rateLimitSubject("recruitmentRead", `host:${user.id}`);
   if (limited) return privateResponse(limited);
   const { id } = await params;
-  const result = await ownerRecruitmentView(id, user, (await storefrontForRequest(req))?.venueIds);
+  const result = await ownerRecruitmentView(id, user, (await storefrontForRequest(req))?.venueIds, await recruitmentAcceptingNewRequests());
   return result ? json(result) : notFound();
 }
 
 async function post(req: NextRequest, { params }: Context) {
   const user = await getSessionUser(req);
   if (!user) return json({ error: "Sign in." }, 401);
-  if (!recruitmentWorkflowReady()) return notFound();
   if (req.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json")
     return json({ error: "Expected JSON." }, 415);
   const body = await readJsonObject(req);
@@ -45,6 +43,7 @@ async function post(req: NextRequest, { params }: Context) {
   const { id } = await params;
   const scope = (await storefrontForRequest(req))?.venueIds;
   if (body.action === "request") {
+    if (!(await recruitmentAcceptingNewRequests())) return notFound();
     // One account allowance regardless of the plan, generation or venue.
     const limited = await rateLimitSubject("recruitmentRequest", String(user.id)) ?? await rateLimit(req, "recruitmentAddress");
     if (limited) return privateResponse(limited);

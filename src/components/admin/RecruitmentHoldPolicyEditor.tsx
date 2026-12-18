@@ -7,20 +7,20 @@ import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 
 /** Closed by default, so an inactive future feature adds no requests to the ordinary payment dashboard. */
-export function RecruitmentHoldPolicySection({ venueId, ready = false }: { venueId: number; ready?: boolean }) {
+export function RecruitmentHoldPolicySection({ venueId, ready = false, recovery = false }: { venueId: number; ready?: boolean; recovery?: boolean }) {
   const t = useStaffT();
   const [opened, setOpened] = useState(false);
   return (
     <details className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm"
       onToggle={e => { if (e.currentTarget.open) setOpened(true); }}>
-      <summary className="cursor-pointer font-semibold">{t(ready ? "hold.recruitLiveTitle" : "hold.recruitTitle")}</summary>
-      {opened && <RecruitmentHoldPolicyEditor venueId={venueId} />}
+      <summary className="cursor-pointer font-semibold">{t(ready || recovery ? "hold.recruitLiveTitle" : "hold.recruitTitle")}</summary>
+      {opened && <RecruitmentHoldPolicyEditor venueId={venueId} recovery={recovery} />}
     </details>
   );
 }
 
 /** Deliberately not a live hold switch. This gathers a venue's proposed limits for a separate rollout review. */
-export function RecruitmentHoldPolicyEditor({ venueId }: { venueId: number }) {
+export function RecruitmentHoldPolicyEditor({ venueId, recovery = false }: { venueId: number; recovery?: boolean }) {
   const t = useStaffT();
   const l = RECRUITMENT_HOLD_LIMITS;
   const [loadedVenue, setLoadedVenue] = useState<number | null>(null);
@@ -95,8 +95,8 @@ export function RecruitmentHoldPolicyEditor({ venueId }: { venueId: number }) {
   const readyToEdit = loadedVenue === venueId;
   return (
     <section aria-label={t(ready ? "hold.recruitLiveTitle" : "hold.recruitTitle")} className="mt-3 text-sm">
-      {!ready && <p className="mt-1 font-medium text-amber-700">{t("hold.recruitInactive")}</p>}
-      <p className="mt-1 text-slate-600">{t(ready ? "hold.recruitLiveExplain" : "hold.recruitExplain")}</p>
+      {!ready && <p className="mt-1 font-medium text-amber-700">{t(recovery ? "recruit.admissionsPaused" : "hold.recruitInactive")}</p>}
+      <p className="mt-1 text-slate-600">{t(ready || recovery ? "hold.recruitLiveExplain" : "hold.recruitExplain")}</p>
       {readyToEdit && (
         <>
           <label className="mt-3 block">

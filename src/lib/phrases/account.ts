@@ -819,4 +819,5 @@ export default english({
   "recruit.noticeReleased": "Your temporary recruitment hold has been released. Do not rely on the held court for play. Sign in to check your plan: {link}",
   "recruit.noticeInvalidated": "Your recruitment request or temporary hold is no longer valid. Sign in to check your plan and available options before arranging play: {link}",
   "recruit.noticeExplain": "Status updates may be sent to your verified account email. Your group will not receive these private notices.",
+  "recruit.admissionsPaused": "New recruitment requests and approvals are paused. An existing approved hold can still be completed or released within its original time limit.",
 });

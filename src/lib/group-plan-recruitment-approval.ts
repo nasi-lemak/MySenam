@@ -1,5 +1,6 @@
 import { getAdminById, roleAt, type Admin } from "./admin-auth";
 import { getDb, withTransaction } from "./db";
+import { recruitmentAdmissionsPaused } from "./recruitment-operations";
 import { validPlanToken, type GroupPlanView } from "./group-plans";
 import { instantOf, rangeLiteral } from "./interval";
 import { LISTED_PUBLICLY } from "./listing";
@@ -108,6 +109,7 @@ export async function requestRecruitmentApproval(ownerId: number, input: Recruit
   if (!validPlanToken(input.planId) || !int(ownerId, 1, 2147483647) || !int(input.minutes, 15, 120)) return refuse("invalid");
   return withTransaction(async () => {
     const db = getDb();
+    if (await recruitmentAdmissionsPaused(true)) return refuse("disabled");
     // Reject guessed or stale snapshots before taking quota fences. Then take
     // the same account, venue and plan order as approval and recheck.
     const initial = await recruitmentProposal(input.planId, ownerId);
@@ -198,6 +200,7 @@ export async function approveRecruitmentRequest(
   if (!int(venueId, 1, 2147483647) || !int(requestId, 1, 2147483647) || roleAt(admin, venueId) !== "manager") return refuse("notFound");
   return withTransaction(async () => {
     const db = getDb();
+    if (await recruitmentAdmissionsPaused(true)) return refuse("disabled");
     const freshAdmin = await getAdminById(admin.id);
     if (!freshAdmin || roleAt(freshAdmin, venueId) !== "manager") return refuse("notFound");
     const initial = await loadRequest(requestId, venueId);

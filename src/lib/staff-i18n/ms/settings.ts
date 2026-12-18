@@ -848,6 +848,7 @@ const ms: Record<keyof typeof en, string> = {
   "recruit.decisionError": "Permintaan berubah atau keputusan tidak dapat dibuat. Semak senarai terkini.",
   "recruit.queueLoadError": "Senarai semasa tidak dapat disahkan. Muat semula sebelum membuat keputusan lain.",
   "recruit.loading": "Memuatkan permintaan…",
+  "recruit.admissionsPaused": "Permintaan dan kelulusan mencari pemain baharu dijeda. Pegangan sedia ada boleh dilepaskan atau diselesaikan oleh penganjur; bayaran dan bayaran balik biasa diteruskan.",
 };
 
 export default ms;

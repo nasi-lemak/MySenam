@@ -8,8 +8,8 @@ import { RecruitmentCapacityUnavailable } from "@/lib/group-plan-recruitment-app
 import { rateLimitSubject } from "@/lib/rate-limit";
 import { approveRecruitmentHold } from "@/lib/group-plan-recruitment-capacity";
 import { declineOrReleaseRecruitmentRequest } from "@/lib/group-plan-recruitment-release";
-import { recruitmentId, venueRecruitmentQueue } from "@/lib/group-plan-recruitment-view";
-import { recruitmentWorkflowReady } from "@/lib/recruitment-workflow-ready";
+import { recruitmentId, venueHasRecruitmentHistory, venueRecruitmentQueue } from "@/lib/group-plan-recruitment-view";
+import { recruitmentAcceptingNewRequests } from "@/lib/recruitment-workflow-ready";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" };
@@ -31,16 +31,16 @@ export async function GET(req: NextRequest) {
   if (admin instanceof NextResponse) return privateResponse(admin);
   const venueId = authorisedVenue(admin, req.nextUrl.searchParams.get("venueId"));
   if (venueId instanceof NextResponse) return venueId;
-  if (!recruitmentWorkflowReady()) return notFound();
+  const acceptingNewRequests = await recruitmentAcceptingNewRequests();
+  if (!acceptingNewRequests && !(await venueHasRecruitmentHistory(venueId))) return notFound();
   const limited = await rateLimitSubject("recruitmentRead", `staff:${admin.id}`);
   if (limited) return privateResponse(limited);
-  return json(await venueRecruitmentQueue(venueId));
+  return json({ ...await venueRecruitmentQueue(venueId), acceptingNewRequests });
 }
 
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return privateResponse(admin);
-  if (!recruitmentWorkflowReady()) return notFound();
   if (req.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json")
     return json({ error: "Expected JSON." }, 415);
   const body = await readJsonObject(req);
@@ -54,6 +54,7 @@ export async function POST(req: NextRequest) {
     return json({ error: "Choose the current request state." }, 400);
   // Never prevent an authorised manager from releasing actual capacity.
   if (action === "approve") {
+    if (!(await recruitmentAcceptingNewRequests())) return notFound();
     const limited = await rateLimitSubject("recruitmentApprove", String(admin.id));
     if (limited) return privateResponse(limited);
   }

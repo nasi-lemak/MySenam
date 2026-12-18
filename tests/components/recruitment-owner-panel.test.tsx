@@ -70,3 +70,13 @@ describe("recruitment checkout", () => {
     expect(navigation.push).not.toHaveBeenCalled();
   });
 });
+
+it("keeps an already approved hold's checkout and release available during an admission pause", () => {
+  render(<Harness initial={{ ...grant(), acceptingNewRequests: false }} />);
+  expect(screen.getByText(/New recruitment requests and approvals are paused/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Request a temporary hold" })).toBeNull();
+  expect((screen.getByRole("button", { name: "Release court" }) as HTMLButtonElement).disabled).toBe(false);
+  expect((screen.getByRole("button", { name: "Continue to payment" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect((screen.getByRole("button", { name: "Continue to payment" }) as HTMLButtonElement).disabled).toBe(false);
+});

@@ -852,6 +852,7 @@ const en = {
   "recruit.decisionError": "The request changed or could not be decided. Check the refreshed queue.",
   "recruit.queueLoadError": "Could not verify the current recruitment queue. Refresh before another decision.",
   "recruit.loading": "Loading requests…",
+  "recruit.admissionsPaused": "New recruitment requests and approvals are paused. Existing holds may be released or completed by their organiser; normal payments and refunds continue.",
 } satisfies Record<string, string>;
 
 export default en;

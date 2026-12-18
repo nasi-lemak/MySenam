@@ -64,6 +64,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
   const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
   const [settings, setSettings] = useState<PaymentSettings | null>(null);
   const [recruitmentReadyVenue, setRecruitmentReadyVenue] = useState<number | null>(null);
+  const [recruitmentQueueVenue, setRecruitmentQueueVenue] = useState<number | null>(null);
   const [payments, setPayments] = useState<OnlinePayment[]>([]);
   const [owed, setOwed] = useState<OnlinePayment[]>([]);
   const [inFlight, setInFlight] = useState<RefundInFlight[]>([]);
@@ -98,6 +99,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
         const current: PaymentSettings = settingsData.settings;
         setSettings(current);
         setRecruitmentReadyVenue(settingsData.recruitmentReady === true ? venueId : null);
+        setRecruitmentQueueVenue(settingsData.recruitmentQueueAvailable === true ? venueId : null);
         setForm({
           provider: current.provider,
           credentials: plainFields(current, current.provider),
@@ -302,8 +304,8 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
       </form>
 
       <HoldPolicyEditor venueId={venueId} canPayOnline={settings?.configured === true && settings.enabled} />
-      {recruitmentReadyVenue === venueId && <RecruitmentQueue key={venueId} venueId={venueId} />}
-      <RecruitmentHoldPolicySection key={venueId} venueId={venueId} ready={recruitmentReadyVenue === venueId} />
+      {recruitmentQueueVenue === venueId && <RecruitmentQueue key={venueId} venueId={venueId} />}
+      <RecruitmentHoldPolicySection key={venueId} venueId={venueId} ready={recruitmentReadyVenue === venueId} recovery={recruitmentQueueVenue === venueId && recruitmentReadyVenue !== venueId} />
         </>
       )}
 

@@ -12,7 +12,7 @@ import type { VenueRecruitmentQueue, RecruitmentRequestView } from "@/lib/group-
 import type { StaffPhrase } from "@/lib/staff-i18n";
 
 /** Mounted only for a manager when the existing authenticated settings
- * response confirms both rollout gates. No background call while disabled. */
+ * response confirms admissions are open or this venue has existing history. */
 export function RecruitmentQueue({ venueId }: { venueId: number }) {
   return <RecruitmentQueueForVenue key={venueId} venueId={venueId} />;
 }
@@ -21,7 +21,7 @@ function RecruitmentQueueForVenue({ venueId }: { venueId: number }) {
   const t = useStaffT();
   const now = useRecruitmentClock();
   const [confirmDialog, ask] = useConfirm();
-  const [queue, setQueue] = useState<VenueRecruitmentQueue | null>(null);
+  const [queue, setQueue] = useState<(VenueRecruitmentQueue & { acceptingNewRequests: boolean }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<StaffPhrase | null>(null);
   const [notice, setNotice] = useState<StaffPhrase | null>(null);
@@ -41,7 +41,7 @@ function RecruitmentQueueForVenue({ venueId }: { venueId: number }) {
       return false;
     }
     const requests = (data.requests as RecruitmentRequestView[]).filter(r => r.venueId === venueId && (r.state === "pending" || r.state === "held"));
-    setQueue({ requests, pendingLimit: data.pendingLimit });
+    setQueue({ requests, pendingLimit: data.pendingLimit, acceptingNewRequests: data.acceptingNewRequests === true });
     setUnavailable(false);
     return true;
   }, [venueId]);
@@ -79,6 +79,7 @@ function RecruitmentQueueForVenue({ venueId }: { venueId: number }) {
 
   async function decide(row: RecruitmentRequestView, action: "approve" | "end") {
     if (running.current || confirming.current || unavailable || !alive.current || row.venueId !== venueId) return;
+    if (action === "approve" && !queue?.acceptingNewRequests) return;
     const held = row.state === "held";
     const title = action === "approve" ? "recruit.approve" : held ? "recruit.release" : "recruit.decline";
     const explanation = action === "approve" ? "recruit.approveConfirm" : held ? "recruit.releaseConfirm" : "recruit.declineConfirm";
@@ -124,6 +125,7 @@ function RecruitmentQueueForVenue({ venueId }: { venueId: number }) {
       <Button variant="quiet" size="sm" disabled={busy} onClick={() => void refresh()}>{t("recruit.refresh")}</Button>
     </div>
     {queue && <>
+      {!queue.acceptingNewRequests && <p role="status" className="text-sm text-amber-800">{t("recruit.admissionsPaused")}</p>}
       <p className="text-sm text-slate-600">{t("recruit.queueCount", { pending: rows.filter(r => r.state === "pending").length, max: queue.pendingLimit, active: rows.filter(r => r.state === "held").length })}</p>
       {rows.length === 0 ? <p className="text-sm text-slate-600">{t("recruit.empty")}</p> :
         <ul className="divide-y divide-slate-200">
@@ -137,7 +139,7 @@ function RecruitmentQueueForVenue({ venueId }: { venueId: number }) {
                 {remaining !== null && <p className="text-xs font-medium text-amber-800">{t(remaining === 0 ? "recruit.expired" : "recruit.minutesLeft", { n: remaining })}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
-                {!held && <Button size="sm" disabled={busy || remaining === 0} onClick={() => void decide(row, "approve")}>{t("recruit.approve")}</Button>}
+                {!held && queue.acceptingNewRequests && <Button size="sm" disabled={busy || remaining === 0} onClick={() => void decide(row, "approve")}>{t("recruit.approve")}</Button>}
                 <Button size="sm" variant="secondary" disabled={busy} onClick={() => void decide(row, "end")}>{t(held ? "recruit.release" : "recruit.decline")}</Button>
               </div>
             </li>;

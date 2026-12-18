@@ -56,6 +56,11 @@ function requestView(r: RequestRow) {
   };
 }
 
+/** A paused venue with prior committed requests may still access its queue. */
+export async function venueHasRecruitmentHistory(venueId: number): Promise<boolean> {
+  return !!await getDb().prepare("SELECT 1 FROM group_plan_recruitment_requests WHERE venue_id = ? LIMIT 1").get(venueId);
+}
+
 /** The manager sees only current unanswered requests and active grants in
  * their own venue; expired records never crowd out actionable requests. */
 export async function venueRecruitmentQueue(venueId: number) {
@@ -69,7 +74,7 @@ export async function venueRecruitmentQueue(venueId: number) {
 
 /** Owner-session-only read; never added to the public plan response. Price
  * and terms are advisory; conversion rechecks both transactionally. */
-export async function ownerRecruitmentView(planId: string, user: User, scope: Scope) {
+export async function ownerRecruitmentView(planId: string, user: User, scope: Scope, acceptingNewRequests = true) {
   if (!validPlanToken(planId)) return null;
   return withTransaction(async () => {
     const db = getDb();
@@ -83,6 +88,10 @@ export async function ownerRecruitmentView(planId: string, user: User, scope: Sc
       WHERE r.plan_id = ? AND r.owner_id = ? ORDER BY (r.approved_at IS NOT NULL) DESC, r.id DESC LIMIT 1`)
       .get(planId, user.id) as (RequestRow & { converted_booking_id: number | null; booking_code: string | null; booking_state: "awaitingPayment" | "standing" | "ended" }) | undefined;
     const ownRequest = row && recruitmentVenueInScope(row.venue_id, scope) ? row : null;
+    // Disabled admission must not expose a new candidate, but a scoped
+    // existing request (including a converted booking) remains recoverable.
+    if (!acceptingNewRequests && !ownRequest) return null;
+    const readiness: { acceptingNewRequests?: boolean } = { acceptingNewRequests };
     const request = ownRequest ? requestView(ownRequest) : null;
     const p = await recruitmentProposal(planId, user.id);
     // A previously granted plan never receives a second solicitation, even
@@ -91,11 +100,11 @@ export async function ownerRecruitmentView(planId: string, user: User, scope: Sc
     const bookingCode = ownRequest?.state === "converted" ? ownRequest.booking_code : null;
     const bookingState = ownRequest?.state === "converted" ? ownRequest.booking_state : null;
     if (!p || !recruitmentVenueInScope(p.venueId, scope))
-      return { request, candidate: null, checkout: null, bookingCode, bookingState, used };
+      return { request, candidate: null, checkout: null, bookingCode, bookingState, used, ...readiness };
     const policy = await recruitmentApprovalPolicy(p.venueId);
     const current = ownRequest !== null && ownRequest.proposal_generation === p.generation && ownRequest.recovery_revision === p.revision;
     let candidate = null;
-    if (policy && !used && !(current && (request?.state === "pending" || request?.state === "declined")) &&
+    if (acceptingNewRequests && policy && !used && !(current && (request?.state === "pending" || request?.state === "declined")) &&
         await recruitmentSlotEligible(p)) {
       const now = await db.prepare("SELECT (extract(epoch FROM clock_timestamp()) * 1000)::float8 AS ms").get() as { ms: number };
       const availableMinutes = Math.min(policy.minutes, Math.floor((Math.min(p.planExpiresAtMs, p.startsAtMs - policy.resaleMinutes * 60_000) - now.ms) / 60_000));
@@ -110,7 +119,7 @@ export async function ownerRecruitmentView(planId: string, user: User, scope: Sc
       if (q.ok && q.allowed && q.span.start === p.startMin && q.span.end === p.endMin && terms && q.quote.total > 0)
         checkout = { totalCents: Math.round(q.quote.total * 100), terms };
     }
-    return { request, candidate, checkout, bookingCode, bookingState, used };
+    return { request, candidate, checkout, bookingCode, bookingState, used, ...readiness };
   });
 }
 

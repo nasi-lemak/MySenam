@@ -802,6 +802,7 @@ const ZH: Record<keyof typeof account, string> = {
   "recruit.noticeReleased": "你的临时留场已解除。请勿再依赖该场地安排比赛。请登录查看计划：{link}",
   "recruit.noticeInvalidated": "你的招募请求或临时留场已失效。请在安排活动前登录查看计划和可用选项：{link}",
   "recruit.noticeExplain": "状态更新可能发送到你已验证的账户邮箱。你的群组不会收到这些私人通知。",
+  "recruit.admissionsPaused": "新的招募请求和审批已暂停。已获批准的临时留场仍可在原期限内完成付款预订或解除。",
 };
 
 export default ZH;

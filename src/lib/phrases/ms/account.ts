@@ -817,6 +817,7 @@ const MS: Record<keyof typeof account, string> = {
   "recruit.noticeReleased": "Pegangan sementara gelanggang anda telah dilepaskan. Jangan bergantung pada gelanggang tersebut untuk bermain. Daftar masuk untuk menyemak rancangan: {link}",
   "recruit.noticeInvalidated": "Permintaan atau pegangan sementara anda tidak lagi sah. Daftar masuk untuk menyemak rancangan dan pilihan yang tersedia sebelum mengatur permainan: {link}",
   "recruit.noticeExplain": "Kemas kini status boleh dihantar ke e-mel akaun anda yang disahkan. Kumpulan anda tidak akan menerima notis peribadi ini.",
+  "recruit.admissionsPaused": "Permintaan dan kelulusan untuk mencari pemain baharu dijeda. Pegangan yang telah diluluskan masih boleh diselesaikan atau dilepaskan dalam had masa asalnya.",
 };
 
 export default MS;
