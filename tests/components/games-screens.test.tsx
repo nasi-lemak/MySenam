@@ -413,6 +413,40 @@ describe("the /games page, signed in", () => {
     expect(within(playing).queryByRole("button", { name: /Pay my/ })).toBeNull();
   });
 
+  it("shows payment pending, a deadline and a payment action for an unpaid held place", async () => {
+    mine.playing = [game({ id: 17, payOnline: true, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null, paymentDeadline: new Date(Date.now() + 25 * 60_000).toISOString() } })];
+    render(<GamesPage manageOnly />);
+    await settle();
+    const playing = screen.getByTestId("playing-17");
+    expect(playing.textContent).toContain("Payment pending");
+    expect(playing.textContent).toContain("Payment due by");
+    expect(playing.textContent).toMatch(/min remaining/);
+    expect(within(playing).getByRole("button", { name: /Pay my/ })).toBeTruthy();
+  });
+
+  it("hides the payment action after the deadline but does not assert that the place has been released", async () => {
+    mine.playing = [game({ id: 17, payOnline: true, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null, paymentDeadline: new Date(Date.now() - 60_000).toISOString() } })];
+    render(<GamesPage manageOnly />);
+    await settle();
+    const playing = screen.getByTestId("playing-17");
+    expect(playing.textContent).toContain("Payment deadline passed; the place may be released.");
+    expect(within(playing).queryByRole("button", { name: /Pay my/ })).toBeNull();
+    expect(posts()).toEqual([]);
+  });
+
+  it("does not display an obsolete deadline on a paid court or a paid share", async () => {
+    const deadline = new Date(Date.now() - 60_000).toISOString();
+    mine.playing = [
+      game({ id: 17, courtPaid: true, payOnline: true, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null, paymentDeadline: deadline } }),
+      game({ id: 18, payOnline: true, mine: { playerId: 10, status: "accepted", paid: true, expiresAt: null, paymentDeadline: deadline } }),
+    ];
+    render(<GamesPage manageOnly />);
+    await settle();
+    expect(screen.getByTestId("playing-17").textContent).toContain("Court paid: no share to pay");
+    expect(screen.getByTestId("playing-18").textContent).toContain("Share paid");
+    expect(screen.queryByTestId("share-payment-deadline")).toBeNull();
+  });
+
   it("says shares are closed on a game whose court is paid in full, and offers no payment, nor the host to pay (B113)", async () => {
     mine.playing = [game({ id: 17, courtPaid: true, payOnline: true, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null } })];
     mine.hosting = [game({ id: 15, yours: true, courtPaid: true, joined: 2, players: [] })];

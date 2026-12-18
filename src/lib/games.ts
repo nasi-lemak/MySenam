@@ -135,6 +135,8 @@ export interface GamePlayer {
   noShowStatus?: "in_force" | "disputed" | "upheld" | "reversed" | "withdrawn" | null;
   /** An invitation or a held place: when it runs out. */
   expiresAt: string | null;
+  /** Payment deadline of an accepted place, where applicable. */
+  paymentDeadline?: string | null;
   /** Invited, rather than asking. */
   invited: boolean;
   /** In the game, and not yet answered a change of its time (lib/game-moves.ts). */
@@ -210,6 +212,7 @@ export interface OpenGame {
     status: PlayerStatus;
     paid: boolean;
     expiresAt: string | null;
+    paymentDeadline?: string | null;
     toConfirm?: boolean;
     /**
      * The friend they asked to join with them (joinWithFriend), as far as they have answered: `kept`, invited and their
@@ -734,7 +737,7 @@ async function playersOf(gameIds: number[]): Promise<Map<number, GamePlayer[]>> 
   if (gameIds.length === 0) return out;
   const rows = (await getDb()
     .prepare(
-      `SELECT p.id, p.game_id, p.user_id, u.name, pl.level, p.status, p.paid_at, p.no_show, p.no_show_status, p.expires_at, p.invited_by, p.move_id, p.pair_of
+      `SELECT p.id, p.game_id, p.user_id, u.name, pl.level, p.status, p.paid_at, p.no_show, p.no_show_status, p.expires_at, p.invited_by, p.move_id, p.pair_of, p.share_payment_deadline
          FROM open_game_players p
          JOIN users u ON u.id = p.user_id
          JOIN open_games g ON g.id = p.game_id
@@ -745,7 +748,7 @@ async function playersOf(gameIds: number[]): Promise<Map<number, GamePlayer[]>> 
     )
     .all(...gameIds)) as {
     id: number; game_id: number; user_id: number; name: string; level: Level | null; status: PlayerStatus; paid_at: string | null; no_show: number;
-    no_show_status: GamePlayer["noShowStatus"]; expires_at: string | null; invited_by: number | null; move_id: number | null; pair_of: number | null;
+    no_show_status: GamePlayer["noShowStatus"]; share_payment_deadline: string | Date | null; expires_at: string | null; invited_by: number | null; move_id: number | null; pair_of: number | null;
   }[];
   for (const r of rows) {
     const list = out.get(Number(r.game_id)) ?? [];
@@ -759,6 +762,7 @@ async function playersOf(gameIds: number[]): Promise<Map<number, GamePlayer[]>> 
       noShow: r.no_show === 1,
       noShowStatus: r.no_show_status,
       expiresAt: r.expires_at,
+      paymentDeadline: r.status === "accepted" && r.paid_at === null && r.share_payment_deadline != null ? new Date(r.share_payment_deadline).toISOString() : null,
       invited: r.invited_by !== null,
       toConfirm: r.status === "accepted" && r.move_id !== null,
       pairOf: r.pair_of === null ? null : Number(r.pair_of),
@@ -2301,8 +2305,8 @@ async function myPlaces(userId: number, gameIds: number[]): Promise<Map<number, 
   const out = new Map<number, NonNullable<OpenGame["mine"]>>();
   if (gameIds.length === 0) return out;
   const rows = (await getDb()
-    .prepare(`SELECT id, game_id, status, paid_at, expires_at, move_id FROM open_game_players WHERE user_id = ? AND game_id IN (${gameIds.map(() => "?").join(",")})`)
-    .all(userId, ...gameIds)) as { id: number; game_id: number; status: PlayerStatus; paid_at: string | null; expires_at: string | null; move_id: number | null }[];
+    .prepare(`SELECT id, game_id, status, paid_at, expires_at, move_id, share_payment_deadline FROM open_game_players WHERE user_id = ? AND game_id IN (${gameIds.map(() => "?").join(",")})`)
+    .all(userId, ...gameIds)) as { id: number; game_id: number; status: PlayerStatus; paid_at: string | null; expires_at: string | null; move_id: number | null; share_payment_deadline: string | Date | null }[];
   const friends = await friendsOf(rows.map((r) => Number(r.id)));
   for (const row of rows)
     out.set(Number(row.game_id), {
@@ -2310,6 +2314,7 @@ async function myPlaces(userId: number, gameIds: number[]): Promise<Map<number, 
       status: row.status,
       paid: row.paid_at !== null,
       expiresAt: row.expires_at,
+      paymentDeadline: row.status === "accepted" && row.paid_at === null && row.share_payment_deadline != null ? new Date(row.share_payment_deadline).toISOString() : null,
       toConfirm: row.status === "accepted" && row.move_id !== null,
       friend: friends.get(Number(row.id)) ?? null,
     });
