@@ -247,6 +247,7 @@ const ms: Record<keyof typeof en, string> = {
   "srv.sch.class": "Kelas",
   "srv.sch.offer": "Ditawarkan kepada senarai menunggu",
   "srv.sch.move": "Ditahan untuk masa baharu yang dicadangkan bagi permainan",
+  "srv.sch.recruitment": "Dipegang sementara untuk mencari ahli kumpulan",
   "srv.sch.outOfService": "Tidak beroperasi",
   "srv.sch.closed": "Tutup",
   "srv.sch.kept.before": "Dikosongkan sebelum {label}",

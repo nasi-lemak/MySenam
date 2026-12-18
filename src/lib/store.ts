@@ -1455,7 +1455,7 @@ export async function getAvailability(
         continue;
       }
       const inCell = shown.filter((o) => overlaps(o.occupied, cell));
-      const booked = peakPlaces(inCell.filter((o) => o.kind === "booking" || o.kind === "offer" || o.kind === "move" || o.kind === "approval"), cell);
+      const booked = peakPlaces(inCell.filter((o) => o.kind === "booking" || o.kind === "offer" || o.kind === "move" || o.kind === "approval" || o.kind === "recruitment"), cell);
       const out = peakPlaces(inCell.filter((o) => o.kind === "block" || o.kind === "outage"), cell);
       const load = peakPlaces(inCell, cell);
       const session = inCell.find((o) => o.kind === "class" && overlaps(o.span, cell));
@@ -3648,7 +3648,7 @@ export type AdminSlotStatus = "free" | "booked" | "blocked" | "past";
 
 /** One thing on a court's day, as staff see it: exact times, and why. */
 export interface ScheduleEntry {
-  kind: "booking" | "offer" | "move" | "approval" | "class" | "block" | "outage" | "buffer";
+  kind: "booking" | "offer" | "move" | "approval" | "recruitment" | "class" | "block" | "outage" | "buffer";
   /** Minutes of the day. */
   start: number;
   end: number;
@@ -3823,7 +3823,9 @@ export async function getAdminSlots(venueId: number, date: string): Promise<Admi
                 : o.kind === "approval"
                   ? // Named by the schedule in the staff language, by its kind.
                     ""
-                  : (reasonOf(o) ?? "");
+                  : o.kind === "recruitment"
+                    ? "Recruitment hold"
+                    : (reasonOf(o) ?? "");
       const phrase =
         o.kind === "class" && !classNames.has(o.classId!)
           ? said("srv.sch.class")
@@ -3831,7 +3833,9 @@ export async function getAdminSlots(venueId: number, date: string): Promise<Admi
             ? said("srv.sch.offer")
             : o.kind === "move"
               ? said("srv.sch.move")
-              : unexplained(o)
+              : o.kind === "recruitment"
+                ? said("srv.sch.recruitment")
+                : unexplained(o)
                 ? said("srv.sch.outOfService")
                 : undefined;
       const supervisors = supervisorLines(
@@ -3865,7 +3869,7 @@ export async function getAdminSlots(venueId: number, date: string): Promise<Admi
       const cell = { start: minute, end: Math.min(minute + grid, closeMin) };
       const inCell = occupants.filter((o) => overlaps(o.occupied, cell));
       const count = peakPlaces(
-        inCell.filter((o) => o.kind === "booking" || o.kind === "offer" || o.kind === "move" || o.kind === "approval" || o.kind === "class"),
+        inCell.filter((o) => o.kind === "booking" || o.kind === "offer" || o.kind === "move" || o.kind === "approval" || o.kind === "recruitment" || o.kind === "class"),
         cell
       );
       const blocks = inCell.filter((o) => o.kind === "block" || o.kind === "outage");

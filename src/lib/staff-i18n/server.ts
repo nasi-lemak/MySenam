@@ -247,6 +247,7 @@ const en = {
   "srv.sch.class": "Class",
   "srv.sch.offer": "Offered to the waiting list",
   "srv.sch.move": "Held for a game's proposed new time",
+  "srv.sch.recruitment": "Held temporarily for group recruitment",
   "srv.sch.outOfService": "Out of service",
   "srv.sch.closed": "Closed",
   "srv.sch.kept.before": "Kept free before {label}",

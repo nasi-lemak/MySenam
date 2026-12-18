@@ -301,6 +301,7 @@ const en = {
   "sch.kind.booking": "booking",
   "sch.kind.offer": "offer",
   "sch.kind.move": "move",
+  "sch.kind.recruitment": "recruitment hold",
   "sch.kind.class": "class",
   "sch.kind.block": "block",
   "sch.kind.outage": "outage",

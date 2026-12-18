@@ -204,6 +204,29 @@ organiser lost) and the ones it follows.
 | Revisions | Every change carries the plan's revision; a page left open across a restart is refused and asked to refresh |
 | Courts suggested or shown | Public, listed venues only; whole courts sold by time (no shared-places resource, game-sold lane or lane given on arrival, nothing needing a sign-off); on a venue's own storefront, only its venues |
 
+## Recruitment holds (staged, not enabled)
+
+A group plan, an interest check or its votes still reserve nothing. Migration
+0535 adds a private source for finite, exclusive-court recruitment claims in
+the same capacity ledger as normal bookings. The claims use the regular space
+locks, exclusion and buffer rules; when the expiry passes they are no longer
+shown as occupying time and the expiry sweep or conflicting booking releases
+them. A hold has no booking code, payment, game or player contact details, and
+does not entitle anyone to check in. Staff see a generic temporary hold, not
+the plan token or host's identity. The source binds the exact court, interval,
+expiry and plan owner, with at most one record for the lifetime of a plan.
+
+This is infrastructure only, with no customer or staff approval route or live
+writer. Before activation, the approval and checkout transactions must
+revalidate the current plan revision, venue opt-in, exact manager-approved
+slot, public whole paid court eligibility, the host and venue quotas, the
+global cooldown and resale window, and online pay-to-hold checkout. The
+ordinary checkout must convert atomically, with neither unpaid bookings nor
+platform financial guarantees, and must handle payment failures, retries,
+cancellation, changed plans and venue withdrawals. The database fixtures in
+`tests/group-plan-recruitment-claims.test.ts` cover the staged capacity
+source; PostgreSQL and PGlite verification is still required.
+
 ## Code
 
 `src/lib/group-plans.ts` (the plan, ballots and voting modes, the date, expiry and retention),
