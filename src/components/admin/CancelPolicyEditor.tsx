@@ -8,6 +8,7 @@ import { HelpTip } from "./guide/HelpTip";
 import { useAnnounce } from "./useAnnounce";
 import { ReschedulePolicyEditor } from "./ReschedulePolicyEditor";
 import { GamePaymentPolicyEditor } from "./GamePaymentPolicyEditor";
+import { GamePaymentWindowEditor } from "./GamePaymentWindowEditor";
 
 /**
  * What a late cancellation or a no-show costs here: whether customers may
@@ -160,6 +161,7 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
       {notice && <p className="mt-2 text-xs text-emerald-700">{notice}</p>}
       <ReschedulePolicyEditor key={venueId} venueId={venueId} />
       <GamePaymentPolicyEditor key={`game-pay-${venueId}`} venueId={venueId} />
+      <GamePaymentWindowEditor key={`game-window-${venueId}`} venueId={venueId} />
     </div>
   );
 }

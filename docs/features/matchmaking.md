@@ -149,6 +149,17 @@ and only that (`src/lib/games.ts`).
   consume its offer. Legacy free requests without a version remain valid.
   This check does not freeze prices after joining, change host approval or
   roll-call re-entry rules, or enable the optional payment window.
+
+  Venue managers can save a future payment-window preference (none, or 5–1440
+  whole minutes) in their financial settings. The UI explicitly states it is
+  inactive; the code-level readiness gate in lib/game-payment-window.ts is
+  false and neither the settings API nor an environment variable can enable it.
+  Once separately reviewed and activated, new eligible online paid games
+  snapshot the venue preference at creation. Free, fully paid, counter-only,
+  demo and group roll-call games are excluded. Existing games never acquire
+  or shorten a deadline because the venue changes its preference. Review the
+  full payment engine, disclosures, delayed callbacks, roll-call behaviour,
+  refunds and notification integration before changing the readiness gate.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
