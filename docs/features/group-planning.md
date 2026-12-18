@@ -204,6 +204,126 @@ organiser lost) and the ones it follows.
 | Revisions | Every change carries the plan's revision; a page left open across a restart is refused and asked to refresh |
 | Courts suggested or shown | Public, listed venues only; whole courts sold by time (no shared-places resource, game-sold lane or lane given on arrival, nothing needing a sign-off); on a venue's own storefront, only its venues |
 
+## Recruitment hold preferences (not active)
+
+The plan itself reserves nothing, and an open game still requires a standing
+booking. A future recruitment hold would reserve a public, paid, whole timed
+court separately from a booking, without a promise that a player will pay or
+that the host will be reimbursed. A venue manager may record proposed bounds
+under Online payments, beside (but distinct from) the ordinary pay-to-hold
+settings. It is clearly labelled inactive; the default is no preference.
+Only managers of that venue may read or save its preference. The settings do
+not approve a slot and neither a request nor an environment setting can turn
+the feature on.
+
+The candidate rules in `src/lib/recruitment-hold-policy.ts` are provisional
+until reviewed:
+
+- An upcoming unbooked proposal on the organiser's own current plan, from
+  an account with confirmed email; only an ordinary whole paid court with
+  live availability and an online-pay-to-hold checkout. No free, shared,
+  private, approval-only, arrival-assigned or game-priced inventory.
+- Separate manager approval of that exact proposal, not merely saving a
+  venue preference. The proposed maximum duration is 15–120 whole minutes;
+  the venue can select a maximum of 1–3 simultaneous holds and a resale
+  window of 120–1440 minutes before session start.
+- At most one capacity hold over the life of a plan, one active hold per
+  organiser across venues and one new hold per organiser per 24 hours,
+  including holds they let lapse or release. No automatic extension.
+- Expire at the earliest of requested duration, plan expiry or the resale
+  window before start, rounded down to whole minutes. Refuse if fewer than
+  15 minutes remain. Never treat this calculation as a claim of capacity.
+
+The preference editor alone creates no approval, request or claim. The
+staged integrated writer below validates these facts and bounds transactionally
+against the real inventory, using the existing [claims constraints](../architecture/booking-concurrency.md#mechanisms),
+while coordinating with competing bookings and the venue's current policy.
+A real capacity hold must use a dedicated expiring claim rather than an
+artificial confirmed booking. Checkout must convert only its own live
+claim through the ordinary, server-priced booking and payment rules, without
+a release/reacquire race; expiration, cancellation or changed proposals
+must relinquish capacity without creating a charge. Neither interest nor
+date votes qualify as payment consent. Review expiry/sweep, buffer and
+linked-court handling, venue closure, privacy, caps, staff release and
+late/duplicate payments; require fresh venue approval on rollout and run
+both database engines and mobile journeys before activating anything.
+
+## Recruitment holds (staged, not enabled)
+
+A group plan, an interest check or its votes still reserve nothing. Migration
+0535 adds a private source for finite, exclusive-court recruitment claims in
+the same capacity ledger as normal bookings. The claims use the regular space
+locks, exclusion and buffer rules; when the expiry passes they are no longer
+shown as occupying time and the expiry sweep or conflicting booking releases
+them. A hold has no booking code, payment, game or player contact details, and
+does not entitle anyone to check in. Staff see a generic temporary hold, not
+the plan token or host's identity. The source binds the exact court, interval,
+expiry and plan owner, with at most one record for the lifetime of a plan.
+
+This is infrastructure only, with no customer or staff approval route or live
+rollout; the internal approval-to-claim adapter is described below. Before activation, the approval and checkout transactions must
+revalidate the current plan revision, venue opt-in, exact manager-approved
+slot, public whole paid court eligibility, the host and venue quotas, the
+global cooldown and resale window, and online pay-to-hold checkout. The
+ordinary checkout must convert atomically, with neither unpaid bookings nor
+platform financial guarantees, and must handle payment failures, retries,
+cancellation, changed plans and venue withdrawals. The database fixtures in
+`tests/group-plan-recruitment-claims.test.ts` cover the staged capacity
+source; PostgreSQL and PGlite verification is still required.
+
+## Recruitment approval and quota fencing (staged, not enabled)
+
+A host explicitly requests a hold for the exact currently proposed court,
+date and interval. The private request expires after at most 30 minutes;
+it occupies no time and uses no grant allowance. Each changed proposal,
+including a change back to its former time, advances its separate generation
+so a prior request cannot be approved. A freshly authenticated manager at
+that venue must approve the exact request. Before recording a grant the
+transaction checks verified ownership, expiry, current unbooked proposal,
+current venue opt-in and bounds, available ordinary paid exclusive court
+and active online pay-to-hold. It clips the grant to the venue's resale
+window and plan expiry.
+
+The grant transaction writes account and venue fences in that order to
+serialize competing approvals. It checks one lifetime grant per plan, one
+live grant across venues per host, each venue's configured simultaneous
+limit (one to three), and a 24-hour cross-venue account cooldown. Its
+watermark survives plan deletion; account erasure removes it. The integrated
+capacity adapter writes the real shared-ledger claim in that transaction:
+a failed adapter rolls back approval and cooldown. It may not perform
+external side effects. Requests and approval records are not public; an owner
+export excludes the share token and manager identifier.
+
+No customer or staff route is enabled in this draft. Integration with the
+approval list and denial/withdrawal, release and checkout
+conversion, cleanup of expired cooldown rows, independent migration
+integration and real PostgreSQL race verification remain prerequisites.
+The approval tests substitute policy and eligibility, but now exercise the
+real capacity adapter in the database. They do not make payments or bookings.
+
+## Integrated recruitment grant (staged, not enabled)
+
+The exact-slot manager-approval transaction now calls the ordinary claim writer
+for the selected court with that activity's real operational buffers and
+separation. An additive foreign key binds every recruitment hold to the
+manager-approved request's plan, owner, venue, court, recovery revision,
+interval and grant timestamps. Before approval commits the transaction
+verifies that every space of the court has an active claim. A false return,
+no-op writer, database conflict or other failure rolls back both grant and
+cooldown. A real claim cannot be made by requesting approval alone.
+
+Exact-court eligibility is checked from the ordinary public booking policy,
+quote, advance window, approval requirements and occupancy; choosing a
+different cheaper court is not a substitute. Shared-place, game-sold,
+arrival-assigned, class-only, per-player, hired, free, private and
+approval-required resources are excluded at this stage. No payments,
+bookings or game access are created. Both readiness constants remain false.
+
+Before activation: manager/host routes and interfaces, denial, withdrawal,
+release and changed-plan invalidation, wait-list recovery, atomic conversion
+to ordinary paid checkout, late payment/refund handling, and real database
+and browser verification. See the [roadmap](../roadmap/roadmap.md).
+
 ## Code
 
 `src/lib/group-plans.ts` (the plan, ballots and voting modes, the date, expiry and retention),

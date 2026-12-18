@@ -247,6 +247,7 @@ const zh: Record<keyof typeof en, string> = {
   "srv.sch.class": "课程",
   "srv.sch.offer": "已通知候补名单",
   "srv.sch.move": "为球局提议的新时间保留",
+  "srv.sch.recruitment": "为招募队员临时保留",
   "srv.sch.outOfService": "停用",
   "srv.sch.closed": "闭馆",
   "srv.sch.kept.before": "{label} 之前留空",

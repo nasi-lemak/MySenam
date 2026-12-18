@@ -71,7 +71,7 @@ export function claimsArchiveDays(env: Record<string, string | undefined> = proc
 const COLUMNS = [
   "id", "venue_id", "court_id", "space_id", "places", "kind", "booking_id", "class_id", "block_id", "outage_id", "waitlist_id",
   "during", "occupied", "buffer_before", "buffer_after", "active", "expires_at", "created_at", "move_id", "approval_id",
-  "separation_before", "separation_after", "facility_wide",
+  "separation_before", "separation_after", "facility_wide", "recruitment_hold_id",
 ] as const;
 
 const dbStamp = (at: Date) => at.toISOString().replace("T", " ").slice(0, 19);
@@ -97,6 +97,7 @@ export function eligibleClaims(c = "c"): string {
             SELECT 1 FROM approval_requests r JOIN approval_holds h ON h.request_id = r.id
              WHERE r.booking_id = b.id AND h.released_at IS NULL AND h.review_by >= ?)))
     OR ${c}.kind IN ('class', 'block', 'outage')
+    OR (${c}.kind = 'recruitment' AND NOT ${c}.active)
     OR (${c}.kind = 'offer' AND EXISTS (SELECT 1 FROM waitlist w WHERE w.id = ${c}.waitlist_id AND w.status IN ('claimed', 'expired', 'cancelled')))
     OR (${c}.kind = 'move' AND EXISTS (SELECT 1 FROM game_moves m WHERE m.id = ${c}.move_id AND m.status <> 'pending'))
     OR (${c}.kind = 'approval' AND EXISTS (

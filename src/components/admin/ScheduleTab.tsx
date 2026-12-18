@@ -35,6 +35,7 @@ function kindLabels(t: StaffT): Record<ScheduleEntry["kind"], string> {
     offer: t("sch.kind.offer"),
     move: t("sch.kind.move"),
     approval: t("apr.schKind"),
+    recruitment: t("sch.kind.recruitment"),
     class: t("sch.kind.class"),
     block: t("sch.kind.block"),
     outage: t("sch.kind.outage"),

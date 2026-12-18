@@ -1721,6 +1721,17 @@ rather than TimescaleDB, is in
 
 ### Date polls
 
+The staged recruitment hold source, not exposed through a live writer, keeps the plan-owner relationship, venue, court, interval and expiry privately. Its owner export omits the share token. Deleting the plan (including on retention or account erasure) cascades to the hold and its live or archived claims. The staff schedule never shows the host identity or plan token for these claims. Before activation, review cooldown retention, consent and the approval/withdrawal audit trail.
+
+The staged recruitment approval source (not exposed through live routes)
+stores the host's request, exact slot, venue, approval decision/times and
+manager identifier privately. Owner export omits both the share token and
+staff identifier. Plan deletion cascades to requests and grants; the
+single last-grant watermark on the host's account survives that deletion
+so it cannot bypass the 24-hour cooldown. Account erasure deletes the
+watermark. Expired-watermark cleanup and approval/withdrawal retention
+review remain required before activation.
+
 What a [group plan](../features/group-planning.md) holds and shows. Anyone
 with the plan's link (an unguessable 144-bit token) sees its activity, broad
 area, hours, headcount, dates and vote totals and, once the organiser shows a

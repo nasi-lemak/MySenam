@@ -6,6 +6,7 @@ import type { OnlinePayment, PaymentDispute, PaymentSettings, RefundInFlight, Re
 import type { PaymentToCheck } from "@/lib/payment-settlement";
 import type { ManagedVenue } from "./shared";
 import { HoldPolicyEditor } from "./HoldPolicyEditor";
+import { RecruitmentHoldPolicySection } from "./RecruitmentHoldPolicyEditor";
 import { money } from "@/lib/region";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
@@ -298,6 +299,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
       </form>
 
       <HoldPolicyEditor venueId={venueId} canPayOnline={settings?.configured === true && settings.enabled} />
+      <RecruitmentHoldPolicySection key={venueId} venueId={venueId} />
         </>
       )}
 
