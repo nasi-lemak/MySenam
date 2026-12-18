@@ -106,6 +106,16 @@ and only that (`src/lib/games.ts`).
   free games and counter-payment games do not show a deadline. No public API
   enables the deadline policy yet; the countdown is informational, never the
   authority for checkout, settlement or expiry.
+
+  A venue manager may restrict admission of new paid games from the venue's
+  financial settings: allow or disallow paid shares, require online payments
+  to be available at opening, and require a recorded host deposit of 0–99%
+  of the booking price (rounded up to the minor unit). The defaults preserve
+  current behaviour. The rules also apply when a free game becomes paid;
+  existing paid games are not retrospectively changed. These are admission
+  checks, not a new deposit collection mechanism, guaranteed payment, or a
+  change to cancellation terms. A fully paid court still cannot take shares.
+  Payment deadline activation is separate and is not enabled by these settings.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is

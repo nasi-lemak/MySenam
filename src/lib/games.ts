@@ -14,6 +14,7 @@ import type { Near } from "./store";
 import { isWho, whoRefusal, type Who } from "./who";
 import type { Sport } from "./types";
 import { money, region, momentText } from "./region";
+import { paidGamePolicyRefusal } from "./game-payment-policy";
 import { signOffHolds } from "./sign-offs";
 import { NAMES_PARTICIPANTS } from "./participants";
 import { blockedBetween, blockedInGame, related } from "./player-safety";
@@ -691,6 +692,8 @@ export async function openGame(
       if (input.spots > held) return spotsRefusal(held, { ...booking, players: Number(now.players) });
     }
     if (now.payment_status === "paid" && input.share > 0) return { ok: false, error: GAME_COURT_PAID, code: "GAME_COURT_PAID", status: 409 };
+    const venuePolicy = await paidGamePolicyRefusal(booking.id, input.share);
+    if (venuePolicy) return { ok: false, ...venuePolicy };
     if (await db.prepare("SELECT 1 FROM open_games WHERE booking_id = ?").get(booking.id)) return { ok: false, error: "That booking is already open to other players." };
     const info = await db
       .prepare(
@@ -1084,6 +1087,13 @@ async function editOne(game: OpenGame, changes: GameChanges): Promise<GameResult
         vars: { n: places.taken },
       };
     if (shareChanged) {
+      const current = (await db.prepare("SELECT share::float AS share FROM open_games WHERE id = ?").get(game.id)) as { share: number };
+      if (current.share <= 0 && share > 0) {
+        const booking = (await db.prepare("SELECT payment_status FROM bookings WHERE id = ? FOR UPDATE").get(game.bookingId)) as { payment_status: string } | undefined;
+        if (!booking || booking.payment_status === "paid") return { error: GAME_COURT_PAID, code: "GAME_COURT_PAID", status: 409 };
+        const venuePolicy = await paidGamePolicyRefusal(game.bookingId, share);
+        if (venuePolicy) return venuePolicy;
+      }
       const paying = (await db
         .prepare(
           `SELECT COUNT(*)::int AS n FROM open_game_players p

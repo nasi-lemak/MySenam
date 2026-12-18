@@ -40,6 +40,7 @@ import {
   suggestedShare,
 } from "../src/lib/games";
 import { savePaymentSettings, settleBill, startBookingPayment, startSharePayment } from "../src/lib/payments";
+import { parseGamePaymentPolicy, setVenueGamePaymentPolicy, venueGamePaymentPolicy } from "../src/lib/game-payment-policy";
 import { eraseCustomer } from "../src/lib/privacy";
 import { adminCancelBooking, cancelBooking, createBooking, listVenues } from "../src/lib/store";
 import { addDays, slotStartsAt, todayISO } from "../src/lib/time";
@@ -119,6 +120,52 @@ describe("opening a game", () => {
   it("suggests a share that splits the court evenly", () => {
     expect(suggestedShare(30, 3)).toBe(7.5);
     expect(suggestedShare(25, 2)).toBe(8.5);
+  });
+});
+
+describe("venue paid-game admission rules", () => {
+  it("validates the settings, with no restrictions by default", async () => {
+    expect(await venueGamePaymentPolicy(venueId)).toEqual({ allowPaidGames: true, requireOnlinePayments: false, minHostDepositPercent: 0 });
+    expect(parseGamePaymentPolicy({ allowPaidGames: true, requireOnlinePayments: false, minHostDepositPercent: 99 })).not.toBeNull();
+    for (const value of [-1, 100, 0.5, "25", null]) {
+      expect(parseGamePaymentPolicy({ allowPaidGames: true, requireOnlinePayments: false, minHostDepositPercent: value })).toBeNull();
+    }
+  });
+
+  it("blocks new paid games and conversion from free to paid, without rewriting existing paid games", async () => {
+    const previous = (await venueGamePaymentPolicy(venueId))!;
+    const existing = await hostGame({ share: 3 });
+    try {
+      await setVenueGamePaymentPolicy(venueId, { ...previous, allowPaidGames: false });
+      const host = await player("Host");
+      const b = await booking(host);
+      const input = { bookingCode: b.code, spots: 1, level: null, share: 3, autoAccept: true };
+      expect(await openGame(host.id, input)).toMatchObject({ ok: false, code: "GAME_VENUE_PAID_DISABLED" });
+      const made = await openGame(host.id, { ...input, share: 0 });
+      expect(made.ok).toBe(true);
+      if (!made.ok) throw new Error(made.error);
+      expect(await editGame(host.id, made.game.id, { share: 3 })).toMatchObject({ ok: false, code: "GAME_VENUE_PAID_DISABLED" });
+      expect(await editGame(existing.host.id, existing.game.id, { note: "Still going ahead" })).toMatchObject({ ok: true, game: { share: 3 } });
+    } finally {
+      await setVenueGamePaymentPolicy(venueId, previous);
+    }
+  });
+
+  it("requires recorded host money, not promised player shares, for a minimum deposit", async () => {
+    const previous = (await venueGamePaymentPolicy(venueId))!;
+    try {
+      await setVenueGamePaymentPolicy(venueId, { ...previous, minHostDepositPercent: 25 });
+      const host = await player("Host");
+      const b = await booking(host);
+      const input = { bookingCode: b.code, spots: 1, level: null, share: 3, autoAccept: true };
+      expect(await openGame(host.id, input)).toMatchObject({ ok: false, code: "GAME_VENUE_DEPOSIT_REQUIRED", vars: { percent: 25 } });
+      // Synthetic recorded deposit: the actual payment provider flow is covered separately.
+      const deposit = Math.ceil(Math.round(b.totalPrice * 100) * 0.25) / 100;
+      await getDb().prepare("UPDATE bookings SET deposit_paid = ?, shares_paid = ? WHERE id = ?").run(deposit, deposit, b.id);
+      expect(await openGame(host.id, input)).toMatchObject({ ok: true });
+    } finally {
+      await setVenueGamePaymentPolicy(venueId, previous);
+    }
   });
 });
 
