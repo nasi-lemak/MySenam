@@ -294,10 +294,10 @@ a failed adapter rolls back approval and cooldown. It may not perform
 external side effects. Requests and approval records are not public; an owner
 export excludes the share token and manager identifier.
 
-No customer or staff route is enabled in this draft. Integration with the
-approval list and denial/withdrawal, release and checkout
-conversion, cleanup of expired cooldown rows, independent migration
-integration and real PostgreSQL race verification remain prerequisites.
+No customer or staff route is enabled in this draft. The internal release
+lifecycle is described below. The approval list, customer/manager interface,
+checkout conversion, retention review, independent migration integration and
+real PostgreSQL race verification remain prerequisites.
 The approval tests substitute policy and eligibility, but now exercise the
 real capacity adapter in the database. They do not make payments or bookings.
 
@@ -319,10 +319,37 @@ arrival-assigned, class-only, per-player, hired, free, private and
 approval-required resources are excluded at this stage. No payments,
 bookings or game access are created. Both readiness constants remain false.
 
-Before activation: manager/host routes and interfaces, denial, withdrawal,
-release and changed-plan invalidation, wait-list recovery, atomic conversion
-to ordinary paid checkout, late payment/refund handling, and real database
-and browser verification. See the [roadmap](../roadmap/roadmap.md).
+Before activation: manager/host routes and interfaces, atomic conversion
+to ordinary paid checkout, late payment/refund handling, abuse throttling,
+and real database and browser verification. See the [roadmap](../roadmap/roadmap.md).
+
+## Recruitment release and waitlist recovery (staged, not enabled)
+
+Migration 0603 gives an unapproved request a terminal withdrawal or decline;
+a manager's decline is final for the same proposal generation. An approved
+grant can be withdrawn by its authenticated owner or a freshly authorized
+venue manager. Duplicate release is idempotent; the consumed plan and
+24-hour cooldown remain consumed. No booking, charge, refund, or payment
+obligation is created. The scheduler prunes expired cooldown watermarks.
+
+Expiry (including an ordinary checkout's lazy expiry sweep), proposal
+generation changes, shortened plan expiry, date closure, venue opt-out or
+unavailability, payment account removal/disablement, overlapping court
+outages and changes to a whole court's linked parts end the affected grant.
+The grant's release reason, deactivation of its live/archived claims, and
+deduplicated court/day work for the existing waitlist commit together.
+A plan/account deletion cascades to inventory and also queues court/day
+work without a personal identifier; a released grant cannot be revived.
+
+The scheduler processes up to 100 due court/day entries per run with
+the normal eligibility and offer writer. It retries still-waiting future
+entries after 15 minutes; another successful release makes the day due again.
+Ordinary bookings can take free inventory before the scheduler offers it;
+this does not introduce an exclusive priority guarantee. Adjacent business
+days affected by turnover or overnight intervals, arbitrary court configuration
+edits, cross-connection lock contention, recovery after migration, and the
+future checkout conversion require further verification before activation.
+The regression fixtures are authored but not executed.
 
 ## Code
 

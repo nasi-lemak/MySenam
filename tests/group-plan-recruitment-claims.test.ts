@@ -68,6 +68,7 @@ describe("staged group-plan recruitment claims", () => {
     expect(await f.booking()).toMatchObject({ ok: false });
     expect(await getDb().prepare("SELECT COUNT(*)::int AS n FROM bookings WHERE court_id = ?").get(f.court.id)).toMatchObject({ n: 0 });
     expect(await release(f.source)).toBeGreaterThan(0);
+    await expect(f.put()).rejects.toMatchObject({ code: "23514" });
     expect(await f.booking()).toMatchObject({ ok: true });
   });
 
@@ -82,6 +83,8 @@ describe("staged group-plan recruitment claims", () => {
     await f.put();
     expect((await occupantsOn([f.court], f.date, zone)).get(f.court.id)).toEqual([]);
     expect(await releaseExpiredOffers(f.court.id)).toBeGreaterThan(0);
+    expect(await getDb().prepare("SELECT release_reason FROM group_plan_recruitment_requests WHERE plan_id = ?").get(f.planId)).toMatchObject({ release_reason: "expired" });
+    expect(await getDb().prepare("SELECT court_id FROM recruitment_freed_court_days WHERE court_id = ? AND slot_date = ?").get(f.court.id, f.date)).toMatchObject({ court_id: f.court.id });
     expect(await f.booking()).toMatchObject({ ok: true });
     expect(await release(f.source)).toBe(0);
   });
@@ -91,6 +94,7 @@ describe("staged group-plan recruitment claims", () => {
     await f.put();
     expect(await f.booking()).toMatchObject({ ok: true });
     expect(await getDb().prepare("SELECT COUNT(*)::int AS n FROM claims WHERE recruitment_hold_id = ? AND active").get(f.source.recruitmentHoldId)).toMatchObject({ n: 0 });
+    expect(await getDb().prepare("SELECT release_reason FROM group_plan_recruitment_requests WHERE plan_id = ?").get(f.planId)).toMatchObject({ release_reason: "expired" });
   });
 
   it("refuses partial, open-ended, mismatched-expiry and changed-slot claims", async () => {

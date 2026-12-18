@@ -9,7 +9,7 @@ export async function venueRecruitmentHoldPolicy(venueId: number): Promise<Recru
   return row ? readRecruitmentHoldPolicy({ ...row }) : null;
 }
 
-/** Saves a manager's proposed bounds, not an approval of a hold. No booking or claim is touched. */
+/** Saves proposed bounds, never grants a hold. Clearing opt-in releases any unbooked grant via the lifecycle trigger. */
 export async function setVenueRecruitmentHoldPolicy(venueId: number, policy: RecruitmentHoldPolicy): Promise<boolean> {
   if (!readRecruitmentHoldPolicy({ ...policy })) return false;
   const result = await getDb().prepare(`

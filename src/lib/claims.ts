@@ -3,6 +3,7 @@ import type { Turnover } from "./booking-rules";
 import { LATEST_MINUTE, freeWithin, instantOf, merge, minuteOfDay, overlaps, rangeLiteral, type Span } from "./interval";
 import { READ_THROUGH_DAYS } from "./claims-archive";
 import { sweepExpiredHolds } from "./ladder-hold-sweep";
+import { expireRecruitmentGrants, releaseRecruitmentClaimSource } from "./recruitment-release-db";
 
 /**
  * Claims: everything that occupies a court's time, as exact intervals
@@ -277,6 +278,7 @@ async function tryTwice(insert: () => Promise<unknown>, courtId: number): Promis
  * a booking being cancelled for a day to come never reads it.
  */
 export async function release(source: ClaimSource): Promise<number> {
+  if (source.kind === "recruitment") return releaseRecruitmentClaimSource(source.recruitmentHoldId);
   const db = getDb();
   const done = await db.prepare(`UPDATE claims SET active = false WHERE ${SOURCE_COLUMN[source.kind]} = ? AND active`).run(sourceId(source));
   if (done.changes === 0)
@@ -292,6 +294,7 @@ export async function releaseBooking(bookingId: number): Promise<void> {
 
 /** Remove a source's claims altogether, to claim again (a moved booking, a narrowed block). */
 export async function unclaim(source: ClaimSource): Promise<void> {
+  if (source.kind === "recruitment") throw new Error("Recruitment grants must be released, not unclaimed");
   const db = getDb();
   const done = await db.prepare(`DELETE FROM claims WHERE ${SOURCE_COLUMN[source.kind]} = ?`).run(sourceId(source));
   // As for `release`: only a source with nothing live can have archived claims.
@@ -305,14 +308,15 @@ export async function unclaim(source: ClaimSource): Promise<void> {
  */
 export async function releaseExpiredOffers(courtId?: number): Promise<number> {
   const holds = (await sweepExpiredHolds()).length;
+  const recruitment = await expireRecruitmentGrants(courtId);
   const done = await getDb()
     .prepare(
       `UPDATE claims SET active = false
-        WHERE active AND kind IN ('offer', 'move', 'approval', 'recruitment') AND expires_at <= now()
-          ${courtId === undefined ? "" : "AND (court_id = ? OR space_id IN (SELECT space_id FROM court_spaces WHERE court_id = ?) OR (kind = 'recruitment' AND court_id IN (SELECT linked.court_id FROM court_spaces linked JOIN court_spaces target ON target.space_id = linked.space_id WHERE target.court_id = ?)))"}`
+        WHERE active AND kind IN ('offer', 'move', 'approval') AND expires_at <= now()
+          ${courtId === undefined ? "" : "AND (court_id = ? OR space_id IN (SELECT space_id FROM court_spaces WHERE court_id = ?))"}`
     )
-    .run(...(courtId === undefined ? [] : [courtId, courtId, courtId]));
-  return done.changes + holds;
+    .run(...(courtId === undefined ? [] : [courtId, courtId]));
+  return done.changes + holds + recruitment;
 }
 
 /** Something holding a court's time on a day, in that day's minutes. */

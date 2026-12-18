@@ -313,6 +313,13 @@ async function runShortWork(now: Date, result: TickResult): Promise<void> {
   }
 
   try {
+    await (await import("./group-plan-recruitment-release")).sweepRecruitmentHoldsAndWaitlist();
+  } catch (err) {
+    console.error("[mysenam] recruitment release failed:", err);
+    await raiseAlert("scheduler:recruitment-release-failed", "Scheduled work failed: recruitment release", err instanceof Error ? err.stack ?? err.message : String(err));
+  }
+
+  try {
     // Open games: invitations and held places that ran out; each freed place to the next in line.
     await expireHolds();
     // Proposed new times not every player answered: the game stays, the time held is let go.

@@ -5,6 +5,7 @@ import { venueCancel } from "./counter-refunds";
 import { refundCancelled } from "./payments";
 import { addDays, isValidDateString, todayISO } from "./time";
 import { claim, isConflict, lockCourts, occupantsOn, unclaim, type Occupant } from "./claims";
+import { releaseRecruitmentForOutage } from "./recruitment-release-db";
 import { DAY_MINUTES, freeWithin, hoursOf, instantOf, merge, minuteOfDay, overlaps, type Span } from "./interval";
 import type { Booking, ClassSession } from "./types";
 
@@ -154,12 +155,17 @@ async function claimOutage(outageId: number, courtId: number, startsOn: string, 
   const since = made?.claimed_from ? minuteOfDay(new Date(made.claimed_from), startsOn, await courtZone(courtId)) : 0;
   const start = Math.max(first, Math.min(since, DAY_MINUTES));
   const end = endsOn === null ? DAY_MINUTES : (daysFrom(startsOn, endsOn) - 1) * DAY_MINUTES + Math.max(DAY_MINUTES, await closesAt(endsOn));
+  const zone = await courtZone(courtId);
+  await lockCourts([court]);
+  // A provisional recruitment grant cannot veto staff taking unsafe equipment out of service.
+  const during = `[${instantOf(startsOn, start, zone).toISOString()},${endsOn === null ? "" : instantOf(startsOn, end, zone).toISOString()})`;
+  await releaseRecruitmentForOutage(courtId, during);
   await claim({
     court,
     source: { kind: "outage", outageId },
     date: startsOn,
     span: { start, end },
-    zone: await courtZone(courtId),
+    zone,
     places: court.capacity,
     openEnded: endsOn === null,
   });

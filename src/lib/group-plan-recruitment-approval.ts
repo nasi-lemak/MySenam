@@ -40,7 +40,7 @@ type RequestRow = {
   id: number; plan_id: string; owner_id: number; venue_id: number; court_id: number;
   proposal_generation: number; recovery_revision: number; slot_date: string;
   start_min: number; end_min: number; requested_minutes: number;
-  request_expires_ms: number; approved_at: unknown | null;
+  request_expires_ms: number; approved_at: unknown | null; request_closed_at: unknown | null;
 };
 type Refusal = { ok: false; reason: "invalid" | "notFound" | "stale" | "disabled" | "ineligible" | "planUsed" |
   "accountLimit" | "venueLimit" | "cooldown" | "tooLate" | "pending" };
@@ -115,9 +115,13 @@ export async function requestRecruitmentApproval(ownerId: number, input: Recruit
     // Write the plan row so competing serializable requests retry rather
     // than both create an active request for the same generation.
     await db.prepare("UPDATE group_plans SET recruitment_proposal_generation = recruitment_proposal_generation WHERE id = ?").run(p.planId);
+    // A manager's refusal is final for this exact proposal, not a prompt to
+    // repeatedly request the same slot. A changed proposal has a new generation.
+    if (await db.prepare(`SELECT id FROM group_plan_recruitment_requests
+      WHERE plan_id = ? AND proposal_generation = ? AND request_close_reason = 'manager_declined' LIMIT 1`).get(p.planId, p.generation)) return refuse("stale");
     const existing = await db.prepare(`
       SELECT id, requested_minutes FROM group_plan_recruitment_requests
-      WHERE plan_id = ? AND proposal_generation = ? AND approved_at IS NULL AND request_expires_at > ?::timestamptz
+      WHERE plan_id = ? AND proposal_generation = ? AND approved_at IS NULL AND request_closed_at IS NULL AND request_expires_at > ?::timestamptz
       ORDER BY id DESC LIMIT 1
     `).get(p.planId, p.generation, timestamp(now)) as { id: number; requested_minutes: number } | undefined;
     if (existing) return existing.requested_minutes === input.minutes ? { ok: true, requestId: existing.id } : refuse("pending");
@@ -138,7 +142,7 @@ export interface RecruitmentGrant extends Proposal {
   approvedAtMs: number;
   expiresAtMs: number;
 }
-/** Server-only callback for the still-unwired capacity adapter. It must write
+/** Server-only callback for the staged capacity adapter. It must write
  * the actual matching whole-court claim in the current DB transaction; false
  * or any thrown error rolls back approval and cooldown. No emails, gateway
  * calls or other external side effects here: serializable transactions retry. */
@@ -147,7 +151,7 @@ export type WriteRecruitmentCapacity = (grant: RecruitmentGrant) => Promise<bool
 async function loadRequest(id: number, venueId: number, lock = false): Promise<RequestRow | undefined> {
   return await getDb().prepare(`
     SELECT id, plan_id, owner_id, venue_id, court_id, proposal_generation, recovery_revision, slot_date, start_min, end_min,
-      requested_minutes, approved_at, (extract(epoch FROM request_expires_at) * 1000)::float8 AS request_expires_ms
+      requested_minutes, approved_at, request_closed_at, (extract(epoch FROM request_expires_at) * 1000)::float8 AS request_expires_ms
     FROM group_plan_recruitment_requests WHERE id = ? AND venue_id = ?${lock ? " FOR UPDATE" : ""}
   `).get(id, venueId) as RequestRow | undefined;
 }
@@ -175,7 +179,7 @@ export async function approveRecruitmentRequest(
     await db.prepare("SELECT id FROM venues WHERE id = ? FOR UPDATE").get(venueId);
     const p = await proposalLocked(initial.plan_id, initial.owner_id);
     const r = await loadRequest(requestId, venueId, true);
-    if (!p || !r || !matches(p, requestInput(r))) return refuse("stale");
+    if (!p || !r || r.request_closed_at !== null || !matches(p, requestInput(r))) return refuse("stale");
     if (r.approved_at !== null || await usedPlan(p.planId)) return refuse("planUsed");
     const policy = await recruitmentApprovalPolicy(venueId);
     if (!policy) return refuse("disabled");

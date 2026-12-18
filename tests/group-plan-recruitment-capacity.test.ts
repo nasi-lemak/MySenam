@@ -13,7 +13,10 @@ import { setHoldPolicy } from "../src/lib/holds";
 import { savePaymentSettings } from "../src/lib/payments";
 import { RECRUITMENT_HOLDS_READY } from "../src/lib/recruitment-hold-policy";
 import { setVenueRecruitmentHoldPolicy } from "../src/lib/venue-recruitment-hold-policy";
-import { createBooking, createCourt, createVenue } from "../src/lib/store";
+import { closeVenueDay, createBooking, createCourt, createVenue, joinSlotWaitlist, reopenVenueDay } from "../src/lib/store";
+import { declineOrReleaseRecruitmentRequest, passOnRecruitmentReleases, withdrawRecruitmentRequest } from "../src/lib/group-plan-recruitment-release";
+import { createOutage } from "../src/lib/outages";
+import { setCourtParts } from "../src/lib/court-links";
 import { addDays, todayISO } from "../src/lib/time";
 
 let n = 0;
@@ -99,5 +102,95 @@ describe("integrated staged approval to real capacity", () => {
     expect((await occupantsOn([f.court], f.date, "Asia/Kuala_Lumpur")).get(f.court.id)).toEqual([]);
     expect(await db().prepare("SELECT last_granted_at IS NOT NULL AS cooling FROM recruitment_grant_account_fences WHERE owner_id = ?").get(f.host)).toMatchObject({ cooling: true });
     expect(await book(f)).toMatchObject({ ok: true });
+  });
+  it("withdraws a private request without inventory or cooldown, and refuses unrelated accounts", async () => {
+    const f = await fixture();
+    const other = await fixture();
+    expect(await withdrawRecruitmentRequest(other.host, f.requestId)).toMatchObject({ ok: false, reason: "notFound" });
+    expect(await declineOrReleaseRecruitmentRequest(other.manager, f.venueId, f.requestId)).toMatchObject({ ok: false, reason: "notFound" });
+    expect(await withdrawRecruitmentRequest(f.host, f.requestId)).toMatchObject({ ok: true, state: "withdrawn" });
+    expect(await withdrawRecruitmentRequest(f.host, f.requestId)).toMatchObject({ ok: true, state: "alreadyEnded" });
+    expect(await approve(f)).toMatchObject({ ok: false, reason: "stale" });
+    expect(await db().prepare("SELECT request_close_reason, approved_at FROM group_plan_recruitment_requests WHERE id = ?").get(f.requestId))
+      .toMatchObject({ request_close_reason: "host_withdrew", approved_at: null });
+    expect(await db().prepare("SELECT last_granted_at FROM recruitment_grant_account_fences WHERE owner_id = ?").get(f.host)).toMatchObject({ last_granted_at: null });
+    expect(await book(f)).toMatchObject({ ok: true });
+  });
+
+  it("declines pending requests and releases granted holds with fresh venue scope", async () => {
+    const pending = await fixture();
+    expect(await declineOrReleaseRecruitmentRequest(pending.manager, pending.venueId, pending.requestId)).toMatchObject({ ok: true, state: "declined" });
+    expect(await approve(pending)).toMatchObject({ ok: false, reason: "stale" });
+    const f = await fixture();
+    expect(await approve(f)).toMatchObject({ ok: true });
+    expect(await declineOrReleaseRecruitmentRequest(f.manager, f.venueId, f.requestId)).toMatchObject({ ok: true, state: "released" });
+    expect(await db().prepare("SELECT release_reason FROM group_plan_recruitment_requests WHERE id = ?").get(f.requestId)).toMatchObject({ release_reason: "venue_withdrew" });
+    expect(await book(f)).toMatchObject({ ok: true });
+  });
+
+  it("releases capacity once, retaining the consumed plan and cooldown", async () => {
+    const f = await fixture();
+    expect(await approve(f)).toMatchObject({ ok: true });
+    const before = await db().prepare("SELECT last_granted_at FROM recruitment_grant_account_fences WHERE owner_id = ?").get(f.host);
+    expect(await withdrawRecruitmentRequest(f.host, f.requestId)).toMatchObject({ ok: true, state: "released" });
+    expect(await withdrawRecruitmentRequest(f.host, f.requestId)).toMatchObject({ ok: true, state: "alreadyEnded" });
+    expect(await db().prepare("SELECT release_reason FROM group_plan_recruitment_requests WHERE id = ?").get(f.requestId)).toMatchObject({ release_reason: "host_withdrew" });
+    expect(await db().prepare("SELECT last_granted_at FROM recruitment_grant_account_fences WHERE owner_id = ?").get(f.host)).toEqual(before);
+    expect(await approve(f)).toMatchObject({ ok: false, reason: "planUsed" });
+    expect(await db().prepare("SELECT COUNT(*)::int AS n FROM recruitment_freed_court_days WHERE court_id = ? AND slot_date = ?").get(f.court.id, f.date)).toMatchObject({ n: 1 });
+    expect((await occupantsOn([f.court], f.date, "Asia/Kuala_Lumpur")).get(f.court.id)).toEqual([]);
+    expect(await book(f)).toMatchObject({ ok: true });
+  });
+
+  it("hands a freed court to the existing waitlist without duplicating an offer", async () => {
+    const f = await fixture();
+    expect(await approve(f)).toMatchObject({ ok: true });
+    const queued = await joinSlotWaitlist({ courtId: f.court.id, date: f.date, start: 600, end: 660, name: "Waiter", phone: "0173332222" });
+    if (!queued.ok) throw new Error("waitlist entry refused");
+    expect(await withdrawRecruitmentRequest(f.host, f.requestId)).toMatchObject({ ok: true, state: "released" });
+    await passOnRecruitmentReleases();
+    const offered = await db().prepare("SELECT status, offer_token FROM waitlist WHERE id = ?").get(queued.entry.id);
+    expect(offered).toMatchObject({ status: "offered", offer_token: expect.any(String) });
+    await passOnRecruitmentReleases();
+    expect(await db().prepare("SELECT status, offer_token FROM waitlist WHERE id = ?").get(queued.entry.id)).toEqual(offered);
+    expect(await book(f)).toMatchObject({ ok: false });
+  });
+
+  it("a changed proposal releases the grant, including change back to the original time", async () => {
+    const f = await fixture();
+    expect(await approve(f)).toMatchObject({ ok: true });
+    await db().prepare("UPDATE group_plans SET proposed_start_min = 660 WHERE id = ?").run(f.planId);
+    await db().prepare("UPDATE group_plans SET proposed_start_min = 600 WHERE id = ?").run(f.planId);
+    expect(await db().prepare("SELECT release_reason FROM group_plan_recruitment_requests WHERE id = ?").get(f.requestId)).toMatchObject({ release_reason: "proposal_changed" });
+    expect(await approve(f)).toMatchObject({ ok: false, reason: "stale" });
+    expect(await book(f)).toMatchObject({ ok: true });
+  });
+
+  it("venue closure or turning off ordinary pay-to-hold ends a grant", async () => {
+    const f = await fixture();
+    expect(await approve(f)).toMatchObject({ ok: true });
+    expect(await closeVenueDay(f.venueId, f.date)).toMatchObject({ ok: true });
+    expect(await db().prepare("SELECT release_reason FROM group_plan_recruitment_requests WHERE id = ?").get(f.requestId)).toMatchObject({ release_reason: "venue_unavailable" });
+    expect(await book(f)).toMatchObject({ ok: false });
+    expect(await reopenVenueDay(f.venueId, f.date)).toMatchObject({ ok: true });
+    expect(await book(f)).toMatchObject({ ok: true });
+    const g = await fixture();
+    expect(await approve(g)).toMatchObject({ ok: true });
+    expect(await setHoldPolicy(g.venueId, { on: false })).toMatchObject({ ok: true });
+    expect(await db().prepare("SELECT release_reason FROM group_plan_recruitment_requests WHERE id = ?").get(g.requestId)).toMatchObject({ release_reason: "venue_unavailable" });
+    expect(await book(g)).toMatchObject({ ok: true });
+  });
+
+  it("court outage and topology change do not leave a provisional grant in the way", async () => {
+    const f = await fixture();
+    expect(await approve(f)).toMatchObject({ ok: true });
+    expect(await createOutage({ courtId: f.court.id, startsOn: f.date, endsOn: f.date, adminId: f.manager.id })).toMatchObject({ ok: true, cancelled: 0 });
+    expect(await db().prepare("SELECT release_reason FROM group_plan_recruitment_requests WHERE id = ?").get(f.requestId)).toMatchObject({ release_reason: "outage" });
+    expect(await book(f)).toMatchObject({ ok: false });
+    const g = await fixture();
+    expect(await approve(g)).toMatchObject({ ok: true });
+    expect(await setCourtParts(g.court.id, [g.cheap.id])).toMatchObject({ ok: true });
+    expect(await db().prepare("SELECT release_reason FROM group_plan_recruitment_requests WHERE id = ?").get(g.requestId)).toMatchObject({ release_reason: "court_changed" });
+    expect(await book(g)).toMatchObject({ ok: true });
   });
 });

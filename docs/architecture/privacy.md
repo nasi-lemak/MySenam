@@ -1729,8 +1729,14 @@ manager identifier privately. Owner export omits both the share token and
 staff identifier. Plan deletion cascades to requests and grants; the
 single last-grant watermark on the host's account survives that deletion
 so it cannot bypass the 24-hour cooldown. Account erasure deletes the
-watermark. Expired-watermark cleanup and approval/withdrawal retention
-review remain required before activation.
+watermark. The staged lifecycle scheduler deletes expired (24-hour)
+watermarks in bounded batches; account erasure remains immediate. An
+owner export includes terminal times and reason codes but no staff
+identifier. Released or erased grants queue only the affected court/day
+for ordinary waitlist processing, with no plan, request or account ID.
+The queue is removed after processing if no future waiter remains.
+Approval/withdrawal retention review and database verification remain
+required before activation.
 
 What a [group plan](../features/group-planning.md) holds and shows. Anyone
 with the plan's link (an unguessable 144-bit token) sees its activity, broad

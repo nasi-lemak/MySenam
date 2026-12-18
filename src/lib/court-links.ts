@@ -1,5 +1,6 @@
 import { getDb, withTransaction } from "./db";
 import { isConflict } from "./claims";
+import { releaseRecruitmentForCourtChange } from "./recruitment-release-db";
 import { localDateOf } from "./time";
 import { venueZoneOf } from "./zones";
 
@@ -87,7 +88,9 @@ export async function setCourtParts(
   if (own === undefined) return { ok: false, error: "Court not found." };
   try {
     await withTransaction(async () => {
-      const before = (await linkedParts(wholeId)).filter((p) => !parts.includes(p));
+      const old = await linkedParts(wholeId);
+      if (old.length !== parts.length || old.some((p) => !parts.includes(p))) await releaseRecruitmentForCourtChange(wholeId);
+      const before = old.filter((p) => !parts.includes(p));
       for (const part of before) {
         const space = await spaceOf(part);
         // The whole no longer covers the part: its claims there go with the link.
