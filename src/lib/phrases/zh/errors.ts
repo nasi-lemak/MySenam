@@ -94,6 +94,7 @@ const ZH: Record<keyof typeof errors, string> = {
   "err.GAME_VENUE_ONLINE_REQUIRED": "此场馆要求收费球局可使用在线付款。",
   "err.GAME_VENUE_DEPOSIT_REQUIRED": "此场馆要求发起人在开放收费球局前至少支付 {percent}% 的订金。",
   "err.GAME_INVITATION_TERMS_CHANGED": "球局付款条款已变更或需要确认，请查看后再接受。",
+  "err.GAME_JOIN_TERMS_CHANGED": "球局条款已变更或需要确认，请查看后再加入。",
   "err.SHARE_COURT_PAID": "场地已付清，因此本球局不收分摊费：您无需为此支付任何费用。",
   "err.GAME_ONE_PLACE": "在这里，球局的每位玩家都占用您预订中的一个名额，而您的预订只有您自己的名额：请多订几个名额再发起球局。",
   "err.GAME_PLACES_HELD": "您的预订有 {places} 个名额：这里的球局可找 1 到 {most} 位玩家，除您自己外每个名额一位。",

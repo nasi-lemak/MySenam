@@ -383,6 +383,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     if (!res.ok && accountDetour(data)) return;
     if (!res.ok) {
       const said = translateError(t, data) || data.error;
+      if (data.code === "GAME_JOIN_TERMS_CHANGED") await load();
       // Beside the game it is an alert of its own; at the top it is said as well as shown.
       if (at) return setOutcome({ at, error: said });
       return fail(said);
@@ -923,7 +924,7 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null, termsInSummar
     return (
       <span className="flex flex-wrap items-center justify-end gap-2 text-sm">
         <GamePaymentTerms t={t} g={g} showPrice />
-        <button onClick={() => void act(`/api/games/${g.id}`, { action: "join" })} className={button}>
+        <button onClick={() => void act(`/api/games/${g.id}`, { action: "join", termsVersion: g.joinTermsVersion })} className={button}>
           {g.mine.status === "offered" ? t("games.takePlace") : t("games.acceptInvite")}
         </button>
         <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={quiet}>
@@ -934,7 +935,7 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null, termsInSummar
   // Worded as the card words it (components/games/GameCard.tsx): somebody who left or was turned down may ask again.
   const way = gameAction({ ...g, yours: false, mine: null });
   if (way === "view") return <span className="text-sm text-slate-500">{t("games.card.full")}</span>;
-  const joinIt = () => void act(`/api/games/${g.id}`, { action: "join", link });
+  const joinIt = () => void act(`/api/games/${g.id}`, { action: "join", link, termsVersion: g.joinTermsVersion });
   const gap = levelGap(myLevel, g.level);
   // Joining with one friend (docs/features/matchmaking.md#joining-with-a-friend): a public game with two places free.
   const pairable = (way === "join" || way === "ask") && g.visibility === "public" && gamePlaces(g).left >= 2;
@@ -946,7 +947,7 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null, termsInSummar
         data-testid={`pair-${g.id}`}
         onSubmit={(e) => {
           e.preventDefault();
-          void act(`/api/games/${g.id}`, { action: "joinWithFriend", email: friend }, t(way === "ask" ? "games.pair.sentAsk" : "games.pair.sent"));
+          void act(`/api/games/${g.id}`, { action: "joinWithFriend", email: friend, termsVersion: g.joinTermsVersion }, t(way === "ask" ? "games.pair.sentAsk" : "games.pair.sent"));
         }}
       >
         <p className="font-semibold">
@@ -1385,7 +1386,7 @@ function MyGames({
             {!started(g) && (g.mine?.status === "invited" || g.mine?.status === "offered") && (
               <>
                 <GamePaymentTerms t={t} g={g} showPrice />
-                <button onClick={() => void act(`/api/games/${g.id}`, { action: "join" })} className={answer("primary")}>
+                <button onClick={() => void act(`/api/games/${g.id}`, { action: "join", termsVersion: g.joinTermsVersion })} className={answer("primary")}>
                   {g.mine.status === "offered" ? t("games.takePlace") : g.rollCall ? t("games.rollCall.imIn") : t("games.acceptInvite")}
                 </button>
               </>

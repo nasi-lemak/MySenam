@@ -138,6 +138,17 @@ and only that (`src/lib/games.ts`).
   is made by acceptance. Free legacy invitations and group acceptance keep
   their existing server behaviour. This does not freeze a share after joining
   or implement new refund rules.
+
+  The game read model includes a fingerprint of its current share, venue,
+  session time, payment method, payment window and acceptance mode. The join
+  and join-with-friend endpoints require the reviewed version for a paid
+  game, and check any supplied version even for a free game. They compare
+  it under the game lock before writing a player place or friend invitation.
+  Stale terms return a conflict and the game workspace reloads its data; a
+  player must deliberately join again. A stale waitlist acceptance does not
+  consume its offer. Legacy free requests without a version remain valid.
+  This check does not freeze prices after joining, change host approval or
+  roll-call re-entry rules, or enable the optional payment window.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
