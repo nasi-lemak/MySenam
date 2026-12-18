@@ -1808,3 +1808,16 @@ court also clears the selected group. No test execution is claimed. Verify
 typecheck, lint, phrase completeness, PGlite and PostgreSQL suites, and the
 browser matchmaking, group plan, booking/reschedule and arrival journeys on a
 single integrated branch before deployment.
+
+### Check minimums before stopping recruitment
+
+On the host's focused game page, **Check minimums before closing** makes a
+one-time decision on an open, upcoming game. The host counts once. Only
+accepted players with no outstanding time change count towards the minimum.
+Only those players' recorded paid shares count towards the separate payment
+minimum. This is a count, not a guarantee of the court balance or future attendance.
+
+The `closeIfReady` action rechecks the booking, game and roster in one
+transaction. A shortfall leaves recruitment open. Success uses the same
+close operation as **Stop taking players**, which remains available separately.
+No targets are saved. No booking, cancellation, payment or refund terms change.

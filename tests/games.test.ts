@@ -21,6 +21,7 @@ vi.mock("../src/lib/outbox", async (original) => {
 
 import { NextRequest } from "next/server";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
+import { closeIfReady } from "../src/lib/game-recruitment";
 import { getDb } from "../src/lib/db";
 import {
   askToJoin,
@@ -448,5 +449,43 @@ describe("reminders", () => {
     sent.length = 0;
     await remindPlayers(new Date(start - 60 * 60_000));
     expect(sent.filter((m) => m.to === late.email)).toHaveLength(0);
+  });
+});
+
+describe("checking minimums before stopping recruitment", () => {
+  it("refuses other users, malformed targets and pending requests", async () => {
+    const { game, host } = await hostGame();
+    const a = await player();
+    await askToJoin(a, game.id);
+    expect(await closeIfReady(a.id, game.id, 2, 0)).toMatchObject({ ok: false, status: 404 });
+    expect(await closeIfReady(host.id, game.id, "2", 0)).toMatchObject({ ok: false, status: 400 });
+    expect(await closeIfReady(host.id, game.id, 2, -1)).toMatchObject({ ok: false, status: 400 });
+    expect(await closeIfReady(host.id, game.id, 2, 0)).toMatchObject({ ok: false, code: "GAME_NOT_READY" });
+    expect((await gameById(game.id))?.status).toBe("open");
+  });
+
+  it("rechecks withdrawals and counts the host once on a free game", async () => {
+    const { game, host } = await hostGame({ autoAccept: true, share: 0 });
+    const a = await player();
+    await askToJoin(a, game.id);
+    await leaveGame(a.id, game.id);
+    expect(await closeIfReady(host.id, game.id, 2, 0)).toMatchObject({ ok: false, code: "GAME_NOT_READY" });
+    await askToJoin(a, game.id);
+    expect(await closeIfReady(host.id, game.id, 2, 0)).toMatchObject({ ok: true, game: { status: "closed", joined: 1 } });
+    expect(await closeIfReady(host.id, game.id, 2, 0)).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it("counts a settled share only after payment and preserves the booking", async () => {
+    await savePaymentSettings(venueId, { apiKey: "key-123", collectionId: "col-123", xSignatureKey: "sig-123", sandbox: true, enabled: true });
+    fakeBillplz();
+    const { game, host, booking: b } = await hostGame({ autoAccept: true, share: 5 });
+    const a = await player();
+    await askToJoin(a, game.id);
+    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    expect(await closeIfReady(host.id, game.id, 2, 1)).toMatchObject({ ok: false, code: "GAME_NOT_READY" });
+    await settleBill({ billId: lastBill(), paid: true, paidAt: null });
+    expect(await closeIfReady(host.id, game.id, 2, 1)).toMatchObject({ ok: true, game: { status: "closed" } });
+    expect(await getDb().prepare("SELECT status, shares_paid::float AS paid FROM bookings WHERE id = ?").get(b.id))
+      .toMatchObject({ status: "confirmed", paid: 5 });
   });
 });

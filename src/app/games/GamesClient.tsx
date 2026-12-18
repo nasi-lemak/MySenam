@@ -1179,7 +1179,7 @@ function MyGames({
             )}
           </div>
           {personalWorkspace && !focusedManagement && <Link href={`/games/mine?game=${g.id}`} className="mt-2 inline-block font-medium text-brand-700 underline" data-testid={`manage-game-${g.id}`}>{t("games.manageGame")}</Link>}
-          {focusedManagement && g.status === "open" && !started(g) && <RecruitmentSummary t={t} g={g} />}
+          {focusedManagement && g.status === "open" && !started(g) && <RecruitmentSummary t={t} g={g} act={act} />}
           {g.status !== "cancelled" && <Glance t={t} g={g} />}
           {g.overCap && g.status !== "cancelled" && !started(g) && <OverCap t={t} g={g} act={act} />}
           {g.rollCall && <RollCallSummary t={t} g={g} canShare={g.status === "open" && !started(g)} act={act} />}
@@ -1551,7 +1551,10 @@ function Glance({ t, g }: { t: T; g: OpenGame }) {
 }
 
 /** Live counts from the existing game, not from invitations or pending requests. */
-function RecruitmentSummary({ t, g }: { t: T; g: OpenGame }) {
+function RecruitmentSummary({ t, g, act }: { t: T; g: OpenGame; act: (url: string, body: object, done?: string) => Promise<void> }) {
+  const [checking, setChecking] = useState(false);
+  const confirmed = (g.players ?? []).filter(p => p.status === "accepted" && !p.toConfirm);
+  const paid = confirmed.filter(p => p.paid).length;
   const places = gamePlaces(g);
   const requested = (g.players ?? []).filter((p) => p.status === "requested").length;
   return (
@@ -1564,6 +1567,42 @@ function RecruitmentSummary({ t, g }: { t: T; g: OpenGame }) {
       {g.held > 0 && <p className="text-xs">{t("games.heldCount", { n: g.held })}</p>}
       {requested > 0 && <p className="font-medium text-sm">{t("games.pendingCount", { n: requested })}</p>}
       {g.waiting > 0 && <p className="text-xs">{t("games.waitingCount", { n: g.waiting })}</p>}
+      {g.spots > 0 && !g.overCap && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">{t("games.checkMinimum")}</summary>
+          <form className="mt-2 space-y-2" onSubmit={async event => {
+            event.preventDefault();
+            if (checking) return;
+            const fields = new FormData(event.currentTarget);
+            setChecking(true);
+            try {
+              await act(`/api/games/${g.id}`, {
+                action: "closeIfReady",
+                minimumPlayers: Number(fields.get("players")),
+                minimumPaid: Number(fields.get("paid") ?? 0),
+              }, t("games.closed"));
+            } finally {
+              setChecking(false);
+            }
+          }}>
+            <p>{t("games.readyCount", { n: 1 + confirmed.length, paid })}</p>
+            <p className="text-xs">{t("games.minimumHelp")}</p>
+            <label className="flex flex-wrap items-center justify-between gap-2">
+              {t("games.minimumPlayers")}
+              <input required type="number" name="players" min={2} max={places.of} defaultValue={places.of} className="w-20 rounded border p-2" />
+            </label>
+            {g.share > 0 && !g.courtPaid && (
+              <label className="flex flex-wrap items-center justify-between gap-2">
+                {t("games.minimumPaid")}
+                <input required type="number" name="paid" min={0} max={g.spots} defaultValue={0} className="w-20 rounded border p-2" />
+              </label>
+            )}
+            <button type="submit" disabled={checking} className="rounded border border-brand-500 bg-white px-3 py-2 font-medium">
+              {t("games.checkAndClose")}
+            </button>
+          </form>
+        </details>
+      )}
     </div>
   );
 }

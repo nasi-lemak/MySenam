@@ -1,3 +1,4 @@
+import { closeIfReady } from "@/lib/game-recruitment";
 import { NextRequest, NextResponse } from "next/server";
 import { phoneRefusal } from "@/lib/phone-check";
 import { jsonObject, refusal } from "@/lib/api";
@@ -73,6 +74,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     body = (await jsonObject(req)) as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  if (body.action === "closeIfReady") {
+    const checked = await closeIfReady(user.id, gameId, body.minimumPlayers, body.minimumPaid);
+    if (!checked.ok) return NextResponse.json({ error: checked.error, code: checked.code }, { status: checked.status ?? 409 });
+    return NextResponse.json({ game: checked.game });
   }
   if (body.action === "pay") {
     const limited = await rateLimit(req, "payment");
