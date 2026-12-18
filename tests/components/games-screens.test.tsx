@@ -339,6 +339,19 @@ describe("the /games page, signed in", () => {
     expect(screen.getByText("This game is for players who say they are 18 or over.")).toBeTruthy();
   });
 
+  it("loads saved recruitment targets and sends a save rather than closing", async () => {
+    window.history.replaceState(null, "", "/games/mine?game=15");
+    mine.hosting = [game({ id: 15, yours: true, recruitmentTargets: { minimumPlayers: 3, minimumPaid: 1 } })];
+    routes["POST /api/games/15"] = { body: { targets: { minimumPlayers: 3, minimumPaid: 1 } } };
+    render(<GamesPage manageOnly />);
+    await settle();
+    const recruitment = screen.getByTestId("recruitment-summary");
+    recruitment.querySelector("details")!.setAttribute("open", "");
+    expect(within(recruitment).getByText(/Saved targets: 3 players/)).toBeTruthy();
+    await act(async () => { fireEvent.click(within(recruitment).getByRole("button", { name: "Save targets" })); });
+    expect(posts("/api/games/15")[0].body).toEqual({ action: "saveRecruitmentTargets", minimumPlayers: 3, minimumPaid: 1 });
+  });
+
   it("lets the host accept or decline who asked, and stop taking players", async () => {
     mine.hosting = [
       game({
