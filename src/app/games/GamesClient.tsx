@@ -1153,6 +1153,39 @@ function MyGames({
   const [showPast, setShowPast] = useState(() => focus !== null && [...past, ...playedPast].some((g) => g.id === focus));
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
+  const [leaving, setLeaving] = useState<number | null>(null);
+  async function reviewLeave(g: OpenGame) {
+    if (g.mine?.status !== "accepted") {
+      await act(`/api/games/${g.id}`, { action: "leave" });
+      return;
+    }
+    if (leaving !== null) return;
+    setLeaving(g.id);
+    try {
+      const res = await fetch(`/api/games/${g.id}`, {
+        method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "leavePreview" }),
+      });
+      const data = await readJson(res);
+      const q = data.quote as { refundAmount?: number; pendingPayment?: boolean; version?: string } | undefined;
+      if (!res.ok || !q || typeof q.refundAmount !== "number" || !Number.isFinite(q.refundAmount) || q.refundAmount < 0 || typeof q.pendingPayment !== "boolean" || typeof q.version !== "string")
+        throw new Error(translateError(t, data) || t("games.leaveReview.failed"));
+      const yes = await ask({
+        title: t("games.leaveReview.title"),
+        body: <div className="space-y-2">
+          <p>{q.refundAmount > 0 ? t("games.leaveReview.refund", { amount: q.refundAmount.toFixed(2) }) : t("games.leaveReview.none")}</p>
+          {q.pendingPayment && <p>{t("games.leaveReview.pending")}</p>}
+          <p>{t("games.leaveReview.scope")}</p>
+        </div>,
+        confirmLabel: t("games.leaveReview.confirm"), cancelLabel: t("dlg.notNow"), tone: "danger",
+      });
+      if (yes) await act(`/api/games/${g.id}`, { action: "leave", leaveVersion: q.version });
+    } catch (err) {
+      say(null, err instanceof Error ? err.message : t("games.leaveReview.failed"));
+    } finally {
+      setLeaving(null);
+    }
+  }
   // A game picked out in the address (a roll call shared, a reminder's link) is opened wherever it is.
   useEffect(() => {
     if (focus === null) return;
@@ -1397,7 +1430,7 @@ function MyGames({
               </button>
             )}
             {!started(g) && !g.mine?.toConfirm && g.mine?.status !== "left" && (
-              <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={answer("secondary")}>
+              <button onClick={() => void reviewLeave(g)} disabled={leaving !== null} className={answer("secondary")}>
                 {g.mine?.status === "invited"
                   ? g.rollCall
                     ? t("games.rollCall.imOut")
