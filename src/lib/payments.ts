@@ -2095,15 +2095,19 @@ async function settleShare(row: PaymentRow): Promise<void> {
   const db = getDb();
   const target = (await db
     .prepare(
-      `SELECT p.id, p.status, b.id AS booking_id, b.status AS booking_status, b.payment_status,
+      `SELECT p.id, p.status, p.paid_at, b.id AS booking_id, b.status AS booking_status, b.payment_status,
               b.total_price::float AS total_price, b.shares_paid::float AS shares_paid
          FROM open_game_players p JOIN open_games g ON g.id = p.game_id JOIN bookings b ON b.id = g.booking_id
         WHERE p.id = ?`
     )
     .get(row.game_player_id)) as
-    | { id: number; status: string; booking_id: number; booking_status: string; payment_status: string; total_price: number; shares_paid: number }
+    | { id: number; status: string; paid_at: string | null; booking_id: number; booking_status: string; payment_status: string; total_price: number; shares_paid: number }
     | undefined;
-  if (!target || target.status !== "accepted" || target.booking_status !== "confirmed" || target.payment_status === "paid") {
+  // Different checkout pages can settle for the same player. The surrounding serializable transaction
+  // ensures only one can count, even when their callbacks arrive together. Never apply a share larger
+  // than the remaining court balance (including deposits and other counted payments).
+  if (!target || target.status !== "accepted" || target.paid_at !== null || target.booking_status !== "confirmed" || target.payment_status === "paid" ||
+      roundMoney(Number(row.amount)) <= 0 || roundMoney(Number(row.amount)) > roundMoney(target.total_price - target.shares_paid)) {
     await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(row.id);
     return;
   }
@@ -3310,6 +3314,9 @@ async function takeBackWhatItBought(payment: PaymentRow, amount: number): Promis
       }
       break;
     case "share": {
+      // A payment already owed back in full never counts towards the court; a dispute on it
+      // must not remove the player’s separate, valid paid share.
+      if (Number(payment.refund_due) >= Number(payment.amount)) break;
       const place = (await db
         .prepare("SELECT g.booking_id FROM open_game_players p JOIN open_games g ON g.id = p.game_id WHERE p.id = ? AND p.paid_at IS NOT NULL")
         .get(payment.game_player_id)) as { booking_id: number } | undefined;
