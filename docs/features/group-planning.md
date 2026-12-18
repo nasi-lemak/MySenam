@@ -440,6 +440,39 @@ pages can still be payable. Independent-connection and real provider
 verification remains necessary. Real gateway, database, refund and
 recovery checks remain activation blockers.
 
+### Counter settlement (staged, not enabled)
+
+A converted booking can be marked fully paid at the authorised venue's
+counter while its exact hold is still live (or for the remaining balance
+after a deposit). The booking-list payment action shows the amount due,
+asks for the payment method and sends the amount in cents that staff saw.
+The booking lock verifies that amount again: a deposit or price change
+makes the previous counter intent stale, even if payment status is still
+unpaid. An expired or released hold, active gateway-opening lease, payment
+page younger than 24 hours, or unresolved gateway evidence blocks counter
+collection. Staff should confirm the payment before accepting cash; the
+software cannot stop a physical payment independently of the record.
+
+A counter payment clears the initial hold in the same transaction and
+queues the normal booking confirmation, or records the outstanding balance
+without changing an earlier deposit. An initial counter confirmation
+cannot be toggled back to unpaid (use manager correction/cancellation);
+a counter balance with a valid deposit can use the usual desk/manager
+correction rules. Older known pending pages are retired for application
+before taking counter payment; any later verified funds are refundable,
+even after a counter balance correction. Converted callback settlement
+locks the booking before the payment and rereads the closed-page flag
+under that lock. No synchronous request to void a provider bill is implied.
+
+Combined check-in-and-payment and unpaid extension-and-payment are not
+offered for converted booking-list rows; record payment separately against
+the current balance. An older client calling those combined routes without
+the required amount cannot mark a converted booking paid; it may still
+complete the attendance or time change, with a payment error. Other tender
+paths (credit, passes, accounts), chargebacks and provider reconciliation
+still require review before activation. Synthetic counter/online race cases
+are authored, not executed.
+
 ### Private recruitment workflow (staged, not enabled)
 
 The organiser's signed-in session, never the shared plan token alone, reads

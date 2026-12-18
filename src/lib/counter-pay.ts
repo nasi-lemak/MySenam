@@ -1,6 +1,6 @@
 import type { Admin } from "./admin-auth";
 import { logAction } from "./activity";
-import { notifyPaid } from "./notify";
+import { notifyBookingConfirmed, notifyPaid } from "./notify";
 import { money } from "./region";
 import { setPaymentStatus } from "./store";
 import { PAID_VIA_LABELS, type Booking, type CounterMethod, type Refusal } from "./types";
@@ -20,16 +20,18 @@ export async function takeCounterPayment(
   code: string,
   via: CounterMethod,
   /** Said after the amount in the log, e.g. "on check-in". */
-  context?: string
+  context?: string,
+  expectedCounterCents?: number
 ): Promise<{ ok: true; booking: Booking } | Refusal> {
-  const result = await setPaymentStatus(code, true, via, admin.role, admin);
+  const result = await setPaymentStatus(code, true, via, admin.role, admin, venueId, expectedCounterCents);
   if (!result.ok) return result;
   await logAction(admin, {
     venueId,
     action: "payment.paid",
     bookingCode: result.booking.code,
-    detail: `${money(result.booking.totalPrice)}, by ${PAID_VIA_LABELS[via]}${context ? `, ${context}` : ""}`,
+    detail: `${money(result.counterAmount ?? result.booking.totalPrice)}, by ${PAID_VIA_LABELS[via]}${context ? `, ${context}` : ""}`,
   });
-  await notifyPaid([result.booking], "counter");
+  if (result.confirmedHoldLocale) await notifyBookingConfirmed([result.booking], result.confirmedHoldLocale, null);
+  else await notifyPaid([result.booking], "counter");
   return { ok: true, booking: result.booking };
 }

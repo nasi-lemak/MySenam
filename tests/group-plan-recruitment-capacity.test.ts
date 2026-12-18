@@ -21,7 +21,7 @@ import { linkGroupBooking } from "../src/lib/group-plan-booking";
 import { phoneNumber } from "../src/lib/phone-check";
 import { RECRUITMENT_HOLDS_READY } from "../src/lib/recruitment-hold-policy";
 import { setVenueRecruitmentHoldPolicy } from "../src/lib/venue-recruitment-hold-policy";
-import { cancelBooking, closeVenueDay, createBooking, createCourt, createVenue, joinSlotWaitlist, reopenVenueDay } from "../src/lib/store";
+import { cancelBooking, closeVenueDay, createBooking, createCourt, createVenue, joinSlotWaitlist, reopenVenueDay, setPaymentStatus } from "../src/lib/store";
 import { declineOrReleaseRecruitmentRequest, passOnRecruitmentReleases, withdrawRecruitmentRequest } from "../src/lib/group-plan-recruitment-release";
 import { createOutage } from "../src/lib/outages";
 import { setCourtParts } from "../src/lib/court-links";
@@ -491,6 +491,100 @@ describe("staged recruitment payment lifecycle through the ordinary booking pipe
     expect(await startBookingPayment({ ...input, venueScope: [f.venueId + 100000] })).toMatchObject({ ok: false, status: 404 });
     expect(await startBookingPayment({ ...input, venueScope: [f.venueId] })).toMatchObject({ ok: true, reused: true, url: page.url });
     expect(vi.mocked(globalThis.fetch)).toHaveBeenCalledTimes(1);
+  });
+
+  it("stands a live converted booking at the counter only with the right venue, method and amount", async () => {
+    const { f, r, booking, replay } = await converted();
+    const cents = toMinor(r.totalPrice);
+    const take = (amount = cents, scope = f.venueId) => setPaymentStatus(r.code, true, "cash", "manager", f.manager, scope, amount);
+    const before = await booking();
+    expect(await take(cents, f.venueId + 100000)).toMatchObject({ ok: false });
+    expect(await setPaymentStatus(r.code, true, null, "manager", f.manager, f.venueId, cents)).toMatchObject({ ok: false });
+    expect(await setPaymentStatus(r.code, true, "cash", "manager", f.manager, f.venueId)).toMatchObject({ ok: false });
+    expect(await take(cents - 1)).toMatchObject({ ok: false });
+    expect(await booking()).toEqual(before);
+    expect(await take()).toMatchObject({ ok: true, confirmedHoldLocale: "en", counterAmount: r.totalPrice, booking: { paymentStatus: "paid", holdUntil: null, paidVia: "cash" } });
+    expect(await booking()).toMatchObject({ payment_status: "paid", hold_until: null });
+    expect(await replay()).toMatchObject({ ok: true, state: "standing" });
+    expect(await linkGroupBooking(f.planId, f.host)).toBe(true);
+    expect(await take()).toMatchObject({ ok: false });
+    expect(await startBookingPayment({ codes: [r.code], phone: f.phone })).toMatchObject({ ok: false, status: 409 });
+    expect(await setPaymentStatus(r.code, false, null, "manager", f.manager, f.venueId)).toMatchObject({ ok: false });
+    expect(await booking()).toMatchObject({ payment_status: "paid", hold_until: null });
+  });
+
+  it("refuses a counter payment on an expired converted hold before the sweep can release it", async () => {
+    const { f, r, booking } = await converted();
+    await db().prepare("UPDATE bookings SET hold_until = datetime('now', '-1 minute') WHERE id = ?").run(r.bookingId);
+    expect(await setPaymentStatus(r.code, true, "cash", "manager", f.manager, f.venueId, toMinor(r.totalPrice))).toMatchObject({ ok: false });
+    expect(await booking()).toMatchObject({ status: "confirmed", payment_status: "unpaid" });
+    await releaseExpiredHolds();
+    expect(await booking()).toMatchObject({ status: "cancelled", released_unpaid: 1 });
+    expect(await book(f)).toMatchObject({ ok: true });
+  });
+
+  it("blocks a desk payment while a gateway creation is in flight and records the late unissued response after the desk wins", async () => {
+    const { f, r, booking } = await converted();
+    let enter!: () => void;
+    let finish!: (response: Response) => void;
+    const started = new Promise<void>(resolve => { enter = resolve; });
+    const delayed = new Promise<Response>(resolve => { finish = resolve; });
+    vi.mocked(globalThis.fetch).mockImplementationOnce(async () => { enter(); return delayed; });
+    const page = startBookingPayment({ codes: [r.code], phone: f.phone });
+    const take = () => setPaymentStatus(r.code, true, "cash", "manager", f.manager, f.venueId, toMinor(r.totalPrice));
+    await started;
+    const id = "recruitment-counter-winner-" + ++billNumber;
+    try {
+      expect(await take()).toMatchObject({ ok: false });
+      await db().prepare("UPDATE recruitment_checkout_openings SET lease_until = clock_timestamp() - interval '1 second' WHERE booking_id = ?").run(r.bookingId);
+      expect(await take()).toMatchObject({ ok: true });
+    } finally {
+      finish(Response.json({ id, url: `https://www.billplz-sandbox.com/bills/${id}` }));
+    }
+    expect(await page).toMatchObject({ ok: false, status: 409 });
+    await settleBill({ billId: id, paid: true, paidAt: null, billedMinor: toMinor(r.totalPrice), receivedMinor: toMinor(r.totalPrice), currency: region().currency.code });
+    expect(await booking()).toMatchObject({ payment_status: "paid", hold_until: null, shares_paid: 0, deposit_paid: 0 });
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ billId: id, refundOwed: r.totalPrice }]);
+  });
+
+  it("protects desk staff from a deposit changing the balance and never applies a retired online balance page", async () => {
+    const { f, r, open, booking } = await converted(50);
+    const deposit = await open(true);
+    const take = (cents: number) => setPaymentStatus(r.code, true, "cash", "manager", f.manager, f.venueId, cents);
+    expect(await take(toMinor(r.totalPrice))).toMatchObject({ ok: false });
+    await settleBill(deposit.report);
+    // The old, full-price counter intent is now stale even though the booking still says unpaid.
+    expect(await take(toMinor(r.totalPrice))).toMatchObject({ ok: false });
+    const balance = await open();
+    expect(await take(toMinor(balance.amount))).toMatchObject({ ok: false });
+    // A known older bill can remain payable in Billplz; retire it locally before the desk takes the correct balance.
+    await db().prepare("UPDATE online_payments SET created_at = datetime('now', '-25 hours') WHERE id = ?").run(balance.id);
+    expect(await take(toMinor(balance.amount))).toMatchObject({ ok: true, counterAmount: balance.amount });
+    expect(await db().prepare("SELECT page_closed_at FROM online_payments WHERE id = ?").get(balance.id)).not.toMatchObject({ page_closed_at: null });
+    // A valid deposit still stands the booking, so the ordinary manager correction of the balance is safe.
+    expect(await setPaymentStatus(r.code, false, null, "manager", f.manager, f.venueId)).toMatchObject({ ok: true });
+    const before = await booking();
+    await settleBill(balance.report);
+    await settleBill(balance.report);
+    expect(await booking()).toEqual(before);
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: balance.id, refundOwed: balance.amount }]);
+    expect(await booking()).toMatchObject({ payment_status: "unpaid", hold_until: null, deposit_paid: deposit.amount, shares_paid: deposit.amount });
+    const fresh = await open();
+    expect(fresh.id).not.toBe(balance.id);
+    await settleBill(fresh.report);
+    expect(await booking()).toMatchObject({ payment_status: "paid" });
+  });
+
+  it("does not collect a counter balance while an old online payment still needs evidence reconciliation", async () => {
+    const { f, r, open, booking } = await converted(50);
+    const deposit = await open(true);
+    await settleBill(deposit.report);
+    const balance = await open();
+    await settleBill({ ...balance.report, mismatch: "collection" });
+    await db().prepare("UPDATE online_payments SET created_at = datetime('now', '-25 hours') WHERE id = ?").run(balance.id);
+    const before = await booking();
+    expect(await setPaymentStatus(r.code, true, "cash", "manager", f.manager, f.venueId, toMinor(balance.amount))).toMatchObject({ ok: false });
+    expect(await booking()).toEqual(before);
   });
 
   it("owes a late payment back once and releases the court without reviving the grant", async () => {

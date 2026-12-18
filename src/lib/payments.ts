@@ -1191,6 +1191,11 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
     lapsed = false;
     convertedOver = false;
     lostConversion = false;
+    // Same lock order as the desk: booking first, then its payment. A
+    // serializable retry observes the winning counter/online decision and
+    // any pages that were retired in that same transaction.
+    if (converted) await db.prepare(`SELECT b.id FROM bookings b JOIN online_payment_bookings pb ON pb.booking_id = b.id
+      WHERE pb.payment_id = ? ORDER BY b.id FOR UPDATE OF b`).all(row.id);
     const claimed = await db
       .prepare(converted ? `UPDATE online_payments SET status = 'paid', paid_at = ?, settlement_issue = NULL, settlement_issue_at = NULL,
           settlement_reviewed_at = NULL, settlement_reviewed_by = NULL, settlement_review_note = NULL WHERE id = ? AND status = 'pending'`
@@ -1221,8 +1226,12 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
       recruitment_resale_deadline: string | null;
       expired: number;
     }[];
-    // An erased, missing or malformed single link must never keep money.
-    if (converted && (row.page_closed_at != null || linked.length !== 1 || linked[0].recruitment_resale_deadline === null ||
+    // A counter payment may have retired the page after the callback first
+    // read it. Read its closure under the claimed payment row, not the stale
+    // outer snapshot. A retired or unlinked page must never keep money.
+    const closed = converted ? await db.prepare("SELECT page_closed_at FROM online_payments WHERE id = ?").get(row.id) as
+      { page_closed_at: string | null } | undefined : undefined;
+    if (converted && (closed?.page_closed_at != null || linked.length !== 1 || linked[0].recruitment_resale_deadline === null ||
         linked[0].billed === null || toMinor(linked[0].billed) !== toMinor(row.amount))) {
       await db.prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(row.id);
       convertedOver = await recordConvertedAmount(row, check!);
@@ -1307,7 +1316,7 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
   })();
   // Money and its refund liability are durable before telling anybody.
   if (lostConversion) {
-    await logSettlement(row.venue_id, `Payment ${row.id} (${row.bill_id}) had no payable exact single converted booking or was never issued; the entire payment is owed back`)
+    await logSettlement(row.venue_id, `Payment ${row.id} (${row.bill_id}) had no payable exact single converted booking or was closed for application; the entire payment is owed back`)
       .catch((err) => console.error("[mysenam] recording lost conversion settlement failed:", err));
     await tellPayerNotApplied(row.id);
   }

@@ -1520,4 +1520,10 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "Something already booked falls outside those hours. Move or cancel it first, then save again.": "已有预订落在这些时间之外。请先改期或取消，然后再保存。",
   "Those special hours are not set.": "未设置这些特别营业时间。",
   "Leave contact details, links and certificate or identity numbers out of specialities and qualifications: customers see them.": "专长和资质中请勿填写联系方式、链接或证书号码、身份证号码：顾客会看到这些内容。",
+  "Choose how the counter payment was received before marking this recruitment booking paid.": "请先选择柜台收款方式，再将此招募球员预订标记为已支付。",
+  "This recruitment booking's payment hold has ended. Check availability and make a new booking instead.": "此招募球员预订的付款保留期限已结束。请查询空余时段并重新预订。",
+  "An online payment for this recruitment booking is open or awaiting verification. Check the payment before taking money at the counter.": "此招募球员预订的在线付款页面仍然开放或等待核实。请先核实付款，再在柜台收款。",
+  "This counter payment confirmed a recruitment hold. Do not undo it as an unpaid booking; ask a manager to correct or cancel it.": "此次柜台付款已确认招募球员的保留预订。请勿撤销为未付款预订；请让经理更正或取消。",
+  "The amount due has changed or was not confirmed. Refresh the booking and confirm the current counter payment amount.": "应付金额已改变或未确认。请刷新预订并确认当前柜台付款金额。",
+  "expectedCounterCents must be a positive whole number.": "expectedCounterCents 必须为正整数。",
 };

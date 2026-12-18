@@ -42,7 +42,7 @@ import { isDuplicateSpend, memberPrices, membersOnlyRefusal, participationLapses
 import { keepPaidWithinPrice } from "./paid-within-price";
 import { MoveRefused, movedTotal, planDifference, returnDifference, type DifferenceChoice, type MoveMoney } from "./move-money";
 import { allocatePromo, courtBeforePromo, promoDiscount, releasePromoShares, stackRefusal } from "./discounts";
-import { errorText, translator } from "./i18n";
+import { errorText, isLocale, translator, type Locale } from "./i18n";
 import type { ErrorCode } from "./i18n";
 import { emailRefusal, nameRefusal } from "./contact-fields";
 import { classDates, weekdaysRefusal } from "./class-schedule";
@@ -661,6 +661,8 @@ interface BookingRow {
   check_in_source?: string | null;
   check_in_confirmed_at?: string | null;
   hold_until?: string | null;
+  recruitment_resale_deadline?: string | null;
+  locale?: string | null;
   released_unpaid?: number;
   tax_rate?: number | string | null;
   participant_id?: number | null;
@@ -5941,6 +5943,8 @@ export async function getVenueIdsForSeriesCode(seriesCode: string): Promise<numb
 }
 
 export interface AdminBookingRow extends Booking {
+  /** Staff-only signal for fenced converted booking payments. */
+  recruitmentCheckout?: boolean;
   courtName: string;
   sport: Sport;
   venueId: number;
@@ -6175,7 +6179,7 @@ export async function cancelUserBooking(userId: number, bookingId: number): Prom
   return customerCancel(booking);
 }
 
-export type PaymentResult = { ok: true; booking: Booking } | Refusal;
+export type PaymentResult = { ok: true; booking: Booking; /** This counter payment stood the converted hold. */ confirmedHoldLocale?: Locale; counterAmount?: number } | Refusal;
 
 /** Front-desk payment toggle for a single booking (admin only). */
 export async function setPaymentStatus(
@@ -6185,7 +6189,11 @@ export async function setPaymentStatus(
   /** Front desk: may take back only a counter payment it marked today. */
   by: "manager" | "desk" = "manager",
   /** Who took the money, for the cash-up (lib/cash-up.ts); whoever is acting (lib/acting-staff.ts) where not said. */
-  staff: ActingStaff | null = actingStaff()
+  staff: ActingStaff | null = actingStaff(),
+  /** The caller already authorised this venue; check it again under the booking lock. */
+  venueScope?: number,
+  /** Amount displayed and acknowledged by staff, before taking payment. */
+  expectedCounterCents?: number
 ): Promise<PaymentResult> {
   return withTransaction(async () => {
     const db = getDb();
@@ -6196,14 +6204,50 @@ export async function setPaymentStatus(
       .get(code.trim()) as BookingRow | undefined;
     if (!row) return refuse("BOOKING_NOT_FOUND");
     const booking = toBooking(row);
+    if (venueScope !== undefined && (await getCourt(booking.courtId))?.venueId !== venueScope) return refuse("BOOKING_NOT_FOUND");
     if (booking.status === "cancelled")
       return { ok: false, error: "This booking is cancelled." };
     if ((booking.paymentStatus === "paid") === paid)
       return { ok: false, error: `This booking is already marked ${paid ? "paid" : "unpaid"}.` };
+    const converted = row.recruitment_resale_deadline != null;
+    const clearedRecruitmentHold = converted && paid && row.hold_until != null;
+    if (converted && paid) {
+      if (!via) return { ok: false, error: "Choose how the counter payment was received before marking this recruitment booking paid." };
+      const dueCents = Math.round((booking.totalPrice - booking.sharesPaid) * 100);
+      if (!Number.isSafeInteger(expectedCounterCents) || expectedCounterCents !== dueCents || dueCents <= 0)
+        return { ok: false, error: "The amount due has changed or was not confirmed. Refresh the booking and confirm the current counter payment amount." };
+      // A desk payment may stand a still-live exact booking, never an expired
+      // one whose space is due to go back. Compare the server's own clock.
+      if (Number(row.released_unpaid) === 1 || await db.prepare(
+        "SELECT 1 FROM bookings WHERE id = ? AND hold_until IS NOT NULL AND hold_until <= datetime('now')"
+      ).get(booking.id)) return { ok: false, error: "This recruitment booking's payment hold has ended. Check availability and make a new booking instead." };
+      // A provider-opening lease or an unresolved/possibly payable page is a
+      // reason to check the gateway, not to collect again at the desk. Use the
+      // full possible page window, not the shorter reuse window. Even older
+      // Billplz pages may still pay; retire their local application explicitly.
+      const opening = await db.prepare(
+        "SELECT 1 FROM recruitment_checkout_openings WHERE booking_id = ? AND lease_until > clock_timestamp()"
+      ).get(booking.id);
+      const pending = await db.prepare(`SELECT 1 FROM online_payments p JOIN online_payment_bookings pb ON pb.payment_id = p.id
+        WHERE pb.booking_id = ? AND p.recruitment_checkout = 1 AND p.status = 'pending'
+          AND (p.settlement_issue IS NOT NULL OR (p.page_closed_at IS NULL AND p.created_at > datetime('now', '-24 hours')))
+        LIMIT 1`).get(booking.id);
+      if (opening || pending) return { ok: false, error: "An online payment for this recruitment booking is open or awaiting verification. Check the payment before taking money at the counter." };
+      // Known older pages may still receive money; if paid subsequently they
+      // are owed back, even if a later counter correction makes a balance due.
+      await db.prepare(`UPDATE online_payments SET page_closed_at = COALESCE(page_closed_at, datetime('now'))
+        WHERE status = 'pending' AND recruitment_checkout = 1 AND id IN
+          (SELECT payment_id FROM online_payment_bookings WHERE booking_id = ?)`).run(booking.id);
+    }
     if (!paid) {
       // Paid online, with credit or a pass: that money is given back by refunding it, not by a tick.
       if (booking.paidVia === "online" || booking.paidVia === "credit" || booking.paidVia === "pass")
         return refuse("UNPAY_NOT_COUNTER");
+      // The initial counter payment ended a real scarce-capacity hold; an
+      // unpaid toggle must not leave that court reserved without a live hold.
+      // A counter balance following a valid online deposit is still correctable.
+      if (converted && Number(row.deposit_paid ?? 0) <= 0)
+        return { ok: false, error: "This counter payment confirmed a recruitment hold. Do not undo it as an unpaid booking; ask a manager to correct or cancel it." };
       // The desk can put right its own slip on the day; anything older is a manager's.
       const zone = (await venueHours((await getCourt(booking.courtId))!.venueId)).zone;
       if (by === "desk" && (!booking.paidAt || localDateOf(booking.paidAt, zone) !== todayISO(zone)))
@@ -6212,19 +6256,23 @@ export async function setPaymentStatus(
 
     // Marked by hand: whatever the desk says it was paid with, never the gateway.
     await db.prepare(
-      "UPDATE bookings SET payment_status = ?, paid_at = ?, paid_via = ?, paid_by = ?, paid_by_name = ? WHERE id = ?"
+      "UPDATE bookings SET payment_status = ?, paid_at = ?, paid_via = ?, paid_by = ?, paid_by_name = ?, hold_until = CASE WHEN ? THEN NULL ELSE hold_until END WHERE id = ?"
     ).run(
       paid ? "paid" : "unpaid",
       paid ? new Date().toISOString() : null,
       paid ? via : null,
       paid ? (staff?.id ?? null) : null,
       paid ? (staff?.name ?? null) : null,
+      clearedRecruitmentHold,
       booking.id
     );
     return {
       ok: true,
+      ...(clearedRecruitmentHold ? { confirmedHoldLocale: isLocale(row.locale) ? row.locale : "en" as const } : {}),
+      ...(converted && paid ? { counterAmount: roundMoney(Math.max(0, booking.totalPrice - booking.sharesPaid)) } : {}),
       booking: {
         ...booking,
+        ...(clearedRecruitmentHold ? { holdUntil: null } : {}),
         paymentStatus: paid ? "paid" : "unpaid",
         paidAt: paid ? new Date().toISOString() : null,
         paidVia: paid ? via : null,
@@ -6245,6 +6293,7 @@ export async function paySeries(
     .prepare(
       `UPDATE bookings SET payment_status = 'paid', paid_at = ?, paid_via = ?, paid_by = ?, paid_by_name = ?
         WHERE UPPER(series_code) = UPPER(?) AND status = 'confirmed' AND payment_status = 'unpaid'
+          AND recruitment_resale_deadline IS NULL
         RETURNING id`
     )
     // Who took the money, for the cash-up: whoever is acting (lib/acting-staff.ts).
@@ -8038,6 +8087,7 @@ export async function listBookingsForDate(date: string, venueId?: number | numbe
       sport: r.court_sport,
       venueId: r.venue_id,
       venueName: r.venue_name,
+      ...(r.recruitment_resale_deadline != null ? { recruitmentCheckout: true } : {}),
       // Exclude this booking so the count reads as history, not self-reference.
       priorNoShows: h.noShows - (booking.noShow ? 1 : 0),
       courtDeposit: r.court_deposit,
