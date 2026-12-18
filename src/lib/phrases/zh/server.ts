@@ -2242,6 +2242,8 @@ const ZH: Record<keyof typeof server, string> = {
   "hd1.pna.body.held": "您好，{name}！\n\n{venue} 收到了您为预订 {code} 支付的款项，但它与您所付的项目无法对应，因此没有生效。这 {amount} 应退还给您，{venue} 会核查并为您退款。\n\n您可在此查看进展：{link}",
   "hd1.pay.lateTitle": "已收到付款，但预订未生效",
   "hd1.pay.lateBody": "您支付的 {amount} 到账时，预订的保留时间已经结束，预订已被释放，这笔付款没有使其生效。这 {amount} 应退还给您，场馆会为您退款。如果您仍想打球，请重新预订。",
+  "hd1.pay.owedTitle": "已收到付款，将退还",
+  "hd1.pay.owedBody": "场馆已收到 {amount}，但此时该项已取消或已用其他方式付清，因此这笔付款不计入。{amount} 将全额退还给您，由场馆办理退款：请勿在柜台再次付款，如需帮助请联系场馆。",
   "hd1.pay.heldTitle": "已收到付款，但未生效",
   "hd1.pay.heldBody": "场馆收到了 {amount}，但它与所要求的不符，因此无法用于您所付的项目，也没有使任何事项生效。这 {amount} 应退还给您，场馆会为您退款。如需帮助，请联系场馆。",
   "hd1.pay.overBody": "谢谢。已为 {codes} 支付 {amount}。您多付了 {extra}，场馆会把这部分退还给您。",

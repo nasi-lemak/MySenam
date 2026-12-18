@@ -13,6 +13,7 @@ import { money, shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 import { readJson } from "@/lib/read-response";
 import "@/lib/phrases/account";
+import "@/lib/phrases/venue";
 
 const statePhrase = {
   pending: "recruit.pending", held: "recruit.held", expired: "recruit.expired",

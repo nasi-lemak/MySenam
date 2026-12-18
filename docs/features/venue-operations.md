@@ -33,6 +33,13 @@ with it. A booking already paid, free or on an account is checked straight
 in. Tests: `tests/booking-extensions.test.ts` (the route),
 `tests/components/front-desk-day.test.tsx`.
 
+**The amount the desk was shown.** *Unpaid → method* on the day's list sends
+the amount it showed as due. Where a deposit or a player's share was paid
+online since the list was drawn, the tick is refused with what is due now
+(`COUNTER_AMOUNT_CHANGED`), so the till never takes the old amount; a
+counter payment also ends any hold on the booking
+(`tests/account-and-part-paid-guards.test.ts`).
+
 Check-in and no-show are mutually exclusive and self-correcting: a customer who
 the desk checked in cannot be flagged a no-show, and checking someone in at the
 desk clears a no-show it had already recorded when they turn up late. A

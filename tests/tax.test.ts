@@ -62,6 +62,12 @@ describe("a venue registering", () => {
     expect(await setVenueTax(venueId, { registered: true, rate: 0, regNo: "W10-1234-56789012" })).toMatchObject({ ok: false });
     expect(await setVenueTax(venueId, { registered: true, rate: 45, regNo: "W10-1234-56789012" })).toMatchObject({ ok: false });
     expect(await setVenueTax(venueId, { registered: true, rate: 6 })).toMatchObject({ ok: false });
+    // A rate to the hundredth of a percent is taken, however binary floats spell it (1.1 * 100 is 110.00000000000001).
+    for (const rate of [1.1, 1.09, 8.25]) expect(await setVenueTax(venueId, { registered: true, rate, regNo: "W10-1234-56789012" })).toMatchObject({ ok: true });
+    expect(await setVenueTax(venueId, { registered: true, rate: 6.125, regNo: "W10-1234-56789012" })).toMatchObject({ ok: false });
+    // Unregistered again, as the tests after this one start.
+    expect(await setVenueTax(venueId, { registered: false })).toMatchObject({ ok: true });
+    await getDb().prepare("UPDATE venues SET tax_rate = NULL, tax_reg_no = NULL WHERE id = ?").run(venueId);
     expect(await venueTax(venueId)).toMatchObject({ registered: false, name: "SST", rate: null });
   });
 

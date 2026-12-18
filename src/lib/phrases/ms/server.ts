@@ -2288,6 +2288,8 @@ const MS: Record<keyof typeof server, string> = {
   "hd1.pna.body.held": "Helo {name},\n\n{venue} menerima bayaran untuk tempahan {code}, tetapi ia tidak dapat dipadankan dengan apa yang anda bayar, jadi ia tidak dikenakan. Wang {amount} itu terhutang kepada anda, dan {venue} akan menyemaknya dan memulangkannya.\n\nAnda boleh mengikutinya di sini: {link}",
   "hd1.pay.lateTitle": "Bayaran diterima, tempahan tidak disahkan",
   "hd1.pay.lateBody": "Bayaran anda sebanyak {amount} tiba selepas tahanan tempahan anda tamat, jadi tempahan itu dilepaskan dan bayaran ini tidak mengesahkannya. {amount} terhutang kepada anda, dan pusat akan memulangkannya. Jika anda masih mahu bermain, buat tempahan baharu.",
+  "hd1.pay.owedTitle": "Bayaran diterima, akan dipulangkan",
+  "hd1.pay.owedBody": "Pihak tempat menerima {amount}, tetapi pada masa itu ini telah dibatalkan atau sudah dibayar dengan cara lain, jadi bayaran ini tidak dikira. {amount} akan dipulangkan sepenuhnya kepada anda, dan pihak tempat membuat bayaran balik: jangan bayar lagi di kaunter, dan hubungi pihak tempat jika perlukan bantuan.",
   "hd1.pay.heldTitle": "Bayaran diterima, tidak dikenakan",
   "hd1.pay.heldBody": "Pusat menerima {amount}, tetapi ia tidak dapat dikenakan pada apa yang anda bayar kerana ia tidak sepadan dengan yang diminta. Tiada apa-apa yang disahkan olehnya. {amount} terhutang kepada anda, dan pusat akan memulangkannya. Tanya pusat jika anda memerlukan bantuan.",
   "hd1.pay.overBody": "Terima kasih. {amount} telah dibayar untuk {codes}. Anda membayar {extra} lebih daripada yang diminta: pusat terhutang jumlah itu kepada anda.",

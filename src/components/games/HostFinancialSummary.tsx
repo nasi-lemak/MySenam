@@ -1,6 +1,7 @@
 import type { T } from "@/lib/i18n";
 import { money } from "@/lib/region";
 import type { HostFinancialExposure } from "@/lib/game-financial-exposure";
+import "@/lib/phrases/games";
 
 export function HostFinancialSummary({ t, exposure }: { t: T; exposure: HostFinancialExposure }) {
   const e = exposure;

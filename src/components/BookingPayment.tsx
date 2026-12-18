@@ -66,7 +66,8 @@ export function BookingPayment({
   /** The open game on the booking: its players pay their own shares there, so the cost is not split here. */
   openGameId?: number | null;
 }) {
-  if (!payOnline || b.status !== "confirmed" || b.paymentStatus !== "unpaid" || b.totalPrice <= 0) return null;
+  // On a company account it is paid by the account's invoice, not here.
+  if (!payOnline || b.status !== "confirmed" || b.paymentStatus !== "unpaid" || b.totalPrice <= 0 || b.accountId != null) return null;
   const due = Math.round((b.totalPrice - (b.sharesPaid ?? 0)) * 100) / 100;
   return (
     <>

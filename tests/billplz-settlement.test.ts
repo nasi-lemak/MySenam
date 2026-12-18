@@ -19,7 +19,7 @@ import { refundsOwed, savePaymentSettings, settleBill, startBookingPayment, paym
 import { messagesForBooking } from "../src/lib/outbox";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { registerUser } from "../src/lib/auth";
-import { adminCancelBooking, createBooking, createCourt, createVenue, findBooking } from "../src/lib/store";
+import { adminCancelBooking, createBooking, createCourt, createVenue, findBooking, setPaymentStatus } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { POST as callbackRoute } from "../src/app/api/payments/[provider]/callback/route";
 import PaymentReturnPage from "../src/app/payments/return/page";
@@ -381,6 +381,32 @@ describe("C19: the browser coming back carries no amount, so Billplz is asked fo
     expect(html).toContain('data-testid="payment-not-applied"');
     expect(html).toContain("Payment received, not applied");
     expect(html).not.toContain("Thank you");
+  });
+
+  it("CR4: a payment for a booking the desk cancelled, or took at the counter, first is shown as owed back, never thanked", async () => {
+    const cancelled = await pending({ held: false });
+    expect(await adminCancelBooking(cancelled.code)).toMatchObject({ ok: true });
+    const counter = await pending({ held: false });
+    expect((await setPaymentStatus(counter.code, true, "cash", "desk", null)).ok).toBe(true);
+    for (const m of [cancelled, counter]) {
+      await callback(m.billId);
+      expect(await payment(m.paymentId)).toMatchObject({ status: "paid" });
+      billAnswers({ id: m.billId, collection_id: COLLECTION, paid: true, state: "paid", amount: 2000, paid_amount: 2000 });
+      const html = renderToStaticMarkup(await PaymentReturnPage({ searchParams: Promise.resolve(Object.fromEntries(redirectQuery(m.billId))) }));
+      expect(html).toContain('data-testid="payment-not-applied"');
+      expect(html).toContain("Payment received, owed back");
+      expect(html).not.toContain("Thank you");
+    }
+  });
+
+  it("CR5: a held booking paid at the counter keeps no hold, so a page paid later is owed back without saying it was let go", async () => {
+    const m = await pending();
+    expect((await setPaymentStatus(m.code, true, "cash", "desk", null)).ok).toBe(true);
+    expect(((await getDb().prepare("SELECT hold_until FROM bookings WHERE id = ?").get(m.bookingId)) as { hold_until: string | null }).hold_until).toBeNull();
+    await callback(m.billId);
+    const row = (await getDb().prepare("SELECT refund_due::float AS refund_due, settlement_issue FROM online_payments WHERE id = ?").get(m.paymentId)) as { refund_due: number; settlement_issue: string | null };
+    expect(row).toEqual({ refund_due: 20, settlement_issue: null });
+    expect((await findBooking(m.code, m.phone))!).toMatchObject({ status: "confirmed", paymentStatus: "paid", paidVia: "cash" });
   });
 });
 

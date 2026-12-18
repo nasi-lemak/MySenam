@@ -198,6 +198,7 @@ const zh: Record<keyof typeof en, string> = {
   "bk.via.online": "在线",
   "bk.via.pass": "次卡",
   "bk.via.credit": "储值",
+  "bk.byInvoice": "按发票",
   "bk.accountTitle": "通过账户月结发票付款",
   "bk.invoiced": "已开发票",
   "bk.takeOffAccount": "从账户中移除",

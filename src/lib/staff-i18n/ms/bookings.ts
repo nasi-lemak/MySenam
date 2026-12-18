@@ -198,6 +198,7 @@ const ms: Record<keyof typeof en, string> = {
   "bk.via.online": "dalam talian",
   "bk.via.pass": "pas",
   "bk.via.credit": "kredit",
+  "bk.byInvoice": "Melalui invois",
   "bk.accountTitle": "Dibayar melalui invois bulanan akaun",
   "bk.invoiced": "sudah diinvois",
   "bk.takeOffAccount": "Keluarkan daripada akaun",

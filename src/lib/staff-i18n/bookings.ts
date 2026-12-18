@@ -204,6 +204,7 @@ const en = {
   "bk.via.pass": "pass",
   "bk.via.credit": "credit",
   // Bookings: company and school accounts
+  "bk.byInvoice": "By invoice",
   "bk.accountTitle": "Paid on the account's monthly invoice",
   "bk.invoiced": "invoiced",
   "bk.takeOffAccount": "Take it off the account",

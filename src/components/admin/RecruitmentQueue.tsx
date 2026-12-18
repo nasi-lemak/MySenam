@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStaffT } from "./StaffLanguage";
+import { useAnnounce } from "./useAnnounce";
 import { Button } from "@/components/ui/Button";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useRecruitmentClock, recruitmentMinutesLeft } from "@/components/useRecruitmentClock";
@@ -10,6 +11,7 @@ import { shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 import type { VenueRecruitmentQueue, RecruitmentRequestView } from "@/lib/group-plan-recruitment-view";
 import type { StaffPhrase } from "@/lib/staff-i18n";
+import "@/lib/phrases/account";
 
 /** Mounted only for a manager when the existing authenticated settings
  * response confirms admissions are open or this venue has existing history. */
@@ -26,6 +28,8 @@ function RecruitmentQueueForVenue({ venueId }: { venueId: number }) {
   const [error, setError] = useState<StaffPhrase | null>(null);
   const [notice, setNotice] = useState<StaffPhrase | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  // What a decision did, or why it was refused, said to a screen reader too.
+  useAnnounce(error ? t(error) : notice ? t(notice) : null);
   const running = useRef(false);
   const confirming = useRef(false);
   const alive = useRef(true);

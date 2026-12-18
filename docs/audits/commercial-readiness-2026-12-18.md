@@ -45,11 +45,12 @@ can be turned on by a setting, an environment variable or an API.
   every test file the drafts added or changed; the whole suite on PGlite on
   commit `8c9f5cce` (failures listed below, each fixed and rerun) and again on
   the fix commit ([results](#verified-results)).
-- **Reproduced:** three independent reviews (recruitment, game-share money,
-  booking payments) each wrote a failing test for what they reported; the
+- **Reproduced:** five independent reviews (recruitment, game-share money,
+  booking payments, counter against online payment, Malaysian and Singapore
+  tax) each wrote a failing test for what they reported; the
   tests for G1, G2, G5, P1-2 and P2-1 below were seen to fail without the fix
   and pass with it.
-- **Not checked:** PostgreSQL (no database was available to this session); a
+- **Not checked:** PostgreSQL 19 (16 was run, on the changed files); a
   browser; Billplz or Stripe themselves. Everything about real gateways stays
   `INTEGRATION_VERIFICATION_REQUIRED`.
 
@@ -78,6 +79,18 @@ venues, Billplz or the counter) waits on it.
 | U1 | Player | *Leave the game* on a host's new-time notice left without the review the ordinary *Leave* shows | The notice called leave directly | It opens the same review | `tests/components/games-screens.test.tsx` | Yes | P2, fixed |
 | U2 | Desk | The three game-payment editors loaded and showed for the desk, which the routes then refused | No role check in the components | Managers only, routes too | `tests/components/desk-sees-what-it-may.test.tsx`, `tests/admin-route-classes.test.ts` | No | P3, fixed |
 | U3 | Customer | `CustomerExport` lacked the recruitment and interest records the export now writes | Type not updated | Added | type-check | No | P3, fixed |
+| CR1 | Venue, company or school account | A booking on a company account, even invoiced, could be paid online, at the counter or with a pass while the invoice still asked for it: RM80 taken for RM40 of court time (reproduced) | No payment path looked at `account_id` | Every path refuses it (`BOOKING_ON_ACCOUNT`); the screens show *By invoice*. M36 | `tests/account-and-part-paid-guards.test.ts` | Where accounts are offered | P1, fixed |
+| CR2 | Customer, venue | A pass or credit paid the whole price of a booking whose deposit was paid online, and the deposit was kept (reproduced) | Both pay `total_price`, ignoring what was paid | Refused while anything is paid on it (`BOOKING_PART_PAID`). M37 | `tests/account-and-part-paid-guards.test.ts` | Where deposits and passes are both on | P1, fixed |
+| CR3 | Venue's till | A counter tick took the amount a stale screen showed after a deposit landed (reproduced, by ordering steps) | The amount was checked for recruitment bookings only | The desk sends the amount shown; a stale one is refused. M38 | `tests/account-and-part-paid-guards.test.ts` | No | P2, fixed |
+| CR4 | Payer, desk | Money for a booking cancelled or counter-paid first was owed back, but the return page thanked the payer (reproduced) | The page knew only recorded settlement issues | Shown as *Payment received, owed back*. M39 | `tests/billplz-settlement.test.ts` | No | P2, fixed |
+| CR5 | Payer | A held booking paid at the counter kept its hold; a page paid later said the booking was let go (reproduced) | The hold was cleared for recruitment bookings only | Any counter payment clears it. M40 | `tests/billplz-settlement.test.ts` | No | P3, fixed |
+| TX1 | Venue's accountant | Credit notes for parts of a receipt gave back more tax than it carried (RM5.70 of RM5.66, reproduced) | Each part rounded its own tax | Cumulative tax. M35 | `tests/credit-note-tax-parts.test.ts` | No | P2, fixed |
+| TX2 | Customer, venue | A booking's receipt is redrawn with the venue's current tax registration, so a change rewrites old receipts (reproduced) | Booking receipts are not stored documents | Recorded as M42 | — | Before a venue changes registration | P2, open |
+| TX3 | Venue registering while trading | Bookings take tax when made, other sales when paid (reproduced) | A trigger at booking time | Recorded as M43; the adviser decides when tax falls due | — | No | P2, [adviser](#owner-decisions) |
+| TX5 | Singapore install | MyInvois was hidden from Singapore only on screen; its route and scheduler would send to LHDN | No server check | Both refuse outside Malaysia. S67 | `tests/einvoice-country.test.ts` | No | P3, fixed |
+| TX8 | Venue | Rates such as 1.1 were refused by float noise | Exact float comparison | Tolerant check. M41 | `tests/tax.test.ts` | No | P4, fixed |
+| U4 | Customer, host, staff | Four of the drafts' screens (the organiser's recruitment panel, the hold-policy editor, the recruitment queue, the host's money) used phrases from parts they never import, so a language's chunk could be missing on a page that loads only them (ADR 0116) | Drafts written without running the phrase check | Each imports its part | `tests/phrase-parts.test.ts` | No | P2, fixed |
+| U5 | Staff using a screen reader | The recruitment queue's decisions were shown but not announced | Draft | Announced, as other staff screens are | `tests/announce-staff.test.ts` | No | P3, fixed |
 | T1 | Engineer | Two Fill My Empty Courts tests failed on a Friday (tomorrow a weekend, peak all day) | Tests used tomorrow | They choose an off-peak day | `tests/court-fill.test.ts` | No | P3, fixed |
 
 **A rule the drafts changed, kept:** leaving a game the host has called off is
@@ -102,7 +115,16 @@ that a Stripe page closes with its hold holds for ordinary holds.
    booking reopens and the host owes the share at the counter (as online), or
    the venue absorbs it and the app says so. Both are business rules about
    who owes the venue.
-3. **Closing the draft pull requests.** #113 to #138 are integrated here (#135
+3. **Tax, for the venue's adviser and the owner** (none blocks the first
+   launch; the 6% default and the copy telling venues to ask their accountant
+   stand): whether court hire is *rental or leasing* at 6%, another taxable
+   service at 8%, or out of scope; when a booking's tax falls due, made or paid
+   (M43); whether the counter rounds cash to 5 sen (not built); what a receipt
+   must carry (registered name, SSM number or UEN) and whether bookings need
+   their own invoice series, which today is the booking code beside `R-…`
+   numbers; and whether a Singapore install offers Malay as well as English,
+   Chinese and Tamil.
+4. **Closing the draft pull requests.** #113 to #138 are integrated here (#135
    to #137 through #138); closing them, with a comment, waits on the owner's
    yes.
 
@@ -134,11 +156,25 @@ None of these stops the first launch; each must be done before its switch.
   which passed alone and failed only under the full run's load.
 - After the fixes, each of those files run alone passes; the 9 files the
   recruitment rows cite: 127 tests, all passed.
-- The whole suite on the fix commit: see the next update of this record.
+- The whole PGlite suite on `0d46597d`: 946 files passed, 5 failed, 4 skipped
+  as expected (10,369 tests passed): the three game-payment editors' tests,
+  which rendered without a staff role once the editors became managers' (they
+  now give one, and check the desk sees nothing), and U4 and U5. Two more found
+  running the payment tests after CR4: the return page's owed-back screen took
+  passes' and coaches' payments too, which say it their own way; it is for
+  bookings only.
+- On a local PostgreSQL 16 server (`TEST_DATABASE_URL`; production runs 19,
+  not available here), the 24 database test files this branch changed or
+  added, recruitment, migrations-rerun and draft purge among them: 373 tests,
+  all passed.
+- The tests written for CR1 to CR5, TX1, TX5 and TX8 each fail without their
+  fix (CR4, CR5 and TX1 checked by reverting the fix; CR1 and CR2 by the
+  reviewer's reproduction on the unfixed code) and pass with it.
 
 ## Next
 
-1. PostgreSQL: run the suite against PostgreSQL 19 as the release profile does.
+1. PostgreSQL 19: the whole suite, as the release profile does (16 was run on
+   the changed files only).
 2. A browser walk of the new screens (join, leave and pay reviews, the host's
    money, minimums, interest, the manager's editors) on the preview build.
 3. The persona journeys and the Malaysia and Singapore localisation and tax

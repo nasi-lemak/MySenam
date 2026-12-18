@@ -404,9 +404,9 @@ export async function creditReceipt(
   const creditSource = part ? `credit:${full.id}:${part.key}` : `credit:${full.id}`;
   const already = await documentFor(creditSource);
   if (already) return already;
-  const { credited } = (await getDb()
-    .prepare("SELECT COALESCE(SUM(total), 0)::float AS credited FROM receipts WHERE kind = 'credit_note' AND credits_id = ?")
-    .get(full.id)) as { credited: number };
+  const { credited, credited_tax: creditedTax } = (await getDb()
+    .prepare("SELECT COALESCE(SUM(total), 0)::float AS credited, COALESCE(SUM(tax_amount), 0)::float AS credited_tax FROM receipts WHERE kind = 'credit_note' AND credits_id = ?")
+    .get(full.id)) as { credited: number; credited_tax: number };
   const wanted = roundMoney((part ? Math.min(part.amount, full.total) : full.total) * Math.min(share, 1));
   const amount = Math.min(wanted, roundMoney(full.total - Number(credited)));
   if (amount <= 0) return null;
@@ -426,7 +426,11 @@ export async function creditReceipt(
               ...(part?.who ? { who: part.who } : {}),
             },
           ],
-          tax: full.tax ? { ...full.tax, amount: taxIncluded(amount, full.tax.rate) } : null,
+          // The tax on everything credited so far, less what earlier parts took: credited in parts, a receipt's tax
+          // comes back to the sen, never more (each part rounding its own would drift).
+          tax: full.tax
+            ? { ...full.tax, amount: Math.max(0, roundMoney(Math.min(full.tax.amount, taxIncluded(roundMoney(Number(credited) + amount), full.tax.rate)) - Number(creditedTax))) }
+            : null,
         };
   return write({
     venue_id: receipt.venueId,

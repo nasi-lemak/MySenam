@@ -1522,6 +1522,8 @@ export async function recordFromPortal(
  * an alert for the platform owner and told to that venue's staff (`alertRunFailed`).
  */
 export async function runEInvoicing(now = new Date()): Promise<void> {
+  // LHDN's, for Malaysia only: another country's install sends nothing, even with a venue's settings left switched on.
+  if (region().country !== "MY") return;
   const venues = (await getDb().prepare("SELECT venue_id FROM einvoice_settings WHERE enabled = 1").all()) as { venue_id: number }[];
   for (const { venue_id } of venues) {
     try {

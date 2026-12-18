@@ -13,7 +13,8 @@ Not yet verified against the MyInvois sandbox or production; see [feature status
 > [what is assumed and not verified](#what-is-assumed-and-not-verified).
 
 A venue turns it on under *Venues & staff → E-invoicing* (managers only;
-Malaysian installs only), with its TIN, business registration number, MSIC
+Malaysian installs only: elsewhere its route answers 404 and the scheduler sends nothing,
+`tests/einvoice-country.test.ts`), with its TIN, business registration number, MSIC
 code, registered name, address and contact details (`einvoice_settings`,
 migration 0056). It starts in sandbox; production is a separate tick, with a
 warning that MySenam never changes a document once sent and that

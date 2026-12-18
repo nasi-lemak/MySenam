@@ -2,8 +2,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { GameWithdrawalCutoffEditor } from "../../src/components/admin/GameWithdrawalCutoffEditor";
+import { forgetStaffRole, rememberStaffRole } from "../../src/components/admin/useStaffRole";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  forgetStaffRole();
+});
 
 describe("proposed game withdrawal cutoff editor", () => {
   it("keeps the inactive warning visible and saves only a valid preference explicitly", async () => {
@@ -12,6 +16,7 @@ describe("proposed game withdrawal cutoff editor", () => {
       json: async () => ({ policy: { cutoffMinutes: init?.method === "POST" ? JSON.parse(String(init.body)).cutoffMinutes : null }, active: false }),
     }));
     vi.stubGlobal("fetch", fetcher);
+    rememberStaffRole({ id: 1, role: "manager" });
     render(<GameWithdrawalCutoffEditor venueId={7} />);
     await act(async () => {});
     const warning = "Inactive proposal only. Existing full-refund rules still apply. Saving does not enable penalties.";
@@ -32,5 +37,14 @@ describe("proposed game withdrawal cutoff editor", () => {
     }));
     expect(save.disabled).toBe(true);
     expect(screen.getByText(warning)).toBeTruthy();
+  });
+  it("is a manager's: shown to the desk as nothing, and never asked for", async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    rememberStaffRole({ id: 2, role: "desk" });
+    const { container } = render(<GameWithdrawalCutoffEditor venueId={7} />);
+    await act(async () => {});
+    expect(container.innerHTML).toBe("");
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });

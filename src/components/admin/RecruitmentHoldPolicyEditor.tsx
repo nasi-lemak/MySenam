@@ -5,6 +5,7 @@ import { readJson } from "@/lib/read-response";
 import { DEFAULT_RECRUITMENT_HOLD_POLICY, RECRUITMENT_HOLD_LIMITS, readRecruitmentHoldPolicy } from "@/lib/recruitment-hold-policy";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
+import "@/lib/phrases/account";
 
 /** Closed by default, so an inactive future feature adds no requests to the ordinary payment dashboard. */
 export function RecruitmentHoldPolicySection({ venueId, ready = false, recovery = false }: { venueId: number; ready?: boolean; recovery?: boolean }) {

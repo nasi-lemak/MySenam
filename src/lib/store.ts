@@ -6210,7 +6210,13 @@ export async function setPaymentStatus(
       return { ok: false, error: "This booking is cancelled." };
     if ((booking.paymentStatus === "paid") === paid)
       return { ok: false, error: `This booking is already marked ${paid ? "paid" : "unpaid"}.` };
+    // On a company account: paid when its invoice is, never also at the counter (the account would pay for it again).
+    if (paid && row.account_id != null) return refuse("BOOKING_ON_ACCOUNT");
     const converted = row.recruitment_resale_deadline != null;
+    // The amount the desk was shown, where it says one: a deposit or a share that landed since makes it stale, and the
+    // till would take the old amount (a recruitment booking always says one, below).
+    if (paid && !converted && expectedCounterCents !== undefined && expectedCounterCents !== Math.round((booking.totalPrice - booking.sharesPaid) * 100))
+      return refuse("COUNTER_AMOUNT_CHANGED", { amount: (booking.totalPrice - booking.sharesPaid).toFixed(2) });
     const clearedRecruitmentHold = converted && paid && row.hold_until != null;
     if (converted && paid) {
       if (!via) return { ok: false, error: "Choose how the counter payment was received before marking this recruitment booking paid." };
@@ -6265,7 +6271,9 @@ export async function setPaymentStatus(
       paid ? via : null,
       paid ? (staff?.id ?? null) : null,
       paid ? (staff?.name ?? null) : null,
-      clearedRecruitmentHold,
+      // Paid at the counter, it stands: no hold left to lapse, so a page paid late is owed back as paid another way,
+      // never told the booking was let go.
+      paid,
       booking.id
     );
     return {
@@ -6295,7 +6303,7 @@ export async function paySeries(
     .prepare(
       `UPDATE bookings SET payment_status = 'paid', paid_at = ?, paid_via = ?, paid_by = ?, paid_by_name = ?
         WHERE UPPER(series_code) = UPPER(?) AND status = 'confirmed' AND payment_status = 'unpaid'
-          AND recruitment_resale_deadline IS NULL
+          AND recruitment_resale_deadline IS NULL AND account_id IS NULL
         RETURNING id`
     )
     // Who took the money, for the cash-up: whoever is acting (lib/acting-staff.ts).
@@ -9044,11 +9052,15 @@ export async function claimPayment(bookingId: number, via: "pass" | "credit"): P
  */
 async function lockPayable(bookingId: number): Promise<number> {
   const live = (await getDb()
-    .prepare("SELECT status, payment_status, total_price::float AS total_price FROM bookings WHERE id = ? FOR UPDATE")
-    .get(bookingId)) as { status: string; payment_status: string; total_price: number } | undefined;
+    .prepare("SELECT status, payment_status, total_price::float AS total_price, shares_paid::float AS shares_paid, account_id FROM bookings WHERE id = ? FOR UPDATE")
+    .get(bookingId)) as { status: string; payment_status: string; total_price: number; shares_paid: number; account_id: number | null } | undefined;
   if (!live) throw new Error("CANCELLED");
   if (live.status !== "confirmed") throw new Error("CANCELLED");
   if (live.payment_status !== "unpaid") throw new Error("RACED");
+  // On a company account, it is paid by its invoice: not from credit or a pass as well.
+  if (live.account_id != null) throw new Error("ON_ACCOUNT");
+  // Part of it paid already (a deposit or players' shares, online): credit or a pass would pay for the whole of it again.
+  if (Number(live.shares_paid) > 0.004) throw new Error("PART_PAID");
   return Number(live.total_price);
 }
 
@@ -9106,6 +9118,8 @@ export async function payBookingFromWallet(bookingId: number): Promise<WalletRes
       return refuse("NOT_ENOUGH_CREDIT");
     if (err instanceof Error && err.message === "CANCELLED") return refuse("BOOKING_WAS_CANCELLED");
     if (err instanceof Error && err.message === "RACED") return refuse("ALREADY_PAID");
+    if (err instanceof Error && err.message === "ON_ACCOUNT") return refuse("BOOKING_ON_ACCOUNT");
+    if (err instanceof Error && err.message === "PART_PAID") return refuse("BOOKING_PART_PAID");
     throw err;
   }
 }
@@ -11025,6 +11039,8 @@ export async function payBookingWithPasses(
   } catch (err) {
     if (err instanceof Error && err.message === "CANCELLED") return refuse("BOOKING_WAS_CANCELLED");
     if (err instanceof Error && err.message === "RACED") return refuse("ALREADY_PAID");
+    if (err instanceof Error && err.message === "ON_ACCOUNT") return refuse("BOOKING_ON_ACCOUNT");
+    if (err instanceof Error && err.message === "PART_PAID") return refuse("BOOKING_PART_PAID");
     if (isDuplicateSpend(err)) return refuse("ALREADY_PAID");
     if (err instanceof Error && err.message.startsWith("BLOCKED:"))
       return { ok: false, error: err.message.slice("BLOCKED:".length) };

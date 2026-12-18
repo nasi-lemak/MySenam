@@ -75,7 +75,7 @@ export async function setVenueTax(
   }
   const name = typeof input.name === "string" && input.name.trim() ? input.name.trim().slice(0, 12) : taxName();
   const rate = input.rate;
-  if (typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0 || rate > MAX_TAX_RATE || Math.round(rate * 100) !== rate * 100)
+  if (typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0 || rate > MAX_TAX_RATE || Math.abs(Math.round(rate * 100) - rate * 100) > 1e-6)
     return { ok: false, error: `The rate is a percentage above 0 and up to ${MAX_TAX_RATE}, such as 6 or 9.` };
   const regNo = typeof input.regNo === "string" ? input.regNo.trim() : "";
   if (regNo.length < 3 || regNo.length > 40)

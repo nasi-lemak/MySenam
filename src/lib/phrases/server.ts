@@ -2298,6 +2298,8 @@ export default english({
   "hd1.pna.body.held": "Hello {name},\n\n{venue} received a payment for booking {code}, but it could not be matched to what you were paying for, so it has not been applied. The {amount} is owed back to you, and {venue} will check it and refund it.\n\nYou can follow it here: {link}",
   "hd1.pay.lateTitle": "Payment received, booking not confirmed",
   "hd1.pay.lateBody": "Your payment of {amount} came after the hold on your booking had ended, so the booking was let go and this payment did not confirm it. {amount} is owed back to you, and the venue refunds it. If you still want to play, make a new booking.",
+  "hd1.pay.owedTitle": "Payment received, owed back",
+  "hd1.pay.owedBody": "The venue received {amount}, but by then this was cancelled or already paid another way, so the payment counts for nothing. {amount} is owed back to you in full, and the venue refunds it: do not pay again for it at the desk, and ask the venue if you need help.",
   "hd1.pay.heldTitle": "Payment received, not applied",
   "hd1.pay.heldBody": "The venue received {amount}, but it could not be applied to what you were paying for, because it did not match what was asked. Nothing was confirmed by it. {amount} is owed back to you, and the venue refunds it. Ask the venue if you need help.",
   "hd1.pay.overBody": "Thank you. {amount} has been paid for {codes}. You paid {extra} more than was asked: the venue owes that back to you.",

@@ -175,7 +175,9 @@ running booking software and running a payments business.
   offers *Check again*; a booking let go unpaid offers *Book again* (the same
   court and time while that is still ahead); an unpaid gift voucher links to the
   venue's gift page; and an entry fee, a league fee or a share of a game goes
-  back to that tournament, league or game (`tests/payment-return-friction.test.tsx`). A weekly series is paid in one bill; weeks already settled are left
+  back to that tournament, league or game (`tests/payment-return-friction.test.tsx`). Money that counted for nothing
+  because the booking was cancelled, or paid another way, before it came is shown as *Payment received, owed back*,
+  never thanked as received. A weekly series is paid in one bill; weeks already settled are left
   out. Pressing the button twice sends the customer to the same bill.
 - **Marked paid** only when Billplz says so, in a callback or the customer's
   redirect back, only after its signature checks out under that venue's
@@ -1144,6 +1146,9 @@ Three guards matter, and each has a test:
   written to the ledger.
 - **A refund can only be claimed once per booking**, so cancelling twice cannot
   mint credit.
+- **Credit, like a pass, pays the whole price**, so neither pays a booking part
+  paid already (a deposit or players' shares, online): refused
+  (`BOOKING_PART_PAID`), and the rest is taken at the counter.
 - **Paying from credit is best-effort at booking time.** An empty wallet leaves
   the booking standing as unpaid with a `walletError` (and its `walletErrorCode`)
   explaining why, rather than throwing the booking away; it stays held where
@@ -1693,7 +1698,11 @@ invoiced monthly)* when booking. The booking stands unpaid on the account: not
 held for payment online, not paid from credit or a pass, not counted against
 the person's own unpaid limit, and refused, with nothing booked, if it would
 take the account past its limit. The desk can put any unpaid booking on an
-account from the day's list, or take it off until it is invoiced.
+account from the day's list, or take it off until it is invoiced. While it is
+on the account it is paid by the invoice and nothing else: a payment page, a
+counter tick, credit, a pass or a series' payment for it is refused
+(`BOOKING_ON_ACCOUNT`), and the desk's list shows *By invoice* where it would
+take payment; taken off before it is invoiced, it is paid like any other.
 
 **An account that does not pay.** Invoices unpaid past their due day are listed under
 *Needs attention* for the venue's staff (account, number, due day, days overdue, what is

@@ -539,6 +539,9 @@ export async function startBookingPayment(input: {
   if (!account)
     return { ok: false, error: `${venue.name} does not take payment online.`, status: 409 };
 
+  // A booking on a company account is paid by its invoice, never online as well.
+  if (bookings.some((b) => b.accountId != null && b.status === "confirmed" && b.paymentStatus === "unpaid"))
+    return { ok: false, error: "This booking is charged to a company account: it is paid when the account's invoice is.", code: "BOOKING_ON_ACCOUNT", status: 409 };
   const due = bookings.filter((b) => b.status === "confirmed" && b.paymentStatus === "unpaid");
   if (due.length === 0)
     return { ok: false, error: "There is nothing left to pay on this booking.", status: 409 };

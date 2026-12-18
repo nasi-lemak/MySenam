@@ -14,13 +14,20 @@ import {
   submitPending,
   testEInvoiceConnection,
 } from "@/lib/myinvois";
+import { region } from "@/lib/region";
 
 export const dynamic = "force-dynamic";
+
+/** MyInvois is LHDN's, for Malaysia: an install for another country never reads or sends through it, whatever is asked. */
+const notHere = () =>
+  region().country === "MY" ? null : NextResponse.json({ error: "E-invoicing through MyInvois is for Malaysian installs only." }, { status: 404 });
 
 /** `?venueId=` → the venue's MyInvois settings and its recent e-invoices (lib/myinvois.ts). */
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
+  const off = notHere();
+  if (off) return off;
   const venueId = Number(req.nextUrl.searchParams.get("venueId"));
   if (!Number.isInteger(venueId) || venueId <= 0) return NextResponse.json({ error: "venueId is required." }, { status: 400 });
   const denied = denyVenue(admin, venueId);
@@ -53,6 +60,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
+  const off = notHere();
+  if (off) return off;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || !Number.isInteger(body.venueId)) return NextResponse.json({ error: "venueId is required." }, { status: 400 });
   const venueId = body.venueId as number;

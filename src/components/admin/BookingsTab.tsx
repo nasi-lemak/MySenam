@@ -2674,6 +2674,9 @@ function PaymentChip({ b, act }: { b: AdminBookingRow; act: Act }) {
   if (b.totalPrice === 0 && b.paymentStatus !== "paid")
     return <span className={`${CHIP} bg-slate-100 text-slate-600`}>{t("bk.free")}</span>;
   const paid = b.paymentStatus === "paid";
+  // On a company account: paid by its invoice, so nothing to take here (the account chip takes it off, until invoiced).
+  if (!paid && b.accountName)
+    return <span title={t("bk.accountTitle")} className={`${CHIP} bg-sky-50 text-sky-800`}>{t("bk.byInvoice")}</span>;
   // The money is in the venue's gateway account, not the till: undoing it is
   // a refund there, not a click here.
   if (paid && b.paidOnline)
@@ -2699,7 +2702,7 @@ function PaymentChip({ b, act }: { b: AdminBookingRow; act: Act }) {
       <span className="inline-flex flex-wrap items-center gap-1">
         <MethodPicker
           label={series ? t("bk.seriesPaidBy", { series: b.seriesCode ?? "" }) : b.recruitmentCheckout ? t("bk.due", { amount: money(b.totalPrice - b.sharesPaid) }) : t("bk.paidBy")}
-          onPick={(via) => (series ? act.paySeries(b.seriesCode!, via) : act.togglePaid(b.code, true, via, b.recruitmentCheckout ? Math.round((b.totalPrice - b.sharesPaid) * 100) : undefined))}
+          onPick={(via) => (series ? act.paySeries(b.seriesCode!, via) : act.togglePaid(b.code, true, via, Math.round((b.totalPrice - b.sharesPaid) * 100) || undefined))}
           onCancel={() => act.setPaying(null)}
         />
         {/* Or with passes: one for the booking, or each person's own for their place. Not a booking with extras. */}
