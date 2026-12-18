@@ -735,6 +735,21 @@ export async function dueMessages(limit = 25): Promise<OutboxMessage[]> {
  */
 async function staleReason(message: OutboxMessage): Promise<string | null> {
   const db = getDb();
+  const shareDeadline = /^game-share-(?:due|reminder):(\d+):(\d+)$/.exec(message.dedupeKey ?? "");
+  if (shareDeadline) {
+    const current = (await db.prepare(
+      `SELECT p.share_payment_deadline, u.email FROM open_game_players p
+         JOIN users u ON u.id = p.user_id JOIN open_games g ON g.id = p.game_id
+         JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id
+         WHERE p.id = ? AND p.status = 'accepted' AND p.paid_at IS NULL
+           AND p.share_payment_deadline > now() AND g.status <> 'cancelled' AND g.share > 0
+           AND b.status = 'confirmed' AND b.payment_status <> 'paid' AND b.demo = 0
+           AND EXISTS (SELECT 1 FROM venue_payment_accounts a WHERE a.venue_id = c.venue_id AND a.enabled = 1)`
+    ).get(Number(shareDeadline[1]))) as { share_payment_deadline: string | Date; email: string } | undefined;
+    return current && current.email === message.recipient &&
+      new Date(current.share_payment_deadline).getTime() === Number(shareDeadline[2])
+      ? null : "Not sent: the game payment window changed, ended or is no longer payable.";
+  }
   if (message.dedupeKey?.startsWith("groupplan-notice:")) {
     const { groupPlanNoticeStillAllowed } = await import("./group-plan-notices");
     return message.channel === "email" && await groupPlanNoticeStillAllowed(message.dedupeKey, message.recipient)

@@ -13,7 +13,7 @@ import { addDays, formatHour, isPastSlot, slotStartsAt, todayISO } from "./time"
 import type { Near } from "./store";
 import { isWho, whoRefusal, type Who } from "./who";
 import type { Sport } from "./types";
-import { money, region } from "./region";
+import { money, region, momentText } from "./region";
 import { signOffHolds } from "./sign-offs";
 import { NAMES_PARTICIPANTS } from "./participants";
 import { blockedBetween, blockedInGame, related } from "./player-safety";
@@ -814,6 +814,23 @@ function untilAtMost(game: OpenGame, minutes: number): string {
   return new Date(Math.min(Date.now() + minutes * 60_000, start)).toISOString().slice(0, 19).replace("T", " ");
 }
 
+/** Assign a deadline only when a new place is accepted and the game's opt-in policy applies.
+ * Called under the game lock. No public writer enables the policy yet.
+ */
+async function setShareDeadline(gameId: number, userId: number): Promise<void> {
+  const db = getDb();
+  const policy = (await db.prepare("SELECT share_payment_minutes FROM open_games WHERE id = ?").get(gameId)) as { share_payment_minutes: number | null } | undefined;
+  const game = policy?.share_payment_minutes ? await gameById(gameId) : null;
+  const deadline = game && game.payOnline && !game.courtPaid && game.share > 0
+    ? new Date(Math.min(Date.now() + Number(policy!.share_payment_minutes) * 60_000, slotStartsAt(game.date, game.startHour, game.timeZone).getTime())).toISOString()
+    : null;
+  const place = (await db.prepare("UPDATE open_game_players SET share_payment_deadline = ? WHERE game_id = ? AND user_id = ? AND status = 'accepted' RETURNING id").get(deadline, gameId, userId)) as { id: number } | undefined;
+  if (place && game && deadline) {
+    const booking = await db.prepare("SELECT 1 FROM bookings WHERE id = ? AND demo = 0 AND status = 'confirmed'").get(game.bookingId);
+    if (booking) await sendShareDeadlineNotice(game, place.id, userId, deadline, "due");
+  }
+}
+
 /**
  * Freed places to whoever has waited longest. Called inside the transaction
  * that freed them. Where the host lets everybody in, the place is held for
@@ -883,6 +900,7 @@ export async function decide(hostId: number, playerId: number, action: PlayerAct
       if ((await pendingMove(game.id)) !== null) return MOVING;
       for (const r of pair.rows.length > 0 ? pair.rows : [{ id: playerId, user_id: p.user_id }]) {
         await db.prepare("UPDATE open_game_players SET status = 'accepted', decided_at = datetime('now'), expires_at = NULL WHERE id = ?").run(r.id);
+        await setShareDeadline(game.id, r.user_id);
         await tellPlayer(r.user_id, game, "accepted");
       }
     } else if (action === "decline") {
@@ -1198,8 +1216,10 @@ export async function askToJoin(user: { id: number; phone: string }, gameId: num
         )
         .run(status, fromOffer ? 1 : 0, existing.id);
     else await db.prepare("INSERT INTO open_game_players (game_id, user_id, status) VALUES (?, ?, ?)").run(gameId, user.id, status);
-    if (status === "accepted") await tellHost(game, "joined");
-    else if (status === "requested") await tellHost(game, "asked");
+    if (status === "accepted") {
+      await setShareDeadline(gameId, user.id);
+      await tellHost(game, "joined");
+    } else if (status === "requested") await tellHost(game, "asked");
     return { status, fromOffer };
   });
   if ("error" in outcome) return { ok: false, error: outcome.error };
@@ -1294,6 +1314,7 @@ export async function joinWithFriend(user: { id: number; phone: string }, gameId
       },
       pairPlayerId: rowId,
     });
+    if (status === "accepted") await setShareDeadline(gameId, user.id);
     await tellHost(game, status === "accepted" ? "joined" : "asked");
     return { status };
   });
@@ -1742,6 +1763,7 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
         .prepare("INSERT INTO open_game_players (game_id, user_id, status, invited_by, pair_of) VALUES (?, ?, ?, ?, ?)")
         .run(gameId, user.id, status, invitation.invitedBy, pairLead);
     if (pairLead !== null && fromOffer) await fillPlaces(game);
+    if (status === "accepted") await setShareDeadline(gameId, user.id);
     if (status === "accepted") await tellHost(game, "joined");
     else if (status === "requested") await tellHost(game, "asked");
     return { status };
@@ -1930,8 +1952,122 @@ export async function expireHolds(): Promise<{ invitations: number; offers: numb
     const game = await gameById(gameId);
     if (game && game.status === "open") await withTransaction(() => fillPlaces(game));
   }
+  await expireSharePaymentHolds();
+  await remindSharePaymentHolds();
   await forgetOldInvitations();
   return { invitations: invitations.length, offers: offers.length, friends: kept.length };
+}
+
+/**
+ * Release overdue unpaid places under the same game lock used for joining.
+ * Keep the existing booking and its liability intact; only the player's place changes.
+ * Not enabled on any game until a separate opt-in and disclosure UI is shipped.
+ */
+export async function expireSharePaymentHolds(): Promise<number> {
+  const db = getDb();
+  const due = (await db.prepare(
+    `SELECT DISTINCT p.game_id FROM open_game_players p
+       JOIN open_games g ON g.id = p.game_id JOIN bookings b ON b.id = g.booking_id
+       WHERE p.status = 'accepted' AND p.paid_at IS NULL AND p.share_payment_deadline <= now()
+         AND g.status <> 'cancelled' AND b.status = 'confirmed' ORDER BY p.game_id LIMIT 100`
+  ).all()) as { game_id: number }[];
+  let count = 0;
+  for (const row of due) {
+    const gameId = Number(row.game_id);
+    const expired = await withTransaction(async () => {
+      await lockPlaces(gameId);
+      const game = await gameById(gameId);
+      if (!game || game.status === "cancelled") return 0;
+      const booking = (await db.prepare("SELECT status, demo FROM bookings WHERE id = ?").get(game.bookingId)) as { status: string; demo: number } | undefined;
+      if (booking?.status !== "confirmed") return 0;
+      // If the host paid, the game became free or online payments were switched off,
+      // do not remove a player for a payment that is no longer available.
+      if (game.courtPaid || game.share <= 0 || !game.payOnline) {
+        await db.prepare("UPDATE open_game_players SET share_payment_deadline = NULL WHERE game_id = ? AND status = 'accepted'").run(gameId);
+        return 0;
+      }
+      const players = (await db.prepare(
+        `UPDATE open_game_players SET status = 'expired', expires_at = NULL, share_payment_deadline = NULL, decided_at = datetime('now')
+           WHERE game_id = ? AND status = 'accepted' AND paid_at IS NULL AND share_payment_deadline <= now() RETURNING id, user_id`
+      ).all(gameId)) as { id: number; user_id: number }[];
+      for (const player of players) {
+        await answeredByLeaving(player.id);
+        await endPairInvitation(player.id, game);
+        await shareOwedBack(player.id);
+        if (Number(booking.demo) === 0) {
+          const person = (await db.prepare("SELECT name FROM users WHERE id = ?").get(player.user_id)) as { name: string } | undefined;
+          const key = `game-share-expired:${player.id}:${Date.now()}`;
+          await emailUser(player.user_id, game.venueId,
+            tr => tr("mail.game.shareDeadline.expired.s", { venue: game.venueName }),
+            tr => tr("mail.game.shareDeadline.expired.b", { venue: game.venueName, when: when(game, tr.locale) }),
+            key, "/games");
+          if (person) await emailUser(game.hostId, game.venueId,
+            tr => tr("mail.game.shareDeadline.hostExpired.s", { venue: game.venueName }),
+            tr => tr("mail.game.shareDeadline.hostExpired.b", { name: firstName(person.name), venue: game.venueName, when: when(game, tr.locale) }),
+            `${key}:host`, `/games?game=${game.id}`);
+        }
+      }
+      if (players.length) await fillPlaces(game);
+      return players.length;
+    });
+    count += expired;
+    if (expired) await (await import("./game-moves")).settleMove(gameId);
+  }
+  return count;
+}
+
+/** A due notice or reminder is keyed to this exact deadline, so repeated sweeps do not send it again.
+ * Outbox checks the same deadline and payment eligibility again before delivery.
+ */
+async function sendShareDeadlineNotice(game: OpenGame, playerId: number, userId: number, deadline: string, kind: "due" | "reminder"): Promise<void> {
+  const key = `game-share-${kind}:${playerId}:${Date.parse(deadline)}`;
+  await emailUser(userId, game.venueId,
+    tr => tr(kind === "due" ? "mail.game.shareDeadline.due.s" : "mail.game.shareDeadline.reminder.s", { venue: game.venueName }),
+    tr => tr(kind === "due" ? "mail.game.shareDeadline.due.b" : "mail.game.shareDeadline.reminder.b", {
+      venue: game.venueName, when: momentText(deadline, game.timeZone, tr.locale), share: money(game.share.toFixed(2)),
+    }), key, `/games/mine?game=${game.id}`);
+}
+
+/** One reminder in the last ten minutes of a payment window, unless the initial notice was just queued.
+ * Bounded scan excludes already queued reminders, and rechecks under the game lock.
+ */
+export async function remindSharePaymentHolds(): Promise<number> {
+  const db = getDb();
+  const rows = (await db.prepare(
+    `SELECT p.id, p.game_id FROM open_game_players p
+       JOIN open_games g ON g.id = p.game_id JOIN bookings b ON b.id = g.booking_id JOIN courts c ON c.id = b.court_id
+       WHERE p.status = 'accepted' AND p.paid_at IS NULL AND p.share_payment_deadline > now()
+         AND p.share_payment_deadline <= now() + interval '10 minutes'
+         AND g.status <> 'cancelled' AND g.share > 0 AND b.status = 'confirmed' AND b.payment_status <> 'paid' AND b.demo = 0
+         AND EXISTS (SELECT 1 FROM venue_payment_accounts a WHERE a.venue_id = c.venue_id AND a.enabled = 1)
+         AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.dedupe_key =
+           'game-share-reminder:' || p.id::text || ':' || floor(extract(epoch FROM p.share_payment_deadline) * 1000)::bigint::text)
+         AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.dedupe_key =
+           'game-share-due:' || p.id::text || ':' || floor(extract(epoch FROM p.share_payment_deadline) * 1000)::bigint::text
+           AND m.created_at > datetime('now', '-5 minutes'))
+       ORDER BY p.share_payment_deadline, p.id LIMIT 100`
+  ).all()) as { id: number; game_id: number }[];
+  let count = 0;
+  for (const row of rows) {
+    count += await withTransaction(async () => {
+      await lockPlaces(row.game_id);
+      const game = await gameById(row.game_id);
+      if (!game || game.status === "cancelled" || game.courtPaid || !game.payOnline || game.share <= 0) return 0;
+      const place = (await db.prepare(
+        `SELECT p.user_id, p.share_payment_deadline FROM open_game_players p JOIN bookings b ON b.id = ?
+           WHERE p.id = ? AND p.game_id = ? AND p.status = 'accepted' AND p.paid_at IS NULL
+             AND p.share_payment_deadline > now() AND p.share_payment_deadline <= now() + interval '10 minutes'
+             AND b.status = 'confirmed' AND b.payment_status <> 'paid' AND b.demo = 0`
+      ).get(game.bookingId, row.id, row.game_id)) as { user_id: number; share_payment_deadline: string | Date } | undefined;
+      if (!place) return 0;
+      const deadline = new Date(place.share_payment_deadline).toISOString();
+      if (await db.prepare("SELECT 1 FROM messages WHERE dedupe_key = ?").get(`game-share-reminder:${row.id}:${Date.parse(deadline)}`)) return 0;
+      if (await db.prepare("SELECT 1 FROM messages WHERE dedupe_key = ? AND created_at > datetime('now', '-5 minutes')").get(`game-share-due:${row.id}:${Date.parse(deadline)}`)) return 0;
+      await sendShareDeadlineNotice(game, row.id, place.user_id, deadline, "reminder");
+      return 1;
+    });
+  }
+  return count;
 }
 
 // ------------------------------------------------------------ finding
@@ -2669,6 +2805,8 @@ export async function gameTimeChanged(gameId: number): Promise<void> {
     await db
       .prepare("UPDATE open_game_players SET expires_at = ? WHERE game_id = ? AND status IN ('invited', 'offered') AND expires_at > ?")
       .run(start, gameId, start);
+    await db.prepare("UPDATE open_game_players SET share_payment_deadline = LEAST(share_payment_deadline, ?::timestamptz) WHERE game_id = ? AND status = 'accepted' AND share_payment_deadline IS NOT NULL")
+      .run(slotStartsAt(current.date, current.startHour, current.timeZone).toISOString(), gameId);
     // B176: carry active pair invitations to the new start, without restarting their original
     // 24-hour window or resurrecting an expired, withdrawn or already used invitation.
     await db.prepare(

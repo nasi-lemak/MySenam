@@ -79,6 +79,24 @@ and only that (`src/lib/games.ts`).
   checkout pages created before reservation generations were introduced are
   likewise not reused or counted: players must open a fresh payment page.
   Existing paid shares are not rewritten.
+
+  **Payment-deadline foundation (not enabled):** migration 0591 adds an optional
+  per-game payment window (5–1440 minutes) and a deadline for each newly accepted
+  online paid place, no later than the session start. No public API or UI sets
+  the window. A late checkout or late settlement cannot pay the place; money
+  arriving late is owed back. The existing hold sweep expires unpaid places
+  under the game lock and reuses the waitlist, friend invitation and move-answer
+  paths. A fully paid court, free game or disabled online payments does not
+  trigger expiry. Rescheduling cannot extend an existing deadline. Existing
+  games and places keep their terms. Newly accepted players receive a deadline
+  email, then at most one reminder for that deadline during its final ten
+  minutes (not immediately after the first email). When expiry actually
+  releases a place, both the player and host receive a notice; the booking
+  remains the host's responsibility. Queued due/reminder messages are checked
+  again before delivery, suppressing obsolete deadlines and paid/cancelled
+  bookings. The four account languages and existing email outbox are reused.
+  Do not enable until venue settings, pre-join disclosures, reservation-generation
+  fencing, duplicate-payment safeguards and integration tests are complete.
 - **A court already paid in full takes no shares** (B113, the owner's decision
   of 11 December 2026: the venue-direct model is kept, and with no supported
   way to settle a share once the court is paid, paid participation is
