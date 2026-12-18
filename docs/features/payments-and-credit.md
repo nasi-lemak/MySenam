@@ -297,6 +297,8 @@ running booking software and running a payments business.
 
 ### Settlement checks
 
+For staged converted recruitment bookings, incomplete/mismatched/wrong-currency receipt evidence leaves the payment pending, with its requested amount clearly labelled in Payments to check and no inferred refund liability. New pages for the same booking are blocked pending reliable evidence. A correct later report settles under the normal amount/expiry rules. The return page describes fully refundable payments as refunds, not successful court confirmation. The one-time converted checkout extension allows a short retry (up to 35 minutes total, capped at the original resale deadline); ordinary payments retain the prior extension.
+
 A report that a payment page was paid is believed for the amount the page asked for,
 never on its own (audit C19 and C18, [ADR 0065](../architecture/decisions/0065-a-payment-is-settled-for-the-amount-the-gateway-took-and-never-into-a-lapsed-hold.md);
 `src/lib/payment-settlement.ts`, `settleBill` in `src/lib/payments.ts`; migration 0316).

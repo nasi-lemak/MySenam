@@ -39,7 +39,7 @@ import { venueTax } from "./tax";
 import { clockValue, said, withPhrase, type StaffText } from "./staff-text";
 import { cancelPolicy, struckOut, type OnlineRefunds } from "./cancel-policy";
 import { activateVoucher, pendingVoucher, sendVoucher, type Voucher, type VoucherInput } from "./vouchers";
-import { alertPaymentToCheck, assessSettlement, fromMinor, ISSUE_ENGLISH, logSettlement, recordReceived, toMinor, type Assessment, type SettlementIssue } from "./payment-settlement";
+import { alertPaymentToCheck, assessSettlement, clearResolvedPaymentEvidenceAlert, fromMinor, ISSUE_ENGLISH, logSettlement, recordReceived, toMinor, type Assessment, type SettlementIssue } from "./payment-settlement";
 
 /**
  * Paying for a booking online, into the venue's own account.
@@ -378,6 +378,8 @@ export interface OnlinePayment {
    */
   settlementIssue?: SettlementIssue;
   billedAmount?: number;
+  /** Converted booking checkout, even if the booking link was erased. */
+  recruitmentCheckout?: true;
   /** The pass a payment for one issued (lib/pass-purchases.ts). */
   pass?: { code: string; name: string; venueId: number; venueName: string; expiresOn: string; holderName: string | null };
 }
@@ -446,6 +448,7 @@ async function toPayment(r: PaymentRow): Promise<OnlinePayment> {
     ...(r.addon_purchase_id ? { addonPurchaseId: r.addon_purchase_id } : {}),
     ...(r.pass_id ? { pass: await passSummary(r.pass_id) } : {}),
     ...(r.settlement_issue ? { settlementIssue: r.settlement_issue } : {}),
+    ...(r.recruitment_checkout === 1 ? { recruitmentCheckout: true as const } : {}),
     ...(r.billed_amount != null ? { billedAmount: Number(r.billed_amount) } : {}),
   };
 }
@@ -561,7 +564,10 @@ export async function startBookingPayment(input: {
   // page closes when the hold does; one opened earlier is used again only
   // while it has time left.
   const held = due.some((b) => b.holdUntil);
-  if (held) {
+  if (recruitment && await getDb().prepare(`SELECT 1 FROM online_payments p JOIN online_payment_bookings pb ON pb.payment_id = p.id
+    WHERE pb.booking_id = ? AND p.recruitment_checkout = 1 AND p.status = 'pending' AND p.settlement_issue IS NOT NULL LIMIT 1`).get(ids[0]))
+    return { ok: false, error: "A previous payment for this booking is awaiting verification. Check its status before paying again.", status: 409 };
+  if (held || recruitment) {
     // Only staged recruitment conversions have this hard resale cutoff.
     // A gateway page needs its ordinary full payment window (Stripe's
     // minimum is 30 minutes). Don't open a fresh page that outlasts the
@@ -579,6 +585,17 @@ export async function startBookingPayment(input: {
   await extendHolds(ids);
   const reusable = await pendingPaymentFor(ids, charge, held ? PAYMENT_PAGE_MINUTES - 5 : 23 * 60, asDeposit);
   if (reusable) return { ok: true, url: reusable.url, amount: charge, reused: true };
+  // Recheck after the one-time extension; no fresh page on a stale hold,
+  // different amount, or an already settled/cancelled converted booking.
+  if (recruitment) {
+    const current = await getDb().prepare(`SELECT status, payment_status, hold_until, released_unpaid, total_price::float AS total_price,
+      shares_paid::float AS shares_paid, deposit_paid::float AS deposit_paid FROM bookings WHERE id = ?`).get(ids[0]) as
+      { status: string; payment_status: string; hold_until: string | null; released_unpaid: number; total_price: number; shares_paid: number; deposit_paid: number } | undefined;
+    if (!current || current.status !== "confirmed" || current.payment_status !== "unpaid" || Number(current.released_unpaid) === 1 ||
+        !!current.hold_until !== held || toMinor(current.total_price - current.shares_paid) !== toMinor(amount) || (asDeposit && current.deposit_paid > 0) ||
+        (await recruitmentPaymentWindow(ids)) !== "normal")
+      return { ok: false, error: "This booking or its payment window changed. Refresh before paying.", status: 409 };
+  }
 
   const first = due[0];
   const court = (await getCourt(first.courtId))!;
@@ -702,23 +719,55 @@ export async function settleBill(result: PaymentResult): Promise<Settled | null>
   // A signed return whose amount could not be confirmed: nothing to apply, and nothing to let go either. Only the callback decides.
   if (result.unconfirmed) return { payment: await toPayment(row), newlyPaid: [] };
   const converted = row.recruitment_checkout === 1;
-  // An amount-less paid observation cannot confirm a converted booking.
-  // Await gateway confirmation; explicit mismatches still use the existing check.
-  if (converted && !result.mismatch &&
-      (!Number.isSafeInteger(result.billedMinor) || !Number.isSafeInteger(result.receivedMinor) ||
-       (result.receivedMinor ?? -1) < 0 || !result.currency))
-    return { payment: await toPayment(row), newlyPaid: [] };
+  // Neither a mismatched collection nor a missing/invalid/wrong-currency
+  // amount is evidence that THIS venue received local money. Keep the bill
+  // pending and visible for reconciliation; never infer a refundable sum.
+  if (converted) {
+    const issue = result.mismatch ?? (result.currency && result.currency.toUpperCase() !== region().currency.code ? "currency" :
+      (!Number.isSafeInteger(result.billedMinor) || (result.billedMinor ?? 0) <= 0 ||
+       !Number.isSafeInteger(result.receivedMinor) || (result.receivedMinor ?? 0) <= 0 || !result.currency ? "unverified" : null));
+    if (issue) {
+      // An amount-less repeat after a valid settlement is not new evidence.
+      if (row.status === "pending" || result.mismatch || issue === "currency")
+        await flagConvertedEvidence(row, issue);
+      return { payment: await reread(row.id), newlyPaid: [] };
+    }
+    if (row.status === "paid") {
+      // A later contradictory report must be investigated, never silently
+      // rewrite a previously allocated amount or create another refund.
+      if (result.billedMinor !== toMinor(row.billed_amount ?? row.amount))
+        await flagConvertedEvidence(row, "bill_amount");
+      else if (row.received_amount != null && result.receivedMinor !== toMinor(row.received_amount))
+        await flagConvertedEvidence(row, result.receivedMinor! < toMinor(row.received_amount) ? "short_after_settled" : "unverified");
+      return { payment: await reread(row.id), newlyPaid: [] };
+    }
+  }
   const check = assessSettlement(converted ? { amount: row.billed_amount ?? row.amount } : row, result);
   const applied = row.status === "paid";
-  if (check.kind === "hold" && !applied && (await holdUnapplied(row, result, check)))
-    return { payment: await toPayment((await getDb().prepare("SELECT * FROM online_payments WHERE id = ?").get(row.id)) as PaymentRow), newlyPaid: [] };
+  if (check.kind === "hold" && !applied && (await holdUnapplied(row, result, check))) {
+    if (converted && row.venue_id !== null && row.settlement_issue) await clearResolvedPaymentEvidenceAlert(row.id, row.venue_id, true).catch((err) => console.error("[mysenam] refreshing resolved payment evidence alert failed:", err));
+    return { payment: await reread(row.id), newlyPaid: [] };
+  }
   const settled = await settleOnce(result, check);
   // Written down once, under the guard that nothing was recorded: a repeat, or a redirect after the callback, adds nothing.
   if (!converted) await recordReceived(row, check, applied || check.kind === "hold");
+  else if (row.venue_id !== null) await clearResolvedPaymentEvidenceAlert(row.id, row.venue_id, !!row.settlement_issue).catch((err) => console.error("[mysenam] clearing resolved payment evidence alert failed:", err));
   // Converted payments have already recorded the observation and any liability
   // atomically. A later inconsistent report needs human reconciliation, not a
   // second automatic allocation or change to the amount already held.
   return settled;
+}
+
+/** Record uncertainty without making up money or changing a booking. */
+async function flagConvertedEvidence(row: PaymentRow, issue: SettlementIssue): Promise<void> {
+  const done = await getDb().prepare(`UPDATE online_payments SET settlement_issue = ?, settlement_issue_at = datetime('now'),
+      settlement_reviewed_at = NULL, settlement_reviewed_by = NULL, settlement_review_note = NULL
+    WHERE id = ? AND recruitment_checkout = 1 AND ((status = 'pending' AND settlement_issue IS DISTINCT FROM ?) OR (status = 'paid' AND ? AND settlement_issue IS NULL))`)
+    .run(issue, row.id, issue, row.status === "paid");
+  if (done.changes !== 1) return;
+  await logSettlement(row.venue_id, `Converted payment ${row.id} (${row.bill_id}) needs evidence reconciliation (${issue}); no automatic change to received money or refund liability.`)
+    .catch((err) => console.error("[mysenam] recording converted evidence issue failed:", err));
+  await alertPaymentToCheck(row.id);
 }
 
 /**
@@ -733,6 +782,8 @@ async function holdUnapplied(row: PaymentRow, result: PaymentResult, check: Extr
   const db = getDb();
   const receivedMinor = check.receivedMinor;
   // What is treated as received: what the gateway said; failing that what the bill is said to be for; failing that what was asked.
+  // Converted callers must have verified positive local-currency evidence.
+  if (row.recruitment_checkout === 1 && (receivedMinor === null || !Number.isSafeInteger(receivedMinor) || receivedMinor <= 0)) return false;
   const kept = fromMinor(receivedMinor ?? result.billedMinor ?? toMinor(row.amount));
   let held = false;
   await db.transaction(async () => {
@@ -741,7 +792,8 @@ async function holdUnapplied(row: PaymentRow, result: PaymentResult, check: Extr
       .prepare(
         `UPDATE online_payments
             SET status = 'paid', paid_at = datetime('now'), received_amount = ?, billed_amount = amount, amount = ?, refund_due = ?,
-                settlement_issue = ?, settlement_issue_at = datetime('now')
+                settlement_issue = ?, settlement_issue_at = datetime('now'),
+                settlement_reviewed_at = NULL, settlement_reviewed_by = NULL, settlement_review_note = NULL
           WHERE id = ? AND status = 'pending'`
       )
       .run(receivedMinor === null ? null : fromMinor(receivedMinor), kept, kept, check.issue, row.id);
@@ -1084,7 +1136,9 @@ async function settleOnce(result: PaymentResult, check?: Assessment): Promise<Se
     convertedOver = false;
     lostConversion = false;
     const claimed = await db
-      .prepare("UPDATE online_payments SET status = 'paid', paid_at = ? WHERE id = ? AND status = 'pending'")
+      .prepare(converted ? `UPDATE online_payments SET status = 'paid', paid_at = ?, settlement_issue = NULL, settlement_issue_at = NULL,
+          settlement_reviewed_at = NULL, settlement_reviewed_by = NULL, settlement_review_note = NULL WHERE id = ? AND status = 'pending'`
+        : "UPDATE online_payments SET status = 'paid', paid_at = ? WHERE id = ? AND status = 'pending'")
       .run(paidAt, row.id);
     if (claimed.changes === 0) return;
 

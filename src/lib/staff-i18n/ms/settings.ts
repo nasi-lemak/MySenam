@@ -849,6 +849,7 @@ const ms: Record<keyof typeof en, string> = {
   "recruit.queueLoadError": "Senarai semasa tidak dapat disahkan. Muat semula sebelum membuat keputusan lain.",
   "recruit.loading": "Memuatkan permintaan…",
   "recruit.admissionsPaused": "Permintaan dan kelulusan mencari pemain baharu dijeda. Pegangan sedia ada boleh dilepaskan atau diselesaikan oleh penganjur; bayaran dan bayaran balik biasa diteruskan.",
+  "hd1.chk.evidencePending": "Diminta {asked}; penerimaan wang belum disahkan. Semak gerbang sebelum kutipan atau bayaran balik. Item ini kekal terbuka sehingga bukti gerbang yang boleh dipercayai diterima.",
 };
 
 export default ms;

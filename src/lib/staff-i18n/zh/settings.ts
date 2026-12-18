@@ -849,6 +849,7 @@ const zh: Record<keyof typeof en, string> = {
   "recruit.queueLoadError": "无法核实当前招募列表。请刷新后再处理。",
   "recruit.loading": "正在加载请求…",
   "recruit.admissionsPaused": "新的招募请求和审批已暂停。已有临时留场可解除或由组织者完成预订；正常付款与退款继续处理。",
+  "hd1.chk.evidencePending": "请求金额 {asked}；尚未核实到账。请先核查支付网关，再收款或退款。此项目将保留至获得可靠网关凭证。",
 };
 
 export default zh;

@@ -818,6 +818,8 @@ const MS: Record<keyof typeof account, string> = {
   "recruit.noticeInvalidated": "Permintaan atau pegangan sementara anda tidak lagi sah. Daftar masuk untuk menyemak rancangan dan pilihan yang tersedia sebelum mengatur permainan: {link}",
   "recruit.noticeExplain": "Kemas kini status boleh dihantar ke e-mel akaun anda yang disahkan. Kumpulan anda tidak akan menerima notis peribadi ini.",
   "recruit.admissionsPaused": "Permintaan dan kelulusan untuk mencari pemain baharu dijeda. Pegangan yang telah diluluskan masih boleh diselesaikan atau dilepaskan dalam had masa asalnya.",
+  "recruit.refundTitle": "Bayaran direkodkan untuk bayaran balik",
+  "recruit.refundBody": "Keseluruhan {amount} direkodkan untuk dipulangkan atau telah dibayar balik. Halaman ini tidak mengesahkan tempahan gelanggang atau bahawa bayaran balik telah sampai kepada anda. Semak status tempahan dan bayaran balik anda.",
 };
 
 export default MS;

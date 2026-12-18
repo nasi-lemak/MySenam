@@ -503,6 +503,12 @@ Migration 0608 creates a singleton shared admission switch. The two hard code re
 
 In a hard-off build with no prior recruitment records, no customer candidate or manager queue is exposed. If a hard gate is closed without the database pause, scoped pending records can be withdrawn/declined or expire, but not approved by that build; use the shared pause for all-instance fencing and immediate pending closure. Independent-connection, concurrent pause/approval/conversion and actual payment/refund recovery checks are outstanding.
 
+### Integration hardening: converted payment evidence and retry window (staged)
+
+A signed paid observation on a converted page cannot establish funds if the gateway cannot match the account/collection or supply a positive safe integer received and billed amount in the installation's currency. Keep that page pending and visible under Payments to check (asked amount, not received); do not infer a refund, send a refund notice, mark the check complete or offer a second payment while the evidence remains incomplete. A later reliable report can settle or record its real refund liability normally, clearing or replacing the evidence-only alert. Contradictory observations after a verified settlement are flagged without changing the recorded amount or booking. A fully refundable duplicate or erased-link payment shows a refund status, not a successful confirmation, on the return page.
+
+Converted pages get up to five additional minutes on their existing one-time **30-minute** payment-page extension only to allow a short retry after a failed gateway open; the original resale deadline remains absolute and a fresh page still needs a full payment window. Recheck booking status, charge and time after the extension; never renew the extension on retries. Ordinary booking extension and settlement behavior is unchanged. Real gateway creation latency, simultaneous independent page opens and provider evidence reconciliation remain unverified; duplicate received funds must still use the existing refund path. No live activation or test execution.
+
 ## Code
 
 `src/lib/group-plans.ts` (the plan, ballots and voting modes, the date, expiry and retention),

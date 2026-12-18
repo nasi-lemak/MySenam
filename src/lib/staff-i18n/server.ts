@@ -586,6 +586,7 @@ const en = {
   "srv.work.ownerDigest": "telling the platform owners what the venues owe back at the counter",
   "srv.dig.noRecipient.alert": "Nobody could be sent the platform's daily refund summary",
   "srv.dig.noRecipient.detail": "The daily summary of counter refunds and payments to check for {day} was not sent: no platform owner account has an email address. Give a platform owner's account an address; each venue's own lists still hold everything.",
+  "srv.vis.pay.evidence": "Payment {ref} at {venue} asked for {amount}. The receipt of funds in the correct account and currency is not verified. Do not treat the requested amount as received or refundable; investigate the gateway. This item stays open until reliable evidence arrives.",
 } satisfies Record<string, string>;
 
 export default en;

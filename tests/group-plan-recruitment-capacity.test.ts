@@ -14,7 +14,7 @@ import { extendHolds, recruitmentPaymentWindow, releaseExpiredHolds, setHoldPoli
 import { markRefunded, refundsOwed, savePaymentSettings, settleBill, startBookingPayment } from "../src/lib/payments";
 import { documentFor } from "../src/lib/documents";
 import { bookingTerms } from "../src/lib/booking-terms";
-import { toMinor } from "../src/lib/payment-settlement";
+import { paymentsToCheck, reviewPayment, toMinor } from "../src/lib/payment-settlement";
 import { region } from "../src/lib/region";
 import { convertRecruitmentHold } from "../src/lib/group-plan-recruitment-checkout";
 import { linkGroupBooking } from "../src/lib/group-plan-booking";
@@ -371,6 +371,54 @@ describe("staged recruitment payment lifecycle through the ordinary booking pipe
     expect(await refundsOwed(f.venueId)).toEqual([]);
   });
 
+  it("holds mismatched, missing or foreign-currency evidence for review without inventing a refund", async () => {
+    const { f, r, open, booking } = await converted();
+    const p = await open();
+    const before = await booking();
+    const invalid = [
+      { ...p.report, mismatch: "unverified" as const, billedMinor: null, receivedMinor: null },
+      { ...p.report, mismatch: "collection" as const },
+      { ...p.report, currency: region().currency.code === "MYR" ? "SGD" : "MYR" },
+      { ...p.report, receivedMinor: -1 },
+    ];
+    for (const report of invalid) {
+      expect((await settleBill(report))?.payment).toMatchObject({ status: "pending", refundOwed: 0, amount: p.amount, recruitmentCheckout: true });
+      expect(await booking()).toEqual(before);
+    }
+    expect(await db().prepare("SELECT received_amount, refund_due::float AS refund_due FROM online_payments WHERE id = ?").get(p.id)).toMatchObject({ received_amount: null, refund_due: 0 });
+    expect(await refundsOwed(f.venueId)).toEqual([]);
+    expect(await paymentsToCheck(f.venueId, id => id)).toMatchObject([{ id: p.id, evidencePending: true, refundOwed: 0 }]);
+    expect(await reviewPayment(p.id, f.venueId, f.manager, null)).toMatchObject({ ok: false, status: 409 });
+    expect(await startBookingPayment({ codes: [r.code], phone: f.phone })).toMatchObject({ ok: false, status: 409 });
+    expect(await db().prepare("SELECT COUNT(*)::int AS n FROM online_payments WHERE venue_id = ?").get(f.venueId)).toMatchObject({ n: 1 });
+    // Reliable later evidence settles exactly once and clears the evidence-only check.
+    await settleBill(p.report);
+    await settleBill(p.report);
+    expect(await booking()).toMatchObject({ payment_status: "paid", hold_until: null });
+    expect(await paymentsToCheck(f.venueId, id => id)).toEqual([]);
+    expect(await refundsOwed(f.venueId)).toEqual([]);
+    // A later contradictory report never changes recorded funds or booking.
+    await settleBill({ ...p.report, receivedMinor: p.report.receivedMinor - 1 });
+    expect(await booking()).toMatchObject({ payment_status: "paid", hold_until: null });
+    expect(await refundsOwed(f.venueId)).toEqual([]);
+    expect(await paymentsToCheck(f.venueId, id => id)).toMatchObject([{ id: p.id, issue: "short_after_settled", refundOwed: 0 }]);
+  });
+
+  it("allows a short gateway-creation retry without renewing a converted hold or exceeding resale cutoff", async () => {
+    const { f, r, open } = await converted();
+    await db().prepare("UPDATE bookings SET hold_until = datetime('now', '+5 minutes') WHERE id = ?").run(r.bookingId);
+    vi.mocked(globalThis.fetch).mockRejectedValueOnce(new Error("transient gateway failure"));
+    expect(await startBookingPayment({ codes: [r.code], phone: f.phone })).toMatchObject({ ok: false, status: 502 });
+    const extended = await db().prepare("SELECT hold_until, hold_extended, hold_until <= recruitment_resale_deadline AS capped FROM bookings WHERE id = ?").get(r.bookingId);
+    expect(extended).toMatchObject({ hold_extended: 1, capped: true });
+    expect(await recruitmentPaymentWindow([r.bookingId])).toBe("normal");
+    const next = await open();
+    expect(next.reused).toBe(false);
+    expect(await db().prepare("SELECT hold_until, hold_extended, hold_until <= recruitment_resale_deadline AS capped FROM bookings WHERE id = ?").get(r.bookingId)).toEqual(extended);
+    expect((await open()).reused).toBe(true);
+    expect(await db().prepare("SELECT COUNT(*)::int AS n FROM online_payments WHERE venue_id = ?").get(f.venueId)).toMatchObject({ n: 1 });
+  });
+
   it("owes a late payment back once and releases the court without reviving the grant", async () => {
     const { f, r, open, booking, replay } = await converted();
     const p = await open();
@@ -456,7 +504,7 @@ describe("staged recruitment payment lifecycle through the ordinary booking pipe
     await settleBill(a.report);
     expect((await settleBill({ ...b.report, receivedMinor: b.report.receivedMinor + toMinor(3) }))?.newlyPaid).toEqual([]);
     expect(await booking()).toMatchObject({ payment_status: "paid", hold_until: null });
-    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: b.id, refundOwed: b.amount + 3 }]);
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: b.id, refundOwed: b.amount + 3, recruitmentCheckout: true }]);
   });
 
   it("keeps an applied deposit refund separate from excess and credits the sale only on ordinary cancellation", async () => {
@@ -491,6 +539,6 @@ describe("staged recruitment payment lifecycle through the ordinary booking pipe
     const before = await booking();
     expect((await settleBill({ ...p.report, receivedMinor: p.report.receivedMinor + toMinor(2) }))?.newlyPaid).toEqual([]);
     expect(await booking()).toEqual(before);
-    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: p.id, refundOwed: p.amount + 2, bookingCodes: [] }]);
+    expect(await refundsOwed(f.venueId)).toMatchObject([{ id: p.id, refundOwed: p.amount + 2, bookingCodes: [], recruitmentCheckout: true }]);
   });
 });

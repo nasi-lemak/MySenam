@@ -820,4 +820,6 @@ export default english({
   "recruit.noticeInvalidated": "Your recruitment request or temporary hold is no longer valid. Sign in to check your plan and available options before arranging play: {link}",
   "recruit.noticeExplain": "Status updates may be sent to your verified account email. Your group will not receive these private notices.",
   "recruit.admissionsPaused": "New recruitment requests and approvals are paused. An existing approved hold can still be completed or released within its original time limit.",
+  "recruit.refundTitle": "Payment recorded for refund",
+  "recruit.refundBody": "The entire {amount} is recorded for return or has already been refunded. This page does not confirm a court booking or that the refund has reached you. Check your current booking and refund status.",
 });

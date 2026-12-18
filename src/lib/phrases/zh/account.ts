@@ -803,6 +803,8 @@ const ZH: Record<keyof typeof account, string> = {
   "recruit.noticeInvalidated": "你的招募请求或临时留场已失效。请在安排活动前登录查看计划和可用选项：{link}",
   "recruit.noticeExplain": "状态更新可能发送到你已验证的账户邮箱。你的群组不会收到这些私人通知。",
   "recruit.admissionsPaused": "新的招募请求和审批已暂停。已获批准的临时留场仍可在原期限内完成付款预订或解除。",
+  "recruit.refundTitle": "付款已登记退款",
+  "recruit.refundBody": "全部 {amount} 已登记退回或已退款。此页面不确认场地预订或退款已到账。请查看当前预订及退款状态。",
 };
 
 export default ZH;

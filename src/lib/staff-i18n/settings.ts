@@ -853,6 +853,7 @@ const en = {
   "recruit.queueLoadError": "Could not verify the current recruitment queue. Refresh before another decision.",
   "recruit.loading": "Loading requests…",
   "recruit.admissionsPaused": "New recruitment requests and approvals are paused. Existing holds may be released or completed by their organiser; normal payments and refunds continue.",
+  "hd1.chk.evidencePending": "Requested {asked}; receipt of funds not verified. Check the gateway before collecting or refunding anything. This item stays open until reliable gateway evidence arrives.",
 } satisfies Record<string, string>;
 
 export default en;

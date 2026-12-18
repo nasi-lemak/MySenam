@@ -373,16 +373,16 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                   <div className="min-w-0">
                     <p className="font-medium">{ISSUE[p.issue]}</p>
                     <p className="text-xs text-slate-600">
-                      {p.billedAmount !== null && p.billedAmount !== p.amount
+                      {p.evidencePending ? t("hd1.chk.evidencePending", { asked: money(p.amount) }) : p.billedAmount !== null && p.billedAmount !== p.amount
                         ? t("hd1.chk.amounts", { received: money(p.amount), asked: money(p.billedAmount) })
                         : t("hd1.chk.received", { received: money(p.amount) })}{" "}
-                      · {p.refundOwed > 0 ? t("hd1.chk.owed", { amount: money(p.refundOwed) }) : t("hd1.chk.noneOwed")} · {p.payerName ?? ""} {p.payerPhone ?? ""} ·{" "}
+                      · {!p.evidencePending && (p.refundOwed > 0 ? t("hd1.chk.owed", { amount: money(p.refundOwed) }) : t("hd1.chk.noneOwed"))} · {p.payerName ?? ""} {p.payerPhone ?? ""} ·{" "}
                       {p.bookingCodes.length > 0 ? <span className="font-mono">{p.bookingCodes.join(", ")}</span> : (PURPOSES[p.purpose] ?? p.purpose)} · {p.providerName}{" "}
                       <span className="font-mono">{p.billId}</span>
                     </p>
-                    <p className={`text-xs ${p.contact === "verified" ? "text-slate-500" : "font-medium text-red-800"}`}>{CONTACT[p.contact]}</p>
+                    {!p.evidencePending && <p className={`text-xs ${p.contact === "verified" ? "text-slate-500" : "font-medium text-red-800"}`}>{CONTACT[p.contact]}</p>}
                   </div>
-                  <button
+                  {!p.evidencePending && <button
                     disabled={busy}
                     onClick={async () => {
                       const note = await askText({
@@ -398,7 +398,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
                     className="rounded-md border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-900 hover:bg-red-100 disabled:opacity-50"
                   >
                     {t("hd1.chk.markChecked")}
-                  </button>
+                  </button>}
                 </div>
               </li>
             ))}

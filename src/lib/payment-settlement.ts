@@ -92,11 +92,12 @@ export async function alertPaymentToCheck(paymentId: number): Promise<void> {
     const db = getDb();
     const p = (await db
       .prepare(
-        `SELECT p.id, p.bill_id, p.venue_id, p.settlement_issue AS issue, p.amount::float AS amount, GREATEST(p.refund_due - p.refunded, 0)::float AS owed, v.name AS venue
+        `SELECT p.id, p.bill_id, p.venue_id, p.settlement_issue AS issue, p.amount::float AS amount, GREATEST(p.refund_due - p.refunded, 0)::float AS owed, v.name AS venue,
+                (p.recruitment_checkout = 1 AND p.status = 'pending') AS evidence_pending
            FROM online_payments p JOIN venues v ON v.id = p.venue_id
           WHERE p.id = ? AND p.purpose NOT IN ('invoice', 'pack') AND p.settlement_issue IS NOT NULL AND p.settlement_reviewed_at IS NULL`
       )
-      .get(paymentId)) as { id: number; bill_id: string; venue_id: number; issue: SettlementIssue; amount: number; owed: number; venue: string } | undefined;
+      .get(paymentId)) as { id: number; bill_id: string; venue_id: number; issue: SettlementIssue; amount: number; owed: number; venue: string; evidence_pending: boolean } | undefined;
     if (!p) return;
     const key = `${PAYMENT_CHECK_KEY}${p.id}`;
     if (await db.prepare("SELECT 1 AS yes FROM system_alerts WHERE key = ?").get(key)) return;
@@ -115,7 +116,7 @@ export async function alertPaymentToCheck(paymentId: number): Promise<void> {
       await raiseAlert(manyKey, said("srv.vis.pay.many.s", { venue: p.venue }), englishOf(detail), [detail]);
       return;
     }
-    const detail = said("srv.vis.pay.d", {
+    const detail = p.evidence_pending ? said("srv.vis.pay.evidence", { ref: p.bill_id, amount: money(p.amount), venue: p.venue }) : said("srv.vis.pay.d", {
       ref: p.bill_id,
       amount: money(p.amount),
       venue: p.venue,
@@ -125,6 +126,19 @@ export async function alertPaymentToCheck(paymentId: number): Promise<void> {
     await raiseAlert(key, said("srv.vis.pay.s", { venue: p.venue }), englishOf(detail), [detail]);
   } catch (err) {
     console.error(`[mysenam] could not raise the alert for payment ${paymentId} to check:`, err instanceof Error ? err.message : "unknown error");
+  }
+}
+
+/** A later valid report cleared an evidence-only check. Never clear an
+ * outstanding settlement issue (underpaid, overpaid, late or inconsistent). */
+export async function clearResolvedPaymentEvidenceAlert(paymentId: number, venueId: number, hadEvidenceIssue = false): Promise<void> {
+  const row = await getDb().prepare("SELECT settlement_issue, settlement_reviewed_at FROM online_payments WHERE id = ? AND venue_id = ? AND recruitment_checkout = 1 AND status = 'paid'").get(paymentId, venueId) as { settlement_issue: SettlementIssue | null; settlement_reviewed_at: string | null } | undefined;
+  if (!row) return;
+  if (!row.settlement_issue) await clearPaymentCheckAlert(paymentId, venueId);
+  else if (hadEvidenceIssue && !row.settlement_reviewed_at) {
+    // Replace the old evidence-only alert with the actual settlement issue.
+    await clearPaymentCheckAlert(paymentId, venueId);
+    await alertPaymentToCheck(paymentId);
   }
 }
 
@@ -238,6 +252,8 @@ export interface PaymentToCheck {
    */
   contact: "verified" | "unverified" | "none";
   payerTold: boolean;
+  /** A converted bill with no verified local receipt; amount is asked, not received. */
+  evidencePending?: boolean;
 }
 
 interface CheckRow {
@@ -255,6 +271,7 @@ interface CheckRow {
   provider: string;
   at: string;
   told: string | null;
+  evidence_pending: boolean;
 }
 
 /** How a payment's payer can be reached about it, by its first booking: see `PaymentToCheck.contact`. */
@@ -275,7 +292,8 @@ export async function payerContact(paymentId: number): Promise<{ bookingId: numb
 
 const CHECK_SELECT = `SELECT p.id, p.bill_id, p.venue_id, p.purpose, p.settlement_issue, p.amount::float AS amount, p.billed_amount::float AS billed_amount,
         p.refund_due::float AS refund_due, p.refunded::float AS refunded, p.payer_name, p.payer_phone, p.provider,
-        COALESCE(p.settlement_issue_at, p.paid_at, p.created_at) AS at, p.settlement_payer_told_at AS told
+        COALESCE(p.settlement_issue_at, p.paid_at, p.created_at) AS at, p.settlement_payer_told_at AS told,
+        (p.recruitment_checkout = 1 AND p.status = 'pending') AS evidence_pending
    FROM online_payments p`;
 
 async function toCheck(r: CheckRow, providerName: (id: string) => string): Promise<PaymentToCheck> {
@@ -298,6 +316,7 @@ async function toCheck(r: CheckRow, providerName: (id: string) => string): Promi
     at: String(r.at),
     contact: (await payerContact(r.id)).contact,
     payerTold: r.told !== null,
+    ...(r.evidence_pending ? { evidencePending: true } : {}),
   };
 }
 
@@ -345,10 +364,14 @@ export async function reviewPayment(
   const done = await getDb()
     .prepare(
       `UPDATE online_payments SET settlement_reviewed_at = datetime('now'), settlement_reviewed_by = ?, settlement_review_note = ?
-        WHERE id = ? AND venue_id = ? AND purpose NOT IN ('invoice', 'pack') AND settlement_issue IS NOT NULL AND settlement_reviewed_at IS NULL`
+        WHERE id = ? AND venue_id = ? AND purpose NOT IN ('invoice', 'pack') AND settlement_issue IS NOT NULL AND settlement_reviewed_at IS NULL
+          AND NOT (recruitment_checkout = 1 AND status = 'pending')`
     )
     .run(admin.id, text, paymentId, venueId);
-  if (done.changes !== 1) return { ok: false, error: "That payment is not waiting to be checked.", status: 409 };
+  if (done.changes !== 1) {
+    const evidence = await getDb().prepare("SELECT 1 FROM online_payments WHERE id = ? AND venue_id = ? AND recruitment_checkout = 1 AND status = 'pending' AND settlement_issue IS NOT NULL").get(paymentId, venueId);
+    return { ok: false, error: evidence ? "This payment still needs verified gateway evidence." : "That payment is not waiting to be checked.", status: 409 };
+  }
   const { logAction } = await import("./activity");
   await logAction(admin, { venueId, action: "payment.settlement_reviewed", detail: `Payment ${paymentId} checked${text ? `: ${text}` : ""}` });
   await clearPaymentCheckAlert(paymentId, venueId).catch((err) => console.error("[mysenam] could not clear the payment-to-check alert:", err instanceof Error ? err.message : "unknown error"));
