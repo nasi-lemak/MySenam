@@ -161,16 +161,23 @@ describe("each stage's one next action", () => {
     expect(screen.getAllByRole("button", { name: "Vote for this date" })).toHaveLength(2);
   });
 
-  it("puts sending the link first, counts one player as one, and marks the date voted for in words", () => {
+  it("puts sending the link first, shows only a headcount the organiser chose, and marks the date voted for in words", () => {
     const { container } = show(plan({ voted: 0, choices: { ...plan().choices, people: 1 } }));
     const share = screen.getByRole("link", { name: "Share on WhatsApp" });
     const firstDate = screen.getAllByRole("heading", { level: 2 })[0];
     expect(share.compareDocumentPosition(firstDate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(container.textContent).toContain("1 player");
-    expect(container.textContent).not.toContain("1 players");
+    // 1 is the search's "not asked" (B300): no "1 player" the organiser never chose.
+    expect(container.textContent).not.toMatch(/\b1 player/);
     expect(screen.getByText("Your vote")).toBeTruthy();
     expect(screen.getByText(/^You voted for .*1 Mar.*You can change your vote/)).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Vote for this date" })).toHaveLength(1);
+  });
+
+  it("shows a headcount the organiser chose, and the plan's own name above its sport (B300)", () => {
+    const { container } = show(plan({ name: "Thursday crew", choices: { ...plan().choices, people: 4 } }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Thursday crew");
+    expect(container.textContent).toContain("4 players");
+    expect(container.textContent).toMatch(/Badminton/);
   });
 
   it("organiser, date picked: find a court is the primary action, and a booking made first can still be shown", () => {

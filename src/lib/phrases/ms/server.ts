@@ -299,6 +299,7 @@ const MS: Record<keyof typeof server, string> = {
   "poll.goneBody": "Pelan tamat sehari selepas tarikh terakhirnya, atau pautan mungkin tersalah taip. Minta pautan baharu daripada penganjur, atau cari gelanggang sendiri.",
   "poll.goneTitle": "Pelan ini tidak lagi tersedia",
   "poll.organisedEmpty": "Pelan yang anda mulakan daripada carian gelanggang dipaparkan di sini sehingga sehari selepas tarikh terakhirnya.",
+  "poll.startOne": "Mulakan pelan daripada masa gelanggang: pilih sukan dan hari, kemudian Cipta undian tarikh di bawah senarai masa.",
   "poll.organisedPlans": "Pelan yang anda anjurkan",
   "intent.title": "Jom Jadikan Kenyataan",
   "intent.homeLink": "Tak pasti nak tempah apa? Jom Jadikan Kenyataan: cari permainan, kelas atau gelanggang sekali gus",

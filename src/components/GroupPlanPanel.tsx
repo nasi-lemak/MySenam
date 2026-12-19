@@ -213,9 +213,11 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
   return (
     <section className="mx-auto max-w-2xl min-w-0 space-y-4 py-4 break-words">
       {confirmDialog}
-      <h1 className="text-2xl font-bold">{t("poll.title", { sport })}</h1>
+      {/* The organiser's own name, where they gave one, so two plans can be told apart (B300). */}
+      <h1 className="text-2xl font-bold">{plan.name || t("poll.title", { sport })}</h1>
       <p className="text-sm text-slate-700">
-        {[choices.area, hours(choices.fromHour, choices.toHour), t.plural("poll.players", choices.people)].filter(Boolean).join(" · ")}
+        {/* A headcount only where the organiser chose one in the search: 1 is "not asked" (app/search/search-address.ts), never shown as "1 player". */}
+        {[plan.name ? t("poll.title", { sport }) : null, choices.area, hours(choices.fromHour, choices.toHour), choices.people > 1 ? t.plural("poll.players", choices.people) : null].filter(Boolean).join(" · ")}
       </p>
       {plan.revision > 0 && stage !== "over" && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t(stage === "booked" ? "poll.replacementConfirmed" : "poll.replacementPending")}</p>

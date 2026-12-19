@@ -4,6 +4,9 @@ import { isActiveActivity } from "./activity-registry";
 import { getDb, withTransaction } from "./db";
 import { addDays, isBookableDate, isPastSlot, isValidDateString, slotStartsAt } from "./time";
 import { CLOSE_HOUR, MAX_VENUE_AHEAD_DAYS, OPEN_HOUR } from "./types";
+import { cleanTitle } from "./game-details";
+import { PLAN_NAME_MAX } from "./plan-name";
+import { contactDetail } from "./messages";
 
 export const PLAN_VOTER_COOKIE = "mysenam_plan_voter";
 /** The browser's ballot id outlives any plan it votes in: the furthest date a plan may hold, the day after, and a week. */
@@ -26,14 +29,29 @@ export function planExpiry(dates: string[]): Date {
 }
 
 type SharedChoices = Pick<SearchChoices, "sport" | "area" | "fromHour" | "toHour" | "minutes" | "people">;
-interface PlanInput { choices: SharedChoices; dates: string[] }
-interface PlanRow { owner_id: number; choices: string; dates: string; closed: boolean; selected_option: number | null; linked: boolean; recovery_revision: number; poll_revision: number; voting: PlanVoting }
+interface PlanInput { choices: SharedChoices; dates: string[]; name?: string }
+interface PlanRow { owner_id: number; choices: string; dates: string; closed: boolean; selected_option: number | null; linked: boolean; recovery_revision: number; poll_revision: number; voting: PlanVoting; name: string | null }
+
+export { PLAN_NAME_MAX };
+
+/**
+ * Why a plan's name cannot be kept, or null: optional, one line of plain text (lib/game-details.ts cleanTitle), at most
+ * PLAN_NAME_MAX characters, and, since anybody with the link reads it, no phone number or email address (B300).
+ */
+export function planNameRefusal(raw: unknown): "PLAN_NAME_LONG" | "PLAN_NAME_CONTACT" | null {
+  if (raw === undefined || raw === null) return null;
+  const name = cleanTitle(raw);
+  if (typeof raw !== "string" || (name ?? "").length > PLAN_NAME_MAX) return "PLAN_NAME_LONG";
+  return name && contactDetail(name) ? "PLAN_NAME_CONTACT" : null;
+}
 
 /** Whether this viewer may vote now: a casual poll takes anybody; a verified one a signed-in account with a confirmed email. */
 export type PlanVoteAccess = "yes" | "signIn" | "confirmEmail";
 
 export interface GroupPlanView {
   id: string;
+  /** The organiser's own name for it, if they gave one (B300). */
+  name?: string | null;
   choices: SharedChoices;
   options: { date: string; votes: number; path: string; past: boolean }[];
   closed: boolean;
@@ -69,21 +87,23 @@ function integer(value: unknown, low: number, high: number): value is number {
 }
 
 export function readPlanInput(body: Record<string, unknown>): PlanInput | null {
-  const { sport, area, fromHour, toHour, minutes, people, dates } = body;
+  const { sport, area, fromHour, toHour, minutes, people, dates, name } = body;
+  if (planNameRefusal(name)) return null;
   if (!isActiveActivity(sport) || typeof area !== "string" || area.trim().length > 80 ||
     !integer(fromHour, OPEN_HOUR, CLOSE_HOUR - 2) || !integer(toHour, fromHour, CLOSE_HOUR - 1) ||
     typeof minutes !== "number" || !DURATIONS.includes(minutes) || !integer(people, 1, MOST_PEOPLE) ||
     !Array.isArray(dates) || dates.length < 2 || dates.length > 3 || new Set(dates).size !== dates.length ||
     !dates.every((date): date is string => typeof date === "string" && isValidDateString(date) &&
       addDays(date, 0) === date && isBookableDate(date, undefined, MAX_VENUE_AHEAD_DAYS) && !isPastSlot(date, toHour))) return null;
-  return { choices: { sport, area: area.trim(), fromHour, toHour, minutes, people }, dates: [...dates].sort() };
+  const named = cleanTitle(name);
+  return { choices: { sport, area: area.trim(), fromHour, toHour, minutes, people }, dates: [...dates].sort(), ...(named ? { name: named } : {}) };
 }
 
-export async function createGroupPlan(ownerId: number, { choices, dates }: PlanInput) {
+export async function createGroupPlan(ownerId: number, { choices, dates, name }: PlanInput) {
   const id = newPlanToken();
   await getDb().prepare(
-    "INSERT INTO group_plans (id, owner_id, choices, dates, expires_at) VALUES (?, ?, ?, ?, ?::timestamptz)"
-  ).run(id, ownerId, JSON.stringify(choices), JSON.stringify(dates), planExpiry(dates).toISOString());
+    "INSERT INTO group_plans (id, owner_id, choices, dates, expires_at, name) VALUES (?, ?, ?, ?, ?::timestamptz, ?)"
+  ).run(id, ownerId, JSON.stringify(choices), JSON.stringify(dates), planExpiry(dates).toISOString(), name ?? null);
   return id;
 }
 
@@ -101,7 +121,7 @@ export async function groupPlan(id: string, userId: number | null, voter?: strin
   // The ballot count and the caller's choice come from the same snapshot; the caller's ballot is looked for by the
   // key of the plan's own mode, so a browser's casual key never reads as an account's verified one or the reverse.
   const db = getDb();
-  const rows = await db.prepare(`SELECT p.owner_id, p.choices, p.dates, p.closed_at IS NOT NULL AS closed, p.selected_option, p.booking_linked_at IS NOT NULL AS linked, p.recovery_revision, p.poll_revision, p.voting,
+  const rows = await db.prepare(`SELECT p.owner_id, p.choices, p.dates, p.closed_at IS NOT NULL AS closed, p.selected_option, p.booking_linked_at IS NOT NULL AS linked, p.recovery_revision, p.poll_revision, p.voting, p.name,
       v.option_index, COUNT(v.option_index)::int AS n,
       COALESCE(bool_or(v.voter_key = CASE WHEN p.voting = 'verified' THEN ? ELSE ? END), false) AS mine,
       EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.email_confirmed_at IS NOT NULL) AS confirmed
@@ -115,7 +135,7 @@ export async function groupPlan(id: string, userId: number | null, voter?: strin
   const dates = JSON.parse(row.dates) as string[];
   const canVote: PlanVoteAccess = row.voting === "casual" ? "yes" : userId === null ? "signIn" : row.confirmed ? "yes" : "confirmEmail";
   return {
-    id, choices, closed: row.closed, selected: row.selected_option, linked: row.linked, revision: row.recovery_revision, pollRevision: row.poll_revision, owner: userId === row.owner_id,
+    id, name: row.name ?? null, choices, closed: row.closed, selected: row.selected_option, linked: row.linked, revision: row.recovery_revision, pollRevision: row.poll_revision, owner: userId === row.owner_id,
     voted: rows.find(r => r.mine)?.option_index ?? null, voting: row.voting, canVote,
     options: dates.map((date, index) => ({
       date, votes: rows.find(r => r.option_index === index)?.n ?? 0, past: isPastSlot(date, choices.toHour),

@@ -307,6 +307,7 @@ export default english({
   "poll.goneBody": "A plan ends the day after its last date, or the link may be mistyped. Ask the organiser for a new link, or search for a court yourself.",
   "poll.goneTitle": "This plan is no longer available",
   "poll.organisedEmpty": "Plans you start from a court search appear here until the day after their last date.",
+  "poll.startOne": "Start a plan from court times: choose a sport and a day, then Create a date poll under the times.",
   "poll.organisedPlans": "Plans you organise",
   "intent.title": "Make It Happen",
   "intent.homeLink": "Not sure what to book? Make It Happen finds a game, class or court at once",

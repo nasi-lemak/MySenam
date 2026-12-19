@@ -289,6 +289,7 @@ const ZH: Record<keyof typeof server, string> = {
   "poll.goneBody": "计划在其最后一个日期的第二天结束，也可能是链接有误。请向组织者索取新链接，或自己搜索场地。",
   "poll.goneTitle": "此计划已不可用",
   "poll.organisedEmpty": "您从场地搜索发起的计划会显示在这里，直到其最后一个日期的第二天。",
+  "poll.startOne": "从场地时段开始一个计划：选择运动和日期，然后在时段下方点“创建日期投票”。",
   "poll.organisedPlans": "您组织的计划",
   "intent.title": "让运动成行",
   "intent.homeLink": "不确定订什么？让运动成行：一次帮你找球局、课程或场地",
