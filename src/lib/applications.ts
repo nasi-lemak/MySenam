@@ -825,6 +825,11 @@ export async function listApplications(limit = 100): Promise<VenueApplication[]>
   return applications;
 }
 
+/** Venues waiting for the platform owner's decision to go live: the panel's *Going live (n waiting)*, for *Today*'s line (B318). */
+export async function countWaitingApplications(): Promise<number> {
+  return ((await getDb().prepare("SELECT COUNT(*)::int AS n FROM venue_applications WHERE status = 'pending'").get()) as { n: number }).n;
+}
+
 /** Businesses setting a venue up that has not asked to go live yet. */
 export async function countDrafts(): Promise<number> {
   return (

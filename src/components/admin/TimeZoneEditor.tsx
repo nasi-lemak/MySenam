@@ -6,6 +6,7 @@ import type { ZoneSettings } from "@/lib/zones";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
+import { useOpenAdvancedIf } from "./AdvancedSettings";
 
 /**
  * Which time zone a venue's courts keep. Worked out from its map pin unless a
@@ -17,6 +18,8 @@ export function TimeZoneEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useAnnounce(error);
+  // A zone a manager chose: under *Advanced*, open (B321).
+  useOpenAdvancedIf(settings?.chosen === true && settings.options.length > 1);
 
   useEffect(() => {
     setSettings(null);

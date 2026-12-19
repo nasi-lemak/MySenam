@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
 import { cancelPolicy, setCancelPolicy } from "@/lib/cancel-policy";
 import { logFromRequest } from "@/lib/activity";
+import { gatewayFor, offeredGateways } from "@/lib/gateways";
+import { venueAccount } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -13,11 +15,23 @@ async function venueOf(req: NextRequest, raw: unknown) {
   return denyVenue(admin, venueId) ?? venueId;
 }
 
-/** `?venueId` → what a late cancellation or a no-show costs at the venue. */
+/**
+ * The gateway the venue has connected, or else those the install lets it connect (lib/gateways), by whether they refund
+ * through their own API: the settings offer "refund it straight away" only through one that does, and say which leave it to
+ * staff (B320).
+ */
+async function refundGateways(venueId: number): Promise<{ through: string[]; byHand: string[] }> {
+  const account = await venueAccount(venueId);
+  const connected = account ? gatewayFor(account.provider) : null;
+  const usable = connected ? [connected] : offeredGateways();
+  return { through: usable.filter((g) => g.refund).map((g) => g.name), byHand: usable.filter((g) => !g.refund).map((g) => g.name) };
+}
+
+/** `?venueId` → what a late cancellation or a no-show costs at the venue, and which gateways it can use refund on their own. */
 export async function GET(req: NextRequest) {
   const venueId = await venueOf(req, req.nextUrl.searchParams.get("venueId"));
   if (venueId instanceof NextResponse) return venueId;
-  return NextResponse.json({ policy: await cancelPolicy(venueId) });
+  return NextResponse.json({ policy: await cancelPolicy(venueId), refunds: await refundGateways(venueId) });
 }
 
 /** `{ venueId, lateKeep, giveBack, strikeLimit, strikeDays, onlineRefunds }`; null turns lateKeep and strikeLimit off; giveBack left out stays as it is. */

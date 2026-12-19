@@ -368,6 +368,7 @@ first); none is invented, and none is ever saved by the journey.
 | `entry` | resources | climbing, bouldering or a gym floor with places, or a gym or climbing business; done once a resource takes entries, else optional | Link to Courts & rates (booking rules) |
 | `prices` | pricing | always; waits for a court | **Runs** `PATCH /api/admin/courts/:id` for each court's rates, from now; read-only where the venue has bookings, which are pointed to `price-dates` |
 | `peak-hours` | pricing | always; waits for a court | **Runs** `PeakHoursEditor` (`/api/admin/peak-rules`, `/holidays`) and shows the example price |
+| `holidays` | pricing | always; optional, done once holidays to come are listed (the checklist's step too) | **Runs** `PeakHoursEditor`, its *Fill in* starting on the state the venue's address names |
 | `price-dates` | pricing | rates or hours scheduled, or the venue has bookings | **Runs** `CourtChangesFromDate` and `HoursFromDate` (ADR 0027) |
 | `discounts` | pricing | concessions or promo codes exist, or discounts wanted | Link to Courts & rates |
 | `booking-rules` | policies | always; waits for a court | **Runs** `BookingPolicyEditor` (`/api/admin/booking-policies`) with an example of what cleaning time does to the next time offered |
@@ -436,8 +437,8 @@ not an item of its own summary.
 
 There is one list of setup steps. `setupSteps` (`src/lib/setup-steps.ts`)
 takes a venue's facts and gives each of the checklist's steps (courts, details,
-the test booking, the cancellation review, online payment, photos and what the
-counter sells) whether it is needed and whether it is done; `venueSetup`
+the test booking, the cancellation review, online payment, photos, the public
+holidays and what the counter sells) whether it is needed and whether it is done; `venueSetup`
 (`GET /api/admin/setup`) reads the facts from the database for the checklist,
 and the plan's steps of the same ids take theirs from the venue profile through
 the same function. Each view words them its own way: the checklist shows every
@@ -457,8 +458,10 @@ shows the checklist listing and counting the review; and
 not only on its tab: the tab opens on the checklist's venue, scrolls to the form
 and puts the cursor in its first field (`revealWhenReady` in
 `src/components/admin/reveal.ts`): *Courts & rates* on the form to add courts,
-the hours step on the venue's opening hours, online payments on that panel, and
-photos on the venue's photos. The hours step also says a venue needs its map pin
+the hours step on the venue's opening hours, online payments on that panel,
+photos on the venue's photos, and the public holidays on the holidays under the
+peak hours (its other button fills them in for the state the venue's address
+names; [public holidays](pricing.md#public-holidays)). The hours step also says a venue needs its map pin
 to go live (`goLiveStatus` asks for it, the checklist's steps do not count it)
 and its *Put it on the map* opens the pin picker under the venue's details. The
 plan's steps do the same: each step's configure target names the form it is

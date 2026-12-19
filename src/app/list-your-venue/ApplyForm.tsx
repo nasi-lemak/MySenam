@@ -42,8 +42,11 @@ const EMPTY = {
   website: "",
 };
 
-/** `paymentUnverified`: this country's online payment has not been checked against the live service, so it is said. */
-export default function ApplyForm({ paymentUnverified = false, googleDiscovery = false, reverseEnabled = false }: { paymentUnverified?: boolean; googleDiscovery?: boolean; reverseEnabled?: boolean }) {
+/**
+ * `paymentUnverified`: this country's online payment has not been checked against the live service, so it is said.
+ * `twoFactor`: managers here sign in with a code from an authenticator app as well, said before they sign up.
+ */
+export default function ApplyForm({ paymentUnverified = false, googleDiscovery = false, reverseEnabled = false, twoFactor = false }: { paymentUnverified?: boolean; googleDiscovery?: boolean; reverseEnabled?: boolean; twoFactor?: boolean }) {
   const t = useT();
   const [form, setForm] = useState(EMPTY);
   const [addressDetails, setAddressDetails] = useState<AddressDetails>({});
@@ -331,6 +334,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
             onChange={(e) => setForm((old) => ({ ...old, password: e.target.value }))}
           />
           <p className="mt-1 text-xs text-slate-500">{t("apply.passwordHint")}</p>
+          {twoFactor && <p className="mt-1 text-xs text-slate-600" data-testid="apply-two-factor">{t("apply.twoFactor")}</p>}
         </div>
         <label className="block text-sm font-medium text-slate-700">
           {t("apply.message")}

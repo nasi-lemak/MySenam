@@ -87,6 +87,8 @@ const en = {
     "Time is priced to the minute: an hour that crosses the start of peak is charged partly at each rate, unless the court's booking rules price a booking at its start time.",
   "gs.step.peak.rec":
     "Until you change them, peak prices apply on weekdays from {fromMin} to {untilMin} and all day on the weekend days. Check that these suit your venue.",
+  "gs.step.holidays.title": "Fill in the public holidays",
+  "gs.step.holidays.why": "Holidays on your list are priced like the weekend, at your peak prices. Fill in the public holidays to come for your state in one go.",
   "gs.step.priceDates.title": "Change prices or hours from a date",
   "gs.step.priceDates.why":
     "Announce a price rise or new opening hours ahead of time: customers are charged and offered the new ones from that date, and the old ones until then.",
@@ -174,6 +176,7 @@ const en = {
     "Each court has an off-peak and a peak price per hour; members can have their own prices. Time is priced to the minute. Here you can check each court's rates; a venue with bookings changes prices from a date instead, so nothing is repriced by accident.",
   "gs.more.peak-hours":
     "Choose the hours that count as peak on weekdays and on weekend days, which days are weekend days, and list holidays that are priced like the weekend. Holidays can be filled in from the public holiday list in one go; nothing is added until you press the button.",
+  "gs.more.holidays": "The public holiday calendar fills in every holiday to come: the national ones and, in Malaysia, your state's own. The state your address names is chosen to start with; choose another if it is wrong. Check the list, remove a day you open as usual, and add one of your own. Nothing is added until you press Fill in.",
   "gs.more.price-dates":
     "Set new prices or opening hours from a date you choose. Until that date today's apply; from it, bookings for that date or later use the new ones, and bookings already made keep what they were sold at. Each change can be edited or withdrawn until its date.",
   "gs.more.discounts":
@@ -340,9 +343,8 @@ const en = {
   "gs.try.done": "Done, from saved records",
   "gs.try.todo": "To do",
   "gs.try.unchecked": "Not checked by MySenam",
-  "gs.try.customer.title": "Make a test booking as a customer",
-  "gs.try.customer.body":
-    "Open your public page, pick a time and book it as a customer would. While your venue is a draft it is marked as a test, and nobody is messaged.",
+  "gs.try.customer.title": "Make a test booking from your page",
+  "gs.try.customer.body": "Open your public page, pick a time and book it. Signed in as staff, you book with the counter's form, as your front desk will; customers see their own form, with the same times and prices. While your venue is a draft it is marked as a test, and nobody is messaged.",
   "gs.try.schedule.title": "See it on the staff schedule",
   "gs.try.schedule.body": "Find it under Bookings, marked as a test. {n} test booking(s) are standing now.",
   "gs.try.price.title": "Check the price",

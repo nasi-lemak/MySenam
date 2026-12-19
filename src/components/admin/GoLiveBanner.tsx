@@ -144,7 +144,7 @@ export function GoLiveBanner({
     <TestBookingsPanel
       venueId={venueId}
       bookings={tests}
-      tip={status?.state === "live"}
+      live={status?.state === "live"}
       onDone={(said) => {
         setTestsDone(said);
         setTestsChanged((n) => n + 1);
@@ -361,7 +361,13 @@ function MoneyQuestion({ id, value, onChange }: { id: string; value: MoneyAnswer
  * clear them all or keep one as a real booking. Shown until none is left,
  * after going live too.
  */
-function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId: number; bookings: TestBooking[]; /** A live venue's has the tip; a draft's banner above it has it already. */ tip?: boolean; onDone: (said: string) => void }) {
+function TestBookingsPanel({ venueId, bookings, live = false, onDone }: {
+  venueId: number;
+  bookings: TestBooking[];
+  /** The venue is live: the panel has the tip (a draft's banner above it has it already), and nothing is said of going live (B319). */
+  live?: boolean;
+  onDone: (said: string) => void;
+}) {
   const t = useStaffT();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -417,9 +423,13 @@ function TestBookingsPanel({ venueId, bookings, tip = false, onDone }: { venueId
     <section className="rounded-xl border border-slate-300 bg-slate-50 p-4 text-sm text-slate-800">
       <p className="flex flex-wrap items-center gap-2 font-semibold">
         {t.plural("r9c.test.title", bookings.length)}
-        {tip && <HelpTip place="golive.tests" venueId={venueId} />}
+        {live && <HelpTip place="golive.tests" venueId={venueId} />}
       </p>
-      <p className="mt-1">{t("r9c.test.body")}</p>
+      {/* What holds going live is said only while there is going live to hold (B319). */}
+      <p className="mt-1" data-testid="test-bookings-body">
+        {t("r9c.test.body")}
+        {!live && ` ${t("r9c.test.goLiveHeld")}`}
+      </p>
       {imported.length > 0 && <p className="mt-1" data-testid="test-brought-across">{t("imp.testNote")}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => setOpen(!open)} className="underline">

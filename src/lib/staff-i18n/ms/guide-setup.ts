@@ -84,6 +84,8 @@ const ms: Record<keyof typeof en, string> = {
     "Masa dikenakan harga hingga ke minit: satu jam yang merentasi permulaan waktu puncak dikenakan sebahagian pada setiap kadar, melainkan peraturan tempahan gelanggang menetapkan harga tempahan pada waktu mulainya.",
   "gs.step.peak.rec":
     "Sehingga anda mengubahnya, harga puncak terpakai pada hari bekerja dari {fromMin} hingga {untilMin} dan sepanjang hari pada hujung minggu. Pastikan ini sesuai dengan pusat anda.",
+  "gs.step.holidays.title": "Isikan cuti umum",
+  "gs.step.holidays.why": "Cuti dalam senarai anda dikenakan harga seperti hujung minggu, pada harga puncak anda. Isikan cuti umum yang akan datang bagi negeri anda sekali gus.",
   "gs.step.priceDates.title": "Ubah harga atau waktu dari tarikh tertentu",
   "gs.step.priceDates.why":
     "Umumkan kenaikan harga atau waktu operasi baharu lebih awal: pelanggan dikenakan dan ditawarkan yang baharu dari tarikh itu, dan yang lama sehingga itu.",
@@ -175,6 +177,7 @@ const ms: Record<keyof typeof en, string> = {
     "Setiap gelanggang mempunyai harga luar puncak dan puncak sejam; ahli boleh mempunyai harga sendiri. Masa dikenakan harga hingga ke minit. Di sini anda boleh menyemak kadar setiap gelanggang; pusat yang mempunyai tempahan mengubah harga dari tarikh tertentu, supaya tiada apa dinilai semula secara tidak sengaja.",
   "gs.more.peak-hours":
     "Pilih waktu yang dikira puncak pada hari bekerja dan hujung minggu, hari mana ialah hujung minggu, dan senaraikan cuti yang dikenakan harga seperti hujung minggu. Cuti boleh diisi daripada senarai cuti umum sekali gus; tiada apa ditambah sehingga anda menekan butang.",
+  "gs.more.holidays": "Kalendar cuti umum mengisi setiap cuti yang akan datang: cuti kebangsaan dan, di Malaysia, cuti negeri anda sendiri. Negeri yang disebut dalam alamat anda dipilih dahulu; pilih negeri lain jika salah. Semak senarai, buang hari anda dibuka seperti biasa, dan tambah cuti anda sendiri. Tiada apa ditambah sehingga anda menekan Isi.",
   "gs.more.price-dates":
     "Tetapkan harga atau waktu operasi baharu dari tarikh yang anda pilih. Sehingga tarikh itu yang hari ini terpakai; dari tarikh itu, tempahan untuk tarikh itu atau selepasnya menggunakan yang baharu, dan tempahan yang sudah dibuat kekal pada harga ia dijual. Setiap perubahan boleh diedit atau ditarik balik sehingga tarikhnya.",
   "gs.more.discounts":
@@ -343,9 +346,8 @@ const ms: Record<keyof typeof en, string> = {
   "gs.try.done": "Selesai, daripada rekod yang disimpan",
   "gs.try.todo": "Perlu dibuat",
   "gs.try.unchecked": "Tidak disemak oleh MySenam",
-  "gs.try.customer.title": "Buat tempahan ujian sebagai pelanggan",
-  "gs.try.customer.body":
-    "Buka halaman awam anda, pilih masa dan tempah seperti pelanggan. Semasa pusat anda masih draf ia ditandakan sebagai ujian, dan tiada sesiapa dimaklumkan.",
+  "gs.try.customer.title": "Buat tempahan ujian dari halaman anda",
+  "gs.try.customer.body": "Buka halaman awam anda, pilih masa dan tempah. Apabila log masuk sebagai kakitangan, anda menempah dengan borang kaunter, seperti kaunter hadapan anda nanti; pelanggan melihat borang mereka sendiri, dengan masa dan harga yang sama. Semasa pusat anda masih draf ia ditandakan sebagai ujian, dan tiada sesiapa dimaklumkan.",
   "gs.try.schedule.title": "Lihat pada jadual kakitangan",
   "gs.try.schedule.body": "Cari di bawah Tempahan, ditandakan sebagai ujian. {n} tempahan ujian masih ada sekarang.",
   "gs.try.price.title": "Semak harga",

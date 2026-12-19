@@ -8,6 +8,7 @@ import { useDraft, useUnsaved } from "./unsaved";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
+import { useOpenAdvancedIf } from "./AdvancedSettings";
 
 type History = { kind: "changed" | "approved"; changed: Record<string, boolean | null> | null; reviewer: string | null; adminName: string | null; createdAt: string }[];
 
@@ -31,6 +32,8 @@ export function TaxEditor({ venueId }: { venueId: number }) {
   useUnsaved(reviewer.trim() !== "");
   useAnnounce(error);
   useAnnounce(notice);
+  // Registered, or an adviser's review recorded: under *Advanced*, open (B321).
+  useOpenAdvancedIf(tax?.registered === true || review !== null);
 
   useEffect(() => {
     setTax(null);

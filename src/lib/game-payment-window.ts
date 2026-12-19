@@ -1,9 +1,9 @@
 import { getDb } from "./db";
 
-/** Activation requires integrated settlement, expiry, terms, UI and notification review.
- * Deliberately not an environment toggle or a venue-accessible switch.
- */
-export const GAME_SHARE_DEADLINES_READY = false;
+// Activation requires integrated settlement, expiry, terms, UI and notification review: a constant in code, never an
+// environment toggle or a venue-accessible switch (lib/game-settings-ready.ts, where staff screens read it too).
+import { GAME_SHARE_DEADLINES_READY } from "./game-settings-ready";
+export { GAME_SHARE_DEADLINES_READY };
 export const MIN_SHARE_PAYMENT_MINUTES = 5;
 export const MAX_SHARE_PAYMENT_MINUTES = 1440;
 

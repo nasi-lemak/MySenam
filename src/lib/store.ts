@@ -259,6 +259,7 @@ interface VenueRow {
   emergency_phone: string | null;
   emergency_info: string | null;
   phone_whatsapp?: boolean | null;
+  payment_note?: string | null;
   published_at: string | null;
   suspended_at: string | null;
   suspended_by: "payment" | "owner" | null;
@@ -300,6 +301,7 @@ function toVenue(r: VenueRow): Venue {
     emergencyPhone: r.emergency_phone,
     emergencyInfo: r.emergency_info,
     phoneWhatsapp: r.phone_whatsapp === true,
+    paymentNote: r.payment_note ?? null,
     publishedAt: r.published_at,
     suspendedAt: r.suspended_at,
     suspendedBy: r.suspended_by,
@@ -5873,6 +5875,8 @@ export async function updateVenue(
     emergencyInfo?: string | null;
     /** Customers may message the venue's number on WhatsApp (migration 0249). */
     phoneWhatsapp?: boolean;
+    /** How to pay the venue, in its own words; blank or null says nothing (migration 0615). */
+    paymentNote?: string | null;
     arrival?: VenueArrival | null;
   }
 ): Promise<VenueEditResult> {
@@ -5928,7 +5932,7 @@ export async function updateVenue(
   await db.prepare(
     `UPDATE venues SET name = ?, area = ?, address = ?, phone = ?, cancel_cutoff_hours = ?,
                        open_min = ?, close_min = ?, week_hours = ?, staffed_from_min = ?, staffed_to_min = ?,
-                       partly_unstaffed = ?, emergency_phone = ?, emergency_info = ?, phone_whatsapp = ?, arrival = ? WHERE id = ?`
+                       partly_unstaffed = ?, emergency_phone = ?, emergency_info = ?, phone_whatsapp = ?, payment_note = ?, arrival = ? WHERE id = ?`
   ).run(
     changes.name?.trim() ?? current.name,
     changes.area?.trim() ?? current.area,
@@ -5948,6 +5952,7 @@ export async function updateVenue(
       ? nullIfBlank(changes.emergencyInfo)
       : current.emergencyInfo,
     changes.phoneWhatsapp ?? current.phoneWhatsapp === true,
+    changes.paymentNote !== undefined ? nullIfBlank(changes.paymentNote) : current.paymentNote ?? null,
     changes.arrival === undefined ? row.arrival ?? null : changes.arrival === null ? null : JSON.stringify(changes.arrival),
     venueId
   );

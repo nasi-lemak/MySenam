@@ -25,6 +25,9 @@ interface VenueSetup {
   /** Money taken online, and the cancellation terms reviewed; absent from an older server, read as no. */
   onlineMoney?: boolean;
   cancellationReviewed?: boolean;
+  /** Public holidays to come on its list, and the state its address names (Malaysia); absent from an older server, read as none. */
+  holidays?: boolean;
+  holidayState?: string | null;
   dismissed: boolean;
   /** The steps as the server's `setupSteps` made them (lib/setup-steps.ts); made here by the same function from an older server's facts. */
   steps?: SetupStepState[];
@@ -107,6 +110,20 @@ export function SetupChecklist({
       .catch(() => setSetup(null));
   }, [venueId, refreshKey, saved]);
 
+  /** The public holidays to come for the state the address names, filled in from the calendar (B322), as *Fill in* does under the peak hours. */
+  async function fillHolidays(state: string) {
+    setRefused(null);
+    const res = await fetch("/api/admin/holidays", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ venueId, fill: true, state }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) return setRefused(t.err(data, t("c.tryAgain")));
+    announce(t.plural("set.holidays.filled", Number(data.added) || 0));
+    setSaved((n) => n + 1);
+  }
+
   async function act(action: "detailsChecked" | "dismiss" | "restore") {
     setRefused(null);
     const res = await fetch("/api/admin/setup", {
@@ -130,6 +147,7 @@ export function SetupChecklist({
       counterSells: setup.counterSells === true,
       onlineMoney: setup.onlineMoney === true,
       cancellationReviewed: setup.cancellationReviewed === true,
+      holidays: setup.holidays === true,
     });
   if (setupComplete(states)) return null;
 
@@ -204,6 +222,25 @@ export function SetupChecklist({
       title: t("set.photos.title"),
       body: t("set.photos.body", { place, courts: tabName("courts") }),
       actions: <Go onClick={() => go("venues", `venue-photos-${venueId}`)}>{place}</Go>,
+    },
+    // The holidays priced like the weekend: filled in for the state the address names, or chosen under the peak hours (B322).
+    holidays: {
+      title: t("set.holidays.title"),
+      body: setup.holidayState
+        ? t("set.holidays.body", { state: setup.holidayState, courts: tabName("courts") })
+        : t("set.holidays.bodyNoState", { courts: tabName("courts") }),
+      actions: (
+        <>
+          {setup.holidayState && <Go onClick={() => void fillHolidays(setup.holidayState!)}>{t("set.holidays.fill", { state: setup.holidayState })}</Go>}
+          {setup.holidayState ? (
+            <button onClick={() => go("courts", "peak-holidays")} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline hover:text-brand-800 sm:min-h-0">
+              {t("set.holidays.open", { courts: tabName("courts") })}
+            </button>
+          ) : (
+            <Go onClick={() => go("courts", "peak-holidays")}>{t("set.holidays.open", { courts: tabName("courts") })}</Go>
+          )}
+        </>
+      ),
     },
     // What the desk can sell at the counter: until there is a pass or a plan, nothing (OPS-14).
     memberships: {

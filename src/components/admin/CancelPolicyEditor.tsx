@@ -11,6 +11,7 @@ import { ReschedulePolicyEditor } from "./ReschedulePolicyEditor";
 import { GamePaymentPolicyEditor } from "./GamePaymentPolicyEditor";
 import { GamePaymentWindowEditor } from "./GamePaymentWindowEditor";
 import { GameWithdrawalCutoffEditor } from "./GameWithdrawalCutoffEditor";
+import { GAME_SHARE_DEADLINES_READY, GAME_WITHDRAWAL_CUTOFF_ACTIVE } from "@/lib/game-settings-ready";
 
 /**
  * What a late cancellation or a no-show costs here: whether customers may
@@ -24,6 +25,8 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The install's gateways that refund through their own API, and those that leave it to staff (B320); null from an older server.
+  const [refunds, setRefunds] = useState<{ through: string[]; byHand: string[] } | null>(null);
   useAnnounce(error);
   useAnnounce(notice);
 
@@ -31,7 +34,10 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
     takePolicy(null);
     void fetch(`/api/admin/cancel-policy?venueId=${venueId}`, { cache: "no-store" })
       .then((r) => readJson(r))
-      .then((d: { policy?: CancelPolicy }) => takePolicy(d.policy ?? null));
+      .then((d: { policy?: CancelPolicy; refunds?: { through: string[]; byHand: string[] } }) => {
+        takePolicy(d.policy ?? null);
+        setRefunds(d.refunds ?? null);
+      });
   }, [venueId, takePolicy]);
 
   async function save() {
@@ -56,6 +62,9 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
   }
 
   if (!policy) return null;
+  const through = refunds?.through ?? [];
+  const byHand = refunds?.byHand ?? [];
+  const list = (names: string[]) => new Intl.ListFormat(t.locale === "zh" ? "zh-Hans" : t.locale, { type: "disjunction" }).format(names);
   const input = "w-16 rounded-md border border-slate-300 px-2 py-1 text-sm";
   const num = (v: string) => (v === "" ? null : Number(v));
   return (
@@ -135,7 +144,12 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
           className="rounded-md border border-slate-300 px-2 py-1 text-sm"
         >
           <option value="staff">{t("cxl.refundStaff")}</option>
-          <option value="gateway">{t("cxl.refundGateway")}</option>
+          {/* Only through a gateway this install offers that refunds on its own; kept, said as it is, where it was chosen before. */}
+          {through.length > 0 ? (
+            <option value="gateway">{t("cxl.refundGateway", { gateway: list(through) })}</option>
+          ) : (
+            policy.onlineRefunds === "gateway" && <option value="gateway">{t("cxl.refundGatewayNone")}</option>
+          )}
           <option value="credit">{t("cxl.refundCredit")}</option>
         </select>
       </label>
@@ -152,7 +166,10 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
         />
         {t("cxl.refundDaysAfter")}
       </label>
-      <p className="ml-0 text-xs text-slate-500">{t("cxl.refundNote")}</p>
+      <p className="ml-0 text-xs text-slate-500" data-testid="refund-note">
+        {t("cxl.refundNote")}
+        {byHand.length > 0 && ` ${t("cxl.refundByHand", { gateway: list(byHand) })}`}
+      </p>
       <button
         disabled={busy}
         onClick={save}
@@ -164,8 +181,9 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
       {notice && <p className="mt-2 text-xs text-emerald-700">{notice}</p>}
       <ReschedulePolicyEditor key={venueId} venueId={venueId} />
       <GamePaymentPolicyEditor key={`game-pay-${venueId}`} venueId={venueId} />
-      <GamePaymentWindowEditor key={`game-window-${venueId}`} venueId={venueId} />
-      <GameWithdrawalCutoffEditor key={`game-cutoff-${venueId}`} venueId={venueId} />
+      {/* Game settings built but not in use are not shown to venue staff; what was saved stays (B321). */}
+      {GAME_SHARE_DEADLINES_READY && <GamePaymentWindowEditor key={`game-window-${venueId}`} venueId={venueId} />}
+      {GAME_WITHDRAWAL_CUTOFF_ACTIVE && <GameWithdrawalCutoffEditor key={`game-cutoff-${venueId}`} venueId={venueId} />}
     </div>
   );
 }

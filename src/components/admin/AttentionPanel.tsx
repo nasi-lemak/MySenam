@@ -129,6 +129,8 @@ export function AttentionPanel() {
     /** No-show marks players answered, passes and memberships ending, strikes, coaches with no email (lib/people-attention.ts, ADR 0072). */
     people?: PeopleData;
     stoppedAttempts?: StoppedAttemptWorklist;
+    /** The platform owner's: venues waiting for a decision to go live (lib/applications.ts); null for anybody else. */
+    applicationsWaiting?: number | null;
   } | null>(null);
   const [showRecent, setShowRecent] = useState(false);
   const [moveTo, setMoveTo] = useState<Record<string, string>>({});
@@ -196,6 +198,15 @@ export function AttentionPanel() {
           venueId: r.venueId,
         });
     }
+    // The platform owner's venues asking to go live: worked under *Venues & staff*, at *Going live* (ApplicationsPanel, B318).
+    if ((data.applicationsWaiting ?? 0) > 0)
+      signals.push({
+        key: "attention:td.applications",
+        label: t.plural("td.applications", data.applicationsWaiting ?? 0),
+        count: data.applicationsWaiting ?? 0,
+        target: "venue-applications",
+        tab: "venues",
+      });
     for (const signal of signals) reportToday(signal);
     return () => {
       for (const signal of signals) reportToday({ ...signal, label: "", count: 0, target: "" });

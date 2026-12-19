@@ -3,7 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { Holiday } from "@/lib/peak";
-import { calendarUntil, MY_STATES } from "@/lib/holiday-calendar";
+import { calendarUntil, isMyState, MY_STATES } from "@/lib/holiday-calendar";
 import { region } from "@/lib/region";
 import { todayISO, type PeakRules } from "@/lib/time";
 import { clockOf, parseClock } from "@/lib/interval";
@@ -66,9 +66,11 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
     takeRules(null);
     void fetch(`/api/admin/peak-rules?venueId=${venueId}`, { cache: "no-store" })
       .then((r) => readJson(r))
-      .then((d: { rules?: Rules; holidays?: Holiday[] }) => {
+      .then((d: { rules?: Rules; holidays?: Holiday[]; state?: string | null }) => {
         if (!d.rules) return;
         takeRules(d.rules);
+        // The state the venue's address names, chosen to start with; another can be chosen (B322).
+        setState(d.state && isMyState(d.state) ? d.state : "");
         const l = d.rules.lastMinute;
         takeLm(l ? { on: true, hours: l.hours, percent: l.percent, offPeakOnly: l.offPeakOnly } : { on: false, hours: 3, percent: 20, offPeakOnly: true });
         setHolidays(d.holidays ?? []);
@@ -275,7 +277,7 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
         </select>
       </div>
 
-      <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("pk.holidaysTitle")}</h4>
+      <h4 id="peak-holidays" tabIndex={-1} className="mt-4 scroll-mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("pk.holidaysTitle")}</h4>
       {holidays.length > 0 ? (
         <ul className="mt-1 divide-y divide-slate-100">
           {holidays.map((h) => (

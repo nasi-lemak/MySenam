@@ -323,7 +323,10 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
 
       <HoldPolicyEditor venueId={venueId} canPayOnline={settings?.configured === true && settings.enabled} />
       {recruitmentQueueVenue === venueId && <RecruitmentQueue key={venueId} venueId={venueId} />}
-      <RecruitmentHoldPolicySection key={venueId} venueId={venueId} ready={recruitmentReadyVenue === venueId} recovery={recruitmentQueueVenue === venueId && recruitmentReadyVenue !== venueId} />
+      {/* A future feature is not shown until it is ready, or has requests to see through (B321); a saved preference stays. */}
+      {(recruitmentReadyVenue === venueId || recruitmentQueueVenue === venueId) && (
+        <RecruitmentHoldPolicySection key={venueId} venueId={venueId} ready={recruitmentReadyVenue === venueId} recovery={recruitmentQueueVenue === venueId && recruitmentReadyVenue !== venueId} />
+      )}
         </>
       )}
 

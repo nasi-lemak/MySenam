@@ -16,7 +16,7 @@ import { setupStep as checklistStep, type SetupFacts, type SetupStepId } from ".
  * existing screen it opens or existing editor it runs
  * (`action`; components/admin/guide/setup/actions.tsx). The steps the
  * dashboard's checklist shows too (`details`, `courts`, `test-booking`,
- * `cancellation-terms`, `online-payment`, `photos`, `memberships`) take whether
+ * `cancellation-terms`, `online-payment`, `photos`, `holidays`, `memberships`) take whether
  * they are needed and done from `setupSteps` (lib/setup-steps.ts), the one rule
  * both read, over the checklist's own answers (`profile.setup`, never
  * recomputed), so the two cannot disagree (COM-04). To add a step, add it here and its text to the staff
@@ -80,6 +80,7 @@ export function planFacts(ctx: StepContext): SetupFacts {
     counterSells: p.commerce.membershipPlans + p.commerce.passProducts > 0,
     onlineMoney: usesOnlinePayments(p),
     cancellationReviewed: ctx.acknowledged["cancellation-terms"] !== undefined,
+    holidays: p.rates.holidays > 0,
   };
 }
 
@@ -306,6 +307,22 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     recommend: () => ({ key: "gs.step.peak.rec", vars: { fromMin: DEFAULT_PEAK.weekdayFrom, untilMin: DEFAULT_PEAK.weekdayUntil } }),
     applies: (ctx) => (ctx.profile.rates.peakPricing ? becauseFact("gs.because.fact.peak") : becauseFact("gs.because.fact.pricing")),
     state: (ctx) => afterCourts(ctx, () => done(ctx.profile.rates.peakPricing, "optional")),
+  },
+  {
+    // The public holidays priced like the weekend, filled in from the calendar for the venue's state; the checklist's step too (B322).
+    id: "holidays",
+    group: "pricing",
+    capabilities: ["peak-pricing"],
+    kind: "form",
+    effect: "add",
+    titleKey: "gs.step.holidays.title",
+    whyKey: "gs.step.holidays.why",
+    required: (ctx) => checklist(ctx, "holidays").required,
+    configure: { tab: "courts", anchor: "peak-holidays" },
+    staffAction: "peakRules",
+    action: "peak-hours",
+    applies: () => becauseFact("gs.because.fact.pricing"),
+    state: (ctx) => done(checklist(ctx, "holidays").done, "optional"),
   },
   {
     id: "price-dates",

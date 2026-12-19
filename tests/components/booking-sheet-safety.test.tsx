@@ -105,12 +105,12 @@ afterEach(() => {
 
 const settle = (ms = 260) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
 
-async function board() {
+async function board(payNote: string | null = null) {
   render(
     <LanguageProvider locale="en">
       <main>
         <h1>Safe Pool</h1>
-        <BookingBoard venueId={1} venueName="Safe Pool" sports={["swimming"]} dates={[DAY]} />
+        <BookingBoard venueId={1} venueName="Safe Pool" sports={["swimming"]} dates={[DAY]} payNote={payNote} />
       </main>
     </LanguageProvider>
   );
@@ -212,6 +212,42 @@ describe("how it was paid", () => {
   it("free: no payment line", async () => {
     const dialog = await confirmation(booked({ totalPrice: 0 }));
     expect(within(dialog).queryByText("Payment")).toBeNull();
+  });
+});
+
+// B320: the venue's own words on how to pay it, where payment is at the counter; the money goes to the venue directly.
+describe("how to pay the venue", () => {
+  const NOTE = "DuitNow to 012-345 6789, or cash at the front desk";
+  const withNote = (over: Record<string, unknown> = {}) => {
+    const answer = booked(over);
+    return { ...answer, venue: { ...answer.venue, paymentNote: NOTE } };
+  };
+
+  it("is on the booking form, as the venue's words, saying the money goes to the venue", async () => {
+    await board(NOTE);
+    const note = within(await open()).getByTestId("payment-note");
+    expect(note.textContent).toContain("How to pay Safe Pool");
+    expect(note.textContent).toContain(NOTE);
+    expect(note.textContent).toContain("You pay Safe Pool directly");
+    expect(note.textContent).toMatch(/does not take or hold the money/);
+  });
+
+  it("is not on the form where the venue said nothing", async () => {
+    await board(null);
+    expect(within(await open()).queryByTestId("payment-note")).toBeNull();
+  });
+
+  it("is on the confirmation of a booking still to pay, and not of one paid", async () => {
+    bookingAnswers = [() => ({ ok: true, status: 201, json: async () => withNote() })];
+    await board(NOTE);
+    await fillAndBook(await open());
+    const dialog = screen.getByRole("dialog", { name: "Booking confirmed!" });
+    expect(within(dialog).getByTestId("payment-note").textContent).toContain(NOTE);
+    cleanup();
+    bookingAnswers = [() => ({ ok: true, status: 201, json: async () => ({ ...withNote({ paymentStatus: "paid", paidVia: "credit" }), paidWith: { how: "credit", balance: 35 } }) })];
+    await board(NOTE);
+    await fillAndBook(await open());
+    expect(within(screen.getByRole("dialog", { name: "Booking confirmed!" })).queryByTestId("payment-note")).toBeNull();
   });
 });
 

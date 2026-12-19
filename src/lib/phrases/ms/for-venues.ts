@@ -13,6 +13,7 @@ const MS: Record<keyof typeof for_venues, string> = {
   "apply.email": "E-mel anda",
   "apply.password": "Pilih kata laluan",
   "apply.passwordHint": "Sekurang-kurangnya 10 aksara. Anda akan log masuk dengannya.",
+  "apply.twoFactor": "Pengurus log masuk dengan kata laluan dan kod enam digit daripada aplikasi pengesah di telefon mereka. Aplikasi itu percuma (contohnya Google Authenticator atau Microsoft Authenticator); anda menyediakannya kali pertama anda log masuk, dan ia mengambil masa seminit.",
   "apply.message": "Apa-apa yang perlu kami tahu? Gelanggang, sukan, waktu operasi.",
   "apply.agree": "Dengan memohon, anda bersetuju dengan",
   "apply.termsLink": "terma untuk pusat",

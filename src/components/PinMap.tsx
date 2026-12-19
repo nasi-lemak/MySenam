@@ -8,7 +8,7 @@ import { region } from "@/lib/region";
 import { BRAND } from "@/lib/brand-colours";
 import { TAP } from "@/components/ui/Button";
 import { useT } from "@/components/Language";
-import { MAP, tileLayerOptions } from "@/lib/map-config";
+import { MAP, pinTap, tileLayerOptions } from "@/lib/map-config";
 import { VECTOR_MAP_ENABLED } from "@/lib/vector-map-config";
 
 export interface MapPoint {
@@ -45,7 +45,9 @@ const PIN_HTML = `<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="t
 /**
  * A map with a venue's pin on it.
  *
- * Given `onPin`, it is a form field: a tap drops the pin and a drag moves it.
+ * Given `onPin`, it is a form field: a tap drops the pin and a drag moves it. A tap further out than a street
+ * (`pinTap`, lib/map-config.ts) zooms in on that spot instead, and a line says to zoom in and tap the entrance: at the
+ * country's zoom one tap is tens of kilometres wide (B317).
  * Without, it shows where a venue says it is — with `found`, where its
  * address leads, as a grey ring beside it — for somebody deciding whether to
  * believe it.
@@ -99,6 +101,8 @@ function LeafletPinMap({
   const [failed, setFailed] = useState(false);
   // Near the screen, or a browser that cannot tell: the map is loaded.
   const [near, setNear] = useState(false);
+  // A tap too far out to put a pin in: the map zoomed in on it instead, and says so until a pin is put in.
+  const [zoomIn, setZoomIn] = useState(false);
 
   // Where it opens: on the pin, on what the address found, or on the country.
   const start = useRef(pin ?? focus ?? found ?? destinations?.[0] ?? null);
@@ -142,7 +146,17 @@ function LeafletPinMap({
           if (!shown && !gone) setFailed(true);
         })
         .addTo(m);
-      if (editable) m.on("click", (e: Leaflet.LeafletMouseEvent) => onPinNow.current?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
+      if (editable)
+        m.on("click", (e: Leaflet.LeafletMouseEvent) => {
+          const tap = pinTap(m.getZoom());
+          if (!tap.pin) {
+            m.setView(e.latlng, tap.zoom);
+            setZoomIn(true);
+            return;
+          }
+          setZoomIn(false);
+          onPinNow.current?.({ lat: e.latlng.lat, lng: e.latlng.lng });
+        });
       map.current = m;
       setReady(true);
     }).catch(() => {
@@ -237,6 +251,11 @@ function LeafletPinMap({
         data-testid="pin-map"
         data-state={failed ? "failed" : ready ? "shown" : "waiting"}
       />
+      {zoomIn && editable && !failed && (
+        <p className="mt-1 text-xs font-medium text-amber-800" role="status" data-testid="map-zoom-in">
+          {t("map.zoomIn")}
+        </p>
+      )}
       {failed && (
         <p className="mt-1 text-xs text-fg-muted" role="status" data-testid="map-unavailable">
           {t(editable ? "map.unavailablePin" : "map.unavailable")}

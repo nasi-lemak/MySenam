@@ -76,6 +76,8 @@ export async function myBookingView(booking: Booking) {
       lastDate: addDays(todayISO(venue.timeZone), await windowFor(venue.id, [booking.phone])),
       // Its number, and its WhatsApp where it takes it: for whatever on the page says to call it (lib/venue-contact.ts).
       contact: venueContact(venue),
+      // How to pay it, in its own words, where payment is at the counter (migration 0615, B320).
+      paymentNote: venue.paymentNote ?? null,
     },
     payOnline: await takesPaymentOnline(venue.id),
     // On an unmanned resource: whether the door code or the counter lets them in, by the booking's whole time.

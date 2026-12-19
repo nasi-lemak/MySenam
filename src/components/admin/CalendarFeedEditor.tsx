@@ -7,6 +7,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
+import { useOpenAdvancedIf } from "./AdvancedSettings";
 
 type Feed = FeedStatus & { url: string | null };
 
@@ -33,6 +34,8 @@ export function CalendarFeedEditor({ venueId }: { venueId: number }) {
   const [busy, setBusy] = useState(false);
   useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
+  // A feed turned on: under *Advanced*, open (B321).
+  useOpenAdvancedIf(feed?.on === true);
 
   useEffect(() => {
     setFeed(undefined);

@@ -7,6 +7,8 @@ import type { PinMapProps } from "./PinMap";
 import { region } from "@/lib/region";
 import { BRAND } from "@/lib/brand-colours";
 import { VECTOR_MAP_STYLE, validMapPoint, vectorPosition } from "@/lib/vector-map-config";
+import { pinTap } from "@/lib/map-config";
+import { useT } from "@/components/Language";
 
 const STREET_ZOOM = 17;
 const NEAR_PX = 600;
@@ -34,6 +36,9 @@ export default function VectorPinMap({ pin, onPin, found, focus, height = 260, d
   const initial = useRef(pin ?? focus ?? found ?? destinations?.[0] ?? null);
   const [near, setNear] = useState(false);
   const [ready, setReady] = useState(false);
+  // A tap too far out to put a pin in zooms in on it instead, as the Leaflet map does (components/PinMap.tsx, B317).
+  const [zoomIn, setZoomIn] = useState(false);
+  const t = useT();
 
   useEffect(() => {
     if (near) return;
@@ -87,7 +92,11 @@ export default function VectorPinMap({ pin, onPin, found, focus, height = 260, d
       m.on("webglcontextlost", fail);
       if (editable) m.on("click", event => {
         const p = { lat: event.lngLat.lat, lng: event.lngLat.wrap().lng };
-        if (validMapPoint(p)) latestPin.current?.(p);
+        if (!validMapPoint(p)) return;
+        const tap = pinTap(m.getZoom());
+        if (!tap.pin) { m.jumpTo({ center: [p.lng, p.lat], zoom: tap.zoom }); setZoomIn(true); return; }
+        setZoomIn(false);
+        latestPin.current?.(p);
       });
       if (typeof ResizeObserver !== "undefined") {
         resized = new ResizeObserver(() => { if (!disposed) m.resize(); });
@@ -163,6 +172,7 @@ export default function VectorPinMap({ pin, onPin, found, focus, height = 260, d
   return <div>
     <div ref={box} style={{ height }} className="pin-map relative z-0 w-full overflow-hidden rounded-lg border border-slate-300 bg-slate-100"
       data-testid="pin-map" data-renderer="maplibre" data-state={ready ? "shown" : "waiting"} />
+    {zoomIn && editable && <p className="mt-1 text-xs font-medium text-amber-800" role="status" data-testid="map-zoom-in">{t("map.zoomIn")}</p>}
     <p className="text-right text-xs text-fg-muted">
       <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline" data-testid="map-credit">OpenFreeMap</a>
       {" · "}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">© OpenStreetMap contributors</a>

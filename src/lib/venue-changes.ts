@@ -25,6 +25,7 @@ const FIELDS = [
   ["partlyUnstaffed", "vch.f.partly"],
   ["emergencyPhone", "vch.f.emergencyPhone"],
   ["emergencyInfo", "vch.f.emergencyInfo"],
+  ["paymentNote", "vch.f.paymentNote"],
   ["amenities", "vch.f.amenities"],
 ] as const satisfies readonly (readonly [string, StaffPhrase])[];
 
@@ -39,7 +40,7 @@ const same = (a: unknown, b: unknown): boolean => {
 
 /** The fields a save changes from the venue as it was: the ones sent with the value they already had are left out. */
 export function changedVenueFields(
-  before: Pick<Venue, "name" | "area" | "address" | "phone" | "cancelCutoffHours" | "openMin" | "closeMin" | "weekHours" | "staffedFromMin" | "staffedToMin" | "partlyUnstaffed" | "emergencyPhone" | "emergencyInfo" | "phoneWhatsapp" | "lat" | "lng" | "amenities">,
+  before: Pick<Venue, "name" | "area" | "address" | "phone" | "cancelCutoffHours" | "openMin" | "closeMin" | "weekHours" | "staffedFromMin" | "staffedToMin" | "partlyUnstaffed" | "emergencyPhone" | "emergencyInfo" | "phoneWhatsapp" | "paymentNote" | "lat" | "lng" | "amenities">,
   changes: Changes,
   extra: { pin?: { lat: number; lng: number } | null; amenities?: readonly string[] | null } = {}
 ): VenueField[] {
@@ -49,7 +50,7 @@ export function changedVenueFields(
       if (!same(before[field], value)) changed.add("staffed");
       continue;
     }
-    const was = field === "partlyUnstaffed" ? (before.partlyUnstaffed ?? "code") : field === "phoneWhatsapp" ? (before.phoneWhatsapp ?? false) : field === "weekHours" ? (before.weekHours ?? null) : before[field];
+    const was = field === "partlyUnstaffed" ? (before.partlyUnstaffed ?? "code") : field === "phoneWhatsapp" ? (before.phoneWhatsapp ?? false) : field === "weekHours" ? (before.weekHours ?? null) : field === "paymentNote" ? (before.paymentNote ?? null) : before[field];
     if (!same(was, value)) changed.add(field);
   }
   if (extra.pin && (extra.pin.lat !== before.lat || extra.pin.lng !== before.lng)) changed.add("pin");

@@ -77,7 +77,7 @@ describe("after something is saved under Venue details", () => {
 });
 
 describe("the checklist's steps are the guide plan's (COM-04)", () => {
-  const facts = { courts: 1, detailsChecked: true, testBooking: true, onlinePayment: true, photos: false, facilities: false, counterSells: false, onlineMoney: true };
+  const facts = { courts: 1, detailsChecked: true, testBooking: true, onlinePayment: true, photos: false, facilities: false, counterSells: false, onlineMoney: true, holidays: false };
 
   it("lists the cancellation review where money is taken online, counts it, and opens it in the guide", async () => {
     const steps = setupSteps({ ...facts, cancellationReviewed: false });
@@ -108,5 +108,72 @@ describe("the checklist's steps are the guide plan's (COM-04)", () => {
     await act(async () => {});
     expect(screen.getByText("1 step to go")).toBeTruthy();
     expect(screen.queryByText("Review your cancellation and refund terms")).toBeNull();
+  });
+});
+
+// B319: the test-booking step said booking on the venue's own page shows what customers see, but a signed-in owner gets the
+// counter's form there (docs/product/marketplace.md#test-bookings-before-going-live), as does the guide's try-it step.
+describe("the test booking step", () => {
+  it("says the page gives staff the counter's form, not what customers see", async () => {
+    fetchMock.mockImplementation(async () => json(setup(true)));
+    render(<SetupChecklist venueId={7} refreshKey="venues:1" onGo={() => {}} />);
+    await act(async () => {});
+    const step = screen.getByText("Make a test booking").closest("li") ?? document.body;
+    expect(step.textContent).toMatch(/counter's booking form/);
+    expect(step.textContent).not.toMatch(/see what customers see/);
+  });
+
+  it("is worded the same in the guide's try-it step", async () => {
+    const { staffTranslator } = await import("../../src/lib/staff-i18n");
+    const t = staffTranslator("en");
+    expect(t("gs.try.customer.title")).not.toMatch(/as a customer/);
+    expect(t("gs.try.customer.body")).toMatch(/counter's form/);
+    expect(t("gs.try.customer.body")).not.toMatch(/as a customer would/);
+  });
+});
+
+// B322: nothing in setting up said to fill in the public holidays, priced like the weekend once listed, and the holidays'
+// *Fill in* started on "every state" whatever the address said. The checklist offers it as an optional step, filled in for
+// the state the address names.
+describe("the public holidays step", () => {
+  const base = { venueId: 7, courts: 1, detailsChecked: true, testBooking: false, onlinePayment: false, photos: false, facilities: false, counterSells: false, onlineMoney: false, cancellationReviewed: false, dismissed: false };
+  const answer = (over: Record<string, unknown>) => {
+    const facts = { ...base, holidays: false, ...over } as typeof base & { holidays: boolean };
+    const steps = setupSteps(facts);
+    return { ...facts, steps, complete: setupComplete(steps) };
+  };
+
+  it("is offered, optional, and fills in the holidays for the state the address names", async () => {
+    let holidays = false;
+    const posted: unknown[] = [];
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).startsWith("/api/admin/holidays")) {
+        posted.push(JSON.parse(String(init?.body)));
+        holidays = true;
+        return json({ added: 14, holidays: [] });
+      }
+      return json(answer({ holidays, holidayState: "Selangor" }));
+    });
+    render(<SetupChecklist venueId={7} refreshKey="venues:1" onGo={() => {}} />);
+    await act(async () => {});
+    const step = screen.getByText("Fill in the public holidays").closest("li")!;
+    expect(step.textContent).toMatch(/Optional/);
+    expect(step.textContent).toMatch(/for Selangor/);
+    // Optional: it is not one of the steps counted as left.
+    expect(screen.getByText("1 step to go")).toBeTruthy();
+    await act(async () => screen.getByRole("button", { name: "Fill in for Selangor" }).click());
+    expect(posted).toEqual([{ venueId: 7, fill: true, state: "Selangor" }]);
+    // Read again: ticked off.
+    expect(screen.getByText("Fill in the public holidays").closest("li")!.textContent).toMatch(/done/);
+  });
+
+  it("sends staff to choose the state where the address names none", async () => {
+    fetchMock.mockImplementation(async () => json(answer({ holidayState: null })));
+    const onGo = vi.fn();
+    render(<SetupChecklist venueId={7} refreshKey="venues:1" onGo={onGo} />);
+    await act(async () => {});
+    const step = screen.getByText("Fill in the public holidays").closest("li")!;
+    expect(step.querySelector("button")?.textContent).not.toMatch(/Fill in for/);
+    expect(step.textContent).toMatch(/choosing your state where it asks/);
   });
 });

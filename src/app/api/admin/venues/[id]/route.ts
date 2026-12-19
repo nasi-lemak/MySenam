@@ -9,7 +9,7 @@ import { getVenue, setVenueAmenities, setVenuePin, updateVenue, venueArrivalWith
 import { isAmenity } from "@/lib/facilities";
 import { distanceM, formatDistance, inCountry, readPoint } from "@/lib/geo";
 import { FAR_FROM_ADDRESS_M } from "@/lib/applications";
-import { MAX_CANCEL_CUTOFF_HOURS, MAX_EMERGENCY_INFO } from "@/lib/types";
+import { MAX_CANCEL_CUTOFF_HOURS, MAX_EMERGENCY_INFO, MAX_PAYMENT_NOTE } from "@/lib/types";
 import { logFromRequest } from "@/lib/activity";
 import { ARRIVAL_POINT_MAX_M, arrivalPointsTooFar, arrivalWithoutOrigins, arrivalWithProvenance, readVenueArrival, type VenueArrival } from "@/lib/venue-arrival";
 import { region } from "@/lib/region";
@@ -55,6 +55,7 @@ export async function PATCH(
     emergencyPhone?: string | null;
     emergencyInfo?: string | null;
     phoneWhatsapp?: boolean;
+    paymentNote?: string | null;
     arrival?: VenueArrival | null;
   } = {};
   for (const field of FIELDS) {
@@ -127,6 +128,15 @@ export async function PATCH(
   if (input.phoneWhatsapp !== undefined) {
     if (typeof input.phoneWhatsapp !== "boolean") return NextResponse.json({ error: "phoneWhatsapp must be true or false." }, { status: 400 });
     changes.phoneWhatsapp = input.phoneWhatsapp;
+  }
+
+  // How to pay the venue, in its own words, where payment is at the counter (migration 0615): text or null, short.
+  if (input.paymentNote !== undefined) {
+    if (input.paymentNote !== null && typeof input.paymentNote !== "string")
+      return NextResponse.json({ error: "paymentNote must be text, or null." }, { status: 400 });
+    if (typeof input.paymentNote === "string" && input.paymentNote.trim().length > MAX_PAYMENT_NOTE)
+      return NextResponse.json({ error: `Keep how to pay you under ${MAX_PAYMENT_NOTE} characters.` }, { status: 400 });
+    changes.paymentNote = input.paymentNote as string | null;
   }
 
   if (input.arrival !== undefined) {

@@ -53,6 +53,7 @@ import type { MyBookingStart } from "@/lib/my-booking-view";
 import type { VenueArrival as ArrivalGuidance } from "@/lib/venue-arrival";
 import { replacementSearchPath } from "@/app/search/search-address";
 import "@/lib/phrases/booking";
+import { PaymentNote } from "@/components/PaymentNote";
 import lazy from "next/dynamic";
 
 // Parts only a signed-in customer's own bookings show: loaded when one is on the page, not with My Booking itself
@@ -66,7 +67,7 @@ const MyWaitlist = lazy(() => import("@/components/MyWaitlist"), { ssr: false })
 interface Result {
   booking: Booking;
   court: Court;
-  venue: { name: string; area: string; address: string; lat?: number | null; lng?: number | null; arrival?: ArrivalGuidance | null; arrivalVenue?: ArrivalVenue; cancelCutoffHours: number; timeZone?: string; lateCancelKeep?: number | null; lateGiveBack?: boolean; strikeLimit?: number | null; lastDate?: string; contact?: VenueContactInfo | null };
+  venue: { name: string; area: string; address: string; lat?: number | null; lng?: number | null; arrival?: ArrivalGuidance | null; arrivalVenue?: ArrivalVenue; cancelCutoffHours: number; timeZone?: string; lateCancelKeep?: number | null; lateGiveBack?: boolean; strikeLimit?: number | null; lastDate?: string; contact?: VenueContactInfo | null; paymentNote?: string | null };
   payOnline?: boolean;
   /** On an unmanned resource: the door code or the counter, for the booking's whole time. */
   door?: { by: "code" | "counter"; partly: boolean } | null;
@@ -783,6 +784,10 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               </div>
             ))}
           </dl>
+          {/* Still to pay at the counter: how, in the venue's own words, the money going to it directly (B320). */}
+          {b.status === "confirmed" && b.paymentStatus !== "paid" && b.totalPrice > 0 && !b.holdUntil && (
+            <PaymentNote t={t} venue={result.venue.name} note={result.venue.paymentNote} className="mt-3" />
+          )}
           {b.status === "confirmed" && <VenueArrival venue={{ ...result.venue, ...result.venue.arrivalVenue }}
             entryAvailable={result.court.unmanned || !!b.checkInToken || !!b.checkedInAt} />}
           {/* Need help? The venue first: its number, for whatever here says to call it (audit R8 X2-10), and its cancellation terms;

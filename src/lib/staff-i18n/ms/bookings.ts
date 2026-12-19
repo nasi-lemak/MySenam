@@ -66,6 +66,8 @@ const ms: Record<keyof typeof en, string> = {
   "td.owed_other": "{n} bayaran perlu dipulangkan bagi tempahan yang dibatalkan",
   "td.approvals_one": "{n} permohonan untuk diluluskan",
   "td.approvals_other": "{n} permohonan untuk diluluskan",
+  "td.applications_one": "{n} pusat menunggu untuk mula beroperasi",
+  "td.applications_other": "{n} pusat menunggu untuk mula beroperasi",
   "td.approvalFlags_one": "{n} tempahan perlu diputuskan selepas kelulusan ditarik balik",
   "td.approvalFlags_other": "{n} tempahan perlu diputuskan selepas kelulusan ditarik balik",
   "td.membershipFlags_one": "{n} tempahan perlu diputuskan selepas keahlian tidak lagi meliputinya",

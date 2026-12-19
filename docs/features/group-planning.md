@@ -247,7 +247,10 @@ booking. A future recruitment hold would reserve a public, paid, whole timed
 court separately from a booking, without a promise that a player will pay or
 that the host will be reimbursed. A venue manager may record proposed bounds
 under Online payments, beside (but distinct from) the ordinary pay-to-hold
-settings. It is clearly labelled inactive; the default is no preference.
+settings, once holds are ready or while the venue has recruitment requests to
+see through; until then the section is not shown (B321), and a preference
+saved before is kept. It is clearly labelled inactive; the default is no
+preference.
 Only managers of that venue may read or save its preference. The settings do
 not approve a slot and neither a request nor an environment setting can turn
 the feature on.

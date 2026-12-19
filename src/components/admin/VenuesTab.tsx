@@ -4,7 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { MoreSettings } from "./MoreSettings";
 import { useCallback, useEffect, useState } from "react";
 import { formatHour } from "@/lib/time";
-import { MAX_EMERGENCY_INFO } from "@/lib/types";
+import { MAX_EMERGENCY_INFO, MAX_PAYMENT_NOTE } from "@/lib/types";
 import type { VenueClosure } from "@/lib/types";
 import type { Admin } from "@/lib/admin-auth";
 import { todayLocal } from "./shared";
@@ -52,6 +52,7 @@ import { CalendarFeedEditor } from "./CalendarFeedEditor";
 import { DataRequestPanel } from "./DataRequestPanel";
 import { ParticipantsPanel } from "./ParticipantsPanel";
 import { BookingAlertsEditor } from "./BookingAlertsEditor";
+import { AdvancedSettings } from "./AdvancedSettings";
 import { RecentPhotosPanel } from "./RecentPhotosPanel";
 import { HoursFromDate, strandedText } from "./DatedChanges";
 import { DateHoursRow } from "./DateHoursRow";
@@ -632,6 +633,7 @@ function VenueRow({
     emergencyPhone: venue.emergencyPhone ?? "",
     emergencyInfo: venue.emergencyInfo ?? "",
     phoneWhatsapp: venue.phoneWhatsapp === true,
+    paymentNote: venue.paymentNote ?? "",
   });
   const dirty =
     fields.name !== venue.name ||
@@ -647,7 +649,8 @@ function VenueRow({
     fields.partlyUnstaffed !== (venue.partlyUnstaffed ?? "code") ||
     fields.emergencyPhone !== (venue.emergencyPhone ?? "") ||
     fields.emergencyInfo !== (venue.emergencyInfo ?? "") ||
-    fields.phoneWhatsapp !== (venue.phoneWhatsapp === true);
+    fields.phoneWhatsapp !== (venue.phoneWhatsapp === true) ||
+    fields.paymentNote !== (venue.paymentNote ?? "");
   // Edits not yet saved: asked about before a change of tab or a reload throws them away (./unsaved.tsx).
   useUnsaved(dirty);
 
@@ -797,6 +800,20 @@ function VenueRow({
           className={`mt-1 w-24 ${inputClass}`}
         />
       </label>
+      {/* How customers who pay at the counter pay the venue, in its own words (migration 0615): to the venue directly. */}
+      <label id={`venue-payment-note-${venue.id}`} className="flex w-full flex-col text-xs font-medium text-fg-muted">
+        {t("vn.paymentNote")}
+        <textarea
+          value={fields.paymentNote}
+          maxLength={MAX_PAYMENT_NOTE}
+          rows={2}
+          onChange={(e) => setFields({ ...fields, paymentNote: e.target.value })}
+          placeholder={t("vn.paymentNoteExample")}
+          aria-describedby={`venue-payment-note-help-${venue.id}`}
+          className={`mt-1 w-full max-w-xl ${inputClass}`}
+        />
+        <span id={`venue-payment-note-help-${venue.id}`} className="mt-1 font-normal text-slate-500">{t("vn.paymentNoteHelp")}</span>
+      </label>
       <div id={`venue-counter-${venue.id}`} className="w-full scroll-mt-4 border-t border-slate-100 pt-3">
         <div className="flex flex-wrap items-end gap-2">
           <div>
@@ -897,13 +914,16 @@ function VenueRow({
       <ManagerOnly may="cancelPolicy" note={false} className="w-full"><div id={`venue-cancel-policy-${venue.id}`} className="w-full scroll-mt-4"><CancelPolicyEditor venueId={venue.id} /></div></ManagerOnly>
       <PartHead id={partId("settings", venue.id)} title={t("vn.part.settings")} />
       <ManagerOnly may="bookingAlerts" note={false} className="w-full"><BookingAlertsEditor venueId={venue.id} /></ManagerOnly>
-      <ManagerOnly may="calendarFeed" note={false} className="w-full"><CalendarFeedEditor venueId={venue.id} /></ManagerOnly>
-      <ManagerOnly may="venueTax" note={false} className="w-full"><TaxEditor venueId={venue.id} /></ManagerOnly>
-      <ManagerOnly may="timeZone" note={false} className="w-full"><TimeZoneEditor venueId={venue.id} /></ManagerOnly>
       <NoticesEditor
         venueId={venue.id}
         intro={t("vn.noticeIntro")}
       />
+      {/* What most venues never need, folded; opened by itself where one of them is already set (B321). */}
+      <AdvancedSettings venueId={venue.id}>
+        <ManagerOnly may="calendarFeed" note={false} className="w-full"><CalendarFeedEditor venueId={venue.id} /></ManagerOnly>
+        <ManagerOnly may="venueTax" note={false} className="w-full"><TaxEditor venueId={venue.id} /></ManagerOnly>
+        <ManagerOnly may="timeZone" note={false} className="w-full"><TimeZoneEditor venueId={venue.id} /></ManagerOnly>
+      </AdvancedSettings>
     </div>
   );
 }

@@ -1,6 +1,10 @@
 import { getDb } from "./db";
 import { readGuide } from "./guide/answers";
 import { setupComplete, setupSteps, takesMoneyOnline, type SetupFacts, type SetupStepState } from "./setup-steps";
+import { holidayState } from "./peak";
+import type { MyState } from "./holiday-calendar";
+import { todayISO } from "./time";
+import { venueZoneOf } from "./zones";
 
 /**
  * How far a newly approved venue has got with setting itself up.
@@ -10,8 +14,10 @@ import { setupComplete, setupSteps, takesMoneyOnline, type SetupFacts, type Setu
  * tabs and no word on where to start. The checklist built on this says where:
  * courts and rates, then opening hours, then a booking of their own to see
  * what a customer sees, and, where money is taken online, the cancellation
- * terms reviewed — with taking payment online, photos and facilities, and
- * what the counter sells (passes, membership plans) as optional extras.
+ * terms reviewed — with taking payment online, photos and facilities, the
+ * public holidays priced like the weekend (filled in for the state its
+ * address names), and what the counter sells (passes, membership plans) as
+ * optional extras.
  *
  * This reads the venue's facts; which steps there are, which are needed and
  * whether each is done is `setupSteps` (lib/setup-steps.ts), the one rule the
@@ -29,6 +35,8 @@ export interface VenueSetup extends SetupFacts {
   steps: SetupStepState[];
   /** Every needed step done. */
   complete: boolean;
+  /** The state the venue's address names, whose holidays the holidays step fills in (Malaysia; null where none is named). */
+  holidayState: MyState | null;
 }
 
 const key = (what: "details_checked" | "dismissed", venueId: number) => `setup.${what}.${venueId}`;
@@ -70,6 +78,12 @@ export async function venueSetup(venueId: number): Promise<VenueSetup> {
   const paidOnline = (await db.prepare("SELECT 1 FROM online_payments WHERE venue_id = ? AND status = 'paid' LIMIT 1").get(venueId)) !== undefined;
   // The guide's review of the cancellation terms, read as the guide reads it (lib/guide/answers.ts).
   const cancellationReviewed = (await readGuide(venueId)).acknowledged["cancellation-terms"] !== undefined;
+  // Holidays to come on its list, read as the venue profile reads them (lib/guide/profile.ts `rates.holidays`).
+  const where = (await db.prepare("SELECT time_zone, lat, lng FROM venues WHERE id = ?").get(venueId)) as
+    | { time_zone: string | null; lat: number | null; lng: number | null }
+    | undefined;
+  const today = todayISO(venueZoneOf(where ?? {}));
+  const holidays = (await db.prepare("SELECT 1 FROM venue_holidays WHERE venue_id = ? AND date >= ? LIMIT 1").get(venueId, today)) !== undefined;
   const facts: SetupFacts = {
     courts,
     detailsChecked,
@@ -80,6 +94,7 @@ export async function venueSetup(venueId: number): Promise<VenueSetup> {
     counterSells,
     onlineMoney: takesMoneyOnline({ accountEnabled: onlinePayment, payToHold, paidOnline }),
     cancellationReviewed,
+    holidays,
   };
   const steps = setupSteps(facts);
   return {
@@ -88,6 +103,7 @@ export async function venueSetup(venueId: number): Promise<VenueSetup> {
     dismissed: await flag(key("dismissed", venueId)),
     steps,
     complete: setupComplete(steps),
+    holidayState: await holidayState(venueId),
   };
 }
 
