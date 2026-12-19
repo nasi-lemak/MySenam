@@ -522,22 +522,29 @@ export function SupervisedAttendance({ venueId }: { venueId: number }) {
     <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
       <h3 className="font-semibold">{t("apr.sup.title")}</h3>
       <p className="text-xs text-slate-500">{t("apr.sup.intro")}</p>
-      <div className="flex flex-wrap items-end gap-2">
+      {/* A form: Enter does the first action, putting the booking under supervision, once both boxes are filled. */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (code.trim() && note.trim()) void send(true);
+        }}
+        className="flex flex-wrap items-end gap-2"
+      >
         <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("apr.sup.code")}
-          <input value={code} onChange={(e) => setCode(e.target.value)} className={`mt-1 w-32 ${input}`} />
+          <input autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} className={`mt-1 w-32 ${input}`} />
         </label>
         <label className="flex flex-1 flex-col text-xs font-medium text-fg-muted">
           {t("apr.sup.note")}
-          <input value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1 ${input}`} />
+          <input autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1 ${input}`} />
         </label>
-        <button type="button" disabled={!code.trim() || !note.trim()} onClick={() => void send(true)} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+        <button type="submit" disabled={!code.trim() || !note.trim()} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
           {t("apr.sup.on")}
         </button>
         <button type="button" disabled={!code.trim()} onClick={() => void send(false)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs disabled:opacity-50">
           {t("apr.sup.off")}
         </button>
-      </div>
+      </form>
       {message && <p className={message.ok ? "text-emerald-700" : "text-red-700"}>{message.text}</p>}
     </section>
   );

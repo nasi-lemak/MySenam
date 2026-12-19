@@ -182,7 +182,8 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
     announce(t("c.saved"));
   }
 
-  const input = "rounded-md border border-slate-300 px-2 py-1 text-sm";
+  const input = "rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900";
+  const label = "flex flex-col text-xs font-medium text-fg-muted";
   const toggle = (on: boolean) => `rounded-md border px-2 py-1 text-xs font-medium ${on ? "border-brand-600 bg-brand-50 text-brand-800" : "border-slate-300 text-slate-600"}`;
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
@@ -225,6 +226,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
                   <input
                     aria-label={t("coach.emailLabel", { name: c.name })}
                     type="email"
+                    autoComplete="off"
                     placeholder={t("coach.emailPh")}
                     value={emails[c.id] ?? contacts[c.id]?.email ?? ""}
                     onChange={(e) => setEmails({ ...emails, [c.id]: e.target.value })}
@@ -301,12 +303,29 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
         ))}
       </ul>
       {draft ? (
-        <div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3">
-          <div className="flex flex-wrap gap-2">
-            <input aria-label={t("coach.namePh")} placeholder={t("coach.namePh")} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className={input} />
-            <input aria-label={t("coach.fee")} type="number" min={0} step={0.01} value={draft.rate} onChange={(e) => setDraft({ ...draft, rate: e.target.value })} className={`w-24 ${input}`} />
+        // A form, so Enter in the name or fee saves the coach; the toggles below are buttons that only toggle.
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+          className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3"
+        >
+          {/* The coach's details, typed by staff: never the browser's own. */}
+          <div className="flex flex-wrap items-end gap-2">
+            <label className={label}>
+              {t("coach.namePh")}
+              <input autoComplete="off" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className={`mt-1 ${input}`} />
+            </label>
+            <label className={label}>
+              {t("coach.fee")}
+              <input type="number" min={0} step={0.01} inputMode="decimal" value={draft.rate} onChange={(e) => setDraft({ ...draft, rate: e.target.value })} className={`mt-1 w-24 ${input}`} />
+            </label>
           </div>
-          <textarea aria-label={t("coach.about")} placeholder={t("coach.aboutPh")} rows={2} value={draft.bio} onChange={(e) => setDraft({ ...draft, bio: e.target.value })} className={`w-full ${input}`} />
+          <label className={label}>
+            {t("coach.aboutPh")}
+            <textarea autoComplete="off" rows={2} value={draft.bio} onChange={(e) => setDraft({ ...draft, bio: e.target.value })} className={`mt-1 w-full ${input}`} />
+          </label>
           <div className="flex flex-wrap items-center gap-1">
             <span className="mr-1 text-xs text-slate-600">{t("coach.coaches")}</span>
             {sports.map((s) => (
@@ -395,15 +414,15 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
             })}
           </fieldset>
           <div className="flex gap-2">
-            <button onClick={save} className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white">
+            <button type="submit" className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white">
               {t("coach.save")}
             </button>
-            <button onClick={() => setDraft(null)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700">
+            <button type="button" onClick={() => setDraft(null)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700">
               {t("c.cancel")}
             </button>
           </div>
           {error && <p className="text-xs font-medium text-red-700">{error}</p>}
-        </div>
+        </form>
       ) : (
         <button onClick={() => setDraft(blank(sports))} className="mt-2 rounded-md border border-brand-300 px-3 py-1.5 text-xs font-semibold text-brand-700">
           {t("coach.add")}

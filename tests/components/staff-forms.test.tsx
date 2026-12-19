@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import fs from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
@@ -6,6 +9,19 @@ import { ParticipantPicker } from "../../src/components/admin/ParticipantPicker"
 import { FIRST_PAGE, ListFilter } from "../../src/components/admin/ListFilter";
 import { CourtChangesFromDate } from "../../src/components/admin/DatedChanges";
 import { CourtPeakLights } from "../../src/components/admin/CourtPeakLights";
+import { WaitlistJoin } from "../../src/components/admin/WaitlistJoin";
+import { VouchersPanel } from "../../src/components/admin/VouchersPanel";
+import { StaffAccounts } from "../../src/components/admin/StaffAccounts";
+import { BranchRequestPanel } from "../../src/components/admin/BusinessPanels";
+import { BlockedPhonesPanel } from "../../src/components/admin/BlockedPhonesPanel";
+import { SignOffsPanel } from "../../src/components/admin/ResourcesEditor";
+import { ParticipantsPanel } from "../../src/components/admin/ParticipantsPanel";
+import { DataRequestPanel } from "../../src/components/admin/DataRequestPanel";
+import { CoachesPanel } from "../../src/components/admin/CoachesPanel";
+import { SupervisedAttendance } from "../../src/components/admin/ApprovalsPanel";
+import { HoldsSection } from "../../src/components/admin/YouthSafeguardingExtras";
+import type { ManagedVenue } from "../../src/components/admin/shared";
+import type { Admin } from "../../src/lib/admin-auth";
 import type { Court } from "../../src/lib/types";
 
 /**
@@ -18,10 +34,14 @@ import type { Court } from "../../src/lib/types";
  */
 
 let calls: { url: string; method: string; headers: Record<string, string>; body: unknown }[];
+let getBody: Record<string, unknown> | null;
+/** What the next lists asked for say, instead of the empty lists. */
+const fetchReturns = (body: Record<string, unknown>) => void (getBody = body);
 const json = (body: unknown, status = 200) => ({ ok: status < 300, status, json: async () => body });
 
 beforeEach(() => {
   calls = [];
+  getBody = null;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -31,7 +51,10 @@ beforeEach(() => {
         return json({ participant: { id: 9, displayName: "Mei" } }, 201);
       if (String(url).startsWith("/api/admin/participants")) return json({ participants: [] });
       if (String(url).includes("court-changes")) return json({ courts: [] });
-      return json({ ok: true });
+      if (method !== "GET") return json({ ok: true, coaches: [], blocked: [], invitation: { id: 1 } });
+      // What each list asks for, empty.
+      if (getBody) return json(getBody);
+      return json({ blocked: [], vouchers: [], more: false, coaches: [], contacts: {}, choice: "customer", admins: [], invitations: [], invitationsPossible: true, typedPassword: false, requests: [], signOffs: [] });
     })
   );
 });
@@ -186,5 +209,179 @@ describe("peak hours and lights times, typed on a phone", () => {
     fireEvent.change(screen.getByLabelText("Court 1: weekday peak until"), { target: { value: "01:00" } });
     await act(async () => void fireEvent.click(screen.getByText("Save")));
     expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ ownPeak: { weekday: { from: 1140, until: 1500 }, weekend: null }, lights: null });
+  });
+});
+
+const venue = { id: 3, name: "Arena", courts: [{ id: 1, sport: "badminton", activities: [] }] } as unknown as ManagedVenue;
+
+/** A box staff type somebody else's details into: named by words on screen, and never filled in by the browser. */
+function typedForSomebodyElse(name: string | RegExp, kind: "tel" | "email" | "text" = "text") {
+  const box = screen.getByLabelText(name, { selector: "input,textarea" }) as HTMLInputElement;
+  const label = box.closest("label");
+  expect(label, `${name}: a label around the box`).not.toBeNull();
+  expect(box.getAttribute("aria-label"), `${name}: named by the label on screen`).toBeNull();
+  expect(box.autocomplete, `${name}: autocomplete`).toBe("off");
+  if (kind === "tel") {
+    expect(box.type).toBe("tel");
+    expect(box.inputMode).toBe("tel");
+  }
+  if (kind === "email") expect(box.type).toBe("email");
+  return box;
+}
+
+describe("boxes for somebody else's details, with their names on screen", () => {
+  it("adding a caller to a waiting list", async () => {
+    render(<WaitlistJoin venueId={3} target={{ courtId: 5, date: "2026-11-03", start: 18 * 60, end: 19 * 60 }} label="Court 1, 6:00 PM" onClose={() => {}} />);
+    typedForSomebodyElse("Name");
+    typedForSomebodyElse("Phone", "tel");
+    typedForSomebodyElse("Email (optional)", "email");
+  });
+
+  it("selling a voucher", async () => {
+    render(<VouchersPanel venues={[venue]} />);
+    await act(async () => {});
+    expect((screen.getByLabelText("Amount") as HTMLInputElement).closest("label")).not.toBeNull();
+    for (const name of ["Bought by", "For (optional)", "Message (optional)"]) typedForSomebodyElse(name);
+    typedForSomebodyElse("Their email (optional)", "email");
+    expect((screen.getByLabelText("Paid by") as HTMLSelectElement).closest("label")).not.toBeNull();
+  });
+
+  it("adding a colleague, the password kept as a new one with its show button", async () => {
+    const manager = { id: 1, name: "Bee", email: "bb@example.test", venueId: null, businessId: 4, businessName: "SS2", venueIds: [3], role: "manager", heldBranches: null } as unknown as Admin;
+    fetchReturns({ admins: [], invitations: [], invitationsPossible: false, typedPassword: true });
+    render(<StaffAccounts admin={manager} venues={[venue]} onError={() => {}} onNotice={() => {}} />);
+    await act(async () => {});
+    typedForSomebodyElse("Name");
+    typedForSomebodyElse("Email", "email");
+    const password = screen.getByLabelText("Password (8+)") as HTMLInputElement;
+    expect(password.type).toBe("password");
+    expect(password.autocomplete).toBe("new-password");
+    expect(screen.getByText("Password (8+)").closest("label")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Show password" })).toBeTruthy();
+    expect((screen.getByLabelText("Venue") as HTMLSelectElement).closest("label")).not.toBeNull();
+  });
+
+  it("adding a branch: labels above the boxes, the branch's own number a phone field, and the map kept", async () => {
+    render(<BranchRequestPanel businessName="Pusat SS2" onChange={() => {}} />);
+    await act(async () => {});
+    for (const name of ["Branch name", "Area (e.g. Cheras)", "Address", "Phone", "Anything we should know? (optional)"])
+      expect((screen.getByLabelText(name, { selector: "input" }) as HTMLInputElement).placeholder, name).toBe("");
+    const phone = screen.getByLabelText("Phone", { selector: "input" }) as HTMLInputElement;
+    expect(phone.type).toBe("tel");
+    expect(phone.inputMode).toBe("tel");
+    expect((screen.getByLabelText("Address", { selector: "input" }) as HTMLInputElement).autocomplete).toBe("street-address");
+    expect(screen.getByRole("button", { name: "I'm there now: use my location" })).toBeTruthy();
+  });
+
+  it("blocking a number, and recording a sign-off", async () => {
+    render(<BlockedPhonesPanel venues={[venue]} />);
+    await act(async () => {});
+    typedForSomebodyElse("Phone number to block", "tel");
+    typedForSomebodyElse("Reason");
+    cleanup();
+    render(<SignOffsPanel venueId={3} courts={[{ id: 1, sport: "badminton", activities: [] } as unknown as Court]} />);
+    await act(async () => {});
+    typedForSomebodyElse("Name");
+    typedForSomebodyElse("Phone", "tel");
+    typedForSomebodyElse("Their account email (optional)", "email");
+    typedForSomebodyElse("Note");
+  });
+});
+
+describe("one-box lookups and short forms that Enter sends", () => {
+  it("looks up a guardian's number on Enter", async () => {
+    render(<ParticipantsPanel venues={[venue]} role="desk" />);
+    await act(async () => {});
+    const phone = typedForSomebodyElse("Guardian's phone number", "tel");
+    fireEvent.change(phone, { target: { value: "0177000001" } });
+    const before = calls.length;
+    await act(async () => void fireEvent.submit(phone.closest("form")!));
+    expect(calls.slice(before).map((c) => c.url)).toEqual(["/api/admin/participants?venueId=3"]);
+  });
+
+  it("downloads what the venue holds on a number on Enter", async () => {
+    render(<DataRequestPanel venues={[venue]} />);
+    const phone = typedForSomebodyElse("Their phone number", "tel");
+    fireEvent.change(phone, { target: { value: "0123454567" } });
+    await act(async () => void fireEvent.submit(phone.closest("form")!));
+    expect(calls.at(-1)?.url).toBe("/api/admin/data-request?venueId=3");
+  });
+
+  it("saves a new coach on Enter, with the name, fee and about-them boxes named on screen", async () => {
+    render(<CoachesPanel venue={venue} />);
+    await act(async () => {});
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Add a coach" })));
+    const name = typedForSomebodyElse("Coach's name");
+    expect((screen.getByLabelText("Fee an hour") as HTMLInputElement).closest("label")).not.toBeNull();
+    expect((screen.getByLabelText(/^About them/) as HTMLTextAreaElement).closest("label")).not.toBeNull();
+    // A toggle in the form only toggles; Save coach sends it.
+    expect(screen.getByRole("button", { name: "Badminton" }).getAttribute("type")).toBe("button");
+    expect(screen.getByRole("button", { name: "Save coach" }).getAttribute("type")).toBe("submit");
+    fireEvent.change(name, { target: { value: "Ana Lim" } });
+    await act(async () => void fireEvent.submit(name.closest("form")!));
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ name: "Ana Lim" });
+  });
+
+  it("arranges supervision on Enter once both boxes are filled, and not before", async () => {
+    render(<SupervisedAttendance venueId={3} />);
+    const code = screen.getByLabelText("Booking code") as HTMLInputElement;
+    fireEvent.change(code, { target: { value: "ABC123" } });
+    await act(async () => void fireEvent.submit(code.closest("form")!));
+    expect(calls.some((c) => c.method !== "GET")).toBe(false);
+    fireEvent.change(screen.getByLabelText("Who supervises, under which procedure"), { target: { value: "Coach Lim, procedure 4" } });
+    await act(async () => void fireEvent.submit(code.closest("form")!));
+    expect(calls.filter((c) => c.method !== "GET")).toHaveLength(1);
+  });
+});
+
+describe("a legal hold's review date", () => {
+  it("is picked as a date, and said in words beside it", async () => {
+    render(<HoldsSection data={{ holds: [], due: { months: 12, cases: [], holds: [] } }} onChanged={() => {}} />);
+    const date = screen.getByLabelText("Review on (optional)") as HTMLInputElement;
+    expect(date.type).toBe("date");
+    fireEvent.change(date, { target: { value: "2027-01-31" } });
+    expect(date.closest("label")?.querySelector("[data-testid=date-words]")?.getAttribute("data-words")).toMatch(/31 Jan(uary)? 2027/);
+  });
+});
+
+describe("every phone number box on the dashboard (read from the source)", () => {
+  const ROOT = path.join(__dirname, "..", "..");
+  const files = (dir: string): string[] =>
+    fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? files(path.join(dir, e.name)) : e.name.endsWith(".tsx") ? [path.join(dir, e.name).split(path.sep).join("/")] : []
+    );
+  /** The venue's own numbers, which the person typing may well have in their browser: the phone keypad, but the browser may help. */
+  const VENUES_OWN = new Set(["src/components/admin/VenuesTab.tsx", "src/components/admin/BookingAlertsEditor.tsx", "src/components/admin/BusinessPanels.tsx"]);
+
+  /** Each <input> whose value is a phone number, with what it lacks. */
+  function phoneBoxes(file: string, text = fs.readFileSync(path.join(ROOT, file), "utf8")): string[] {
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const wrong: string[] = [];
+    const visit = (n: ts.Node) => {
+      if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.tagName.getText(sf) === "input") {
+        const attr: Record<string, string> = {};
+        for (const a of n.attributes.properties) if (ts.isJsxAttribute(a)) attr[a.name.getText(sf)] = a.initializer?.getText(sf) ?? "";
+        if (/phone/i.test(attr.value ?? "")) {
+          const lacks = [
+            attr.type !== '"tel"' && "type=tel",
+            attr.inputMode !== '"tel"' && "inputMode=tel",
+            !VENUES_OWN.has(file) && attr.autoComplete !== '"off"' && "autoComplete=off",
+          ].filter(Boolean);
+          if (lacks.length) wrong.push(`${file}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} ${attr.value} lacks ${lacks.join(", ")}`);
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    return wrong;
+  }
+
+  it("is a phone field with the phone keypad, and one for somebody else's number is never filled in by the browser", () => {
+    const staff = [...files("src/components/admin"), "src/components/CounterDesk.tsx"];
+    expect(staff.length).toBeGreaterThan(150);
+    expect(staff.flatMap((f) => phoneBoxes(f))).toEqual([]);
+    // It would notice one.
+    expect(phoneBoxes("Example.tsx", "const x = <input value={form.phone} onChange={() => {}} />;")).toHaveLength(1);
+    expect(phoneBoxes("Example.tsx", 'const x = <input type="tel" inputMode="tel" autoComplete="off" value={hostPhone} />;')).toEqual([]);
   });
 });

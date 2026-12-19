@@ -7,6 +7,7 @@ import type { EvidenceHold, ReviewDue } from "@/lib/youth-evidence";
 import type { CaseOut, EscalationKind } from "@/lib/youth-report-cases";
 import type { AppealItem } from "@/lib/youth-restrictions";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { StaffDateWords } from "./StaffDateWords";
 import { announce } from "@/components/ui/Announcer";
 import { STAFF_TAP } from "@/components/ui/Button";
 
@@ -190,7 +191,8 @@ export function HoldsSection({ data, onChanged }: { data: { holds: EvidenceHold[
         </label>
         <label className="block text-xs font-medium text-slate-600">
           {t("msg4.hold.reviewOnLabel")}
-          <input value={form.reviewOn} onChange={(e) => setForm({ ...form, reviewOn: e.target.value })} placeholder="2027-01-31" className={field} />
+          <input type="date" value={form.reviewOn} onChange={(e) => setForm({ ...form, reviewOn: e.target.value })} className={field} />
+          <StaffDateWords value={form.reviewOn} />
         </label>
         <button
           className={small}

@@ -102,7 +102,8 @@ export function AccessEditor({ venueId }: { venueId: number }) {
     }
   }
 
-  const input = "rounded-md border border-slate-300 px-2 py-1 text-sm";
+  const input = "rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900";
+  const label = "flex flex-col text-xs font-medium text-fg-muted";
   const current = s?.settings.access ?? "public";
   return (
     <div className="mt-3">
@@ -327,18 +328,41 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                   </table>
                 </ScrollRegion>
               )}
-              <div className="flex flex-wrap items-end gap-2">
-                <input aria-label={t("c.phone")} placeholder={t("c.phone")} value={person.phone} onChange={(e) => setPerson({ ...person, phone: e.target.value })} className={`${input} w-36`} />
-                <input aria-label={t("c.name")} placeholder={t("c.name")} value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} className={`${input} w-36`} />
-                <input aria-label={t("acs.unitLabel")} placeholder={t("acs.unit")} value={person.label} onChange={(e) => setPerson({ ...person, label: e.target.value })} className={`${input} w-24`} />
-                <input aria-label={t("acc5.accountField")} placeholder={t("acc5.accountField")} value={person.account} onChange={(e) => setPerson({ ...person, account: e.target.value })} className={`${input} w-56`} />
-                <select aria-label={t("acs.as")} value={person.kind} onChange={(e) => setPerson({ ...person, kind: e.target.value as AccessKind })} className={input}>
-                  {(Object.keys(KIND_LABELS) as AccessKind[]).map((k) => (
-                    <option key={k} value={k}>
-                      {KIND_LABELS[k]}
-                    </option>
-                  ))}
-                </select>
+              {/* A form, so Enter adds the person; their details are typed by staff, never the browser's own. */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (busy || person.phone.trim() === "") return;
+                  if (await post({ action: "add", ...person }, t("acs.added"))) setPerson({ phone: "", name: "", label: "", kind: person.kind, expiresOn: "", account: "" });
+                }}
+                className="flex flex-wrap items-end gap-2"
+              >
+                <label className={label}>
+                  {t("c.phone")}
+                  <input type="tel" inputMode="tel" autoComplete="off" value={person.phone} onChange={(e) => setPerson({ ...person, phone: e.target.value })} className={`mt-1 ${input} w-36`} />
+                </label>
+                <label className={label}>
+                  {t("c.name")}
+                  <input autoComplete="off" value={person.name} onChange={(e) => setPerson({ ...person, name: e.target.value })} className={`mt-1 ${input} w-36`} />
+                </label>
+                <label className={label}>
+                  {t("acs.unitLabel")}
+                  <input autoComplete="off" placeholder={t("acs.unit")} value={person.label} onChange={(e) => setPerson({ ...person, label: e.target.value })} className={`mt-1 ${input} w-28`} />
+                </label>
+                <label className={label}>
+                  {t("acc5.accountField")}
+                  <input autoComplete="off" value={person.account} onChange={(e) => setPerson({ ...person, account: e.target.value })} className={`mt-1 ${input} w-56`} />
+                </label>
+                <label className={label}>
+                  {t("acs.as")}
+                  <select value={person.kind} onChange={(e) => setPerson({ ...person, kind: e.target.value as AccessKind })} className={`mt-1 ${input}`}>
+                    {(Object.keys(KIND_LABELS) as AccessKind[]).map((k) => (
+                      <option key={k} value={k}>
+                        {KIND_LABELS[k]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 {person.kind === "guest" && (
                   <label className="text-xs text-slate-600">
                     {t("acs.until")}{" "}
@@ -347,15 +371,13 @@ export function AccessEditor({ venueId }: { venueId: number }) {
                   </label>
                 )}
                 <button
+                  type="submit"
                   disabled={busy || person.phone.trim() === ""}
-                  onClick={async () => {
-                    if (await post({ action: "add", ...person }, t("acs.added"))) setPerson({ phone: "", name: "", label: "", kind: person.kind, expiresOn: "", account: "" });
-                  }}
                   className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                 >
                   {t("c.add")}
                 </button>
-              </div>
+              </form>
               <details className="text-sm">
                 <summary className="cursor-pointer text-xs font-medium text-brand-700">{t("acs.paste")}</summary>
                 <p className="mt-1 text-xs text-slate-500">

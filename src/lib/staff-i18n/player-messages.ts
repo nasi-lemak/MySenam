@@ -204,7 +204,7 @@ const en = {
   "msg4.hold.groupLabel": "Group number",
   "msg4.hold.childLabel": "Child's account number",
   "msg4.hold.referenceLabel": "External reference, in words (no numbers)",
-  "msg4.hold.reviewOnLabel": "Review on (year-month-day, optional)",
+  "msg4.hold.reviewOnLabel": "Review on (optional)",
   "msg4.hold.dueCases": "{cases} closed cases and {holds} holds have been kept longer than {months} months. This is a prompt to decide, not a deletion.",
   "msg4.hold.keep": "Keep: reviewed",
   "msg4.hold.closedCase": "Case {id} in {group}, closed {when}",

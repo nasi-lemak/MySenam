@@ -206,7 +206,7 @@ const ms: Record<keyof typeof en, string> = {
   "msg4.hold.groupLabel": "Nombor kumpulan",
   "msg4.hold.childLabel": "Nombor akaun kanak-kanak",
   "msg4.hold.referenceLabel": "Rujukan luaran, dengan perkataan (tanpa nombor)",
-  "msg4.hold.reviewOnLabel": "Semak pada (tahun-bulan-hari, pilihan)",
+  "msg4.hold.reviewOnLabel": "Semak pada (pilihan)",
   "msg4.hold.dueCases": "{cases} kes yang ditutup dan {holds} penahanan telah disimpan lebih lama daripada {months} bulan. Ini ialah peringatan untuk membuat keputusan, bukan pemadaman.",
   "msg4.hold.keep": "Kekalkan: telah disemak",
   "msg4.hold.closedCase": "Kes {id} dalam {group}, ditutup {when}",

@@ -98,7 +98,8 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
   const [askDialog, askText] = useAskText();
   // A second question straight after the first (linking a login asks the email, then why): its own dialog, so it opens empty.
   const [askAgainDialog, askTextAgain] = useAskText();
-  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm";
+  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900";
+  const label = "flex flex-col text-xs font-medium text-fg-muted";
   const ready = phone.replace(/\D/g, "").length >= 7;
   // In the platform owner's review of every venue, corrections are the owner's ({ owner: true }); the counter's actions need a venue.
   const everywhere = lastLook === "everywhere";
@@ -313,21 +314,33 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
       <p className="mt-1 text-sm text-slate-500">
         {t("pbk.pp.intro")} {t("gv.pp.intro")} {t("gw5.pp.intro")}
       </p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      {/* A form, so Enter in the number looks it up. */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) void load("phone");
+        }}
+        className="mt-3 flex flex-wrap items-end gap-2"
+      >
         {venues.length > 1 && (
-          <select aria-label={t("c.venue")} value={venueId} onChange={(e) => setVenueId(Number(e.target.value))} className={input}>
-            {venues.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
+          <label className={label}>
+            {t("c.venue")}
+            <select value={venueId} onChange={(e) => setVenueId(Number(e.target.value))} className={`mt-1 ${input}`}>
+              {venues.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-        <input aria-label={t("pbk.pp.phone")} placeholder={t("pbk.pp.phone")} value={phone} onChange={(e) => setPhone(e.target.value)} className={input} />
+        <label className={label}>
+          {t("pbk.pp.phone")}
+          <input type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} className={`mt-1 ${input}`} />
+        </label>
         <button
-          type="button"
+          type="submit"
           disabled={!ready}
-          onClick={() => void load("phone")}
           className="rounded-md bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:bg-slate-300"
         >
           {t("pbk.pp.look")}
@@ -342,7 +355,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
             {t("gw5.pp.ownerReview")}
           </button>
         )}
-      </div>
+      </form>
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
       {notice && <p className="mt-2 text-sm text-emerald-700">{notice}</p>}
       {found !== null && !codesPossible && !everywhere && <p className="mt-2 text-xs text-amber-700">{t("gw5.pp.noCodes")}</p>}
@@ -465,24 +478,32 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                 </div>
               )}
               {awaiting?.participantId === p.id && (
-                <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 p-2 text-xs">
-                  <span>{t("gw5.pp.codeSent", { guardian: awaiting.guardian.name })}</span>
-                  <input
-                    aria-label={t("gw5.pp.codeLabel")}
-                    placeholder={t("gw5.pp.codeLabel")}
-                    inputMode="numeric"
-                    maxLength={8}
-                    value={codeInput}
-                    onChange={(e) => setCodeInput(e.target.value)}
-                    className={`w-32 ${input}`}
-                  />
-                  <button type="button" onClick={() => void enterCode()} className="rounded-md bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void enterCode();
+                  }}
+                  className="mt-2 flex flex-wrap items-end gap-2 rounded-lg border border-slate-100 bg-slate-50 p-2 text-xs"
+                >
+                  <span className="basis-full">{t("gw5.pp.codeSent", { guardian: awaiting.guardian.name })}</span>
+                  <label className={label}>
+                    {t("gw5.pp.codeLabel")}
+                    <input
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={8}
+                      value={codeInput}
+                      onChange={(e) => setCodeInput(e.target.value)}
+                      className={`mt-1 w-32 ${input}`}
+                    />
+                  </label>
+                  <button type="submit" className="rounded-md bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">
                     {t("gw5.pp.codeEnter")}
                   </button>
                   <button type="button" onClick={() => setAwaiting(null)} className="text-slate-600 underline">
                     {t("pbk2.g.cancel")}
                   </button>
-                </div>
+                </form>
               )}
               {(p.noticeTasks ?? []).map((task) => (
                 <div key={task.id} className="mt-1 flex flex-wrap items-center gap-2 text-xs text-amber-800">
@@ -625,33 +646,44 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
                   {t("gv.pp.invite")}
                 </button>
               ) : (
-                <div className="mt-2 space-y-2 rounded-lg border border-slate-100 bg-slate-50 p-2 text-xs">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void invite(p);
+                  }}
+                  className="mt-2 space-y-2 rounded-lg border border-slate-100 bg-slate-50 p-2 text-xs"
+                >
+                  {/* The adult's details, typed by staff: never the browser's own. */}
                   <div className="flex flex-wrap gap-2">
-                    <input
-                      aria-label={t("gv.pp.proposedName")}
-                      placeholder={t("gv.pp.proposedName")}
-                      value={invitee.proposedName}
-                      onChange={(e) => setInvitee({ ...invitee, proposedName: e.target.value })}
-                      className={`w-full max-w-xs ${input}`}
-                    />
-                    <input
-                      type="email"
-                      aria-label={t("gv.pp.email")}
-                      placeholder={t("gv.pp.email")}
-                      value={invitee.email}
-                      onChange={(e) => setInvitee({ ...invitee, email: e.target.value })}
-                      className={`w-full max-w-xs ${input}`}
-                    />
+                    <label className={`${label} w-full max-w-xs`}>
+                      {t("gv.pp.proposedName")}
+                      <input
+                        autoComplete="off"
+                        value={invitee.proposedName}
+                        onChange={(e) => setInvitee({ ...invitee, proposedName: e.target.value })}
+                        className={`mt-1 w-full ${input}`}
+                      />
+                    </label>
+                    <label className={`${label} w-full max-w-xs`}>
+                      {t("gv.pp.email")}
+                      <input
+                        type="email"
+                        autoComplete="off"
+                        value={invitee.email}
+                        onChange={(e) => setInvitee({ ...invitee, email: e.target.value })}
+                        className={`mt-1 w-full ${input}`}
+                      />
+                    </label>
                   </div>
                   <div className="flex gap-3">
-                    <button type="button" onClick={() => void invite(p)} className="rounded-md bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">
+                    <button type="submit" className="rounded-md bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">
                       {t("gv.pp.makeCode")}
                     </button>
                     <button type="button" onClick={() => setInvitingFor(null)} className="text-slate-600 underline">
                       {t("pbk2.g.cancel")}
                     </button>
                   </div>
-                </div>
+                </form>
               )}
             </li>
           ))}
