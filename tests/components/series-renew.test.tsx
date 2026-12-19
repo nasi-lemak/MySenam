@@ -130,6 +130,39 @@ describe("renewing a weekly booking, for the customer", () => {
   });
 });
 
+describe("the renewal check that could not be made (B314)", () => {
+  it("says so on too many lookups, and checking again shows the renewal", async () => {
+    let refuse = true;
+    route = (u, m, body) => {
+      if (u.startsWith("/api/bookings/renew?") && refuse) return { ok: false, status: 429, json: async () => ({ error: "Too many attempts. Please wait a moment and try again." }) };
+      return planRoute(u, m, body);
+    };
+    await show(<SeriesRenew code="MS-LAST01" phone="0123456789" signedIn={true} />);
+    expect(screen.queryByTestId("series-renew")).toBeNull();
+    const unchecked = screen.getByTestId("series-renew-unchecked");
+    expect(unchecked.textContent).toContain("We couldn't check whether this weekly booking can be renewed.");
+    refuse = false;
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Check again" })));
+    await settle();
+    expect(screen.queryByTestId("series-renew-unchecked")).toBeNull();
+    expect(screen.getByTestId("series-renew")).toBeTruthy();
+    expect(calls.filter((c) => c.url.startsWith("/api/bookings/renew?"))).toHaveLength(2);
+  });
+
+  it("says so when the network or the server fails, never when renewal is simply not offered", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    await show(<SeriesRenew code="MS-LAST01" phone="0123456789" signedIn={true} />);
+    expect(screen.getByTestId("series-renew-unchecked")).toBeTruthy();
+  });
+
+  it("says nothing for a booking not this customer's to manage", async () => {
+    route = (u) => (u.startsWith("/api/bookings/renew?") ? { ok: false, status: 403, json: async () => ({ code: "BOOKING_MANAGEMENT_REQUIRED" }) } : undefined);
+    await show(<SeriesRenew code="MS-LAST01" phone="0123456789" signedIn={true} />);
+    expect(screen.queryByTestId("series-renew-unchecked")).toBeNull();
+    expect(screen.queryByTestId("series-renew")).toBeNull();
+  });
+});
+
 describe("weekly bookings ending, at the counter", () => {
   const ending = [
     { seriesCode: "SR-MEI001", code: "MS-MEI002", lastDate: "2026-11-26", venueId: 1, venueName: "Renew Hall", courtName: "Court 1", startMin: 1140, endMin: 1200, name: "Mei", phone: "0121112222", told: true, weeks: 2, renewFrom: null },

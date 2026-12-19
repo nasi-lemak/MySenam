@@ -1694,7 +1694,11 @@ leaving it to the team; `src/lib/series-renewal.ts`):
   (*Weeks booked: 3 of 8. Already taken, so skipped: 10 Dec, 17 Dec.*). The page
   shows about what the weeks cost at today's prices before renewing
   (`GET /api/bookings/renew`); the renewal is charged what the booking route
-  charges then. The new bookings carry the series they renew
+  charges then. Where that check cannot be made (too many lookups from the
+  address, the server or the network failing) the page says so, *We couldn't
+  check whether this weekly booking can be renewed*, with *Check again*,
+  rather than showing nothing; a check by the booking's own link counts apart
+  from lookups by code and number ([rate limiting](../architecture/security.md#rate-limiting)). The new bookings carry the series they renew
   (`bookings.renews_series`, migration 0366): a renewed series is not warned
   about, listed or offered again, and the renewal is a weekly booking of its
   own, with its own `SR-` code and its own warning as it ends.
