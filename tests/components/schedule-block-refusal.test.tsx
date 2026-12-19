@@ -171,3 +171,29 @@ describe("a blocked cell", () => {
     expect(screen.getByTestId("schedule-error").textContent).toContain("MS-HELD01");
   });
 });
+
+describe("a past cell (B258)", () => {
+  const posts = () => fetchMock.mock.calls.filter((c) => String(c[0]).startsWith("/api/admin/blocks") && c[1]?.method === "POST").map((c) => JSON.parse(String(c[1].body)));
+
+  it("blocks nothing on a tap: it says the time has passed, and blocks only from Block anyway", async () => {
+    const was = slots.courts[0].slots[0];
+    slots.courts[0].slots[0] = { minute: 1080, hour: 18, status: "past", booked: 0 };
+    try {
+      await show();
+      const cell = within(screen.getByRole("table")).getByRole("button", { name: "Court 7, 6:00 PM, past" });
+      await act(async () => fireEvent.click(cell));
+      expect(posts()).toEqual([]);
+      const choice = screen.getByTestId("past-cell-choice");
+      expect(choice.textContent).toContain("Court 7, 6:00 PM has passed: nobody can book it now, so there is nothing to block.");
+      await act(async () => fireEvent.click(within(choice).getByRole("button", { name: "Cancel" })));
+      expect(screen.queryByTestId("past-cell-choice")).toBeNull();
+      expect(posts()).toEqual([]);
+      await act(async () => fireEvent.click(cell));
+      await act(async () => fireEvent.click(within(screen.getByTestId("past-cell-choice")).getByRole("button", { name: "Block anyway" })));
+      expect(posts()).toEqual([{ courtId: 7, date: expect.any(String), hours: [18] }]);
+      expect(screen.queryByTestId("past-cell-choice")).toBeNull();
+    } finally {
+      slots.courts[0].slots[0] = was;
+    }
+  });
+});

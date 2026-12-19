@@ -115,7 +115,11 @@ day and time ([from the court schedule](#from-the-court-schedule)),
 and *Block* takes it off sale as a click did before. A click on a blocked
 cell asks too: it says why the cell is blocked (the reason staff gave, or
 that none was) and offers *Release*, which puts it back on sale; nothing is
-released until *Release* is pressed (`tests/components/schedule-block-refusal.test.tsx`). A click on a cell a booking holds offers *Open in day
+released until *Release* is pressed (`tests/components/schedule-block-refusal.test.tsx`). A click on a
+past cell blocks nothing: it says the time has passed and nobody can book it,
+and offers *Block anyway* for recording that the court was out of use then
+(a block counts as unavailable capacity in [utilisation](reporting.md)); nothing
+is blocked until that is pressed. A click on a cell a booking holds offers *Open in day
 list* (the Bookings tab on that day, the booking picked out and scrolled to:
 `?tab=bookings&date=&found=`) or *Add a caller to its waiting list*; a shared
 resource's cell, which several bookings hold, is queued for as before.

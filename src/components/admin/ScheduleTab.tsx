@@ -88,6 +88,8 @@ export function ScheduleTab({
   const [bookedAt, setBookedAt] = useState<{ courtId: number; name: string; code: string; start: number; end: number } | null>(null);
   // A blocked cell clicked: why it is blocked, and *Release*, in place of releasing it at once.
   const [blockedAt, setBlockedAt] = useState<{ courtId: number; name: string; hour: number; minute: number; reason: string | null } | null>(null);
+  // A past cell clicked: it cannot be sold, so it is said so, and blocked only from *Block anyway* (B258), never in one tap.
+  const [pastAt, setPastAt] = useState<{ courtId: number; name: string; hour: number; minute: number } | null>(null);
 
   // Only the latest load is shown: an answer for a day or venue left since, or a refresh overtaken, is dropped.
   const asked = useRef(0);
@@ -126,6 +128,7 @@ export function ScheduleTab({
     setSheetAt(null);
     setFresh(null);
     setBlockedAt(null);
+    setPastAt(null);
   }, [venueId, date]);
 
   // The new booking's cell, once the schedule read again has it: brought into view where it is not, nothing else moved.
@@ -217,6 +220,7 @@ export function ScheduleTab({
     cellRef.current = el;
     setBookedAt(null);
     setBlockedAt(null);
+    setPastAt(null);
     setSheetAt(null);
     setChoose(cell);
   }
@@ -225,8 +229,18 @@ export function ScheduleTab({
   function openBlocked(cell: { courtId: number; name: string; hour: number; minute: number; reason: string | null }) {
     setChoose(null);
     setBookedAt(null);
+    setPastAt(null);
     setSheetAt(null);
     setBlockedAt(cell);
+  }
+
+  /** A past cell: that it has passed, and *Block anyway* for recording that the court was out of use, in place of blocking it at once. */
+  function openPast(cell: { courtId: number; name: string; hour: number; minute: number }) {
+    setChoose(null);
+    setBookedAt(null);
+    setBlockedAt(null);
+    setSheetAt(null);
+    setPastAt(cell);
   }
 
   /** The sheet closed without booking: the focus back on the cell it was opened from, the schedule where it was. */
@@ -251,6 +265,7 @@ export function ScheduleTab({
   function openBooked(cell: { courtId: number; name: string; code: string; start: number; end: number }) {
     setChoose(null);
     setBlockedAt(null);
+    setPastAt(null);
     setSheetAt(null);
     setBookedAt(cell);
   }
@@ -480,6 +495,28 @@ export function ScheduleTab({
         </div>
       )}
 
+      {pastAt && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" data-testid="past-cell-choice">
+          <p>{t("sch.pastChoose", { court: pastAt.name, time: formatMinute(pastAt.minute, t.locale) })}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const c = pastAt;
+                setPastAt(null);
+                void toggle(c.courtId, c.hour, "past");
+              }}
+              className="rounded-md border border-amber-600 bg-white px-3 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-50"
+            >
+              {t("sch.pastBlock")}
+            </button>
+            <button type="button" onClick={() => setPastAt(null)} className="text-xs text-slate-500 underline">
+              {t("c.cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+
       {queueFor && (
         <WaitlistJoin
           key={`${queueFor.courtId}-${queueFor.start}-${date}`}
@@ -544,7 +581,7 @@ export function ScheduleTab({
                       <button
                         onClick={(e) =>
                           // Taken by a booking: open it in the day list, or queue a caller for it (a shared resource's places, queued as before).
-                          // Free: book it at the counter, or block it.
+                          // Free: book it at the counter, or block it. Blocked: why, and release it. Past: that it has passed, and block it anyway.
                           slot.status === "booked"
                             ? slot.bookingCode && !isShared(court)
                               ? openBooked({ courtId: court.id, name: court.name, code: slot.bookingCode, start: slot.minute, end: slot.minute + (courts.find((c) => c.court.id === court.id)?.grid ?? 60) })
@@ -562,7 +599,7 @@ export function ScheduleTab({
                                     minute: slot.minute,
                                     reason: slot.blockReason ? t.say(slot.blockReasonPhrase, slot.blockReason) : null,
                                   })
-                                : toggle(court.id, slot.hour, slot.status)
+                                : openPast({ courtId: court.id, name: court.name, hour: slot.hour, minute: slot.minute })
                         }
                         // The booking just made from the sheet, picked out (as the day list picks out `found`).
                         data-fresh={fresh !== null && slot.bookingCode === fresh ? "true" : undefined}
