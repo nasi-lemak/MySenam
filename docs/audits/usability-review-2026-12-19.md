@@ -177,3 +177,20 @@ retiring is rare, so the section moved to the foot of the tab.
 
 This was a lab browser, not a real phone.
 
+### Form review
+
+The owner then found that no password field could show what was typed, and
+that the venue map filled nothing in (B274, B275): the walk had checked that
+forms worked, not what a person expects of them. So every form in the source
+was read for the conveniences people take for granted: a label that stays,
+the browser filling in only the person's own details, the phone keypad for a
+phone, Enter sending a short form, a way to copy what is shared, a picker for
+dates and times. It found 34 gaps, and the fixes are in
+[feature status](../product/feature-status.md) (*Forms say what each field
+is…*, *Copying what is shared*, *Changing the account's name*). Defects among
+them were B276 to B279: a recovery code that a phone's number pad could not
+type, Enter in the family picker sending the form around it, a cleared search
+still filtering, and peak times a phone could not type. Changing an account's
+email was left [proposed](../roadmap/roadmap.md), since it moves which bookings
+the account sees.
+

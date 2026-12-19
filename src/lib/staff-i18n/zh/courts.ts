@@ -116,7 +116,7 @@ const zh: Record<keyof typeof en, string> = {
   "ct.withdrawn": "{name}已不能在非营业时间进入。",
   "ct.inductTitle": "获准在无人值守时段使用",
   "ct.inductIntro": "请在亲自带对方了解紧急按钮、规则并核对其身份证（IC）后再记录。没有这项记录，任何人都无法在非营业时间获得门禁密码。",
-  "ct.inductNotePh": "已核对 IC，已展示警报器",
+  "ct.inductNotePh": "已介绍警报器、AED 和出口",
   "ct.recordInduction": "记录入场说明",
   "ct.inductEmpty": "此处尚无人获准在无人值守时段使用。",
   "ct.ind.inducted": "说明时间",

@@ -167,9 +167,12 @@ const ROUTES: { route: string; entries: string[]; budget: number }[] = [
   { route: "/", entries: ["src/app/page.tsx"], budget: 365 },
   { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 980 },
   { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 615 },
-  { route: "/login", entries: ["src/app/login/page.tsx"], budget: 200 },
+  // Raised on 19 December 2026 from 200: the password field's Show button (ui/PasswordInput.tsx) and its phrases made
+  // /login 204 kB.
+  { route: "/login", entries: ["src/app/login/page.tsx"], budget: 225 },
   { route: "/play", entries: ["src/app/play/page.tsx"], budget: 390 },
-  { route: "/classes", entries: ["src/app/classes/page.tsx"], budget: 585 },
+  // Raised on 19 December 2026 from 585: *Copy message* beside each WhatsApp share (ui/CopyButton.tsx) made /classes 587 kB.
+  { route: "/classes", entries: ["src/app/classes/page.tsx"], budget: 645 },
   { route: "/tournaments/[id]", entries: ["src/app/tournaments/[id]/layout.tsx", "src/app/tournaments/[id]/page.tsx"], budget: 550 },
   { route: "/admin", entries: ["src/app/admin/layout.tsx", "src/app/admin/page.tsx"], budget: 1590 },
 ];

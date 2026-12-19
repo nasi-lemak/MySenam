@@ -178,6 +178,13 @@ series, moves, the price grid, and a concession that is off-peak only — throug
 `forCourt` (`src/lib/time.ts`). Bookings already made keep their price. A
 change of them can be set ahead [from a date](#prices-from-a-date).
 
+These times, and the peak and lights times set from a date, are chosen on a
+time picker (`ClockText`), which a phone's keyboard can fill, kept as `HH:MM`
+up to 27:59 as before. An end chosen earlier than its start is the next
+morning (18:00 until 01:00 is sent as 25:00, `endAfterStart` in
+`src/lib/interval.ts`), as the venue's own hours already were; an end equal to
+its start still means none (`tests/components/staff-forms.test.tsx`).
+
 ### Lights
 
 **The lights time a receipt names (B165).** The time lights start that the quote used is kept with the booking (`bookings.lights_from_min`, migration 0412), each week of a weekly booking at its own date's prices. An unpaid booking moved and priced again takes the new time; a settled move keeps the one sold. Time added to a paid booking keeps its own on its own receipt line (`booking_extensions.lights_from_min`); time added to an unpaid one keeps the booking's time where it is the same, and its lights fee may be in fractions of the currency. A booking made before migration 0412, or one extended across two different times, says *Lights* with its amount rather than a time it cannot know. Amounts and receipts already issued are unchanged (`tests/court-peak-lights.test.ts`).

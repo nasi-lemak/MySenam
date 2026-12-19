@@ -119,7 +119,7 @@ const en = {
   "ct.withdrawn": "{name} can no longer get in out of hours.",
   "ct.inductTitle": "Cleared for unstaffed hours",
   "ct.inductIntro": "Record this after you have walked somebody round in person: the emergency button, the rules, and their IC. Nobody gets a door code out of hours without it.",
-  "ct.inductNotePh": "IC checked, shown the alarm",
+  "ct.inductNotePh": "Shown the alarm, the AED and the exits",
   "ct.recordInduction": "Record induction",
   "ct.inductEmpty": "Nobody is cleared for unstaffed hours here yet.",
   "ct.ind.inducted": "Inducted",

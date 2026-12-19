@@ -116,7 +116,7 @@ const ms: Record<keyof typeof en, string> = {
   "ct.withdrawn": "{name} tidak lagi boleh masuk di luar waktu operasi.",
   "ct.inductTitle": "Dibenarkan untuk waktu tanpa kakitangan",
   "ct.inductIntro": "Rekodkan ini selepas anda membawa seseorang melihat sendiri: butang kecemasan, peraturan, dan IC mereka. Tiada sesiapa mendapat kod pintu di luar waktu operasi tanpanya.",
-  "ct.inductNotePh": "IC disemak, ditunjukkan penggera",
+  "ct.inductNotePh": "Ditunjukkan penggera, AED dan pintu keluar",
   "ct.recordInduction": "Rekod taklimat",
   "ct.inductEmpty": "Belum ada sesiapa dibenarkan untuk waktu tanpa kakitangan di sini.",
   "ct.ind.inducted": "Diberi taklimat",

@@ -525,7 +525,7 @@ export async function seedDemoData(opts: { force?: boolean; adminId: number }): 
     phone: phoneFor(1),
     name: NAMES[1],
     adminId: opts.adminId,
-    note: "IC checked, shown the alarm and the AED",
+    note: "Shown the alarm, the AED and the exits",
   });
   step(inducted.ok, said("srv.demo.inducted"));
 
