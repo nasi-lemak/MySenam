@@ -2247,7 +2247,7 @@ function BookingForm({
           onClick={() => setCodesAsked((open) => !open)}
           aria-expanded={codesShown}
           aria-controls="booking-codes"
-          className="mt-2 min-h-9 text-xs font-medium text-brand-700 underline"
+          className="mt-2 min-h-9 pointer-coarse:min-h-11 text-xs font-medium text-brand-700 underline"
           data-testid="codes-ask"
         >
           {promoOffered && passOffered ? t("form.codesAsk") : promoOffered ? t("form.promoLabel") : t("form.passLabel")}

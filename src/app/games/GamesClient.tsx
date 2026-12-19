@@ -43,6 +43,7 @@ import { PLAY_SPORT_ALL } from "@/lib/play-sport-cookie";
 import { buttonClass, ButtonLink } from "@/components/ui/Button";
 import { useAskText, useConfirm, type ConfirmOptions } from "@/components/ui/ConfirmDialog";
 import "@/lib/phrases/games";
+import { BACK_LINK } from "@/components/ui/player-surface";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 /** How near a weekly game's date is when its roll call goes (lib/roll-call.ts ROLL_CALL_DAYS). */
@@ -479,7 +480,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     const hasMarks = Boolean(selected && ((selected.marks ?? []).length || selected.noShows));
     return (
       <div className="mx-auto max-w-3xl space-y-4" data-testid="my-games-page">
-        <Link href={manageId === null ? "/games" : "/games/mine"} className="text-sm text-brand-700 underline">
+        <Link href={manageId === null ? "/games" : "/games/mine"} className={BACK_LINK}>
           ← {t(manageId === null ? "games.title" : "games.mineTitle")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -514,7 +515,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
   if (hostMode) {
     return (
       <div className="mx-auto max-w-2xl space-y-4" data-testid="host-game-page">
-        <Link href="/games" className="text-sm text-brand-700 underline">← {t("games.title")}</Link>
+        <Link href="/games" className={BACK_LINK}>← {t("games.title")}</Link>
         <h1 className="text-2xl font-bold">{t("games.host")}</h1>
         {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
@@ -567,7 +568,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
           {games !== null && (
             <Link
               href={hostLink}
-              className="inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700"
+              className="inline-flex min-h-10 pointer-coarse:min-h-11 items-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700"
               data-testid="host-game"
             >
               + {signedIn ? t("games.host") : t("games.hostSignIn")}
@@ -2330,12 +2331,12 @@ export function KitChoice({
   }, [open]);
   return (
     <details className="basis-full text-sm" open={shown} onToggle={(e) => setShown(e.currentTarget.open)} data-testid="game-kit">
-      <summary className="inline-flex min-h-9 cursor-pointer items-center font-medium text-brand-700">
+      <summary className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center font-medium text-brand-700">
         {chosen.length > 0 ? t("games.kitChosen", { n: chosen.length }) : t("games.kit")}
       </summary>
       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
         {kits.map((k) => (
-          <label key={k} className="flex min-h-9 items-center gap-1.5 text-slate-700">
+          <label key={k} className="flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 text-slate-700">
             <input
               type="checkbox"
               checked={chosen.includes(k)}

@@ -29,7 +29,7 @@ export function EmptyState({
 }) {
   const mascot = MASCOT[mood];
   const button = (primary: boolean) =>
-    `inline-flex min-h-10 items-center rounded-xl px-4 text-sm font-semibold transition ${
+    `inline-flex min-h-10 pointer-coarse:min-h-11 items-center rounded-xl px-4 text-sm font-semibold transition ${
       primary ? "bg-primary text-white hover:bg-primary-hover" : "border border-slate-300 bg-white text-slate-800 hover:border-brand-500"
     }`;
   return (

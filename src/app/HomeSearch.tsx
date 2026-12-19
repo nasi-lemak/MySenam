@@ -482,7 +482,7 @@ export function HomeSearch({
                 <select
                   value={choice.minutes ?? ""}
                   onChange={(e) => setChoice((c) => ({ ...c, minutes: e.target.value ? Number(e.target.value) : null }))}
-                  className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm"
+                  className="min-h-9 pointer-coarse:min-h-11 rounded-lg border border-slate-300 bg-white px-2 text-sm"
                 >
                   <option value="">{t("home.field.usualLength")}</option>
                   {HOME_LENGTHS.map((m) => (

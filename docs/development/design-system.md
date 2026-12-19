@@ -40,7 +40,12 @@ styles in use).
 Sizes: `lg` 44 px for customers' touch targets, `md` 40 px, `sm` 32 px for staff density; on a touch screen every
 size is 44 px. Nothing a person taps is under 24 px (WCAG 2.2, 2.5.8). A control that is not a `Button` (a link in a
 line, a field, a chip) is 44 px tall on a phone and on any touch screen with `TAP` (its own height again from 640 px
-with a mouse) or `TAP_NAV` (the header's, 36 px from 1,024 px with a mouse), both in `ui/Button.tsx`. A box to tick is
+with a mouse) or `TAP_NAV` (the header's, 36 px from 1,024 px with a mouse), both in `ui/Button.tsx`. One drawn at a
+compact height of its own (`min-h-9`) adds `pointer-coarse:min-h-11`, and a square one (`h-7 w-7`)
+`pointer-coarse:min-w-11` too; one with none (a field, a chip, a `summary`, a button `py-1`) takes 44 px from the
+base rule in `app/globals.css`, on every page where the primary pointer is coarse (B267). The way back to a page's
+parent list (*← Tournaments*) is `BACK_LINK` (`ui/player-surface.ts`). `tests/components/tap-targets.test.tsx` scans
+the customer source, as it does the staff source, for a compact height without a touch height. A box to tick is
 drawn at least 24 px on a touch screen (`app/globals.css`), its label the larger target where it is one.
 While the server has not answered, a button is `busy`: disabled, `aria-busy`, and saying so (*Recording…*). Nothing
 looks done before it is.
@@ -54,7 +59,7 @@ The staff dashboard keeps its density with a mouse (28 to 40 px) and is 44 px to
   as well; both in `ui/Button.tsx`. `tests/components/tap-targets.test.tsx` scans the staff source for a compact height
   without one.
 - **A staff control with no height of its own** (`py-1 text-xs`, a field, a `summary`, a label round a box to tick)
-  needs nothing: on the staff dashboard (`data-staff-surface`, `app/admin/layout.tsx`, its dialogs in the body
+  needs nothing: where the primary pointer is coarse (on every page, the dashboard and its dialogs in the body
   included) the base rule in `app/globals.css` makes it 44 px tall and a button 44 px wide, its words centred. In the
   base layer, so a control's own size classes win; that is why a compact one carries `STAFF_TAP`.
 - **The visible size and the target are two things.** A control drawn small on purpose (the help tip's 28 px "?" with

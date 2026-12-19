@@ -361,7 +361,7 @@ function EditGame({ t, g, refresh }: { t: T; g: OpenGame; refresh?: () => Promis
         <fieldset className="flex basis-full flex-wrap gap-x-3 gap-y-1 text-slate-600">
           <legend className="text-slate-500">{t("games.sum.kit")}</legend>
           {kits.map((k) => (
-            <label key={k} className="flex min-h-8 items-center gap-1">
+            <label key={k} className="flex min-h-8 pointer-coarse:min-h-11 items-center gap-1">
               <input type="checkbox" checked={kit.includes(k)} onChange={(e) => setKit(e.target.checked ? kits.filter((x) => x === k || kit.includes(x)) : kit.filter((x) => x !== k))} name={`kit-${k}`} />
               {t(`games.kit.${k}`)}
             </label>

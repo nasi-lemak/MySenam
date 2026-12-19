@@ -515,7 +515,7 @@ export default function SearchClient({
 
 /** How many people: one tap down or up, from 1 to as many as one booking names. */
 function PeopleStepper({ t, value, onChange }: { t: T; value: number; onChange: (n: number) => void }) {
-  const button = "flex h-9 w-9 items-center justify-center rounded-md border border-slate-300 bg-white text-lg font-semibold text-slate-700 hover:border-brand-500 disabled:opacity-40";
+  const button = "flex h-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 w-9 items-center justify-center rounded-md border border-slate-300 bg-white text-lg font-semibold text-slate-700 hover:border-brand-500 disabled:opacity-40";
   return (
     <div className="flex flex-col text-xs font-medium text-slate-500" role="group" aria-label={t("walkin.people")}>
       {t("walkin.people")}
@@ -950,7 +950,7 @@ function ActivityChooser({
           </div>
         ))}
         {folded && (
-          <button type="button" onClick={() => setAll(true)} aria-expanded={false} className="min-h-9 text-sm font-semibold text-brand-700 underline-offset-2 hover:underline">
+          <button type="button" onClick={() => setAll(true)} aria-expanded={false} className="min-h-9 pointer-coarse:min-h-11 text-sm font-semibold text-brand-700 underline-offset-2 hover:underline">
             {t("search.allActivities", { n: offered.length })}
           </button>
         )}

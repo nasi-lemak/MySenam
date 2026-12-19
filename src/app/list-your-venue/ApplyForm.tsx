@@ -234,10 +234,10 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
           </p>
           <p className="m-0 mt-1 text-slate-600">{t("fit.told.note")}</p>
           <p className="m-0 mt-2 flex flex-wrap items-center gap-3">
-            <Link href={guideAddress(selectionOf(sendFit))} className="inline-flex min-h-9 items-center font-medium text-brand-800 underline">
+            <Link href={guideAddress(selectionOf(sendFit))} className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center font-medium text-brand-800 underline">
               {t("fit.told.change")}
             </Link>
-            <button type="button" onClick={() => setLeaveFitOut(true)} className="inline-flex min-h-9 items-center rounded-md px-2 font-medium text-slate-700 underline">
+            <button type="button" onClick={() => setLeaveFitOut(true)} className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-md px-2 font-medium text-slate-700 underline">
               {t("fit.told.leave")}
             </button>
           </p>

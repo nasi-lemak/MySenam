@@ -37,7 +37,7 @@ export function PlaySportChips({ label, chips }: { label: string; chips: PlaySpo
               scroll={false}
               onClick={() => remember(c.sport)}
               aria-current={c.on ? "true" : undefined}
-              className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors motion-reduce:transition-none ${
+              className={`inline-flex min-h-10 pointer-coarse:min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors motion-reduce:transition-none ${
                 c.on ? "bg-brand-600 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-brand-400"
               }`}
             >

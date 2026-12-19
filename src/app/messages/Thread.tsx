@@ -64,7 +64,7 @@ function ReviewRequest({ groupId }: { groupId: number }) {
               {error}
             </p>
           )}
-          <button type="button" onClick={() => void send()} className="min-h-10 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500">
+          <button type="button" onClick={() => void send()} className="min-h-10 pointer-coarse:min-h-11 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500">
             {t("msg4.review.send")}
           </button>
         </>
@@ -117,7 +117,7 @@ function SuspensionReview() {
               {error}
             </p>
           )}
-          <button type="button" onClick={() => void send()} className="min-h-10 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500">
+          <button type="button" onClick={() => void send()} className="min-h-10 pointer-coarse:min-h-11 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500">
             {t("fx10.susp.send")}
           </button>
         </>
@@ -237,7 +237,7 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-3">
-      <button onClick={onBack} className="min-h-9 self-start rounded-md px-1 text-sm text-brand-700 underline">
+      <button onClick={onBack} className="min-h-9 pointer-coarse:min-h-11 self-start rounded-md px-1 text-sm text-brand-700 underline">
         {t("pmsg.back")}
       </button>
       {view && <h1 className="text-xl font-bold">{contextTitle(t, view.info)}</h1>}
@@ -258,7 +258,7 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
           )}
           <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
             <span>{t.plural("pmsg.people", view.people)}</span>
-            <button onClick={() => void mute(!view.muted)} className="min-h-9 rounded-md px-1 text-brand-700 underline" aria-pressed={view.muted}>
+            <button onClick={() => void mute(!view.muted)} className="min-h-9 pointer-coarse:min-h-11 rounded-md px-1 text-brand-700 underline" aria-pressed={view.muted}>
               {view.muted ? t("pmsg.unmute") : t("pmsg.mute")}
             </button>
           </div>
@@ -281,11 +281,11 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
                   <time dateTime={`${m.at.replace(" ", "T")}Z`}>{when(m.at)}</time>
                   {view.youth?.role === "supervisor" && !m.removed && m.body !== null && (
                     <>
-                      <button onClick={() => setActing(acting?.id === m.id && acting.what === "removeMessage" ? null : { what: "removeMessage", id: m.id })} className="min-h-6 rounded border border-slate-200 px-2 hover:border-red-400">
+                      <button onClick={() => setActing(acting?.id === m.id && acting.what === "removeMessage" ? null : { what: "removeMessage", id: m.id })} className="min-h-6 pointer-coarse:min-h-11 rounded border border-slate-200 px-2 hover:border-red-400">
                         {t("pmy.sup.remove")}
                       </button>
                       {!m.mine && (
-                        <button onClick={() => setActing(acting?.id === m.id && acting.what === "mute" ? null : { what: "mute", id: m.id })} className="min-h-6 rounded border border-slate-200 px-2 hover:border-red-400">
+                        <button onClick={() => setActing(acting?.id === m.id && acting.what === "mute" ? null : { what: "mute", id: m.id })} className="min-h-6 pointer-coarse:min-h-11 rounded border border-slate-200 px-2 hover:border-red-400">
                           {t("pmy.sup.mute")}
                         </button>
                       )}
@@ -297,11 +297,11 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
                         onClick={async () => {
                           if (await post("block", { messageId: m.id }, t("pmsg.blocked"))) void load(0);
                         }}
-                        className="min-h-6 rounded border border-slate-200 px-2 hover:border-red-400"
+                        className="min-h-6 pointer-coarse:min-h-11 rounded border border-slate-200 px-2 hover:border-red-400"
                       >
                         {t("pmsg.block")}
                       </button>
-                      <button onClick={() => setReporting(reporting === m.id ? null : m.id)} aria-expanded={reporting === m.id} className="min-h-6 rounded border border-slate-200 px-2 hover:border-red-400">
+                      <button onClick={() => setReporting(reporting === m.id ? null : m.id)} aria-expanded={reporting === m.id} className="min-h-6 pointer-coarse:min-h-11 rounded border border-slate-200 px-2 hover:border-red-400">
                         {t("pmsg.report")}
                       </button>
                     </>
@@ -319,7 +319,7 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
                       {t("pmy.sup.why")}
                       <input value={why} onChange={(e) => setWhy(e.target.value)} required minLength={3} maxLength={300} className={`${input} mt-1`} />
                     </label>
-                    <button type="submit" className="min-h-9 rounded-md bg-red-600 px-3 py-1.5 font-semibold text-white">
+                    <button type="submit" className="min-h-9 pointer-coarse:min-h-11 rounded-md bg-red-600 px-3 py-1.5 font-semibold text-white">
                       {acting.what === "removeMessage" ? t("pmy.sup.remove") : t("pmy.sup.mute")}
                     </button>
                   </form>
@@ -352,10 +352,10 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
                       <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} rows={2} className={`${input} mt-1`} />
                     </label>
                     <div className="flex gap-2">
-                      <button type="submit" className="min-h-9 rounded-md bg-red-600 px-3 py-1.5 font-semibold text-white">
+                      <button type="submit" className="min-h-9 pointer-coarse:min-h-11 rounded-md bg-red-600 px-3 py-1.5 font-semibold text-white">
                         {t("pmsg.reportSend")}
                       </button>
-                      <button type="button" onClick={() => setReporting(null)} className="min-h-9 rounded-md px-3 py-1.5 text-slate-600 underline">
+                      <button type="button" onClick={() => setReporting(null)} className="min-h-9 pointer-coarse:min-h-11 rounded-md px-3 py-1.5 text-slate-600 underline">
                         {t("pmsg.cancel")}
                       </button>
                     </div>
@@ -395,7 +395,7 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
               </label>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-slate-500">{t("pmsg.counter", { n: [...draft].length, max: view.youth?.role === "minor" ? view.youth.youthMaxLength : LIMITS.maxLength })}</span>
-                <button type="submit" disabled={busy || !draft.trim()} className="min-h-10 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                <button type="submit" disabled={busy || !draft.trim()} className="min-h-10 pointer-coarse:min-h-11 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
                   {busy ? t("pmsg.sending") : t("pmsg.send")}
                 </button>
               </div>
@@ -424,7 +424,7 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
                 <p key={m.id} className="flex flex-wrap items-center gap-2">
                   <span>{m.source === "report" ? t("pmy.sup.pausedReport", { name: m.label.n ?? "" }) : t("pmy.sup.paused", { name: m.label.n ?? "" })}</span>
                   {m.source === "supervisor" && (
-                    <button onClick={() => void supervise({ action: "unmute", muteId: m.id })} className="min-h-6 rounded border border-slate-200 px-2 hover:border-brand-500">
+                    <button onClick={() => void supervise({ action: "unmute", muteId: m.id })} className="min-h-6 pointer-coarse:min-h-11 rounded border border-slate-200 px-2 hover:border-brand-500">
                       {t("pmy.sup.lift")}
                     </button>
                   )}
@@ -436,11 +436,11 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
               </label>
               <div className="flex flex-wrap gap-2">
                 {view.phase === "paused" ? (
-                  <button onClick={() => void supervise({ action: "thread", state: "open", reason: why })} className="min-h-9 rounded-md border border-slate-300 px-3 py-1.5">
+                  <button onClick={() => void supervise({ action: "thread", state: "open", reason: why })} className="min-h-9 pointer-coarse:min-h-11 rounded-md border border-slate-300 px-3 py-1.5">
                     {t("pmy.sup.reopen")}
                   </button>
                 ) : (
-                  <button onClick={() => void supervise({ action: "thread", state: "muted", reason: why })} className="min-h-9 rounded-md border border-slate-300 px-3 py-1.5">
+                  <button onClick={() => void supervise({ action: "thread", state: "muted", reason: why })} className="min-h-9 pointer-coarse:min-h-11 rounded-md border border-slate-300 px-3 py-1.5">
                     {t("pmy.sup.pause")}
                   </button>
                 )}
@@ -449,7 +449,7 @@ export function Thread({ kind, id, onBack }: { kind: string; id: number; onBack:
                     if (await ask({ title: t("pmy.sup.closeTitle"), body: t("pmy.sup.closeBody"), confirmLabel: t("pmy.sup.close"), cancelLabel: t("dlg.notNow"), tone: "danger" }))
                       void supervise({ action: "thread", state: "closed", reason: why });
                   }}
-                  className="min-h-9 rounded-md border border-red-300 px-3 py-1.5 text-red-700"
+                  className="min-h-9 pointer-coarse:min-h-11 rounded-md border border-red-300 px-3 py-1.5 text-red-700"
                 >
                   {t("pmy.sup.close")}
                 </button>

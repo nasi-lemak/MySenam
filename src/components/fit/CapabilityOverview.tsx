@@ -83,7 +83,7 @@ export default function CapabilityOverview({ t }: { t: T }) {
               </ul>
               {items.length > SHOWN && (
                 <details className="mt-2 text-sm">
-                  <summary className="inline-flex min-h-9 cursor-pointer items-center font-medium text-brand-800">{t("fv.all.more", { n: items.length - SHOWN })}</summary>
+                  <summary className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center font-medium text-brand-800">{t("fv.all.more", { n: items.length - SHOWN })}</summary>
                   <ul className="m-0 mt-1 list-none space-y-2 p-0">
                     {items.slice(SHOWN).map((c) => (
                       <Row key={c.id} c={c} t={t} />
@@ -93,12 +93,12 @@ export default function CapabilityOverview({ t }: { t: T }) {
               )}
               {/* A deeper explanation: the industry guide that uses most of the group, at what it would set up. */}
               {types.length > 0 ? (
-                <Link href={`/for-venues/${types[0].id}#setup`} className="mt-auto inline-flex min-h-9 items-center pt-2 text-sm font-medium text-brand-800 underline">
+                <Link href={`/for-venues/${types[0].id}#setup`} className="mt-auto inline-flex min-h-9 pointer-coarse:min-h-11 items-center pt-2 text-sm font-medium text-brand-800 underline">
                   {t("fv.deeper", { type: typeName(t, types[0].id) })}
                 </Link>
               ) : (
                 SERVICES.includes(group) && (
-                  <a href="#integrations" className="mt-auto inline-flex min-h-9 items-center pt-2 text-sm font-medium text-brand-800 underline">
+                  <a href="#integrations" className="mt-auto inline-flex min-h-9 pointer-coarse:min-h-11 items-center pt-2 text-sm font-medium text-brand-800 underline">
                     {t("fv.deeperServices")}
                   </a>
                 )
@@ -132,7 +132,7 @@ export default function CapabilityOverview({ t }: { t: T }) {
           </dl>
         </div>
         <details id="limits" className="scroll-mt-20 rounded-xl border border-slate-300 bg-slate-50 p-4 text-sm">
-          <summary className="min-h-9 cursor-pointer text-base font-semibold text-slate-900">
+          <summary className="min-h-9 pointer-coarse:min-h-11 cursor-pointer text-base font-semibold text-slate-900">
             {t("fv.limits.open", { n: limits.length })}
           </summary>
           <ul className="m-0 mt-3 list-none space-y-3 p-0">

@@ -51,12 +51,12 @@ export function InviteCodeEntry({ className = "" }: { className?: string }) {
           autoCapitalize="characters"
           spellCheck={false}
           maxLength={20}
-          className="min-h-10 w-32 rounded-md border border-slate-300 px-2 py-1.5 font-mono uppercase focus:border-brand-500 focus:outline-none"
+          className="min-h-10 pointer-coarse:min-h-11 w-32 rounded-md border border-slate-300 px-2 py-1.5 font-mono uppercase focus:border-brand-500 focus:outline-none"
         />
         <button
           type="submit"
           disabled={!code.trim() || busy}
-          className="min-h-10 rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium hover:border-brand-500 disabled:opacity-50"
+          className="min-h-10 pointer-coarse:min-h-11 rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium hover:border-brand-500 disabled:opacity-50"
         >
           {t("games.codeGo")}
         </button>

@@ -117,7 +117,7 @@ export default function MessagesPage() {
           {settings.adult ? (
             <>
               {!settings.explained && (
-                <label className="flex min-h-6 items-center gap-2 font-medium text-slate-900">
+                <label className="flex min-h-6 pointer-coarse:min-h-11 items-center gap-2 font-medium text-slate-900">
                   <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="h-5 w-5" />
                   {t("pmsg.first.understood")}
                 </label>
@@ -125,7 +125,7 @@ export default function MessagesPage() {
               <button
                 onClick={() => void save({ enabled: true })}
                 disabled={!settings.explained && !understood}
-                className="min-h-10 rounded-md bg-brand-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
+                className="min-h-10 pointer-coarse:min-h-11 rounded-md bg-brand-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
               >
                 {t("pmsg.first.turnOn")}
               </button>
@@ -193,7 +193,7 @@ export default function MessagesPage() {
       })}
       <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm">
         <p className="text-slate-700">{t("pmsg.on")}</p>
-        <label className="flex min-h-6 items-center gap-2">
+        <label className="flex min-h-6 pointer-coarse:min-h-11 items-center gap-2">
           <input type="checkbox" checked={settings.emailNotices} onChange={(e) => void save({ emailNotices: e.target.checked })} className="h-5 w-5" />
           {t("pmsg.emailMe")}
         </label>
@@ -214,7 +214,7 @@ export default function MessagesPage() {
             <p className="mt-1 text-xs text-slate-500">{t("pmy.notice.help")}</p>
           </div>
         )}
-        <button onClick={() => void save({ enabled: false })} className="min-h-9 rounded-md px-1 text-slate-600 underline hover:text-brand-700">
+        <button onClick={() => void save({ enabled: false })} className="min-h-9 pointer-coarse:min-h-11 rounded-md px-1 text-slate-600 underline hover:text-brand-700">
           {t("pmsg.turnOff")}
         </button>
       </section>

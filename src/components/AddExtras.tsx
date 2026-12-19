@@ -202,13 +202,13 @@ export function AddExtras({ source, player = false }: { source: ExtrasSource; pl
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1">
-                        <button type="button" onClick={() => set(q - 1)} disabled={q === 0} aria-label={t("addons.less", { name: a.name })} className="h-7 w-7 rounded border border-slate-300 font-semibold disabled:opacity-30">
+                        <button type="button" onClick={() => set(q - 1)} disabled={q === 0} aria-label={t("addons.less", { name: a.name })} className="h-7 pointer-coarse:min-h-11 pointer-coarse:min-w-11 w-7 rounded border border-slate-300 font-semibold disabled:opacity-30">
                           −
                         </button>
                         <span className="w-5 text-center font-semibold tabular-nums text-slate-900" aria-live="polite">
                           {q}
                         </span>
-                        <button type="button" onClick={() => set(q + 1)} disabled={q >= most} aria-label={t("addons.more", { name: a.name })} className="h-7 w-7 rounded border border-slate-300 font-semibold disabled:opacity-30">
+                        <button type="button" onClick={() => set(q + 1)} disabled={q >= most} aria-label={t("addons.more", { name: a.name })} className="h-7 pointer-coarse:min-h-11 pointer-coarse:min-w-11 w-7 rounded border border-slate-300 font-semibold disabled:opacity-30">
                           +
                         </button>
                       </span>

@@ -14,6 +14,7 @@ import { DateWords } from "@/components/DateWords";
 import { longDate, momentDay, region } from "@/lib/region";
 import { EnterTeam } from "../EnterTeam";
 import "@/lib/phrases/competitions";
+import { BACK_LINK } from "@/components/ui/player-surface";
 
 type Person = { id: number; displayName: string };
 
@@ -89,7 +90,7 @@ export default function TeamPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <Link href="/teams" className="text-sm text-brand-700 underline">
+        <Link href="/teams" className={BACK_LINK}>
           ← {t("tm.ui.title")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">

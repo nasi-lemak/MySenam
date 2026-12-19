@@ -58,20 +58,20 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
   if (off)
     return (
       <details className="rounded-xl border border-slate-200 bg-white p-3 text-sm" data-testid="youth-group-panel">
-        <summary className="min-h-8 cursor-pointer font-semibold">{t("pmy.group.summary")}</summary>
+        <summary className="min-h-8 pointer-coarse:min-h-11 cursor-pointer font-semibold">{t("pmy.group.summary")}</summary>
         <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900" data-testid="youth-off">
           {t("err.YG_OFF")}
         </p>
       </details>
     );
   if (!state?.organiser) return null;
-  const small = "min-h-9 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500";
+  const small = "min-h-9 pointer-coarse:min-h-11 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500";
   const input = "mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
   const roleName = (r: string) => t(`pmy.group.declared.${r}` as "pmy.group.declared.other");
 
   return (
     <details className="rounded-xl border border-slate-200 bg-white p-3 text-sm" data-testid="youth-group-panel">
-      <summary className="min-h-8 cursor-pointer font-semibold">{t("pmy.group.summary")}</summary>
+      <summary className="min-h-8 pointer-coarse:min-h-11 cursor-pointer font-semibold">{t("pmy.group.summary")}</summary>
       <div className="mt-3 space-y-4">
         {error && (
           <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-red-700">
@@ -110,7 +110,7 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
                       {a.name} · {t(`pmy.group.role.${a.role}` as "pmy.group.role.adult")} · {roleName(a.declaredRole)}
                     </span>
                     {a.declaredRole !== "organiser" && (
-                      <button onClick={() => void act({ action: "removeAdult", memberUserId: a.userId })} className="min-h-8 rounded border border-slate-200 px-2 text-xs hover:border-red-400">
+                      <button onClick={() => void act({ action: "removeAdult", memberUserId: a.userId })} className="min-h-8 pointer-coarse:min-h-11 rounded border border-slate-200 px-2 text-xs hover:border-red-400">
                         {t("pmy.group.remove")}
                       </button>
                     )}
@@ -173,7 +173,7 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
               {state.venueRequested && (
                 <p className="flex flex-wrap items-center gap-2">
                   {t("pmy.group.venueRequested", { name: state.venueRequested.name })}
-                  <button onClick={() => void act({ action: "venue", venueId: null })} className="min-h-8 rounded border border-slate-200 px-2 text-xs hover:border-brand-500">
+                  <button onClick={() => void act({ action: "venue", venueId: null })} className="min-h-8 pointer-coarse:min-h-11 rounded border border-slate-200 px-2 text-xs hover:border-brand-500">
                     {t("pmy.group.venueWithdraw")}
                   </button>
                 </p>

@@ -99,9 +99,12 @@ export default function RatingsPage() {
   }, []);
   if (signedOut)
     return (
-      <Link href="/login?next=/ratings" className="text-brand-700 underline">
-        {t("rt.signIn")}
-      </Link>
+      <div className="max-w-3xl space-y-3" data-testid="ratings-signed-out">
+        <h1 className="text-2xl font-bold">{t("rt.title")}</h1>
+        <Link href="/login?next=/ratings" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover">
+          {t("rt.signIn")}
+        </Link>
+      </div>
     );
   if (!data) return null;
   const { ratings, rules } = data;

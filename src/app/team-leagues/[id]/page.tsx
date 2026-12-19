@@ -20,6 +20,7 @@ import { scoreExample } from "@/lib/result-text";
 import { useScrollToHash } from "@/components/useScrollToHash";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
 import "@/lib/phrases/competitions";
+import { BACK_LINK } from "@/components/ui/player-surface";
 
 type Captained = { id: number; name: string; sport: string; members: number };
 type RosterMember = { id: number; name: string | null; junior: boolean; role: string };
@@ -96,7 +97,7 @@ export default function TeamLeaguePage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/team-leagues" className="text-sm text-brand-700 underline">
+        <Link href="/team-leagues" className={BACK_LINK}>
           ← {t("tml.title")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">

@@ -17,7 +17,7 @@ function markerElement(label: string, number?: number) {
   el.setAttribute("role", "img");
   el.setAttribute("aria-label", label);
   el.title = label;
-  el.className = "flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-brand-700 text-sm font-bold text-white shadow";
+  el.className = "flex h-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11 w-8 items-center justify-center rounded-full border-2 border-white bg-brand-700 text-sm font-bold text-white shadow";
   el.style.backgroundColor = BRAND.primary;
   el.textContent = number === undefined ? "●" : String(number);
   return el;

@@ -174,7 +174,7 @@ export default function CounterPromoEntry({
     return (
       <div className="basis-full rounded-md border border-emerald-300 bg-emerald-50 p-2 text-emerald-900" data-testid="cpromo-desk-ok">
         <span className="font-semibold">✓ {t("cpromo.deskOk", { name: applied.customer, offer, time: countdown(secondsLeft) })}</span>{" "}
-        <button type="button" onClick={onCleared} className="min-h-9 font-medium underline">
+        <button type="button" onClick={onCleared} className="min-h-9 pointer-coarse:min-h-11 font-medium underline">
           {t("cpromo.deskRemove")}
         </button>
       </div>

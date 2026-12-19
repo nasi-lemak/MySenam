@@ -13,6 +13,7 @@ import { YouthGroupPanel } from "@/components/YouthGroupPanel";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import "@/lib/phrases/games";
+import { BACK_LINK } from "@/components/ui/player-surface";
 
 /** One community group: asking to join or answering an invitation; for its organiser, who is in and who is asking. */
 export default function GroupPage({ params }: { params: Promise<{ id: string }> }) {
@@ -72,7 +73,7 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
 
   return (
     <div className="max-w-2xl space-y-5">
-      <Link href="/games/groups" className="text-sm text-brand-700 underline">
+      <Link href="/games/groups" className={BACK_LINK}>
         ← {t("groups.title")}
       </Link>
       <div>

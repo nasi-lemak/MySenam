@@ -311,7 +311,7 @@ export function PlayCommunity({ t, signedIn, sport }: { t: T; signedIn: boolean;
             <div className="min-w-0">
               <h3 className="font-semibold">{c.title}</h3>
               <p className="mt-0.5 text-sm text-slate-600">{c.body}</p>
-              <Link href={c.href} className="mt-1 inline-flex min-h-9 items-center text-sm font-semibold text-brand-700 hover:underline">
+              <Link href={c.href} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline">
                 {c.go} →
               </Link>
             </div>

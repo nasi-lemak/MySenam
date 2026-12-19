@@ -71,7 +71,7 @@ export default function PricingPreview({ t, offer }: { t: T; offer: VenueOffer }
         ))}
       </dl>
       <p className="mt-4">
-        <Link href="/pricing" data-count={ctaCount("pricing-full")} className="inline-flex min-h-9 items-center font-medium text-brand-800 underline">
+        <Link href="/pricing" data-count={ctaCount("pricing-full")} className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center font-medium text-brand-800 underline">
           {t("fv.price.more")}
         </Link>
       </p>

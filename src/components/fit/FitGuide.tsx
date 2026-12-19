@@ -59,7 +59,7 @@ function Folded<I>({ items, shown, more, className, render }: { items: readonly 
       <ul className={className}>{items.slice(0, shown).map(render)}</ul>
       {items.length > shown && (
         <details className="mt-2">
-          <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm font-medium text-brand-800">{more(items.length - shown)}</summary>
+          <summary className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center text-sm font-medium text-brand-800">{more(items.length - shown)}</summary>
           <ul className={className}>{items.slice(shown).map(render)}</ul>
         </details>
       )}
@@ -143,7 +143,7 @@ export default function FitGuide({ view, t, price }: { view: FitView; t: T; pric
         </h2>
         <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-slate-900">
           <span>{t("fit.sel.summary", { list: chosen })}</span>
-          <a href="#fit-picker" className="inline-flex min-h-9 items-center text-sm font-medium text-brand-800 underline">
+          <a href="#fit-picker" className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center text-sm font-medium text-brand-800 underline">
             {t("fit.sel.change")}
           </a>
         </p>
@@ -180,7 +180,7 @@ export default function FitGuide({ view, t, price }: { view: FitView; t: T; pric
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0 text-sm">
             {sections.map((s) => (
               <li key={s.id}>
-                <a href={`#${s.id}`} className="inline-flex min-h-9 items-center rounded-full border border-slate-300 bg-white px-3 text-slate-700 hover:border-brand-600 hover:text-brand-800">
+                <a href={`#${s.id}`} className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-full border border-slate-300 bg-white px-3 text-slate-700 hover:border-brand-600 hover:text-brand-800">
                   {s.title}
                 </a>
               </li>
@@ -367,7 +367,7 @@ export default function FitGuide({ view, t, price }: { view: FitView; t: T; pric
           </div>
         </div>
         <details id="not" className="mt-6 scroll-mt-20 rounded-xl border border-slate-300 bg-slate-50 p-4">
-          <summary className="min-h-9 cursor-pointer">
+          <summary className="min-h-9 pointer-coarse:min-h-11 cursor-pointer">
             <h3 className="inline text-lg font-semibold text-slate-900">{t("fit.sec.not")}</h3>
           </summary>
           <p className="m-0 mt-1 text-slate-600">{t("fit.sec.notLead")}</p>
@@ -415,7 +415,7 @@ export default function FitGuide({ view, t, price }: { view: FitView; t: T; pric
           <Link href={applyAddress(view.selection)} data-count={ctaCount("result-apply")} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-5 font-semibold text-on-accent hover:bg-accent-hover">
             {t(view.empty ? "fit.cta.buttonPlain" : "fit.cta.button")}
           </Link>
-          <Link href="/pricing" data-count={ctaCount("result-pricing")} className="inline-flex min-h-9 items-center rounded-md px-2 text-sm font-medium text-brand-800 underline">
+          <Link href="/pricing" data-count={ctaCount("result-pricing")} className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-md px-2 text-sm font-medium text-brand-800 underline">
             {t("fit.cta.pricing")}
           </Link>
         </p>

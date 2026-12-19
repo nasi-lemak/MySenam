@@ -123,7 +123,7 @@ export default function BookingTermsNotice({ venueId, sport, memo }: { venueId: 
         <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-amber-950">
           <p className="font-semibold">📋 {t("terms.title")}</p>
           <BookingTermsList terms={terms} />
-          <button type="button" onClick={dismiss} className="mt-1.5 inline-flex min-h-6 items-center font-medium text-amber-900 underline">
+          <button type="button" onClick={dismiss} className="mt-1.5 inline-flex min-h-6 pointer-coarse:min-h-11 items-center font-medium text-amber-900 underline">
             {t("terms.dismiss")}
           </button>
           <span className="text-amber-800"> · {t("terms.dismissNote")}</span>

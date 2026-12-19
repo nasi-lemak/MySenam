@@ -11,6 +11,7 @@ import { serverT } from "@/lib/locale";
 import { sportLabel, type T } from "@/lib/i18n";
 import { shortDate } from "@/lib/region";
 import { PlanFollow } from "@/components/PlanFollow";
+import { BACK_LINK } from "@/components/ui/player-surface";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -38,7 +39,7 @@ export default async function MyPlansPage() {
   const [organised, followed] = await Promise.all([ownedPlans(user.id), followedPlans(user.id)]);
   const recruitment = await ownedRecruitmentStatuses(user.id, organised.map(plan => plan.id));
   return <section className="mx-auto max-w-2xl space-y-4">
-    <Link href="/play#your-plans" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline">← {t("nav.play")}</Link>
+    <Link href="/play#your-plans" className={BACK_LINK}>← {t("nav.play")}</Link>
     <h1 className="text-2xl font-bold">{t("poll.myPlans")}</h1>
     <h2 className="font-semibold">{t("poll.organisedPlans")}</h2>
     {organised.length === 0 ? <p className="text-sm text-slate-600">{t("poll.organisedEmpty")}</p> : <ul className="space-y-2">

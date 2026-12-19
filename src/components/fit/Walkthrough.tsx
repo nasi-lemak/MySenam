@@ -107,7 +107,7 @@ export default function Walkthrough({ steps, text }: { steps: StepPresentation[]
                   </div>
                   {/* What MySenam checks is the detail an owner with little time can skip: folded, all of it kept. */}
                   <details>
-                    <summary className="inline-flex min-h-9 cursor-pointer items-center text-xs font-semibold uppercase tracking-wide text-brand-800">{text.checks}</summary>
+                    <summary className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center text-xs font-semibold uppercase tracking-wide text-brand-800">{text.checks}</summary>
                     <p className="m-0 mt-1">{s.checks}</p>
                     {s.notes.length > 0 && (
                       <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -156,7 +156,7 @@ export default function Walkthrough({ steps, text }: { steps: StepPresentation[]
             type="button"
             onClick={() => go(active - 1)}
             disabled={active === 0}
-            className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             {text.previous}
           </button>
@@ -164,7 +164,7 @@ export default function Walkthrough({ steps, text }: { steps: StepPresentation[]
             type="button"
             onClick={() => go(active + 1)}
             disabled={active === steps.length - 1}
-            className="inline-flex min-h-9 items-center rounded-lg bg-brand-700 px-3 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+            className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-lg bg-brand-700 px-3 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
           >
             {text.next}
           </button>

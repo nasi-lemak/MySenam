@@ -13,6 +13,7 @@ import type { LiveBoard, LiveFixture } from "@/lib/tournament-day";
 import { matchLabel, type BracketKind } from "@/lib/brackets";
 import type { Phrase } from "@/lib/i18n";
 import "@/lib/phrases/competitions";
+import { BACK_LINK } from "@/components/ui/player-surface";
 
 /**
  * A tournament's live board for anybody, no sign-in: what is on each court,
@@ -69,7 +70,7 @@ export default function LiveTournamentPage() {
   return (
     <div className="space-y-5">
       <div>
-        <Link href={`/tournaments/${board.id}`} className="text-sm text-brand-700 underline">
+        <Link href={`/tournaments/${board.id}`} className={BACK_LINK}>
           ← {t("dy1.live.back")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">

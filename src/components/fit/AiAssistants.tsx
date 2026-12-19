@@ -17,7 +17,7 @@ export default function AiAssistants({ t, url }: { t: T; url: string }) {
       </h2>
       <p className="mt-1 text-slate-700">{t("fv.ai.lead")}</p>
       <details className="mt-3">
-        <summary className="inline-flex min-h-9 cursor-pointer items-center font-medium text-brand-800">{t("fv.ai.how")}</summary>
+        <summary className="inline-flex min-h-9 pointer-coarse:min-h-11 cursor-pointer items-center font-medium text-brand-800">{t("fv.ai.how")}</summary>
         <p className="mt-2 text-slate-700">{t("mcp.body", { url })}</p>
         <p className="mt-2 text-slate-700">{t("mcp.venue")}</p>
         <p className="mt-2 text-sm text-slate-600">{t("mcp.example")}</p>

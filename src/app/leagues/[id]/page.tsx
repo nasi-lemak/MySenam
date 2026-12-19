@@ -21,6 +21,7 @@ import { useScrollToHash } from "@/components/useScrollToHash";
 import { PartnerInvite, PartneredPlaces } from "@/components/PartnerInvite";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import "@/lib/phrases/competitions";
+import { BACK_LINK } from "@/components/ui/player-surface";
 
 /**
  * One league, for anybody: what it is, the boxes and tables of a season, and
@@ -101,7 +102,7 @@ export default function LeaguePage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/leagues" className="text-sm text-brand-700 underline">
+        <Link href="/leagues" className={BACK_LINK}>
           ← {t("leag.title")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">

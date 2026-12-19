@@ -505,7 +505,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           <ul className="mt-2 divide-y divide-slate-100 text-sm">
             {onDevice.map((b) => (
               <li key={b.code}>
-                <a href={b.link} className="flex min-h-10 items-center justify-between gap-2 py-1.5 text-brand-700 hover:underline">
+                <a href={b.link} className="flex min-h-10 pointer-coarse:min-h-11 items-center justify-between gap-2 py-1.5 text-brand-700 hover:underline">
                   <span>
                     {shortDate(b.date, t.locale, true)}
                     {b.venue ? ` · ${b.venue}` : ""}

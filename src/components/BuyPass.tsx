@@ -115,7 +115,7 @@ export default function BuyPass({
                 <button
                   onClick={() => choose(p)}
                   disabled={busy}
-                  className="min-h-6 rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+                  className="min-h-6 pointer-coarse:min-h-11 rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                 >
                   {t("pso.buy", { price: p.price })}
                 </button>
@@ -143,11 +143,11 @@ export default function BuyPass({
                 <button
                   onClick={() => buy(p, forWhom)}
                   disabled={busy}
-                  className="mt-2 min-h-6 rounded-lg bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
+                  className="mt-2 min-h-6 pointer-coarse:min-h-11 rounded-lg bg-accent px-3 py-1.5 font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50"
                 >
                   {t("pso.buy", { price: p.price })}
                 </button>
-                <button onClick={() => setChosen(null)} className="ml-3 mt-2 min-h-6 text-xs text-slate-500 underline">
+                <button onClick={() => setChosen(null)} className="ml-3 mt-2 min-h-6 pointer-coarse:min-h-11 text-xs text-slate-500 underline">
                   {t("pso.cancel")}
                 </button>
               </div>

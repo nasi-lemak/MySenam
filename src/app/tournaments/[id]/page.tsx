@@ -31,6 +31,7 @@ import { cardDate, statusLabel, tournamentShareText, tournamentWhen } from "@/co
 import { takesEntries, tournamentStatus, venueToday } from "@/lib/competition-status";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
 import "@/lib/phrases/competitions";
+import { BACK_LINK } from "@/components/ui/player-surface";
 
 const EMPTY_TEAM: TeamForm = { name: "", roster: "", mark: "", birth: "", partnerBirth: "", rosterOk: false, guardian: "", guardianOk: false };
 
@@ -148,7 +149,7 @@ export default function TournamentPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/tournaments" className="text-sm text-brand-700 underline">
+        <Link href="/tournaments" className={BACK_LINK}>
           ← {t("tour.title")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">

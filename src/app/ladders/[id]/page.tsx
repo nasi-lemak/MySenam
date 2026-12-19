@@ -24,6 +24,7 @@ import { DateWords } from "@/components/DateWords";
 import { shortDate } from "@/lib/region";
 import "@/lib/phrases/errors";
 import "@/lib/phrases/competitions";
+import { BACK_LINK } from "@/components/ui/player-surface";
 
 const button = "rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40";
 const plain = "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500";
@@ -101,7 +102,7 @@ export default function LadderPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/ladders" className="text-sm text-brand-700 underline">
+        <Link href="/ladders" className={BACK_LINK}>
           ← {t("ldp.back")}
         </Link>
         <h1 className="mt-1 text-2xl font-bold">

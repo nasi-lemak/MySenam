@@ -15,3 +15,7 @@ export const PLAYER_CHIP = "inline-flex min-h-11 items-center gap-1 rounded-full
 export function playerChip(selected: boolean): string {
   return PLAYER_CHIP + (selected ? " border-primary bg-primary text-white" : " border-line bg-surface text-fg-muted hover:border-primary");
 }
+
+/** The way back to a page's parent list ("← Tournaments"): on its own line above the heading, so a target of its own,
+ * 44 px tall to a finger and on a phone, its own height again with a mouse from 640 px (as `TAP`, ui/Button.tsx). */
+export const BACK_LINK = "inline-flex min-h-11 items-center text-sm text-brand-700 underline sm:min-h-0 pointer-coarse:min-h-11";

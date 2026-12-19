@@ -159,7 +159,7 @@ export function WithdrawPeople({
                   type="button"
                   onClick={() => void takeOff(o)}
                   disabled={busy}
-                  className="min-h-9 rounded-lg border border-red-300 px-3 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  className="min-h-9 pointer-coarse:min-h-11 rounded-lg border border-red-300 px-3 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                 >
                   {o.who === "unnamed" ? t("ent.who.giveUp") : t("ent.who.takeOff")}
                 </button>

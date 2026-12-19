@@ -88,7 +88,7 @@ export function YourUsual({ className = "", reserve = false, continuity = false,
                   <Link
                     key={`${o.date}:${o.startMin}`}
                     href={`/venue/${p.venueId}?date=${o.date}&sport=${p.sport}&court=${o.courtId}&start=${o.startMin}&minutes=${o.endMin - o.startMin}`}
-                    className="inline-flex min-h-9 items-center rounded-full border border-brand-600 bg-brand-50 px-3 text-sm font-semibold text-brand-800 hover:bg-brand-100"
+                    className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center rounded-full border border-brand-600 bg-brand-50 px-3 text-sm font-semibold text-brand-800 hover:bg-brand-100"
                     aria-label={t("usual.bookAt", { when: `${shortDate(o.date, t.locale, true)} ${formatMinute(o.startMin, t.locale)}`, price: money(o.totalPrice) })}
                   >
                     {shortDate(o.date, t.locale, true)} · {formatMinute(o.startMin, t.locale)}
@@ -106,7 +106,7 @@ export function YourUsual({ className = "", reserve = false, continuity = false,
               </Link>
             </div>}
             {continuity && p.showLearning !== false && p.times >= 2 && <Link href={journeyHref("/classes", { sport: p.sport, area: p.venueArea })} prefetch={false} className="mr-3 inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:underline">{t("followup.keepLearning")} →</Link>}
-            {p.showCourts !== false && <Link href={`/venue/${p.venueId}?sport=${p.sport}`} className="mt-2 inline-flex min-h-9 items-center text-sm font-medium text-brand-700 hover:underline">
+            {p.showCourts !== false && <Link href={`/venue/${p.venueId}?sport=${p.sport}`} className="mt-2 inline-flex min-h-9 pointer-coarse:min-h-11 items-center text-sm font-medium text-brand-700 hover:underline">
               {t("usual.otherTimes")} →
             </Link>}
           </li>

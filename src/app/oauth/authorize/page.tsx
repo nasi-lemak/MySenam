@@ -121,7 +121,7 @@ export default function AuthorizePage() {
             <select
               value={venueId ?? ""}
               onChange={(e) => choose(Number(e.target.value))}
-              className="mt-1 block min-h-9 w-full rounded-md border border-slate-300 px-2 py-1.5 font-normal"
+              className="mt-1 block min-h-9 pointer-coarse:min-h-11 w-full rounded-md border border-slate-300 px-2 py-1.5 font-normal"
             >
               {venues.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -136,7 +136,7 @@ export default function AuthorizePage() {
             {request.scopes.map((s) => {
               const allowed = venue?.grantable.includes(s) ?? false;
               return (
-                <label key={s} className={`flex min-h-8 items-start gap-2 ${allowed ? "" : "text-slate-500"}`}>
+                <label key={s} className={`flex min-h-8 pointer-coarse:min-h-11 items-start gap-2 ${allowed ? "" : "text-slate-500"}`}>
                   <input
                     type="checkbox"
                     className="mt-0.5 h-5 w-5"
@@ -163,7 +163,7 @@ export default function AuthorizePage() {
               type="button"
               disabled={busy || venue === null}
               onClick={() => void decide("allow")}
-              className="min-h-10 rounded-lg bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+              className="min-h-10 pointer-coarse:min-h-11 rounded-lg bg-brand-600 px-5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
             >
               {t("oa.allow")}
             </button>
@@ -171,7 +171,7 @@ export default function AuthorizePage() {
               type="button"
               disabled={busy}
               onClick={() => void decide("deny")}
-              className="min-h-10 rounded-lg border border-slate-300 bg-white px-5 font-semibold text-slate-700 hover:border-slate-400 disabled:opacity-50"
+              className="min-h-10 pointer-coarse:min-h-11 rounded-lg border border-slate-300 bg-white px-5 font-semibold text-slate-700 hover:border-slate-400 disabled:opacity-50"
             >
               {t("oa.deny")}
             </button>

@@ -9,6 +9,7 @@ import { translateError } from "@/lib/i18n";
 import { NearPicker, type NearChoice } from "@/components/NearPicker";
 import type { DayPart, Intensity, MatchNotice, PlayerProfile } from "@/lib/player-profiles";
 import "@/lib/phrases/games";
+import { BACK_LINK } from "@/components/ui/player-surface";
 
 const PARTS: DayPart[] = ["morning", "afternoon", "evening"];
 const INTENSITIES: Intensity[] = ["casual", "competitive", "any"];
@@ -81,7 +82,7 @@ export default function PreferencesPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <div>
-        <Link href="/games" className="text-sm text-brand-700 underline">
+        <Link href="/games" className={BACK_LINK}>
           ← {t("games.title")}
         </Link>
         <h1 className="mt-2 text-2xl font-bold">{t("games.preferences")}</h1>

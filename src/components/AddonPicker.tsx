@@ -112,7 +112,7 @@ export default function AddonPicker({
                     onClick={() => set(q - 1)}
                     disabled={q === 0}
                     aria-label={t("addons.less", { name: a.name })}
-                    className="h-7 w-7 rounded border border-slate-300 font-semibold disabled:opacity-30"
+                    className="h-7 pointer-coarse:min-h-11 pointer-coarse:min-w-11 w-7 rounded border border-slate-300 font-semibold disabled:opacity-30"
                   >
                     −
                   </button>
@@ -124,7 +124,7 @@ export default function AddonPicker({
                     onClick={() => set(q + 1)}
                     disabled={q >= most}
                     aria-label={t("addons.more", { name: a.name })}
-                    className="h-7 w-7 rounded border border-slate-300 font-semibold disabled:opacity-30"
+                    className="h-7 pointer-coarse:min-h-11 pointer-coarse:min-w-11 w-7 rounded border border-slate-300 font-semibold disabled:opacity-30"
                   >
                     +
                   </button>

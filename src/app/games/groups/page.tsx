@@ -10,6 +10,7 @@ import { sportLabel } from "@/lib/i18n";
 import type { Group } from "@/lib/groups";
 import type { Sport } from "@/lib/types";
 import "@/lib/phrases/games";
+import { BACK_LINK } from "@/components/ui/player-surface";
 
 type Filter = { sport: string; area: string };
 
@@ -87,7 +88,7 @@ export default function GroupsPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <Link href="/games" className="text-sm text-brand-700 underline">
+        <Link href="/games" className={BACK_LINK}>
           ← {t("games.title")}
         </Link>
         <h1 className="mt-2 text-2xl font-bold">{t("groups.title")}</h1>
@@ -118,7 +119,7 @@ export default function GroupsPage() {
           {t("prefs.area")}
           <input maxLength={80} value={draft.area} onChange={(e) => setDraft({ ...draft, area: e.target.value })} className={input} name="area" />
         </label>
-        <button className="min-h-9 rounded-lg border border-slate-300 bg-white px-4 py-1.5 font-medium text-slate-700 hover:border-brand-500">{t("groups.show")}</button>
+        <button className="min-h-9 pointer-coarse:min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-1.5 font-medium text-slate-700 hover:border-brand-500">{t("groups.show")}</button>
       </form>
       {error && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

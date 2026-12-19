@@ -151,7 +151,7 @@ export default function GuidedTour({ roles, text }: { roles: TourRole[]; text: T
                           type="button"
                           onClick={() => go(ri, i)}
                           aria-current={i === at ? "step" : undefined}
-                          className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm ${i === at ? "bg-brand-50 font-semibold text-brand-900" : "text-slate-700 hover:bg-slate-50"}`}
+                          className={`flex min-h-10 pointer-coarse:min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm ${i === at ? "bg-brand-50 font-semibold text-brand-900" : "text-slate-700 hover:bg-slate-50"}`}
                         >
                           <span aria-hidden className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${i === at ? "bg-brand-700 text-white" : "bg-slate-200 text-slate-700"}`}>
                             {i + 1}

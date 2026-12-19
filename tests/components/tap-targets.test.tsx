@@ -253,6 +253,14 @@ describe("the staff dashboard on a touch screen (B97)", () => {
     expect(compactWithoutTouch("Example.tsx", 'const x = <span className="h-6 w-6" />;')).toEqual([]);
   });
 
+  it("gives every customer control drawn at a compact height of its own the touch height too (B267, read from the source)", () => {
+    // The same rule on every other page: a phone sweep on 19 December 2026 found customer controls of 28 to 36 px.
+    const staff = new Set([...files("src/components/admin"), ...files("src/app/admin"), "src/components/CounterDesk.tsx", "src/components/ChangePassword.tsx"]);
+    const customer = [...files("src/app"), ...files("src/components")].filter((f) => !staff.has(f));
+    expect(customer.length).toBeGreaterThan(200);
+    expect(customer.flatMap((f) => compactWithoutTouch(f))).toEqual([]);
+  });
+
   it("makes the controls B97 named 44 px on touch: the dashboard's tabs, a booking's actions, the day's chips, the walk-in sheet's", () => {
     const page = source("src/app/admin/page.tsx");
     const tabs = page.slice(page.indexOf('data-testid="dashboard-areas"'), page.indexOf("</nav>", page.indexOf('data-testid="dashboard-areas"')));
@@ -270,13 +278,13 @@ describe("the staff dashboard on a touch screen (B97)", () => {
     expect(sheet.match(/size="sm"/g)?.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("gives every staff control without a height of its own 44 px on a primary touch screen, the dashboard's dialogs included", () => {
-    expect(source("src/app/admin/layout.tsx")).toMatch(/data-staff-surface/);
+  it("gives every control without a height of its own 44 px on a primary touch screen, the dashboard's dialogs and customer pages included (B97, B267)", () => {
     const css = source("src/app/globals.css");
-    const block = css.slice(css.indexOf("Staff controls on a touch screen (B97"));
+    const block = css.slice(css.indexOf("Every control on a touch screen (B97"));
     const base = block.match(/@layer base \{\s*@media \(pointer: coarse\) \{([\s\S]*?)\n {2}\}\n\}/)?.[1] ?? "";
-    // On the body that holds the dashboard, so a dialog drawn into the body (a help tip's) counts too.
-    expect(base).toMatch(/:where\(body:has\(\[data-staff-surface\]\)\)/);
+    // Not scoped to a surface: every page, so a dialog drawn into the body (a help tip's) and a customer's page count too.
+    expect(base).toMatch(/^\s*:where\(button, a\[href\]/);
+    expect(base).not.toMatch(/data-staff-surface/);
     for (const control of ["button", "a[href]", "summary", "select", '[role="tab"]', 'label:has(> input[type="checkbox"]']) expect(base).toContain(control);
     expect(base).toMatch(/min-height: 2\.75rem/);
     expect(base).toMatch(/min-width: 2\.75rem/);

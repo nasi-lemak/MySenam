@@ -34,7 +34,7 @@ const SHOWN_ON_PHONE = 6;
 const CARD =
   "flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-900 hover:border-brand-600 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:ring-1 has-[:checked]:ring-brand-600 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500";
 const BOX =
-  "flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm hover:border-brand-600 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:disabled]:cursor-default has-[:disabled]:hover:border-brand-600";
+  "flex min-h-10 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm hover:border-brand-600 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:disabled]:cursor-default has-[:disabled]:hover:border-brand-600";
 
 /**
  * `guidesHeading` is the level of the guides list's heading: an h3 under the sales page's own h2, an h2 where the
@@ -67,13 +67,13 @@ export default function FitPicker({ selection, t, guidesHeading = "h3" }: { sele
               </li>
             ))}
           </ul>
-          <label className="mt-2 inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium text-brand-800 sm:hidden">
+          <label className="mt-2 inline-flex min-h-10 pointer-coarse:min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-brand-800 sm:hidden">
             <input type="checkbox" id="fit-more" className="h-4 w-4 accent-brand-700" />
             {t("fv.pick.more", { n: BUSINESS_TYPES.length })}
           </label>
         </fieldset>
         <details open={refining} className="rounded-xl border border-slate-200 px-3 py-2">
-          <summary className="min-h-10 cursor-pointer py-2 font-semibold text-slate-900">{t("fit.picker.activities")}</summary>
+          <summary className="min-h-10 pointer-coarse:min-h-11 cursor-pointer py-2 font-semibold text-slate-900">{t("fit.picker.activities")}</summary>
           <p className="m-0 mt-1 text-sm text-slate-600">{t("fit.picker.activitiesHint")}</p>
           <div className="mt-3 space-y-4">
             {ACTIVITY_CATEGORIES.map((cat) => {
@@ -124,7 +124,7 @@ export default function FitPicker({ selection, t, guidesHeading = "h3" }: { sele
           <button type="submit" data-count={ctaCount("picker-submit")} className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-5 font-semibold text-white hover:bg-brand-800">
             {t("fit.picker.submit")}
           </button>
-          <Link href="/for-venues#fit-picker" className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium text-brand-800 underline">
+          <Link href="/for-venues#fit-picker" className="inline-flex min-h-10 pointer-coarse:min-h-11 items-center rounded-md px-2 text-sm font-medium text-brand-800 underline">
             {t("fit.picker.clear")}
           </Link>
         </div>
@@ -136,7 +136,7 @@ export default function FitPicker({ selection, t, guidesHeading = "h3" }: { sele
         <ul className="m-0 mt-2 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm">
           {BUSINESS_TYPES.map((b) => (
             <li key={b.id}>
-              <Link href={`/for-venues/${b.id}`} data-count={ctaCount("industry-guide")} className="inline-flex min-h-9 items-center text-brand-800 underline underline-offset-2 hover:text-brand-900">
+              <Link href={`/for-venues/${b.id}`} data-count={ctaCount("industry-guide")} className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center text-brand-800 underline underline-offset-2 hover:text-brand-900">
                 {t(b.titleKey)}
               </Link>
             </li>

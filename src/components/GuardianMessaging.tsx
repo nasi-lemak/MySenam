@@ -88,7 +88,7 @@ export default function GuardianMessaging() {
   if (!children || children.every((c) => c.groups.length === 0)) return null;
   const when = (at: string) => new Intl.DateTimeFormat(t.locale, { dateStyle: "short", timeStyle: "short" }).format(new Date(`${at.replace(" ", "T")}Z`));
   const names = (list: { name: string; declaredRole: string }[]) => list.map((a) => `${a.name} (${t(`pmy.group.declared.${a.declaredRole}` as "pmy.group.declared.other")})`).join(", ");
-  const small = "min-h-9 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500";
+  const small = "min-h-9 pointer-coarse:min-h-11 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-brand-500";
 
   return (
     <section aria-labelledby="pmy-guardian" className="mt-8 space-y-4" data-testid="guardian-messaging">
@@ -164,7 +164,7 @@ export default function GuardianMessaging() {
                   {g.others.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {g.others.map((o) => (
-                        <button key={o.userId} onClick={() => void act({ action: "block", participantId: c.participantId, groupId: g.groupId, userId: o.userId })} className="min-h-8 rounded border border-slate-200 px-2 text-xs hover:border-red-400">
+                        <button key={o.userId} onClick={() => void act({ action: "block", participantId: c.participantId, groupId: g.groupId, userId: o.userId })} className="min-h-8 pointer-coarse:min-h-11 rounded border border-slate-200 px-2 text-xs hover:border-red-400">
                           {t("pmy.guardian.block", { name: senderText(t, o.label), child: c.displayName })}
                         </button>
                       ))}

@@ -14,6 +14,7 @@ import CoachApprovals from "@/components/CoachApprovals";
 import PayOnline from "@/components/PayOnline";
 import { DocumentLink } from "@/components/ApprovalDocumentLink";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { BACK_LINK } from "@/components/ui/player-surface";
 import "@/lib/phrases/account";
 
 /**
@@ -120,7 +121,7 @@ export default function ApprovalsPage() {
         ))}
       </ul>
       <CoachApprovals />
-      <Link href="/account" className="text-sm text-brand-700 underline">
+      <Link href="/account" className={BACK_LINK}>
         {t("apr.backToAccount")}
       </Link>
     </div>
