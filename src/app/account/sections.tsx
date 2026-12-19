@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import type { T } from "@/lib/i18n";
 import { buttonClass } from "@/components/ui/Button";
 import "@/lib/phrases/account";
@@ -12,16 +12,31 @@ export interface HubSection {
 }
 
 /**
- * The hub's parts as links to their place on the page (Coming up, Money, Family, Settings & data): on a phone the page
- * is long, and these are one tap from anywhere in its first screen. Plain anchors, so they work before any script.
+ * The hub's parts (Coming up, Money, Family, Settings & data), one shown at a time, chosen here. Plain anchors, so they
+ * work before any script; with it, choosing one changes what is shown under the menu and leaves the page where it is,
+ * the menu still under the thumb, rather than jumping to the part's heading as a link to a place on the page would (on a
+ * phone that scrolled the menu off the screen at every tap). The address keeps the part (Back returns to the one before).
  */
 export function SectionNav({ t, sections, active }: { t: T; sections: HubSection[]; active: AccountSection }) {
+  const nav = useRef<HTMLElement>(null);
+  const choose = (e: ReactMouseEvent<HTMLAnchorElement>, id: string) => {
+    // A new tab or window, or a modified click, is the browser's to handle.
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (readHash(window.location.hash) !== id) {
+      window.history.pushState(window.history.state, "", `#${id}`);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    }
+    // Scrolled past the menu (it stays in place on a wide screen), the part chosen starts under it.
+    const el = nav.current;
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView?.({ block: "start" });
+  };
   return (
-    <nav aria-label={t("hub.nav")} data-testid="hub-nav" className="min-w-0 lg:sticky lg:top-4">
+    <nav ref={nav} aria-label={t("hub.nav")} data-testid="hub-nav" className="min-w-0 scroll-mt-2 lg:sticky lg:top-4">
       <ul className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:flex-col">
         {sections.map((s) => (
           <li key={s.id}>
-            <a href={`#${s.id}`} aria-current={active === s.id ? "location" : undefined} className={`${buttonClass({ variant: active === s.id ? "primary" : "secondary", size: "lg" })} w-full text-center lg:justify-start lg:text-left`}>
+            <a href={`#${s.id}`} onClick={(e) => choose(e, s.id)} aria-current={active === s.id ? "location" : undefined} className={`${buttonClass({ variant: active === s.id ? "primary" : "secondary", size: "lg" })} w-full text-center lg:justify-start lg:text-left`}>
               {s.label}
             </a>
           </li>
@@ -32,6 +47,7 @@ export function SectionNav({ t, sections, active }: { t: T; sections: HubSection
 }
 
 export type AccountSection = "overview" | "coming-up" | "saved-venues" | "money" | "family" | "settings";
+const ACCOUNT_SECTIONS: AccountSection[] = ["overview", "coming-up", "saved-venues", "money", "family", "settings"];
 
 function readHash(hash: string): string {
   try { return decodeURIComponent(hash.replace(/^#/, "")); }
@@ -193,6 +209,9 @@ export function useHashTarget(active: AccountSection): void {
       clear();
       const id = readHash(window.location.hash);
       if (!id || accountSectionForHash(window.location.hash) !== active) return;
+      // The part itself (`#money`), chosen from the menu or by a link: shown under the menu, nothing to scroll to. Only a
+      // place inside a part (`#people`, `#attendance-12`) is brought into view.
+      if (ACCOUNT_SECTIONS.includes(id as AccountSection)) return;
       const target = () => document.getElementById(id) ?? document.getElementById(id.replace(/-\d+$/, ""));
       const tryScroll = () => {
         const el = target();

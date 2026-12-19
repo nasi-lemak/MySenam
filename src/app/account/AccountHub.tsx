@@ -55,6 +55,7 @@ import { Button, ButtonLink, buttonClass } from "@/components/ui/Button";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { FormError } from "@/components/ui/FormError";
 import { announce } from "@/components/ui/Announcer";
+import { signOut } from "@/components/signed-in";
 import { LazySection, SectionNav, useAccountSection, useHashTarget, type HubSection } from "./sections";
 import { Agenda } from "./Agenda";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
@@ -137,10 +138,6 @@ export default function AccountHub({ initial = null, listVenue = false, staffWor
     [load]
   );
 
-  async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/";
-  }
 
   /** The series whose weeks are being chosen to cancel (components/SeriesCancel.tsx). */
   const [seriesOpen, setSeriesOpen] = useState<{ code: string; phone: string } | null>(null);
@@ -540,7 +537,7 @@ export default function AccountHub({ initial = null, listVenue = false, staffWor
               </Link>
             </div>
           )}
-          <Button variant="secondary" size="lg" onClick={logout}>{t("acct.signOut")}</Button>
+          <Button variant="secondary" size="lg" onClick={() => void signOut()}>{t("acct.signOut")}</Button>
         </div>
       </LazySection>
         </div>

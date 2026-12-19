@@ -1,24 +1,51 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let pathname = "/";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 // Signing in has its own tests; here it is only in the way.
 vi.mock("@/components/AuthNav", () => ({ default: () => null }));
-const { signedInUser } = vi.hoisted(() => ({ signedInUser: vi.fn() }));
+const { signedInUser, signOut } = vi.hoisted(() => ({ signedInUser: vi.fn(), signOut: vi.fn() }));
 // tests/setup-dom.ts forgets the signed-in user after each test, so the mock offers that too.
-vi.mock("@/components/signed-in", () => ({ signedInUser, forgetSignedInUser: () => {} }));
+vi.mock("@/components/signed-in", () => ({ signedInUser, signOut, forgetSignedInUser: () => {} }));
 
 import SiteNav, { currentNav } from "../../src/components/SiteNav";
 import { LanguageProvider } from "../../src/components/Language";
 
 /** The site's navigation offers *Classes* when told to: always on MySenam's own site, elsewhere only while there is a class to find (ADR 0095). */
 
+// A visitor nobody has signed in as, unless a test says otherwise.
+beforeEach(() => signedInUser.mockResolvedValue(null));
+
 afterEach(() => {
   cleanup();
   pathname = "/";
   signedInUser.mockReset();
+  signOut.mockReset();
+});
+
+describe("signing out from the phone's menu", () => {
+  const ali = { id: 1, name: "Ali Hassan", email: "ali@example.test", phone: "0123334444" };
+
+  it("signed in, the menu offers the account and signing out, which ends the session", async () => {
+    signedInUser.mockResolvedValue(ali);
+    pathname = "/search";
+    render(<LanguageProvider locale="en"><SiteNav /></LanguageProvider>);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Menu" })));
+    await waitFor(() => expect(screen.getByTestId("menu-account")).toBeTruthy());
+    expect(screen.getAllByRole("link", { name: "Your account" }).map((a) => a.getAttribute("href"))).toContain("/account");
+    await act(async () => void fireEvent.click(screen.getByTestId("menu-sign-out")));
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("signed out, the menu offers neither", async () => {
+    render(<LanguageProvider locale="ms"><SiteNav /></LanguageProvider>);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Menu" })));
+    await act(async () => {});
+    expect(screen.queryByTestId("menu-account")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Log keluar" })).toBeNull();
+  });
 });
 
 const classesLinks = () => screen.queryAllByRole("link", { name: "Classes" });

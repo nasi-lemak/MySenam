@@ -51,3 +51,17 @@ export function forgetSignedInUser(): void {
 export function pagePath(): string {
   return typeof window === "undefined" ? "" : window.location.pathname;
 }
+
+/**
+ * Signing out, from wherever it is offered (the header's menu, the account page): the session ended on the server, the
+ * page's answer forgotten, and the home page opened, as a signed-out visitor sees it. Where the server could not be
+ * reached the session may stand; the home page then still shows the name in the header, so it is not hidden.
+ */
+export async function signOut(): Promise<void> {
+  try {
+    await fetch("/api/auth/logout", { method: "POST" });
+  } finally {
+    forgetSignedInUser();
+    window.location.href = "/";
+  }
+}

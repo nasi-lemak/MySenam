@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import AuthNav from "@/components/AuthNav";
-import { signedInUser } from "@/components/signed-in";
+import { signOut, signedInUser } from "@/components/signed-in";
 import { LanguageToggle, useT } from "@/components/Language";
 import { TAP_NAV } from "@/components/ui/Button";
 import type { T } from "@/lib/i18n";
@@ -84,6 +84,15 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
 
   // A tap on a link in the menu goes somewhere; the menu should not follow.
   useEffect(() => setOpen(false), [pathname]);
+  // Signed in, the phone's menu offers the account and signing out (the header's chip is a link to the account). The
+  // page's one answer, shared with the chip (components/signed-in.ts): no second request.
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    if (onDashboard) return;
+    let active = true;
+    signedInUser(pathname).then((u) => { if (active) setSignedIn(u !== null); }).catch(() => { if (active) setSignedIn(false); });
+    return () => { active = false; };
+  }, [onDashboard, pathname]);
 
   if (onDashboard)
     return (
@@ -120,7 +129,7 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
             {t("nav.listVenue")}
           </Link>
         )}
-        <AuthNav />
+        <AuthNav menu />
         <LanguageToggle />
       </div>
 
@@ -158,6 +167,16 @@ export default function SiteNav({ listVenue = false, classes = true }: { listVen
             <Link href="/list-your-venue" className={`${ITEM} w-full`}>
               {t("nav.listVenue")}
             </Link>
+          )}
+          {signedIn && (
+            <div className="mt-1 border-t border-slate-200 pt-1" data-testid="menu-account">
+              <Link href="/account" className={`${ITEM} w-full`}>
+                {t("nav.account")}
+              </Link>
+              <button type="button" onClick={() => void signOut()} className={`${ITEM} w-full text-left`} data-testid="menu-sign-out">
+                {t("nav.signOut")}
+              </button>
+            </div>
           )}
           <div className="py-1">
             <LanguageToggle />

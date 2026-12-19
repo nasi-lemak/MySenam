@@ -48,6 +48,32 @@ describe("the sign-in chip", () => {
     expect(link.textContent).not.toContain("binti");
   });
 
+  it("on a wide screen opens a menu with the account and signing out, which ends the session there", async () => {
+    fetchMock.mockImplementation(async () =>
+      json({ user: { id: 1, name: "Nurul Hana binti Ismail", email: "n@e.com", phone: "01" } })
+    );
+    show(<AuthNav menu />);
+    await act(async () => {});
+    const chip = screen.getByRole("button", { name: "Your account: Nurul" });
+    expect(chip.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => void chip.click());
+    const menu = screen.getByTestId("account-menu");
+    expect(within(menu).getByRole("link", { name: "Your account" }).getAttribute("href")).toBe("/account");
+    await act(async () => void within(menu).getByRole("button", { name: "Sign out" }).click());
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/logout", { method: "POST" });
+  });
+
+  it("closes the account menu on Escape, back on its button", async () => {
+    fetchMock.mockImplementation(async () => json({ user: { id: 1, name: "Nurul Hana", email: "n@e.com", phone: "01" } }));
+    show(<AuthNav menu />);
+    await act(async () => {});
+    const chip = screen.getByRole("button", { name: "Your account: Nurul" });
+    await act(async () => void chip.click());
+    await act(async () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(screen.queryByTestId("account-menu")).toBeNull();
+    expect(document.activeElement).toBe(chip);
+  });
+
   it("says it in Malay", async () => {
     fetchMock.mockImplementation(async () => json({ user: null }));
     show(<AuthNav />, "ms");
