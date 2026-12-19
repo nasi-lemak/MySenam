@@ -209,6 +209,8 @@ export default english({
   "auth.email": "Email",
   "auth.emailPlaceholder": "you@example.com",
   "auth.passwordHint": "At least 8 characters",
+  "auth.showPassword": "Show password",
+  "auth.hidePassword": "Hide password",
   "auth.working": "Please wait…",
   "auth.failed": "Something went wrong",
   "board.loading": "Loading availability…",

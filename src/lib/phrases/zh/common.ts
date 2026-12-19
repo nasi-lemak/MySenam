@@ -200,6 +200,8 @@ const ZH: Record<keyof typeof common, string> = {
   "auth.email": "电邮",
   "auth.emailPlaceholder": "you@example.com",
   "auth.passwordHint": "至少 8 个字符",
+  "auth.showPassword": "显示密码",
+  "auth.hidePassword": "隐藏密码",
   "auth.working": "请稍候…",
   "auth.failed": "出了点问题",
   "board.loading": "正在加载空档…",

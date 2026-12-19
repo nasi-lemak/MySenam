@@ -200,6 +200,8 @@ const MS: Record<keyof typeof common, string> = {
   "auth.email": "E-mel",
   "auth.emailPlaceholder": "anda@contoh.com",
   "auth.passwordHint": "Sekurang-kurangnya 8 aksara",
+  "auth.showPassword": "Tunjukkan kata laluan",
+  "auth.hidePassword": "Sembunyikan kata laluan",
   "auth.working": "Sila tunggu…",
   "auth.failed": "Ada masalah berlaku",
   "board.loading": "Memuatkan kekosongan…",

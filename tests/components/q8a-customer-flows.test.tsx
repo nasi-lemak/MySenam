@@ -117,7 +117,7 @@ describe("signing in (X2-1)", () => {
         </LanguageProvider>
       );
       fireEvent.change(screen.getByPlaceholderText(/@/), { target: { value: "a@b.my" } });
-      fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "secret secret" } });
+      fireEvent.change(screen.getByLabelText("Password"), { target: { value: "secret secret" } });
       await act(async () => void fireEvent.submit(container.querySelector("form")!));
       expect(push, next).toHaveBeenCalledWith(to);
       unmount();

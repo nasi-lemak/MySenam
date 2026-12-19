@@ -200,6 +200,8 @@ const TA: Record<keyof typeof common, string> = {
   "auth.email": "மின்னஞ்சல்",
   "auth.emailPlaceholder": "you@example.com",
   "auth.passwordHint": "குறைந்தது 8 எழுத்துகள்",
+  "auth.showPassword": "கடவுச்சொல்லைக் காட்டு",
+  "auth.hidePassword": "கடவுச்சொல்லை மறை",
   "auth.working": "தயவுசெய்து காத்திருங்கள்…",
   "auth.failed": "ஏதோ தவறு நடந்துவிட்டது",
   "board.loading": "இருப்பை ஏற்றுகிறது…",

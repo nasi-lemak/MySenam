@@ -10,8 +10,6 @@ const ZH: Record<keyof typeof auth, string> = {
   "auth.chooseMode": "登录或注册",
   "auth.name": "姓名",
   "auth.password": "密码",
-  "auth.showPassword": "显示密码",
-  "auth.hidePassword": "隐藏密码",
   "auth.creating": "注册账户",
   "reset.forgot": "忘记密码？",
   "reset.title": "忘记密码",
