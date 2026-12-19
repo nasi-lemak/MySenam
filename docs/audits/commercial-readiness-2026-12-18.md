@@ -193,6 +193,11 @@ None of these stops the first launch; each must be done before its switch.
   bookings and phrases: 113 passed; `tests/guide-setup-ui.test.tsx`, which
   the testing guide records as timing-sensitive under load, failed one test
   there and passed alone (24 tests). PJ2's test fails with the change reverted.
+- The whole PGlite suite on `76c6d3e5`, with every fix above: 960 files
+  passed, 4 skipped as expected (10,409 tests passed, none failed). Then on
+  the throwaway PostgreSQL 16 server, the 59 database files this branch
+  changed or added, with privacy, holds, games and roll call: 751 tests, all
+  passed. PostgreSQL 19, which production runs, was not available here.
 
 ## Compatibility kept only where something was deployed
 
