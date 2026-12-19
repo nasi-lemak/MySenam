@@ -2550,7 +2550,10 @@ Past bookings on `/account` have *Book again*, and the latest of them (one per
 venue and activity, three at most) are offered near the top of *Coming up*: one tap opens the venue page
 with the same court and hours picked on the **next day they are free** — the
 same weekday first, since most regulars play the same night each week — else
-another court of the same sport. It is a link, not a booking: the customer
+another court of the same sport. The days looked at are those customers may
+book; a booking on or past the last of them (one the venue made further ahead,
+say) looks at the window's other days instead, so it still lands on the same
+weekday and time rather than on today's empty grid. It is a link, not a booking: the customer
 still sees the price and taps *Book*. `/my-booking` has the same button for a
 booking looked up by code and phone. A past booking that carried a game the
 customer hosted also has *Organise again*, the same link leading on to a new
