@@ -834,7 +834,7 @@ async function matchesOf(tournamentId: number, defaultMinutes: number): Promise<
 
 // ------------------------------------------------------------ setting one up
 
-export type Result<T = Tournament> = { ok: true; value: T } | { ok: false; error: string; clashes?: number; code?: string; vars?: Record<string, string | number> };
+export type Result<T = Tournament> = { ok: true; value: T } | { ok: false; error: string; clashes?: number; clashList?: HoldClash[]; code?: string; vars?: Record<string, string | number> };
 
 export interface TournamentInput {
   venueId: number;
@@ -917,7 +917,15 @@ export interface CheckedHold {
   courtIds: number[];
 }
 
-type Refused = { ok: false; error: string; clashes?: number };
+/** A booking a hold would land on: its day, its time and its court, and nothing about who made it (B333). */
+export interface HoldClash {
+  date: string;
+  startMin: number;
+  endMin: number;
+  court: string;
+}
+
+type Refused = { ok: false; error: string; clashes?: number; clashList?: HoldClash[] };
 
 /** Whether the days, hours and courts asked for can be held at all (not yet whether they are free). */
 export async function checkHold(input: HoldRequest): Promise<{ ok: true; hold: CheckedHold } | Refused> {
@@ -958,6 +966,9 @@ export async function checkHold(input: HoldRequest): Promise<{ ok: true; hold: C
   return { ok: true, hold: { venueId: input.venueId, sport: input.sport, startsOn: input.startsOn, endsOn: input.endsOn, startMin, endMin, matchMinutes, courtIds } };
 }
 
+/** How many of the bookings in the way a refused hold lists (the count is of all of them). */
+export const HOLD_CLASHES_LISTED = 20;
+
 /**
  * A court out of service on any of those days cannot be held for them. Out
  * of service, or already booked in those hours: say so, rather than hold over
@@ -984,12 +995,25 @@ export async function holdInTheWay(h: CheckedHold): Promise<Refused | null> {
           AND b.date >= ? AND b.date <= ? AND b.start_min < ? AND b.end_min > ?`
     )
     .get(...h.courtIds, ...h.courtIds, h.startsOn, h.endsOn, h.endMin, h.startMin)) as { clashes: number };
-  if (clashes > 0)
+  if (clashes > 0) {
+    // Which: each booking's day, time and court, the first of them (the count says how many there are in all).
+    const clashList = (await db
+      .prepare(
+        `SELECT b.date, b.start_min, b.end_min, MIN(co.name) AS court FROM claims c JOIN bookings b ON b.id = c.booking_id JOIN courts co ON co.id = b.court_id
+          WHERE c.active
+            AND (c.space_id IN (SELECT space_id FROM court_spaces WHERE court_id IN (${marks}))
+                 OR (c.space_id IS NULL AND c.court_id IN (${marks})))
+            AND b.date >= ? AND b.date <= ? AND b.start_min < ? AND b.end_min > ?
+          GROUP BY b.id, b.date, b.start_min, b.end_min ORDER BY b.date, b.start_min, MIN(co.name) LIMIT ${HOLD_CLASHES_LISTED}`
+      )
+      .all(...h.courtIds, ...h.courtIds, h.startsOn, h.endsOn, h.endMin, h.startMin)) as { date: string; start_min: number; end_min: number; court: string }[];
     return {
       ok: false,
       error: `${clashes === 1 ? "A booking is" : `${clashes} bookings are`} already in those hours. Move ${clashes === 1 ? "it" : "them"}, or choose other hours or courts.`,
       clashes,
+      clashList: clashList.map((r) => ({ date: r.date, startMin: r.start_min, endMin: r.end_min, court: r.court })),
     };
+  }
   return null;
 }
 

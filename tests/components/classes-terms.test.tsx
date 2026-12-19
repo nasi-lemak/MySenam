@@ -96,12 +96,15 @@ describe("a class on several weekdays", () => {
 describe("repeat for next term", () => {
   it("fills the form in with the term after, and schedules nothing until confirmed", async () => {
     await show();
-    expect(screen.getByText("Junior Badminton, last session 2026-12-10")).toBeTruthy();
+    // The dates in words (B335).
+    expect(screen.getByText("Junior Badminton, last session Thu, 10 Dec 2026")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Repeat for next term" }));
     });
     expect(posts).toHaveLength(0);
-    expect(screen.getByText(/filled in for the next term of Junior Badminton, from 2026-12-15/)).toBeTruthy();
+    // Said on the form it filled in (B328), the date in words (B335).
+    expect(screen.getByTestId("outcome-beside").textContent).toMatch(/filled in for the next term of Junior Badminton, from Tue, 15 Dec 2026/);
+    expect(screen.getByTestId("outcome-beside").closest("form")).toBe(document.getElementById("schedule-class"));
     expect((screen.getByLabelText("Class name") as HTMLInputElement).value).toBe("Junior Badminton");
     expect((screen.getByLabelText("Instructor") as HTMLInputElement).value).toBe("Coach Lim");
     expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("2026-12-15");
@@ -112,5 +115,64 @@ describe("repeat for next term", () => {
       fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
     });
     expect(posts[0]).toMatchObject({ courtId: 9, date: "2026-12-15", start: 1020, end: 1080, capacity: 12, price: 40, weeks: 2, weekdays: [2, 4], termOffPercent: 10 });
+  });
+});
+
+describe("the classes listed and the schedule form", () => {
+  const session = {
+    id: 41, courtId: 9, venueId: 3, venueName: "Studio Hari", courtName: "Studio 1", sport: "gym", name: "Morning Yoga", instructor: "Coach Lim",
+    coachId: null, date: "2026-12-22", startHour: 9, endHour: 10, startMin: 540, endMin: 600, capacity: 10, enrolled: 4, price: 25,
+    status: "scheduled", seriesCode: null, who: "anyone", priorityEndsOn: null,
+  };
+  const listing = (over: Record<string, unknown> = {}) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/admin/classes" && init?.method === "POST")
+          return { ok: false, status: 409, json: async () => ({ error: "Coach Lim does not coach gym. Add gym to what they coach under Coaches, or choose another coach." }) };
+        if (url.startsWith("/api/admin/classes?")) return { ok: true, json: async () => ({ classes: [session], waiting: { 41: 2 }, coachMatches: {}, coachConflicts: [], terms: [], ...over }) };
+        if (url.startsWith("/api/admin/coaches")) return { ok: true, json: async () => ({ coaches: [] }) };
+        return { ok: false, json: async () => ({}) };
+      })
+    );
+
+  it("writes each class's day in words (B335), names its places and waiting on a phone's card (B336), and shares its page (B337)", async () => {
+    listing();
+    await show();
+    const row = screen.getByTestId("class-row-41");
+    expect(row.textContent).toContain("Tue, 22 Dec 2026");
+    expect(row.textContent).not.toContain("2026-12-22");
+    // A card below sm: the row is a block, each column named where the table's heading is hidden.
+    expect(screen.getByTestId("classes-table").className).toContain("max-sm:block");
+    expect(row.className).toContain("max-sm:flex");
+    expect(row.textContent).toMatch(/Enrolled\s*4\/10/);
+    expect(row.textContent).toMatch(/Waiting\s*2/);
+    const text = new URL(screen.getByTestId("class-share-41-whatsapp").getAttribute("href")!).searchParams.get("text");
+    expect(text).toBe(`Morning Yoga at Studio Hari: ${window.location.origin}/classes?class=41`);
+  });
+
+  it("says a refusal beside the Schedule button, not above the list (B328)", async () => {
+    listing();
+    await show();
+    fireEvent.change(screen.getByLabelText("Class name"), { target: { value: "Morning Yoga" } });
+    fireEvent.change(screen.getByLabelText("Instructor"), { target: { value: "Coach Lim" } });
+    await act(async () => void fireEvent.submit(document.getElementById("schedule-class")!));
+    const said = screen.getByTestId("outcome-beside");
+    expect(said.textContent).toBe("Coach Lim does not coach gym. Add gym to what they coach under Coaches, or choose another coach.");
+    expect(said.closest("form")).toBe(document.getElementById("schedule-class"));
+    expect(screen.queryByTestId("outcome-banner")?.textContent ?? "").toBe("");
+  });
+
+  it("names the courts it does not offer for a class, and what to do (B337)", async () => {
+    listing({ classes: [] });
+    render(
+      <ClassesTab
+        venues={[{ id: 3, name: "Studio Hari", courts: [{ id: 9, name: "Studio 1", capacity: 10, sport: "gym", activities: [] }, { id: 10, name: "Court 1", capacity: 1, sport: "badminton", activities: [] }] }] as never}
+      />
+    );
+    await act(async () => {});
+    expect(screen.getByTestId("class-courts-left-out").textContent).toBe(
+      "Court 1 is not offered: it takes one booking at a time, and a class needs room for several. To run classes there, give it a capacity above 1 under Courts & rates."
+    );
   });
 });

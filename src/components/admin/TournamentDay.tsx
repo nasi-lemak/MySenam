@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import { formatMinute } from "@/lib/interval";
+import { longDate } from "@/lib/region";
 import type { StaffT } from "@/lib/staff-i18n";
 import type { TournamentDetail } from "@/lib/tournaments";
 import type { Blocker, DayBoard, DayFixture } from "@/lib/tournament-day";
@@ -67,7 +68,8 @@ export function TournamentDay({ tn }: { tn: TournamentDetail }) {
   if (tn.format === "performance") return null;
   if (!board) return error ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null;
 
-  const time = (f: DayFixture) => (f.minute === null ? "" : `${f.date !== board.today && f.date ? `${f.date} ` : ""}${formatMinute(f.minute, t.locale)}`);
+  // Another day than today in words ("Sat, 20 Feb 2027"), never as stored (B335).
+  const time = (f: DayFixture) => (f.minute === null ? "" : `${f.date !== board.today && f.date ? `${longDate(f.date, t.locale)} ` : ""}${formatMinute(f.minute, t.locale)}`);
   const sides = (f: DayFixture) => `${f.a.name ?? t("tn.tbd")} ${t("tn.versus")} ${f.b.name ?? t("tn.tbd")}`;
   const blockerText = (b: Blocker) =>
     b.code === "notHere"

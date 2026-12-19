@@ -160,14 +160,16 @@ describe("players entering their own results", () => {
     ],
     matches: [{ id: 40, stage: "group", groupNo: 1, round: 1, position: 1, a: 1, b: 2, courtId: 7, courtName: "Court 1", date: "2026-12-05", minute: 540, hour: 9, score: null, winner: null, next: null, nextSlot: null, status: "scheduled" }],
   };
-  const answer = (reports: unknown[]) =>
+  const answer = (reports: unknown[], mine = { id: 1, name: "Aina", status: "entered" }) =>
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_url: string, init?: { method?: string; body?: string }) => {
         if (init?.method === "POST") posts.push(JSON.parse(init.body ?? "{}"));
-        return { ok: true, json: async () => ({ tournament: drawn, mine: { id: 1, name: "Aina", status: "entered" }, signedIn: true, reports }) };
+        return { ok: true, json: async () => ({ tournament: drawn, mine, signedIn: true, reports }) };
       })
     );
+  // The match's own day at the venue: a result is reported on or after it (B326).
+  beforeEach(() => vi.setSystemTime(new Date("2026-12-05T04:00:00Z")));
 
   it("report their match: who won and the score", async () => {
     answer([]);
@@ -184,7 +186,8 @@ describe("players entering their own results", () => {
     answer([{ id: 7, matchId: 40, entryId: 2, winner: 2, score: "15-21, 18-21", walkover: false, status: "pending", createdAt: "2026-12-05 10:00:00" }]);
     render(<TournamentPage />);
     await act(async () => {});
-    expect(screen.getByText(/The other side reported Bala won 15-21, 18-21/)).toBeTruthy();
+    // Kept with the first-named side's points first (15-21), said with the winner's first (B329).
+    expect(screen.getByText(/The other side reported Bala won 21-15, 21-18/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "That's right" }));
     await act(async () => {});
     expect(posts.at(-1)).toEqual({ action: "confirm", matchId: 40 });
@@ -193,6 +196,44 @@ describe("players entering their own results", () => {
     fireEvent.click(screen.getByRole("button", { name: "That's wrong" }));
     await act(async () => {});
     expect(posts.at(-1)).toEqual({ action: "dispute", matchId: 40, note: "I won the first game" });
+  });
+
+  it("says a result with the winner's points first, as the player typed it (B329)", async () => {
+    // Bala, the second-named side, typed their own points first and won; the score is kept with Aina's first.
+    answer([{ id: 8, matchId: 40, entryId: 2, winner: 2, score: "12-21, 16-21", walkover: false, status: "pending", createdAt: "2026-12-05 10:00:00" }], { id: 2, name: "Bala", status: "entered" });
+    render(<TournamentPage />);
+    await act(async () => {});
+    expect(screen.getByText("You reported Bala won 21-12, 21-16: waiting for the other side to confirm.")).toBeTruthy();
+  });
+
+  it("offers no report before the match's day, and says from when (B326)", async () => {
+    vi.setSystemTime(new Date("2026-12-02T04:00:00Z"));
+    answer([]);
+    render(<TournamentPage />);
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: "Send the result" })).toBeNull();
+    expect(screen.getByText("You can report the result from Sat, 5 Dec, the day it is played.")).toBeTruthy();
+  });
+
+  it("shows a refusal on the match's own row, its day in words (B328)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: { method?: string }) =>
+        init?.method === "POST"
+          ? { ok: false, status: 409, json: async () => ({ error: "This match is played on 2026-12-05: report its result on or after that day.", code: "TN_REPORT_NOT_YET", vars: { date: "2026-12-05" } }) }
+          : { ok: true, json: async () => ({ tournament: drawn, mine: { id: 1, name: "Aina", status: "entered" }, signedIn: true, reports: [] }) }
+      )
+    );
+    render(<TournamentPage />);
+    await act(async () => {});
+    fireEvent.change(screen.getByLabelText("Who won"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Score"), { target: { value: "21-15, 21-18" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send the result" }));
+    await act(async () => {});
+    const row = document.getElementById("match-40")!;
+    expect(row.querySelector('[role="alert"]')?.textContent).toBe("This match is played on Sat, 5 Dec 2026: report its result on or after that day.");
+    // Not in the banner above the page.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 });
 

@@ -1,12 +1,23 @@
 import type { T } from "./i18n";
+import { flipScore } from "./brackets";
 import type { CompetitionRules } from "./tournament-rules";
 import "./phrases/competitions";
 
-/** A result as a sentence: "Aina won 21-15, 21-18", a walkover, a draw. */
-export function resultSentence(t: T, r: { winner: number | null; score: string | null; walkover: boolean }, names: Map<number, string>): string {
+/**
+ * A score as a sentence that names the winner says it: the winner's points first. Every score is kept with the
+ * first-named side's (`first`, the match's side a) first, so one the other side won is turned round ("Siti won
+ * 21-12, 21-16", never "Siti won 12-21, 16-21", B329). A draw, or a score with no winner, stays as kept.
+ */
+export function winnerFirst(score: string | null, winner: number | null, first: number | null): string {
+  if (!score) return "";
+  return winner !== null && first !== null && winner !== first ? flipScore(score) : score;
+}
+
+/** A result as a sentence: "Aina won 21-15, 21-18" (the winner's points first), a walkover, a draw. `first` is the match's first-named side. */
+export function resultSentence(t: T, r: { winner: number | null; score: string | null; walkover: boolean }, names: Map<number, string>, first: number | null): string {
   if (r.walkover) return t("result.walkoverTo", { name: names.get(r.winner ?? 0) ?? "" });
   if (r.winner === null) return t("result.drawn", { score: r.score ?? "" });
-  return t("result.wonBy", { name: names.get(r.winner) ?? "", score: r.score ?? "" });
+  return t("result.wonBy", { name: names.get(r.winner) ?? "", score: winnerFirst(r.score, r.winner, first) });
 }
 
 /**

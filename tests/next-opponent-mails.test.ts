@@ -11,6 +11,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { reportResult } from "../src/lib/match-reports";
 import { createTournament, enter, makeDraw, recordResult, tournamentDetail, type TournamentInput } from "../src/lib/tournaments";
 import { createLeague, join, reportResult as reportLeague, startSeason } from "../src/lib/leagues";
+import { playToday } from "./helpers/match-day";
 
 /**
  * Who you play next in a knockout (docs/features/tournaments.md#who-you-play-next): when both sides of a later match are known,
@@ -168,6 +169,7 @@ describe("the email naming your next knockout opponent", () => {
     const eb = await enter(b, t.id);
     if (!ea.ok || !eb.ok) throw new Error("enter");
     expect(await makeDraw(t.id, () => 0.3)).toMatchObject({ ok: true });
+    await playToday(t.id);
     const m = (await tournamentDetail(t.id))!.matches.find((x) => x.a !== null && x.b !== null)!;
     const before = await lastId();
     expect(await reportResult(a.id, m.id, { winner: ea.value.id, score: "21-15, 21-18" })).toMatchObject({ ok: true });

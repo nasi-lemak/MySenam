@@ -7,13 +7,14 @@ import { listCompetitions } from "@/lib/competitions";
 import { logAction } from "@/lib/activity";
 import { pairingName } from "@/lib/tournament-rules";
 import { money } from "@/lib/region";
+import { takesPaymentOnline } from "@/lib/payments";
 import type { Level } from "@/lib/games";
 import type { Category } from "@/lib/who";
 import type { Sport } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-/** `?venueId=` — a venue's tournaments and competitions, for its staff, with the sport templates and the venue's own to start one from. */
+/** `?venueId=` — a venue's tournaments and competitions, for its staff, with the sport templates and the venue's own to start one from, and `paysOnline` (the venue takes payment online). */
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
@@ -26,6 +27,8 @@ export async function GET(req: NextRequest) {
     competitions: await listCompetitions([venueId]),
     templates: TEMPLATES,
     venueTemplates: await venueTemplates(venueId),
+    // Without online payment, entry fees are paid at the venue's counter: the set-up form says so.
+    paysOnline: await takesPaymentOnline(venueId),
   });
 }
 
@@ -89,7 +92,7 @@ export async function POST(req: NextRequest) {
     },
     admin.id
   );
-  if (!result.ok) return NextResponse.json({ error: result.error, clashes: result.clashes, ...(result.code ? { code: result.code, vars: result.vars } : {}) }, { status: 400 });
+  if (!result.ok) return NextResponse.json({ error: result.error, clashes: result.clashes, clashList: result.clashList, ...(result.code ? { code: result.code, vars: result.vars } : {}) }, { status: 400 });
   const made = result.value;
   await logAction(admin, {
     venueId,

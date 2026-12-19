@@ -137,7 +137,7 @@ export default function TeamsPage() {
                 <ActivityGlyph sport={x.sport} /> {x.name}
               </Link>
               <span className="text-slate-500">
-                {sportLabel(t, x.sport)} · {t("tm.ui.members", { n: x.members })}
+                {sportLabel(t, x.sport)} · {t.plural("tm.ui.members", x.members)}
                 {x.isCaptain && ` · ${t("tm.ui.captain")}`}
                 {x.status === "archived" && ` · ${t("tm.ui.archived")}`}
               </span>

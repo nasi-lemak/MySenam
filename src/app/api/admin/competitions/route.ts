@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     },
     admin.id
   );
-  if (!result.ok) return NextResponse.json({ error: result.error, clashes: result.clashes }, { status: 400 });
+  if (!result.ok) return NextResponse.json({ error: result.error, clashes: result.clashes, clashList: result.clashList }, { status: 400 });
   const made = result.value;
   await logAction(admin, {
     venueId,

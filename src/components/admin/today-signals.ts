@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { DashboardTab } from "@/lib/guide/shell";
-import { addressVenue, setPlaceParams } from "./place";
+import { addressVenue, NOTHING_OPENED, setPlaceParams } from "./place";
 import { revealWhenReady } from "./reveal";
 import { guardLeave } from "./unsaved";
 
@@ -89,7 +89,7 @@ export function goToTarget(id: string): void {
 export function openOnTab(tab: DashboardTab, target: string, venueId?: number): void {
   guardLeave(() => {
     if (venueId !== undefined) addressVenue(venueId);
-    setPlaceParams({ tab, id: null, ladder: null }, "push");
+    setPlaceParams({ tab, ...NOTHING_OPENED }, "push");
     // The dashboard reads its tab from the address on a move through history (place.tsx `useTabInAddress`).
     window.dispatchEvent(new PopStateEvent("popstate"));
     // The tab's script and then its panel's rows arrive after the move: looked for a while (ten seconds at most).

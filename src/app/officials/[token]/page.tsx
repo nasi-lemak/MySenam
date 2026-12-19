@@ -7,6 +7,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { MatchResultForm } from "@/components/MatchResultForm";
 import { translateError } from "@/lib/i18n";
+import { cardDate, refusalText } from "@/components/competitions/shared";
+import { venueToday } from "@/lib/competition-status";
+import { longDate } from "@/lib/region";
 import { formatMinute } from "@/lib/interval";
 import { scoreExample } from "@/lib/result-text";
 import type { Official } from "@/lib/match-reports";
@@ -26,17 +29,31 @@ export default function OfficialPage() {
   const { token } = useParams<{ token: string }>();
   const [data, setData] = useState<{ official: Official; link?: { phase: "running" | "finished"; until: string | null }; tournament: TournamentDetail; day?: DayBoard | null; performance?: OfficialPerformanceView } | null>(null);
   const [gone, setGone] = useState(false);
-  const [error, showError] = useState<string | null>(null);
-  const [notice, showNotice] = useState<string | null>(null);
-  // What a call, a result or a correction did, or why not: shown above and said to a screen reader as it appears.
-  const setError = (text: string | null) => {
-    showError(text);
+  // What a call, a result or a correction did, or why not, said to a screen reader as it appears: on the match's own card where it
+  // came from one (`match-<id>`), so it is beside the button pressed (B328), else above.
+  const [said, setSaid] = useState<{ error: string | null; notice: string | null; at: string | null }>({ error: null, notice: null, at: null });
+  const setError = (text: string | null, at: string | null = null) => {
+    setSaid((was) => (text === null ? { ...was, error: null } : { error: text, notice: null, at }));
     if (text) announce(text);
   };
-  const setNotice = (text: string | null) => {
-    showNotice(text);
+  const setNotice = (text: string | null, at: string | null = null) => {
+    setSaid((was) => (text === null ? { ...was, notice: null } : { error: null, notice: text, at }));
     if (text) announce(text);
   };
+  const error = said.at === null ? said.error : null;
+  const notice = said.at === null ? said.notice : null;
+  /** What was said about this match, on its card. */
+  const beside = (matchId: number) =>
+    said.at === `match-${matchId}` &&
+    (said.error ? (
+      <p className="mt-2 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700" data-testid={`said-${matchId}`}>
+        {said.error}
+      </p>
+    ) : said.notice ? (
+      <p className="mt-2 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-800" data-testid={`said-${matchId}`}>
+        {said.notice}
+      </p>
+    ) : null);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/officials/${token}`, { cache: "no-store" });
@@ -61,7 +78,7 @@ export default function OfficialPage() {
     setNotice(null);
     const res = await fetch(`/api/officials/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matchId, action }) });
     const out = await readJson(res);
-    if (!res.ok) return setError(translateError(t, out) || out.error);
+    if (!res.ok) return setError(refusalText(t, out), `match-${matchId}`);
     setData((d) => (d ? { ...d, day: out.day } : d));
     // The match shows its new state.
     announce(t("ann.done"));
@@ -93,7 +110,8 @@ export default function OfficialPage() {
           {waiting.map((m) => (
             <li key={m.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
               <div className="text-slate-500">
-                {m.date} {m.minute !== null ? formatMinute(m.minute, t.locale) : ""}, {m.courtName}
+                {/* The day in words, as the public page writes it (B335). */}
+                {m.date && cardDate(t, m.date, venueToday(x), true)} {m.minute !== null ? formatMinute(m.minute, t.locale) : ""}, {m.courtName}
               </div>
               <div className="font-medium">
                 {names.get(m.a!)} v {names.get(m.b!)}
@@ -138,11 +156,13 @@ export default function OfficialPage() {
                     body: JSON.stringify({ matchId: m.id, ...r }),
                   });
                   const out = await readJson(res);
-                  if (!res.ok) return setError(translateError(t, out) || out.error);
+                  if (!res.ok) return setError(refusalText(t, out), `match-${m.id}`);
+                  // The match leaves the list once its result is in: said above.
                   setNotice(t("official.saved"));
                   setData({ ...data, tournament: out.tournament });
                 }}
               />
+              {beside(m.id)}
             </li>
           ))}
         </ul>
@@ -197,7 +217,7 @@ function ClimbingRounds({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-600">{finishedUntil !== null ? t("ofc1.of.afterFinish", { date: finishedUntil }) : t("ofc1.of.intro")}</p>
+      <p className="text-sm text-slate-600">{finishedUntil !== null ? t("ofc1.of.afterFinish", { date: finishedUntil ? longDate(finishedUntil, t.locale) : "" }) : t("ofc1.of.intro")}</p>
       {rounds.length === 0 && <p className="text-sm text-slate-500">{t("official.none")}</p>}
       {rounds.map((m) => {
         const lines = x.performance?.lines[m.id] ?? [];

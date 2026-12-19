@@ -5,9 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { activityKeys } from "@/lib/activity-registry";
 import { formatMinute } from "@/lib/interval";
 import { sportLabel } from "@/lib/i18n";
+import { longDate } from "@/lib/region";
+import { ShareLinks } from "./ShareLinks";
 import { addDays } from "@/lib/time";
 import type { FixtureView, TeamLeague, TeamLeagueDetail } from "@/lib/team-leagues";
-import { LoadFailed } from "./place";
+import { addressNames, LoadFailed, useOpenedInAddress } from "./place";
 import { todayLocal } from "./shared";
 import type { ManagedVenue } from "./shared";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
@@ -42,9 +44,10 @@ function gameName(t: StaffT, kinds: string[], i: number): string {
 export function TeamLeaguesPanel({ venue }: { venue: ManagedVenue }) {
   const t = useStaffT();
   // Closed until opened, and read only then: a venue with no team league has nothing to look at here.
-  const [opened, setOpened] = useState(false);
+  // Open at once when the address names a league of teams (`&teamLeague=`), so a reload or a link lands on it (B334).
+  const [opened, setOpened] = useState(() => addressNames("leagues", "teamLeague"));
   return (
-    <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" onToggle={(e) => setOpened((e.currentTarget as HTMLDetailsElement).open)}>
+    <details open={opened} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" onToggle={(e) => setOpened((e.currentTarget as HTMLDetailsElement).open)}>
       <summary className="cursor-pointer font-semibold">{t("tl.title")}</summary>
       {opened && <TeamLeaguesBody venue={venue} />}
     </details>
@@ -84,6 +87,8 @@ function TeamLeaguesBody({ venue }: { venue: ManagedVenue }) {
     if (!res.ok) return setError(t.err(data, t("q8b.loadFailed")));
     setOpen(data.league);
   }
+  // The league opened is kept in the address, as a tournament or a ladder is (B334).
+  useOpenedInAddress("leagues", "teamLeague", open?.id ?? null, show);
 
   async function send(url: string, method: "POST" | "PATCH" | "DELETE", body?: object): Promise<boolean> {
     setError(null);
@@ -332,8 +337,13 @@ function Manage({ t, l, courts, send, close }: { t: StaffT; l: TeamLeagueDetail;
       <div>
         <h3 className="text-lg font-semibold">{l.name}</h3>
         <p className="text-sm text-slate-500">
-          {t(`tl.status.${l.status}`)} · {t(l.legs === 2 ? "tl.legs.2" : "tl.legs.1")} · {t("tl.season", { from: l.startsOn, to: l.endsOn })} · {l.courts.map((c) => c.name).join(", ")}
+          {t(`tl.status.${l.status}`)} · {t(l.legs === 2 ? "tl.legs.2" : "tl.legs.1")} · {t("tl.season", { from: longDate(l.startsOn, t.locale), to: longDate(l.endsOn, t.locale) })} · {l.courts.map((c) => c.name).join(", ")}
         </p>
+        <ShareLinks
+          path={`/team-leagues/${l.id}`}
+          testId="team-league-share"
+          message={(_origin, link) => t("c.shareMessage", { name: l.name, venue: l.venueName, link })}
+        />
         <p className="text-xs text-slate-500">{t("tl.madeOf", { games: l.rubbers.map((_, i) => gameName(t, l.rubbers, i)).join(", "), minutes: l.rubberMinutes })}</p>
       </div>
 
@@ -350,7 +360,7 @@ function Manage({ t, l, courts, send, close }: { t: StaffT; l: TeamLeagueDetail;
                   · {t("tl.rosterCount", { n: e.roster?.length ?? 0 })}
                   {(e.roster ?? []).some((r) => r.needsGuardian) && ` · ${t("tl.needsGuardian", { n: (e.roster ?? []).filter((r) => r.needsGuardian).length })}`}
                   {e.homeCourtId && ` · ${t("tl.home", { court: l.courts.find((c) => c.id === e.homeCourtId)?.name ?? "" })}`}
-                  {(e.blackouts ?? []).length > 0 && ` · ${t("tl.cannotPlay", { dates: e.blackouts!.join(", ") })}`}
+                  {(e.blackouts ?? []).length > 0 && ` · ${t("tl.cannotPlay", { dates: e.blackouts!.map((d) => longDate(d, t.locale)).join(", ") })}`}
                 </span>
               </span>
               {!e.withdrawn && editable && may("teamLeagueRemove") && (
@@ -450,7 +460,7 @@ function Manage({ t, l, courts, send, close }: { t: StaffT; l: TeamLeagueDetail;
 
       {dates.map((date) => (
         <section key={date} className="rounded-lg border border-slate-200 p-3">
-          <h4 className="text-sm font-semibold">{date}</h4>
+          <h4 className="text-sm font-semibold">{longDate(date, t.locale)}</h4>
           <ul className="mt-1 divide-y divide-slate-100">
             {l.fixtures
               .filter((f) => f.date === date)

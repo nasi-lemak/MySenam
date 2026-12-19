@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ActivityGlyph } from "@/components/Glyph";
-import type { T } from "@/lib/i18n";
+import { errorText, translateError, type ErrorCode, type RefusalBody, type T } from "@/lib/i18n";
 import { tournamentStatus, type CompetitionState, type CompetitionStatus, type TournamentStatusInput } from "@/lib/competition-status";
 import { formatMinute } from "@/lib/interval";
 import { longDate, shortDate } from "@/lib/region";
 import "@/lib/phrases/competitions";
+// `refusalText` says a refusal by its code: the refusals are in this part.
+import "@/lib/phrases/errors";
 
 /**
  * What every competition card shares (docs/features/tournaments.md#finding-competitions): one frame, one status badge and one
@@ -18,6 +20,17 @@ export type CompetitionKind = "tournament" | "league" | "team_league" | "ladder"
 /** A day in the visitor's language: "Sat, 12 Dec", with the year only when it is not this year's. */
 export function cardDate(t: T, date: string, today: string, weekday = false): string {
   return date.slice(0, 4) === today.slice(0, 4) ? shortDate(date, t.locale, weekday) : longDate(date, t.locale, weekday);
+}
+
+/**
+ * A refusal in the visitor's language, its day in words: a refusal that carries a `date` (YYYY-MM-DD, "not played until
+ * …") says it as `longDate` writes it ("Sat, 20 Feb 2027"), in English too, never as stored (B335).
+ */
+export function refusalText(t: T, out: RefusalBody): string {
+  const date = out.vars?.date;
+  if (out.code && typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date))
+    return errorText(t, out.code as ErrorCode, { ...out.vars, date: longDate(date, t.locale) });
+  return translateError(t, out) || (out.error ?? "");
 }
 
 /** One day ("Sat, 12 Dec") or a span of days ("12 Dec – 14 Dec"). */

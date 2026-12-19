@@ -7,13 +7,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
-import { sportLabel, translateError } from "@/lib/i18n";
+import { sportLabel } from "@/lib/i18n";
 import type { T } from "@/lib/i18n";
 import { formatMinute } from "@/lib/interval";
 import { WhatsAppShare } from "@/components/WhatsAppShare";
 import { shortDate } from "@/lib/region";
 import { takesEntries, teamLeagueStatus, venueToday } from "@/lib/competition-status";
-import { cardDate, statusLabel } from "@/components/competitions/shared";
+import { cardDate, refusalText, statusLabel } from "@/components/competitions/shared";
 import type { FixtureView, TeamLeagueDetail } from "@/lib/team-leagues";
 import { MessagesLink } from "@/components/MessagesLink";
 import { scoreExample } from "@/lib/result-text";
@@ -92,7 +92,9 @@ export default function TeamLeaguePage() {
   const [captained, setCaptained] = useState<Captained[]>([]);
   const [signedIn, setSignedIn] = useState(false);
   const [missing, setMissing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // A refusal, and where it belongs: `null` above everything, or `fixture-<id>` beside that fixture's forms (B334).
+  const [refusal, setRefusal] = useState<{ text: string; at: string | null } | null>(null);
+  const error = refusal && refusal.at === null ? refusal.text : null;
   const [filter, setFilter] = useState("");
 
   const load = useCallback(async () => {
@@ -109,17 +111,17 @@ export default function TeamLeaguePage() {
   // "Your matches" links to one fixture here (`#fixture-<id>`): shown once the league is in.
   useScrollToHash(league !== null);
 
-  async function post(body: object): Promise<boolean> {
-    setError(null);
+  async function post(body: object, at: string | null = null): Promise<boolean> {
+    setRefusal(null);
     const res = await fetch(`/api/team-leagues/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const out = await readJson(res);
     if (!res.ok) {
-      setError(translateError(t, out) || out.error);
+      setRefusal({ text: refusalText(t, out), at });
       return false;
     }
     if (out.league) setLeague(out.league);
     else await load();
-    // The page shows the change; a screen reader hears that it worked (a refusal is an alert above).
+    // The page shows the change; a screen reader hears that it worked (a refusal is an alert, above or beside the fixture).
     announce(t("ann.done"));
     return true;
   }
@@ -176,9 +178,15 @@ export default function TeamLeaguePage() {
         (signedIn ? (
           eligibleToEnter.length > 0 ? (
             <EnterForm t={t} league={x} teams={eligibleToEnter} post={post} />
-          ) : (
-            <p className="text-sm text-slate-500">{t("tml.enterNone", { sport: sportLabel(t, x.sport) })}</p>
-          )
+          ) : captained.length === 0 ? (
+            // Nothing to enter yet: where to start a team. Once every team they captain is in, nothing is said here.
+            <p className="text-sm text-slate-500" data-testid="team-league-start">
+              {t("tml.enterNone", { sport: sportLabel(t, x.sport) })}{" "}
+              <Link href="/teams" className="text-brand-700 underline">
+                {t("tml.startTeam")}
+              </Link>
+            </p>
+          ) : null
         ) : (
           <p className="text-sm">
             <Link href={`/login?next=/team-leagues/${id}`} className="text-brand-700 underline">
@@ -264,7 +272,18 @@ export default function TeamLeaguePage() {
                 <h3 className="text-sm font-semibold">{t("tml.night", { n: here[0].nightNo ?? "–", date: cardDate(t, date, today, true) })}</h3>
                 <ul className="mt-2 divide-y divide-slate-100">
                   {here.map((f) => (
-                    <FixtureRow key={f.id} t={t} league={x} f={f} roster={rosterOf(x, f)} mine={myCaptain} enteredIds={enteredIds} post={post} />
+                    <FixtureRow
+                      key={f.id}
+                      t={t}
+                      league={x}
+                      f={f}
+                      roster={rosterOf(x, f)}
+                      mine={myCaptain}
+                      enteredIds={enteredIds}
+                      today={today}
+                      refusal={refusal?.at === `fixture-${f.id}` ? refusal.text : null}
+                      post={(b) => post(b, `fixture-${f.id}`)}
+                    />
                   ))}
                 </ul>
                 {resting.length > 0 && <p className="mt-2 text-xs text-slate-500">{t("tml.resting", { teams: resting.map((r) => r.name).join(", ") })}</p>}
@@ -407,6 +426,8 @@ function FixtureRow({
   roster,
   mine,
   enteredIds,
+  today,
+  refusal,
   post,
 }: {
   t: T;
@@ -415,6 +436,10 @@ function FixtureRow({
   roster: RosterMember[];
   mine: number[];
   enteredIds: Set<number>;
+  /** The venue's day: a result is reported on or after the fixture's (B334). */
+  today: string;
+  /** What was refused on this fixture, said beside its forms (B334). */
+  refusal: string | null;
   post: (b: object) => Promise<boolean>;
 }) {
   const [open, setOpen] = useState(false);
@@ -492,11 +517,21 @@ function FixtureRow({
         />
         </span>
       )}
-      {captainHere && f.mine && (f.status === "scheduled" || (f.status === "reported" && f.reportedBy === f.mine.leagueTeamId)) && (
-        <ReportForm t={t} league={league} f={f} post={post} />
-      )}
+      {captainHere &&
+        f.mine &&
+        (f.status === "scheduled" || (f.status === "reported" && f.reportedBy === f.mine.leagueTeamId)) &&
+        (f.date > today ? (
+          <p className="mt-2 text-xs text-slate-500">{t("result.fromDay", { date: cardDate(t, f.date, today, true) })}</p>
+        ) : (
+          <ReportForm t={t} league={league} f={f} post={post} />
+        ))}
       {captainHere && f.mine && f.status === "reported" && f.reportedBy !== f.mine.leagueTeamId && <AnswerForm t={t} f={f} post={post} />}
       {captainHere && f.mine && <ForfeitAsk t={t} f={f} post={post} />}
+      {refusal && (
+        <p role="alert" data-testid={`fixture-refusal-${f.id}`} className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+          {refusal}
+        </p>
+      )}
     </li>
   );
 }

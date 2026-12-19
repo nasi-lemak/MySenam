@@ -80,6 +80,18 @@ describe("a team's page", () => {
     expect(posts.at(-1)).toMatchObject({ url: "/api/teams/5", body: { action: "askCaptain", memberId: 2 } });
   });
 
+  it("counts its members in the right number: 1 member, 3 members (B336)", async () => {
+    render(<TeamPage />);
+    expect(await screen.findByText(/· 3 members/)).toBeTruthy();
+    cleanup();
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      const body = { team: { ...team, members: 1 }, signedIn: true };
+      return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+    }));
+    render(<TeamPage />);
+    expect(await screen.findByText(/· 1 member ·/)).toBeTruthy();
+  });
+
   it("writes when each invitation runs out in words, never as an ISO date (staging walk, B230)", async () => {
     const inviting = { ...team, invitations: [{ id: 4, kind: "email", expiresAt: "2026-12-29 03:00:00" }, { id: 5, kind: "link", expiresAt: "2026-12-30 20:00:00" }] };
     vi.stubGlobal(
@@ -440,6 +452,57 @@ describe("a league of teams", () => {
     expect(await screen.findByText("Your team: Shuttle Club")).toBeTruthy();
     expect(screen.getByText("Withdraw the team")).toBeTruthy();
     expect(screen.getByText("Save the dates")).toBeTruthy();
+  });
+});
+
+describe("a league of teams, on and before a fixture's day (B334)", () => {
+  const reply = (body: object, ok = true) => ({
+    ok,
+    status: ok ? 200 : 409,
+    headers: new Headers({ "content-type": "application/json" }),
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("offers no report before the fixture's day, and says from when", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-28T04:00:00Z"));
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ league, captained: [], signedIn: true })));
+    render(<TeamLeaguePage />);
+    expect(await screen.findByText("Table")).toBeTruthy();
+    expect(screen.queryByText("Report the result")).toBeNull();
+    expect(screen.getByText("You can report the result from Tue, 1 Dec, the day it is played.")).toBeTruthy();
+  });
+
+  it("says a refusal beside the fixture it is about, with its date in words", async () => {
+    const reported = { ...league.fixtures[0], status: "reported", reportedBy: 12 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: { method?: string }) =>
+        init?.method === "POST"
+          ? reply({ error: "This fixture is not played until 2026-12-01.", code: "TL_NOT_YET", vars: { date: "2026-12-01" } }, false)
+          : reply({ league: { ...league, fixtures: [reported] }, captained: [], signedIn: true })
+      )
+    );
+    render(<TeamLeaguePage />);
+    expect(await screen.findByText("Table")).toBeTruthy();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Confirm" })));
+    expect(screen.getByTestId("fixture-refusal-21").textContent).toBe("This fixture is not played until Tue, 1 Dec 2026.");
+    expect(document.getElementById("fixture-21")!.contains(screen.getByTestId("fixture-refusal-21"))).toBe(true);
+  });
+
+  it("says where to start a team when the captain has none to enter, and nothing once theirs is in", async () => {
+    const forming = { ...league, status: "forming", fixtures: [], standings: [] };
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ league: { ...forming, entered: [], mine: [] }, captained: [], signedIn: true })));
+    render(<TeamLeaguePage />);
+    expect((await screen.findByRole("link", { name: "Start a team under My teams" })).getAttribute("href")).toBe("/teams");
+    cleanup();
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ league: forming, captained: [{ id: 5, name: "Shuttle Club", sport: "badminton", members: 3 }], signedIn: true })));
+    render(<TeamLeaguePage />);
+    expect(await screen.findByText("Your team: Shuttle Club")).toBeTruthy();
+    expect(screen.queryByTestId("team-league-start")).toBeNull();
+    expect(screen.queryByText(/You captain no active/)).toBeNull();
   });
 });
 

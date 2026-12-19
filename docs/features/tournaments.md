@@ -243,11 +243,24 @@ what the public page shows (`tests/components/tournament-entry.test.tsx`).
   courts.
   Those hours are **held at once**: ordinary blocks with the tournament's
   name, so every booking path already treats them as taken. It will not hold
-  over a booking already made, or a court out of service, and says which.
+  over a booking already made, or a court out of service, and says which: the
+  refusal lists each booking in the way by its date, time and court (the
+  first 20; nobody's name or number), so staff can move them or choose other
+  hours. Once set up, the form clears, the new tournament opens and the screen
+  says so; its header has *Copy link* and *Share on WhatsApp* for its public
+  page (the address only, never a token), as a box league's, a league of
+  teams' and a class's have on theirs.
 - **Entries:** players enter with their account, a guardian enters somebody
   they act for, or staff enter somebody at the counter
   ([who enters and how](#who-enters-and-how)); the fee is paid online to the
-  venue, or at its counter, where staff tick it off. Past the limit they go on
+  venue, or at its counter, where staff tick it off. At a venue that takes no
+  payment online, the set-up form says an entry fee is collected at the
+  counter: MySenam takes no fee itself. The entries list says how many have
+  not paid and what they owe in all (*2 unpaid · RM60*), each with *Mark
+  paid*, and making the draw says how many entries are unpaid before it asks;
+  nothing reminds an entrant ([roadmap](../roadmap/roadmap.md)). A guardian
+  whose participant is in, with only themself left to enter, is offered
+  *Enter yourself*, and asked first where that is a second fee. Past the limit they go on
   a waiting list, and move up, and are told, when somebody withdraws. Places
   are counted and taken in one transaction under the tournament's row lock
   (and a division's competition's, for its cap on divisions per player), as a
@@ -744,7 +757,13 @@ nothing written (`tests/tournament-draw-lock.test.ts`, on Postgres).
 
 - **Players** report their own match from the tournament's page: who won (or
   a draw, where the rules allow one) and the score, their own points first,
-  or a walkover. The other side is emailed and confirms it — only then is it
+  or a walkover, on or after the match's day at the venue. Before that day the
+  page says from when (*You can report the result from Sat, 5 Dec, the day it
+  is played*) instead of the form, and a report sent earlier is refused
+  (`TN_REPORT_NOT_YET`, with the day in words); a match not yet given a day
+  can be reported. A refusal is said on the match it is about. A reported
+  result is read back with the winner's points first (*You reported Bala won
+  21-12, 21-16*), whichever side's points the report put first. The other side is emailed and confirms it — only then is it
   the result, recorded through the same checks as staff's — or says it is
   wrong, with a note: the venue's staff are emailed, see it under *Results
   from the players and officials*, and enter the result themselves. A report
@@ -772,8 +791,11 @@ nothing written (`tests/tournament-draw-lock.test.ts`, on Postgres).
 - **Officials** — a referee, a table official — are given a link of their
   own for one tournament from *Give an official a link*, shown once; no
   account is needed. Whoever holds it enters results as staff would (not
-  taking anybody out of the event), each recorded with the official's name
-  on the match and in the activity log.
+  taking anybody out of the event), on any day as staff may, each recorded
+  with the official's name on the match and in the activity log. A refusal is
+  said on the match's card, its day in words; calling a match for somebody
+  not checked in tells the official the front desk checks players in, since an
+  official cannot.
   - **Scope.** A link enters results only for this tournament's matches
     still to be decided. A result already in is corrected by the organiser,
     who sees what a correction changes.
@@ -795,7 +817,14 @@ nothing written (`tests/tournament-draw-lock.test.ts`, on Postgres).
 
 - **Matches:** staff enter the score in the sport's form and who won; a
   score that says the other side won, or has more sets than the match is the
-  best of, is refused. A tally sport's group match may be **drawn** where its
+  best of, is refused. On the staff screen each match names its round as the
+  public page does (*Final*, *Semi-final*, *Quarter-final*, *Round 1*) and its
+  day in words; the winner buttons carry each side's full name, wrapping where
+  long; the score field says whose points come first (*Score, Aina's points
+  first*); a walkover, a retirement and a change of a recorded winner are asked
+  first, and a result changed says what it was (*Was: Siti won 21-15,
+  21-18.*); who entered it is shown (staff, the players, an official by name);
+  and a refusal is said on the match's own row. A tally sport's group match may be **drawn** where its
   rules allow. A walkover is a forfeited match. A **retirement** (the other
   side stopped part-way) is a win recorded with the score as it stood —
   never one made up — and shown as a retirement, not a completed match; the
@@ -1768,7 +1797,10 @@ date of birth on the first day), category and members-only rule as in
 team's roster of a league, and a captain captains one team of a league. The
 roster can be changed, and blackout dates given, until the league is over
 (blackouts given after the fixtures are made are shown to staff as clashes, for
-a manager to move). A team can withdraw; a manager can take one out.
+a manager to move). A team can withdraw; a manager can take one out. A
+signed-in visitor who captains no active team of the league's sport is told
+so, with a link to start one under *My teams*; once every team they captain is
+in, nothing is said.
 
 ### The fixture list
 
@@ -1827,8 +1859,10 @@ checks and rankings as a tournament's and a box league's (`scoreRefusal` and
 [ADR 0013](../architecture/decisions/0013-competition-framework.md) are the
 model, and `AGENTS.md` names this module with them), never a parallel path.
 
-- **A captain reports** (from the fixture's date), each game's winner and
-  score, home side first, or a walkover; every score is checked by the sport's
+- **A captain reports** (from the fixture's date: before it the page shows the
+  day the report opens instead of the form, and a report sent earlier is
+  refused, `TL_NOT_YET`, its day in words beside the fixture), each game's
+  winner and score, home side first, or a walkover; every score is checked by the sport's
   rules and refused with the game's number (`TL_RUBBER_SCORE`). The other
   captain is emailed and **confirms**, or **disputes** with a note, whereupon
   the venue's staff are emailed (each in their own staff language) and decide.
@@ -1924,6 +1958,11 @@ A captain can post a fixture still to be played to their team's chat with *Share
 on WhatsApp*: the league, the two teams, the date, time, court and venue, and the
 league's page. It never carries the lineup or the roster, so no player's name,
 a child's least of all, travels with it (`tests/components/teams-ui.test.tsx`).
+
+On the staff screen (*Leagues*, *Leagues of teams*) the league opened stays in
+the address (`&teamLeague=`), so a reload or a link lands on it, as a
+tournament's `&id=` does; its season, its nights and a team's dates are in
+words; and its public page has *Copy link* and *Share on WhatsApp*.
 
 ### What team leagues do not do
 

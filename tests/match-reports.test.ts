@@ -12,7 +12,7 @@ import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession, ensureBootstrapA
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { addOfficial, answerReport, officialByToken, officialResult, openReports, REPORT_REMIND_HOURS, REPORT_STANDS_HOURS, reportResult, revokeOfficial, standingBySilence, standUnansweredReports } from "../src/lib/match-reports";
-import { listVenues } from "../src/lib/store";
+import { listVenues, venueHours } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { createTournament, enter, makeDraw, recordResult, tournamentDetail, type TournamentInput } from "../src/lib/tournaments";
 import { GET as officialGet, POST as officialPost } from "../src/app/api/officials/[token]/route";
@@ -37,8 +37,15 @@ async function player(): Promise<User> {
   return made.user;
 }
 
-/** A drawn knockout of two (one match) or four, with each side's account. */
-async function drawn(over: Partial<TournamentInput> = {}, size = 2) {
+/** The venue's today. */
+const venueToday = async () => todayISO((await venueHours(venueId)).zone);
+
+/**
+ * A drawn knockout of two (one match) or four, with each side's account. The tournament is set up for a day ahead (as
+ * one is), and its matches are then put on today, the day they are played and reported on, unless `onItsDay` is false
+ * (a result is reported only on or after the match's day: B326).
+ */
+async function drawn(over: Partial<TournamentInput> = {}, size = 2, onItsDay = true) {
   const date = addDays(todayISO(), day++);
   const made = await createTournament(
     { venueId, courtIds, name: `Reported Cup ${day}`, sport: "badminton", format: "knockout", teamSize: 1, level: null, entryFee: 0, maxEntries: 8, startsOn: date, endsOn: date, startHour: 9, endHour: 17, resultsBy: "players", ...over } as TournamentInput,
@@ -52,6 +59,7 @@ async function drawn(over: Partial<TournamentInput> = {}, size = 2) {
     expect(await enter(p, made.value.id)).toMatchObject({ ok: true });
   }
   expect(await makeDraw(made.value.id, () => 0.5)).toMatchObject({ ok: true });
+  if (onItsDay) await getDb().prepare("UPDATE tournament_matches SET date = ? WHERE tournament_id = ? AND date IS NOT NULL").run(await venueToday(), made.value.id);
   const d = (await tournamentDetail(made.value.id, { forStaff: true }))!;
   const entryOf = (u: User) => d.entries.find((e) => e.userId === u.id)!.id;
   const match = d.matches.find((m) => m.a !== null && m.b !== null)!;
@@ -103,6 +111,22 @@ describe("players entering their own results", () => {
 
     const staffRun = await drawn({ resultsBy: "staff" });
     expect(await reportResult(staffRun.sideA.id, staffRun.match.id, { winner: staffRun.match.a!, score: "21-10, 21-12" })).toMatchObject({ ok: false, error: expect.stringMatching(/venue enters/) });
+  });
+});
+
+describe("not before the match is played (B326)", () => {
+  it("refuses a player's report before the match's day, saying the day, and takes it on the day", async () => {
+    const { t, match, sideA, sideB } = await drawn({}, 2, false);
+    expect(match.date! > (await venueToday())).toBe(true);
+    for (const report of [{ winner: match.a!, score: "21-10, 21-12" }, { winner: match.a!, walkover: true }])
+      expect(await reportResult(sideA.id, match.id, report)).toMatchObject({ ok: false, code: "TN_REPORT_NOT_YET", vars: { date: match.date }, error: expect.stringContaining("on or after that day") });
+    // Nothing waits on the other side, nothing can stand, and the cup has no winner.
+    expect(await openReports(t.id)).toEqual([]);
+    expect(await answerReport(sideB.id, match.id, { confirm: true })).toMatchObject({ ok: false });
+    expect((await tournamentDetail(t.id))!.status).toBe("drawn");
+    // On its day it is taken.
+    await getDb().prepare("UPDATE tournament_matches SET date = ? WHERE id = ?").run(await venueToday(), match.id);
+    expect(await reportResult(sideA.id, match.id, { winner: match.a!, score: "21-10, 21-12" })).toMatchObject({ ok: true });
   });
 });
 

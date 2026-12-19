@@ -122,6 +122,8 @@ interface MatchSides {
   status: string;
   entry_a: number | null;
   entry_b: number | null;
+  /** The match's day, in the venue's time; null while it has none. */
+  date: string | null;
   user_a: number | null;
   user_b: number | null;
   /** The accounts of each side's partner who accepted with their own (lib/entry-partners.ts). */
@@ -132,7 +134,7 @@ interface MatchSides {
 async function matchSides(matchId: number): Promise<MatchSides | undefined> {
   const m = (await getDb()
     .prepare(
-      `SELECT m.id, m.tournament_id, m.stage, m.status, m.entry_a, m.entry_b,
+      `SELECT m.id, m.tournament_id, m.stage, m.status, m.entry_a, m.entry_b, m.date,
               (SELECT e.user_id FROM tournament_entries e WHERE e.id = m.entry_a) AS user_a,
               (SELECT e.user_id FROM tournament_entries e WHERE e.id = m.entry_b) AS user_b
          FROM tournament_matches m WHERE m.id = ?`
@@ -166,10 +168,20 @@ export const REPORT_STANDS_HOURS = 24;
 export const REPORT_REMIND_HOURS = REPORT_STANDS_HOURS / 2;
 
 /**
+ * Whether a match's day is still to come at the venue: a result for it cannot have been played, so a player does not
+ * report one before it (a match brought forward is moved by a manager, which gives it today). A match with no day yet
+ * is not refused by this. Staff, and an official, who enters results as staff would, enter one on any day.
+ */
+async function notYetPlayed(venueId: number, date: string | null): Promise<boolean> {
+  return date !== null && date > todayISO((await venueHours(venueId)).zone);
+}
+
+/**
  * A player reports their match: who won, and the score (or a walkover), their
  * own points first — kept, as every score is, with the first-named side's
- * first. It waits for the other side. Reporting again replaces the side's own pending
- * report; a report the other side made is confirmed or disputed instead.
+ * first. Only on or after the match's day, in the venue's time (`TN_REPORT_NOT_YET`): a result reported before it
+ * is played, confirmed or left to stand, would settle the match on one side's word. It waits for the other side.
+ * Reporting again replaces the side's own pending report; a report the other side made is confirmed or disputed instead.
  */
 export async function reportResult(userId: number, matchId: number, input: { winner: number | null; score?: string; walkover?: boolean }): Promise<Result<MatchReport>> {
   const db = getDb();
@@ -181,6 +193,8 @@ export async function reportResult(userId: number, matchId: number, input: { win
   const mine = sideOf(m, userId);
   if (mine === null) return { ok: false, error: "That is not your match." };
   if (m.status !== "scheduled" || m.entry_a === null || m.entry_b === null) return { ok: false, error: "That match is not waiting for a result." };
+  if (await notYetPlayed(t.venueId, m.date))
+    return { ok: false, error: `This match is played on ${m.date}: report its result on or after that day.`, code: "TN_REPORT_NOT_YET", vars: { date: m.date! } };
   const draw = input.winner === null;
   if (draw && !(t.rules.scoring.kind === "tally" && t.rules.scoring.draws && m.stage === "group" && !input.walkover))
     return { ok: false, error: "This match needs a winner." };

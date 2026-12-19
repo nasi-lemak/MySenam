@@ -53,6 +53,7 @@ const fixture = {
 const league = {
   id: 7,
   venueId: 1,
+  venueName: "Arena",
   name: "Premier",
   sport: "badminton",
   status: "scheduled",
@@ -138,5 +139,35 @@ describe("forfeits on the staff screen", () => {
     expect(sent.at(-1)).toEqual({ url: "/api/admin/team-leagues/7/fixtures/31/forfeit-requests", method: "POST", body: { forfeitTeam: 1, reason: "told_us", note: "" } });
     // The result form is still the desk's.
     expect(screen.getByRole("button", { name: "Enter the result" })).toBeTruthy();
+  });
+});
+
+describe("a league of teams opened on the staff screen", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("keeps the league opened in the address, and opens it again from there (B334)", async () => {
+    window.history.replaceState(null, "", "/admin?tab=leagues");
+    await open("manager");
+    expect(new URLSearchParams(window.location.search).get("teamLeague")).toBe("7");
+    cleanup();
+    render(
+      <StaffMayProvider may={staffMay("manager")}>
+        <TeamLeaguesPanel venue={venue} />
+      </StaffMayProvider>
+    );
+    await act(async () => {});
+    expect(screen.getByRole("heading", { name: "Premier" })).toBeTruthy();
+  });
+
+  it("writes its season and its match nights in words (B335), with its public page to copy and share (B332)", async () => {
+    await open("manager");
+    const panel = screen.getByRole("heading", { name: "Premier" }).closest("div")!.parentElement!;
+    expect(panel.textContent).toContain("Tue, 1 Dec 2026");
+    expect(panel.textContent).toContain("Mon, 1 Feb 2027");
+    expect(screen.getByRole("heading", { name: "Sat, 5 Dec 2026" })).toBeTruthy();
+    expect(panel.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    const text = new URL(screen.getByTestId("team-league-share-whatsapp").getAttribute("href")!).searchParams.get("text");
+    expect(text).toBe(`Premier at Arena: ${window.location.origin}/team-leagues/7`);
+    expect(screen.getByTestId("team-league-share-copy")).toBeTruthy();
   });
 });

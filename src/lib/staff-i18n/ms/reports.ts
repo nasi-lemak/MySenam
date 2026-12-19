@@ -406,6 +406,8 @@ const ms: Record<keyof typeof en, string> = {
   "mgr.pv.waOff": "Tidak dihantar melalui WhatsApp mengikut tetapan pusat ini sekarang; ditunjukkan untuk apabila ia dihidupkan.",
   "mgr.pv.failed": "Pratonton tidak dapat dipaparkan",
   "mgr.cls.weekdays": "Pada hari-hari ini setiap minggu",
+  "cls.whereLeftOut_one": "{courts} tidak ditawarkan: ia menerima satu tempahan pada satu masa, dan kelas memerlukan ruang untuk beberapa orang. Untuk mengadakan kelas di situ, berikan kapasiti melebihi 1 di bawah Gelanggang & kadar.",
+  "cls.whereLeftOut_other": "{courts} tidak ditawarkan: setiap satu menerima satu tempahan pada satu masa, dan kelas memerlukan ruang untuk beberapa orang. Untuk mengadakan kelas di salah satunya, berikan kapasiti melebihi 1 di bawah Gelanggang & kadar.",
   "mgr.cls.sessions_one": "{n} sesi",
   "mgr.cls.sessions_other": "{n} sesi",
   "mgr.cls.termsTitle": "Penggal untuk diulang",

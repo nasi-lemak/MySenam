@@ -100,7 +100,7 @@ export default function TeamPage() {
           {sportLabel(t, team.sport)}
           {team.venueName && ` · ${team.venueName}`}
           {team.groupName && ` · ${team.groupName}`}
-          {member && ` · ${t("tm.ui.members", { n: team.members })}`}
+          {member && ` · ${t.plural("tm.ui.members", team.members)}`}
           {member && team.captainName && ` · ${t("tm.ui.captainIs", { name: team.captainName })}`}
         </p>
         {team.description && <p className="mt-2 whitespace-pre-line text-sm text-slate-700">{team.description}</p>}

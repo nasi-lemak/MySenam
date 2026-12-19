@@ -34,6 +34,8 @@ import { SessionMessagesSection } from "./SessionMessages";
 import { useAnnounce } from "./useAnnounce";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
 import { useDashboardVenue } from "./place";
+import { OutcomeBanner, OutcomeBeside, useOutcome } from "./Outcome";
+import { ShareLinks } from "./ShareLinks";
 
 const STATUS: Record<ClassStatus, StaffPhrase> = { scheduled: "cls.status.scheduled", cancelled: "cls.status.cancelled" };
 const ONLY: Record<string, StaffPhrase> = { women: "cls.onlyWomen", men: "cls.onlyMen" };
@@ -67,9 +69,10 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
   // A typed instructor whose name is a coach of the venue (one click links it), and sessions whose coach cannot teach them (lib/class-coaches.ts).
   const [coachMatches, setCoachMatches] = useState<Record<number, { id: number; name: string }>>({});
   const [coachConflicts, setCoachConflicts] = useState<ClassCoachConflict[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  useAnnounce(error);
+  // What an action did: in the banner, or beside the schedule form for what the form did (`at` "schedule"; B328).
+  const [outcome, setError, setNotice] = useOutcome();
+  const notice = outcome.notice;
+  useAnnounce(outcome.error);
   const [confirmDialog, ask] = useConfirm();
   // What an action did is said as well as shown (docs/development/design-system.md#announcing).
   useEffect(() => {
@@ -109,8 +112,9 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
   const [venueCoaches, setVenueCoaches] = useState<{ id: number; name: string; sports: string[] }[]>([]);
 
   const venue = venues.find((v) => v.id === venueId);
-  // Only shared facilities can host a class; a single court has one place.
+  // Only shared facilities can host a class; a single court has one place. The courts left out are named on the form (B337).
   const hostable = (venue?.courts ?? []).filter((c) => c.capacity > 1);
+  const notHostable = (venue?.courts ?? []).filter((c) => c.capacity <= 1);
 
   const load = useCallback(async () => {
     setError(null);
@@ -127,7 +131,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
       setError(err instanceof Error ? err.message : t("cls.loadFailed"));
       setClasses(null);
     }
-  }, [venueId, t]);
+  }, [venueId, t, setError]);
 
   useEffect(() => {
     load();
@@ -192,14 +196,15 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
       setNotice(
         data.classes.length > 1
           ? t("cls.scheduledSeries", { n: data.classes.length, code: data.seriesCode })
-          : t("cls.scheduledOne", { name: form.name })
+          : t("cls.scheduledOne", { name: form.name }),
+        "schedule"
       );
       setForm({ ...form, name: "", instructor: "", coachId: "", weekdays: [] });
       setDetails(detailsForm(null));
       setRepeating(null);
       load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("cls.scheduleFailed"));
+      setError(err instanceof Error ? err.message : t("cls.scheduleFailed"), "schedule");
     }
   }
 
@@ -230,7 +235,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
     });
     setDetails(detailsForm(n.details));
     setRepeating({ seriesCode: term.seriesCode, days: String(PRIORITY_DAYS_DEFAULT) });
-    setNotice(t("mgr.cls.repeatFilled", { name: n.name, date: n.date }));
+    setNotice(t("mgr.cls.repeatFilled", { name: n.name, date: longDate(n.date, t.locale) }), "schedule-filled");
     formRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     formRef.current?.querySelector<HTMLInputElement>("input")?.focus();
   }
@@ -323,16 +328,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
         </select>
       </label>
 
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          {notice}
-        </div>
-      )}
+      <OutcomeBanner outcome={outcome} />
       <ClassMoveRequestsSection venueId={venueId} refresh={moveRequests} onNotice={setNotice} onDecided={() => void load()} />
 
       {/* Sessions whose coach can no longer teach them as set: the class keeps its instructor until staff change it. */}
@@ -344,7 +340,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
               <li key={c.classId}>
                 {t("clsa.conf.line", {
                   name: c.name,
-                  date: c.date,
+                  date: longDate(c.date, t.locale),
                   time: `${formatMinute(c.startMin, t.locale)}–${formatMinute(c.endMin, t.locale)}`,
                   venue: c.venueName,
                   coach: c.coachName,
@@ -359,8 +355,10 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
 
       {classes && classes.length > 0 ? (
         <ScrollRegion label={t("sh.tab.classes")} className="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <table className="w-full min-w-[820px] text-sm">
-            <thead>
+          {/* On a phone each class is a card, every column in it with its name, so the places, the waiting and the buttons are
+              in sight without scrolling sideways (B336); from sm up, the table. */}
+          <table className="w-full text-sm max-sm:block sm:min-w-[820px]" data-testid="classes-table">
+            <thead className="max-sm:hidden">
               <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                 {headings.map((h, i) => (
                   <th key={i} className="px-3 py-2 font-semibold">
@@ -369,10 +367,10 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block">
               {classes.map((session) => (
-                <tr key={session.id} className="border-b border-slate-100 last:border-0">
-                  <td className="px-3 py-2 font-medium">
+                <tr key={session.id} className="border-b border-slate-100 last:border-0 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:p-3" data-testid={`class-row-${session.id}`}>
+                  <td className="px-3 py-2 font-medium max-sm:w-full max-sm:p-0">
                     {session.name}
                     {session.seriesCode && (
                       <span className="ml-1 rounded-full bg-violet-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-violet-700">
@@ -380,7 +378,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 max-sm:p-0">
                     {session.instructor}
                     {session.coachId ? <span className="ml-1" aria-hidden="true">🎓</span> : null}
                     {session.status === "scheduled" && coachMatches[session.id] && may("classChange") && (
@@ -389,13 +387,14 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                       </button>
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 max-sm:p-0">
                     <ActivityGlyph sport={session.sport} /> {session.courtName}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2">
-                    {session.date} · {formatHour(session.startHour, t.locale)}–{formatHour(session.endHour, t.locale)}
+                  <td className="whitespace-nowrap px-3 py-2 max-sm:p-0">
+                    {longDate(session.date, t.locale)} · {formatHour(session.startHour, t.locale)}–{formatHour(session.endHour, t.locale)}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 max-sm:p-0">
+                    <span className="text-xs text-slate-500 sm:hidden">{t("cls.col.enrolled")} </span>
                     <button
                       onClick={() => openRoster(session)}
                       className="font-medium text-brand-700 underline"
@@ -403,7 +402,8 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                       {session.enrolled}/{session.capacity}
                     </button>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 max-sm:p-0">
+                    <span className="text-xs text-slate-500 sm:hidden">{t("cls.col.waiting")} </span>
                     {waiting[session.id] ? (
                       <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
                         {waiting[session.id]}
@@ -412,16 +412,16 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                       <span className="text-xs text-slate-300">—</span>
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 max-sm:p-0">
                     {money(session.price)}
                     {session.who !== "anyone" && (
                       <span className="ml-1 text-xs text-fuchsia-700">{ONLY[session.who] ? t(ONLY[session.who]) : session.who}</span>
                     )}
                     {session.priorityEndsOn && session.priorityEndsOn >= todayLocal() && (
-                      <span className="ml-1 text-xs text-violet-700" data-testid="priority-badge">{t("cdt.s.priorityBadge", { date: session.priorityEndsOn })}</span>
+                      <span className="ml-1 text-xs text-violet-700" data-testid="priority-badge">{t("cdt.s.priorityBadge", { date: longDate(session.priorityEndsOn, t.locale) })}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 max-sm:p-0">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                         session.status === "scheduled"
@@ -432,7 +432,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                       {STATUS[session.status] ? t(STATUS[session.status]) : session.status}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2">
+                  <td className="whitespace-nowrap px-3 py-2 max-sm:w-full max-sm:p-0">
                     {session.status === "scheduled" && may("classChange") && (
                       <button
                         onClick={() => {
@@ -463,6 +463,16 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                         {t("c.cancel")}
                       </button>
                     )}
+                    {/* The class's own page, where a customer enrols wherever it is in the diary (B337). */}
+                    {session.status === "scheduled" && (
+                      <div className="mt-1">
+                        <ShareLinks
+                          path={`/classes?class=${session.id}`}
+                          testId={`class-share-${session.id}`}
+                          message={(_origin, link) => t("c.shareMessage", { name: session.name, venue: venue?.name ?? "", link })}
+                        />
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -490,7 +500,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
             <ul className="mt-2 space-y-1.5 text-sm">
               {terms.map((term) => (
                 <li key={term.seriesCode} className="flex flex-wrap items-center justify-between gap-2">
-                  <span>{t("mgr.cls.termLine", { name: term.name, last: term.lastDate })}</span>
+                  <span>{t("mgr.cls.termLine", { name: term.name, last: longDate(term.lastDate, t.locale) })}</span>
                   <button
                     type="button"
                     onClick={() => repeatTerm(term)}
@@ -510,6 +520,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
           className="flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4"
         >
           <div className="w-full text-sm font-semibold text-slate-700">{t("cls.scheduleTitle")}</div>
+          <OutcomeBeside outcome={outcome} at="schedule-filled" className="w-full" />
           {/* Each field named where it is seen, so a half-filled form can still be read (audit R8 X2-18). */}
           <label className={fieldClass}>
             {t("cls.namePh")}
@@ -556,6 +567,11 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                 </option>
               ))}
             </select>
+            {notHostable.length > 0 && (
+              <span className="max-w-xs font-normal" data-testid="class-courts-left-out">
+                {t.plural("cls.whereLeftOut", notHostable.length, { courts: notHostable.map((c) => c.name).join(", ") })}
+              </span>
+            )}
           </label>
           <label className={fieldClass}>
             {t("q8b.l.date")}
@@ -681,6 +697,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
           >
             {t("cls.schedule")}
           </button>
+          <OutcomeBeside outcome={outcome} at="schedule" className="w-full" />
         </form>
         </ManagerOnly>
       )}
@@ -691,7 +708,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
             <h3 className="text-lg font-bold">{roster.session.name}</h3>
             <p className="mt-1 text-sm text-slate-600">
               {t("cls.sessionWhen", {
-                date: roster.session.date,
+                date: longDate(roster.session.date, t.locale),
                 start: formatHour(roster.session.startHour, t.locale),
                 end: formatHour(roster.session.endHour, t.locale),
                 instructor: roster.session.instructor,

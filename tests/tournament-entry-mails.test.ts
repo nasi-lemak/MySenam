@@ -12,6 +12,7 @@ import { createCourt, createVenue } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { reportResult } from "../src/lib/match-reports";
 import { cancelTournament, createTournament, enter, enterAs, makeDraw, moveMatch, tournamentDetail, withdraw, type TournamentInput } from "../src/lib/tournaments";
+import { playToday } from "./helpers/match-day";
 
 /**
  * A tournament's emails about an entry a guardian made for somebody they act
@@ -158,6 +159,7 @@ describe("a tournament's emails about an entry made for somebody", () => {
     const theirs = await enter(other, t.id);
     if (!theirs.ok) throw new Error(theirs.error);
     expect(await makeDraw(t.id, () => 0.3)).toMatchObject({ ok: true });
+    await playToday(t.id);
     const final = (await tournamentDetail(t.id))!.matches.find((m) => m.a !== null && m.b !== null)!;
     const reporting = await lastId();
     expect(await reportResult(other.id, final.id, { winner: theirs.value.id, score: "21-15, 21-18" })).toMatchObject({ ok: true });

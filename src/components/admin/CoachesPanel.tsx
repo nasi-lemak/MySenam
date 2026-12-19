@@ -8,7 +8,7 @@ import type { CoachContact, NewCoachLink } from "@/lib/coach-schedule";
 import { type Sport } from "@/lib/types";
 import { formatMinute } from "@/lib/interval";
 import { ClockField } from "@/components/ClockField";
-import { money } from "@/lib/region";
+import { longDate, money } from "@/lib/region";
 import type { ManagedVenue } from "./shared";
 import { sportLabel } from "@/lib/i18n";
 import type { StaffPhrase } from "@/lib/staff-i18n";
@@ -185,7 +185,9 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
 
   const input = "rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900";
   const label = "flex flex-col text-xs font-medium text-fg-muted";
-  const toggle = (on: boolean) => `rounded-md border px-2 py-1 text-xs font-medium ${on ? "border-brand-600 bg-brand-50 text-brand-800" : "border-slate-300 text-slate-600"}`;
+  // A chip that is on is filled and ticked, one that is off is outlined: told apart without colour, and said as pressed (B336).
+  const toggle = (on: boolean) =>
+    `rounded-md border px-2 py-1 text-xs font-medium ${on ? "border-brand-700 bg-brand-700 text-white before:mr-1 before:content-['✓']" : "border-slate-300 bg-white text-slate-600"}`;
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
       <h3 className="font-semibold">{t("coach.title")}</h3>
@@ -218,7 +220,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
               {c.active && c.timeOff.length > 0 && (
                 <span className="block text-xs text-amber-800">
                   {t("coach.away", {
-                    list: c.timeOff.map((o) => (o.from === o.until ? o.from : `${o.from} – ${o.until}`) + (o.reason ? ` (${o.reason})` : "")).join(", "),
+                    list: c.timeOff.map((o) => (o.from === o.until ? longDate(o.from, t.locale) : `${longDate(o.from, t.locale)} – ${longDate(o.until, t.locale)}`) + (o.reason ? ` (${o.reason})` : "")).join(", "),
                   })}
                 </span>
               )}
@@ -248,7 +250,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
                   )}
                   {contacts[c.id]?.linkUntil ? (
                     <>
-                      <span className="text-slate-500">{t("coach.linkUntil", { date: clock.day(contacts[c.id]!.linkUntil!, venue.id) })}</span>
+                      <span className="text-slate-500">{t("coach.linkUntil", { date: longDate(clock.day(contacts[c.id]!.linkUntil!, venue.id), t.locale) })}</span>
                       <button
                         type="button"
                         className="font-medium text-brand-700 underline"
@@ -328,7 +330,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
           <div className="flex flex-wrap items-center gap-1">
             <span className="mr-1 text-xs text-slate-600">{t("coach.coaches")}</span>
             {sports.map((s) => (
-              <button key={s} type="button" onClick={() => setDraft({ ...draft, sports: draft.sports.includes(s) ? draft.sports.filter((x) => x !== s) : [...draft.sports, s] })} className={toggle(draft.sports.includes(s))}>
+              <button key={s} type="button" aria-pressed={draft.sports.includes(s)} onClick={() => setDraft({ ...draft, sports: draft.sports.includes(s) ? draft.sports.filter((x) => x !== s) : [...draft.sports, s] })} className={toggle(draft.sports.includes(s))}>
                 {sportLabel(t.customer, s)}
               </button>
             ))}
@@ -336,7 +338,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
           <div className="flex flex-wrap items-center gap-1">
             <span className="mr-1 text-xs text-slate-600">{t("coach.takesLessons")}</span>
             {DAYS.map((d, i) => (
-              <button key={d} type="button" onClick={() => setDraft({ ...draft, days: draft.days.includes(i) ? draft.days.filter((x) => x !== i) : [...draft.days, i] })} className={toggle(draft.days.includes(i))}>
+              <button key={d} type="button" aria-pressed={draft.days.includes(i)} onClick={() => setDraft({ ...draft, days: draft.days.includes(i) ? draft.days.filter((x) => x !== i) : [...draft.days, i] })} className={toggle(draft.days.includes(i))}>
                 {t(d)}
               </button>
             ))}

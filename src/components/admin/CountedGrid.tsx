@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatMinute } from "@/lib/interval";
+import { longDate } from "@/lib/region";
 import type { CountedUnit } from "@/lib/counted-performances";
 import type { Match, PerformanceLine, TournamentDetail } from "@/lib/tournaments";
 import type { StaffText } from "@/lib/staff-text";
@@ -137,7 +138,7 @@ export function CountedGridCore({
       <h3 className="font-semibold">
         {unitName}{" "}
         <span className="text-xs font-normal text-slate-500">
-          {m.date} {m.minute !== null && formatMinute(m.minute, locale)} · {m.courtName} · {m.status === "done" ? t("resultsIn") : t("toCome")}
+          {m.date && longDate(m.date, locale)} {m.minute !== null && formatMinute(m.minute, locale)} · {m.courtName} · {m.status === "done" ? t("resultsIn") : t("toCome")}
         </span>
       </h3>
       {rules.kind === "boulders" && (

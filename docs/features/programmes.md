@@ -78,6 +78,17 @@ tells no coach.
 Staff see a roster per class with each attendee's check-in
 state.
 
+**On the staff screen.** The schedule form offers the shared places a class can
+run in (a capacity above 1) and names any court it leaves out, with what to do:
+give it a capacity above 1 under *Courts & rates* (a court with a number of
+places is not offered: [roadmap](../roadmap/roadmap.md)). What scheduling did,
+or why it was refused, is said beside *Schedule*; *Repeat for next term* says it
+filled the form on the form itself. Dates are in words throughout (the list, the
+terms, the coach conflicts, the roster). On a phone each class is a card with its
+places, waiting and buttons in sight. Each scheduled class has *Copy link* and
+*Share on WhatsApp* for its page (`/classes?class=:id`, which opens it to enrol
+wherever it is in the diary, even beyond the next 14 days the list shows).
+
 **Enrolling somebody else.** A signed-in adult enrols themself, people they
 manage, or both; staff at the counter enrol a child the venue knows with a
 guardian on the number given ([booking for somebody else](booking.md#booking-for-somebody-else);
@@ -750,7 +761,7 @@ for the session or its series.
   say it, and a renamed coach is renamed there), and nothing else of them: a coach's contact details
   are never on a class.
 - **Checked as a lesson's coach is.** An active coach of this venue who coaches the class's activity
-  (`CLSA_COACH_SPORT`), working through each session (their hours that weekday, not on days off:
+  (`CLSA_COACH_SPORT`, which says to add the activity to the coach under *Coaches* or choose another), working through each session (their hours that weekday, not on days off:
   `COACH_NOT_WORKING`; the hours a coach takes lessons are the hours they teach) and in no other
   commitment: the coach is claimed for the session's exact minutes in `coach_claims` (a claim now belongs to
   a booking or to a class), under the constraint that already keeps a coach in one lesson at a time, so a

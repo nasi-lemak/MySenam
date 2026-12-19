@@ -143,6 +143,9 @@ describe("setting one up", () => {
       ownerId
     );
     expect(made).toMatchObject({ ok: false, clashes: 1 });
+    // It says which: the booking's day, time and court, and nothing about who made it (B333).
+    const court = (await getDb().prepare("SELECT name FROM courts WHERE id = ?").get(courts[0])) as { name: string };
+    expect(!made.ok && made.clashList).toEqual([{ date: day, startMin: 600, endMin: 660, court: court.name }]);
   });
 
   it("will not hold a court out of service, nor draw onto one taken out since", async () => {
