@@ -78,7 +78,7 @@ const REFUSALS = {
   YG_NO_HOLD: ["There is no hold on this child's messaging in this group.", 404],
   YG_OFF: ["Youth messaging is not enabled on this install: it needs safeguarding and legal approval first.", 409],
   YG_AUTH_INPUT: ["Choose a status (asserted, verified, disputed or unclear), a basis, and what it removes from the guardian's say.", 400],
-  YG_VERIFY: ["Only a venue's manager for a child the venue manages, or the platform's owner, can record a verified decision.", 403],
+  YG_VERIFY: ["Only a venue's manager for a child the venue manages, or the platform's owner, can record a verified decision. Ask a manager of the child's venue: they record it under Supervised youth groups, at the foot of their dashboard.", 403],
   YG_REVIEW: ["There is no such authority review.", 404],
   YG_REVIEW_OPEN: ["A guardian link of this child is still disputed or unclear: record a decision first.", 409],
   YG_OWNER_ONLY: ["Only the platform's owner can do that.", 403],

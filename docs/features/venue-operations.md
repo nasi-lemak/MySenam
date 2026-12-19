@@ -2110,6 +2110,16 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   changes out of sight (`components/admin/Outcome.tsx`).
 - **Closed days read as dates.** A closed day is written as staff screens
   write a date (*Tue, 8 Jan 2030*) with *Re-open* beside it.
+- **A refusal only a manager may override says what to do next.** It says
+  to ask a manager, and where a manager does it, by the tab's name (*on
+  Bookings*, *under Tournaments*, *under Classes*) or, for the panels at the
+  foot of a manager's dashboard, the panel's (*No-show marks in open games*,
+  *Supervised youth groups*), in English, Malay and Chinese, and in Tamil
+  where the refusal is said in it (`tests/manager-refusals-next-step.test.ts`).
+  What is refused is unchanged. A refusal that already gives another way
+  (*Take payment now*, *Ask the venue for a forfeit instead*) keeps it; the
+  plain *Ask a manager.* of a manager's settings names no tab, since it is
+  sent for many of them.
 - **A tab named is a way to it.** The first run's steps for a real venue, and
   the notice of an account with no venues yet, name each tab as the account's
   own tab bar does (*Branches & staff* to a business's manager), as a button

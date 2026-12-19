@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id, issueId } = await params;
   const found = await staffTournament(req, id);
   if (found instanceof NextResponse) return found;
-  if (found.admin.role === "desk") return NextResponse.json({ error: "Only a manager can resolve a correction's consequences." }, { status: 403 });
+  if (found.admin.role === "desk") return NextResponse.json({ error: "Only a manager can resolve a correction's consequences. Ask a manager: they resolve it on the tournament under Tournaments." }, { status: 403 });
   const issue = await issueOf(found.id, issueId);
   if (!issue) return NextResponse.json({ error: "Not found." }, { status: 404 });
   let body: Record<string, unknown>;

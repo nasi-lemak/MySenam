@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const reason: OutReason = OUT_REASONS.includes(body.reason as OutReason) ? (body.reason as OutReason) : "withdrawn";
     // Disqualifying somebody is a decision about the competition, not the desk's to make.
     if (reason === "disqualified" && found.admin.role === "desk")
-      return NextResponse.json({ error: "Only a manager can disqualify an entrant." }, { status: 403 });
+      return NextResponse.json({ error: "Only a manager can disqualify an entrant. Ask a manager: they do it from the entrant under Tournaments." }, { status: 403 });
     const note = typeof body.note === "string" ? body.note.trim() : "";
     if (reason === "disqualified" && body.preview !== true && note.length < 5)
       return NextResponse.json({ error: "Say why they are disqualified: it is kept with the record." }, { status: 400 });

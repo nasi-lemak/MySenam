@@ -5,7 +5,7 @@ import { changeRole, correctStaff, managesStaff, removeStaff } from "@/lib/staff
 
 export const dynamic = "force-dynamic";
 
-const NOT_YOURS = () => NextResponse.json({ error: "Only a manager can do that." }, { status: 403 });
+const NOT_YOURS = () => NextResponse.json({ error: "Only a manager can see or change staff accounts. Ask a manager: they do it under Venue details (Branches & staff, for a business)." }, { status: 403 });
 
 function idOf(raw: string): number | null {
   const id = Number(raw);

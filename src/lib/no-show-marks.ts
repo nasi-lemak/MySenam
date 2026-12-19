@@ -351,7 +351,7 @@ export async function reviewNoShow(admin: Admin, playerId: number, decision: unk
     // A venue's manager is told "not found" for a mark at another venue, as for a game that is not there.
     if (!isOwner(admin) && (venueId === null || !canAccessVenue(admin, venueId))) return { ok: false, error: "Not found.", status: 404 };
     const may = mayDo(admin, { venueId, scope, status: row.no_show_status });
-    if (admin.role === "desk" && !isOwner(admin)) return { ok: false, error: "Only a manager reviews a mark.", status: 403, code: "MANAGER_ONLY" };
+    if (admin.role === "desk" && !isOwner(admin)) return { ok: false, error: "Only a manager reviews a mark. Ask a manager: they review it under No-show marks in open games, at the foot of their dashboard.", status: 403, code: "MANAGER_ONLY" };
     if (!may[decision]) {
       if (decision === "platform" || scope !== "venue")
         return { ok: false, error: "Only the platform owner decides a mark that counts at every venue.", status: 403, code: "NS_OWNER_ONLY" };

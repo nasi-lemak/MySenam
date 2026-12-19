@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ guardianTasks: await openNoticeTasks(admin.venueIds) });
   }
   if (b.action === "safetyFlag") {
-    if (admin.role === "desk") return NextResponse.json({ error: "Only a manager decides a booking left like this.", code: "MANAGER_ONLY" }, { status: 403 });
+    if (admin.role === "desk") return NextResponse.json({ error: "Only a manager decides a booking left like this. Ask a manager: they decide it in Needs attention on Bookings.", code: "MANAGER_ONLY" }, { status: 403 });
     const venueId = Number.isInteger(b.flagId) ? await safetyFlagVenue(b.flagId as number) : null;
     if (venueId === null) return NextResponse.json({ error: "Not found." }, { status: 404 });
     const denied = denyVenue(admin, venueId);

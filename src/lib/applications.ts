@@ -494,7 +494,7 @@ export async function addBranch(
   admin: Admin,
   input: { name: string; area: string; address: string; phone: string; message?: string; lat: unknown; lng: unknown; copyFrom?: number; googlePlaceId?: unknown; addressDetails?: unknown; quickFillToken?: unknown; locationLater?: unknown }
 ): Promise<SubmitResult & { venueId?: number; copied?: BranchCopy }> {
-  if (admin.businessId === null) return { ok: false, error: "Only a business manager can add a branch." };
+  if (admin.businessId === null) return { ok: false, error: "Only a business manager can add a branch. Ask your business's manager: they add one under Branches & staff." };
   const suspended = await businessSuspension(admin.businessId);
   if (suspended) return { ok: false, error: suspended };
   const text = (v: string, min: number, max: number) => v.trim().length >= min && v.trim().length <= max;
