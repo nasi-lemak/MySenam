@@ -1200,7 +1200,10 @@ into the lock, and the lock stays the source of truth. Generating or rotating a
 code here would be worse than useless: the lock would not know about it, and
 the court would be unopenable by the one person entitled to be inside. Staff
 type in what they set; MySenam stamps when it changed and nags after
-`ACCESS_CODE_STALE_DAYS`.
+`ACCESS_CODE_STALE_DAYS`. On *Courts & rates* each court's row has a *Door code*
+button, with whether the resource is *staffed* or *unmanned* beside it; the
+button opens the door's panel, brought into view with the code field ready,
+where the code is typed and the resource left unmanned or staffed.
 
 Who gets the code, and when:
 
@@ -2010,13 +2013,44 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   league as `&id=`, a ladder as `&ladder=`, opened again by a reload or a
   link and taken out by going back to the list or changing tab.
 - **Its place is in its address.** The tab is `?tab=` (Bookings, Schedule,
-  Reports…), and on the day list and the schedule the day (`&date=`) and, on
-  the schedule, the venue (`&venue=`), so a reload, the Back button or a link
+  Reports…), on the day list and the schedule the day (`&date=`), and the
+  venue (`&venue=`), so a reload, the Back button or a link
   somebody was sent lands where they were. Each tab is a step in the
   browser's history; changing the day or venue is not. A tab this account
   does not have (a front desk's link to Reports) opens on Bookings; a venue
   it does not run is ignored. The current tab is marked for screen readers
   (`aria-current`) as well as by colour (`components/admin/place.tsx`).
+- **One venue for every screen.** A business's manager with several branches
+  works on one at a time: every tab and panel that works on one venue
+  (schedule, occupancy, reports, courts, classes, tournaments, leagues, credit
+  and passes and the panels under them, the panels under Venue details, the
+  guide) opens on the venue in the address and writes its choice back, so the
+  branch chosen on one screen is the one the next opens on, and the set-up
+  checklist's, the guide's and the go-live banner's links land on the branch
+  they are about (`useDashboardVenue`). A panel with its own venue list (the
+  cash-up, a voucher or pass sale) keeps it, showing and changing this same
+  venue: two panels of a tab never show two branches, and changing the branch
+  on the cash-up clears what was typed for the last one. The day list's own
+  venue lists (the counter sale, the walk-in sheet, the entry desk) are not
+  yet part of it.
+- **Unsaved edits are asked about.** While a venue's details or a court's
+  rates are edited and not saved, *Unsaved changes* shows by its *Save*, and
+  changing tab or venue asks first (*Leave without saving?*, *Stay here*);
+  closing or reloading the page asks in the browser's own words. A cash-up
+  count being typed is held the same way. Nothing unsaved, nothing asked
+  (`components/admin/unsaved.tsx`). The browser's Back button is not asked
+  about.
+- **A save says what it did where it was made.** On Venue details and Courts
+  & rates, saving a venue's details, its map pin, a closed day or a court's
+  row says so beside that button; what has no place of its own goes in the
+  banner at the top of the tab, which is brought into view and focused when it
+  changes out of sight (`components/admin/Outcome.tsx`).
+- **Closed days read as dates.** A closed day is written as staff screens
+  write a date (*Tue, 8 Jan 2030*) with *Re-open* beside it.
+- **A tab named is a way to it.** The first run's steps for a real venue, and
+  the notice of an account with no venues yet, name each tab as the account's
+  own tab bar does (*Branches & staff* to a business's manager), as a button
+  that opens it.
 - **The set-up checklist at the top of the dashboard has a longer form.** Its
   steps are the *Guide → Set up* plan's, needed and done by the same rule
   (`setupSteps`); the journey adds the questions, the rest of the plan and *Try it*
@@ -2048,6 +2082,8 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   times) says *new* rather than a percentage.
 
 Tests: `tests/dashboard-areas.test.ts`, `tests/dashboard-split.test.ts`,
+`tests/components/dashboard-usability.test.tsx` (one venue, unsaved edits,
+a save's result, closed days, the door's button),
 `tests/components/more-settings.test.tsx`,
 `tests/components/tournaments-tab.test.tsx` (the address, read-only
 settings), `tests/components/reports-weeks.test.tsx` (*new*, month names)

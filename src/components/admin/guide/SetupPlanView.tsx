@@ -6,9 +6,11 @@ import type { SetupView } from "@/lib/guide/http";
 import type { PlanItem } from "@/lib/guide/plan";
 import { hasHistory } from "@/lib/guide/profile-types";
 import type { JourneyView } from "@/lib/guide/setup-journey";
-import type { DashboardTab } from "@/lib/guide/shell";
+import { anchorFor, type DashboardTab } from "@/lib/guide/shell";
 import { unanswered } from "@/lib/guide/setup-questions";
-import { placeParam, setPlaceParams } from "../place";
+import { addressVenue, placeParam, setPlaceParams } from "../place";
+import { revealWhenReady } from "../reveal";
+import { guardLeave } from "../unsaved";
 import { useStaffT } from "../StaffLanguage";
 import { SetupDiscovery } from "./SetupDiscovery";
 import { SetupStepCard, STATE_PHRASES } from "./SetupStepCard";
@@ -102,11 +104,20 @@ export function SetupPlanView({ data, onGo }: { data: SetupView; onGo: (tab: Das
     setPlaceParams({ step: id });
     document.getElementById(`step-${id}`)?.scrollIntoView?.({ block: "start" });
   }, []);
-  /** Leaving for the screen a step opens keeps the step in the address, so the browser's Back button and the guide tab come back to it. */
-  const openScreen = (tab: DashboardTab, from: string) => {
-    setPlaceParams({ step: from });
-    onGo(tab);
-  };
+  /**
+   * Leaving for the screen a step opens keeps the step in the address, so the browser's Back button and the guide tab
+   * come back to it. The screen opens on this venue, scrolled to the step's own form where it names one (`anchor`), as
+   * the set-up checklist's steps land (./reveal.ts). Asked first where a form holds unsaved edits (../unsaved.tsx).
+   */
+  const openScreen = (tab: DashboardTab, from: string) =>
+    guardLeave(() => {
+      const target = view.plan.items.find((i) => i.id === from)?.configure;
+      const anchor = target?.tab === tab ? anchorFor(target, venueId) : null;
+      setPlaceParams({ step: from });
+      addressVenue(venueId);
+      onGo(tab);
+      if (anchor) revealWhenReady(anchor);
+    });
 
   // A saved answer is newer than any read still on its way.
   const onView = (next: SetupView) => {

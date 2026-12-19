@@ -20,7 +20,7 @@ import { currencySymbol, longDate, money } from "@/lib/region";
 import type { RefusalBody } from "@/lib/i18n";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
-import { LoadFailed, useOpenedInAddress } from "./place";
+import { LoadFailed, useDashboardVenue, useOpenedInAddress } from "./place";
 import { CounterEntry } from "./CounterEntry";
 import { CountedHeat, FieldCounts } from "./CountedGrid";
 import { CorrectionRequests } from "./CorrectionRequests";
@@ -90,10 +90,7 @@ const outLabel = (t: StaffT, reason: OutReason): string =>
 export function TournamentsTab({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const may = useStaffMay();
-  const [venueId, setVenueId] = useState(() => {
-    const target = Number(typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("venue"));
-    return venues.some(v=>v.id===target) ? target : venues[0]?.id ?? 0;
-  });
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [list, setList] = useState<Tournament[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [catalog, setCatalog] = useState<{ templates: CompetitionTemplate[]; venueTemplates: VenueTemplate[] }>({ templates: [], venueTemplates: [] });

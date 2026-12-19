@@ -5,6 +5,7 @@ import { readJson } from "@/lib/read-response";
 import { useState, useRef } from "react";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
+import { useDashboardVenue } from "./place";
 
 /**
  * A customer asking, in person, for what the venue holds about them: a file
@@ -14,7 +15,7 @@ import { useStaffT } from "./StaffLanguage";
  */
 export function DataRequestPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [phone, setPhone] = useState("");
   const input = "rounded-md border border-slate-300 px-3 py-2 text-sm";
   const ready = venueId > 0 && phone.replace(/\D/g, "").length >= 7;

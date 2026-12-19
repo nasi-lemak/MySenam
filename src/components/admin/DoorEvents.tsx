@@ -9,6 +9,7 @@ import { announce } from "@/components/ui/Announcer";
 import { STAFF_TAP } from "@/components/ui/Button";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
+import { useDashboardVenue } from "./place";
 
 /**
  * The front desk's recent door events (lib/door-events.ts; docs/features/venue-operations.md#recent-door-events): what the
@@ -35,7 +36,7 @@ interface Page {
 export function DoorEvents({ venues }: { venues: { id: number; name: string }[] }) {
   const t = useStaffT();
   const clock = useStaffClock();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [kind, setKind] = useState<"" | DoorEventKind>("");
   const [door, setDoor] = useState("");
   const [date, setDate] = useState("");

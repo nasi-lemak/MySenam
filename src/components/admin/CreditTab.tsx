@@ -40,7 +40,7 @@ import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter
 import { PassProducts, productTerms } from "./PassProducts";
 import { useStaffRole } from "./useStaffRole";
 import { useAnnounce } from "./useAnnounce";
-import { placeParam, setPlaceParams, useAddressed } from "./place";
+import { placeParam, setPlaceParams, useDashboardVenue } from "./place";
 import { opportunityPromoWindow } from "@/lib/report-visuals";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
@@ -57,8 +57,8 @@ interface WalletCustomer {
 export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const [query, setQuery] = useState("");
-  // Where credit is per venue, which venue's counter this is.
-  const [creditVenueId, setCreditVenueId] = useState(venues[0]?.id ?? 0);
+  // Where credit is per venue, which venue's counter this is: the dashboard's one venue (./place.tsx).
+  const [creditVenueId, setCreditVenueId] = useDashboardVenue(venues);
   const [scope, setScope] = useState<"venue" | "platform" | null>(null);
   const [customer, setCustomer] = useState<WalletCustomer | null>(null);
   const [entries, setEntries] = useState<WalletEntry[]>([]);
@@ -266,10 +266,7 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
-  const [venueId, setVenueId] = useState(() => {
-    const target = Number(placeParam("venue"));
-    return placeParam("review") === "passes" && venues.some((v) => v.id === target) ? target : venues[0]?.id ?? 0;
-  });
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [passes, setPasses] = useState<Pass[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -901,7 +898,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
   const [confirmDialog, ask] = useConfirm();
   // Making, withdrawing and combining promo codes are a manager's (lib/roles.ts).
   const may = useStaffMay();
-  const [venueId, setVenueId] = useAddressed("venue", venues[0]?.id ?? 0, (id) => venues.some((v) => v.id === id));
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [opportunityDraft, setOpportunityDraft] = useState(() => {
     const day = placeParam("oppDay"), hour = placeParam("oppHour");
     const target = Number(placeParam("venue"));
@@ -1420,10 +1417,7 @@ export function PromosPanel({ venues }: { venues: ManagedVenue[] }) {
 function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const [askDialog, askText] = useAskText();
-  const [venueId, setVenueId] = useState(() => {
-    const target = Number(placeParam("venue"));
-    return placeParam("review") === "memberships" && venues.some((v) => v.id === target) ? target : venues[0]?.id ?? 0;
-  });
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [members, setMembers] = useState<Membership[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

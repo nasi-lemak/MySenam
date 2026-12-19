@@ -82,6 +82,7 @@ const ms: Record<keyof typeof en, string> = {
   "ct.doorButtonTitle": "Kod pintu ini, dan siapa yang telah diberikannya",
   "ct.unmanned": "tanpa kakitangan",
   "ct.staffed": "dijaga",
+  "ct.doorCode": "Kod pintu",
   "ct.settingAria": "{name}: dalam atau luar bangunan",
   "ct.settingUnset": "Dalam/luar bangunan?",
   "ct.airconTitle": "Berhawa dingin",

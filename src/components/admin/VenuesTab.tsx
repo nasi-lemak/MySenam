@@ -55,7 +55,7 @@ import { BookingAlertsEditor } from "./BookingAlertsEditor";
 import { RecentPhotosPanel } from "./RecentPhotosPanel";
 import { HoursFromDate, strandedText } from "./DatedChanges";
 import { DateHoursRow } from "./DateHoursRow";
-import { minuteClock, region } from "@/lib/region";
+import { longDate, minuteClock, region } from "@/lib/region";
 import type { StaffText } from "@/lib/staff-text";
 import type { EInvoiceRetention } from "@/lib/einvoice-retention";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
@@ -65,6 +65,9 @@ import { StaffAccounts } from "./StaffAccounts";
 import { ManagerChangesNote, ManagerOnly, useStaffMay } from "./StaffMay";
 import { useAnnounce } from "./useAnnounce";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import { OutcomeBanner, OutcomeBeside, useOutcome, type Outcome } from "./Outcome";
+import { UnsavedNote, useUnsaved } from "./unsaved";
+import { useOpenWhenAsked } from "./reveal";
 
 /* ---------------- Venues & staff tab ---------------- */
 
@@ -84,8 +87,9 @@ export function VenuesTab({
   // Staff accounts: the owner's, a business manager's, and a branch manager's for their own front desk (lib/staff-accounts.ts).
   const may = useStaffMay();
   const managesStaff = may("staff");
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // What a save did: beside the control that saved where it names its place (`at`), in the banner above otherwise (./Outcome.tsx).
+  const [outcome, setError, setNotice] = useOutcome();
+  const error = outcome.error;
   const [newVenue, setNewVenue] = useState({ name: "", area: "", address: "", phone: "" });
   useAnnounce(error);
 
@@ -94,7 +98,9 @@ export function VenuesTab({
     method: string,
     body: unknown,
     okMessage: string,
-    after?: () => void
+    after?: () => void,
+    /** The place the save is shown beside (`OutcomeBeside`); the banner above where none is given. */
+    at?: string
   ) {
     setError(null);
     setNotice(null);
@@ -107,14 +113,14 @@ export function VenuesTab({
       const data = await readJson(res);
       // Hours that would leave bookings outside them name every one (lib/dated-changes.ts).
       if (!res.ok) throw new Error(t.err(data, t("vn.requestFailed")) + strandedText(data, t));
-      setNotice(okMessage);
+      setNotice(okMessage, at);
       announce(okMessage);
       await onChange();
       // The set-up checklist and the go-live banner tick off what was just saved (hours, pin, facilities).
       window.dispatchEvent(new Event("setup:refresh"));
       after?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("vn.requestFailed"));
+      setError(err instanceof Error ? err.message : t("vn.requestFailed"), at);
     }
   }
 
@@ -123,16 +129,7 @@ export function VenuesTab({
 
   return (
     <div className="space-y-5">
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          {notice}
-        </div>
-      )}
+      <OutcomeBanner outcome={outcome} />
 
       {isOwner && <ApplicationsPanel onChange={() => void onChange()} />}
 
@@ -142,7 +139,7 @@ export function VenuesTab({
         </h2>
         <div className="mt-3 space-y-3">
           {venues.map((venue) => (
-            <VenueRow key={venue.id} venue={venue} onSave={send} isOwner={isOwner} onRefresh={() => void onChange()} />
+            <VenueRow key={venue.id} venue={venue} onSave={send} outcome={outcome} isOwner={isOwner} onRefresh={() => void onChange()} />
           ))}
           {venues.length === 0 && (
             <p className="text-sm text-slate-500">{t("vn.noVenues")}</p>
@@ -164,12 +161,14 @@ export function VenuesTab({
 
       {isManager && (
         <ManagerOnly may="addBranch">
+          <div id="branch-request" className="scroll-mt-4">
           <BranchRequestPanel
             businessName={admin.businessName ?? t("vn.yourBusiness")}
             // A business manager's venues are their business's branches (the server checks the one chosen).
             branches={venues.map((v) => ({ id: v.id, name: v.name }))}
             onChange={() => void onChange()}
           />
+          </div>
         </ManagerOnly>
       )}
 
@@ -180,7 +179,7 @@ export function VenuesTab({
           {venues.map((venue) => (
             <div key={venue.id} className="space-y-3">
               <ManagerOnly may="closures">
-                <ClosuresRow venue={venue} onError={setError} onNotice={setNotice} />
+                <ClosuresRow venue={venue} outcome={outcome} onError={(m) => setError(m, `closures-${venue.id}`)} onNotice={(m) => setNotice(m, `closures-${venue.id}`)} />
               </ManagerOnly>
               {/* Special hours for one date only, beside the closed days (lib/date-hours.ts). */}
               <ManagerOnly may="dateHours">
@@ -211,7 +210,11 @@ export function VenuesTab({
       {/* API keys, webhooks, Reserve with Google, MCP and e-invoicing: under More settings, open by themselves once set up (COM-03, OPS-4). */}
       <MoreSettings count={admin.role === "desk" ? 0 : region().country === "MY" ? 2 : 1}>
         {admin.role !== "desk" && <IntegrationsPanel venues={venues} isOwner={isOwner} />}
-        {region().country === "MY" && admin.role !== "desk" && <EInvoicePanel venues={venues} />}
+        {region().country === "MY" && admin.role !== "desk" && (
+          <div id="einvoicing" className="scroll-mt-4">
+            <EInvoicePanel venues={venues} />
+          </div>
+        )}
       </MoreSettings>
 
       <OnlinePaymentsPanel venues={venues} desk={admin.role === "desk"} />
@@ -273,7 +276,11 @@ export function VenuesTab({
           </section>
       )}
 
-      {managesStaff && <StaffAccounts admin={admin} venues={venues} onError={setError} onNotice={setNotice} />}
+      {managesStaff && (
+        <div id="staff-accounts" className="scroll-mt-4">
+          <StaffAccounts admin={admin} venues={venues} onError={setError} onNotice={setNotice} />
+        </div>
+      )}
     </div>
   );
 }
@@ -281,10 +288,13 @@ export function VenuesTab({
 /** Whole-day closures for one venue: list, add, remove. */
 function ClosuresRow({
   venue,
+  outcome,
   onError,
   onNotice,
 }: {
   venue: ManagedVenue;
+  /** The tab's outcome: what a close or re-open did is shown here, beside the days. */
+  outcome: Outcome;
   onError: (msg: string | null) => void;
   onNotice: (msg: string | null) => void;
 }) {
@@ -365,7 +375,8 @@ function ClosuresRow({
             key={c.date}
             className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-800"
           >
-            {c.date}
+            {/* The day as staff screens write a date ("Thu, 10 Dec 2026"), not the stored 2026-12-10. */}
+            {longDate(c.date, t.locale, true)}
             {c.reason ? ` · ${c.reason}` : ""}
             <button
               onClick={() =>
@@ -373,13 +384,13 @@ function ClosuresRow({
                   `/api/admin/venues/${venue.id}/closures?date=${c.date}`,
                   "DELETE",
                   undefined,
-                  t("vn.reopened", { date: c.date })
+                  t("vn.reopened", { date: longDate(c.date, t.locale, true) })
                 )
               }
-              title={t("vn.reopen")}
-              className="font-bold text-amber-700 hover:text-amber-900"
+              aria-label={t("vn.reopenDay", { date: longDate(c.date, t.locale, true) })}
+              className="font-semibold text-amber-700 underline hover:text-amber-900"
             >
-              ×
+              {t("vn.reopen")}
             </button>
           </span>
         ))}
@@ -412,7 +423,7 @@ function ClosuresRow({
               `/api/admin/venues/${venue.id}/closures`,
               "POST",
               { date, reason },
-              t("vn.closed", { date })
+              t("vn.closed", { date: longDate(date, t.locale, true) })
             ).then(() => {
               setDate("");
               setReason("");
@@ -422,6 +433,7 @@ function ClosuresRow({
         >
           {t("vn.closeDay")}
         </button>
+        <OutcomeBeside outcome={outcome} at={`closures-${venue.id}`} className="self-center" />
       </div>
     </div>
   );
@@ -430,10 +442,13 @@ function ClosuresRow({
 function VenueRow({
   venue,
   onSave,
+  outcome,
   isOwner,
   onRefresh,
 }: {
   venue: ManagedVenue;
+  /** The tab's outcome: a save of these details, or of the pin, is shown beside its own button. */
+  outcome: Outcome;
   isOwner: boolean;
   /** Read the venues again (a close-down changed one). */
   onRefresh: () => void;
@@ -442,7 +457,8 @@ function VenueRow({
     method: string,
     body: unknown,
     okMessage: string,
-    after?: () => void
+    after?: () => void,
+    at?: string
   ) => Promise<void>;
 }) {
   const t = useStaffT();
@@ -480,6 +496,8 @@ function VenueRow({
     fields.emergencyPhone !== (venue.emergencyPhone ?? "") ||
     fields.emergencyInfo !== (venue.emergencyInfo ?? "") ||
     fields.phoneWhatsapp !== (venue.phoneWhatsapp === true);
+  // Edits not yet saved: asked about before a change of tab or a reload throws them away (./unsaved.tsx).
+  useUnsaved(dirty);
 
   // null on both ends is the default and means somebody is always here.
   const mode = staffedMode(fields);
@@ -490,7 +508,7 @@ function VenueRow({
     "rounded-md border border-slate-200 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
-    <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div id={`venue-details-${venue.id}`} className="flex scroll-mt-4 flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       {/* Front desk sees the venue's details and settings, and a manager changes them (lib/roles.ts). */}
       <ManagerChangesNote may="venueDetails" />
       <ManagerOnly may="venueDetails" note={false} className="flex flex-wrap items-end gap-2">
@@ -620,7 +638,7 @@ function VenueRow({
           className={`mt-1 w-24 ${inputClass}`}
         />
       </label>
-      <div className="w-full border-t border-slate-100 pt-3">
+      <div id={`venue-counter-${venue.id}`} className="w-full scroll-mt-4 border-t border-slate-100 pt-3">
         <div className="flex flex-wrap items-end gap-2">
           <div>
             <p className="flex items-center gap-2 text-xs font-semibold text-slate-700">
@@ -675,12 +693,14 @@ function VenueRow({
       <span className="text-xs text-slate-500">{t("vn.courts", { n: venue.courts.length })}</span>
       <button
         disabled={!dirty}
-        onClick={() => onSave(`/api/admin/venues/${venue.id}`, "PATCH", fields, t("vn.saved", { name: fields.name }))}
+        onClick={() => onSave(`/api/admin/venues/${venue.id}`, "PATCH", fields, t("vn.saved", { name: fields.name }), undefined, `details-${venue.id}`)}
         className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-30"
       >
         {t("c.save")}
       </button>
-      <VenueStanding venue={venue} isOwner={isOwner} onSave={onSave} onRefresh={onRefresh} />
+      <UnsavedNote when={dirty} />
+      <OutcomeBeside outcome={outcome} at={`details-${venue.id}`} />
+      <VenueStanding venue={venue} isOwner={isOwner} onSave={onSave} outcome={outcome} onRefresh={onRefresh} />
       <LocationAttribution source={venue.independentLocation} />
       {managesDetails && (
         <>
@@ -695,14 +715,18 @@ function VenueRow({
       <VenueArrivalEditor key={JSON.stringify(venue.arrival)} venue={venue} onSave={onSave} />
       <PhotosEditor venue={venue} />
       <AddonsEditor venue={venue} />
-      <WhatsAppEditor venueId={venue.id} isOwner={isOwner} />
+      <div id={`venue-messages-${venue.id}`} className="w-full scroll-mt-4">
+        <WhatsAppEditor venueId={venue.id} isOwner={isOwner} />
+      </div>
       <MessagePreviewPanel venueId={venue.id} />
       <AccessEditor venueId={venue.id} />
-      <CustomerImport venueId={venue.id} />
+      <div id={`venue-import-${venue.id}`} className="w-full scroll-mt-4">
+        <CustomerImport venueId={venue.id} />
+      </div>
       <HouseRulesEditor venueId={venue.id} />
       <PolicyOverridesEditor venueId={venue.id} />
       <WaiverEditor venueId={venue.id} />
-      <ManagerOnly may="cancelPolicy" note={false} className="w-full"><CancelPolicyEditor venueId={venue.id} /></ManagerOnly>
+      <ManagerOnly may="cancelPolicy" note={false} className="w-full"><div id={`venue-cancel-policy-${venue.id}`} className="w-full scroll-mt-4"><CancelPolicyEditor venueId={venue.id} /></div></ManagerOnly>
       <ManagerOnly may="bookingAlerts" note={false} className="w-full"><BookingAlertsEditor venueId={venue.id} /></ManagerOnly>
       <ManagerOnly may="calendarFeed" note={false} className="w-full"><CalendarFeedEditor venueId={venue.id} /></ManagerOnly>
       <ManagerOnly may="venueTax" note={false} className="w-full"><TaxEditor venueId={venue.id} /></ManagerOnly>
@@ -723,16 +747,20 @@ function VenueStanding({
   venue,
   isOwner,
   onSave,
+  outcome,
   onRefresh,
 }: {
   venue: ManagedVenue;
   isOwner: boolean;
-  onSave: (url: string, method: string, body: unknown, okMessage: string) => Promise<void>;
+  onSave: (url: string, method: string, body: unknown, okMessage: string, after?: () => void, at?: string) => Promise<void>;
+  outcome: Outcome;
   onRefresh: () => void;
 }) {
   const t = useStaffT();
   const may = useStaffMay();
   const [moving, setMoving] = useState(false);
+  // The go-live banner's "Pin the venue on the map" opens the map here (`openAndReveal`, ./reveal.ts).
+  useOpenWhenAsked(`venue-pin-${venue.id}`, () => setMoving(true));
   // A close-down (ADR 0093): the owner's to start and settle; a manager's to read and ask for. Not the front desk's.
   const [closeDown, setCloseDown] = useState(false);
   const [askDialog, askText] = useAskText();
@@ -839,15 +867,18 @@ function VenueStanding({
       </div>
       {closeDown && <CloseDownPanel venueId={venue.id} venueName={venue.name} isOwner={isOwner} onChanged={onRefresh} />}
       {moving && (
-        <div className="max-w-xl">
+        <div id={`venue-pin-${venue.id}`} className="max-w-xl scroll-mt-4">
           <PinPicker query={`${venue.address}, ${venue.area}`} pin={pin} onPin={setPin} text={pinText} />
-          <button
-            disabled={!pin}
-            onClick={() => pin && onSave(`/api/admin/venues/${venue.id}`, "PATCH", pin, t("vn.pinMoved", { name: venue.name }))}
-            className="mt-2 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-30"
-          >
-            {t("vn.savePin")}
-          </button>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              disabled={!pin}
+              onClick={() => pin && onSave(`/api/admin/venues/${venue.id}`, "PATCH", pin, t("vn.pinMoved", { name: venue.name }), undefined, `pin-${venue.id}`)}
+              className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-30"
+            >
+              {t("vn.savePin")}
+            </button>
+            <OutcomeBeside outcome={outcome} at={`pin-${venue.id}`} />
+          </div>
         </div>
       )}
     </div>

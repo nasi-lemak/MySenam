@@ -12,6 +12,7 @@ import { intlTag } from "@/lib/region";
 import { occupancyPercent } from "@/lib/report-visuals";
 import { useStaffT } from "./StaffLanguage";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import { useDashboardVenue } from "./place";
 
 /* ---------------- Occupancy tab ---------------- */
 
@@ -21,7 +22,7 @@ export function OccupancyTab({
   venues: (Venue & { courts: Court[] })[];
 }) {
   const t = useStaffT();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   // The seven days shown start here: today where the venue is, unless staff pick another day (any week, past or to come).
   const today = () => {
     const zone = venues.find((v) => v.id === venueId)?.timeZone;

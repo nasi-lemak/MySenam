@@ -30,7 +30,10 @@ import { HelpTip } from "./guide/HelpTip";
 import { ParticipantPicker, type PickedParticipant } from "./ParticipantPicker";
 import { ManagerChangesNote, ManagerOnly, useStaffMay } from "./StaffMay";
 import { CourtChangesFromDate } from "./DatedChanges";
-import { useAddressed } from "./place";
+import { useDashboardVenue } from "./place";
+import { OutcomeBanner, OutcomeBeside, useOutcome, type Outcome } from "./Outcome";
+import { UnsavedNote, useUnsaved } from "./unsaved";
+import { revealWhenReady } from "./reveal";
 import { PriceGridPanel } from "./PriceGrid";
 import { batchRefusal } from "./batch-refusal";
 import { MoreSettings, offeringFacts, useInUse } from "./MoreSettings";
@@ -80,10 +83,11 @@ export function CourtsTab({
   // Courts, prices and rules are a manager's (lib/roles.ts): front desk sees them read-only.
   const may = useStaffMay();
   const editCourts = may("courtChange");
-  // Kept in the address, so the set-up checklist's step for one branch opens the Courts tab on that branch (SetupChecklist.tsx).
-  const [venueId, setVenueId] = useAddressed("venue", venues[0]?.id ?? 1, (v) => venues.some((x) => x.id === v));
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // The dashboard's one venue, in the address, so the set-up checklist's step for one branch opens the Courts tab on that branch (SetupChecklist.tsx).
+  const [venueId, setVenueId] = useDashboardVenue(venues);
+  // What a save did: beside the court's row where it was that row's, in the banner above otherwise (./Outcome.tsx).
+  const [outcome, setError, setNotice] = useOutcome();
+  const { error, notice } = outcome;
   useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   // What an action did is said as well as shown (docs/development/design-system.md#announcing).
@@ -131,10 +135,10 @@ export function CourtsTab({
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data));
-      setNotice(t("ct.saved", { name: data.court.name }));
+      setNotice(t("ct.saved", { name: data.court.name }), `court-${court.id}`);
       refreshVenues();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("c.failed"));
+      setError(err instanceof Error ? err.message : t("c.failed"), `court-${court.id}`);
     }
   }
 
@@ -171,10 +175,10 @@ export function CourtsTab({
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(batchRefusal(t, data));
-      setNotice(t.plural("ct.savedForCourts", data.courts.length));
+      setNotice(t.plural("ct.savedForCourts", data.courts.length), `court-${court.id}`);
       refreshVenues();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("c.failed"));
+      setError(err instanceof Error ? err.message : t("c.failed"), `court-${court.id}`);
     }
   }
 
@@ -239,6 +243,8 @@ export function CourtsTab({
         stale: data.access.stale,
         unmanned: data.court.unmanned,
       });
+      // The panel is drawn below the other settings: brought into view, the code field ready (./reveal.ts).
+      revealWhenReady("court-door");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("c.failed"));
     }
@@ -269,11 +275,12 @@ export function CourtsTab({
         unmanned: data.court.unmanned,
       });
       setNotice(
-        data.court.unmanned ? t("ct.unmannedNotice", { name: data.court.name }) : t("ct.staffedNotice", { name: data.court.name })
+        data.court.unmanned ? t("ct.unmannedNotice", { name: data.court.name }) : t("ct.staffedNotice", { name: data.court.name }),
+        "door"
       );
       refreshVenues();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("c.failed"));
+      setError(err instanceof Error ? err.message : t("c.failed"), "door");
     }
   }
 
@@ -304,16 +311,7 @@ export function CourtsTab({
         ))}
       </select>
 
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          {notice}
-        </div>
-      )}
+      <OutcomeBanner outcome={outcome} />
 
       <ManagerChangesNote may="courtChange" />
     </>
@@ -360,6 +358,7 @@ export function CourtsTab({
       {head}
 
       {venue && (
+        <div id="court-rates" className="scroll-mt-4">
         <ScrollRegion label={t("sh.tab.courts")} className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full min-w-[620px] text-sm">
             <thead>
@@ -384,36 +383,46 @@ export function CourtsTab({
                   sameSport={venue.courts.filter((c) => c.sport === court.sport).length}
                   onSaveSport={saveRatesForSport}
                   onDoor={() => openDoor(court)}
+                  outcome={outcome}
                 />
               ))}
             </tbody>
           </table>
         </ScrollRegion>
+        </div>
       )}
 
       {venue && venue.courts.length > 0 && <PriceGridPanel key={`grid-${venue.id}`} courts={venue.courts} />}
 
       {venue && venue.courts.length > 0 && (
         <ManagerOnly may="datedCourtChanges">
-          <CourtChangesFromDate key={`dated-${venue.id}`} venueId={venue.id} courts={venue.courts} />
+          <div id="price-dates" className="scroll-mt-4">
+            <CourtChangesFromDate key={`dated-${venue.id}`} venueId={venue.id} courts={venue.courts} />
+          </div>
         </ManagerOnly>
       )}
 
       {venue && venue.courts.filter((c) => c.capacity === 1).length > 1 && (
         <ManagerOnly may="courtLinks" note={false}>
-          <CourtLinksEditor key={`links-${venue.id}`} venueId={venue.id} courts={venue.courts.filter((c) => c.capacity === 1)} />
+          <div id="court-links" className="scroll-mt-4">
+            <CourtLinksEditor key={`links-${venue.id}`} venueId={venue.id} courts={venue.courts.filter((c) => c.capacity === 1)} />
+          </div>
         </ManagerOnly>
       )}
 
       {venue && (
         <ManagerOnly may="bookingPolicies" note={false}>
-          <BookingPolicyEditor key={`policies-${venue.id}`} venueId={venue.id} courts={venue.courts} />
+          <div id="booking-rules" className="scroll-mt-4">
+            <BookingPolicyEditor key={`policies-${venue.id}`} venueId={venue.id} courts={venue.courts} />
+          </div>
         </ManagerOnly>
       )}
 
       {venue && (
         <ManagerOnly may="peakRules" note={false}>
-          <PeakHoursEditor key={venue.id} venueId={venue.id} />
+          <div id="peak-hours" className="scroll-mt-4">
+            <PeakHoursEditor key={venue.id} venueId={venue.id} />
+          </div>
         </ManagerOnly>
       )}
 
@@ -435,7 +444,9 @@ export function CourtsTab({
 
       {venue && (
         <ManagerOnly may="concessions" note={false}>
-          <ConcessionsEditor key={`concessions-${venue.id}`} venueId={venue.id} />
+          <div id="concessions" className="scroll-mt-4">
+            <ConcessionsEditor key={`concessions-${venue.id}`} venueId={venue.id} />
+          </div>
         </ManagerOnly>
       )}
 
@@ -558,7 +569,7 @@ export function CourtsTab({
       {facts.supervised && roster}
 
       {door && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3">
+        <div id="court-door" className="scroll-mt-4 rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="flex items-center gap-2 text-sm font-semibold">
               {t("ct.doorTitle", { name: door.court.name })}
@@ -577,6 +588,7 @@ export function CourtsTab({
             <div>
               <label className="block text-xs font-medium text-slate-600">{t("ct.lockCode")}</label>
               <input aria-label={t("ct.lockCode")}
+                data-reveal-focus
                 readOnly={!editCourts}
                 value={door.code}
                 onChange={(e) => setDoor({ ...door, code: e.target.value })}
@@ -614,6 +626,7 @@ export function CourtsTab({
             )}
             </>
             )}
+            <OutcomeBeside outcome={outcome} at="door" className="self-center" />
           </div>
 
           <p className="mt-2 text-xs text-slate-600">
@@ -678,6 +691,7 @@ export function CourtsTab({
 
       {venue && venue.courts.length > 0 && (
         <ManagerOnly may="activities" note={false}>
+        <div id="court-activities" className="scroll-mt-4">
         <CourtActivitiesEditor
           key={`activities-${venue.id}`}
           venueId={venue.id}
@@ -688,6 +702,7 @@ export function CourtsTab({
             refreshVenues();
           }}
         />
+        </div>
         </ManagerOnly>
       )}
 
@@ -700,7 +715,9 @@ export function CourtsTab({
         {venue && <ApprovalsReview key={`approvals-${venue.id}`} venueId={venue.id} />}
         {venue && (
           <ManagerOnly may="approvalSettings" note={false}>
-            <ApprovalSettings key={`approval-settings-${venue.id}`} venueId={venue.id} courts={venue.courts} />
+            <div id="approval-settings" className="scroll-mt-4">
+              <ApprovalSettings key={`approval-settings-${venue.id}`} venueId={venue.id} courts={venue.courts} />
+            </div>
           </ManagerOnly>
         )}
         {venue && (
@@ -723,6 +740,7 @@ function CourtRow({
   sameSport = 1,
   onSaveSport,
   onDoor,
+  outcome,
 }: {
   court: Court;
   /** False for front desk: the prices shown, not changed (lib/roles.ts). */
@@ -733,6 +751,8 @@ function CourtRow({
   /** This row's rates on every court of its sport at once. */
   onSaveSport?: (court: Court, edits: CourtEdits) => void;
   onDoor: () => void;
+  /** The tab's outcome: a save of this row is shown beside its Save. */
+  outcome?: Outcome;
 }) {
   const t = useStaffT();
   const [name, setName] = useState(court.name);
@@ -755,6 +775,8 @@ function CourtRow({
     memberOffPeak !== asText(court.memberOffPeakRate) ||
     memberPeak !== asText(court.memberPeakRate) ||
     deposit !== String(court.deposit);
+  // Rates typed and not saved: asked about before a change of tab or venue, or a reload, throws them away (./unsaved.tsx).
+  useUnsaved(editable && dirty);
 
   return (
     <tr className="border-b border-slate-100 last:border-0">
@@ -836,17 +858,22 @@ function CourtRow({
         />
       </td>
       <td className="px-3 py-2">
-        <button
-          onClick={onDoor}
-          title={t("ct.doorButtonTitle")}
-          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold transition ${
-            court.unmanned
-              ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-          }`}
-        >
-          {court.unmanned ? t("ct.unmanned") : t("ct.staffed")}
-        </button>
+        {/* An action, named as one: what the door is now is said beside it, not as the button's words. */}
+        <span className="flex flex-wrap items-center gap-1.5 whitespace-nowrap">
+          <button
+            onClick={onDoor}
+            title={t("ct.doorButtonTitle")}
+            className="rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium text-slate-700 hover:border-brand-500 hover:text-brand-700"
+          >
+            {t("ct.doorCode")}
+          </button>
+          <span
+            data-testid="door-state"
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${court.unmanned ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}
+          >
+            {court.unmanned ? t("ct.unmanned") : t("ct.staffed")}
+          </span>
+        </span>
       </td>
       <td className="px-3 py-2">
         {editable && (
@@ -870,6 +897,8 @@ function CourtRow({
             {t("ct.allSport", { n: sameSport, sport: sportLabel(t.customer, court.sport) })}
           </button>
         )}
+        {editable && <UnsavedNote when={dirty} />}
+        {outcome && <OutcomeBeside outcome={outcome} at={`court-${court.id}`} className="mt-1 block max-w-[12rem]" />}
       </td>
     </tr>
   );

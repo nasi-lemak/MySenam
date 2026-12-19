@@ -10,6 +10,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { useDashboardVenue } from "./place";
 
 /**
  * News and offers by email to customers who asked for them (lib/marketing.ts):
@@ -21,10 +22,7 @@ import { useAnnounce } from "./useAnnounce";
 export function MarketingPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const clock = useStaffClock();
-  const [venueId, setVenueId] = useState(() => {
-    const asked = typeof window === "undefined" ? 0 : Number(new URLSearchParams(window.location.search).get("venue"));
-    return venues.some(v => v.id === asked) ? asked : venues[0]?.id ?? 0;
-  });
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [data, setData] = useState<(Audience & { activities?: string[] }) | null>(null);
   const [segment, setSegment] = useState("all");
   const [count, setCount] = useState<number | null>(null);

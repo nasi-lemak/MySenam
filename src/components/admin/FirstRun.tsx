@@ -8,6 +8,8 @@ import type { StaffText } from "@/lib/staff-text";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
+import { useTabName } from "./TabNames";
+import type { DashboardTab } from "@/lib/guide/shell";
 
 /* ---------------- First run ---------------- */
 
@@ -29,7 +31,7 @@ function readable(date: string, locale: Locale): string {
   });
 }
 
-/** A phrase with elements (bold tab names) where its `{name}` placeholders are. */
+/** A phrase with elements (the tabs it names, as buttons to them) where its `{name}` placeholders are. */
 function withElements(text: string, parts: Record<string, ReactNode>): ReactNode[] {
   return text.split(/\{(\w+)\}/).map((piece, i) => (i % 2 ? <Fragment key={i}>{parts[piece] ?? `{${piece}}`}</Fragment> : piece));
 }
@@ -47,8 +49,18 @@ function withElements(text: string, parts: Record<string, ReactNode>): ReactNode
  * does, this offers to move it onto today instead of leaving somebody looking
  * at an empty day list and concluding the software does not work.
  */
-export function FirstRun({ onSeeded }: { onSeeded: () => void }) {
+export function FirstRun({ onSeeded, onGo }: { onSeeded: () => void; /** Changes the dashboard's tab: each tab named here is then a button to it. */ onGo?: (tab: DashboardTab) => void }) {
   const t = useStaffT();
+  // Each tab by the name on this account's tab bar (B92), and a button to it where the tab can be changed from here.
+  const tabName = useTabName();
+  const tabLink = (tab: DashboardTab) =>
+    onGo ? (
+      <button type="button" onClick={() => onGo(tab)} className="font-semibold text-brand-700 underline hover:text-brand-800">
+        {tabName(tab)}
+      </button>
+    ) : (
+      <strong>{tabName(tab)}</strong>
+    );
   const [state, setState] = useState<DemoState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,8 +106,8 @@ export function FirstRun({ onSeeded }: { onSeeded: () => void }) {
         </p>
         <p className="mt-1 text-sm text-emerald-800">
           {withElements(t("fr.doneNext", { extras: done.extras.map((e, i) => t.say(done.extraPhrases?.[i], e)).join(t("srv.list.comma")) }), {
-            reports: <strong>{t("sh.tab.reports")}</strong>,
-            bookings: <strong>{t("sh.tab.bookings")}</strong>,
+            reports: tabLink("reports"),
+            bookings: tabLink("bookings"),
           })}
         </p>
         {/* What the demo tried and was refused is said, never passed off as made. */}
@@ -179,9 +191,9 @@ export function FirstRun({ onSeeded }: { onSeeded: () => void }) {
         <div className="rounded-lg border border-slate-200 bg-white p-3.5">
           <p className="text-sm font-semibold">{t("fr.realVenue")}</p>
           <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-slate-600">
-            <li>{withElements(t("fr.step1"), { tab: <strong>{t("sh.tab.venuesStaff")}</strong> })}</li>
-            <li>{withElements(t("fr.step2"), { tab: <strong>{t("sh.tab.courts")}</strong> })}</li>
-            <li>{withElements(t("fr.step3"), { tab: <strong>{t("sh.tab.venuesStaff")}</strong> })}</li>
+            <li>{withElements(t("fr.step1"), { tab: tabLink("venues") })}</li>
+            <li>{withElements(t("fr.step2"), { tab: tabLink("courts") })}</li>
+            <li>{withElements(t("fr.step3"), { tab: tabLink("venues") })}</li>
           </ol>
           <p className="mt-2 text-xs text-slate-500">
             {t("fr.demoVenues")}

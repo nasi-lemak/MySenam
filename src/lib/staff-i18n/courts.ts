@@ -85,6 +85,7 @@ const en = {
   "ct.doorButtonTitle": "The code on this door, and who has been given it",
   "ct.unmanned": "unmanned",
   "ct.staffed": "staffed",
+  "ct.doorCode": "Door code",
   "ct.settingAria": "{name}: indoor or outdoor",
   "ct.settingUnset": "Indoor/outdoor?",
   "ct.airconTitle": "Air-conditioned",

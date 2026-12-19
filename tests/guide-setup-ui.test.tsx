@@ -377,6 +377,33 @@ describe("going to another screen and coming back", () => {
     expect(onGo).toHaveBeenCalledWith("classes");
     expect(window.location.search).toContain("step=coaches");
   });
+
+  it("lands on the step's own form on that screen, on the guide's venue, as the set-up checklist's steps do", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const landed: string[] = [];
+    scrolled.mockImplementation(function (this: Element) {
+      landed.push(this.id);
+    });
+    const view = viewOf({ rev: 3, answers: { v: 1, coaching: true } });
+    // The screen is drawn a moment after the tab is chosen, as the dashboard draws one.
+    const onGo = vi.fn(() =>
+      setTimeout(() => {
+        const form = document.createElement("section");
+        form.id = "coaches";
+        form.innerHTML = `<label>Name <input name="coach" /></label>`;
+        document.body.appendChild(form);
+      }, 60)
+    );
+    renderJourney(view, onGo);
+    const coaches = await step("coaches");
+    await act(async () => within(coaches).getByRole("button", { name: /Open Classes/ }).click());
+    await act(async () => new Promise((r) => setTimeout(r, 200)));
+    expect(new URLSearchParams(window.location.search).get("venue")).toBe("3");
+    expect(landed).toContain("coaches");
+    expect((document.activeElement as HTMLInputElement).name).toBe("coach");
+    document.getElementById("coaches")?.remove();
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------

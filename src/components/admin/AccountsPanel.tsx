@@ -14,6 +14,7 @@ import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter";
 import { useAnnounce } from "./useAnnounce";
+import { useDashboardVenue } from "./place";
 
 const BLANK = { name: "", contact: "", email: "", address: "", taxNo: "", termsDays: "30", creditLimit: "", locale: "" };
 
@@ -26,7 +27,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   // Opening, changing and invoicing accounts are a manager's; the desk charges bookings to them and takes payments (lib/roles.ts).
   const may = useStaffMay();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [invoices, setInvoices] = useState<AccountInvoice[]>([]);
   const [languages, setLanguages] = useState<Locale[]>([]);

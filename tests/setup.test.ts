@@ -95,9 +95,20 @@ describe("setting up a new venue", () => {
     expect((await call("POST", { action: "nonsense" })).status).toBe(400);
   });
 
+  it("folded by 'I know my way round' is shown again on asking, and folded again after", async () => {
+    expect((await (await call("POST", { action: "dismiss" })).json()).dismissed).toBe(true);
+    const shown = await (await call("POST", { action: "restore" })).json();
+    expect(shown.dismissed).toBe(false);
+    expect((await venueSetup(venueId)).dismissed).toBe(false);
+    // Asking twice is harmless; dismissing again folds it again.
+    expect((await (await call("POST", { action: "restore" })).json()).dismissed).toBe(false);
+    expect((await (await call("POST", { action: "dismiss" })).json()).dismissed).toBe(true);
+  });
+
   it("is not another venue's to read", async () => {
     const other = (await listVenues()).find((v) => v.id !== venueId)!;
     expect((await call("GET", undefined, `?venueId=${other.id}`)).status).toBe(403);
     expect((await call("POST", { venueId: other.id, action: "dismiss" })).status).toBe(403);
+    expect((await call("POST", { venueId: other.id, action: "restore" })).status).toBe(403);
   });
 });

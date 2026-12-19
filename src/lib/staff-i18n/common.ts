@@ -5,6 +5,11 @@
 
 const en = {
   "c.save": "Save",
+  "c.unsaved": "Unsaved changes",
+  "c.unsavedTitle": "Leave without saving?",
+  "c.unsavedBody": "You have changes here that are not saved yet. If you leave now, they are lost.",
+  "c.unsavedLeave": "Leave without saving",
+  "c.unsavedStay": "Stay here",
   "c.saving": "Saving…",
   "c.recording": "Recording…",
   "c.saved": "Saved.",

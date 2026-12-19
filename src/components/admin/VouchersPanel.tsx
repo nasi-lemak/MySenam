@@ -12,6 +12,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter";
 import { useAnnounce } from "./useAnnounce";
+import { useDashboardVenue } from "./place";
 
 type Listed = Voucher & { printUrl: string };
 
@@ -30,7 +31,7 @@ export function VouchersPanel({ venues }: { venues: ManagedVenue[] }) {
     redeemed: t("vch.status.redeemed"),
     void: t("vch.status.void"),
   };
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [vouchers, setVouchers] = useState<Listed[]>([]);
   const [form, setForm] = useState({ amount: "50", buyerName: "", buyerEmail: "", recipientName: "", message: "", via: "cash" });
   const [error, setError] = useState<string | null>(null);

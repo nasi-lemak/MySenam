@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { guardLeave } from "./unsaved";
 
 /**
  * Where a member of staff is on the dashboard, kept in its address (audit R8
@@ -57,18 +58,25 @@ export function useTabInAddress<T extends string>(allowed: readonly T[], fallbac
   return [tab, setTab];
 }
 
+/** What `useAddressed` fires when it writes its key, so every screen and panel reading the same key follows at once. */
+const PLACE_CHANGED = "place:changed";
+
 /**
  * A venue or day a screen is on, kept in the address under `key`: read from
  * it when the screen opens (where `valid` accepts what is there), written to
  * it on every change. Leaving the screen leaves the value in the address for
  * the next screen that reads the same key, so the venue chosen on the day
- * list is the one the schedule opens on.
+ * list is the one the schedule opens on. Every screen and panel open at the
+ * same time on the same key follows a change made in any of them, so two
+ * panels of one tab never show two different branches.
  */
 export function useAddressed<V extends string | number>(
   key: "venue" | "date",
   initial: V | (() => V),
   valid: (value: V) => boolean = () => true
 ): [V, (value: V) => void] {
+  const validRef = useRef(valid);
+  validRef.current = valid;
   const [value, setValue] = useState<V>(() => {
     const start = typeof initial === "function" ? (initial as () => V)() : initial;
     const asked = placeParam(key);
@@ -76,14 +84,49 @@ export function useAddressed<V extends string | number>(
     const read = (typeof start === "number" ? Number(asked) : asked) as V;
     return (typeof read !== "number" || Number.isFinite(read)) && valid(read) ? read : start;
   });
+  const numeric = typeof value === "number";
+  useEffect(() => {
+    const follow = (e: Event) => {
+      const { key: changed, value: raw } = (e as CustomEvent<{ key: string; value: string }>).detail;
+      if (changed !== key) return;
+      const read = (numeric ? Number(raw) : raw) as V;
+      if ((typeof read !== "number" || Number.isFinite(read)) && validRef.current(read)) setValue(read);
+    };
+    window.addEventListener(PLACE_CHANGED, follow);
+    return () => window.removeEventListener(PLACE_CHANGED, follow);
+  }, [key, numeric]);
   const set = useCallback(
     (next: V) => {
       setValue(next);
       setPlaceParams({ [key]: String(next) });
+      window.dispatchEvent(new CustomEvent(PLACE_CHANGED, { detail: { key, value: String(next) } }));
     },
     [key]
   );
   return [value, set];
+}
+
+/**
+ * Put a venue in the address from outside the screens (the set-up checklist, the go-live banner, the guide's links),
+ * with every screen and panel already open on another following it, as when it is chosen on one of them.
+ */
+export function addressVenue(venueId: number): void {
+  if (typeof window === "undefined") return;
+  setPlaceParams({ venue: String(venueId) });
+  window.dispatchEvent(new CustomEvent(PLACE_CHANGED, { detail: { key: "venue", value: String(venueId) } }));
+}
+
+/**
+ * The dashboard's one venue (a branch, for a business's manager): every tab and panel that works on one venue opens
+ * on the one in the address and writes its own choice back to it, so a branch chosen on one screen is the one the
+ * next opens on, and the set-up checklist's and the guide's links land on the branch they are about. A panel with
+ * its own venue list (cash-up, a sale) keeps it, showing and changing this same venue, so nothing is done at a branch
+ * nobody picked. Changing it asks first where a form holds unsaved edits (`guardLeave`, ./unsaved.tsx).
+ */
+export function useDashboardVenue(venues: readonly { id: number }[]): [number, (id: number) => void] {
+  const [venueId, setVenueId] = useAddressed<number>("venue", venues[0]?.id ?? 0, (id) => venues.some((v) => v.id === id));
+  const choose = useCallback((id: number) => guardLeave(() => setVenueId(id)), [setVenueId]);
+  return [venueId, choose];
 }
 
 /**

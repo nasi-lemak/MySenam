@@ -88,7 +88,8 @@ describe("revealWhenReady", () => {
     await act(async () => {});
     expect(screen.queryByText(/Venue details/)).toBeNull();
     expect(screen.getAllByRole("button", { name: "Branches & staff" })).toHaveLength(3);
-    expect(screen.getByText(/how late customers may cancel under Branches & staff\./)).toBeTruthy();
+    // The hours step also says the venue needs its pin to go live (its copy goes on after the tab's name).
+    expect(screen.getByText(/how late customers may cancel under Branches & staff, and put your venue on the map/)).toBeTruthy();
     expect(screen.getByText(/connect your payment gateway account under Branches & staff\./)).toBeTruthy();
     expect(screen.getByText(/Under Branches & staff; what each court is like is under Courts & rates\./)).toBeTruthy();
   });

@@ -15,7 +15,7 @@ import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { CounterEntry } from "./CounterEntry";
-import { LoadFailed, useOpenedInAddress } from "./place";
+import { LoadFailed, useDashboardVenue, useOpenedInAddress } from "./place";
 import { sportLabel } from "@/lib/i18n";
 import { levelLabel } from "./TournamentsTab";
 import { PayMark } from "./CounterMethod";
@@ -64,10 +64,7 @@ const matchStatus = (t: StaffT, status: MatchStatus): string =>
  */
 export function LeaguesTab({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
-  const [venueId, setVenueId] = useState(() => {
-    const target = Number(typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("venue"));
-    return venues.some(v=>v.id===target) ? target : venues[0]?.id ?? 0;
-  });
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [list, setList] = useState<League[]>([]);
   const [templates, setTemplates] = useState<CompetitionTemplate[]>([]);
   const [open, setOpen] = useState<LeagueDetail | null>(null);

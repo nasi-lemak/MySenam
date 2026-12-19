@@ -15,6 +15,7 @@ import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
 import { STAFF_TAP } from "@/components/ui/Button";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import { useDashboardVenue } from "./place";
 
 /** A phrase with `{name}` places filled by elements (code samples), in the phrase's own word order. */
 function withParts(text: string, parts: Record<string, ReactNode>): ReactNode[] {
@@ -30,7 +31,7 @@ export function IntegrationsPanel({ venues, isOwner }: { venues: ManagedVenue[];
   const t = useStaffT();
   const [confirmDialog, ask] = useConfirm();
   const clock = useStaffClock();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [retry, setRetry] = useState({ tries: 8, days: 30, most: 50 });
