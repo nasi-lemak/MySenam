@@ -380,7 +380,7 @@ export async function placeRetentionHold(
   input: { venueId: number; requestId: unknown; basis: unknown; reason: unknown; reviewBy: unknown }
 ): Promise<{ ok: true; hold: RetentionHold } | HoldRefusal> {
   const role = holdRole(admin);
-  if (!role) return no("Only a manager or the platform owner can keep an application past its time.", 403);
+  if (!role) return no("Only a manager or the platform owner can keep an application past its time. Ask a manager: they do it under Keeping an application past its time, on Courts & rates.", 403);
   if (!canAccessVenue(admin, input.venueId)) return no("You do not manage that venue.", 403);
   const requestId = Number(input.requestId);
   const db = getDb();
@@ -426,7 +426,7 @@ export async function releaseRetentionHold(
   admin: Admin,
   input: { venueId: number; holdId: unknown; reason: unknown }
 ): Promise<{ ok: true } | HoldRefusal> {
-  if (!holdRole(admin)) return no("Only a manager or the platform owner can keep an application past its time.", 403);
+  if (!holdRole(admin)) return no("Only a manager or the platform owner can keep an application past its time. Ask a manager: they do it under Keeping an application past its time, on Courts & rates.", 403);
   if (!canAccessVenue(admin, input.venueId)) return no("You do not manage that venue.", 403);
   const reason = typeof input.reason === "string" && input.reason.trim() !== "" ? input.reason.trim().slice(0, 1000) : null;
   if (!reason) return no("Say why the hold is no longer needed.");

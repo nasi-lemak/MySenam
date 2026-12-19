@@ -17,7 +17,7 @@ function idOf(raw: string): number | null {
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
-  if (!managesStaff(admin)) return NextResponse.json({ error: "Only a manager can do that." }, { status: 403 });
+  if (!managesStaff(admin)) return NextResponse.json({ error: "Only a manager can see or change staff accounts. Ask a manager: they do it under Venue details (Branches & staff, for a business)." }, { status: 403 });
   const id = idOf((await params).id);
   if (id === null) return NextResponse.json({ error: "Invalid invitation id." }, { status: 400 });
   const body = await readJsonObject(req);
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
-  if (!managesStaff(admin)) return NextResponse.json({ error: "Only a manager can do that." }, { status: 403 });
+  if (!managesStaff(admin)) return NextResponse.json({ error: "Only a manager can see or change staff accounts. Ask a manager: they do it under Venue details (Branches & staff, for a business)." }, { status: 403 });
   const id = idOf((await params).id);
   if (id === null) return NextResponse.json({ error: "Invalid invitation id." }, { status: 400 });
   const done = await withdrawInvitation(admin, id);

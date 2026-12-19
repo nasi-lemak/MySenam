@@ -16,6 +16,7 @@ import { useStaffT } from "./StaffLanguage";
 import { useTabName } from "./TabNames";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
+import { useDashboardVenue } from "./place";
 
 /**
  * Selling over the counter with no booking (lib/counter-sales.ts): tap items
@@ -31,7 +32,8 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
   const tabName = useTabName();
   // Voiding a sale is a manager's (lib/roles.ts).
   const may = useStaffMay();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  // The dashboard's one venue (./place.tsx, B260), as the credit and cash-up beside it.
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [date, setDate] = useState(todayLocal());
   const [addons, setAddons] = useState<Addon[]>([]);
   const [day, setDay] = useState<CounterDay | null>(null);
@@ -71,6 +73,8 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
       const found = c.find((l) => l.key === key);
       return found ? c.map((l) => (l.key === key ? { ...l, quantity: Math.min(20, l.quantity + 1) } : l)) : [...c, { ...line, key, quantity: 1 }];
     });
+  // Another venue, chosen here or on another panel: a cart of the last venue's items is not sold at this one.
+  useEffect(() => setCart([]), [venueId]);
   const total = Math.round(cart.reduce((s, l) => s + l.price * l.quantity, 0) * 100) / 100;
 
   async function sell() {
@@ -138,7 +142,7 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{t("pos.title")}</h2>
         {venues.length > 1 && (
-          <select value={venueId} onChange={(e) => { setVenueId(Number(e.target.value)); setCart([]); }} aria-label={t("c.venue")} className={input}>
+          <select value={venueId} onChange={(e) => setVenueId(Number(e.target.value))} aria-label={t("c.venue")} className={input}>
             {venues.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}

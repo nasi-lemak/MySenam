@@ -16,6 +16,10 @@ import { OutcomeBanner, type Outcome } from "../../src/components/admin/Outcome"
 import { guardLeave, hasUnsaved, LeaveGuard } from "../../src/components/admin/unsaved";
 import { openAndReveal, useOpenWhenAsked } from "../../src/components/admin/reveal";
 import { useDashboardVenue } from "../../src/components/admin/place";
+import { CounterSalesPanel } from "../../src/components/admin/CounterSalesPanel";
+import { EntryDesk } from "../../src/components/admin/EntryDesk";
+import { ContactMySenam } from "../../src/components/admin/ContactMySenam";
+import { WalkInSheet } from "../../src/components/admin/WalkInSheet";
 import type { Admin } from "../../src/lib/admin-auth";
 
 /**
@@ -108,6 +112,67 @@ describe("one venue for every screen", () => {
     expect(lists().map((s) => s.value)).toEqual(["7", "7"]);
     await settle();
     expect(fetchMock.mock.calls.map((c) => String(c[0])).some((u) => u.startsWith("/api/admin/cash-up?venueId=7"))).toBe(true);
+  });
+});
+
+describe("the counter sale, the entry desk, the walk-in sheet and the support form on the dashboard's venue (B260)", () => {
+  const two = [
+    { id: 7, name: "Arena", courts: [] },
+    { id: 8, name: "Annexe", courts: [] },
+  ] as never;
+  const asked = (path: string) => fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith(path));
+  const venueLists = (container: HTMLElement) =>
+    [...container.querySelectorAll("select")].filter((s) => [...s.options].some((o) => o.text === "Annexe")) as HTMLSelectElement[];
+
+  it("open on the venue in the address, and every one follows a venue chosen in any of them", async () => {
+    window.history.replaceState(null, "", "/admin?tab=bookings&venue=8");
+    fetchMock.mockImplementation(async (url: string) => {
+      // The entry desk shows only where a resource takes entries.
+      if (url.startsWith("/api/admin/entries")) return json({ resources: [{ courtId: 5, venueId: 8, name: "Gym Floor", sport: "gym", capacity: 20, price: 15, maxStay: 240, selfCheckIn: false, count: { courtId: 5, capacity: 20, entries: 0, held: 0, free: 20, level: "quiet" } }], inNow: [] });
+      if (url.startsWith("/api/availability")) return json({ courts: [], zone: "Asia/Kuala_Lumpur" });
+      if (url.startsWith("/api/admin/counter-sales")) return json({});
+      return json({}, 404);
+    });
+    const { container } = render(
+      <>
+        <CounterSalesPanel venues={two} />
+        <EntryDesk venues={two} />
+        <WalkInSheet venues={two} date="2026-12-19" onBooked={() => {}} onClose={() => {}} />
+        <ContactMySenam venues={two} email="desk@example.com" />
+      </>
+    );
+    await settle();
+    expect(venueLists(container).map((s) => s.value)).toEqual(["8", "8", "8", "8"]);
+    expect(asked("/api/admin/counter-sales?venueId=8").length).toBeGreaterThan(0);
+    expect(asked("/api/admin/entries?venueId=8").length).toBeGreaterThan(0);
+    expect(asked("/api/availability?venueId=8").length).toBeGreaterThan(0);
+    // Chosen on the support form: the dashboard's venue, so the counter sale, the desk and the sheet move with it.
+    await act(async () => fireEvent.change(venueLists(container)[3], { target: { value: "7" } }));
+    await settle();
+    expect(venueParam()).toBe("7");
+    expect(venueLists(container).map((s) => s.value)).toEqual(["7", "7", "7", "7"]);
+    expect(asked("/api/admin/counter-sales?venueId=7").length).toBeGreaterThan(0);
+    expect(asked("/api/availability?venueId=7").length).toBeGreaterThan(0);
+  });
+
+  it("the counter sale's cart is emptied when the venue changes on another panel: one venue's items are never sold at another", async () => {
+    window.history.replaceState(null, "", "/admin?tab=credit&venue=8");
+    fetchMock.mockImplementation(async (url: string) =>
+      url.startsWith("/api/admin/addons") ? json({ addons: [{ id: 3, name: "Shuttlecocks", price: 12, active: true }] }) : json({}, 404)
+    );
+    const { container } = render(
+      <>
+        <CounterSalesPanel venues={two} />
+        <CashUpPanel venues={two} />
+      </>
+    );
+    await settle();
+    await act(async () => screen.getByRole("button", { name: /Shuttlecocks/ }).click());
+    expect(screen.getByRole("button", { name: "One more Shuttlecocks" })).toBeTruthy();
+    await act(async () => fireEvent.change(venueLists(container)[1], { target: { value: "7" } }));
+    await settle();
+    expect(venueLists(container)[0].value).toBe("7");
+    expect(screen.queryByRole("button", { name: "One more Shuttlecocks" })).toBeNull();
   });
 });
 

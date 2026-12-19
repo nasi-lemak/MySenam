@@ -64,10 +64,10 @@ export async function POST(req: NextRequest) {
   if (typeof code !== "string" || typeof date !== "string" || !isMinute(start))
     return NextResponse.json({ error: "code, date and start (minutes of the day or HH:MM) are required." }, { status: 400 });
   if (override === true && admin.role === "desk")
-    return NextResponse.json({ error: "Only a manager may move a booking outside the court's booking rules.", code: "OVERRIDE_NOT_ALLOWED" }, { status: 403 });
+    return NextResponse.json({ error: "Only a manager may move a booking outside the court's booking rules. Ask a manager to move it from Bookings: a manager may go outside the rules, and it is recorded.", code: "OVERRIDE_NOT_ALLOWED" }, { status: 403 });
   // Keeping the difference of a cheaper time is the venue keeping a customer's money: a manager's decision (the desk gives it back).
   if (difference === "keep" && admin.role === "desk")
-    return NextResponse.json({ error: "Only a manager can keep the difference when a paid booking moves to a cheaper time. The front desk gives it back, or asks a manager.", code: "MOVE_KEEP_MANAGER" }, { status: 403 });
+    return NextResponse.json({ error: "Only a manager can keep the difference when a paid booking moves to a cheaper time. The front desk gives it back, or asks a manager. A manager keeps it from the booking's Change time on Bookings.", code: "MOVE_KEEP_MANAGER" }, { status: 403 });
   if (courtId !== undefined && courtId !== null && !Number.isInteger(courtId))
     return NextResponse.json({ error: "courtId must be a court's id." }, { status: 400 });
   if (coachId !== undefined && coachId !== null && !Number.isInteger(coachId))
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
   const lessonCoach = typeof coachId === "number" ? ((await findBookingByCode(code))?.coachId ?? null) : null;
   const coachChanging = lessonCoach !== null && coachId !== lessonCoach;
   if (coachChanging && admin.role === "desk")
-    return NextResponse.json({ error: "Only a manager can give a lesson to another coach.", code: "COACH_CHANGE_MANAGER" }, { status: 403 });
+    return NextResponse.json({ error: "Only a manager can give a lesson to another coach. Ask a manager: they choose another coach from the lesson's Change time on Bookings.", code: "COACH_CHANGE_MANAGER" }, { status: 403 });
   // A manager's override of an advisory launch or tide window for the new time, with its reason (lib/window-overrides.ts).
   const windowAsk = await windowOverrideFromBody(body, admin, venueId);
   if (windowAsk.refuse) return windowAsk.refuse;

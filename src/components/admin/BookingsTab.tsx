@@ -19,7 +19,7 @@ import type { AdminBookingRow, BookingHit, ExtendBreakdown } from "@/lib/store";
 import type { DeductionReason, DeductionTreatment } from "@/lib/deposit-deductions";
 import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
 import { todayLocal } from "./shared";
-import { isDay, placeParam, setPlaceParams, UpdatedNote, useAddressed, useAutoRefresh } from "./place";
+import { isDay, openCreditFor, placeParam, setPlaceParams, UpdatedNote, useAddressed, useAutoRefresh, useDashboardVenue } from "./place";
 import { clockTime, longDate, money, region } from "@/lib/region";
 import { isConcessionPreset } from "@/lib/concessions-shared";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
@@ -300,15 +300,23 @@ export function BookingsTab({
   const [seriesMove, setSeriesMove] = useState<string | null>(null);
   // A booking's name, number or email being corrected.
   const [correcting, setCorrecting] = useState<{ b: AdminBookingRow; name: string; phone: string; email: string; scope: CorrectionScope } | null>(null);
-  // The day list's filters: unpaid, not checked in, one court, one venue.
-  const [onlyUnpaid, setOnlyUnpaid] = useState(() => placeParam("unpaid") === "1");
-  const [onlyNotIn, setOnlyNotIn] = useState(false);
-  const [courtFilter, setCourtFilter] = useState("");
-  const [venueFilter, setVenueFilter] = useState(() => {
-    const target = placeParam("venue");
-    return placeParam("unpaid") === "1" && venues.some((v) => String(v.id) === target) ? target! : "";
-  });
-  useEffect(() => { if (placeParam("unpaid") === "1") setPlaceParams({ unpaid: null }); }, []);
+  // The day list's filters: unpaid, not checked in, one court, one venue. Kept in the address, as the day is, so
+  // changing tab and coming back finds them as they were (B263; components/admin/place.tsx `AddressedKey`).
+  const [unpaidParam, setUnpaidParam] = useAddressed<string>("unpaid", "", (v) => v === "" || v === "1");
+  const [notInParam, setNotInParam] = useAddressed<string>("notin", "", (v) => v === "" || v === "1");
+  const [courtFilter, setCourtFilter] = useAddressed<string>("court", "", (v) => v === "" || /^\d+$/.test(v));
+  const onlyUnpaid = unpaidParam === "1";
+  const onlyNotIn = notInParam === "1";
+  const setOnlyUnpaid = (on: boolean) => setUnpaidParam(on ? "1" : "");
+  const setOnlyNotIn = (on: boolean) => setNotInParam(on ? "1" : "");
+  // One venue: the dashboard's, which every screen shares (B260), or every venue the member of staff works at
+  // (`venues=all`), chosen here and ended by a venue chosen on any screen. Nobody having picked a venue, it is every venue.
+  const [dashboardVenueId, setDashboardVenueId] = useDashboardVenue(venues);
+  const [venuesParam, setVenuesParam] = useAddressed<string>(
+    "venues",
+    () => (venues.some((v) => String(v.id) === placeParam("venue")) ? "" : "all"),
+    (v) => v === "" || v === "all"
+  );
   // The staff booking sheet (OPS-9): open under *Today* or under the day's toolbar, whichever opened it.
   const [walkIn, setWalkIn] = useState<"today" | "list" | null>(null);
 
@@ -354,15 +362,6 @@ export function BookingsTab({
   useEffect(() => {
     load();
   }, [load]);
-
-  // The booking the address names, scrolled to once the day's list has it: the card on a phone, the row on a screen.
-  useEffect(() => {
-    if (!found || !bookings || scrolledTo.current === found) return;
-    const marked = [...document.querySelectorAll<HTMLElement>('[data-found="true"]')];
-    if (marked.length === 0) return;
-    scrolledTo.current = found;
-    (marked.find((el) => el.getClientRects().length > 0) ?? marked[0]).scrollIntoView?.({ block: "center" });
-  }, [found, bookings]);
 
   // "/" to the search box, "n" for a new booking: never while something is being typed, nor with a modifier held.
   useEffect(() => {
@@ -1238,17 +1237,45 @@ export function BookingsTab({
   });
 
   // Through the filters; the venue column only where more than one venue is shown.
-  const shown = (bookings ?? []).filter(
-    (b) =>
-      (!onlyUnpaid || (b.status === "confirmed" && b.paymentStatus !== "paid" && b.totalPrice > 0)) &&
-      (!onlyNotIn || (b.status === "confirmed" && !b.checkedInAt)) &&
-      (courtFilter === "" || String(b.courtId) === courtFilter) &&
-      (venueFilter === "" || String(b.venueId) === venueFilter)
-  );
-  const dayVenues = [...new Map((bookings ?? []).map((b) => [b.venueId, b.venueName])).entries()];
+  // The venues to choose from: the member of staff's, and any other the day's bookings are at.
+  const dayVenues = [...new Map([...venues.map((v) => [v.id, v.name] as const), ...(bookings ?? []).map((b) => [b.venueId, b.venueName] as const)]).entries()];
+  const venueFilter = venuesParam === "all" || dayVenues.length < 2 ? "" : String(dashboardVenueId);
+  const atVenue = (b: AdminBookingRow) => venueFilter === "" || String(b.venueId) === venueFilter;
+  const manyVenues = new Set((bookings ?? []).filter(atVenue).map((b) => b.venueId)).size > 1;
+  const dayCourts = [...new Map((bookings ?? []).filter(atVenue).map((b) => [b.courtId, manyVenues ? `${b.courtName} · ${b.venueName}` : b.courtName])).entries()];
+  // A court kept from another day or venue, with no booking here, filters nothing: the list is never emptied by a court not on it.
+  const courtShown = dayCourts.some(([id]) => String(id) === courtFilter) ? courtFilter : "";
+  const passes = (b: AdminBookingRow) =>
+    (!onlyUnpaid || (b.status === "confirmed" && b.paymentStatus !== "paid" && b.totalPrice > 0)) &&
+    (!onlyNotIn || (b.status === "confirmed" && !b.checkedInAt)) &&
+    (courtShown === "" || String(b.courtId) === courtShown) &&
+    atVenue(b);
+  const shown = (bookings ?? []).filter(passes);
   const showVenue = new Set(shown.map((b) => b.venueId)).size > 1;
-  const dayCourts = [...new Map((bookings ?? []).filter((b) => venueFilter === "" || String(b.venueId) === venueFilter).map((b) => [b.courtId, showVenue ? `${b.courtName} · ${b.venueName}` : b.courtName])).entries()];
-  const filtered = onlyUnpaid || onlyNotIn || courtFilter !== "" || venueFilter !== "";
+  // The booking the address names (a search, a schedule cell, a line of *Today*) hidden by a filter kept from before
+  // (B263): the filters that hide it are taken off, once for that booking, so it is never picked out out of sight.
+  const foundRow = found ? (bookings ?? []).find((b) => b.code === found) : undefined;
+  const foundHidden = foundRow !== undefined && !passes(foundRow);
+  const foundElsewhere = foundRow !== undefined && !atVenue(foundRow);
+  const widenedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!found || !foundRow || widenedFor.current === found) return;
+    widenedFor.current = found;
+    if (!foundHidden) return;
+    setUnpaidParam("");
+    setNotInParam("");
+    setCourtFilter("");
+    if (foundElsewhere) setVenuesParam("all");
+  }, [found, foundRow, foundHidden, foundElsewhere, setUnpaidParam, setNotInParam, setCourtFilter, setVenuesParam]);
+  // The booking the address names, scrolled to once the day's list shows it: the card on a phone, the row on a screen.
+  useEffect(() => {
+    if (!found || !bookings || foundHidden || scrolledTo.current === found) return;
+    const marked = [...document.querySelectorAll<HTMLElement>('[data-found="true"]')];
+    if (marked.length === 0) return;
+    scrolledTo.current = found;
+    (marked.find((el) => el.getClientRects().length > 0) ?? marked[0]).scrollIntoView?.({ block: "center" });
+  }, [found, bookings, foundHidden]);
+  const filtered = onlyUnpaid || onlyNotIn || courtShown !== "" || venueFilter !== "";
   // A refusal on a booking shown is said beside it; anything else (the day not loading, a panel above the list) above the list.
   act.failure = failure?.code && shown.some((b) => b.code === failure.code) ? { code: failure.code, message: failure.message } : null;
   const error = failure && !act.failure ? failure.message : null;
@@ -1276,7 +1303,7 @@ export function BookingsTab({
    */
   const showAll = (what: "unpaid" | "noshow" | "kit") => {
     setCourtFilter("");
-    setVenueFilter("");
+    setVenuesParam("all");
     if (what === "kit") return goToTarget("kit-still-out");
     setOnlyUnpaid(what === "unpaid");
     setOnlyNotIn(what === "noshow");
@@ -1299,7 +1326,6 @@ export function BookingsTab({
       <WalkInSheet
         venues={venues}
         date={date}
-        startVenueId={venueFilter ? Number(venueFilter) : undefined}
         onBooked={walkInBooked}
         onClose={() => setWalkIn(null)}
       />
@@ -1472,7 +1498,9 @@ export function BookingsTab({
               aria-label={t("p8a.day.filterVenue")}
               value={venueFilter}
               onChange={(e) => {
-                setVenueFilter(e.target.value);
+                // A venue is the dashboard's, for every screen; *All venues* is this list's alone.
+                if (e.target.value === "") setVenuesParam("all");
+                else setDashboardVenueId(Number(e.target.value));
                 setCourtFilter("");
               }}
               className={`min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-2 text-sm`}
@@ -1486,7 +1514,7 @@ export function BookingsTab({
             </select>
           )}
           {dayCourts.length > 1 && (
-            <select aria-label={t("p8a.day.filterCourt")} value={courtFilter} onChange={(e) => setCourtFilter(e.target.value)} className={`min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-2 text-sm`}>
+            <select aria-label={t("p8a.day.filterCourt")} value={courtShown} onChange={(e) => setCourtFilter(e.target.value)} className={`min-h-9 ${STAFF_TAP} rounded-md border border-slate-300 px-2 text-sm`}>
               <option value="">{t("p8a.day.allCourts")}</option>
               {dayCourts.map(([id, name]) => (
                 <option key={id} value={id}>
@@ -3276,6 +3304,7 @@ function KitChip({ b, act }: { b: AdminBookingRow; act: Act }) {
 
 function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
   const t = useStaffT();
+  const tabName = useTabName();
   // Blocking a number is a manager's (lib/roles.ts).
   const may = useStaffMay();
   if (b.status !== "confirmed") return null;
@@ -3345,6 +3374,14 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
           {t("r9e.sm.action")}
         </button>
       )}
+      {/* The customer's credit and passes, their number already looked up there, never retyped (B262; ./place.tsx). */}
+      <button
+        onClick={() => openCreditFor(b.phone, b.venueId)}
+        title={t("bk.openCreditTitle")}
+        className={`inline-flex min-h-7 ${STAFF_TAP} items-center rounded-md border border-slate-300 px-2.5 text-xs font-medium text-slate-600 hover:border-brand-500 hover:text-brand-700`}
+      >
+        {t("bk.openCredit", { tab: tabName("credit") })}
+      </button>
       {/* The booking's link again, for the customer in front of the counter once checked (ADR 0109). */}
       <BookingLinkReissue code={b.code} hasEmail={!!b.email} />
       {may("blockNumber") && (

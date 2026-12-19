@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   // A fixture moved, or given a different length: an organiser's decision.
   if (body.move && typeof body.move === "object") {
-    if (found.admin.role === "desk") return NextResponse.json({ error: "Only a manager can move a fixture." }, { status: 403 });
+    if (found.admin.role === "desk") return NextResponse.json({ error: "Only a manager can move a fixture. Ask a manager: they move it on the match under Tournaments." }, { status: 403 });
     const mv = body.move as Record<string, unknown>;
     const moved = await moveMatch(match.id, {
       courtId: Number(mv.courtId),
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const before = (await tournamentDetail(found.id, { forStaff: true }))!;
   const was = before.matches.find((m) => m.id === match.id)!;
   if (body.correction !== undefined) {
-    if (found.admin.role === "desk") return NextResponse.json({ error: "Only a manager can correct a result after the knockout has begun." }, { status: 403 });
+    if (found.admin.role === "desk") return NextResponse.json({ error: "Only a manager can correct a result after the knockout has begun. Ask a manager: they correct it on the match under Tournaments." }, { status: 403 });
     const c = (body.correction ?? {}) as Record<string, unknown>;
     if (c.mode !== "replace" && c.mode !== "standings_only") return NextResponse.json({ error: 'correction.mode is "replace" or "standings_only".' }, { status: 400 });
     const done = await applyCorrection(

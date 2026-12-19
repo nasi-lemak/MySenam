@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
  */
 function mayManageStaff(admin: Admin): NextResponse | null {
   if (managesStaff(admin)) return null;
-  return NextResponse.json({ error: "Only a manager can do that." }, { status: 403 });
+  return NextResponse.json({ error: "Only a manager can see or change staff accounts. Ask a manager: they do it under Venue details (Branches & staff, for a business)." }, { status: 403 });
 }
 
 /** The accounts the caller sees, the invitations still out, and whether new staff are invited or given a password. */

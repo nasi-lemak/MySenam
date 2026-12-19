@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   if (codes !== undefined && !(Array.isArray(codes) && codes.every((c) => typeof c === "string")))
     return NextResponse.json({ error: "codes must be a list of booking codes." }, { status: 400 });
   if (override === true && admin.role === "desk")
-    return NextResponse.json({ error: "Only a manager may move a booking outside the court's booking rules.", code: "OVERRIDE_NOT_ALLOWED" }, { status: 403 });
+    return NextResponse.json({ error: "Only a manager may move a booking outside the court's booking rules. Ask a manager to move it from Bookings: a manager may go outside the rules, and it is recorded.", code: "OVERRIDE_NOT_ALLOWED" }, { status: 403 });
 
   const venueIds = await seriesVenueIds(seriesCode);
   if (venueIds.length === 0) return NextResponse.json({ error: "Series not found." }, { status: 404 });

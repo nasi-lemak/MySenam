@@ -115,7 +115,11 @@ day and time ([from the court schedule](#from-the-court-schedule)),
 and *Block* takes it off sale as a click did before. A click on a blocked
 cell asks too: it says why the cell is blocked (the reason staff gave, or
 that none was) and offers *Release*, which puts it back on sale; nothing is
-released until *Release* is pressed (`tests/components/schedule-block-refusal.test.tsx`). A click on a cell a booking holds offers *Open in day
+released until *Release* is pressed (`tests/components/schedule-block-refusal.test.tsx`). A click on a
+past cell blocks nothing: it says the time has passed and nobody can book it,
+and offers *Block anyway* for recording that the court was out of use then
+(a block counts as unavailable capacity in [utilisation](reporting.md)); nothing
+is blocked until that is pressed. A click on a cell a booking holds offers *Open in day
 list* (the Bookings tab on that day, the booking picked out and scrolled to:
 `?tab=bookings&date=&found=`) or *Add a caller to its waiting list*; a shared
 resource's cell, which several bookings hold, is queued for as before.
@@ -246,7 +250,8 @@ it, as a booking's own panels do ([the day list](#the-day-list)).
 
 - **What it books.** One court, booked by time, on the day the list shows
   (written out in words in its heading); staff of several venues choose the
-  venue in it. It lists the courts with a free time that day, as the venue's
+  venue in it, which opens on the dashboard's venue and, chosen, is every
+  screen's. It lists the courts with a free time that day, as the venue's
   page reads them for its staff (`GET /api/availability`), and each court's
   free starts as buttons to press, the soonest pressed first; a length from
   those the court's rules allow from that start; how many, where the court is
@@ -579,11 +584,30 @@ by venue and court), as a table from 1,100 px wide and as cards below that
 expected, collected and outstanding money on any other day than today (today
 has [Today](#today) above it instead). Filters narrow it to bookings still unpaid, those not yet checked in,
 one court, or (for staff of several venues) one venue, saying how many of
-the day's are shown. The venue column appears only when more than one venue
+the day's are shown. The filters are kept in the address (`&unpaid=1`,
+`&notin=1`, `&court=`), so changing tab and coming back, a reload or Back
+finds them as they were; a court kept from another day or venue with no
+booking on this list filters nothing. A booking picked out (a search, a
+schedule cell's *Open in day list*, a line of *Today*) that a kept filter
+would hide takes those filters off, once, so it is never picked out of
+sight. The venue is the dashboard's one venue
+([below](#the-staff-dashboard-its-place-keeping-up-its-fields)): a venue
+chosen here is every screen's, and one chosen on any screen is this list's.
+*All venues* is the list's own (`&venues=all`), kept across tabs until a
+venue is chosen anywhere; where nobody has chosen one, the list shows every
+venue. The venue column appears only when more than one venue
 is shown. On the table each booking's actions (move, change time, correct
-details, cancel, cancel or move the weeks of its series, block the number) are in one
+details, cancel, cancel or move the weeks of its series, open the
+customer's credit and passes, block the number) are in one
 *Actions* menu, so nothing is cut off at laptop width; the cards keep them
-as buttons. *Print day sheet* prints the list alone, as a table without its
+as buttons. *Open in Credit & passes* (the tab by its name on the account's
+tab bar) opens that tab at the booking's venue with the customer's number
+already looked up for their credit and found in the passes list, so it is
+not typed again. The number is handed over in memory and never put in the
+address, where the browser's history, a link copied from it or a log in
+front of the app would keep it; Back returns to the day list as it was
+(`openCreditFor`, `components/admin/place.tsx`;
+`tests/components/day-list-kept.test.tsx`). *Print day sheet* prints the list alone, as a table without its
 actions or the dashboard around it. Money handed back at the counter that
 day for cancelled bookings is listed above it for the till
 ([cancelling a booking paid at the counter](payments-and-credit.md#cancelling-a-booking-paid-at-the-counter)),
@@ -2074,9 +2098,13 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   they are about (`useDashboardVenue`). A panel with its own venue list (the
   cash-up, a voucher or pass sale) keeps it, showing and changing this same
   venue: two panels of a tab never show two branches, and changing the branch
-  on the cash-up clears what was typed for the last one. The day list's own
-  venue lists (the counter sale, the walk-in sheet, the entry desk) are not
-  yet part of it.
+  on the cash-up clears what was typed for the last one. The counter sale,
+  the walk-in sheet, the entry desk, the day list and *Contact MySenam* are
+  on it too: the counter sale empties its cart and the entry desk forgets
+  who it found when the branch changes, so nothing of one branch is sold or
+  admitted at another. The court schedule's walk-in sheet is given only the
+  schedule's venue, the one its cell is at; the day list alone may show
+  *All venues* ([the day list](#the-day-list)).
 - **Unsaved edits are asked about.** Every staff editor that holds typed text
   says so while it holds edits not yet saved: a venue's details, a court's
   rates, a cash-up count, and the venue's rules, waiver, cancellation terms,
@@ -2116,6 +2144,16 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   changes out of sight (`components/admin/Outcome.tsx`).
 - **Closed days read as dates.** A closed day is written as staff screens
   write a date (*Tue, 8 Jan 2030*) with *Re-open* beside it.
+- **A refusal only a manager may override says what to do next.** It says
+  to ask a manager, and where a manager does it, by the tab's name (*on
+  Bookings*, *under Tournaments*, *under Classes*) or, for the panels at the
+  foot of a manager's dashboard, the panel's (*No-show marks in open games*,
+  *Supervised youth groups*), in English, Malay and Chinese, and in Tamil
+  where the refusal is said in it (`tests/manager-refusals-next-step.test.ts`).
+  What is refused is unchanged. A refusal that already gives another way
+  (*Take payment now*, *Ask the venue for a forfeit instead*) keeps it; the
+  plain *Ask a manager.* of a manager's settings names no tab, since it is
+  sent for many of them.
 - **A tab named is a way to it.** The first run's steps for a real venue, and
   the notice of an account with no venues yet, name each tab as the account's
   own tab bar does (*Branches & staff* to a business's manager), as a button
@@ -2156,6 +2194,8 @@ Tests: `tests/dashboard-areas.test.ts`, `tests/dashboard-split.test.ts`,
 a save's result, closed days, the door's button),
 `tests/components/unsaved-edits.test.tsx` (the editors registered, Back),
 `tests/components/venue-sections.test.tsx` (the jump list),
+`tests/components/day-list-kept.test.tsx` (the day list's filters and venue,
+a booking's credit and passes), `tests/manager-refusals-next-step.test.ts`,
 `tests/components/more-settings.test.tsx`,
 `tests/components/tournaments-tab.test.tsx` (the address, read-only
 settings), `tests/components/reports-weeks.test.tsx` (*new*, month names)

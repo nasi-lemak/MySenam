@@ -310,8 +310,9 @@ const TABS: Tab[] = [
     ui: () => <BookingsTab venues={venues} />,
     before: showDay,
     managers: [/^POST \/api\/admin\/venues\/\d+\/blocked-phones$/],
-    // Back to today leaves the day chosen, and its bookings, before the rest is reached.
-    skip: saying("Back to today"),
+    // Back to today leaves the day chosen, and its bookings, before the rest is reached; a booking's Credit & passes
+    // leaves the day list for that tab (and hands the next Credit & passes drawn its customer).
+    skip: saying("Back to today", "Open in Credit & passes"),
   },
   {
     name: "courts and rates",

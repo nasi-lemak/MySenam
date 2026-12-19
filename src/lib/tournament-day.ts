@@ -560,7 +560,7 @@ export async function callFixture(matchId: number, by: Actor, opts: { courtId?: 
       }
       const covers = court === m.courtId && m.date === c.today && m.minute !== null && m.minute <= c.nowMin && c.nowMin < m.minute + m.minutes;
       if (!covers) {
-        if (by.role !== "manager") throw new DayRefused("A match can be called where it is held, once its time has come. Only a manager can bring it forward or send it to another court.", "TD_MANAGER_MOVE");
+        if (by.role !== "manager") throw new DayRefused("A match can be called where it is held, once its time has come. Only a manager can bring it forward or send it to another court. Ask a manager: they do it from the tournament's Now and next under Tournaments.", "TD_MANAGER_MOVE");
         const slot = { courtId: court, date: c.today, startMin: c.nowMin + 1 };
         const refused = await placeMatch(c.t, c.d, m, slot, m.minutes, new Set());
         if (refused) throw new DayRefused(refused);
@@ -640,7 +640,7 @@ export type NoShowDecision =
  * its place (or follows it) and goes back to waiting, its sides told.
  */
 export async function decideNoShow(matchId: number, decision: NoShowDecision, by: Actor, now: Date = new Date()): Promise<Board<{ detail?: string }>> {
-  if (by.role !== "manager") return { ok: false, error: "Only a manager decides what happens when nobody comes.", code: "TD_MANAGER_ONLY" };
+  if (by.role !== "manager") return { ok: false, error: "Only a manager decides what happens when nobody comes. Ask a manager: they decide it on the match, in the tournament's Now and next under Tournaments.", code: "TD_MANAGER_ONLY" };
   if (decision.action === "forfeit") return forfeit(matchId, decision, now);
   const out: { calledY: { id: number; seq: number } | null; displaced: number | null; tournamentId: number; detail?: string } = { calledY: null, displaced: null, tournamentId: 0 };
   try {

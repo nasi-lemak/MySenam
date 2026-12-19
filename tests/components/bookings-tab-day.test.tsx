@@ -66,6 +66,8 @@ let day: { bookings: object[]; payouts?: object[] };
 let answers: Record<string, unknown>;
 
 beforeEach(() => {
+  // The filters are kept in the address (B263): each test starts from a clean one.
+  window.history.replaceState(null, "", "/admin");
   day = { bookings: [paidIn, unpaid, weekly], payouts: [] };
   answers = {};
   fetchMock = vi.fn(async (url: string, init?: { method?: string; body?: string }) => {

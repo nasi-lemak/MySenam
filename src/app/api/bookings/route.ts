@@ -257,7 +257,7 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
     staff = await getActingStaff(req);
     const venueToOverride = anyCourt ? (venueId as number) : (await getCourt(courtId as number))?.venueId;
     if (!staff || staff.role === "desk" || venueToOverride === undefined || !canAccessVenue(staff, venueToOverride))
-      return refusal({ ok: false, error: "Only a manager of this venue may book outside its booking rules.", code: "OVERRIDE_NOT_ALLOWED" }, 403);
+      return refusal({ ok: false, error: "Only a manager of this venue may book outside its booking rules. Ask a manager to book or move it from Bookings: a manager may go outside the rules, and it is recorded.", code: "OVERRIDE_NOT_ALLOWED" }, 403);
   }
   // Booked by the venue's own staff (the counter), who see who is in front of
   // them, or by the customer online: sign-offs are checked accordingly (lib/sign-offs.ts).

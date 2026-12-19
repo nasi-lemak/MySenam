@@ -7,7 +7,8 @@ import { guardBack, guardLeave, noteShown } from "./unsaved";
 /**
  * Where a member of staff is on the dashboard, kept in its address (audit R8
  * X2-13): the tab (`?tab=schedule`) and, on the screens that have them, the
- * venue and the day (`&venue=3&date=2026-10-31`), so a reload, the Back
+ * venue and the day (`&venue=3&date=2026-10-31`), and the day list's filters
+ * (`&unpaid=1`, `AddressedKey`), so a reload, the Back
  * button or a link someone was sent lands where they were. A tab is a step in
  * the browser's history; changing the venue or the day replaces the address
  * rather than piling up steps. Back and Forward between tabs ask first where
@@ -70,7 +71,22 @@ export function useTabInAddress<T extends string>(allowed: readonly T[], fallbac
 const PLACE_CHANGED = "place:changed";
 
 /**
- * A venue or day a screen is on, kept in the address under `key`: read from
+ * What the address keeps for a screen: the venue and the day every screen shares, and the day list's filters (B263):
+ * *All venues* (`venues=all`), unpaid (`unpaid=1`), not checked in (`notin=1`) and one court (`court=`), kept, as the
+ * venue and the day are, while staff work on other tabs.
+ */
+export type AddressedKey = "venue" | "date" | "venues" | "unpaid" | "notin" | "court";
+
+/** Write `key` to the address and tell every screen and panel reading it. */
+function writeAddressed(key: AddressedKey, value: string): void {
+  // A venue chosen anywhere is the one the day list shows too: it ends the day list's *All venues* (B260).
+  setPlaceParams(key === "venue" ? { venue: value, venues: null } : { [key]: value });
+  window.dispatchEvent(new CustomEvent(PLACE_CHANGED, { detail: { key, value } }));
+  if (key === "venue") window.dispatchEvent(new CustomEvent(PLACE_CHANGED, { detail: { key: "venues", value: "" } }));
+}
+
+/**
+ * A venue or day a screen is on, or one of the day list's filters, kept in the address under `key`: read from
  * it when the screen opens (where `valid` accepts what is there), written to
  * it on every change. Leaving the screen leaves the value in the address for
  * the next screen that reads the same key, so the venue chosen on the day
@@ -79,7 +95,7 @@ const PLACE_CHANGED = "place:changed";
  * panels of one tab never show two different branches.
  */
 export function useAddressed<V extends string | number>(
-  key: "venue" | "date",
+  key: AddressedKey,
   initial: V | (() => V),
   valid: (value: V) => boolean = () => true
 ): [V, (value: V) => void] {
@@ -106,8 +122,7 @@ export function useAddressed<V extends string | number>(
   const set = useCallback(
     (next: V) => {
       setValue(next);
-      setPlaceParams({ [key]: String(next) });
-      window.dispatchEvent(new CustomEvent(PLACE_CHANGED, { detail: { key, value: String(next) } }));
+      writeAddressed(key, String(next));
     },
     [key]
   );
@@ -120,8 +135,41 @@ export function useAddressed<V extends string | number>(
  */
 export function addressVenue(venueId: number): void {
   if (typeof window === "undefined") return;
-  setPlaceParams({ venue: String(venueId) });
-  window.dispatchEvent(new CustomEvent(PLACE_CHANGED, { detail: { key: "venue", value: String(venueId) } }));
+  writeAddressed("venue", String(venueId));
+}
+
+/**
+ * A customer handed to *Credit & passes* by another screen (B262): held here, in memory, until that tab takes it, and for
+ * a minute at most, so a number handed over and never taken is not looked up when Credit & passes is opened later.
+ */
+let handedCustomer: { phone: string; at: number } | null = null;
+const HANDED_FOR_MS = 60_000;
+
+/**
+ * Open *Credit & passes* on a customer's credit and passes, their number already looked up there, at `venueId` (the
+ * booking's venue, whose credit it is): a booking's *Credit & passes* on the day list. The number is handed over in
+ * memory, never in the address, where the browser's history, a link copied from it or a log in front of the app would
+ * keep it; the tab is a step in history as any tab is, so Back returns to the day list as it was. Leaving asks first
+ * where a form holds unsaved edits, as a change of tab does.
+ */
+export function openCreditFor(phone: string, venueId: number): void {
+  if (typeof window === "undefined") return;
+  guardLeave(() => {
+    handedCustomer = { phone, at: Date.now() };
+    setPlaceParams({ tab: "credit", id: null, ladder: null }, "push");
+    addressVenue(venueId);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+}
+
+/** The number handed to *Credit & passes* (`openCreditFor`): null where none was, it was taken already, or it is a minute old. */
+export function customerHanded(): string | null {
+  return handedCustomer && Date.now() - handedCustomer.at < HANDED_FOR_MS ? handedCustomer.phone : null;
+}
+
+/** *Credit & passes* has taken the number handed to it: opened again, it starts empty. */
+export function takeHandedCustomer(): void {
+  handedCustomer = null;
 }
 
 /**

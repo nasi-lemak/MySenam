@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
   if (!isManager(admin))
-    return NextResponse.json({ error: "Only a business manager can add a branch." }, { status: 403 });
+    return NextResponse.json({ error: "Only a business manager can add a branch. Ask your business's manager: they add one under Branches & staff." }, { status: 403 });
   const body = await readJsonObject(req);
   if (body instanceof NextResponse) return body;
   for (const field of ["name", "area", "address", "phone"])
