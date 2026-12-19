@@ -4,7 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { announce } from "@/components/ui/Announcer";
 import { useEffect, useState } from "react";
 import { translateError, type T } from "@/lib/i18n";
-import { money } from "@/lib/region";
+import { money, shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 import type { SeriesWeek } from "@/lib/store";
 import "@/lib/phrases/account";
@@ -107,7 +107,7 @@ export function SeriesCancel({
               <input
                 type="checkbox"
                 className="mt-1"
-                aria-label={w.date}
+                aria-label={shortDate(w.date, t.locale, true)}
                 disabled={w.outcome === "stays"}
                 checked={chosen.has(w.code)}
                 onChange={(e) => {
@@ -119,7 +119,7 @@ export function SeriesCancel({
               />
               <span>
                 <span className="font-medium">
-                  {w.date} · {formatHour(w.startHour, t.locale)}–{formatHour(w.endHour, t.locale)}
+                  {shortDate(w.date, t.locale, true)} · {formatHour(w.startHour, t.locale)}–{formatHour(w.endHour, t.locale)}
                 </span>{" "}
                 <span className={w.outcome === "free" ? "text-slate-600" : w.outcome === "late" ? "text-amber-800" : "text-slate-500"}>
                   {line(w)}

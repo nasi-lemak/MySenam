@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useStaffT } from "./StaffLanguage";
 
 /**
  * What a save on a long settings screen did, shown where the member of staff is looking
@@ -8,8 +9,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
  *
  * A screen holds one outcome: an error or a notice, and `at`, the place that caused it (`details-3`, `court-12`). A
  * control that names its place shows the outcome beside itself (`OutcomeBeside`); one that does not has it in the
- * screen's banner at the top (`OutcomeBanner`), which is brought into view and focused when it changes while out of
- * sight, so a save at the foot of the page never says its result where nobody can see it.
+ * screen's banner at the top (`OutcomeBanner`). When it changes while the banner is out of sight, the same message floats
+ * at the foot of the screen instead, and the page stays where it is: a save at the foot of a long page never says its
+ * result where nobody can see it, and never throws the person thousands of pixels up to say it.
  */
 export interface Outcome {
   error: string | null;
@@ -45,22 +47,48 @@ function onScreen(el: HTMLElement): boolean {
   return r.bottom > 0 && r.top < height;
 }
 
-/** The screen's banner: outcomes with no place of their own, brought into view and focused when one comes while it is out of sight. */
+/** How long a notice floats before it goes; an error stays until it is closed or replaced. */
+const NOTICE_FLOATS_MS = 6000;
+
+/**
+ * The screen's banner: outcomes with no place of their own. One that comes while the banner is out of sight floats at
+ * the foot of the screen, where the person is, without moving the page or the keyboard's place.
+ */
 export function OutcomeBanner({ outcome }: { outcome: Outcome }) {
+  const t = useStaffT();
   const ref = useRef<HTMLDivElement>(null);
   const shown = outcome.at === null ? (outcome.error ?? outcome.notice) : null;
+  const [floating, setFloating] = useState<{ text: string; error: boolean } | null>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!shown || !el || onScreen(el)) return;
-    el.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
-    el.focus({ preventScroll: true });
+    const float = shown && el && !onScreen(el) ? { text: shown, error: outcome.error !== null } : null;
+    setFloating(float);
+    if (!float || float.error) return;
+    const gone = window.setTimeout(() => setFloating(null), NOTICE_FLOATS_MS);
+    return () => window.clearTimeout(gone);
   }, [shown, outcome]);
   if (outcome.at !== null) return null;
   return (
-    <div ref={ref} tabIndex={-1} className="space-y-2 scroll-mt-4 focus:outline-none" data-testid="outcome-banner">
-      {outcome.error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{outcome.error}</div>}
-      {outcome.notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{outcome.notice}</div>}
-    </div>
+    <>
+      <div ref={ref} className="space-y-2" data-testid="outcome-banner">
+        {outcome.error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{outcome.error}</div>}
+        {outcome.notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{outcome.notice}</div>}
+      </div>
+      {floating && (
+        <div
+          role={floating.error ? "alert" : "status"}
+          className={`fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-50 mx-auto flex max-w-lg items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg ${
+            floating.error ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"
+          }`}
+          data-testid="outcome-float"
+        >
+          <span className="min-w-0 flex-1">{floating.text}</span>
+          <button type="button" onClick={() => setFloating(null)} className="tap-halo -my-1 shrink-0 px-1 font-semibold underline" aria-label={t("c.close")}>
+            ×
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 

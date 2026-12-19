@@ -195,16 +195,31 @@ describe("what a save did, where the member of staff is looking", () => {
     expect(screen.queryByTestId("outcome-banner")).toBeNull();
   });
 
-  it("a banner that changes out of sight is brought into view and focused", async () => {
-    const outcome: Outcome = { error: null, notice: null, at: null };
-    const { rerender } = render(<OutcomeBanner outcome={outcome} />);
-    expect(scrolled).not.toHaveBeenCalled();
-    rerender(<OutcomeBanner outcome={{ ...outcome, notice: "Saved Arena." }} />);
-    expect(scrolled).toHaveBeenCalled();
-    expect(document.activeElement).toBe(screen.getByTestId("outcome-banner"));
-    // One with a place of its own is shown there, not here.
-    rerender(<OutcomeBanner outcome={{ ...outcome, notice: "Saved Court 1.", at: "court-1" }} />);
-    expect(screen.queryByTestId("outcome-banner")).toBeNull();
+  it("a banner that changes out of sight floats its message at the foot of the screen, and the page stays where it is", async () => {
+    vi.useFakeTimers();
+    try {
+      const outcome: Outcome = { error: null, notice: null, at: null };
+      const { rerender } = render(<OutcomeBanner outcome={outcome} />);
+      rerender(<OutcomeBanner outcome={{ ...outcome, notice: "Saved Arena." }} />);
+      // A save far down a long page used to throw it up to the banner (14,700 px on a phone, under the sticky header).
+      expect(scrolled).not.toHaveBeenCalled();
+      expect(screen.getByTestId("outcome-float").textContent).toContain("Saved Arena.");
+      expect(screen.getByRole("status").textContent).toContain("Saved Arena.");
+      // A notice goes by itself; an error stays until it is closed.
+      act(() => void vi.advanceTimersByTime(6000));
+      expect(screen.queryByTestId("outcome-float")).toBeNull();
+      rerender(<OutcomeBanner outcome={{ ...outcome, error: "Could not save." }} />);
+      act(() => void vi.advanceTimersByTime(60000));
+      expect(screen.getByRole("alert").textContent).toContain("Could not save.");
+      act(() => screen.getByRole("button", { name: "Close" }).click());
+      expect(screen.queryByTestId("outcome-float")).toBeNull();
+      // One with a place of its own is shown there, not here.
+      rerender(<OutcomeBanner outcome={{ ...outcome, notice: "Saved Court 1.", at: "court-1" }} />);
+      expect(screen.queryByTestId("outcome-banner")).toBeNull();
+      expect(screen.queryByTestId("outcome-float")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -2140,8 +2140,10 @@ WhatsApp* link opens a chat with that number, the booking's code written in
 - **A save says what it did where it was made.** On Venue details and Courts
   & rates, saving a venue's details, its map pin, a closed day or a court's
   row says so beside that button; what has no place of its own goes in the
-  banner at the top of the tab, which is brought into view and focused when it
-  changes out of sight (`components/admin/Outcome.tsx`).
+  banner at the top of the tab. When that changes out of sight, the same
+  message floats at the foot of the screen instead (a notice for six seconds,
+  an error until it is closed) and the page stays where it is
+  (`components/admin/Outcome.tsx`).
 - **Closed days read as dates.** A closed day is written as staff screens
   write a date (*Tue, 8 Jan 2030*) with *Re-open* beside it.
 - **A refusal only a manager may override says what to do next.** It says

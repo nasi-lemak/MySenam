@@ -110,6 +110,16 @@ describe("choosing what to do", () => {
     expect(screen.getByTestId("home-modes").className).not.toMatch(/(^| )grid-cols-1( |$)/);
   });
 
+  it("with three ways in, puts each icon above its label on a phone, so no word breaks in the middle", async () => {
+    await show(all.slice(0, 3));
+    const tile = screen.getByTestId("home-mode-venue").className;
+    expect(tile).toMatch(/(^| )flex-col( |$)/);
+    expect(tile).toMatch(/sm:flex-row/);
+    cleanup();
+    await show();
+    expect(screen.getByTestId("home-mode-venue").className).not.toMatch(/(^| )flex-col( |$)/);
+  });
+
   it("offers only the ways in there are, and no choice at all where there is one", async () => {
     await show(all.slice(0, 3));
     expect(screen.getAllByRole("radio")).toHaveLength(3);

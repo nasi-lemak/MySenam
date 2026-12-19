@@ -6,6 +6,7 @@ import { ChangeTime } from "../../src/components/ChangeTime";
 import type { MoveMoney } from "../../src/lib/move-money";
 import type { Booking } from "../../src/lib/types";
 import { addDays, todayISO } from "../../src/lib/time";
+import { shortDate } from "../../src/lib/region";
 
 /**
  * What a change does to the price is shown before it is confirmed (ADR 0067): the price now, at the new time, the difference and where it
@@ -43,6 +44,9 @@ describe("a customer's quote before confirming", () => {
     const panel = screen.getByTestId("move-quote");
     expect(panel.textContent).toMatch(/Paid RM\s?60\.00; the new time costs RM\s?25\.00/);
     expect(panel.textContent).toMatch(/RM\s?35\.00 difference is owed back to you/);
+    // The day as a person reads it (B283), never as stored.
+    expect(panel.textContent).toContain(`to ${shortDate(DAY, "en", true)}, 10:00 AM`);
+    expect(panel.textContent).not.toContain(DAY);
     expect(submit).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm the change" }));

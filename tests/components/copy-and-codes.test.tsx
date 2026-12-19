@@ -12,6 +12,7 @@ import BookingShareActions from "../../src/components/BookingShareActions";
 import Wallet from "../../src/components/Wallet";
 import MyBookingClient from "../../src/app/my-booking/MyBookingClient";
 import { TwoFactorPanel, recoveryFile } from "../../src/components/admin/TwoFactorPanel";
+import type { TwoFactorStatus } from "../../src/lib/two-factor";
 import { LanguageProvider } from "../../src/components/Language";
 import { bookingShareText } from "../../src/lib/booking-links";
 import { translator } from "../../src/lib/i18n";
@@ -216,7 +217,7 @@ describe("staff two-factor", () => {
     // The page requiring two-factor draws the panel only while it is off, as the dashboard's gate does: told it is on,
     // it would take the panel, and the codes in it, away.
     function Gate() {
-      const [status, setStatus] = useState(off);
+      const [status, setStatus] = useState<TwoFactorStatus>(off);
       return status.enabled ? <p>Dashboard</p> : <TwoFactorPanel status={status} onChange={setStatus} />;
     }
     render(<Gate />);

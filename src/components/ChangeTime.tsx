@@ -11,7 +11,7 @@ import { addDays, todayISO } from "@/lib/time";
 import { formatMinute } from "@/lib/interval";
 import type { Booking } from "@/lib/types";
 import { MAX_ADVANCE_DAYS } from "@/lib/types";
-import { money } from "@/lib/region";
+import { money, shortDate } from "@/lib/region";
 import type { MovePreview } from "@/lib/game-moves";
 import type { DifferenceChoice, MoveMoney } from "@/lib/move-money";
 import { DateWords } from "@/components/DateWords";
@@ -113,7 +113,7 @@ export function ChangeTime({
     };
   }, [date, optionsUrl, optionsPhone, staff, t]);
 
-  const when = (o: RescheduleOption, day = date) => `${day}, ${formatMinute(o.startMin, t.locale)}–${formatMinute(o.startMin + length, t.locale)}`;
+  const when = (o: RescheduleOption, day = date) => `${shortDate(day, t.locale, true)}, ${formatMinute(o.startMin, t.locale)}–${formatMinute(o.startMin + length, t.locale)}`;
 
   async function choose(o: RescheduleOption) {
     if (choosing.current || committing.current) return;

@@ -307,6 +307,10 @@ export function HomeSearch({
   const narrow = t.locale === "ta" ? "grid-cols-1 min-[420px]:grid-cols-2" : "grid-cols-2";
   const cols = enabled.length === 4 ? `${narrow} lg:grid-cols-4` : enabled.length === 3 ? (t.locale === "ta" ? `${narrow} sm:grid-cols-3` : "grid-cols-3") : narrow;
   const hereNow = choice.near !== null && choice.near.where === null;
+  // Three to a row on a phone leaves a label about 60 px beside its icon, which broke words in the middle ("Boo k a ven
+  // ue"): there the icon goes above the label, which then has the tile's whole width.
+  const stacked = enabled.length === 3 && t.locale !== "ta";
+  const tile = stacked ? "flex-col items-center text-center sm:flex-row sm:items-center sm:text-left" : "items-center text-left";
 
   return (
     <div className="mt-4 rounded-2xl bg-white p-3 text-slate-900 shadow-lg sm:p-4" data-testid="home-search">
@@ -326,7 +330,7 @@ export function HomeSearch({
                 onClick={() => pickMode(m)}
                 onKeyDown={(e) => onModeKey(e, i)}
                 data-testid={`home-mode-${m}`}
-                className={`flex min-h-16 items-center gap-2.5 rounded-xl border-2 p-2.5 text-left transition-colors motion-reduce:transition-none sm:p-3 ${
+                className={`flex min-h-16 ${tile} gap-2.5 rounded-xl border-2 p-2.5 transition-colors motion-reduce:transition-none sm:p-3 ${
                   on ? "border-brand-600 bg-brand-50" : "border-slate-200 bg-white hover:border-brand-300"
                 }`}
               >
