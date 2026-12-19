@@ -46,6 +46,7 @@ for the owner.
 | EP10 | The door's self check-in allowed checking in before the waiver was ticked, and gave no way to buy a pass when there was none. | Fixed. |
 | EP11 | My Booking's *Sign in* lost the page. | Fixed: it returns here, and only to a safe address. |
 | EP12 | The split payer's form had unlabelled fields and English-only refusals. | Fixed: refusals now have codes and are said in the payer's language. |
+| EP13 | Found in the browser walk: a booking checked in before its start still offered *Change date or time* and *Cancel booking*, and both were refused after the tap. | Fixed: both are hidden once checked in, with a sentence saying staff decide. |
 
 ## Front desk
 
@@ -54,7 +55,7 @@ for the owner.
 | ES1 | A refusal on the day list disappeared at the next refresh (every minute, or on coming back to the tab), often before staff had read it. The schedule did the same with a refused block. | Fixed: background refreshes keep a refusal until staff act on it or dismiss it. |
 | ES2 | The kit hand-over and take-back panels opened off-screen. | Fixed: they open as focused panels, in view. |
 | ES3 | The *in* chip checked a customer out in one tap, and *left* looked like a button but did nothing. | Fixed: both are status chips now, and *Check out* asks first. |
-| ES4 | A blocked schedule cell was released in one tap, without its reason being shown. | Fixed: it opens a panel with the reason. A past cell still blocks in one tap: B258. |
+| ES4 | A blocked schedule cell was released in one tap, without its reason being shown. | Fixed: it opens a panel with the reason, and the help above the grid says so (found in the browser walk). A past cell still blocks in one tap: B258. |
 | ES5 | The no-show badge said what it meant only in a tooltip. | Fixed: it says *2 no-shows*. |
 | ES6 | *Today* and the scanner showed the full price, not what is still due. The scanner also sent no amount for the counter to check against. | Fixed: both show what is due, and the scanner sends the amount shown. *In & paid* in one step sent none either (B259); it now does, and was fixed the same day. |
 | ES7 | Counter forms started on Cash, and a tournament or league fee could be marked unpaid in one tap. | Fixed: no method is chosen until staff choose one, and taking a paid mark back asks first. |
@@ -91,12 +92,43 @@ Checks run on the merged branch:
 
 - `npx tsc --noEmit -p .`: no errors.
 - `npx eslint` on every changed file: clean.
-- `npm run docs:check`: 234 passed.
-- Each fixer's affected tests, run in memory on PGlite and in jsdom: about 190 files in all, every one passing.
+- `npm run docs:check`: every check passed.
+- Each fixer's affected tests, run in memory on PGlite and in jsdom: about 190
+  files in all, every one passing.
+- The whole PGlite suite on `b013a354`, the three fixes merged: 965 files
+  passed, 1 failed, 4 skipped as expected (10,488 tests passed). The failure
+  was `tests/guide-setup-ui.test.tsx`, *invites staff through the staff
+  route*. It passed alone, but it had now failed under load in three runs, one
+  of them on the base commit. Its cause was a real race (B266, fixed): the
+  staff card could be sent before it knew whether a password was needed. The
+  file then passed three times running.
+- B259's new route test fails with the fix reverted and passes with it. So does
+  EP13's.
+- On the throwaway PostgreSQL 16 server (production runs 19), the six database
+  test files this round changed: 80 tests, all passed.
 
-The full suite found one more (B266, fixed): the set-up journey's staff card
-could be sent before it knew whether a password was needed. The full suite and
-the browser walk are recorded in the
-[commercial-readiness record](commercial-readiness-2026-12-18.md#verified-results).
-None of this was checked on PostgreSQL apart from what that record says, and
-no gateway was used.
+### Browser walk
+
+A production build ran on this machine against synthetic demo data on
+PostgreSQL 16. Staff screens were checked at 1280 pixels and My Booking on a
+390-pixel phone, through links signed by that install. Seen working:
+
+- *and n more* opens the day list filtered to unpaid.
+- *in & pay later* leaves an *in 5:23 PM* status chip and a separate *check out*
+  button. That button asks first: "Check … out of MS-…? The time they left is
+  recorded now. It cannot be taken back."
+- A blocked cell opens its reason with *Release* and *Cancel*.
+- *Door code* opens with the code field focused.
+- The venue in the address follows from Credit & passes to Reports. The counter
+  sale is the one that does not (B260).
+- My Booking:
+  - an upcoming booking's cancel dialog says that nothing was paid, so nothing
+    comes back;
+  - a past booking offers *Book again* and an upcoming one does not;
+  - a checked-in booking's cancellation shows the refusal with the venue's
+    number. That walk also found EP13 and the stale help text over the
+    schedule (ES4), both fixed.
+
+No gateway, email or WhatsApp was used. The walk did not cover the return page
+after paying, the split payer, game confirmations or the owner's unsaved-edits
+guard; those rest on their component tests.

@@ -1516,7 +1516,8 @@ was, with the venue's number (`VenueContact`), and the account page says it on t
 that promises a refund the cancellation would then refuse (`tests/customer-cancel-counter-owed.test.ts`,
 `tests/components/my-booking-actions.test.tsx`). A booking that has started or ended (opened from the history list, say)
 offers no *Change date or time*, no taking somebody off and no cancel: one under way says it can no longer be changed or
-cancelled here.
+cancelled here. So does one already checked in (at the desk or by the customer's own tap) before its start, since moving
+it and cancelling it are both refused after arrival (`RESCHEDULE_CHECKED_IN`, `CANCEL_AFTER_ARRIVAL`); it says staff decide.
 
 A customer cancelling a booking they paid at the counter gets a credit note, and the money is written down as **owed back at the
 counter** (less the venue's late share, on the terms the booking was sold on) until a member of staff hands it over: the credit note is the record

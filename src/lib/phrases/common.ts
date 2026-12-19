@@ -306,6 +306,7 @@ export default english({
   "mine.checkedIn": "✓ Checked in",
   "mine.cancelBooking": "Cancel booking",
   "mine.startedNoChanges": "This booking has started, so it can no longer be changed or cancelled here. If something is wrong, speak to the venue.",
+  "mine.arrivedNoChanges": "You have checked in, so this booking can no longer be changed or cancelled here. If something is wrong, speak to the venue's staff.",
   "mine.cancelConfirm": "Cancel this booking? The slots will be released.",
   "mine.cancelConfirmRefund": "Cancel this booking? The {amount} you paid comes back the way you paid it, as the venue's terms say. The slots will be released.",
   "mine.cancelConfirmNothing": "Cancel this booking? Nothing has been paid on it, so nothing is refunded. The slots will be released.",

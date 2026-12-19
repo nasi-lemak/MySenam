@@ -262,7 +262,7 @@ const zh: Record<keyof typeof en, string> = {
   "sch.reasonPlaceholder": "封场原因（选填）",
   "sch.placesOut": "停用名额",
   "sch.placesOutTitle": "仅限共享设施：要停用多少个名额。留空则全部停用。",
-  "sch.help": "点击{free}时段可在柜台预订或封场维护；点击{blocked}时段可解除。已预订的时段显示预订编号。共享设施（如健身房、皮划艇队）可设置{placesOut}，只停用部分名额，其余仍可预订。标有 ½ 的时段为部分占用：网格下方的列表按分钟列出每笔预订、封场和缓冲时间。",
+  "sch.help": "点击{free}时段可在柜台预订或封场维护；点击{blocked}时段可查看封场原因并解除。已预订的时段显示预订编号。共享设施（如健身房、皮划艇队）可设置{placesOut}，只停用部分名额，其余仍可预订。标有 ½ 的时段为部分占用：网格下方的列表按分钟列出每笔预订、封场和缓冲时间。",
   "sch.helpFree": "空闲",
   "sch.helpBlocked": "已封",
   "sch.helpPlacesOut": "停用名额",

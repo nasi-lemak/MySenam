@@ -262,7 +262,7 @@ const ms: Record<keyof typeof en, string> = {
   "sch.reasonPlaceholder": "Sebab sekatan (pilihan)",
   "sch.placesOut": "Tempat ditutup",
   "sch.placesOutTitle": "Kemudahan dikongsi sahaja: berapa tempat yang ditutup. Kosongkan untuk menutup semuanya.",
-  "sch.help": "Klik slot {free} untuk menempahnya di kaunter atau menyekatnya bagi penyelenggaraan; klik slot {blocked} untuk melepaskannya. Slot yang ditempah menunjukkan kod tempahan. Pada kemudahan dikongsi — lantai gim, armada kayak — tetapkan {placesOut} untuk menutup sebahagian sahaja dan biarkan selebihnya boleh ditempah. Slot bertanda ½ ditahan sebahagian: senarai di bawah grid menunjukkan setiap tempahan, sekatan dan masa penampan hingga ke minit.",
+  "sch.help": "Klik slot {free} untuk menempahnya di kaunter atau menyekatnya bagi penyelenggaraan; klik slot {blocked} untuk melihat sebab ia disekat dan melepaskannya. Slot yang ditempah menunjukkan kod tempahan. Pada kemudahan dikongsi — lantai gim, armada kayak — tetapkan {placesOut} untuk menutup sebahagian sahaja dan biarkan selebihnya boleh ditempah. Slot bertanda ½ ditahan sebahagian: senarai di bawah grid menunjukkan setiap tempahan, sekatan dan masa penampan hingga ke minit.",
   "sch.helpFree": "kosong",
   "sch.helpBlocked": "disekat",
   "sch.helpPlacesOut": "tempat ditutup",

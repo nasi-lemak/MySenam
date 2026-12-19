@@ -189,6 +189,16 @@ describe("a booking that has started or ended", () => {
     expect(screen.queryByRole("button", { name: "Book again" })).toBeNull();
   });
 
+  it("checked in before it starts, offers no change of time and no cancel, both refused after arrival, and says why", async () => {
+    at("/my-booking?code=MS-LATE01&t=abc.def");
+    const inAlready = { ...found, venue: { ...found.venue, cancelCutoffHours: 0 }, booking: { ...booking, checkedInAt: "2030-05-01 17:40:00" } };
+    await show(<MyBookingClient start={myBookingStartOf({ code: "MS-LATE01", found: inAlready })} />);
+    expect(screen.queryByRole("button", { name: "Change date or time" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel booking" })).toBeNull();
+    expect(screen.getByTestId("booking-arrived").textContent).toContain("You have checked in");
+    expect(screen.queryByTestId("booking-started")).toBeNull();
+  });
+
   it("cancelled, offers Book again", async () => {
     at("/my-booking?code=MS-LATE01&t=abc.def");
     await show(<MyBookingClient start={myBookingStartOf({ code: "MS-LATE01", found: { ...found, booking: { ...booking, status: "cancelled" } } })} />);

@@ -223,6 +223,9 @@ None of these stops the first launch; each must be done before its switch.
   retired account's seven days were first checked as text, which the
   PostgreSQL driver returns as an object; it is now checked exactly, in
   seconds.
+- The usability round's checks, the whole PGlite suite on `b013a354` among
+  them, and its browser walk on a production build are in
+  [its record](usability-review-2026-12-19.md#verified).
 
 ## Compatibility kept only where something was deployed
 

@@ -474,6 +474,10 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   // Started, or over (opened from the history list): nothing to change or cancel online, so neither is offered.
   const begun = !!b && hoursUntilSlot(b.date, b.startHour, zone) <= 0;
   const over = !!b && hoursUntilSlot(b.date, b.endHour, zone) <= 0;
+  // Checked in (at the desk or by their own tap): moving it and cancelling it online are refused (RESCHEDULE_CHECKED_IN,
+  // CANCEL_AFTER_ARRIVAL), so neither is offered; staff decide.
+  const arrived = !!b?.checkedInAt;
+  const frozen = begun || arrived;
   // The private ledger belongs to the signed-in booker, never to a holder of a booking link alone.
   const ownBooking = signedIn && b ? mine?.find(row => row.id === b.id && row.code === b.code) : undefined;
 
@@ -1006,7 +1010,12 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   {t("mine.startedNoChanges")}
                 </p>
               )}
-              {!begun && b.classId === null && (result.openGamePlayers ?? 0) > 0 && result.openGameId ? (
+              {!begun && arrived && (
+                <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700" data-testid="booking-arrived">
+                  {t("mine.arrivedNoChanges")}
+                </p>
+              )}
+              {!frozen && b.classId === null && (result.openGamePlayers ?? 0) > 0 && result.openGameId ? (
                 <div className="mt-3">
                   <p className="text-sm text-fg-muted">{t("bw.moveGameNote")}</p>
                   <ButtonLink href={signedIn && (mine ?? []).some((m) => m.code === b.code) ? `/games/mine?game=${result.openGameId}` : `/games?game=${result.openGameId}`} variant="secondary" size="lg" full className="mt-2" data-testid="move-game">
@@ -1014,7 +1023,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   </ButtonLink>
                 </div>
               ) : null}
-              {!begun && b.classId === null && !((result.openGamePlayers ?? 0) > 0 && result.openGameId) &&
+              {!frozen && b.classId === null && !((result.openGamePlayers ?? 0) > 0 && result.openGameId) &&
                 (changing ? (
                   <div className="mt-3">
                     {/* A lesson moves with its coach, to times they take lessons and are free (lib/store.ts rescheduleOptions). */}
@@ -1076,7 +1085,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                 />
               )}
               {/* Several people on it: one can be taken off, the others staying booked (lib/place-withdrawals.ts). */}
-              {!begun && b.classId === null && (b.participantName || (b.players ?? 1) > 1) && (
+              {!frozen && b.classId === null && (b.participantName || (b.players ?? 1) > 1) && (
                 <WithdrawPeople
                   source={{ code, phone }}
                   onDone={async (_booking, message) => {
@@ -1092,7 +1101,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   <VenueContact t={t} venue={result.venue.name} contact={result.venue.contact} code={b.code} className="mt-1 text-xs text-red-800" />
                 </div>
               )}
-              {!begun && !cancelRefused && (
+              {!frozen && !cancelRefused && (
                 <button
                   onClick={cancel}
                   disabled={busy}

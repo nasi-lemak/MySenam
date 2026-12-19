@@ -297,6 +297,7 @@ const MS: Record<keyof typeof common, string> = {
   "mine.checkedIn": "✓ Sudah daftar masuk",
   "mine.cancelBooking": "Batalkan tempahan",
   "mine.startedNoChanges": "Tempahan ini sudah bermula, jadi ia tidak lagi boleh ditukar atau dibatalkan di sini. Jika ada masalah, hubungi pusat.",
+  "mine.arrivedNoChanges": "Anda sudah daftar masuk, jadi tempahan ini tidak lagi boleh ditukar atau dibatalkan di sini. Jika ada masalah, hubungi kakitangan pusat.",
   "mine.cancelConfirm": "Batalkan tempahan ini? Waktu itu akan dilepaskan.",
   "mine.cancelConfirmRefund": "Batalkan tempahan ini? {amount} yang anda bayar akan dipulangkan melalui cara anda membayar, mengikut terma pusat. Waktu itu akan dilepaskan.",
   "mine.cancelConfirmNothing": "Batalkan tempahan ini? Tiada bayaran dibuat untuknya, jadi tiada bayaran balik. Waktu itu akan dilepaskan.",

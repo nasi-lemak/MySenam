@@ -297,6 +297,7 @@ const ZH: Record<keyof typeof common, string> = {
   "mine.checkedIn": "✓ 已签到",
   "mine.cancelBooking": "取消预订",
   "mine.startedNoChanges": "此预订已经开始，无法再在此更改或取消。如有问题，请联系场馆。",
+  "mine.arrivedNoChanges": "您已签到，因此无法再在此更改或取消此预订。如有问题，请联系场馆工作人员。",
   "mine.cancelConfirm": "确定取消此预订？时段将被释放。",
   "mine.cancelConfirmRefund": "取消此预订？您支付的 {amount} 将按场馆条款原路退回。该时段将被释放。",
   "mine.cancelConfirmNothing": "取消此预订？此预订尚未付款，因此无需退款。该时段将被释放。",

@@ -272,7 +272,7 @@ const en = {
   "sch.reasonPlaceholder": "Block reason (optional)",
   "sch.placesOut": "Places out",
   "sch.placesOutTitle": "Shared facilities only: how many places to take out. Blank takes the whole thing.",
-  "sch.help": "Click a {free} slot to book it at the counter or block it for maintenance; click a {blocked} slot to release it. Booked slots show the booking code. On a shared facility — a gym floor, a kayak fleet — set {placesOut} to take only some out of service and leave the rest bookable. A slot marked ½ is partly held: the list under the grid has every booking, block and buffer to the minute.",
+  "sch.help": "Click a {free} slot to book it at the counter or block it for maintenance; click a {blocked} slot to see why it is blocked and release it. Booked slots show the booking code. On a shared facility — a gym floor, a kayak fleet — set {placesOut} to take only some out of service and leave the rest bookable. A slot marked ½ is partly held: the list under the grid has every booking, block and buffer to the minute.",
   "sch.helpFree": "free",
   "sch.helpBlocked": "blocked",
   "sch.helpPlacesOut": "places out",
