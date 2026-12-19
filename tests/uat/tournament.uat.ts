@@ -2,10 +2,9 @@ import { describe, expect } from "vitest";
 import { courtFor, dayAhead, scenario, signInOwner, signUp, url, type Actor, type Scenario } from "./harness";
 
 /**
- * Tournaments as players meet them: entering, a result reported by one side
- * and confirmed by the other to a winner, and a disputed result handed to
- * the venue's staff, who settle it; nobody but the players in a match may
- * report it.
+ * Tournaments as players meet them: entering, being told from which day a
+ * result can be reported, and the venue's staff entering one; nobody but the
+ * players in a match may report it.
  */
 
 // Further out than the other scenarios' bookings, so the draw finds its courts free.
@@ -55,47 +54,33 @@ async function tournamentWithPlayers(s: Scenario, names: [string, string]) {
 }
 
 describe("tournaments", () => {
-  scenario("Tournament 1: players enter, one reports the result, the other confirms it", async (s) => {
-    const { id, players } = await tournamentWithPlayers(s, ["Amir", "Bee"]);
-    const [amir, bee] = players;
-    await s.step(amir, "reports the match: they won 21-15, 21-17", async () => {
+  // A tournament starts after today (so players can enter) and a result is reported on or after its match's day
+  // (TN_REPORT_NOT_YET, B326), so in one visit players meet the wait, and only staff enter a result. Reporting on the day,
+  // confirming and disputing are covered with the match on today in tests/match-reports.test.ts.
+  scenario("Tournament 1: players enter, and are told the result is reported from the day the match is played", async (s) => {
+    const { id, players, match } = await tournamentWithPlayers(s, ["Amir", "Bee"]);
+    const [amir] = players;
+    await s.step(amir, "sees from which day the result can be reported, with no form to send it before then", async () => {
       await amir.page.goto(`${url}/tournaments/${id}`);
-      await amir.page.getByLabel("Who won").selectOption({ label: "Amir Tester" });
-      await amir.page.getByLabel("Score").fill("21-15, 21-17");
-      await amir.page.getByRole("button", { name: "Send the result" }).click();
-      await amir.page.getByText(/waiting for the other side to confirm/).waitFor();
+      await amir.page.getByText(/You can report the result from/).waitFor();
+      expect(await amir.page.getByRole("button", { name: "Send the result" }).count()).toBe(0);
     });
-    await s.step(bee, "sees what was reported and confirms it", async () => {
-      await bee.page.goto(`${url}/tournaments/${id}`);
-      await bee.page.getByText(/The other side reported/).waitFor();
-      await bee.page.getByRole("button", { name: "That's right" }).click();
-      await bee.page.getByText(/Winner: Amir/).waitFor();
+    await s.step(amir, "cannot send one early through the API either", async () => {
+      const r = await amir.api("POST", `/api/tournaments/${id}`, { action: "report", matchId: match.id, winner: match.a, score: "21-15, 21-17" });
+      expect(r.status).toBeGreaterThanOrEqual(400);
+      expect(r.body.code).toBe("TN_REPORT_NOT_YET");
     });
   });
 
-  scenario("Tournament 2: a disputed result goes to the venue, and only players may report", async (s) => {
+  scenario("Tournament 2: only players may report, and the venue's staff enter a result", async (s) => {
     const { owner, id, players, match } = await tournamentWithPlayers(s, ["Chen", "Devi"]);
-    const [chen, devi] = players;
+    const [, devi] = players;
     const outsider = await signUp(await s.actor("Outsider"));
     await s.step(outsider, "cannot report a match they are not in", async () => {
       const r = await outsider.api("POST", `/api/tournaments/${id}`, { action: "report", matchId: match.id, winner: match.a, score: "21-0, 21-0" });
       expect(r.status).toBeGreaterThanOrEqual(400);
     });
-    await s.step(chen, "reports a win", async () => {
-      await chen.page.goto(`${url}/tournaments/${id}`);
-      await chen.page.getByLabel("Who won").selectOption({ label: "Chen Tester" });
-      await chen.page.getByLabel("Score").fill("21-19, 21-19");
-      await chen.page.getByRole("button", { name: "Send the result" }).click();
-      await chen.page.getByText(/waiting for the other side to confirm/).waitFor();
-    });
-    await s.step(devi, "disputes it, saying why", async () => {
-      await devi.page.goto(`${url}/tournaments/${id}`);
-      await devi.page.getByRole("button", { name: "That's wrong" }).click();
-      await devi.page.getByLabel("What is wrong with it?").fill("I won the second game 21-18");
-      await devi.page.getByRole("button", { name: "That's wrong" }).click();
-      await devi.page.getByText("Disputed: the venue will enter the result.").waitFor();
-    });
-    await s.step(owner, "settles it as staff", async () => {
+    await s.step(owner, "enters the result as staff", async () => {
       const entries = ((await owner.api("GET", `/api/admin/tournaments/${id}`)).body.tournament as { entries: { id: number; name: string }[] }).entries;
       const deviEntry = entries.find((e) => e.name.startsWith("Devi"))!.id;
       // Scores are written from the first-named side's view.
