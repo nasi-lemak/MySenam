@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { AdjustPrice } from "../../src/components/admin/AdjustPrice";
 import { CashUpPanel } from "../../src/components/admin/CashUpPanel";
@@ -120,10 +120,24 @@ describe("the cash-up", () => {
 describe("a fee marked paid", () => {
   it("asks how, and says it", () => {
     const paid = vi.fn();
-    render(<PayMark paid={false} paidLabel="Paid" unpaidLabel="Unpaid" onPaid={paid} onUnpaid={() => {}} />);
+    render(<PayMark paid={false} paidLabel="Paid" unpaidLabel="Unpaid" unpaidQuestion="Mark Aisyah's entry fee unpaid?" onPaid={paid} onUnpaid={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Unpaid" }));
     fireEvent.click(screen.getByRole("button", { name: "Card terminal" }));
     expect(paid).toHaveBeenCalledWith("card");
+  });
+
+  it("asks before taking a paid mark back, as a booking's Mark unpaid does, and takes nothing back on Never mind", async () => {
+    const unpaid = vi.fn();
+    render(<PayMark paid paidLabel="✓ paid" unpaidLabel="Unpaid" unpaidQuestion="Mark Aisyah's entry fee unpaid?" onPaid={() => {}} onUnpaid={unpaid} />);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "✓ paid" })));
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Mark Aisyah's entry fee unpaid?");
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Never mind" })));
+    expect(unpaid).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "✓ paid" })));
+    dialog = screen.getByRole("dialog");
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Mark unpaid" })));
+    expect(unpaid).toHaveBeenCalledTimes(1);
   });
 });
 

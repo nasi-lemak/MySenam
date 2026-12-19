@@ -371,11 +371,8 @@ export function WalkInSheet({
       ref={formRef}
       data-testid="walk-in-sheet"
       className="rounded-xl border border-brand-200 bg-white p-4 shadow-sm"
-      onSubmit={(e) => {
-        e.preventDefault();
-        // The form's own button books unpaid: no method is carried over from an earlier try.
-        void send(null);
-      }}
+      // Enter (or a phone's Go) in a field books nothing: booking, paid or unpaid, is a button pressed on purpose.
+      onSubmit={(e) => e.preventDefault()}
     >
       <h2 className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold text-slate-900">
         {t("wi.title")}
@@ -642,10 +639,12 @@ export function WalkInSheet({
             />
           )}
           <Button
-            type="submit"
+            type="button"
             variant="commit"
             size="sm"
             disabled={blocked}
+            // Unpaid: no method is carried over from an earlier try.
+            onClick={() => void send(null)}
             busy={sending === "unpaid"}
             busyLabel={t("wi.booking")}
           >

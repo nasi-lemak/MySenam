@@ -704,7 +704,10 @@ credit note is written yet.
   `owner-refunds:<day>:<email>`; [ADR 0079](../architecture/decisions/0079-the-platform-owners-daily-refund-summary-and-email-on-system-health.md)).
   **No message and no line settles anything**: a row leaves only through *Handed back* or *Give as credit*.
 - **Settled when the customer comes**, as a staff cancellation settles
-  (`POST /api/admin/bookings/owed`): *Handed back* the way it was paid (its
+  (`POST /api/admin/bookings/owed`): *Handed back* (which asks first, naming the
+  amount, the customer, the booking or what the fee was for, and the way it goes
+  back, since a payout cannot be undone: `tests/components/owed-customer-cancel.test.tsx`)
+  the way it was paid (its
   credit note and a counter payout written then, by the member of staff
   handing it back, so it is in that day's payouts and cash-up under their
   name; `payment.paid_out`), or, for a booking made from an account, *as
@@ -1585,7 +1588,11 @@ receipt, and the receipt keeps who took the money (`receipts.staff_id`,
 `staff_name`; a booking marked paid keeps it on the booking, `paid_by`,
 migration 0234). Receipts written before this say *At the counter*, and are
 shown as such. The forms start with no method chosen, so nothing is put down
-as cash by default.
+as cash by default: a counter sale, a paid walk-in at the entry desk and a paid
+change's fee each say to choose one first, and the next sale is asked again
+(`tests/components/staff-dialogs-money.test.tsx`). Taking a tournament or league
+fee's *paid* mark back asks first, naming whose fee it is, as a booking's *Mark
+unpaid* does (`tests/components/counter-money.test.tsx`).
 
 ## Cash-up
 

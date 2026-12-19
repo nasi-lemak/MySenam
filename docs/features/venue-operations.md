@@ -9,6 +9,15 @@ Places booked and people present are different numbers, so arrivals are tracked
 separately. Staff check a customer in from the Bookings tab (the Attendance
 column), and optionally out again.
 
+**Checking out.** A booking checked in shows *in 10:02* as its status, which
+is not a button, with *check out* beside it. *Check out* asks first, naming
+the customer and the booking, and only on *Check out* in that dialog is the
+time they left recorded (`POST /api/admin/check-in` with `out: true`); a
+check-out is once (`checkOut` in `src/lib/store.ts` refuses a second). After
+it the row says *left 11:00*, also not a button, with nothing to press.
+Neither a check-in nor a check-out is undone from the day list
+(`tests/components/front-desk-day.test.tsx`).
+
 `GET /api/venues/:id/live` — public, no session — answers *how busy is it right
 now*: someone counts as present once they have checked in, have not checked
 out, and their booking has not ended, and so does everybody in on an
@@ -33,8 +42,10 @@ with it. A booking already paid, free or on an account is checked straight
 in. Tests: `tests/booking-extensions.test.ts` (the route),
 `tests/components/front-desk-day.test.tsx`.
 
-**The amount the desk was shown.** *Unpaid → method* on the day's list sends
-the amount it showed as due. Where a deposit or a player's share was paid
+**The amount the desk was shown.** *Unpaid → method* on the day's list, and
+taking payment on the [scanner](#scanning-a-customers-qr-code), send
+the amount shown as due (the price less what was paid towards it already, a
+deposit or players' shares: `expectedCounterCents`). Where a deposit or a player's share was paid
 online since the list was drawn, the tick is refused with what is due now
 (`COUNTER_AMOUNT_CHANGED`), so the till never takes the old amount; a
 counter payment also ends any hold on the booking
@@ -97,8 +108,10 @@ and the booking made there comes back to the day list ([a walk-in at the counter
 On *Court schedule*, a click on a free cell asks
 first: *Book this* opens the same booking sheet on the schedule at that court,
 day and time ([from the court schedule](#from-the-court-schedule)),
-and *Block* takes it off sale as a click did before; a blocked cell is
-released as before. A click on a cell a booking holds offers *Open in day
+and *Block* takes it off sale as a click did before. A click on a blocked
+cell asks too: it says why the cell is blocked (the reason staff gave, or
+that none was) and offers *Release*, which puts it back on sale; nothing is
+released until *Release* is pressed (`tests/components/schedule-block-refusal.test.tsx`). A click on a cell a booking holds offers *Open in day
 list* (the Bookings tab on that day, the booking picked out and scrolled to:
 `?tab=bookings&date=&found=`) or *Add a caller to its waiting list*; a shared
 resource's cell, which several bookings hold, is queued for as before.
@@ -241,7 +254,9 @@ it, as a booking's own panels do ([the day list](#the-day-list)).
   The venue's waiver is ticked where it asks for one.
 - **Paid, unpaid, checked in.** *Book & paid:* has one button per counter
   method (the method pressed, never assumed), and *Book unpaid* sends none;
-  a booking that costs nothing offers no payment. Booking for today, *Check
+  a booking that costs nothing offers no payment. Enter (or a phone
+  keyboard's *Go*) in a field books nothing: a booking, paid or unpaid, is
+  only ever a button pressed. Booking for today, *Check
   them in now* checks the booking in as it is made by the desk's own check-in.
 - **The same request as the counter.** It sends the counter form's own
   `POST /api/bookings` for that choice (with an attempt key per choice of
@@ -586,13 +601,17 @@ A weekly series is moved as a whole with *Move the series*
   schedule cell or the counter form) is picked out and scrolled to once the
   day's list has it, on the card or the row.
 - **Beside the booking.** A refusal met by a booking's own control (check in,
-  paid, move, extend…) is said in that booking's card and under its row, not
-  above the list; anything else (the day not loading, a panel above the list)
-  is said above it. The venue's note is written, and a lapsed member admitted
+  paid, move, extend, a paper waiver, an account…) is said in that booking's
+  card and under its row, not above the list; anything else (the day not
+  loading, a panel above the list) is said above it. A refusal stays when the
+  list reads itself again (every minute, back on the tab, another panel's
+  change): it goes when staff act again or dismiss it (✕), and a day that
+  could not be read goes once it is read. The venue's note is written, and a lapsed member admitted
   or not, in the row too ([above](#check-in-and-live-crowd-levels)), never in
   a browser prompt.
 - **A panel opened from a booking is in view.** *Move*, *Change time*,
-  *Correct details*, *Cancel* and the series' panels scroll into view at
+  *Correct details*, *Cancel booking*, handing kit over or taking it back, and
+  the series' panels scroll into view at
   their top and take the keyboard's focus as they open, at 1,024 × 768 and on
   a phone alike; *Escape* closes them and focus goes back to the button that
   opened them (`components/admin/FocusPanel.tsx`).
@@ -626,7 +645,12 @@ parts:
 - **Needs action now:** bookings starting within two hours and still unpaid,
   players not checked in a quarter of an hour after their start (classes
   aside) and hired kit overdue back, each booking a link that picks it out in
-  the list; five of each show, then *n more*.
+  the list (an unpaid one with what is still due, the price less what was
+  paid towards it already, as its chip in the list says). Five of each show,
+  then *and n more*, a button: for the unpaid it ticks the list's *unpaid*
+  filter, for those not checked in its *not checked in* filter (the other
+  filters taken off, every court and venue), and brings the filters into
+  view with the focus on them; for kit it goes to *Kit still out*.
 - **The day in numbers:** bookings, expected, collected and outstanding.
 
 *Book a walk-in* in its heading opens the staff booking sheet under it
@@ -884,8 +908,10 @@ on a booking's row: this member of staff's venue only, the
 refused with the reason, a membership that no longer covers the session to
 decide on (*Admit and check in*, with the reason kept), and a customer's own
 check-in confirmed. Nothing has to be paid to check in, as at the desk: what
-is still to pay is shown, and taken there by the method staff press (as
-*unpaid → method*). What staff see after each customer:
+is still to pay is shown (the price less what was paid towards it already,
+`sharesPaid` in the answer), and taken there by the method staff press, with
+the amount shown sent as *unpaid → method* sends it, so one paid towards since
+is refused with what is due now ([the amount the desk was shown](#check-in-and-live-crowd-levels)). What staff see after each customer:
 
 - **Checked in**, in the lime accent, with whose booking, where and when;
 - **Already checked in**, in blue, with when, how and by whom; nothing
@@ -966,8 +992,9 @@ its places until somebody leaves.
   venues take part ([travel visits](#travel-visits)).
 - At the desk only, a **walk-in** at the resource's price: sold as a counter
   sale with its receipt ([selling at the counter](pricing.md#selling-at-the-counter)),
-  how it was paid asked as any counter sale asks. A price of nothing admits
-  for free, with no sale.
+  how it was paid asked as any counter sale asks (none chosen to begin with:
+  *Admit* says to choose one first; `tests/components/travel-visits-desk.test.tsx`).
+  A price of nothing admits for free, with no sale.
 
 **What every admission asks**, as a booking asks it of that person: the venue
 open; the number not on the venue's refused list; who the venue is for
@@ -2030,7 +2057,8 @@ WhatsApp* link opens a chat with that number, the booking's code written in
 - **The day list and the schedule keep up by themselves.** While on screen
   they read the day again every minute, and at once on coming back to a tab
   hidden for a while; not while hidden. Only their data is read: what is
-  being typed stays. *Updated 6:31 PM* says when, on the venue's clock. An
+  being typed stays, and so does a refusal on screen, until staff act or
+  dismiss it. *Updated 6:31 PM* says when, on the venue's clock. An
   answer for a day left since is dropped.
 - **A list that could not be read says so**, with *Try again*, rather than
   its *None yet* (tournaments, leagues); any answer that is not the app's is

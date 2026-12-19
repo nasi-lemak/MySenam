@@ -214,6 +214,23 @@ describe("the staff booking sheet", () => {
     expect(bookingPosts()[0].paidAtCounter).toBeUndefined();
   });
 
+  it("books nothing on Enter (or a phone's Go) in a field: booking unpaid is its own button, pressed on purpose", async () => {
+    await openFromToday();
+    await fill();
+    const name = within(sheet()).getByLabelText("Name");
+    await act(async () => {
+      fireEvent.keyDown(name, { key: "Enter", code: "Enter" });
+      // What the browser does on Enter in a field of a form: submits it.
+      fireEvent.submit(sheet());
+    });
+    expect(bookingPosts()).toHaveLength(0);
+    expect(within(sheet()).getByRole("button", { name: "Book unpaid · RM15" }).getAttribute("type")).toBe("button");
+    // The form has no submit button left for Enter to press.
+    expect(sheet().querySelector('button[type="submit"]')).toBeNull();
+    await act(async () => within(sheet()).getByRole("button", { name: "Book unpaid · RM15" }).click());
+    expect(bookingPosts()).toHaveLength(1);
+  });
+
   it("says a refusal as the form's error, keeps what was typed, and books at the time pressed next", async () => {
     bookingAnswers = [{ ok: false, body: { error: "Court 1 is kept for a tournament at that time." } }];
     await openFromToday();

@@ -61,7 +61,7 @@ describe("a booking at the counter", () => {
     const card = screen.getByRole("list").querySelector("li")!;
     const row = screen.getByRole("table").querySelector("tbody tr")!;
 
-    for (const name of ["✓ paid", "check in", "no-show?", "Move", "Change time", "Cancel"]) {
+    for (const name of ["✓ paid", "check in", "no-show?", "Move", "Change time", "Cancel booking"]) {
       expect(within(card as HTMLElement).getByText(name), `card is missing "${name}"`).toBeTruthy();
       expect(within(row as HTMLElement).getByText(name), `row is missing "${name}"`).toBeTruthy();
     }

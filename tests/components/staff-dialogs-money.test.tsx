@@ -70,6 +70,47 @@ describe("voiding a counter sale", () => {
   });
 });
 
+describe("a counter sale's method", () => {
+  const venues = [{ id: 3, name: "Arena" }] as unknown as ManagedVenue[];
+
+  beforeEach(() => {
+    posts = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          posts.push({ url, body: JSON.parse(String(init.body)) });
+          return json({ sale: { total: 9, receipt: { number: "R-0042", path: "/receipts/42" } } });
+        }
+        if (url.startsWith("/api/admin/addons")) return json({ addons: [] });
+        return json({ sales: [], total: 0, byMethod: [] });
+      })
+    );
+  });
+
+  it("starts with none chosen, takes nothing until staff say how it was paid, and asks again for the next sale (X1-2)", async () => {
+    render(<CounterSalesPanel venues={venues} />);
+    await act(async () => {});
+    fireEvent.change(screen.getByLabelText("Other item"), { target: { value: "Grip tape" } });
+    fireEvent.change(screen.getByLabelText("Price"), { target: { value: "9" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Add" })));
+    const method = screen.getByRole("combobox", { name: "Paid by" }) as HTMLSelectElement;
+    expect(method.value).toBe("");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Take RM9" })));
+    expect(posts).toEqual([]);
+    expect(screen.getByText("Say how it was paid: cash, QR, transfer or card.")).toBeTruthy();
+    fireEvent.change(method, { target: { value: "card" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Take RM9" })));
+    expect(posts).toEqual([{ url: "/api/admin/counter-sales", body: expect.objectContaining({ venueId: 3, via: "card" }) }]);
+    expect(screen.getByText(/Sold: RM9, Card terminal/)).toBeTruthy();
+    // The next sale is asked again.
+    fireEvent.change(screen.getByLabelText("Other item"), { target: { value: "Grip tape" } });
+    fireEvent.change(screen.getByLabelText("Price"), { target: { value: "9" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Add" })));
+    expect((screen.getByRole("combobox", { name: "Paid by" }) as HTMLSelectElement).value).toBe("");
+  });
+});
+
 describe("cancelling a booking flagged for a decision", () => {
   const flag = {
     id: 5,

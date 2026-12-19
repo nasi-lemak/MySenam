@@ -74,9 +74,25 @@ describe("the scanner", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "cash" }));
     });
-    expect(sent[1]).toEqual({ url: "/api/admin/payments", body: { code: "MS-7K2PQX", paid: true, via: "cash" } });
+    // The amount shown is sent, as the day list sends it, so a share or deposit paid since is refused, not taken twice.
+    expect(sent[1]).toEqual({ url: "/api/admin/payments", body: { code: "MS-7K2PQX", paid: true, via: "cash", expectedCounterCents: 2000 } });
     expect(screen.queryByTestId("qr-unpaid")).toBeNull();
     expect(screen.getByTestId("qr-ok").textContent).toContain("Marked paid by cash.");
+  });
+
+  it("says what is due, not the whole price, where some was paid already, and takes that amount", async () => {
+    answers.push({ status: 200, body: { booking: {}, scanned: { ...scanned, sharesPaid: 5 }, arrival: null } });
+    open();
+    await type("MS-7K2PQX");
+    expect(screen.getByTestId("qr-unpaid").textContent).toContain("RM15 still to pay");
+    expect(screen.getByTestId("qr-unpaid").textContent).not.toContain("RM20");
+    answers.push({ status: 409, body: { error: "The amount due is now RM10.00.", code: "COUNTER_AMOUNT_CHANGED", vars: { amount: "10.00" } } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "QR" }));
+    });
+    expect(sent[1].body).toEqual({ code: "MS-7K2PQX", paid: true, via: "qr", expectedCounterCents: 1500 });
+    // Refused because it changed: said there, and still to pay.
+    expect(screen.getByTestId("qr-unpaid")).toBeTruthy();
   });
 
   it("in already: said with when and by whom, not as an error", async () => {

@@ -36,7 +36,8 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
   const [addons, setAddons] = useState<Addon[]>([]);
   const [day, setDay] = useState<CounterDay | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [via, setVia] = useState<CounterMethod>("cash");
+  // How the desk took the money (X1-2): asked each time, never assumed.
+  const [via, setVia] = useState<CounterMethod | "">("");
   const [customer, setCustomer] = useState("");
   const [other, setOther] = useState({ name: "", price: "" });
   const [error, setError] = useState<string | null>(null);
@@ -73,9 +74,10 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
   const total = Math.round(cart.reduce((s, l) => s + l.price * l.quantity, 0) * 100) / 100;
 
   async function sell() {
-    setBusy(true);
     setError(null);
     setNotice(null);
+    if (!via) return setError(t("p8b.via.say"));
+    setBusy(true);
     try {
       const res = await fetch("/api/admin/counter-sales", {
         method: "POST",
@@ -91,6 +93,8 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
       if (!res.ok) throw new Error(t.err(data, t("pos.saleFailed")));
       setNotice({ text: t("pos.sold", { amount: money(data.sale.total), via: t(`c.via.${via}`), number: data.sale.receipt?.number ?? "" }), path: data.sale.receipt?.path ?? null });
       setCart([]);
+      // The next sale is asked again.
+      setVia("");
       setCustomer("");
       setDate(todayLocal());
       await load();
@@ -198,7 +202,8 @@ export function CounterSalesPanel({ venues }: { venues: ManagedVenue[] }) {
           </ul>
           <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
             <span className="text-base font-bold">{money(total)}</span>
-            <select value={via} onChange={(e) => setVia(e.target.value as CounterMethod)} aria-label={t("pos.paidBy")} className={input}>
+            <select value={via} onChange={(e) => setVia(e.target.value as CounterMethod | "")} aria-label={t("pos.paidBy")} className={input}>
+              <option value="">{t("p8b.via.choose")}</option>
               {COUNTER_METHODS.map((m) => (
                 <option key={m} value={m}>
                   {t(`c.via.${m}`)}

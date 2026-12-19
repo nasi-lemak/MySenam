@@ -75,14 +75,29 @@ describe("a customer's cancellation on the list of money owed back at the counte
     expect(selects).toHaveLength(3);
     expect(selects[0].value).toBe("");
     expect(within(selects[0]).getAllByRole("option").map((o) => o.textContent)).toEqual(["As paid (Cash)", expect.stringContaining("QR"), "Bank transfer", "Card terminal"]);
+    // A payout on the record: asked first, naming the amount, the customer, the booking and the way; nothing sent on Never mind.
     await act(async () => {
       fireEvent.click(within(box).getAllByRole("button", { name: "Handed back RM20" })[0]);
     });
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Hand RM20 back to Aina Binti for MS-CUST01?");
+    expect(dialog.textContent).toContain("Give it back by Cash.");
+    expect(dialog.textContent).toContain("cannot be undone");
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Never mind" })));
+    expect(posts()).toEqual([]);
+    await act(async () => {
+      fireEvent.click(within(box).getAllByRole("button", { name: "Handed back RM20" })[0]);
+    });
+    await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Yes, handed back" })));
     expect(posts()).toEqual([{ id: 21, outcome: "back" }]);
     fireEvent.change(selects[0], { target: { value: "transfer" } });
     await act(async () => {
       fireEvent.click(within(box).getAllByRole("button", { name: "Handed back RM20" })[0]);
     });
+    dialog = screen.getByRole("dialog");
+    // The way the customer agreed to is the way asked about.
+    expect(dialog.textContent).toContain("Give it back by Bank transfer.");
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Yes, handed back" })));
     expect(posts()[1]).toEqual({ id: 21, outcome: "back", via: "transfer" });
     expect(screen.getByText(/handed back for MS-CUST01, by Bank transfer, not the way it was paid/)).toBeTruthy();
   });

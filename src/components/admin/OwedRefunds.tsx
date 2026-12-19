@@ -9,6 +9,7 @@ import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 import type { OwedEntryFee } from "@/lib/entry-fee-refunds";
 import type { StaffPhrase } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const CAUSES: Record<OwedCause, StaffPhrase> = {
   closure: "r9e.owed.cause.closure",
@@ -35,13 +36,18 @@ export function OwedRefunds({ owed, fees = [], onDone, onError }: { owed: OwedRe
   const [busy, setBusy] = useState<number | null>(null);
   // The way a customer agreed to be handed it where that is not the way they paid (a customer's cancellation only): by row, "" is as paid.
   const [handBy, setHandBy] = useState<Record<number, CounterMethod | "">>({});
+  // Handing money back is a payout on the record, in today's cash-up: asked first, naming how much, to whom and for what.
+  const [confirmDialog, ask] = useConfirm();
   if (owed.length === 0 && fees.length === 0) return null;
+  const handBack = (title: string, via: string) =>
+    ask({ title, body: t("r9e.owed.askBody", { via }), confirmLabel: t("r9e.owed.askGo"), cancelLabel: t("c.neverMind"), tone: "danger" });
   // Entry fees, and (ADR 0068) the refund of a counter-sold pass or membership, whose credit note is written already and is not cash paid.
   const entryFees = fees.filter((f) => f.kind === "entry");
   const saleRefunds = fees.filter((f) => f.kind !== "entry");
 
   /** An entry fee taken at the counter, owed back after the tournament was called off or the entrant taken out (lib/entry-fee-refunds.ts). */
   async function settleFee(f: OwedEntryFee) {
+    if (!(await handBack(t("r9e.owed.askFee", { amount: money(f.amount), name: f.name, what: f.what }), f.via ? t(`c.via.${f.via}`) : t("p8a.day.viaUnrecorded")))) return;
     setBusy(-f.id);
     try {
       const res = await fetch("/api/admin/bookings/owed", {
@@ -60,6 +66,10 @@ export function OwedRefunds({ owed, fees = [], onDone, onError }: { owed: OwedRe
   }
 
   async function settle(o: OwedRefund, outcome: "back" | "credit") {
+    if (outcome === "back") {
+      const way = o.byCustomer && handBy[o.id] ? handBy[o.id] : o.via;
+      if (!(await handBack(t("r9e.owed.askBack", { amount: money(o.amount), name: o.name, code: o.bookingCode }), way ? t(`c.via.${way}`) : t("p8a.day.viaUnrecorded")))) return;
+    }
     setBusy(o.id);
     try {
       const res = await fetch("/api/admin/bookings/owed", {
@@ -84,6 +94,7 @@ export function OwedRefunds({ owed, fees = [], onDone, onError }: { owed: OwedRe
 
   return (
     <>
+    {confirmDialog}
     {owed.length > 0 && (
     <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm" data-testid="owed">
       <p className="font-semibold text-amber-900">{t("r9e.owed.title")}</p>

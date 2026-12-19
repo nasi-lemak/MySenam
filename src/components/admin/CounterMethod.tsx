@@ -1,18 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { COUNTER_METHODS, type CounterMethod } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
 
 /**
  * A fee marked paid at the counter (a tournament entry, a league season): one
- * tap opens the four ways, the second says which; paid, a tap takes the mark
- * back. The way goes on its receipt and into the cash-up (X1-2).
+ * tap opens the four ways, the second says which; paid, a tap asks
+ * (`unpaidQuestion`) before the mark is taken back, as a booking's *Mark
+ * unpaid* does. The way goes on its receipt and into the cash-up (X1-2).
  */
 export function PayMark({
   paid,
   paidLabel,
   unpaidLabel,
+  unpaidQuestion,
   onPaid,
   onUnpaid,
   className,
@@ -20,17 +23,29 @@ export function PayMark({
   paid: boolean;
   paidLabel: string;
   unpaidLabel: string;
+  /** Asked before the mark is taken back: whose fee it is ("Mark Aisyah's entry fee unpaid?"). */
+  unpaidQuestion: string;
   onPaid: (via: CounterMethod) => void;
   onUnpaid: () => void;
   className?: string;
 }) {
   const t = useStaffT();
   const [choosing, setChoosing] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
   if (paid)
     return (
-      <button type="button" onClick={onUnpaid} className={`${className ?? ""} bg-emerald-50 text-emerald-700`}>
-        {paidLabel}
-      </button>
+      <>
+        <button
+          type="button"
+          onClick={async () => {
+            if (await ask({ title: unpaidQuestion, confirmLabel: t("bk.unpaidGo"), cancelLabel: t("c.neverMind") })) onUnpaid();
+          }}
+          className={`${className ?? ""} bg-emerald-50 text-emerald-700`}
+        >
+          {paidLabel}
+        </button>
+        {confirmDialog}
+      </>
     );
   if (!choosing)
     return (

@@ -67,6 +67,8 @@ export function ScheduleTab({
   const [placesOut, setPlacesOut] = useState("");
   const [courts, setCourts] = useState<AdminCourtSlots[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The schedule itself could not be read: the next read that works takes that away; a refusal stays until staff act.
+  const loadFailed = useRef(false);
   // What a block did beside what was asked: the bookings it went around (POST /api/admin/blocks `around`).
   const [notice, setNotice] = useState<string | null>(null);
   // Blocking an exact stretch of time, to the minute, rather than whole columns.
@@ -84,12 +86,15 @@ export function ScheduleTab({
   const [fresh, setFresh] = useState<string | null>(null);
   // A booked cell clicked: open that booking in the day list, or queue a caller for the time.
   const [bookedAt, setBookedAt] = useState<{ courtId: number; name: string; code: string; start: number; end: number } | null>(null);
+  // A blocked cell clicked: why it is blocked, and *Release*, in place of releasing it at once.
+  const [blockedAt, setBlockedAt] = useState<{ courtId: number; name: string; hour: number; minute: number; reason: string | null } | null>(null);
 
   // Only the latest load is shown: an answer for a day or venue left since, or a refresh overtaken, is dropped.
   const asked = useRef(0);
-  const load = useCallback(async () => {
+  // `quiet`: read again by itself (every minute, back on the tab), not by staff: a refusal shown stays.
+  const load = useCallback(async ({ quiet = false }: { quiet?: boolean } = {}) => {
     const n = ++asked.current;
-    setError(null);
+    if (!quiet) setError(null);
     try {
       const res = await fetch(`/api/admin/slots?venueId=${venueId}&date=${date}`, {
         cache: "no-store",
@@ -98,16 +103,19 @@ export function ScheduleTab({
       if (n !== asked.current) return;
       if (!res.ok) throw new Error(t.err(data, t("sch.loadFailed")));
       setCourts(data.courts);
+      if (loadFailed.current) setError(null);
+      loadFailed.current = false;
       loaded();
     } catch (err) {
       if (n !== asked.current) return;
       setError(err instanceof Error ? err.message : t("sch.loadFailed"));
+      loadFailed.current = true;
       setCourts(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `loaded` is stable
   }, [venueId, date, t]);
   // Read again every minute while it is on screen, so online bookings, cancellations and check-ins show (audit R8 X2-14).
-  const { updatedAt, loaded } = useAutoRefresh(load);
+  const { updatedAt, loaded } = useAutoRefresh(() => load({ quiet: true }));
 
   useEffect(() => {
     load();
@@ -117,6 +125,7 @@ export function ScheduleTab({
   useEffect(() => {
     setSheetAt(null);
     setFresh(null);
+    setBlockedAt(null);
   }, [venueId, date]);
 
   // The new booking's cell, once the schedule read again has it: brought into view where it is not, nothing else moved.
@@ -196,8 +205,8 @@ export function ScheduleTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ courtId, date, hours: [hour], reason: reason || undefined, places }),
       });
-      await blockAnswer(res);
-      load();
+      // Refused, nothing changed and the refusal stays said; done, the schedule is read again.
+      if (await blockAnswer(res)) void load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("sch.updateFailed"));
     }
@@ -207,8 +216,17 @@ export function ScheduleTab({
   function chooseFree(cell: { courtId: number; name: string; sport: string; hour: number; minute: number; end: number }, el: HTMLButtonElement) {
     cellRef.current = el;
     setBookedAt(null);
+    setBlockedAt(null);
     setSheetAt(null);
     setChoose(cell);
+  }
+
+  /** A blocked cell: why, and *Release*, in place of a free or booked cell's choice. */
+  function openBlocked(cell: { courtId: number; name: string; hour: number; minute: number; reason: string | null }) {
+    setChoose(null);
+    setBookedAt(null);
+    setSheetAt(null);
+    setBlockedAt(cell);
   }
 
   /** The sheet closed without booking: the focus back on the cell it was opened from, the schedule where it was. */
@@ -232,6 +250,7 @@ export function ScheduleTab({
   /** A booked cell: what to do with that booking, in place of a free cell's choice. */
   function openBooked(cell: { courtId: number; name: string; code: string; start: number; end: number }) {
     setChoose(null);
+    setBlockedAt(null);
     setSheetAt(null);
     setBookedAt(cell);
   }
@@ -435,6 +454,32 @@ export function ScheduleTab({
         </div>
       )}
 
+      {blockedAt && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 text-sm" data-testid="blocked-cell-choice">
+          <p>
+            {blockedAt.reason
+              ? t("sch.blockedChooseWhy", { court: blockedAt.name, time: formatMinute(blockedAt.minute, t.locale), reason: blockedAt.reason })
+              : t("sch.blockedChoose", { court: blockedAt.name, time: formatMinute(blockedAt.minute, t.locale) })}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const c = blockedAt;
+                setBlockedAt(null);
+                void toggle(c.courtId, c.hour, "blocked");
+              }}
+              className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+            >
+              {t("sch.release")}
+            </button>
+            <button type="button" onClick={() => setBlockedAt(null)} className="text-xs text-slate-500 underline">
+              {t("c.cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+
       {queueFor && (
         <WaitlistJoin
           key={`${queueFor.courtId}-${queueFor.start}-${date}`}
@@ -509,7 +554,15 @@ export function ScheduleTab({
                                   { courtId: court.id, name: court.name, sport: court.sport, hour: slot.hour, minute: slot.minute, end: slot.minute + (courts.find((c) => c.court.id === court.id)?.grid ?? 60) },
                                   e.currentTarget
                                 )
-                              : toggle(court.id, slot.hour, slot.status)
+                              : slot.status === "blocked"
+                                ? openBlocked({
+                                    courtId: court.id,
+                                    name: court.name,
+                                    hour: slot.hour,
+                                    minute: slot.minute,
+                                    reason: slot.blockReason ? t.say(slot.blockReasonPhrase, slot.blockReason) : null,
+                                  })
+                                : toggle(court.id, slot.hour, slot.status)
                         }
                         // The booking just made from the sheet, picked out (as the day list picks out `found`).
                         data-fresh={fresh !== null && slot.bookingCode === fresh ? "true" : undefined}
