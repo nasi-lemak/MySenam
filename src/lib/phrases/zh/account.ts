@@ -38,6 +38,7 @@ const ZH: Record<keyof typeof account, string> = {
   "poll.unpublishPayment": "从此计划移除付款链接",
   "poll.sharePaymentExplain": "可选：在此计划上为该预订的分摊付款加上“支付您的份额”按钮。开启之前，您会先看到朋友将看到的全部内容。",
   "poll.sharePaymentSetup": "要让朋友支付各自的份额，请先在“管理预订和付款”中分摊费用。",
+  "poll.sharePaymentInGame": "此预订已有比赛，因此朋友在比赛中（从比赛页面）支付各自的份额，而不是通过分摊预订费用。",
   "poll.sharePaymentOpen": "支付您的份额",
   "poll.sharePaymentFriend": "将您的分摊款项直接付给场馆。此计划本身不收款。",
   "poll.sharePaymentError": "无法更新付款分享设置。请刷新计划后重试。",

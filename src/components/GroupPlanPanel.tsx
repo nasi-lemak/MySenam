@@ -367,6 +367,11 @@ export function GroupPlanPanel({ plan, proposal, paymentShare = { published: fal
                     {paymentShare.canDisable && <button type="button" disabled={busy} onClick={() => void unpublishPayment()} className={`${linkClass} text-sm`}>{t("poll.unpublishPayment")}</button>}
                   </div>
                 </>
+              ) : proposal?.gameAvailable ? (
+                // A booking with a game cannot be split (B112): the friends' shares are the game's, paid in it (B299).
+                <p className="text-sm text-slate-600" data-testid="plan-shares-in-game">
+                  {t("poll.sharePaymentInGame")} <a href={`/api/plans/${plan.id}/game`} className={linkClass}>{t("poll.openGame")}</a>
+                </p>
               ) : <p className="text-sm text-slate-600">{t("poll.sharePaymentSetup")}</p>}
               {paymentShareError && <p role="alert" className="text-sm text-red-700">{t("poll.sharePaymentError")}</p>}
             </div>

@@ -38,6 +38,7 @@ const MS: Record<keyof typeof account, string> = {
   "poll.unpublishPayment": "Keluarkan pautan bayaran daripada pelan ini",
   "poll.sharePaymentExplain": "Pilihan: letakkan butang Bayar bahagian anda pada pelan ini untuk pembahagian bayaran tempahan. Anda melihat dengan tepat apa yang rakan akan lihat sebelum ia dipaparkan.",
   "poll.sharePaymentSetup": "Untuk membolehkan rakan membayar bahagian mereka, bahagikan kos di Urus tempahan dan bayaran dahulu.",
+  "poll.sharePaymentInGame": "Tempahan ini mempunyai permainan, jadi rakan membayar bahagian mereka dalam permainan itu, dari halamannya, bukan melalui pembahagian tempahan.",
   "poll.sharePaymentOpen": "Bayar bahagian anda",
   "poll.sharePaymentFriend": "Bayar bahagian anda terus kepada venue. Pelan ini sendiri tidak mengutip wang.",
   "poll.sharePaymentError": "Perkongsian bayaran tidak dapat dikemas kini. Muat semula pelan dan cuba lagi.",

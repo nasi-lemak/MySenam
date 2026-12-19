@@ -251,6 +251,15 @@ describe("each stage's one next action", () => {
     expect(whatsappText("Tell the group on WhatsApp")).toContain("Booked: Badminton");
   });
 
+  it("organiser, booked with a game: friends pay their share in the game, with a link to it, not on a split it cannot have (B299)", () => {
+    show(plan({ owner: true, closed: true, selected: 0, linked: true }), { ...booked, gameAvailable: true }, { paymentShare: { published: false, canEnable: false, canDisable: false } });
+    const tools = screen.getByTestId("plan-organiser");
+    expect(within(tools).queryByText(/split the cost on Manage booking and payments first/)).toBeNull();
+    const inGame = within(tools).getByTestId("plan-shares-in-game");
+    expect(inGame.textContent).toContain("friends pay their share in the game");
+    expect(within(inGame).getByRole("link", { name: "Open group game" }).getAttribute("href")).toBe(`/api/plans/${id}/game`);
+  });
+
   it("D8: turning Pay your share on says first, exactly, what the link's holders will see, and sends nothing until agreed", async () => {
     const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetch);

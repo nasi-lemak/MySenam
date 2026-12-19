@@ -43,6 +43,7 @@ export default english({
   "poll.unpublishPayment": "Take the payment link off this plan",
   "poll.sharePaymentExplain": "Optional: put a Pay your share button on this plan for the booking's split. You see exactly what friends will see before it goes on.",
   "poll.sharePaymentSetup": "To let friends pay their share, split the cost on Manage booking and payments first.",
+  "poll.sharePaymentInGame": "This booking has a game, so friends pay their share in the game, from its page, not on a split of the booking.",
   "poll.sharePaymentOpen": "Pay your share",
   "poll.sharePaymentFriend": "Pay your share directly to the venue. The plan itself does not collect money.",
   "poll.sharePaymentError": "Could not update payment sharing. Refresh the plan and try again.",

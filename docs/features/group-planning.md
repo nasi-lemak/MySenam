@@ -199,7 +199,11 @@ a game's identifier.
   or who paid. Nothing is sent until the organiser agrees. Each friend pays the
   venue directly. Turning it off takes it off the plan; a copy of the split's
   own link already sent keeps working, as it would had the organiser pasted it
-  into the chat. The plan never creates, changes or settles a split.
+  into the chat. The plan never creates, changes or settles a split. A
+  booking with a game cannot be split (B112): there the organiser is told
+  that friends pay their share in the game, from its page, with *Open group
+  game* beside it, instead of being sent to split the cost (B299;
+  `tests/components/group-plan-panel.test.tsx`).
 - **Calendar entries** carry the venue and court, the start and end in UTC
   (written from the venue's own time zone) and the venue's address: no
   booking code, price, plan link or participant. They are snapshots. Their
