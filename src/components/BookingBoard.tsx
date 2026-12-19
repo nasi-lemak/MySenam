@@ -358,6 +358,8 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
   // Why the last booking did not go through. Kept apart from a load error,
   // since the grid reloads after a refusal and must not wipe the reason.
   const [bookingError, setBookingError] = useState<string | null>(null);
+  // The refusal is one the person puts right in the form (nobody ticked as taking part): no call to the venue under it.
+  const [bookingErrorOwn, setBookingErrorOwn] = useState(false);
   // Something else picked: the reason the last try failed no longer applies.
   useEffect(() => setBookingError(null), [selection?.courtId, selection?.start, selection?.length, date]);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -1098,6 +1100,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           contact={contact}
           here={here}
           error={bookingError}
+          errorOwn={bookingErrorOwn}
           onClose={() => {
             // Escape or the ×: back to the time it was opened from (audit SYS-A9).
             focusAfter.current = { cell: cellOf(selection), queueToo: true };
@@ -1136,8 +1139,9 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
             setSelection(null);
             loadAvailability();
           }}
-          onError={(msg) => {
+          onError={(msg, own) => {
             setBookingError(msg);
+            setBookingErrorOwn(own === true);
             loadAvailability();
           }}
           takeFocus={formTakesFocus}
@@ -1170,6 +1174,7 @@ function BookingForm({
   contact = null,
   here,
   error = null,
+  errorOwn = false,
   onClose,
   court,
   date,
@@ -1240,7 +1245,10 @@ function BookingForm({
   /** The venue lets a promo code go with a concession price, where the code allows it (lib/discounts.ts). */
   codeWithConcession?: boolean;
   onBooked: (c: Confirmation) => void;
-  onError: (msg: string) => void;
+  /** `own`: a refusal the person puts right in the form, which is shown without the venue's number to call. */
+  onError: (msg: string, own?: boolean) => void;
+  /** The error shown is one the person puts right here (`onError`'s `own`). */
+  errorOwn?: boolean;
   /** True when the form was opened from the keyboard: it takes focus once, on opening, so the next Tab is inside it. */
   takeFocus?: React.MutableRefObject<boolean>;
   /** The venue's booking terms as the grid has read them, for the next form (B98). */
@@ -1652,7 +1660,7 @@ function BookingForm({
 
   async function send(extra: typeof counterExtra) {
     if (!atCounter && forIds.length === 0 && !meToo) {
-      onError(t("pbk.nobody"));
+      onError(t("pbk.nobody"), true);
       return;
     }
     if (counterPromo && (!proofAllowed || !promoAsked || !codeOk?.firstTime || withExtras === null)) {
@@ -2509,7 +2517,7 @@ function BookingForm({
               </Suspense>
             </span>
           )}
-          <VenueContact t={t} venue={venueName} contact={contact} className="mt-1 text-xs text-red-800" />
+          {!errorOwn && <VenueContact t={t} venue={venueName} contact={contact} className="mt-1 text-xs text-red-800" />}
         </div>
       )}
       {stopped && <StoppedBooking t={t} stopped={stopped.answer} link={stopped.link} />}

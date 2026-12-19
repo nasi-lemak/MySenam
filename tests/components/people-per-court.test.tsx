@@ -124,3 +124,30 @@ describe("naming people per court on a booking of several courts", () => {
     expect(posts[0].moreCourts).toBeUndefined();
   });
 });
+
+describe("a refusal the person puts right in the form", () => {
+  it("says what to do without sending them to call the venue; a refusal from the venue names its number", async () => {
+    render(
+      <LanguageProvider locale="en">
+        <BookingBoard venueId={1} venueName="Arena" contact={{ phone: "03-1234 5678", whatsapp: null }} sports={["badminton"]} dates={[DAY]} />
+      </LanguageProvider>
+    );
+    await act(async () => {});
+    await act(async () => within(screen.getByRole("table")).getAllByRole("button")[HOURS.length].click());
+    await settle();
+    // An account that books for others starts with nobody ticked: Book asks for somebody, here, with nothing to call about.
+    await act(async () => void fireEvent.submit(screen.getByTestId("booking-form")));
+    await settle();
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toMatch(/Tick at least one/i);
+    expect(alert.textContent).not.toContain("03-1234 5678");
+    expect(posts).toHaveLength(0);
+    // The venue's own refusal (the server's) still names its number.
+    await tick(/Aisha \(booked by you\)/);
+    await act(async () => void fireEvent.submit(screen.getByTestId("booking-form")));
+    await settle();
+    expect(posts).toHaveLength(1);
+    expect(screen.getByRole("alert").textContent).toContain("Stop here.");
+    expect(screen.getByRole("alert").textContent).toContain("03-1234 5678");
+  });
+});
