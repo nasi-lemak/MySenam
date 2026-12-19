@@ -42,7 +42,7 @@ for the owner.
 | EP6 | *Let it go*, leaving a game's waiting list and withdrawing a join request acted in one tap. | Fixed: they ask first. *No thanks* stays one tap. |
 | EP7 | The guest email field did not say what the email is for. | Fixed: it says the email gets the booking link back. |
 | EP8 | *See your waiting lists* did not go to them. | Fixed. |
-| EP9 | On the booking grid, a disabled cell says why only on hover. | Open: B265. |
+| EP9 | On the booking grid, a disabled cell says why only on hover. | Fixed (B265): a tapped cell says why in the page. |
 | EP10 | The door's self check-in allowed checking in before the waiver was ticked, and gave no way to buy a pass when there was none. | Fixed. |
 | EP11 | My Booking's *Sign in* lost the page. | Fixed: it returns here, and only to a safe address. |
 | EP12 | The split payer's form had unlabelled fields and English-only refusals. | Fixed: refusals now have codes and are said in the payer's language. |
@@ -66,7 +66,7 @@ for the owner.
 | ES8 | *Handed back RM X* acted in one tap. | Fixed: a dialog names the amount, the customer, the booking and the method. |
 | ES9 | Staff retype a customer's number to see their credit. | Open: B262. |
 | ES10 | The venue and the filters were lost on changing tab. | The venue is fixed by EO1 for most screens; four screens and the filters are open: B260, B263. |
-| ES11 | The cash-up and the payments to check are in tabs staff don't expect. | Proposed on the roadmap. |
+| ES11 | The cash-up and the payments to check are in tabs staff don't expect. | Built: *Cash-up* on *Today*, and a line for payments to check that opens them. |
 | ES12 | *and n more* on *Today* looked like a link but did nothing. | Fixed: it opens the list it counts. |
 | ES13 | *Cancel* on a booking row could be read as closing a menu. | Fixed: it reads *Cancel booking*. |
 | ES14 | Pressing Enter in a field of the walk-in sheet booked unpaid. | Fixed: only the button books. |
@@ -77,17 +77,17 @@ for the owner.
 | ID | Found | Now |
 | -- | ----- | --- |
 | EO1 | Each tab kept its own chosen venue, so two screens could show two branches. | Fixed: one venue in the address, shared by the tabs. Four screens are left out: B260. |
-| EO2 | The venue details page is long. | Proposed on the roadmap. |
+| EO2 | The venue details page is long. | Built: headed parts and a jump list. |
 | EO3 | A save's result appeared at the top of the page, far from the button pressed. | Fixed for venue details, the pin, closed days, courts and the door. Other editors use the banner, which now scrolls into view. |
 | EO4 | The guide's *Open* went to the right tab but not to the form. | Fixed: 27 steps name the form they need. |
 | EO5 | The go-live banner never said the venue needs a map pin, and its items were not links. | Fixed: they are buttons, and the hours step mentions the pin. |
-| EO6 | Unsaved edits were lost without a word on changing tab, venue or page. | Fixed for venue details, court rates and the cash-up count. Back and the other editors are open: B261. |
+| EO6 | Unsaved edits were lost without a word on changing tab, venue or page. | Fixed (B261): about forty editors and the browser's Back; switching inside two editors is open: B271. |
 | EO7 | Some editors save as they change and others with *Save*. | Proposed on the roadmap. |
-| EO8 | A court, or a branch still being set up, cannot be removed. | Proposed on the roadmap. |
+| EO8 | A court, or a branch still being set up, cannot be removed. | Built: a court is retired; a branch that sold nothing is removed (ADR 0118). |
 | EO9 | The door button did not say what it opens. | Fixed: it reads *Door code*, with a staffed or unmanned badge. |
 | EO10 | The set-up list and the go-live banner disagreed, and *Hide* hid the checklist for good. | Fixed: it folds to one line with *Show again*, and both read again when the page comes back into view. |
 | EO11 | Several tab names don't say what is in them. | Proposed on the roadmap. |
-| EO12 | Queues waiting on staff are folded inside their tabs. | Proposed on the roadmap. |
+| EO12 | Queues waiting on staff are folded inside their tabs. | Built: a line on *Today* for each queue with something waiting. |
 | EO13 | Small dead ends: first-run tab names were not buttons, closed days showed as stored dates, and the no-venues notice used another tab name. | Fixed. |
 
 ## Verified
