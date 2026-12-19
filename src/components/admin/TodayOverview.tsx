@@ -50,6 +50,7 @@ export function TodayOverview({
   collected,
   outstanding,
   onOpen,
+  onShowAll,
   onWalkIn,
 }: {
   date: string;
@@ -63,6 +64,8 @@ export function TodayOverview({
   outstanding: number;
   /** Pick a booking out in the day list and scroll to it. */
   onOpen: (code: string) => void;
+  /** "and n more": the day list narrowed to what that line counts (unpaid, not checked in), or the kit still out, brought into view. */
+  onShowAll?: (what: "unpaid" | "noshow" | "kit") => void;
   /** Open the staff booking sheet for a walk-in (components/admin/WalkInSheet.tsx), where the staff member works at a venue. */
   onWalkIn?: () => void;
 }) {
@@ -74,11 +77,14 @@ export function TodayOverview({
     ...(owedCount > 0 ? [{ key: "owed", label: t.plural("td.owed", owedCount), count: owedCount, target: "owed-refunds" }] : []),
   ];
   const line = (b: AdminBookingRow) => t("td.line", { code: b.code, court: b.courtName, time: formatMinute(b.startMin, t.locale) });
-  const actions: { key: string; title: string; items: { code: string; text: string }[] }[] = [
-    { key: "unpaid", title: t.plural("td.unpaidSoon", unpaidSoon.length), items: unpaidSoon.map((b) => ({ code: b.code, text: `${line(b)} · ${money(b.totalPrice)}` })) },
+  // What is due, as the day list's chip says it: the price less what was paid towards it already (a deposit, players' shares).
+  const due = (b: AdminBookingRow) => money(b.totalPrice - (b.sharesPaid ?? 0));
+  const lines: { key: "unpaid" | "noshow" | "kit"; title: string; items: { code: string; text: string }[] }[] = [
+    { key: "unpaid", title: t.plural("td.unpaidSoon", unpaidSoon.length), items: unpaidSoon.map((b) => ({ code: b.code, text: `${line(b)} · ${due(b)}` })) },
     { key: "noshow", title: t.plural("td.noShows", noShows.length), items: noShows.map((b) => ({ code: b.code, text: line(b) })) },
     { key: "kit", title: t.plural("td.kitOverdue", kitLate.length), items: kitLate.map((h) => ({ code: h.bookingCode, text: `${h.bookingCode} · ${h.courtName} · ${h.name}` })) },
-  ].filter((a) => a.items.length > 0);
+  ];
+  const actions = lines.filter((a) => a.items.length > 0);
   const nothing = decisions.length === 0 && actions.length === 0;
 
   return (
@@ -133,7 +139,14 @@ export function TodayOverview({
                           </li>
                         ))}
                       </ul>
-                      {a.items.length > SHOWN && <p className="text-xs text-slate-500">{t("td.more", { n: a.items.length - SHOWN })}</p>}
+                      {a.items.length > SHOWN &&
+                        (onShowAll ? (
+                          <Button variant="link" size="sm" className="text-left text-xs" onClick={() => onShowAll(a.key)} data-testid={`today-more-${a.key}`}>
+                            {t(a.key === "kit" ? "td.moreKit" : "td.moreList", { n: a.items.length - SHOWN })}
+                          </Button>
+                        ) : (
+                          <p className="text-xs text-slate-500">{t("td.more", { n: a.items.length - SHOWN })}</p>
+                        ))}
                     </div>
                   ))}
                 </div>

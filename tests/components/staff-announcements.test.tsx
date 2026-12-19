@@ -219,7 +219,7 @@ describe("a booking cancelled at the counter", () => {
     withAnnouncer(<BookingsTab venues={[{ id: 1, name: "Arena MySenam" }]} />);
     await settle();
     const row = [...screen.getByRole("table").querySelectorAll("tbody tr")].find((r) => r.textContent?.includes("MS-PAIDIN")) as HTMLElement;
-    await act(async () => within(row).getByText("Cancel").click());
+    await act(async () => within(row).getByText("Cancel booking").click());
     await act(async () => within(screen.getByTestId("cancel-panel")).getByText(label).click());
     await settle();
   }

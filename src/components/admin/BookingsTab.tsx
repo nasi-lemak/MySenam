@@ -48,6 +48,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { KitStillOut } from "./KitStillOut";
 import { DeskExtras } from "./DeskExtras";
 import { TodayOverview, TodayPlaceholder } from "./TodayOverview";
+import { goToTarget } from "./today-signals";
 import { FocusPanel } from "./FocusPanel";
 import { StaffDateWords } from "./StaffDateWords";
 import { bookedWords, WalkInSheet, type WalkInBooked } from "./WalkInSheet";
@@ -257,7 +258,8 @@ export function BookingsTab({
   const [collected, setCollected] = useState(0);
   const [outstanding, setOutstanding] = useState(0);
   // What went wrong, and on which booking: said beside the card or row whose control was pressed (`actingOn`), else above the list.
-  const [failure, setFailure] = useState<{ message: string; code: string | null } | null>(null);
+  // `fromLoad`: the day itself could not be read, which the next read that works takes away; anything else stays until staff act or dismiss it.
+  const [failure, setFailure] = useState<{ message: string; code: string | null; fromLoad?: true } | null>(null);
   const actingOn = useRef<string | null>(null);
   const setError = useCallback((message: string | null) => setFailure(message === null ? null : { message, code: actingOn.current }), []);
   const [busy, setBusy] = useState(false);
@@ -302,11 +304,13 @@ export function BookingsTab({
 
   // The latest day asked for: an answer for a day asked for earlier that arrives later is dropped,
   // so the list never shows one day's bookings under another day's heading.
+  // `quiet`: read again by itself (every minute, back on the tab, another panel's change), not by staff: a refusal
+  // shown stays until staff act or dismiss it, and only a failure to read the day goes once the day is read.
   const asked = useRef(0);
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ quiet = false }: { quiet?: boolean } = {}) => {
     const mine = ++asked.current;
     setBusy(true);
-    setError(null);
+    if (!quiet) setError(null);
     try {
       const res = await fetch(`/api/admin/bookings?date=${date}`, {
         cache: "no-store",
@@ -323,10 +327,11 @@ export function BookingsTab({
       setRevenue(data.revenue);
       setCollected(data.collected);
       setOutstanding(data.outstanding);
+      if (quiet) setFailure((f) => (f?.fromLoad ? null : f));
       loaded();
     } catch (err) {
       if (mine !== asked.current) return;
-      setError(err instanceof Error ? err.message : t("bk.loadFailed"));
+      setFailure({ message: err instanceof Error ? err.message : t("bk.loadFailed"), code: null, fromLoad: true });
       setBookings(null);
     } finally {
       if (mine === asked.current) setBusy(false);
@@ -334,7 +339,7 @@ export function BookingsTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `loaded` is stable
   }, [date, t]);
   // Read again every minute while it is on screen: online bookings, cancellations, check-ins and payments show (audit R8 X2-14).
-  const { updatedAt, loaded } = useAutoRefresh(load);
+  const { updatedAt, loaded } = useAutoRefresh(() => load({ quiet: true }));
 
   useEffect(() => {
     load();
@@ -868,8 +873,10 @@ export function BookingsTab({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ bookingId: b.id }),
     });
-    if (!res.ok) setError(t.err(await readJson(res), t("bk.recordFailed")));
-    load();
+    const refused = res.ok ? null : t.err(await readJson(res), t("bk.recordFailed"));
+    // Read again first: the refusal is said after, so the new list does not take it away.
+    await load();
+    if (refused) setError(refused);
   }
 
   /** Onto a company or school account (lib/accounts.ts), or off it again. */
@@ -895,7 +902,8 @@ export function BookingsTab({
         });
         if (why && why.trim().length >= 3) return charge(b, accountId, why.trim());
       }
-      setError(t.err(data, t("bk.accountFailed")));
+      await load();
+      return setError(t.err(data, t("bk.accountFailed")));
     }
     load();
   }
@@ -1180,6 +1188,16 @@ export function BookingsTab({
     dismissFailure: () => setFailure(null),
     togglePaid: (code: string, paid: boolean, via?: CounterMethod, expectedCounterCents?: number) => whilePending(`pay:${code}`, () => togglePaid(code, paid, via, expectedCounterCents)),
     toggleCheckIn: (code: string, out: boolean) => whilePending(`in:${code}`, () => toggleCheckIn(code, out)),
+    checkOut: async (b: AdminBookingRow) => {
+      const yes = await ask({
+        title: t("bk.checkOutQuestion", { name: b.name, code: b.code }),
+        body: t("bk.checkOutBody"),
+        confirmLabel: t("bk.checkOutGo"),
+        cancelLabel: t("c.neverMind"),
+        tone: "danger",
+      });
+      if (yes) await whilePending(`in:${b.code}`, () => toggleCheckIn(b.code, true));
+    },
     toggleNoShow: (code: string, noShow: boolean) => whilePending(`noshow:${code}`, () => toggleNoShow(code, noShow)),
     markPerson,
     openKit,
@@ -1242,6 +1260,19 @@ export function BookingsTab({
     } else setFound(code);
   };
 
+  /**
+   * *Today*'s "and n more": the day list narrowed to what that line counts (unpaid, or not checked in; every court and
+   * venue), brought into view with its filters; kit overdue goes to the kit still out.
+   */
+  const showAll = (what: "unpaid" | "noshow" | "kit") => {
+    setCourtFilter("");
+    setVenueFilter("");
+    if (what === "kit") return goToTarget("kit-still-out");
+    setOnlyUnpaid(what === "unpaid");
+    setOnlyNotIn(what === "noshow");
+    goToTarget("day-filters");
+  };
+
   /** Booked from the sheet: said and shown, and the day read again with the new booking picked out and scrolled to. */
   const walkInBooked = (b: WalkInBooked) => {
     setWalkIn(null);
@@ -1280,6 +1311,7 @@ export function BookingsTab({
             collected={collected}
             outstanding={outstanding}
             onOpen={openRow}
+            onShowAll={showAll}
             onWalkIn={venues.length > 0 ? () => setWalkIn("today") : undefined}
           />
         ) : (
@@ -1416,7 +1448,7 @@ export function BookingsTab({
       {walkIn === "list" && walkInSheet}
 
       {bookings && bookings.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="day-filters">
+        <div id="day-filters" className="flex scroll-mt-4 flex-wrap items-center gap-3 text-sm focus:outline-none" data-testid="day-filters">
           <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 pr-1 pointer-coarse:min-h-11">
             <input type="checkbox" className="h-5 w-5" checked={onlyUnpaid} onChange={(e) => setOnlyUnpaid(e.target.checked)} />
             {t("p8a.day.unpaid")}
@@ -1713,9 +1745,12 @@ export function BookingsTab({
         </FocusPanel>
       )}
 
-      <KitStillOut hires={venueFilter === "" ? kitOut : kitOut.filter((h) => String(h.venueId) === venueFilter)} now={readAt} onTakeBack={openReturn} />
+      <div id="kit-still-out" className="scroll-mt-4 focus:outline-none empty:hidden">
+        <KitStillOut hires={venueFilter === "" ? kitOut : kitOut.filter((h) => String(h.venueId) === venueFilter)} now={readAt} onTakeBack={openReturn} />
+      </div>
 
       {kit && kit.mode === "take" && (
+        <FocusPanel key={`kit-take-${kit.code}`} label={t("bk.handOverTitle", { kit: kit.courtName, code: kit.code })} onClose={() => setKit(null)} testId="kit-take-focus">
         <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3">
           <p className="text-sm font-semibold">{t("bk.handOverTitle", { kit: kit.courtName, code: kit.code })}</p>
           <p className="mt-0.5 text-xs text-slate-600">{t("bk.handOverHelp")}</p>
@@ -1756,9 +1791,11 @@ export function BookingsTab({
             </button>
           </div>
         </div>
+        </FocusPanel>
       )}
 
       {kit && kit.mode === "return" && (
+        <FocusPanel key={`kit-return-${kit.code}`} label={t("bk.takeBackTitle", { kit: kit.courtName, code: kit.code })} onClose={() => setKit(null)} testId="kit-return-focus">
         <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3">
           <p className="text-sm font-semibold">{t("bk.takeBackTitle", { kit: kit.courtName, code: kit.code })}</p>
           <p className="mt-0.5 text-xs text-slate-600">{t("bk.takeBackHelp", { amount: money(kit.deposit) })}</p>
@@ -1903,11 +1940,16 @@ export function BookingsTab({
             </button>
           </div>
         </div>
+        </FocusPanel>
       )}
 
       {error && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+        <div role="alert" className="flex items-start justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" data-testid="day-error">
+          <span>{error}</span>
+          {/* Read again by itself, the list keeps it: gone when staff act again, or dismiss it here. */}
+          <button type="button" onClick={() => setFailure(null)} aria-label={t("c.cancel")} className={`px-1 text-xs text-red-500 hover:text-red-700 ${STAFF_TAP}`}>
+            ✕
+          </button>
         </div>
       )}
 
@@ -2113,6 +2155,8 @@ interface Act {
   dismissFailure: () => void;
   togglePaid: (code: string, paid: boolean, via?: CounterMethod, expectedCounterCents?: number) => void;
   toggleCheckIn: (code: string, out: boolean) => void;
+  /** Checked out, once staff say yes: it cannot be taken back. */
+  checkOut: (b: AdminBookingRow) => void;
   toggleNoShow: (code: string, noShow: boolean) => void;
   markPerson: (code: string, placeId: number, mark: "arrived" | "no_show" | "clear") => void;
   openKit: (b: AdminBookingRow, mode: "take" | "return") => void;
@@ -2649,9 +2693,10 @@ function NoShowBadge({ b }: { b: AdminBookingRow }) {
   return (
     <span
       title={t.plural("bk.priorNoShows", b.priorNoShows)}
-      className="ml-1 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600"
+      className="ml-1 whitespace-nowrap rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600"
     >
-      ⚠ {b.priorNoShows}
+      <span aria-hidden="true">⚠ </span>
+      {t.plural("bk.noShowCount", b.priorNoShows)}
     </span>
   );
 }
@@ -2978,23 +3023,24 @@ function AttendanceChip({ b, act }: { b: AdminBookingRow; act: Act }) {
         )}
       </span>
     );
+  // Left: said, nothing to press (a check-out is once: lib/store.ts `checkOut`).
+  if (b.checkedInAt && b.checkedOutAt)
+    return (
+      <span title={t("bk.leftAt", { time: clock.time(b.checkedOutAt, b.venueId) })} className={`${CHIP} bg-slate-100 text-slate-600`}>
+        {t("bk.left", { time: clock.time(b.checkedOutAt, b.venueId) })}
+      </span>
+    );
+  // In: said as a status, and *Check out* beside it, asked first, since it cannot be taken back.
   if (b.checkedInAt)
     return (
-      <button
-        onClick={() => act.toggleCheckIn(b.code, !b.checkedOutAt)}
-        title={
-          b.checkedOutAt
-            ? t("bk.leftAt", { time: clock.time(b.checkedOutAt, b.venueId) })
-            : t("bk.arrived", { time: clock.time(b.checkedInAt, b.venueId) })
-        }
-        className={`${CHIP} ${
-          b.checkedOutAt
-            ? "bg-slate-100 text-slate-600"
-            : "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
-        }`}
-      >
-        {b.checkedOutAt ? t("bk.left", { time: clock.time(b.checkedOutAt, b.venueId) }) : t("bk.in", { time: clock.time(b.checkedInAt, b.venueId) })}
-      </button>
+      <span className="inline-flex flex-wrap items-center gap-1">
+        <span title={t("bk.arrived", { time: clock.time(b.checkedInAt, b.venueId) })} className={`${CHIP} bg-emerald-100 text-emerald-700`}>
+          {t("bk.in", { time: clock.time(b.checkedInAt, b.venueId) })}
+        </span>
+        <button type="button" onClick={() => act.checkOut(b)} title={t("bk.checkOutTitle")} className={`${CHIP} bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-100`}>
+          {t("bk.checkOut")}
+        </button>
+      </span>
     );
   // Unpaid, with something to take at the counter: in and paid (how, as staff say), or in and paid later, in one tap more.
   const owes = !b.recruitmentCheckout && b.paymentStatus !== "paid" && b.totalPrice > 0 && !b.holdUntil && !b.accountName;
@@ -3271,7 +3317,7 @@ function RowActions({ b, act }: { b: AdminBookingRow; act: Act }) {
         onClick={() => act.cancelBooking(b.code)}
         className={`inline-flex min-h-7 ${STAFF_TAP} items-center rounded-md border border-red-300 px-2.5 text-xs font-medium text-red-600 hover:bg-red-50`}
       >
-        {t("c.cancel")}
+        {t("bk.cancelBooking")}
       </button>
       {b.seriesCode && (
         <button

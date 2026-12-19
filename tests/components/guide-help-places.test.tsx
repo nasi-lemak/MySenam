@@ -43,7 +43,7 @@ describe("the cancel panel of a booking", () => {
     render(<BookingsTab />);
     await act(async () => {});
     expect(places()).toEqual([]);
-    await act(async () => screen.getAllByRole("button", { name: "Cancel" })[0].click());
+    await act(async () => screen.getAllByRole("button", { name: "Cancel booking" })[0].click());
     await screen.findByTestId("cancel-panel");
     expect(places(screen.getByTestId("cancel-panel"))).toEqual(["bookings.cancel"]);
     // Nothing is read until it is used, and then for that booking's venue.

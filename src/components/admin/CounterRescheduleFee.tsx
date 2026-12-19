@@ -26,7 +26,8 @@ export function CounterRescheduleFee({ booking, onDone }: { booking: Booking; on
   const [selected, setSelected] = useState("");
   const [quote, setQuote] = useState<MoveMoney | null>(null);
   const [expectedMoney, setExpectedMoney] = useState<RescheduleCounterQuote | null>(null);
-  const [via, setVia] = useState<CounterMethod>("cash");
+  // How the fee was taken (X1-2): asked each time, never assumed.
+  const [via, setVia] = useState<CounterMethod | "">("");
   const [received, setReceived] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,7 @@ export function CounterRescheduleFee({ booking, onDone }: { booking: Booking; on
     finally { setBusy(false); }
   }
   async function send(preview: boolean) {
-    if (!option || !source || (!preview && (!quote || !received || !expectedMoney))) return;
+    if (!option || !source || (!preview && (!quote || !received || !expectedMoney || !via))) return;
     setBusy(true); setError(null);
     try {
       const res = await fetch(endpoint, {
@@ -96,10 +97,10 @@ export function CounterRescheduleFee({ booking, onDone }: { booking: Booking; on
               {quote.refund && <p>{t.customer(quote.refund.how === "online" ? "mv67.refundOnline" : quote.refund.how === "credit" ? "mv67.refundCredit" : "mv67.refundCounter", { amount: money(quote.refund.amount), old: money(quote.oldPrice), new: money(quote.newPrice) })}</p>}
               <p className="font-semibold">{t.customer("resched.feeSeparate", { amount: money(quote.rescheduleFee ?? source.expectedCents / 100) })}</p>
               <label className="mt-2 flex flex-wrap items-center gap-2">{t("cxl.rescheduleFeeMethod")}
-                <select value={via} disabled={busy} className={input} onChange={(e) => { setVia(e.target.value as CounterMethod); setReceived(false); }}>{methods.map((m) => <option key={m} value={m}>{t(methodPhrases[m])}</option>)}</select>
+                <select value={via} disabled={busy} className={input} onChange={(e) => { setVia(e.target.value as CounterMethod | ""); setReceived(false); }}><option value="">{t("p8b.via.choose")}</option>{methods.map((m) => <option key={m} value={m}>{t(methodPhrases[m])}</option>)}</select>
               </label>
               <label className="mt-2 flex gap-2"><input type="checkbox" checked={received} disabled={busy} onChange={(e) => setReceived(e.target.checked)} />{t("cxl.rescheduleFeePaid")}</label>
-              <button type="button" className="mt-2 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50" disabled={busy || !received} onClick={() => void send(false)}>{t("cxl.rescheduleFeeConfirm")}</button>
+              <button type="button" className="mt-2 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50" disabled={busy || !received || !via} onClick={() => void send(false)}>{t("cxl.rescheduleFeeConfirm")}</button>
             </div>
           )}
         </>

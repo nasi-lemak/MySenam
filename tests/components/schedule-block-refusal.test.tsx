@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { ScheduleTab } from "../../src/components/admin/ScheduleTab";
+import { bookingsChanged } from "../../src/components/admin/place";
 
 /**
  * The court schedule over a booking (OPS-6, OPS-13; docs/features/venue-operations.md#blocking-time-on-the-court-schedule):
@@ -124,5 +125,49 @@ describe("the schedule's cells", () => {
   it("write the chosen day out beside the date field", async () => {
     await show();
     expect(screen.getAllByTestId("date-words")[0].getAttribute("data-words")).toMatch(/\d{4}$/);
+  });
+});
+
+describe("a blocked cell", () => {
+  const deletes = () => fetchMock.mock.calls.filter((c) => String(c[0]).startsWith("/api/admin/blocks") && c[1]?.method === "DELETE").map((c) => JSON.parse(String(c[1].body)));
+
+  it("says why it is blocked and releases it only from Release; Cancel leaves it blocked", async () => {
+    slots.courts[0].slots[2] = { minute: 1200, hour: 20, status: "blocked", booked: 0, blockReason: "Net repair" } as (typeof slots.courts)[0]["slots"][number];
+    try {
+      await show();
+      const cell = within(screen.getByRole("table")).getByRole("button", { name: "Court 7, 8:00 PM, blocked" });
+      await act(async () => fireEvent.click(cell));
+      const choice = screen.getByTestId("blocked-cell-choice");
+      expect(choice.textContent).toContain("Court 7, 8:00 PM: blocked (Net repair). Release it to put it back on sale?");
+      expect(deletes()).toEqual([]);
+      await act(async () => fireEvent.click(within(choice).getByRole("button", { name: "Cancel" })));
+      expect(screen.queryByTestId("blocked-cell-choice")).toBeNull();
+      expect(deletes()).toEqual([]);
+      await act(async () => fireEvent.click(cell));
+      await act(async () => fireEvent.click(within(screen.getByTestId("blocked-cell-choice")).getByRole("button", { name: "Release" })));
+      expect(deletes()).toEqual([{ courtId: 7, date: expect.any(String), hours: [20] }]);
+      expect(screen.queryByTestId("blocked-cell-choice")).toBeNull();
+    } finally {
+      slots.courts[0].slots[2] = { minute: 1200, hour: 20, status: "blocked", booked: 0 };
+    }
+  });
+
+  it("says when no reason was given", async () => {
+    await show();
+    await act(async () => fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Court 7, 8:00 PM, blocked" })));
+    expect(screen.getByTestId("blocked-cell-choice").textContent).toContain("Court 7, 8:00 PM: blocked, no reason given.");
+  });
+
+  it("keeps a refusal said when the schedule reads itself again", async () => {
+    blockAnswer = { status: 409, body: { error: "Booked at that time: MS-HELD01.", code: "BLOCKED_BY_BOOKINGS", bookings: ["MS-HELD01"] } };
+    await show();
+    await act(async () => fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Court 7, 6:00 PM, free" })));
+    await act(async () => fireEvent.click(within(screen.getByTestId("free-cell-choice")).getByRole("button", { name: "Block" })));
+    expect(screen.getByTestId("schedule-error").textContent).toContain("MS-HELD01");
+    await act(async () => {
+      bookingsChanged();
+    });
+    await act(async () => {});
+    expect(screen.getByTestId("schedule-error").textContent).toContain("MS-HELD01");
   });
 });

@@ -1777,6 +1777,7 @@ function Manage({
                       paid={e.paid}
                       paidLabel={t("tn.paidMark")}
                       unpaidLabel={t("tn.unpaidMark")}
+                      unpaidQuestion={t("tn.feeUnpaidConfirm", { name: e.name })}
                       onPaid={(via) => void post(`${base}/entries/${e.id}`, { paid: true, via })}
                       onUnpaid={() => void post(`${base}/entries/${e.id}`, { paid: false })}
                       className={small}

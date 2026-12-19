@@ -197,7 +197,7 @@ describe("money at the counter", () => {
 
     await s.step(desk, "cancels the cash booking when the customer rings: told it was paid RM20 in cash today and the venue's terms, hands RM20 back from the till", async () => {
       await dayList(desk, first.date);
-      await rowAction(rowOf(desk, cashBooking), "Cancel");
+      await rowAction(rowOf(desk, cashBooking), "Cancel booking");
       const panel = desk.page.getByTestId("cancel-panel");
       await panel.getByText(`Cancel booking ${cashBooking}`).waitFor();
       await panel.getByText(/^Paid RM20 by Cash on /).waitFor();
@@ -291,7 +291,7 @@ describe("money at the counter", () => {
     await s.step(desk, "cancels the booking for the customer later: only the RM15 left is handed back", async () => {
       await desk.page.reload();
       await dayList(desk, slot.date);
-      await rowAction(rowOf(desk, code), "Cancel");
+      await rowAction(rowOf(desk, code), "Cancel booking");
       const panel = desk.page.getByTestId("cancel-panel");
       await panel.getByRole("button", { name: "Hand RM15 back from the till (Cash)" }).click();
       await desk.page.getByText(`Booking ${code} cancelled. Hand RM15 back from the till.`).waitFor();
@@ -524,7 +524,7 @@ describe.skipIf(!serverLog)("links the app emails, round 8", () => {
     await s.step(desk, "cancels one booking at the counter for the customer, who rang", async () => {
       await staffSignIn(desk, club.desk.email);
       await dayList(desk, one.date);
-      await rowAction(rowOf(desk, byPhone), "Cancel");
+      await rowAction(rowOf(desk, byPhone), "Cancel booking");
       await desk.page.getByTestId("cancel-panel").getByRole("button", { name: "Cancel the booking" }).click();
       await desk.page.getByText(`Booking ${byPhone} cancelled.`).waitFor();
     });

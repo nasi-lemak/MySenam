@@ -31,8 +31,12 @@ interface Scanned {
   startMin: number;
   endMin: number;
   totalPrice: number;
+  /** Paid towards it already (a deposit, players' shares): what is due is the price less this. */
+  sharesPaid?: number;
   paymentStatus: string;
 }
+/** What is still to take at the counter, as the day list's chip says it. */
+const dueOf = (b: Scanned) => Math.round((b.totalPrice - (b.sharesPaid ?? 0)) * 100) / 100;
 interface Arrival {
   at: string;
   source: string;
@@ -232,11 +236,13 @@ export function QrCheckIn({ onClose, onCheckedIn }: { onClose: () => void; onChe
   async function takePayment(code: string, via: CounterMethod) {
     if (outcome?.kind !== "ok") return;
     setPaying(true);
+    // The amount shown, as the day list sends it: paid towards since (a share, a deposit), the server says what is due now.
+    const expectedCounterCents = Math.round(dueOf(outcome.booking) * 100) || undefined;
     try {
       const res = await fetch("/api/admin/payments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, paid: true, via }),
+        body: JSON.stringify({ code, paid: true, via, expectedCounterCents }),
       });
       const data = await readJson(res);
       if (!live.current) return;
@@ -322,14 +328,14 @@ export function QrCheckIn({ onClose, onCheckedIn }: { onClose: () => void; onChe
               <p className="text-base font-bold">✓ {t("qr.ok")}</p>
               <p className="mt-0.5 font-medium">{t("qr.line", { name: outcome.booking.name, court: outcome.booking.courtName, time: when(outcome.booking) })}</p>
               <p className="font-mono text-xs">{outcome.booking.code}</p>
-              {outcome.booking.paymentStatus === "paid" || outcome.booking.totalPrice <= 0 ? (
+              {outcome.booking.paymentStatus === "paid" || dueOf(outcome.booking) <= 0 ? (
                 <p className="mt-1 text-sm">
                   {t("qr.paid")}
                   {outcome.paidBy ? ` · ${t("qr.paidBy", { via: t(`bk.via.${outcome.paidBy}` as StaffPhrase) })}` : ""}
                 </p>
               ) : (
                 <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900" data-testid="qr-unpaid">
-                  <p className="text-sm font-semibold">{t("qr.toPay", { amount: money(outcome.booking.totalPrice) })}</p>
+                  <p className="text-sm font-semibold">{t("qr.toPay", { amount: money(dueOf(outcome.booking)) })}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm">
                     <span>{t("qr.takeBy")}</span>
                     {COUNTER_METHODS.map((m) => (

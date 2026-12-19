@@ -95,6 +95,38 @@ describe("Today", () => {
     expect(screen.getByTestId("today-numbers").textContent).toContain("RM40");
   });
 
+  it("says what is still due on an unpaid booking, not its whole price, as the day list's chip does", async () => {
+    day = { bookings: [{ ...soon, sharesPaid: 5 }, late, later], owed: [] };
+    await show();
+    const now = screen.getByTestId("today-now");
+    expect(now.textContent).toContain("MS-SOON01 · Court 1 · 6:00 PM · RM15");
+    expect(now.textContent).not.toContain("RM20");
+  });
+
+  it("makes \"and n more\" narrow the day list to what that line counts, every court and venue, with the list brought into view", async () => {
+    const unpaidSoon = Array.from({ length: 7 }, (_, i) => ({ ...soon, id: 10 + i, code: `MS-SOON1${i}`, checkedInAt: iso(-HOUR) }));
+    day = { bookings: [...unpaidSoon, late, later], owed: [] };
+    await show();
+    const more = screen.getByTestId("today-more-unpaid");
+    expect(more.tagName).toBe("BUTTON");
+    expect(more.textContent).toBe("and 2 more: show them in the list");
+    const filters = screen.getByTestId("day-filters");
+    const [onlyUnpaid, onlyNotIn] = within(filters).getAllByRole("checkbox") as HTMLInputElement[];
+    // Another filter on before: the line's own replaces it.
+    await act(async () => fireEvent.click(onlyNotIn));
+    expect(onlyNotIn.checked).toBe(true);
+    (filters.scrollIntoView as ReturnType<typeof vi.fn>).mockClear();
+    await act(async () => fireEvent.click(more));
+    expect(onlyUnpaid.checked).toBe(true);
+    expect(onlyNotIn.checked).toBe(false);
+    expect(filters.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(filters);
+    // The list shows the seven unpaid, and not the paid booking.
+    const rows = [...screen.getByRole("table").querySelectorAll("tbody tr")].map((r) => r.textContent ?? "");
+    expect(rows.filter((r) => r.includes("MS-SOON1"))).toHaveLength(7);
+    expect(rows.some((r) => r.includes("MS-LATE01"))).toBe(false);
+  });
+
   it("lists what the panels say needs a decision, and takes the focus to its rows", async () => {
     reportToday({ key: "approvals:1", label: "2 applications to approve", count: 2, target: "approvals-waiting-1" });
     const rows = document.createElement("div");

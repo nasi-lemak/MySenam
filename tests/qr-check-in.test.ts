@@ -95,7 +95,7 @@ describe("scanning a customer's QR code", () => {
     const res = await post(staff, { token: b.checkInToken, via: "scan" });
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.scanned).toMatchObject({ code: b.code, name: b.name, courtName: "Gym floor", paymentStatus: "unpaid" });
+    expect(body.scanned).toMatchObject({ code: b.code, name: b.name, courtName: "Gym floor", paymentStatus: "unpaid", sharesPaid: 0 });
     expect(body.arrival).toMatchObject({ source: "desk", byName: staff.name, via: "scan" });
     expect(await row(b.id)).toEqual([expect.objectContaining({ source: "desk", checked_in_by_admin_id: staff.id, checked_in_by_name: staff.name, verified_via: "scan" })]);
     const log = await listActivity([venueA], { bookingCode: b.code });
@@ -116,6 +116,15 @@ describe("scanning a customer's QR code", () => {
     expect(res.status).toBe(200);
     expect(await row(b.id)).toEqual([expect.objectContaining({ verified_via: "code", checked_in_by_name: staff.name })]);
     expect((await listActivity([venueA], { bookingCode: b.code })).find((a) => a.action === "checkin.verified")?.detail).toBe("Typed the booking code into the scanner");
+  });
+
+  it("says what was paid towards the booking already, so the scanner shows what is due, not the whole price", async () => {
+    const b = await booking(11);
+    // A player's share (or a deposit) paid online before they came.
+    await getDb().prepare("UPDATE bookings SET shares_paid = ? WHERE id = ?").run(3, b.id);
+    const res = await post(staff, { code: b.code, via: "code" });
+    expect(res.status).toBe(200);
+    expect((await res.json()).scanned).toMatchObject({ code: b.code, totalPrice: b.totalPrice, sharesPaid: 3, paymentStatus: "unpaid" });
   });
 
   it("two scans at the same moment check in once: one checked in, the other told it is in already", async () => {

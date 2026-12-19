@@ -116,3 +116,27 @@ describe("kit still out", () => {
     expect(screen.getAllByRole("button", { name: "overdue · RM40" }).length).toBeGreaterThan(0);
   });
 });
+
+describe("the hand-over and take-back panels", () => {
+  it("open in view with the focus in them, wherever the button pressed was, and close on Escape (OPS-5)", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    await show();
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "hand out" })[0]);
+    });
+    const take = screen.getByRole("region", { name: "Hand Single kayak over on MS-THREE4" });
+    expect(document.activeElement).toBe(take);
+    expect(take.scrollIntoView).toHaveBeenCalled();
+    await act(async () => fireEvent.keyDown(take, { key: "Escape" }));
+    expect(screen.queryByRole("region", { name: "Hand Single kayak over on MS-THREE4" })).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Take back Single kayak on MS-OLD001" }));
+    });
+    const back = screen.getByRole("region", { name: "Take Single kayak back in on MS-OLD001" });
+    expect(document.activeElement).toBe(back);
+    expect(back.scrollIntoView).toHaveBeenCalled();
+    await act(async () => fireEvent.keyDown(back, { key: "Escape" }));
+    expect(screen.queryByRole("region", { name: "Take Single kayak back in on MS-OLD001" })).toBeNull();
+  });
+});

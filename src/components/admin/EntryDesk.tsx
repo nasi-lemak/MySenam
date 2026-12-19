@@ -36,7 +36,8 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [people, setPeople] = useState<Person[] | null>(null);
-  const [via, setVia] = useState<CounterMethod>("cash");
+  // How a paid walk-in's money was taken (X1-2): asked each time, never assumed.
+  const [via, setVia] = useState<CounterMethod | "">("");
   const [waiver, setWaiver] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +80,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
     ]);
   }
 
-  async function admit(person: Person, by: { by: "membership" } | { by: "travel" } | { by: "pass"; passId: number } | { by: "walk_in"; via: CounterMethod }) {
+  async function admit(person: Person, by: { by: "membership" } | { by: "travel" } | { by: "pass"; passId: number } | { by: "walk_in"; via?: CounterMethod }) {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -113,6 +114,7 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
       setPhone("");
       setName("");
       setWaiver(false);
+      setVia("");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("nbk.desk.failed"));
@@ -193,7 +195,8 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
             <label className="flex items-center gap-1">
               {t("nbk.desk.via")}
-              <select value={via} onChange={(e) => setVia(e.target.value as CounterMethod)} className="rounded border border-slate-300 px-1 py-0.5">
+              <select value={via} onChange={(e) => setVia(e.target.value as CounterMethod | "")} className="rounded border border-slate-300 px-1 py-0.5">
+                <option value="">{t("p8b.via.choose")}</option>
                 {COUNTER_METHODS.map((m) => (
                   <option key={m} value={m}>
                     {t(`c.via.${m}`)}
@@ -244,7 +247,13 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
                       </button>
                     ))}
                     {o.walkIn !== null && (
-                      <button type="button" disabled={busy} onClick={() => void admit(p, { by: "walk_in", via })} className={button}>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        // A price to take: how it was paid is said first. Free: nothing is taken, so nothing is asked.
+                        onClick={() => ((o.walkIn ?? 0) > 0 && !via ? setError(t("p8b.via.say")) : void admit(p, { by: "walk_in", ...(via ? { via } : {}) }))}
+                        className={button}
+                      >
                         {t("nbk.desk.admit")}: {o.walkIn > 0 ? t("nbk.desk.walkIn", { price: money(o.walkIn) }) : t("nbk.desk.walkInFree")}
                       </button>
                     )}

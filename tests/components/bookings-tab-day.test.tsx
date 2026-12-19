@@ -116,7 +116,7 @@ describe("the day list", () => {
     await show();
     const menu = rowOf("MS-PAIDIN").querySelector("details")!;
     expect(within(menu).getByText(/Actions/)).toBeTruthy();
-    for (const name of ["Move", "Correct details", "Cancel"]) expect(within(menu).getByText(name)).toBeTruthy();
+    for (const name of ["Move", "Correct details", "Cancel booking"]) expect(within(menu).getByText(name)).toBeTruthy();
     expect(within(rowOf("MS-WEEKLY")).getByText("Cancel weeks of the series")).toBeTruthy();
     expect(document.getElementById("day-sheet")).toBeTruthy();
     await act(async () => screen.getByText("Print day sheet").click());
@@ -149,7 +149,7 @@ describe("cancelling a paid booking", () => {
   it("shows what was paid and the venue's terms, then cancels as chosen on the amount shown", async () => {
     answers["POST /api/admin/bookings/cancel preview"] = { preview };
     await show();
-    await act(async () => within(rowOf("MS-PAIDIN")).getByText("Cancel").click());
+    await act(async () => within(rowOf("MS-PAIDIN")).getByText("Cancel booking").click());
     const panel = screen.getByTestId("cancel-panel");
     expect(panel.textContent).toContain("Paid RM20 by Cash");
     expect(panel.textContent).toContain("leaves the venue 50%");
@@ -165,7 +165,7 @@ describe("cancelling a paid booking", () => {
   it("tells the front desk a counter payment from an earlier day is a manager's, and offers no refund", async () => {
     answers["POST /api/admin/bookings/cancel preview"] = { preview: { ...preview, managerOnly: true, late: false, keptPercent: null, options: preview.options.slice(0, 2) } };
     await show();
-    await act(async () => within(rowOf("MS-PAIDIN")).getByText("Cancel").click());
+    await act(async () => within(rowOf("MS-PAIDIN")).getByText("Cancel booking").click());
     const panel = screen.getByTestId("cancel-panel");
     expect(panel.textContent).toContain("only a manager can give it back");
     expect((within(panel).getByText("Hand RM20 back from the till (Cash)") as HTMLButtonElement).disabled).toBe(true);

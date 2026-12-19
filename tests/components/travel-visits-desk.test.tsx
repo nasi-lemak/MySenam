@@ -85,6 +85,22 @@ describe("a member on a trip, at the desk", () => {
   });
 });
 
+describe("a walk-in at the desk", () => {
+  it("asks how a paid walk-in was paid before admitting them, with nothing chosen to begin with (X1-2)", async () => {
+    await lookUp();
+    const method = screen.getByRole("combobox", { name: "Paid by" }) as HTMLSelectElement;
+    expect(method.value).toBe("");
+    const walkIn = screen.getByRole("button", { name: /RM15/ });
+    await act(async () => fireEvent.click(walkIn));
+    expect(posts.filter((p) => p.url === "/api/admin/entries")).toEqual([]);
+    expect(screen.getByText("Say how it was paid: cash, QR, transfer or card.")).toBeTruthy();
+    fireEvent.change(method, { target: { value: "qr" } });
+    await act(async () => fireEvent.click(walkIn));
+    await settle();
+    expect(posts.find((p) => p.url === "/api/admin/entries")!.body).toMatchObject({ by: "walk_in", via: "qr" });
+  });
+});
+
 describe("taking part", () => {
   it("a manager takes part with a number of days a month, and sees this month's counts", async () => {
     render(<TravelVisits venueId={9} />);

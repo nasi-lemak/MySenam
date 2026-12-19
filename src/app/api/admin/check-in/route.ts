@@ -150,17 +150,31 @@ async function bookingIdOf(code: string): Promise<number | null> {
   return row?.id ?? null;
 }
 
-/** What the scanner shows of a booking: whose, where, when, and what is still to pay. */
-async function scannedBooking(code: string): Promise<{ code: string; name: string; courtName: string; date: string; startMin: number; endMin: number; totalPrice: number; paymentStatus: string; players: number | null } | null> {
+/**
+ * What the scanner shows of a booking: whose, where, when, and what is still to pay: its price less what was paid
+ * towards it already (`sharesPaid`: a deposit, players' shares), as the day list says it and `setPaymentStatus` checks it.
+ */
+async function scannedBooking(code: string): Promise<{ code: string; name: string; courtName: string; date: string; startMin: number; endMin: number; totalPrice: number; sharesPaid: number; paymentStatus: string; players: number | null } | null> {
   const row = (await getDb()
     .prepare(
-      "SELECT b.code, b.name, c.name AS court_name, b.date, b.start_min, b.end_min, b.total_price, b.payment_status, b.players FROM bookings b JOIN courts c ON c.id = b.court_id WHERE UPPER(b.code) = UPPER(?)"
+      "SELECT b.code, b.name, c.name AS court_name, b.date, b.start_min, b.end_min, b.total_price, b.shares_paid, b.payment_status, b.players FROM bookings b JOIN courts c ON c.id = b.court_id WHERE UPPER(b.code) = UPPER(?)"
     )
     .get(code.trim())) as
-    | { code: string; name: string; court_name: string; date: string; start_min: number; end_min: number; total_price: number; payment_status: string; players: number | null }
+    | { code: string; name: string; court_name: string; date: string; start_min: number; end_min: number; total_price: number; shares_paid: number | null; payment_status: string; players: number | null }
     | undefined;
   if (!row) return null;
-  return { code: row.code, name: row.name, courtName: row.court_name, date: row.date, startMin: Number(row.start_min), endMin: Number(row.end_min), totalPrice: Number(row.total_price), paymentStatus: row.payment_status, players: row.players };
+  return {
+    code: row.code,
+    name: row.name,
+    courtName: row.court_name,
+    date: row.date,
+    startMin: Number(row.start_min),
+    endMin: Number(row.end_min),
+    totalPrice: Number(row.total_price),
+    sharesPaid: Number(row.shares_paid ?? 0),
+    paymentStatus: row.payment_status,
+    players: row.players,
+  };
 }
 
 /** Did the customer check this booking in themselves, with staff yet to confirm it? */

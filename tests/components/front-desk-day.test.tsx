@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { BookingsTab } from "../../src/components/admin/BookingsTab";
 import { ScheduleTab } from "../../src/components/admin/ScheduleTab";
+import { bookingsChanged } from "../../src/components/admin/place";
 
 /**
  * The front desk on a busy evening (docs/features/venue-operations.md#the-day-list):
@@ -356,5 +357,119 @@ describe("a booked cell on the schedule", () => {
     expect(address.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(popped).toHaveBeenCalled();
     window.removeEventListener("popstate", popped);
+  });
+});
+
+describe("a refusal stays until staff act on it", () => {
+  // The list reads itself again every minute, back on the tab, and when another panel changes bookings (useAutoRefresh).
+  const readAgain = async () => {
+    await act(async () => {
+      bookingsChanged();
+    });
+    await act(async () => {});
+  };
+
+  it("keeps a refusal beside the booking when the list reads itself again, until it is dismissed", async () => {
+    answers["POST /api/admin/check-in"] = [{ ok: false, body: { error: "Too early to check in." } }];
+    await show();
+    await act(async () => within(rowOf("MS-PAIDUP")).getByText("check in").click());
+    const reads = fetchMock.mock.calls.filter((c) => String(c[0]).startsWith("/api/admin/bookings?")).length;
+    await readAgain();
+    expect(fetchMock.mock.calls.filter((c) => String(c[0]).startsWith("/api/admin/bookings?")).length).toBeGreaterThan(reads);
+    expect(within(panelRow("MS-PAIDUP")!).getByRole("alert").textContent).toContain("Too early to check in.");
+    await act(async () => within(panelRow("MS-PAIDUP")!).getByLabelText("Cancel").click());
+    expect(panelRow("MS-PAIDUP")).toBeNull();
+  });
+
+  it("shows a paper waiver refused, though the list is read again after it, and keeps it through a refresh", async () => {
+    answers["POST /api/admin/waiver/sign"] = [{ ok: false, body: { error: "This venue asks for no waiver." } }];
+    await show();
+    await act(async () => within(rowOf("MS-PAIDUP")).getByText(/No waiver yet/).click());
+    await act(async () => within(screen.getByRole("dialog")).getByRole("button", { name: "Yes, signed on paper" }).click());
+    await act(async () => {});
+    expect(within(panelRow("MS-PAIDUP")!).getByRole("alert").textContent).toContain("This venue asks for no waiver.");
+    await readAgain();
+    expect(within(panelRow("MS-PAIDUP")!).getByRole("alert").textContent).toContain("This venue asks for no waiver.");
+  });
+
+  it("shows a refusal to take a booking off its account, though the list is read again after it", async () => {
+    listed = [{ ...unpaid, accountName: "Sekolah Seri", invoiced: false }];
+    answers["POST /api/admin/accounts/charge"] = [{ ok: false, body: { error: "It is on an invoice already." } }];
+    await show();
+    await act(async () => within(rowOf("MS-UNPAID")).getByLabelText("Take it off the account").click());
+    await act(async () => {});
+    expect(within(panelRow("MS-UNPAID")!).getByRole("alert").textContent).toContain("It is on an invoice already.");
+  });
+
+  it("says a day that could not be read above the list, with a way to dismiss it, and takes it away once the day reads again", async () => {
+    answers["GET /api/admin/bookings"] = [{ ok: true, body: { bookings: listed, revenue: 40, collected: 20, outstanding: 20 } }, { ok: false, body: { error: "The server did not answer." } }];
+    await show();
+    await readAgain();
+    expect(screen.getByTestId("day-error").textContent).toContain("The server did not answer.");
+    expect(within(screen.getByTestId("day-error")).getByLabelText("Cancel")).toBeTruthy();
+    await readAgain();
+    expect(screen.queryByTestId("day-error")).toBeNull();
+  });
+
+  it("keeps a refusal said above the list (money owed back) through a refresh, until it is dismissed", async () => {
+    const owedRow = { id: 7, bookingId: 1, bookingCode: "MS-GONE07", name: "Siti", date: "2026-10-29", startMin: 1080, amount: 20, via: "cash", cause: "closure", owedSince: "2026-10-29 10:00:00", managerOnly: false, byCustomer: false, account: null };
+    const day = { bookings: listed, owed: [owedRow], revenue: 40, collected: 20, outstanding: 20 };
+    answers["GET /api/admin/bookings"] = [{ body: day }, { body: day }];
+    answers["POST /api/admin/bookings/owed"] = [{ ok: false, body: { error: "Only a manager hands this back." } }];
+    await show();
+    await act(async () => within(screen.getByTestId("owed")).getByRole("button", { name: "Handed back RM20" }).click());
+    await act(async () => within(screen.getByRole("dialog")).getByRole("button", { name: "Yes, handed back" }).click());
+    await act(async () => {});
+    expect(screen.getByTestId("day-error").textContent).toContain("Only a manager hands this back.");
+    await readAgain();
+    expect(screen.getByTestId("day-error").textContent).toContain("Only a manager hands this back.");
+    await act(async () => within(screen.getByTestId("day-error")).getByLabelText("Cancel").click());
+    expect(screen.queryByTestId("day-error")).toBeNull();
+  });
+});
+
+describe("checking a customer out", () => {
+  const inAt = "2026-10-30T10:02:00Z";
+
+  it("says in as a status, and checks out only from Check out, once staff say yes", async () => {
+    listed = [{ ...paid, checkedInAt: inAt }];
+    await show();
+    const row = rowOf("MS-PAIDUP");
+    const status = within(row).getByText(/^in /);
+    expect(status.tagName).toBe("SPAN");
+    expect(status.closest("button")).toBeNull();
+    await act(async () => fireEvent.click(status));
+    expect(posts()).toHaveLength(0);
+    await act(async () => within(row).getByRole("button", { name: "check out" }).click());
+    let dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Check Priya Devi out of MS-PAIDUP?");
+    expect(dialog.textContent).toContain("It cannot be taken back.");
+    await act(async () => within(dialog).getByRole("button", { name: "Never mind" }).click());
+    expect(posts()).toHaveLength(0);
+    await act(async () => within(row).getByRole("button", { name: "check out" }).click());
+    dialog = screen.getByRole("dialog");
+    await act(async () => within(dialog).getByRole("button", { name: "Check out" }).click());
+    expect(posts()).toEqual([{ url: "/api/admin/check-in", body: { code: "MS-PAIDUP", out: true } }]);
+  });
+
+  it("says left as a status with nothing to press, on the card and the row", async () => {
+    listed = [{ ...paid, checkedInAt: inAt, checkedOutAt: "2026-10-30T11:00:00Z" }];
+    await show();
+    const card = [...screen.getByRole("list").querySelectorAll(":scope > li")].find((l) => l.textContent?.includes("MS-PAIDUP")) as HTMLElement;
+    for (const where of [rowOf("MS-PAIDUP"), card]) {
+      const left = within(where).getByText(/^left /);
+      expect(left.closest("button")).toBeNull();
+      expect(within(where).queryByRole("button", { name: "check out" })).toBeNull();
+    }
+  });
+});
+
+describe("a customer's no-shows before", () => {
+  it("are said in words with the count, not a bare number", async () => {
+    listed = [{ ...paid, priorNoShows: 2 }, { ...unpaid, priorNoShows: 1 }];
+    await show();
+    expect(within(rowOf("MS-PAIDUP")).getByText("2 no-shows")).toBeTruthy();
+    expect(within(rowOf("MS-UNPAID")).getByText("1 no-show")).toBeTruthy();
+    expect(within(rowOf("MS-PAIDUP")).getByTitle("2 previous no-shows")).toBeTruthy();
   });
 });

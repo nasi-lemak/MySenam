@@ -93,6 +93,11 @@ describe("a pass or a membership sold at the counter and cancelled with a refund
     await act(async () => {
       fireEvent.click(within(box).getByRole("button", { name: "Handed back RM100" }));
     });
+    // Asked first, naming the amount, to whom and for what.
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe("Hand RM100 back to Aisyah for Ten PX12?");
+    expect(posts("/api/admin/bookings/owed")).toEqual([]);
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Yes, handed back" })));
     expect(posts("/api/admin/bookings/owed")).toEqual([{ id: 5, kind: "entry_fee", outcome: "back" }]);
     expect(screen.getByText(/RM100 handed back to Aisyah/)).toBeTruthy();
     // The entry fee is in its own panel, as before.

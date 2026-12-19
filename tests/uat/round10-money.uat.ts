@@ -625,6 +625,9 @@ describe("cancelling a membership with the unused months back", () => {
     await s.step(manager, "hands the RM250 back from the till when she comes: it leaves the list and the cash-up counts the credit note under her name", async () => {
       const owed = mp.getByTestId("owed-sales");
       await owed.locator("li").filter({ hasText: code }).getByRole("button", { name: "Handed back RM250" }).click();
+      // A payout on the record: asked first, naming the amount and to whom.
+      const ask = mp.getByRole("dialog").filter({ hasText: "Hand RM250 back to Member Tester for" });
+      await ask.getByRole("button", { name: "Yes, handed back" }).click();
       await mp.getByText("RM250 handed back to Member Tester. It is recorded, with your name.").waitFor();
       await gone(mp.getByTestId("owed-sales").locator("li").filter({ hasText: code }));
       await tab(mp, "Credit & passes");

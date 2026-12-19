@@ -484,6 +484,7 @@ function Manage({
                             paid={place.paid}
                             paidLabel={`✓ ${t("lg.paid")}`}
                             unpaidLabel={t("p8b.lg.markPaid")}
+                            unpaidQuestion={t("lg.feeUnpaidConfirm", { name: names.get(s.entryId) ?? "" })}
                             onPaid={(via) => void post(`${base}/places/${place.id}`, { paid: true, via })}
                             onUnpaid={() => void post(`${base}/places/${place.id}`, { paid: false })}
                             className="rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-600"
