@@ -98,6 +98,8 @@ interface Result {
   link?: string;
   /** The roles supervising it, where the activity asks for somebody on shift: the role, never the person (lib/rosters.ts). */
   supervisedBy?: { key: string; name: string }[];
+  /** A week of a weekly booking: which of how many (lib/my-booking-view.ts). */
+  seriesWeek?: { week: number; of: number } | null;
 }
 
 /** The customer dictionary's words for the roles a venue starts with; a role of its own is shown as the venue named it. */
@@ -826,7 +828,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               // What it is: the class and its room, the lesson with its coach, or the court (FAM-10).
               [result.classTitle || result.coachName ? t("bw.what") : t("mine.court"), bookingWhat(t, { ...b, courtName: result.court.name, classTitle: result.classTitle ?? null, coachName: result.coachName ?? null })],
               ...((b.players ?? 1) > 1 ? [[t("done.players"), String(b.players)]] : []),
-              [t("mine.date"), shortDate(b.date, t.locale, true)],
+              [t("mine.date"), result.seriesWeek ? `${shortDate(b.date, t.locale, true)} · ${t("mine.seriesWeek", { n: result.seriesWeek.week, of: result.seriesWeek.of })}` : shortDate(b.date, t.locale, true)],
               [t("mine.time"), displayClockRange(b.startHour * 60, b.endHour * 60)],
               // Who takes part, where the booking is for somebody else (a child; ADR 0023).
               [t("mine.bookedBy"), b.participantName ? `${b.name} · ${t("guard.forLine", { name: b.participantName })}` : b.name],
@@ -850,7 +852,10 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                     : b.paidVia === "pass" || b.paidVia === "credit"
                       ? `${t("mine.paid", { amount: b.totalPrice })} · ${t(b.paidVia === "pass" ? "bw.paid.pass" : "bw.paid.credit")}`
                       : t("mine.paid", { amount: b.totalPrice })
-                  : t("mine.unpaid", { amount: b.totalPrice }),
+                  // Cancelled and never paid: nothing is owed, so no "pay at counter" (B311).
+                  : b.status === "cancelled"
+                    ? t("mine.nothingOwed")
+                    : t("mine.unpaid", { amount: b.totalPrice }),
               ],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-4">
@@ -901,23 +906,6 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           )}
           {ownBooking?.whoOwes && (ownBooking.whoOwes.list || b.status === "confirmed") && (
             <WhoOwesYou key={b.id} bookingId={b.id} initial={ownBooking.whoOwes} />
-          )}
-          {ownBooking && b.seriesCode && b.status === "confirmed" && (
-            <div className="mt-3" data-testid="booking-series-management">
-              <SeriesCancelControl
-                t={t}
-                seriesCode={b.seriesCode}
-                phone={ownBooking.phone}
-                open={seriesOpen}
-                onOpen={() => setSeriesOpen(true)}
-                onClose={() => setSeriesOpen(false)}
-                onDone={(notice) => {
-                  setSeriesNotice(notice);
-                  backToList();
-                  void refreshMine();
-                }}
-              />
-            </div>
           )}
           {/* A weekly booking ending soon: renewed in one step, as a new weekly booking (components/SeriesRenew.tsx). */}
           {b.seriesCode && b.classId === null && b.status === "confirmed" && (
@@ -1210,6 +1198,24 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                 </button>
               )}
             </>
+          )}
+          {/* The whole weekly series after this week's own changes and cancel (B310): the one week first, the series last. */}
+          {ownBooking && b.seriesCode && b.status === "confirmed" && (
+            <div className="mt-3" data-testid="booking-series-management">
+              <SeriesCancelControl
+                t={t}
+                seriesCode={b.seriesCode}
+                phone={ownBooking.phone}
+                open={seriesOpen}
+                onOpen={() => setSeriesOpen(true)}
+                onClose={() => setSeriesOpen(false)}
+                onDone={(notice) => {
+                  setSeriesNotice(notice);
+                  backToList();
+                  void refreshMine();
+                }}
+              />
+            </div>
           )}
         </div>
       )}

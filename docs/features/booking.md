@@ -1432,7 +1432,11 @@ the time goes while the customer rebooks.
 - Destination fair-use checks (daily, weekly and upcoming bookings, the household and the booking account's actual member window) are shared by ordinary customer moves, manager-assisted customer moves, game-host previews/proposals and completed game moves. Options refuse the restricted day with the existing translated limit code. The move repeats the check inside its serializable booking transaction, excluding the original booking from the count. Staff-led corrections retain their previous treatment. Customer check-in and financial source state are rechecked under the booking lock. The picker freezes its selected date while awaiting preview or confirmation and prevents overlapping submissions; this is a UI safeguard, not a substitute for server-side idempotency.
 - Only times free for the whole length are offered (`rescheduleOptions`), its
   own court first, then another court offering the same activity. The booking's own
-  time counts as free, so it can slide by a few minutes.
+  time counts as free, so it can slide by a few minutes. A customer's list opens near
+  the time booked: times starting more than two hours before it are folded behind
+  *Earlier times (n)*, one tap away, where some later ones are offered (none, and every
+  time is shown); staff see every time (`src/components/ChangeTime.tsx`;
+  `tests/components/weekly-week.test.tsx`).
 - **The price follows the court time, and is shown before the change is
   confirmed.** Every choice of a new time first answers (`money`; a preview
   changes nothing) with what the booking costs now, what it costs at the new
@@ -2693,6 +2697,11 @@ nothing of its own as it opens (`src/components/MyBookingsList.tsx`;
 (and splitting the cost) comes directly under its status and hold notice, before its details, the way in, help and the
 rest. *Book again* is offered for what was played or cancelled, not for a booking still to come; *Change date or time* and
 *Cancel* only before it starts ([cancellation](#cancellation-and-no-shows); `tests/components/my-booking-actions.test.tsx`).
+A week of a weekly booking says which it is beside its date (*Week 2 of 8*: by its date among the series' weeks, a
+cancelled week still counted; `seriesWeek` in `src/lib/my-booking-view.ts`), and its own *Change date or time* and
+*Cancel* come before *Cancel whole series*, which is last. A cancelled booking that was never paid says *Nothing to pay:
+cancelled* rather than its price to pay at the counter (`tests/components/weekly-week.test.tsx`,
+`tests/my-booking-series-week.test.ts`).
 
 **On a guest's own phone.** Signed out, *Booked on this phone* lists the
 bookings still to come that this device made (a court, a class place) or opened
