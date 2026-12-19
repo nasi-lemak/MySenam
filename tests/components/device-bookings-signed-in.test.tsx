@@ -12,7 +12,7 @@ import { LanguageProvider } from "../../src/components/Language";
 import { addDays, todayISO } from "../../src/lib/time";
 
 /**
- * VP1 of the journey walk of 19 December 2026 (B306, S71): a guest books with only a phone number, then makes an account in
+ * VP1 of the journey walk of 19 December 2026 (B302, S71): a guest books with only a phone number, then makes an account in
  * the same browser. Signed in, My Booking still lists what this device holds by each booking's own link and the account
  * does not, said as such, each opening by its own link, and offers to add it to the account by that link (sent in the
  * request's body only); added, it is the account's and leaves that list. Opened by its link while signed in, a booking not

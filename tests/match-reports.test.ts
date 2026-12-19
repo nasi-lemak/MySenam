@@ -43,7 +43,7 @@ const venueToday = async () => todayISO((await venueHours(venueId)).zone);
 /**
  * A drawn knockout of two (one match) or four, with each side's account. The tournament is set up for a day ahead (as
  * one is), and its matches are then put on today, the day they are played and reported on, unless `onItsDay` is false
- * (a result is reported only on or after the match's day: B326).
+ * (a result is reported only on or after the match's day: B322).
  */
 async function drawn(over: Partial<TournamentInput> = {}, size = 2, onItsDay = true) {
   const date = addDays(todayISO(), day++);
@@ -114,7 +114,7 @@ describe("players entering their own results", () => {
   });
 });
 
-describe("not before the match is played (B326)", () => {
+describe("not before the match is played (B322)", () => {
   it("refuses a player's report before the match's day, saying the day, and takes it on the day", async () => {
     const { t, match, sideA, sideB } = await drawn({}, 2, false);
     expect(match.date! > (await venueToday())).toBe(true);

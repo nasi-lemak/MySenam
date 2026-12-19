@@ -81,7 +81,9 @@ A page that goes on somewhere it was handed (`?next=` on sign-in, Google
 sign-in, the phone and about pages, the header's *Sign in*, which hands on the
 page it was pressed on, the password reset, whose request and emailed link
 carry it (`password_reset_requests.next`, migration 0351, kept as long as the
-request), and the page a sign-up link opens, from the browser's own storage)
+request), and the page a sign-up link opens, which its request and emailed
+link carry (`registration_requests.next_path`, migration 0616) and, failing
+that, the browser's own storage)
 goes only to a page on this site, by one check, checked again at each step,
 `safePath` (`src/lib/safe-path.ts`; `safeNext` in `src/lib/oauth.ts` is the
 same validation). Customer sign-in, Google sign-in, sign-up and password reset default to the home page (`/`) when no valid destination is supplied; profile and phone flows keep their own fallback. A direct visit to the protected account page asks sign-in to return there. The validator refuses anything not starting with
@@ -265,10 +267,18 @@ not stop it, so the answer itself must say nothing:
   group and to the account signed in with that address, and runs out (48
   hours or the game's start; 7 days for a group). The host or organiser sees
   *invited by email* until it is accepted, never a name, an account or
-  whether they opted in. The rules on who may be invited
-  ([ADR 0016](decisions/0016-matchmaking-on-open-games.md)) are applied on
-  acceptance, and a link they do not allow gets the same answer as one that
-  cannot be used, `404 PLAYER_INVITATION_INVALID`
+  whether they opted in; a group's organiser also sees the address they
+  typed, and only the account that sent it does (B298): it is kept sealed
+  (`seal`, the key outside the database), never used to look anybody up or
+  to accept (the hash is), and cleared once accepted or replaced, the row
+  going two days after it runs out (`tests/player-invitations.test.ts`). Who may accept is decided on acceptance: the rules on
+  who may be invited ([ADR 0016](decisions/0016-matchmaking-on-open-games.md)),
+  or a declared adult at their own confirmed address
+  ([ADR 0119](decisions/0119-accepting-an-invitation-sent-to-your-own-address-is-agreement.md)).
+  Only the account the link was sent to is told what it can do (say its age,
+  confirm its address, or, under 18, be invited through a group); another
+  address's link, a block and every link that cannot be used get the one
+  answer, `404 PLAYER_INVITATION_INVALID`
   ([invitations](../features/matchmaking.md#invitations-links-and-private-games);
   `tests/player-invitations.test.ts`). Inviting somebody the inviter already
   knows here, picked from their lists, names an account they have seen and is

@@ -116,7 +116,7 @@ describe("a coach's new link", () => {
   });
 });
 
-describe("a coach's form and row (B335, B336)", () => {
+describe("a coach's form and row (B331, B332)", () => {
   it("says which activities and days are chosen, to a screen reader as well as by sight", async () => {
     render(<CoachesPanel venue={{ id: 1, name: "Club", courts: [{ id: 1, sport: "tennis", activities: [] }, { id: 2, sport: "squash", activities: [] }] } as unknown as ManagedVenue} />);
     await act(async () => {});

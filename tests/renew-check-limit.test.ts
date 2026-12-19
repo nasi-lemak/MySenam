@@ -16,7 +16,7 @@ import * as renewRoute from "../src/app/api/bookings/renew/route";
 import { withLink, withPhone } from "./helpers/booking-phone";
 
 /**
- * B314 (the journey walk of 19 December 2026): My Booking's renewal check (`GET /api/bookings/renew`) counted in the booking
+ * B310 (the journey walk of 19 December 2026): My Booking's renewal check (`GET /api/bookings/renew`) counted in the booking
  * lookup's 20 per 10 minutes per address, so a family or a club on one Wi-Fi looking their bookings up used it up and the page
  * opened by the booking's own link silently showed no renewal. A request carrying the booking's own signed link, checked for
  * that code, counts in a bucket of its own (as many again); one without it, or with a link that does not check, still counts

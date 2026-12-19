@@ -44,7 +44,7 @@ function gameName(t: StaffT, kinds: string[], i: number): string {
 export function TeamLeaguesPanel({ venue }: { venue: ManagedVenue }) {
   const t = useStaffT();
   // Closed until opened, and read only then: a venue with no team league has nothing to look at here.
-  // Open at once when the address names a league of teams (`&teamLeague=`), so a reload or a link lands on it (B334).
+  // Open at once when the address names a league of teams (`&teamLeague=`), so a reload or a link lands on it (B330).
   const [opened, setOpened] = useState(() => addressNames("leagues", "teamLeague"));
   return (
     <details open={opened} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" onToggle={(e) => setOpened((e.currentTarget as HTMLDetailsElement).open)}>
@@ -87,7 +87,7 @@ function TeamLeaguesBody({ venue }: { venue: ManagedVenue }) {
     if (!res.ok) return setError(t.err(data, t("q8b.loadFailed")));
     setOpen(data.league);
   }
-  // The league opened is kept in the address, as a tournament or a ladder is (B334).
+  // The league opened is kept in the address, as a tournament or a ladder is (B330).
   useOpenedInAddress("leagues", "teamLeague", open?.id ?? null, show);
 
   async function send(url: string, method: "POST" | "PATCH" | "DELETE", body?: object): Promise<boolean> {

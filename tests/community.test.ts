@@ -121,7 +121,7 @@ describe("community groups", () => {
       const sent = (await getDb().prepare("SELECT body FROM messages WHERE lower(recipient) = lower(?) ORDER BY id DESC").get(email)) as { body: string };
       return /player-invitation\?token=([A-Za-z0-9_-]+)/.exec(sent.body)![1];
     };
-    expect(await acceptPlayerInvitation(minor, await tokenFor(minor.email))).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
+    expect(await acceptPlayerInvitation(minor, await tokenFor(minor.email))).toMatchObject({ ok: false, code: "PLAYER_INVITATION_UNDER_18" });
     expect(await memberRow(id, minor.id)).toBeUndefined();
     // An invitation taken up is membership; the new member sees the private group.
     expect(await acceptPlayerInvitation(willing, await tokenFor(willing.email))).toMatchObject({ ok: true, kind: "group", groupId: id });

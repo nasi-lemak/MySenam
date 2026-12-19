@@ -22,11 +22,17 @@ plan is kept are decided in
 
 1. **Start.** A signed-in customer on a court search (`/search`, times view)
    chooses *Create a date poll*: the search's date and one more, with the
-   search's activity, area, time window, length and headcount. The exact map
+   search's activity, area, time window, length and headcount (shown only where
+   the search asked for more than one: one is the search's *not asked*). The
+   organiser may give the plan a name of their own, up to 60 characters of
+   plain text with no phone number or email address (`PLAN_NAME_LONG`,
+   `PLAN_NAME_CONTACT`), since anybody with the link reads it; it heads the
+   plan and its row on `/my-plans`, with the activity under it. The exact map
    pin, named participants and host mode stay out of the plan, as they stay out
    of a [shared search](discovery.md#sharing-a-search-with-friends). The plan
-   is at `/plan/<token>`; *Share on WhatsApp* and *Copy link*, at the top of the
-   plan above its dates, send it.
+   is at `/plan/<token>`; *Share on WhatsApp* and *Copy link* are offered as
+   soon as it is made, beside *Open your plan*, and again at the top of the
+   plan above its dates.
 2. **Vote.** Anyone with the link votes for one date, without an account, and
    may change their vote from the same browser; or, where the organiser chose
    it before anybody voted, one vote per signed-in account with a confirmed
@@ -166,7 +172,7 @@ be booked and what it costs.
 
 ## What the link shows, and what it never does
 
-Anyone with the link sees: the activity, broad area, time window, headcount,
+Anyone with the link sees: the plan's name if the organiser gave one, the activity, broad area, time window, headcount,
 dates and vote totals; once the booking is shown, the venue's public name and
 address, the court and the time, and whether it is booked. Never the organiser's name or
 contact, a voter, a player, the booking code, its price or payment status, or
@@ -199,7 +205,11 @@ a game's identifier.
   or who paid. Nothing is sent until the organiser agrees. Each friend pays the
   venue directly. Turning it off takes it off the plan; a copy of the split's
   own link already sent keeps working, as it would had the organiser pasted it
-  into the chat. The plan never creates, changes or settles a split.
+  into the chat. The plan never creates, changes or settles a split. A
+  booking with a game cannot be split (B112): there the organiser is told
+  that friends pay their share in the game, from its page, with *Open group
+  game* beside it, instead of being sent to split the cost (B296;
+  `tests/components/group-plan-panel.test.tsx`).
 - **Calendar entries** carry the venue and court, the start and end in UTC
   (written from the venue's own time zone) and the venue's address: no
   booking code, price, plan link or participant. They are snapshots. Their
@@ -226,7 +236,8 @@ updates*, on the plan or on `/my-plans`, ends it. An account follows at most
 anybody, and nothing is ever sent to someone who did not choose it.
 
 `/my-plans` (linked from Play's personal plans shortcuts and returning to Play) lists the plans the account organises (the way back to a link the
-organiser lost) and the ones it follows.
+organiser lost) and the ones it follows. With none organised it says where one
+starts, with a link to the court search's times (`/search?way=times`).
 
 ## Rules and limits
 
@@ -248,7 +259,7 @@ court separately from a booking, without a promise that a player will pay or
 that the host will be reimbursed. A venue manager may record proposed bounds
 under Online payments, beside (but distinct from) the ordinary pay-to-hold
 settings, once holds are ready or while the venue has recruitment requests to
-see through; until then the section is not shown (B321), and a preference
+see through; until then the section is not shown (B317), and a preference
 saved before is kept. It is clearly labelled inactive; the default is no
 preference.
 Only managers of that venue may read or save its preference. The settings do

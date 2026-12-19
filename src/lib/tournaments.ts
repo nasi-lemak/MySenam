@@ -917,7 +917,7 @@ export interface CheckedHold {
   courtIds: number[];
 }
 
-/** A booking a hold would land on: its day, its time and its court, and nothing about who made it (B333). */
+/** A booking a hold would land on: its day, its time and its court, and nothing about who made it (B329). */
 export interface HoldClash {
   date: string;
   startMin: number;

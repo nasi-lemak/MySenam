@@ -130,7 +130,7 @@ describe("renewing a weekly booking, for the customer", () => {
   });
 });
 
-describe("the renewal check that could not be made (B314)", () => {
+describe("the renewal check that could not be made (B310)", () => {
   it("says so on too many lookups, and checking again shows the renewal", async () => {
     let refuse = true;
     route = (u, m, body) => {

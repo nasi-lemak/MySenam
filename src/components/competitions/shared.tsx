@@ -24,7 +24,7 @@ export function cardDate(t: T, date: string, today: string, weekday = false): st
 
 /**
  * A refusal in the visitor's language, its day in words: a refusal that carries a `date` (YYYY-MM-DD, "not played until
- * …") says it as `longDate` writes it ("Sat, 20 Feb 2027"), in English too, never as stored (B335).
+ * …") says it as `longDate` writes it ("Sat, 20 Feb 2027"), in English too, never as stored (B331).
  */
 export function refusalText(t: T, out: RefusalBody): string {
   const date = out.vars?.date;

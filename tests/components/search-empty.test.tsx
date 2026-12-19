@@ -49,7 +49,7 @@ describe("search with no activity chosen", () => {
   it("asks for one where several are offered, and searches nothing until then", async () => {
     render(<SearchClient sports={["badminton", "futsal"]} start={{ date: DATE }} />);
     await settle();
-    // Said first, above the form it asks about, so it is in view on a phone (B309).
+    // Said first, above the form it asks about, so it is in view on a phone (B305).
     expect(screen.getByTestId("search-choose").textContent).toBe("Choose an activity below to see what's free.");
     expect(screen.getByTestId("search-choose").compareDocumentPosition(screen.getByRole("searchbox")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(calls).toHaveLength(0);
@@ -100,7 +100,7 @@ describe("leaving the page while it searches", () => {
   });
 });
 
-describe("arriving with a search (B309)", () => {
+describe("arriving with a search (B305)", () => {
   it("opens on what it found, the choices said in one line, and Change opens the form", async () => {
     reply = { results: [] };
     render(<SearchClient sports={["badminton", "futsal"]} start={{ sport: "badminton", date: DATE, fromHour: 17, toHour: 23, minutes: 60, near: { lat: 3.1, lng: 101.6, km: 10, where: null }, handed: true }} />);

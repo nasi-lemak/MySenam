@@ -363,7 +363,7 @@ export function CourtsTab({
       {venue && (
         <div id="court-rates" className="scroll-mt-4">
         <ScrollRegion label={t("sh.tab.courts")} className="rounded-xl border border-slate-200 bg-white shadow-sm">
-          {/* Each court a card on a phone, with every field and its Save in view; a table from sm, scrolled where it is wider (B325). */}
+          {/* Each court a card on a phone, with every field and its Save in view; a table from sm, scrolled where it is wider (B321). */}
           <table className="block w-full text-sm sm:table sm:min-w-[620px]" data-testid="court-rates-table">
             <thead className="hidden sm:table-header-group">
               <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -741,7 +741,7 @@ export function CourtsTab({
   );
 }
 
-/** A cell of a court's row: a block in the card below sm, a table cell from sm (B325). */
+/** A cell of a court's row: a block in the card below sm, a table cell from sm (B321). */
 const CELL = "block min-w-0 sm:table-cell sm:px-3 sm:py-2";
 
 /** The column's name over its field in the card below sm, where the table's head is not shown; the field keeps its own label. */
@@ -799,7 +799,7 @@ function CourtRow({
   useUnsaved(editable && dirty);
 
   return (
-    // Below sm a card, each field over its name, Save at its foot; from sm a row of the table (B325).
+    // Below sm a card, each field over its name, Save at its foot; from sm a row of the table (B321).
     <tr className="grid grid-cols-2 gap-x-3 gap-y-2 border-b border-slate-100 p-3 last:border-0 sm:table-row sm:p-0">
       <td className={`col-span-2 ${CELL}`}>
         <CardLabel>{t("ct.col.court")}</CardLabel>

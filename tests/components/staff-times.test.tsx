@@ -188,7 +188,7 @@ describe("lessons: a coach's hours and link", () => {
     show("zh", <CoachesPanel venue={{ ...TOKYO, courts: [{ id: 1, sport: "tennis", activities: [] }] } as unknown as ManagedVenue} />);
     await act(async () => {});
     expect(screen.getByText(/上午9:00–下午6:30/)).toBeTruthy();
-    // The day in words (B335), still the venue's.
+    // The day in words (B331), still the venue's.
     expect(screen.getByText("链接有效至 2027年1月1日周五")).toBeTruthy();
   });
 });

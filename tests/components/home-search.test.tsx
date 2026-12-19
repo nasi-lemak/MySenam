@@ -170,7 +170,7 @@ describe("searching", () => {
     await show();
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Near me" })));
     expect(screen.getByTestId("home-near-you").textContent).toBe("Near you");
-    // On all activities a court search could only ask for one on the next page, below its form (B309): asked here, and
+    // On all activities a court search could only ask for one on the next page, below its form (B305): asked here, and
     // nothing is searched until one is chosen.
     await act(async () => void fireEvent.click(go()));
     expect(push).not.toHaveBeenCalled();

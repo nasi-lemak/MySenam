@@ -250,6 +250,27 @@ describe("opening a game with a group", () => {
     expect(asked.every((u) => u === "/api/groups?mine=1")).toBe(true);
   });
 
+  it("has the group chosen when come from its *Organise a group game*, only a group the player is in (B298)", async () => {
+    routes["/api/my/bookings"] = { body: { bookings } };
+    routes["/api/games/hostable"] = { body: { codes: bookings.map((b) => b.code) } };
+    routes["POST /api/games"] = { body: { ok: true } };
+    window.history.replaceState(null, "", "/games/host?group=7");
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect((screen.getByLabelText(/^Invite a group/) as HTMLSelectElement).value).toBe("7");
+    expect(screen.getByText("Each member is invited and answers I'm in or I'm out.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Find players" }));
+    });
+    expect(posts("/api/games")[0].body).toMatchObject({ bookingCode: "MS-OPEN1", groupId: 7 });
+    cleanup();
+    // A group the player is not a member of is not chosen.
+    window.history.replaceState(null, "", "/games/host?group=9");
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect((screen.getByLabelText(/^Invite a group/) as HTMLSelectElement).value).toBe("");
+  });
+
   it("asks nothing about groups of a player in none", async () => {
     routes["/api/groups"] = { body: { groups: [] } };
     routes["/api/my/bookings"] = { body: { bookings } };
@@ -315,6 +336,21 @@ describe("sharing on WhatsApp", () => {
     expect(calls.some((c) => c.method === "GET" && c.url.startsWith("/api/games/17"))).toBe(false);
   });
 
+  it("a friend signed out from a shared link sees the game and Sign in to join first, before finding or hosting games (B294)", async () => {
+    window.history.replaceState(null, "", "/games?game=31");
+    routes["/api/games"] = { body: { games: [], signedIn: false } };
+    routes["/api/games/31"] = { body: { game: game({ id: 31, visibility: "public" }) } };
+    render(<GamesPage />);
+    await settle();
+    const summary = screen.getByTestId("shared-game");
+    const signIn = within(summary).getByRole("link", { name: "Sign in to join" });
+    expect(signIn.getAttribute("href")).toContain(encodeURIComponent("/games?game=31"));
+    // Nothing of finding a game, hosting one or typing a code comes before it.
+    for (const later of [screen.getByTestId("host-game"), screen.getByTestId("game-discovery-more"), screen.getByRole("button", { name: /code/i })])
+      expect(summary.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("somebody the address does not open for is told so: to sign in, or to ask whoever sent it", async () => {
     window.history.replaceState(null, "", "/games?game=99");
     routes["/api/games"] = { body: { games: [], signedIn: false } };
@@ -360,5 +396,22 @@ describe("a player passing on a listed game", () => {
     expect(text).toContain(`Ask to join: ${window.location.origin}/games?game=31`);
     expect(text).not.toContain("link=");
     expect(screen.queryByTestId("game-share-32")).toBeNull();
+  });
+});
+
+describe("a player in a game, on its card", () => {
+  it("adds it to a calendar and finds the way there, once in and while it is still to come (B300)", async () => {
+    mine.playing = [
+      game({ id: 41, venueId: 3, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null } }),
+      game({ id: 42, mine: { playerId: 10, status: "requested", paid: false, expiresAt: null } }),
+    ];
+    render(<GamesPage manageOnly />);
+    await settle();
+    const links = within(screen.getByTestId("game-calendar-41"));
+    expect(links.getByRole("link", { name: "Add to calendar" }).getAttribute("href")).toBe("/api/games/41/calendar?format=ics");
+    expect(links.getByRole("link", { name: "Add to Google Calendar" }).getAttribute("href")).toBe("/api/games/41/calendar?format=google");
+    expect(links.getByRole("link", { name: "Getting here" }).getAttribute("href")).toBe("/venue/3#getting-here");
+    // Only asked: nothing to put in a calendar yet.
+    expect(screen.queryByTestId("game-calendar-42")).toBeNull();
   });
 });

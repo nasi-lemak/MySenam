@@ -11,7 +11,7 @@ import { myBookingView } from "../src/lib/my-booking-view";
 import { cancelBooking, createBooking, createBookingSeries, createCourt, createVenue, findBookingByCode } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 
-/** B310: a week of a weekly booking says which of how many it is, by its date among the series' weeks; a cancelled week keeps the count. */
+/** B306: a week of a weekly booking says which of how many it is, by its date among the series' weeks; a cancelled week keeps the count. */
 
 let court: number;
 beforeAll(async () => {

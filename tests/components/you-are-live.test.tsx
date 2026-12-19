@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { YouAreLive } from "../../src/components/admin/YouAreLive";
 
 /**
- * B323 (the journey walk of 19 December 2026): a venue that had just gone live was told nothing on Today, and the card to
+ * B319 (the journey walk of 19 December 2026): a venue that had just gone live was told nothing on Today, and the card to
  * share its booking link (copy, WhatsApp, the QR poster) was only under Branches & staff. Today says it is live, with that
  * card, in its first weeks until *Got it* puts it away on this browser.
  */

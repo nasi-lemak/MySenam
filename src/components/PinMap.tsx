@@ -47,7 +47,7 @@ const PIN_HTML = `<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="t
  *
  * Given `onPin`, it is a form field: a tap drops the pin and a drag moves it. A tap further out than a street
  * (`pinTap`, lib/map-config.ts) zooms in on that spot instead, and a line says to zoom in and tap the entrance: at the
- * country's zoom one tap is tens of kilometres wide (B317).
+ * country's zoom one tap is tens of kilometres wide (B313).
  * Without, it shows where a venue says it is — with `found`, where its
  * address leads, as a grey ring beside it — for somebody deciding whether to
  * believe it.

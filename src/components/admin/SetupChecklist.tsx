@@ -110,7 +110,7 @@ export function SetupChecklist({
       .catch(() => setSetup(null));
   }, [venueId, refreshKey, saved]);
 
-  /** The public holidays to come for the state the address names, filled in from the calendar (B322), as *Fill in* does under the peak hours. */
+  /** The public holidays to come for the state the address names, filled in from the calendar (B318), as *Fill in* does under the peak hours. */
   async function fillHolidays(state: string) {
     setRefused(null);
     const res = await fetch("/api/admin/holidays", {
@@ -223,7 +223,7 @@ export function SetupChecklist({
       body: t("set.photos.body", { place, courts: tabName("courts") }),
       actions: <Go onClick={() => go("venues", `venue-photos-${venueId}`)}>{place}</Go>,
     },
-    // The holidays priced like the weekend: filled in for the state the address names, or chosen under the peak hours (B322).
+    // The holidays priced like the weekend: filled in for the state the address names, or chosen under the peak hours (B318).
     holidays: {
       title: t("set.holidays.title"),
       body: setup.holidayState

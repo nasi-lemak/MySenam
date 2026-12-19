@@ -36,7 +36,7 @@ export default function VectorPinMap({ pin, onPin, found, focus, height = 260, d
   const initial = useRef(pin ?? focus ?? found ?? destinations?.[0] ?? null);
   const [near, setNear] = useState(false);
   const [ready, setReady] = useState(false);
-  // A tap too far out to put a pin in zooms in on it instead, as the Leaflet map does (components/PinMap.tsx, B317).
+  // A tap too far out to put a pin in zooms in on it instead, as the Leaflet map does (components/PinMap.tsx, B313).
   const [zoomIn, setZoomIn] = useState(false);
   const t = useT();
 

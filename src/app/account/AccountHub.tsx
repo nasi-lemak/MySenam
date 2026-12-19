@@ -230,7 +230,7 @@ export default function AccountHub({ initial = null, listVenue = false, staffWor
   // Class places cancelled whose session is still to come: one given up for that session can be taken back from its own card while
   // nobody has been offered it (components/CantCome.tsx, lib/class-place-releases.ts); the card shows nothing for any other cancellation.
   const givenUp = upcomingSoonestFirst(bookings.filter((b) => b.classId !== null && b.status === "cancelled" && !isPastSlot(b.date, b.endHour, b.venueTimeZone ?? undefined)));
-  // A weekly series of court time is listed once (B315): its next week, with the weeks after it folded under it, and its
+  // A weekly series of court time is listed once (B311): its next week, with the weeks after it folded under it, and its
   // renewal there (components/SeriesRenew.tsx takes any week of the series). Classes' and anything else's rows stand alone.
   const entries: { first: AccountBooking; rest: AccountBooking[] }[] = [];
   const entryOfSeries = new Map<string, { first: AccountBooking; rest: AccountBooking[] }>();

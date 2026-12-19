@@ -9,7 +9,7 @@ import type { ManagedVenue } from "../../src/components/admin/shared";
 import { forgetStaffRole, rememberStaffRole } from "../../src/components/admin/useStaffRole";
 
 /**
- * B321 (the journey walk of 19 December 2026): the venue's page showed a manager settings that do nothing yet ("Player
+ * B317 (the journey walk of 19 December 2026): the venue's page showed a manager settings that do nothing yet ("Player
  * payment window: Not active yet", "Player withdrawal cutoff: Inactive proposal only", "Recruitment holds (future
  * feature)") beside the ones setting up a venue needs, and its sales tax among them. A setting not in use is not shown (and
  * not asked for), with no gate turned on and nothing saved thrown away; the sales tax, time zone and calendar feed fold under

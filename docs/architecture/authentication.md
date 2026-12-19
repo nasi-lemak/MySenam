@@ -218,8 +218,16 @@ one rather than the other.
   characters), as signing up always has, the name and number starting as this
   device last booked with as a guest where it remembers them (`src/lib/guest-memory.ts`,
   as the booking form does; the venue's counter keeps none;
-  `tests/components/register-prefill.test.tsx`); the browser that asked is taken back
-  where it was, another browser to the account page. The page sends no
+  `tests/components/register-prefill.test.tsx`), and once the account is made goes
+  where the sign-up started: the page the form was opened from (its `next`)
+  goes with the request (`registration_requests.next_path`, migration 0616)
+  and is carried in the emailed link (`/register?token=…&next=…`), so another
+  browser or device lands there too (B295); with none, the browser that asked
+  goes where it remembered, else the homepage. The path is checked as sign-in's
+  `next` is, on the way in and again on the page
+  ([security](security.md#where-sign-in-sends-you-next)): only a page on this
+  site, never an absolute address. An address that has an account is sent a
+  sign-in link that goes there too. The page sends no
   `Referer`, and the token goes in request bodies, not addresses.
 - **One account per address.** Using the link and making the account are one
   transaction; the unique address on `users` is the backstop. The same link

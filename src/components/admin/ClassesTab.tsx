@@ -69,7 +69,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
   // A typed instructor whose name is a coach of the venue (one click links it), and sessions whose coach cannot teach them (lib/class-coaches.ts).
   const [coachMatches, setCoachMatches] = useState<Record<number, { id: number; name: string }>>({});
   const [coachConflicts, setCoachConflicts] = useState<ClassCoachConflict[]>([]);
-  // What an action did: in the banner, or beside the schedule form for what the form did (`at` "schedule"; B328).
+  // What an action did: in the banner, or beside the schedule form for what the form did (`at` "schedule"; B324).
   const [outcome, setError, setNotice] = useOutcome();
   const notice = outcome.notice;
   useAnnounce(outcome.error);
@@ -112,7 +112,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
   const [venueCoaches, setVenueCoaches] = useState<{ id: number; name: string; sports: string[] }[]>([]);
 
   const venue = venues.find((v) => v.id === venueId);
-  // Only shared facilities can host a class; a single court has one place. The courts left out are named on the form (B337).
+  // Only shared facilities can host a class; a single court has one place. The courts left out are named on the form (B333).
   const hostable = (venue?.courts ?? []).filter((c) => c.capacity > 1);
   const notHostable = (venue?.courts ?? []).filter((c) => c.capacity <= 1);
 
@@ -356,7 +356,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
       {classes && classes.length > 0 ? (
         <ScrollRegion label={t("sh.tab.classes")} className="rounded-xl border border-slate-200 bg-white shadow-sm">
           {/* On a phone each class is a card, every column in it with its name, so the places, the waiting and the buttons are
-              in sight without scrolling sideways (B336); from sm up, the table. */}
+              in sight without scrolling sideways (B332); from sm up, the table. */}
           <table className="w-full text-sm max-sm:block sm:min-w-[820px]" data-testid="classes-table">
             <thead className="max-sm:hidden">
               <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -463,7 +463,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
                         {t("c.cancel")}
                       </button>
                     )}
-                    {/* The class's own page, where a customer enrols wherever it is in the diary (B337). */}
+                    {/* The class's own page, where a customer enrols wherever it is in the diary (B333). */}
                     {session.status === "scheduled" && (
                       <div className="mt-1">
                         <ShareLinks

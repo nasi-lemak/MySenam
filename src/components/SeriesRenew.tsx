@@ -62,7 +62,7 @@ export function SeriesRenew({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Renewed | null>(null);
-  // The check could not be made (too many lookups from this address, the server or the network): said, with a retry (B314).
+  // The check could not be made (too many lookups from this address, the server or the network): said, with a retry (B310).
   const [checkFailed, setCheckFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [checking, setChecking] = useState(false);

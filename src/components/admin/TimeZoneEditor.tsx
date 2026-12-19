@@ -18,7 +18,7 @@ export function TimeZoneEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useAnnounce(error);
-  // A zone a manager chose: under *Advanced*, open (B321).
+  // A zone a manager chose: under *Advanced*, open (B317).
   useOpenAdvancedIf(settings?.chosen === true && settings.options.length > 1);
 
   useEffect(() => {

@@ -309,7 +309,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     state: (ctx) => afterCourts(ctx, () => done(ctx.profile.rates.peakPricing, "optional")),
   },
   {
-    // The public holidays priced like the weekend, filled in from the calendar for the venue's state; the checklist's step too (B322).
+    // The public holidays priced like the weekend, filled in from the calendar for the venue's state; the checklist's step too (B318).
     id: "holidays",
     group: "pricing",
     capabilities: ["peak-pricing"],

@@ -72,6 +72,26 @@ describe("group date polls", () => {
     });
   });
 
+  it("keeps an optional plan name the organiser gives, refusing one too long or carrying contact details (B297)", async () => {
+    const organiser = await user(90);
+    const values = input();
+    expect(readPlanInput(values)).not.toHaveProperty("name");
+    const long = await create(request("/api/plans", "POST", { ...values, name: "x".repeat(61) }, organiser.cookie));
+    expect(long.status).toBe(400);
+    expect(await long.json()).toMatchObject({ code: "PLAN_NAME_LONG" });
+    const contact = await create(request("/api/plans", "POST", { ...values, name: "Call 0123456789" }, organiser.cookie));
+    expect(contact.status).toBe(400);
+    expect(await contact.json()).toMatchObject({ code: "PLAN_NAME_CONTACT" });
+    const named = await create(request("/api/plans", "POST", { ...values, name: "  Thursday   crew " }, organiser.cookie));
+    expect(named.status).toBe(201);
+    const id = (await named.json()).path.split("/").at(-1) as string;
+    expect((await groupPlan(id, null))?.name).toBe("Thursday crew");
+    expect((await ownedPlans(organiser.id)).map(p => p.name)).toContain("Thursday crew");
+    const plain = await create(request("/api/plans", "POST", values, organiser.cookie));
+    const plainId = (await plain.json()).path.split("/").at(-1) as string;
+    expect((await groupPlan(plainId, null))?.name).toBeNull();
+  });
+
   it("creates for an organiser, changes an anonymous ballot, and closes only for the owner", async () => {
     const organiser = await user(1);
     const other = await user(2);

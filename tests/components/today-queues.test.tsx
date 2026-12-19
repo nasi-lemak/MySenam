@@ -116,7 +116,7 @@ describe("Today's queues on other tabs", () => {
     expect(screen.getByTestId("today-nothing")).toBeTruthy();
   });
 
-  // B318: the platform owner's Today said "Nothing needs you right now" while a venue waited to go live.
+  // B314: the platform owner's Today said "Nothing needs you right now" while a venue waited to go live.
   it("gives the platform owner a line for venues waiting to go live, which opens Going live", async () => {
     Object.assign(attention, { applicationsWaiting: 1 });
     await show("manager");

@@ -62,7 +62,7 @@ export function setupSteps(f: SetupFacts): SetupStepState[] {
     step("cancellation-terms", f.onlineMoney, f.cancellationReviewed),
     step("online-payment", false, f.onlinePayment),
     step("photos", false, f.photos && f.facilities),
-    // The public holidays priced like the weekend: filled in from the calendar, for the venue's state (B322).
+    // The public holidays priced like the weekend: filled in from the calendar, for the venue's state (B318).
     step("holidays", false, f.holidays),
     // What the counter sells: until there is a pass or a plan, nothing (OPS-14).
     step("memberships", false, f.counterSells),

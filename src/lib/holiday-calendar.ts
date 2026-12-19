@@ -180,7 +180,7 @@ const STATE_NAMES: Record<MyState, string[]> = {
 const plain = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
 
 /**
- * The Malaysian state a venue's address names, to start the holidays to fill in on (B322;
+ * The Malaysian state a venue's address names, to start the holidays to fill in on (B318;
  * docs/features/pricing.md#public-holidays): its state field first (as the manager wrote it, "KL" too), else the last state
  * its address or area names (an address ends with its state: "Jalan Perak, 50450 Kuala Lumpur" is in Kuala Lumpur). Null
  * where none is named: then the choice is left to staff, never guessed from a town.

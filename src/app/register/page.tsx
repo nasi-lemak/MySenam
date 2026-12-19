@@ -16,7 +16,8 @@ import "@/lib/phrases/auth";
 /**
  * Where an emailed sign-up link lands (lib/registration.ts): the address it
  * proved, then the name, phone number and password the account needs. The
- * token is read from the address and sent only in a request's body. A link
+ * token is read from the address and sent only in a request's body; the
+ * page the sign-up started from comes with it (`&next=`). A link
  * that cannot be used gets the one neutral answer, which says to sign in or
  * ask for a new link.
  */
@@ -73,7 +74,7 @@ export default function RegisterPage() {
         }
         throw new Error(translateError(t, data) || t("auth.failed"));
       }
-      router.push(takeNext());
+      router.push(takeNext(new URLSearchParams(window.location.search).get("next")));
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.failed"));
@@ -123,15 +124,19 @@ export default function RegisterPage() {
   );
 }
 
-/** Where the sign-up started from, if it was in this browser (src/app/login/page.tsx); else the homepage. Used once. */
-function takeNext(): string {
+/**
+ * Where the sign-up started from: the page the emailed link carries (`&next=`, lib/registration.ts), so another browser
+ * or device lands there too; else the one remembered in this browser (src/app/login/page.tsx); else the homepage. Only
+ * ever a page on this site (lib/safe-path.ts): the address and storage are the browser's, not ours. Used once.
+ */
+function takeNext(fromLink: string | null): string {
+  let stored: string | null = null;
   try {
-    const next = window.localStorage.getItem(SIGN_UP_NEXT);
+    stored = window.localStorage.getItem(SIGN_UP_NEXT);
     window.localStorage.removeItem(SIGN_UP_NEXT);
-    // Only a page on this site (lib/safe-path.ts): storage is the browser's, not ours.
-    return customerNext(next);
   } catch {
-    // No storage: the homepage.
+    // No storage: the link's, or the homepage.
   }
-  return customerNext(null);
+  const carried = customerNext(fromLink);
+  return carried !== "/" ? carried : customerNext(stored);
 }

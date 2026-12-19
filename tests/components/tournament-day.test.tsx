@@ -83,7 +83,7 @@ describe("the day board", () => {
     expect(screen.getByText(/checked in below/)).toBeTruthy();
   });
 
-  it("writes a fixture on another day in words, never as stored (B335)", async () => {
+  it("writes a fixture on another day in words, never as stored (B331)", async () => {
     board = { ...base, courts: [{ id: 1, name: "Court 1", now: null, next: fixture({ date: "2027-02-20" }), free: true, proposal: null }, base.courts[1]] };
     render(<TournamentDay tn={tn} />);
     await act(async () => {});

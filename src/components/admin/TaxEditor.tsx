@@ -32,7 +32,7 @@ export function TaxEditor({ venueId }: { venueId: number }) {
   useUnsaved(reviewer.trim() !== "");
   useAnnounce(error);
   useAnnounce(notice);
-  // Registered, or an adviser's review recorded: under *Advanced*, open (B321).
+  // Registered, or an adviser's review recorded: under *Advanced*, open (B317).
   useOpenAdvancedIf(tax?.registered === true || review !== null);
 
   useEffect(() => {

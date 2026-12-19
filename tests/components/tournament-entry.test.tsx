@@ -168,7 +168,7 @@ describe("players entering their own results", () => {
         return { ok: true, json: async () => ({ tournament: drawn, mine, signedIn: true, reports }) };
       })
     );
-  // The match's own day at the venue: a result is reported on or after it (B326).
+  // The match's own day at the venue: a result is reported on or after it (B322).
   beforeEach(() => vi.setSystemTime(new Date("2026-12-05T04:00:00Z")));
 
   it("report their match: who won and the score", async () => {
@@ -186,7 +186,7 @@ describe("players entering their own results", () => {
     answer([{ id: 7, matchId: 40, entryId: 2, winner: 2, score: "15-21, 18-21", walkover: false, status: "pending", createdAt: "2026-12-05 10:00:00" }]);
     render(<TournamentPage />);
     await act(async () => {});
-    // Kept with the first-named side's points first (15-21), said with the winner's first (B329).
+    // Kept with the first-named side's points first (15-21), said with the winner's first (B325).
     expect(screen.getByText(/The other side reported Bala won 21-15, 21-18/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "That's right" }));
     await act(async () => {});
@@ -198,7 +198,7 @@ describe("players entering their own results", () => {
     expect(posts.at(-1)).toEqual({ action: "dispute", matchId: 40, note: "I won the first game" });
   });
 
-  it("says a result with the winner's points first, as the player typed it (B329)", async () => {
+  it("says a result with the winner's points first, as the player typed it (B325)", async () => {
     // Bala, the second-named side, typed their own points first and won; the score is kept with Aina's first.
     answer([{ id: 8, matchId: 40, entryId: 2, winner: 2, score: "12-21, 16-21", walkover: false, status: "pending", createdAt: "2026-12-05 10:00:00" }], { id: 2, name: "Bala", status: "entered" });
     render(<TournamentPage />);
@@ -206,7 +206,7 @@ describe("players entering their own results", () => {
     expect(screen.getByText("You reported Bala won 21-12, 21-16: waiting for the other side to confirm.")).toBeTruthy();
   });
 
-  it("offers no report before the match's day, and says from when (B326)", async () => {
+  it("offers no report before the match's day, and says from when (B322)", async () => {
     vi.setSystemTime(new Date("2026-12-02T04:00:00Z"));
     answer([]);
     render(<TournamentPage />);
@@ -215,7 +215,7 @@ describe("players entering their own results", () => {
     expect(screen.getByText("You can report the result from Sat, 5 Dec, the day it is played.")).toBeTruthy();
   });
 
-  it("shows a refusal on the match's own row, its day in words (B328)", async () => {
+  it("shows a refusal on the match's own row, its day in words (B324)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_url: string, init?: { method?: string }) =>

@@ -13,7 +13,7 @@ import { addDays, todayISO } from "../src/lib/time";
 import { MAX_ADVANCE_DAYS } from "../src/lib/types";
 
 /**
- * B312 (the journey walk of 19 December 2026): *Book again* on a booking whose day is at or past the end of the booking
+ * B308 (the journey walk of 19 December 2026): *Book again* on a booking whose day is at or past the end of the booking
  * window looked only at days after it within the window, found none, and landed on today's grid with nothing chosen. It
  * lands on the same weekday and time within the window instead.
  */

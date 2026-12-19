@@ -111,7 +111,7 @@ describe("the checklist's steps are the guide plan's (COM-04)", () => {
   });
 });
 
-// B319: the test-booking step said booking on the venue's own page shows what customers see, but a signed-in owner gets the
+// B315: the test-booking step said booking on the venue's own page shows what customers see, but a signed-in owner gets the
 // counter's form there (docs/product/marketplace.md#test-bookings-before-going-live), as does the guide's try-it step.
 describe("the test booking step", () => {
   it("says the page gives staff the counter's form, not what customers see", async () => {
@@ -132,7 +132,7 @@ describe("the test booking step", () => {
   });
 });
 
-// B322: nothing in setting up said to fill in the public holidays, priced like the weekend once listed, and the holidays'
+// B318: nothing in setting up said to fill in the public holidays, priced like the weekend once listed, and the holidays'
 // *Fill in* started on "every state" whatever the address said. The checklist offers it as an optional step, filled in for
 // the state the address names.
 describe("the public holidays step", () => {

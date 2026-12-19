@@ -131,11 +131,13 @@ describe("starting to sign up", () => {
     expect(queued[0]).toMatchObject({ email: sent.email, locale: "en" });
     const kept = JSON.stringify(queued[0]);
     for (const value of [sent.name, sent.phone, sent.password]) expect(kept).not.toContain(value);
-    // And the table has nowhere to keep them: it holds the address, its language and when.
+    // And the table has nowhere to keep them: it holds the address, its language, the page on this site it was going
+    // to (B295; nothing was sent here, so none) and when.
+    expect(queued[0]).toMatchObject({ next_path: null });
     const columns = (await getDb()
       .prepare("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'registration_requests'")
       .all()) as { column_name: string }[];
-    expect(columns.map((c) => c.column_name).sort()).toEqual(["created_at", "email", "id", "locale"]);
+    expect(columns.map((c) => c.column_name).sort()).toEqual(["created_at", "email", "id", "locale", "next_path"]);
     // Worked through: no account, and the link row keeps none of them either.
     await settleRegistrationRequests();
     expect(await getDb().prepare("SELECT 1 FROM registration_requests WHERE email = ?").get(sent.email)).toBeUndefined();
@@ -204,6 +206,27 @@ describe("the email", () => {
     // The email is not sent once the link has run out.
     const expires = (await getDb().prepare("SELECT expires_at FROM messages WHERE recipient = 'first-time@signup.my'").get()) as { expires_at: string | null };
     expect(expires.expires_at).toBeTruthy();
+  });
+
+  it("carries where the sign-up was going in its link, only a path on this site (B295)", async () => {
+    await requestRegistration("going-somewhere@signup.my", "en", "/player-invitation?token=abc");
+    await settleRegistrationRequests();
+    const token = await tokenFor("going-somewhere@signup.my");
+    const body = (await mailsTo("going-somewhere@signup.my")).at(-1)!.body;
+    expect(body).toContain(`/register?token=${token}&next=${encodeURIComponent("/player-invitation?token=abc")}&lang=en`);
+    for (const [i, elsewhere] of ["https://elsewhere.example/x", "//elsewhere.example", "/\\elsewhere.example", "/"].entries()) {
+      const address = `going-nowhere-${i}@signup.my`;
+      await requestRegistration(address, "en", elsewhere);
+      await settleRegistrationRequests();
+      const mail = (await mailsTo(address)).at(-1)!.body;
+      expect(mail).toContain(`/register?token=${await tokenFor(address)}&lang=en`);
+      expect(mail).not.toContain("next=");
+    }
+    // An address with an account is told to sign in, and the sign-in goes there too.
+    await getDb().prepare("DELETE FROM registration_links WHERE email = 'existing@signup.my'").run();
+    await requestRegistration("existing@signup.my", "en", "/games/groups/7");
+    await settleRegistrationRequests();
+    expect((await mailsTo("existing@signup.my")).at(-1)!.body).toContain(`/login?next=${encodeURIComponent("/games/groups/7")}&lang=en`);
   });
 
   it("tells an address with an account that it has one, how to sign in and set a new password, and carries nothing that changes it", async () => {

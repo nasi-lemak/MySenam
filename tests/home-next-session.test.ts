@@ -21,7 +21,7 @@ import { createSession, registerUser, SESSION_COOKIE } from "../src/lib/auth";
 import { readUpcomingHome } from "../src/lib/upcoming-preview-read";
 
 /**
- * VP3 of the journey walk of 19 December 2026 (B308): signed in, Home shows the next session (and the compact upcoming
+ * VP3 of the journey walk of 19 December 2026 (B304): signed in, Home shows the next session (and the compact upcoming
  * preview and the post-session card with it) on every install, as Play does, not only on the marketplace
  * (docs/features/discovery.md#proactive-pre-arrival-on-home-and-play-ux-017). Guests never get it.
  */

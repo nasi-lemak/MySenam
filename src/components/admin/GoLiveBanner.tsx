@@ -364,7 +364,7 @@ function MoneyQuestion({ id, value, onChange }: { id: string; value: MoneyAnswer
 function TestBookingsPanel({ venueId, bookings, live = false, onDone }: {
   venueId: number;
   bookings: TestBooking[];
-  /** The venue is live: the panel has the tip (a draft's banner above it has it already), and nothing is said of going live (B319). */
+  /** The venue is live: the panel has the tip (a draft's banner above it has it already), and nothing is said of going live (B315). */
   live?: boolean;
   onDone: (said: string) => void;
 }) {
@@ -425,7 +425,7 @@ function TestBookingsPanel({ venueId, bookings, live = false, onDone }: {
         {t.plural("r9c.test.title", bookings.length)}
         {live && <HelpTip place="golive.tests" venueId={venueId} />}
       </p>
-      {/* What holds going live is said only while there is going live to hold (B319). */}
+      {/* What holds going live is said only while there is going live to hold (B315). */}
       <p className="mt-1" data-testid="test-bookings-body">
         {t("r9c.test.body")}
         {!live && ` ${t("r9c.test.goLiveHeld")}`}

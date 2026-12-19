@@ -581,6 +581,35 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">{t("games.title")}</h1>
+        {/* A game named in the address, with all it takes to decide (components/games/GameSummary.tsx), first on the page,
+            before finding or hosting games: a friend sent the link came for it, and signed out its *Sign in to join* is the
+            way on (B294). Someone else's game, opened from a link to it: a booking at the venue from here came by a shared
+            link (lib/booking-source.ts). */}
+        {shared && (
+          <div className="mt-3">
+            <GameSummary
+              t={t}
+              game={shared.game}
+              heading={shared.link ? t("games.shared") : t("cfx.gameOpened")}
+              venueHref={withSource(`/venue/${shared.game.venueId}`, "shared")}
+              action={focus === shared.game.id ? undefined : join(shared.game, "shared", shared.link)}
+            />
+          </div>
+        )}
+        {sharedMissing && (
+          <section role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-testid="shared-missing">
+            {signedIn ? (
+              t("games.sharedMissing")
+            ) : (
+              <>
+                {t("games.sharedSignIn")}{" "}
+                <Link href={`/login?next=${encodeURIComponent(sharedMissing)}`} className="font-semibold underline">
+                  {t("games.sharedSignInButton")}
+                </Link>
+              </>
+            )}
+          </section>
+        )}
         <p className="mt-1 text-sm text-slate-600">{t("games.intro")}</p>
         <details className="mt-2 text-sm" data-testid="game-discovery-more">
           <summary className="w-fit cursor-pointer py-1 font-medium text-brand-700">{t("games.more")}</summary>
@@ -622,33 +651,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
       {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
 
-      {/* A game named in the address, with all it takes to decide (components/games/GameSummary.tsx). Someone else's game,
-          opened from a link to it: a booking at the venue from here came by a shared link (lib/booking-source.ts). */}
       {discoveryFailed && <div className="space-y-2 rounded-lg border border-line p-3 text-sm" data-testid="discovery-load-error"><p role="alert">{t("err.SITE_BUSY")}</p><button type="button" className="min-h-11 text-brand-700 underline" onClick={() => void load()}>{t("error.retry")}</button></div>}
-      {shared && (
-        <GameSummary
-          t={t}
-          game={shared.game}
-          heading={shared.link ? t("games.shared") : t("cfx.gameOpened")}
-          venueHref={withSource(`/venue/${shared.game.venueId}`, "shared")}
-          action={focus === shared.game.id ? undefined : join(shared.game, "shared", shared.link)}
-        />
-      )}
-
-      {sharedMissing && (
-        <section role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-testid="shared-missing">
-          {signedIn ? (
-            t("games.sharedMissing")
-          ) : (
-            <>
-              {t("games.sharedSignIn")}{" "}
-              <Link href={`/login?next=${encodeURIComponent(sharedMissing)}`} className="font-semibold underline">
-                {t("games.sharedSignInButton")}
-              </Link>
-            </>
-          )}
-        </section>
-      )}
 
       {signedIn && mine && focus !== null && (
         <MyGames t={t} mine={{ ...mine, hosting: mine.hosting.filter((g) => g.id === focus), playing: mine.playing.filter((g) => g.id === focus), noShows: 0, marks: [] }} act={act} refresh={load} focus={focus} say={(msg, err) => (err ? fail(err) : msg ? tell(msg) : setNotice(null))} />
@@ -1500,6 +1503,16 @@ function MyGames({
           </span>
           <span className="flex flex-wrap items-center gap-2">
             {g.mine?.status === "accepted" && <MessagesLink kind="game" id={g.id} what="game" />}
+            {/* In and still to come: its calendar entry and the way there, as a group plan's booked session has (B300). */}
+            {g.mine?.status === "accepted" && g.status !== "cancelled" && !started(g) && (
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`game-calendar-${g.id}`}>
+                <a href={`/api/games/${g.id}/calendar?format=ics`} className="text-xs font-medium text-brand-700 underline">{t("games.calendar")}</a>
+                <a href={`/api/games/${g.id}/calendar?format=google`} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-brand-700 underline">
+                  {t("games.calendarGoogle")}
+                </a>
+                <a href={`/venue/${g.venueId}#getting-here`} className="text-xs font-medium text-brand-700 underline">{t("arrival.title")}</a>
+              </span>
+            )}
             {g.mine?.status === "accepted" && g.visibility === "public" && g.status === "open" && !started(g) && (
               // A listed game opens by its number for anybody, so a player may pass it on; a private one only its host can.
               <WhatsAppShare
@@ -1989,6 +2002,15 @@ function OpenOne({
   // The group whose members are each invited and answer in or out (lib/roll-call.ts); "" none.
   const [groupId, setGroupId] = useState("");
   const groups = useMyGroups();
+  // Come from a group's *Organise a group game* (`?group=ID`, B298): chosen once the player's own groups say it is theirs.
+  const wantedGroup = useRef<string | null>(null);
+  useEffect(() => {
+    const wanted = wantedGroup.current;
+    if (wanted && groups.some((x) => String(x.id) === wanted)) {
+      setGroupId(wanted);
+      wantedGroup.current = null;
+    }
+  }, [groups]);
   // The codes of the bookings a game can be opened on now, by the server's own rules (lib/games.ts hostableBookings):
   // a booking split with friends, held until paid or looking for an opponent is not offered. Null until known.
   const [hostable, setHostable] = useState<string[] | null>(null);
@@ -2024,6 +2046,8 @@ function OpenOne({
     const params = new URLSearchParams(window.location.search);
     const named = params.get("booking");
     if (named) setCode(named.toUpperCase());
+    const group = params.get("group");
+    if (group && /^[1-9][0-9]{0,9}$/.test(group)) wantedGroup.current = group;
     if (named && params.get("groupPlan") === "1") {
       setPlanBooking(named.toUpperCase());
       setVisibility("private");

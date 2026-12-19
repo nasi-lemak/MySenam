@@ -4,7 +4,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { PeakHoursEditor } from "../../src/components/admin/PeakHoursEditor";
 
 /**
- * B322: the holidays' *Fill in* under the peak hours started on "every state (national only)" whatever the venue's address
+ * B318: the holidays' *Fill in* under the peak hours started on "every state (national only)" whatever the venue's address
  * said, so a venue filling them in missed its own state's holidays unless it noticed. It starts on the state the address
  * names (`GET /api/admin/peak-rules` `state`), and on every state where the address names none.
  */

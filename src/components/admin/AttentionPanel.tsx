@@ -198,7 +198,7 @@ export function AttentionPanel() {
           venueId: r.venueId,
         });
     }
-    // The platform owner's venues asking to go live: worked under *Venues & staff*, at *Going live* (ApplicationsPanel, B318).
+    // The platform owner's venues asking to go live: worked under *Venues & staff*, at *Going live* (ApplicationsPanel, B314).
     if ((data.applicationsWaiting ?? 0) > 0)
       signals.push({
         key: "attention:td.applications",

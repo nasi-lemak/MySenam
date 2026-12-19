@@ -4,7 +4,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { CancelPolicyEditor } from "../../src/components/admin/CancelPolicyEditor";
 
 /**
- * B320 (the journey walk of 19 December 2026): a Malaysian venue's cancellation settings offered "Refund it straight away,
+ * B316 (the journey walk of 19 December 2026): a Malaysian venue's cancellation settings offered "Refund it straight away,
  * through Stripe" beside a note saying Billplz cannot refund automatically. The choice is offered only through a gateway the
  * venue can use that refunds on its own (`GET /api/admin/cancel-policy` `refunds`), and the note names those that cannot.
  */

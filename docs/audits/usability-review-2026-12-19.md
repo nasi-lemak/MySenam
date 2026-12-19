@@ -194,3 +194,43 @@ still filtering, and peak times a phone could not type. Changing an account's
 email was left [proposed](../roadmap/roadmap.md), since it moves which bookings
 the account sees.
 
+
+### Journey walk
+
+The owner then asked whether setting up a venue, organising games and the
+rest were as easy as they should be. The reviews above had looked at screens
+and forms one at a time, never at whole jobs, so four journeys were walked end
+to end in a lab browser emulating a phone (390 pixels, touch), with staff
+screens also at 1280, on production builds of `77531404` against synthetic
+data on PostgreSQL 16:
+
+- **Setting up a venue from nothing,** on a blank marketplace install, from
+  the owner's sign-up through approval to a customer's first booking (about 95
+  taps).
+- **Organising games,** with three accounts: opening a game and inviting,
+  joining from a WhatsApp link signed out and in, a weekly game, a group
+  plan's date poll, a private group.
+- **Competitions and programmes:** a tournament from set-up to champion, box
+  and team leagues, classes, coaching, ratings.
+- **A player's everyday use over weeks:** a first visit as a guest, the same
+  slot every week, booking for others, account settings and languages.
+
+Each walker confirmed what it saw in the code and checked the decision records
+before calling anything a defect. The defects found and fixed the same day are
+B280 to B333 in
+[known limitations](../roadmap/known-limitations.md#the-usability-review-of-19-december-2026),
+with S71 to S73 for the three paths that change who may do what (adding a
+guest booking to an account by its own link, accepting an invitation sent to
+your own address under the new [ADR 0119](../architecture/decisions/0119-accepting-an-invitation-sent-to-your-own-address-is-agreement.md),
+and a sign-up link that keeps where it was going). The most serious were a new
+owner's two-factor recovery codes never being shown (B280), a player able to
+report a tournament result before the match was played (B322), and a guest's
+booking dropping out of sight once they made an account (B302). Larger ideas
+the walk raised (a customer moving a whole weekly booking, classes on a court,
+a term's waiting list, reminding unpaid entries) are PROPOSED in the
+[roadmap](../roadmap/roadmap.md), not built.
+
+The fixes were checked by their own tests, each written to fail without its
+fix, and by the whole suite; the screens most changed were looked at again in
+the browser. Translations into Malay, Chinese and Tamil were written by the
+fixers and still want a native speaker's check.

@@ -14,9 +14,9 @@ import { addDays, todayISO } from "../../src/lib/time";
 import { myBookingStartOf } from "../helpers/my-booking-start";
 
 /**
- * A week of a weekly booking on My Booking (the journey walk of 19 December 2026, VP8; B310): the list of times to move it
+ * A week of a weekly booking on My Booking (the journey walk of 19 December 2026, VP8; B306): the list of times to move it
  * to opens near the time booked, not at the venue's opening; the week says which of how many it is; and its own change
- * and cancel come before cancelling the whole series. And a cancelled booking never paid says nothing is owed (B311).
+ * and cancel come before cancelling the whole series. And a cancelled booking never paid says nothing is owed (B307).
  */
 
 const json = (body: unknown, ok = true, status = ok ? 200 : 400) => ({ ok, status, json: async () => body });

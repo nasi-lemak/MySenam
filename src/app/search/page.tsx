@@ -44,7 +44,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     toHour: hour(q.to),
     near: near ? { ...near, where: q.where?.slice(0, 80) || null } : null,
     ...readSearchExtras(q),
-    // An activity in the address is a search handed over: it opens on its results (B309).
+    // An activity in the address is a search handed over: it opens on its results (B305).
     handed: asked !== undefined,
   };
   // Nobody signed in: the page asks nothing of an account (no request that could only be refused).

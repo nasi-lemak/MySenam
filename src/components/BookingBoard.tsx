@@ -48,6 +48,7 @@ const CounterHelpTip = lazy(() => import("@/components/admin/guide/HelpTip").the
 const CounterPromoEntry = lazy(() => import("@/components/CounterPromoEntry"));
 const ParticipantPicker = lazy(() => import("@/components/admin/ParticipantPicker").then((m) => ({ default: m.ParticipantPicker })));
 import { SplitCost } from "@/components/SplitCost";
+import CarryOnWeekly from "@/components/games/CarryOnWeekly";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
 import { forgetGuest, rememberedGuest, rememberGuest } from "@/lib/guest-memory";
 import { rememberBooking } from "@/lib/device-bookings";
@@ -1209,7 +1210,7 @@ function BookingForm({
   venueName: string;
   /** The venue's number, shown under a refusal (lib/venue-contact.ts). */
   contact?: VenueContactInfo | null;
-  /** How to pay the venue, in its own words: shown with the payment part to a customer, not at the counter (B320). */
+  /** How to pay the venue, in its own words: shown with the payment part to a customer, not at the counter (B316). */
   payNote?: string | null;
   /** The venue page with this choice in its address (lib/booking-address.ts): where a sign-in or an account detour comes back to. */
   here: string;
@@ -2326,7 +2327,7 @@ function BookingForm({
         </div>
       )}
 
-      {/* How to pay the venue, in its own words, to a customer (staff at the counter take the payment themselves; B320). */}
+      {/* How to pay the venue, in its own words, to a customer (staff at the counter take the payment themselves; B316). */}
       {!atCounter && <PaymentNote t={t} venue={venueName} note={payNote} className="mt-2" />}
       {/* One discount at a time unless the venue allows a code with a concession price, and the code does (lib/discounts.ts). */}
       {concession && !codeWithConcession && <p className="mt-2 text-xs text-slate-500">{t("stk.form.oneDiscount")}</p>}
@@ -2904,7 +2905,7 @@ function ConfirmationModal({
         {confirmation.account && (
           <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">{t("done.onAccount", { name: confirmation.account.name })}</p>
         )}
-        {/* Something still to pay at the counter: how, in the venue's own words (B320); not where staff booked it there. */}
+        {/* Something still to pay at the counter: how, in the venue's own words (B316); not where staff booked it there. */}
         {!confirmation.counter && !confirmation.account && !holdUntil && unpaid.some((b) => b.totalPrice > 0) && (
           <PaymentNote t={t} venue={venue.name} note={venue.paymentNote} className="mt-3" />
         )}
@@ -2970,6 +2971,8 @@ function ConfirmationModal({
         {confirmation.payOnline && !isSeries && !isGroup && holdUntil === null && booking.paymentStatus === "unpaid" && booking.totalPrice > 0 && (
           <SplitCost code={booking.code} phone={booking.phone} total={booking.totalPrice} venueName={confirmation.venue.name} date={booking.date} sport={booking.sport} bookingLink={confirmation.link} />
         )}
+        {/* A weekly booking that carries on one of the host's weekly games (a renewal, say): carried on in one tap (B301). */}
+        {confirmation.signedIn && isSeries && seriesCode && !booking.classId && !booking.participantId && <CarryOnWeekly seriesCode={seriesCode} />}
         {/* The court booked on the account: a tap from finding players or inviting a group, each answering in or out. */}
         {confirmation.signedIn && !booking.classId && !booking.participantId && !isGroup && (
           <a

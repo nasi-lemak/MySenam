@@ -4,7 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { CLOCK_ROOM, ClockField, ClockText } from "../../src/components/ClockField";
 
 /**
- * B324 (the journey walk of 19 December 2026): the venue's opening and closing times were cut to "08:00 AN" on a phone,
+ * B320 (the journey walk of 19 December 2026): the venue's opening and closing times were cut to "08:00 AN" on a phone,
  * the form's `w-28` too narrow for a 12-hour time and its picker icon. Every time field keeps room for the whole time
  * (`CLOCK_ROOM`, a minimum width, which outweighs the form's own width), whatever class the form gives it.
  */

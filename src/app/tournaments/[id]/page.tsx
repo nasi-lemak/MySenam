@@ -61,7 +61,7 @@ export default function TournamentPage() {
   const [partnerGender, setPartnerGender] = useState<"woman" | "man" | "">("");
   const [who, setWho] = useState<Who>({ id: NOBODY, gender: "" });
   const [team, setTeam] = useState<TeamForm>(EMPTY_TEAM);
-  // A refusal, and where it belongs: a match's (`match-<id>`) is shown on that match's row, beside the form that sent it (B328); others above.
+  // A refusal, and where it belongs: a match's (`match-<id>`) is shown on that match's row, beside the form that sent it (B324); others above.
   const [refusal, setRefusal] = useState<{ text: string; at: string | null } | null>(null);
   const error = refusal && refusal.at === null ? refusal.text : null;
   const setError = (text: string | null, at: string | null = null) => setRefusal(text === null ? null : { text, at });
@@ -378,10 +378,10 @@ function MyResult({
   m: Match;
   mine: number;
   names: Map<number, string>;
-  /** The venue's day: a match is reported on or after its own (B326). */
+  /** The venue's day: a match is reported on or after its own (B322). */
   today: string;
   report: MatchReport | null;
-  /** Why what was sent from this match was refused: shown here, beside it (B328). */
+  /** Why what was sent from this match was refused: shown here, beside it (B324). */
   refusal: string | null;
   act: (body: object) => Promise<void>;
 }) {
@@ -443,7 +443,7 @@ function MyResultBody({
         )}
       </div>
     );
-  // Not before the match's day: nothing can have been played (B326).
+  // Not before the match's day: nothing can have been played (B322).
   if (m.date !== null && m.date > today) return <p className="w-full text-xs text-slate-500">{t("result.fromDay", { date: cardDate(t, m.date, today, true) })}</p>;
   return (
     <div className="w-full">
@@ -914,7 +914,7 @@ function EnterBox({
   const theirName = forOther ? (choices.find((c) => c.id === chosen)?.name ?? "") : null;
   const label = (own: Phrase, of: Phrase) => (theirName ? t(of, { name: theirName }) : t(own));
   // A declared minor (or a team event for under-18s) enters with a parent or guardian's agreement.
-  // Somebody they act for is entered and only they themself are left: the button says so, and a second fee is asked about first (B336).
+  // Somebody they act for is entered and only they themself are left: the button says so, and a second fee is asked about first (B332).
   const yourselfToo = choices.length === 1 && chosen === "" && managed.length > 0;
   const minors =
     !!x.ageRange &&

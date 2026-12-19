@@ -137,7 +137,7 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
   const [introBefore, introAfter] = t("app.intro", { path: "{path}" }).split("{path}");
 
   return (
-    // Where *Today*'s line for venues waiting to go live opens (AttentionPanel, B318).
+    // Where *Today*'s line for venues waiting to go live opens (AttentionPanel, B314).
     <section id="venue-applications" className="scroll-mt-4">
       <h2 className="text-lg font-bold">
         {pending.length > 0 ? t("app.titleWaiting", { n: pending.length }) : t("app.title")}
@@ -220,7 +220,7 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
                     {t("app.notYet")}
                   </button>
                 </div>
-                {/* Why Approve is not yet pressable, on the page rather than only in a hover title a phone never shows (B324). */}
+                {/* Why Approve is not yet pressable, on the page rather than only in a hover title a phone never shows (B320). */}
                 {!allTicked(a.id) && (
                   <p id={`approve-why-${a.id}`} className="text-xs text-slate-600" data-testid={`approve-why-${a.id}`}>
                     {t("app.tickFirst")}

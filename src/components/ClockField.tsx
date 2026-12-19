@@ -4,7 +4,7 @@ import { clockOf, parseClock } from "@/lib/interval";
 
 /**
  * Room for a time as the device shows it, AM or PM and its picker icon included ("08:00 AM" at text size), whatever
- * width the form gives the field: a field narrower than this clipped it to "08:00 AN" on a phone (B324). A minimum
+ * width the form gives the field: a field narrower than this clipped it to "08:00 AN" on a phone (B320). A minimum
  * width outweighs a width, so every form's own `w-24`/`w-28` keeps its place and no field is cut short.
  */
 export const CLOCK_ROOM = "min-w-[8.5rem]";

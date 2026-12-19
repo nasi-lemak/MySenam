@@ -18,7 +18,7 @@ import * as venueRoute from "../src/app/api/admin/venues/[id]/route";
 import { myBookingView } from "../src/lib/my-booking-view";
 
 /**
- * A venue's own words on how to pay it (B320; docs/features/payments-and-credit.md#how-to-pay-the-venue): set by a
+ * A venue's own words on how to pay it (B316; docs/features/payments-and-credit.md#how-to-pay-the-venue): set by a
  * manager in the venue's details, optional and short, logged as every change to them is, and carried to where a customer
  * reads a booking still to pay at the counter (what My Booking shows of it).
  */

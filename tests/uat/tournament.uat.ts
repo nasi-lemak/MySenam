@@ -55,7 +55,7 @@ async function tournamentWithPlayers(s: Scenario, names: [string, string]) {
 
 describe("tournaments", () => {
   // A tournament starts after today (so players can enter) and a result is reported on or after its match's day
-  // (TN_REPORT_NOT_YET, B326), so in one visit players meet the wait, and only staff enter a result. Reporting on the day,
+  // (TN_REPORT_NOT_YET, B322), so in one visit players meet the wait, and only staff enter a result. Reporting on the day,
   // confirming and disputing are covered with the match on today in tests/match-reports.test.ts.
   scenario("Tournament 1: players enter, and are told the result is reported from the day the match is played", async (s) => {
     const { id, players, match } = await tournamentWithPlayers(s, ["Amir", "Bee"]);

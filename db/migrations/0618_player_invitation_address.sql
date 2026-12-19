@@ -1,0 +1,12 @@
+-- The address an invitation by email to a game or a group was sent to, for
+-- the one who typed it (B298).
+--
+-- An organiser's roster said only "invited (email)", so with two out they
+-- could not tell which was which, nor see a mistyped address. The address
+-- is now kept sealed (lib/secrets.ts seal, the key never in the database),
+-- shown only to the account that invited, never to the person invited, to
+-- another member or to staff, and never used to look anybody up: accepting
+-- still checks the keyed hash of migration 0186. It is cleared when the
+-- invitation is accepted or replaced, and goes with the row two days after it
+-- runs out (lib/player-invitations.ts forgetOldInvitations).
+ALTER TABLE player_invitations ADD COLUMN IF NOT EXISTS address_sealed TEXT;

@@ -68,7 +68,7 @@ export function TournamentDay({ tn }: { tn: TournamentDetail }) {
   if (tn.format === "performance") return null;
   if (!board) return error ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null;
 
-  // Another day than today in words ("Sat, 20 Feb 2027"), never as stored (B335).
+  // Another day than today in words ("Sat, 20 Feb 2027"), never as stored (B331).
   const time = (f: DayFixture) => (f.minute === null ? "" : `${f.date !== board.today && f.date ? `${longDate(f.date, t.locale)} ` : ""}${formatMinute(f.minute, t.locale)}`);
   const sides = (f: DayFixture) => `${f.a.name ?? t("tn.tbd")} ${t("tn.versus")} ${f.b.name ?? t("tn.tbd")}`;
   const blockerText = (b: Blocker) =>

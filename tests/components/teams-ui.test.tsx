@@ -80,7 +80,7 @@ describe("a team's page", () => {
     expect(posts.at(-1)).toMatchObject({ url: "/api/teams/5", body: { action: "askCaptain", memberId: 2 } });
   });
 
-  it("counts its members in the right number: 1 member, 3 members (B336)", async () => {
+  it("counts its members in the right number: 1 member, 3 members (B332)", async () => {
     render(<TeamPage />);
     expect(await screen.findByText(/· 3 members/)).toBeTruthy();
     cleanup();
@@ -455,7 +455,7 @@ describe("a league of teams", () => {
   });
 });
 
-describe("a league of teams, on and before a fixture's day (B334)", () => {
+describe("a league of teams, on and before a fixture's day (B330)", () => {
   const reply = (body: object, ok = true) => ({
     ok,
     status: ok ? 200 : 409,

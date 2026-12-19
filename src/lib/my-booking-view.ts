@@ -76,7 +76,7 @@ export async function myBookingView(booking: Booking) {
       lastDate: addDays(todayISO(venue.timeZone), await windowFor(venue.id, [booking.phone])),
       // Its number, and its WhatsApp where it takes it: for whatever on the page says to call it (lib/venue-contact.ts).
       contact: venueContact(venue),
-      // How to pay it, in its own words, where payment is at the counter (migration 0615, B320).
+      // How to pay it, in its own words, where payment is at the counter (migration 0615, B316).
       paymentNote: venue.paymentNote ?? null,
     },
     payOnline: await takesPaymentOnline(venue.id),
@@ -118,7 +118,7 @@ export async function myBookingView(booking: Booking) {
     classTitle: booking.classId ? ((await getClass(booking.classId))?.name ?? null) : null,
     coachName: booking.coachId ? ((await coachById(booking.coachId))?.name ?? null) : null,
     // A week of a weekly booking: which of how many, by its date among the series' weeks (cancelled ones counted, so a
-    // week keeps its number), for the page to say *Week 2 of 8* (B310).
+    // week keeps its number), for the page to say *Week 2 of 8* (B306).
     seriesWeek: booking.seriesCode && booking.classId === null ? await seriesWeekOf(booking.seriesCode, booking.date) : null,
   };
 }

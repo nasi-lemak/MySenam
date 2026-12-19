@@ -82,7 +82,7 @@ describe("test bookings on the go-live banner", () => {
     expect(screen.getByText("2 test bookings cleared.")).toBeTruthy();
   });
 
-  // B319: after going live the panel still said the venue could not go live while a paid test stood.
+  // B315: after going live the panel still said the venue could not go live while a paid test stood.
   it("says what holds going live only while the venue is a draft", async () => {
     render(<GoLiveBanner venueId={7} refreshKey="x" onChange={() => {}} live />);
     await act(async () => {});

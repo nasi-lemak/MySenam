@@ -11,7 +11,7 @@ import { forgetGuest } from "../../src/lib/guest-memory";
 import { translator } from "../../src/lib/i18n";
 
 /**
- * VP1 (c) of the journey walk of 19 December 2026 (B307): the page an emailed sign-up link opens starts with the name and
+ * VP1 (c) of the journey walk of 19 December 2026 (B303): the page an emailed sign-up link opens starts with the name and
  * phone number this device last booked with as a guest (lib/guest-memory.ts), as the booking form does, so a guest who
  * books and then makes an account types neither again; a device that keeps none (the venue's counter forgets them) starts
  * blank, and what is filled stays editable.

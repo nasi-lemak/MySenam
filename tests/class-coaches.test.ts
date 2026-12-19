@@ -113,7 +113,7 @@ describe("a coach as a class's instructor", () => {
     expect(await schedule({ coachId: theirs.coach.id, date: day(6) })).toMatchObject({ ok: false, code: "COACH_NOT_FOUND" });
     expect(await schedule({ coachId: 999999, date: day(6) })).toMatchObject({ ok: false, code: "COACH_NOT_FOUND" });
     const tennisOnly = await newCoach("Tennis Only", ["tennis"]);
-    // It says how to put it right: add the activity to the coach, or choose another (B337).
+    // It says how to put it right: add the activity to the coach, or choose another (B333).
     expect(await schedule({ coachId: tennisOnly.id, date: day(6) })).toMatchObject({
       ok: false,
       code: "CLSA_COACH_SPORT",

@@ -92,7 +92,7 @@ export default function TeamLeaguePage() {
   const [captained, setCaptained] = useState<Captained[]>([]);
   const [signedIn, setSignedIn] = useState(false);
   const [missing, setMissing] = useState(false);
-  // A refusal, and where it belongs: `null` above everything, or `fixture-<id>` beside that fixture's forms (B334).
+  // A refusal, and where it belongs: `null` above everything, or `fixture-<id>` beside that fixture's forms (B330).
   const [refusal, setRefusal] = useState<{ text: string; at: string | null } | null>(null);
   const error = refusal && refusal.at === null ? refusal.text : null;
   const [filter, setFilter] = useState("");
@@ -436,9 +436,9 @@ function FixtureRow({
   roster: RosterMember[];
   mine: number[];
   enteredIds: Set<number>;
-  /** The venue's day: a result is reported on or after the fixture's (B334). */
+  /** The venue's day: a result is reported on or after the fixture's (B330). */
   today: string;
-  /** What was refused on this fixture, said beside its forms (B334). */
+  /** What was refused on this fixture, said beside its forms (B330). */
   refusal: string | null;
   post: (b: object) => Promise<boolean>;
 }) {

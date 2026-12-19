@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  * renewal itself is `POST /api/bookings` with `{renews, phone, weeks}`, which books what is free then and says what was skipped.
  *
  * Counted in the booking lookup's budget, except a request carrying the booking's own signed link in `X-Booking-Link` that checks
- * for this code: that one counts in a bucket of its own of the same size (B314), since the link cannot be guessed and My Booking
+ * for this code: that one counts in a bucket of its own of the same size (B310), since the link cannot be guessed and My Booking
  * opened by it asks on every load. A request without the link, or with one that does not check, is held as any lookup.
  */
 export async function GET(req: NextRequest) {

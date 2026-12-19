@@ -4,7 +4,7 @@ import { todayISO } from "../../src/lib/time";
 
 /**
  * A drawn tournament's matches put on today at its venue: the day they are played, so a player can report one
- * (lib/match-reports.ts refuses a report before the match's day, B326). A test sets a tournament up for days ahead,
+ * (lib/match-reports.ts refuses a report before the match's day, B322). A test sets a tournament up for days ahead,
  * as one is, and then plays it on the day. Returns that day.
  */
 export async function playToday(tournamentId: number): Promise<string> {

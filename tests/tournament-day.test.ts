@@ -295,7 +295,7 @@ describe("calling a fixture", () => {
     const semi = pairs(await detail(t.id))[0];
     const refused = await callFixture(semi.id, manager);
     expect(refused).toMatchObject({ ok: false, code: "TD_NOT_HERE", error: expect.stringContaining("has not been checked in") });
-    // An official cannot check players in: the refusal says who can (B328).
+    // An official cannot check players in: the refusal says who can (B324).
     const token = ok(await addOfficial(t.id, "Rina Referee", ownerId, null)).value.token;
     expect(await officialDay(token, "call", semi.id)).toMatchObject({
       ok: false,

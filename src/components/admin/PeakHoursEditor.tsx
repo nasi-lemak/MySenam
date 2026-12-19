@@ -69,7 +69,7 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
       .then((d: { rules?: Rules; holidays?: Holiday[]; state?: string | null }) => {
         if (!d.rules) return;
         takeRules(d.rules);
-        // The state the venue's address names, chosen to start with; another can be chosen (B322).
+        // The state the venue's address names, chosen to start with; another can be chosen (B318).
         setState(d.state && isMyState(d.state) ? d.state : "");
         const l = d.rules.lastMinute;
         takeLm(l ? { on: true, hours: l.hours, percent: l.percent, offPeakOnly: l.offPeakOnly } : { on: false, hours: 3, percent: 20, offPeakOnly: true });

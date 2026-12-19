@@ -88,7 +88,7 @@ export function ChangeTime({
   const [quoted, setQuoted] = useState<{ option: RescheduleOption; date: string; money: MoveMoney } | null>(null);
   // Staff moving a paid booking to a cheaper time: the difference given back (the default offered) or kept.
   const [difference, setDifference] = useState<DifferenceChoice>("refund");
-  // A customer's list opens near the time they booked (B310): the times more than two hours earlier are folded behind
+  // A customer's list opens near the time they booked (B306): the times more than two hours earlier are folded behind
   // *Earlier times*, so the list does not start at the venue's opening, a long way above it. Folded again for each day.
   const [earlierOpen, setEarlierOpen] = useState(false);
   const [confirmDialog, ask] = useConfirm();

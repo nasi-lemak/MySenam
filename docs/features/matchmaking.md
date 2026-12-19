@@ -136,7 +136,7 @@ and only that (`src/lib/games.ts`).
     per-game window of 5–1440 minutes after acceptance, never past the start;
     a reminder in its last ten minutes; unpaid places released by the hold
     sweep under the game's lock to the waitlist; late money owed back. While
-    inactive the window preference is not shown to venue staff (B321;
+    inactive the window preference is not shown to venue staff (B317;
     `src/lib/game-settings-ready.ts`), and one saved before is kept; once
     active, new eligible games would take a copy of it. The player's and host's screens
     already show a deadline when one exists, as information only.
@@ -216,6 +216,11 @@ and only that (`src/lib/games.ts`).
   booking owes it again (joining moves no money: the venue refunds), and points
   to the game's own card (`/games?game=ID`) for *Suggested players* or a link
   to share. Somebody leaving because their account is closed is not named.
+  Somebody asking to join is named the same way, with the level they gave for
+  the game's sport where they gave one, as their own word (B299). A game's
+  emails write its date in words with the weekday (*Mon, 21 Dec*), as a
+  booking's do. The *You're in* email ends with the game's calendar entry and
+  the venue's *Getting here* (B300).
   Each email about a game leads to the game itself (`/games?game=ID`) for
   whoever still has something to do in it: the host (somebody asked, joined
   or left), and a player accepted, invited, offered a freed place, told of a
@@ -224,6 +229,17 @@ and only that (`src/lib/games.ts`).
   One telling a player they were declined or removed, or that the game is
   off, leads to the list of games (`/games`), since a private game is no
   longer theirs to open (`tests/games-play.test.ts`).
+- **A game in a calendar** (B300): its host and each player accepted into it,
+  while it is still to come, have *Add to calendar* (an `.ics` file),
+  *Add to Google Calendar* and *Getting here* (the venue's page,
+  `/venue/ID#getting-here`) on their card, as a group plan's booked session
+  has. The entry (`GET /api/games/ID/calendar`, `src/lib/game-calendar.ts`) holds the court, the
+  venue, its address and the time in UTC from the venue's zone, never a
+  booking code, a share or anybody's name; it keeps one identity per game,
+  its sequence counting the changes of time applied, so an entry imported
+  again replaces the old one. Signed out, as from the email on another
+  device, the link signs in and returns to the game's card; anybody else, or
+  a game called off, is answered *not found* (`tests/game-calendar.test.ts`).
 
 ### Finding open games
 
@@ -341,14 +357,15 @@ player and one friend, never a group (`joinWithFriend` in `src/lib/games.ts`,
   the friend accepts on their own and pays any share themselves, to the venue,
   as any player does. The game's rule on who may join, adults only, blocks
   and a phone number are checked for the friend when they accept, as for any
-  invitation, and so is who may be invited, except that a declared adult who
-  accepts a declared adult's invitation sent to their own address has agreed
-  to that one (B175; the owner's decision of 15 December 2026): it changes
-  nothing of whether they can be found or invited otherwise. A child is invited only within a community group both
+  invitation, and so is who may be invited, by the one rule for
+  [invitations by email](#invitations-links-and-private-games): a declared adult
+  accepting at their own confirmed address has agreed to it
+  ([ADR 0119](../architecture/decisions/0119-accepting-an-invitation-sent-to-your-own-address-is-agreement.md)),
+  which changes nothing of whether they can be found or invited otherwise. A child is invited only within a community group both
   belong to. An acceptance the rules refuse ends the invitation and passes
-  the kept place on at once, and the player is not told why (B176); a phone
-  number still to check, or a move of the game being decided, leaves it to
-  try again.
+  the kept place on at once (B176); an age still to say, an address still to
+  confirm, a phone number still to check, or a move of the game being
+  decided, leaves it to try again.
 - **Where the host lets everybody in**, the player is in at once and the
   friend's place is kept with theirs: it counts as taken until the friend
   accepts (they are then in, the place being theirs), turns it down (*I can't
@@ -377,7 +394,8 @@ address.
 ### A game's summary
 
 A game named in the address (`/games?game=ID`, from a card, an email, a link
-or an invitation code) is shown on top with what it takes to decide
+or an invitation code) is shown first, under the page's heading and before
+finding a game, *Host a game* and the code box (B294), with what it takes to decide
 (`src/components/games/GameSummary.tsx`): its title where it has one, what
 is played and where, its format and what to bring where the host said, when it
 starts and ends, the host's first name and level, the level and kind of game,
@@ -395,7 +413,10 @@ unchanged, the rest of the court being the host's booking; and that the host
 can change the share only until somebody has paid it. A game no longer open
 says *Not taking players* or *Called off* and offers no way in. Nothing about
 anybody's contact is shown, and nothing about check-in, which is the host's
-booking's own. Who may see a game is unchanged: a private one only through
+booking's own. Signed out, its way in is *Sign in to join*, coming back to
+the game; signing up instead comes back to it too, whichever browser opens
+the emailed link ([signing up](../architecture/authentication.md#signing-up)).
+Who may see a game is unchanged: a private one only through
 its host's invitations, links and codes ([below](#invitations-links-and-private-games)).
 
 A player who asks to join from a game's summary keeps the summary in view,
@@ -947,9 +968,28 @@ account, nothing about opting in. Accepting is taking up the invitation, as
 with one by name: in, if the host invited (or lets everybody in) and there is
 room; a request where another player invited and the host decides; the
 waiting list if the game is full and has one. A game full without a waiting
-list leaves the link to use if a place frees. Who may be invited is checked on
-acceptance, by the rules above, and a link they do not allow gets the same
-answer as one that is used, replaced, run out or another address's.
+list leaves the link to use if a place frees.
+
+**Who may accept** is checked on acceptance
+([ADR 0119](../architecture/decisions/0119-accepting-an-invitation-sent-to-your-own-address-is-agreement.md)):
+anybody the rules above let the inviter invite, and a declared adult accepting
+at their own address, which the account has confirmed. That acceptance is their
+agreement with that one sender for that one game or group: it needs no *Let any
+host invite me*, changes none of their settings, and makes them findable or
+invitable by nobody else. The page answers the invitation's own recipient with
+what they can do: an account that has not said whether it is 18 or over is
+asked on the page before accepting (*18 or over* or *Under 18*, saved with
+their preferences as declared, never checked; `PLAYER_INVITATION_AGE`); an
+address not confirmed is sent to *Forgot your password?* for a link and back
+(`PLAYER_INVITATION_CONFIRM_EMAIL`); and somebody who has said they are under
+18 is told they are invited only through a community group, whose members can
+invite them (`PLAYER_INVITATION_UNDER_18`). Each of those keeps the invitation
+but the last. Anything else, another address's link and a block included, gets
+the same answer as one that is used, replaced or run out
+(`404 PLAYER_INVITATION_INVALID`). The same holds for an invitation to a group
+by email (`src/lib/player-invitations.ts` `ownAddressRefusal`,
+`src/app/player-invitation/page.tsx`; `tests/player-invitations.test.ts`,
+`tests/components/player-invitation-page.test.tsx`).
 
 **Withdrawing an invitation by email.** Until it is accepted, the host, or
 the player who sent it, can withdraw it (*Withdraw invitation* beside
@@ -1165,6 +1205,12 @@ most). Nobody is carried over: each week's players still answer.
   are not yet any weekly game's, the one at the same court and time, the same
   weekday and starting after the last date chosen first. Carrying on is the
   host's tap; nothing is carried on by itself.
+- **Right after booking the next weeks** (B301): the confirmation of the
+  host's weekly booking that is the one a weekly game of theirs would carry on
+  into, by the same rule (`seriesToCarryInto`; a renewal is such a booking),
+  asks *Carry on your weekly game?*, its title named where it has one, and
+  carries it on in one tap, saying so. A weekly booking that carries none on,
+  or a guest's, asks nothing.
 - Dates that cannot take a game are skipped and said, as when it was started;
   a weekly booking that is the host's own and not yet a weekly game's is the
   only kind accepted.
@@ -1261,13 +1307,17 @@ themselves, because a group is the only way a player under 18 can be invited
 to a game, so it must not be a door anybody can walk through. The organiser
 invites by email, as a host does: the same answer and work whatever the
 address, a single-use link that lasts seven days, and *invited by email* on
-the organiser's roster until it is accepted; the organiser can withdraw one
+the organiser's roster until it is accepted, with the address the organiser
+typed beside it, for them only, so two out can be told apart and a mistyped
+one seen (B298; kept sealed and cleared once accepted or replaced:
+[security](../architecture/security.md)); the organiser can withdraw one
 not yet accepted as a host does (above), under the group's row lock, an
 accepted one being refused with `INVITATION_ACCEPTED_GROUP` (remove the
 member instead). Accepting makes a member, if
 there is room, of a declared adult the organiser has come across or who opted
-in to being invited; anybody else's link is refused like one that cannot be
-used, and a player under 18 asks to join themselves. A public group is
+in to being invited, or of a declared adult at their own confirmed address
+([who may accept](#invitations-links-and-private-games)); a player under 18 is told to ask to join
+themselves. A public group is
 listed; a private one is seen only by its members, not by somebody invited
 by email until they accept. A public, open group's page offers anybody *Share
 on WhatsApp*: its name, sport and area and its page, where others ask to join
@@ -1282,7 +1332,8 @@ filtered list can be shared and comes back with Back, and *All sports* is the
 filter's own first choice. Starting a group asks which sport: none is chosen
 for the organiser (`tests/components/play-community.test.tsx`). A member of an
 active group is offered *Organise a group game* on its page: it leads to
-opening a game from a court they booked on `/games`, with this group's
+opening a game from a court they booked (`/games/host?group=ID`, the group
+already chosen when it is one of theirs), with this group's
 [roll call](#roll-call-for-a-groups-games), the one way a group's game is
 organised; nothing new is booked or paid by the group. The groups a member is
 offered on `/games` (the roll call's group when opening a game, and *Invite a

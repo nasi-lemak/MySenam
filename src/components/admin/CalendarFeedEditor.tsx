@@ -34,7 +34,7 @@ export function CalendarFeedEditor({ venueId }: { venueId: number }) {
   const [busy, setBusy] = useState(false);
   useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
-  // A feed turned on: under *Advanced*, open (B321).
+  // A feed turned on: under *Advanced*, open (B317).
   useOpenAdvancedIf(feed?.on === true);
 
   useEffect(() => {

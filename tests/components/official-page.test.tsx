@@ -55,7 +55,7 @@ describe("an official's page", () => {
     expect(screen.getByText("Saved.")).toBeTruthy();
   });
 
-  it("writes the match's day in words, and says a refused call on the match's own card, with what to do (B328, B335)", async () => {
+  it("writes the match's day in words, and says a refused call on the match's own card, with what to do (B324, B331)", async () => {
     const day = { waiting: [{ id: 50, state: "waiting", overdue: false, minutesLeft: 0 }], courts: [] };
     vi.stubGlobal(
       "fetch",

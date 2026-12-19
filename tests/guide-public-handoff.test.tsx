@@ -89,7 +89,7 @@ describe("the application form", () => {
     expect(screen.getByTestId("apply-unverified").textContent).toContain("Billplz");
   });
 
-  // B316: the walk of 19 December 2026 met the authenticator app only at the first sign-in, after signing up.
+  // B312: the walk of 19 December 2026 met the authenticator app only at the first sign-in, after signing up.
   it("says before sign-up that managers sign in with a code from a free authenticator app, where the install asks for one", SLOW, async () => {
     address = "";
     const was = process.env.MYSENAM_STAFF_2FA;

@@ -122,7 +122,7 @@ describe("when the map's script fails", () => {
   });
 });
 
-// B317: on a blank form the map opens on the whole country, where one tap gave a green "Pinned" tens of kilometres out.
+// B313: on a blank form the map opens on the whole country, where one tap gave a green "Pinned" tens of kilometres out.
 describe("putting the pin in", () => {
   const tap = (lat: number, lng: number) => act(async () => leaflet.handlers.click?.({ latlng: { lat, lng } }));
 

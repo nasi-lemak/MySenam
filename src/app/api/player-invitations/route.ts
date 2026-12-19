@@ -1,15 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { acceptPlayerInvitation, declinePlayerInvitation, previewPlayerInvitation, invitationInvalid } from "@/lib/player-invitations";
+import { acceptPlayerInvitation, declinePlayerInvitation, previewPlayerInvitation } from "@/lib/player-invitations";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 /**
  * `{ token }`, signed in: accept an emailed invitation to an open game or a
- * community group; `{ token, decline: true }` turns a game's down (a friend's
- * place it kept is passed on). Every reason it cannot be used, including the rules on
- * who may be invited not allowing it, is the same
+ * community group; `{ token, preview: true }` says what accepting would take,
+ * or why it cannot be accepted yet; `{ token, decline: true }` turns a game's
+ * down (a friend's place it kept is passed on). The account the invitation was
+ * sent to is told what it can do (`409 PLAYER_INVITATION_AGE`: say whether you
+ * are 18 or over; `403 PLAYER_INVITATION_CONFIRM_EMAIL`; `403
+ * PLAYER_INVITATION_UNDER_18`, ADR 0119). Every other reason it cannot be
+ * used, another address's link and a block included, is the same
  * `404 PLAYER_INVITATION_INVALID`.
  */
 export async function POST(req: NextRequest) {
@@ -20,9 +24,9 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (body?.preview === true) {
     const preview = await previewPlayerInvitation(user, body.token);
-    const refused = invitationInvalid();
-    return preview ? NextResponse.json({ preview }, { headers: { "Cache-Control": "private, no-store" } })
-      : NextResponse.json({ error: refused.error, code: refused.code }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+    const noStore = { "Cache-Control": "private, no-store" };
+    if ("kind" in preview) return NextResponse.json({ preview }, { headers: noStore });
+    return NextResponse.json({ error: preview.error, code: preview.code }, { status: preview.status ?? 409, headers: noStore });
   }
   if (body?.decline === true) {
     const declined = await declinePlayerInvitation(user, body.token);

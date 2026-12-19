@@ -17,7 +17,7 @@ import { createVenue } from "../src/lib/store";
 import * as peakRoute from "../src/app/api/admin/peak-rules/route";
 
 /**
- * B322 (the journey walk of 19 December 2026): nothing in setting up a venue said to fill in the public holidays, which
+ * B318 (the journey walk of 19 December 2026): nothing in setting up a venue said to fill in the public holidays, which
  * are priced like the weekend once listed, and the holidays' *Fill in* started on "every state" (national holidays only)
  * whatever the venue's address said. The setup checklist has an optional holidays step, done once holidays to come are
  * listed, and both start on the state the address names (docs/features/pricing.md#public-holidays).

@@ -25,7 +25,7 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // The install's gateways that refund through their own API, and those that leave it to staff (B320); null from an older server.
+  // The install's gateways that refund through their own API, and those that leave it to staff (B316); null from an older server.
   const [refunds, setRefunds] = useState<{ through: string[]; byHand: string[] } | null>(null);
   useAnnounce(error);
   useAnnounce(notice);
@@ -181,7 +181,7 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
       {notice && <p className="mt-2 text-xs text-emerald-700">{notice}</p>}
       <ReschedulePolicyEditor key={venueId} venueId={venueId} />
       <GamePaymentPolicyEditor key={`game-pay-${venueId}`} venueId={venueId} />
-      {/* Game settings built but not in use are not shown to venue staff; what was saved stays (B321). */}
+      {/* Game settings built but not in use are not shown to venue staff; what was saved stays (B317). */}
       {GAME_SHARE_DEADLINES_READY && <GamePaymentWindowEditor key={`game-window-${venueId}`} venueId={venueId} />}
       {GAME_WITHDRAWAL_CUTOFF_ACTIVE && <GameWithdrawalCutoffEditor key={`game-cutoff-${venueId}`} venueId={venueId} />}
     </div>

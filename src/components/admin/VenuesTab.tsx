@@ -918,7 +918,7 @@ function VenueRow({
         venueId={venue.id}
         intro={t("vn.noticeIntro")}
       />
-      {/* What most venues never need, folded; opened by itself where one of them is already set (B321). */}
+      {/* What most venues never need, folded; opened by itself where one of them is already set (B317). */}
       <AdvancedSettings venueId={venue.id}>
         <ManagerOnly may="calendarFeed" note={false} className="w-full"><CalendarFeedEditor venueId={venue.id} /></ManagerOnly>
         <ManagerOnly may="venueTax" note={false} className="w-full"><TaxEditor venueId={venue.id} /></ManagerOnly>

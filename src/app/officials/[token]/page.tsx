@@ -30,7 +30,7 @@ export default function OfficialPage() {
   const [data, setData] = useState<{ official: Official; link?: { phase: "running" | "finished"; until: string | null }; tournament: TournamentDetail; day?: DayBoard | null; performance?: OfficialPerformanceView } | null>(null);
   const [gone, setGone] = useState(false);
   // What a call, a result or a correction did, or why not, said to a screen reader as it appears: on the match's own card where it
-  // came from one (`match-<id>`), so it is beside the button pressed (B328), else above.
+  // came from one (`match-<id>`), so it is beside the button pressed (B324), else above.
   const [said, setSaid] = useState<{ error: string | null; notice: string | null; at: string | null }>({ error: null, notice: null, at: null });
   const setError = (text: string | null, at: string | null = null) => {
     setSaid((was) => (text === null ? { ...was, error: null } : { error: text, notice: null, at }));
@@ -110,7 +110,7 @@ export default function OfficialPage() {
           {waiting.map((m) => (
             <li key={m.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
               <div className="text-slate-500">
-                {/* The day in words, as the public page writes it (B335). */}
+                {/* The day in words, as the public page writes it (B331). */}
                 {m.date && cardDate(t, m.date, venueToday(x), true)} {m.minute !== null ? formatMinute(m.minute, t.locale) : ""}, {m.courtName}
               </div>
               <div className="font-medium">

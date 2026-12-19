@@ -309,7 +309,7 @@ describe("the confirmation", () => {
     expect(within(screen.getByRole("dialog", { name: "Booking confirmed!" })).queryByTestId("find-players")).toBeNull();
   });
 
-  it("says in plain words what the code and number do, and what only the link does (B313)", async () => {
+  it("says in plain words what the code and number do, and what only the link does (B309)", async () => {
     const form = await openForm(0);
     await fillAndBook(form);
     const text = screen.getByRole("dialog", { name: "Booking confirmed!" }).textContent ?? "";
@@ -317,7 +317,7 @@ describe("the confirmation", () => {
     expect(text).not.toContain("alone only find it");
   });
 
-  it("signed out, suggests an account, filled in from this phone (B313)", async () => {
+  it("signed out, suggests an account, filled in from this phone (B309)", async () => {
     const form = await openForm(0);
     await fillAndBook(form);
     const offer = within(screen.getByRole("dialog", { name: "Booking confirmed!" })).getByTestId("done-make-account");
@@ -325,12 +325,61 @@ describe("the confirmation", () => {
     expect(within(offer).getByRole("link", { name: "Create an account" }).getAttribute("href")).toBe("/login?mode=register&next=%2Fmy-booking");
   });
 
-  it("signed in, does not suggest an account (B313)", async () => {
+  it("signed in, does not suggest an account (B309)", async () => {
     user = { id: 7, name: "Siti", phone: "0123456789", email: "" };
     const form = await openForm(0);
     await act(async () => void fireEvent.submit(form));
     await settle(0);
     expect(within(screen.getByRole("dialog", { name: "Booking confirmed!" })).queryByTestId("done-make-account")).toBeNull();
+  });
+
+  it("signed in, a weekly booking that carries on a weekly game asks to carry it on, in one tap (B301)", async () => {
+    user = { id: 7, name: "Siti", phone: "0123456789", email: "" };
+    const weeks = [booked("MS-AAAAA1", DAY), booked("MS-AAAAA2", addDays(DAY, 7))];
+    bookingAnswer = { status: 201, body: { ...(bookingAnswer.body as object), booking: weeks[0], bookings: weeks, seriesCode: "SR-WEEKLY" } };
+    const base = fetchMock.getMockImplementation() as (url: string, init?: { method?: string }) => Promise<unknown>;
+    const posted: unknown[] = [];
+    fetchMock.mockImplementation(async (url: string, init?: { method?: string; body?: string }) => {
+      const answer = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body });
+      if (url === "/api/games/series?carryInto=SR-WEEKLY")
+        return answer(200, { carry: { seriesId: 12, bookingCode: "MS-AAAAA1", title: "Tuesday smash", groupName: null } });
+      if (url === "/api/games/series/12" && init?.method === "POST") {
+        posted.push(JSON.parse(init.body ?? "null"));
+        return answer(200, { series: { id: 12 }, skipped: [] });
+      }
+      return base(url, init);
+    });
+    const form = await openForm(0);
+    await act(async () => void fireEvent.submit(form));
+    await settle(0);
+    const carry = within(screen.getByTestId("carry-on-weekly"));
+    expect(carry.getByText("Carry on your weekly game, Tuesday smash?")).toBeTruthy();
+    await act(async () => void fireEvent.click(carry.getByRole("button", { name: "Carry it on" })));
+    await settle(0);
+    expect(posted).toEqual([{ action: "carryOn", bookingCode: "MS-AAAAA1" }]);
+    expect(carry.getByRole("status").textContent).toBe("Carried on: each new date has its game, with the same settings and group.");
+  });
+
+  it("asks nothing about a weekly game where the weekly booking carries none on", async () => {
+    user = { id: 7, name: "Siti", phone: "0123456789", email: "" };
+    const weeks = [booked("MS-AAAAA1", DAY), booked("MS-AAAAA2", addDays(DAY, 7))];
+    bookingAnswer = { status: 201, body: { ...(bookingAnswer.body as object), booking: weeks[0], bookings: weeks, seriesCode: "SR-WEEKLY" } };
+    const form = await openForm(0);
+    await act(async () => void fireEvent.submit(form));
+    await settle(0);
+    // Asked, and the answer was none (here a 404): nothing shown, and the booking's own way to find players stays.
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("carryInto"))).toBe(true);
+    expect(screen.queryByTestId("carry-on-weekly")).toBeNull();
+    expect(screen.getByTestId("find-players")).toBeTruthy();
+  });
+
+  it("asks a guest's weekly booking nothing about weekly games", async () => {
+    const weeks = [booked("MS-AAAAA1", DAY), booked("MS-AAAAA2", addDays(DAY, 7))];
+    bookingAnswer = { status: 201, body: { ...(bookingAnswer.body as object), booking: weeks[0], bookings: weeks, seriesCode: "SR-WEEKLY" } };
+    const form = await openForm(0);
+    await fillAndBook(form);
+    expect(screen.queryByTestId("carry-on-weekly")).toBeNull();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("carryInto"))).toBe(false);
   });
 
   it("puts every week of a weekly booking in the calendar file", async () => {

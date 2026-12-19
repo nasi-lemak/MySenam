@@ -9,6 +9,7 @@ import {
   GROUP_INVITE_DAYS,
   invitationAddress,
   invitationInvalid,
+  ownAddressRefusal,
   invitationNotFound,
   issueInvitation,
   newInvitationToken,
@@ -217,7 +218,7 @@ export async function groupView(groupId: number, viewerId: number | null): Promi
       )
       .all(groupId)) as { id: number; user_id: number; name: string; role: "organiser" | "member"; status: MemberStatus }[];
     group.roster = rows.map((r) => ({ memberId: r.id, userId: r.user_id, name: firstName(r.name), role: r.role, status: r.status }));
-    if (organiser) group.emailInvites = await openEmailInvitations({ groupId });
+    if (organiser) group.emailInvites = await openEmailInvitations({ groupId }, viewerId);
   }
   return group;
 }
@@ -363,18 +364,19 @@ export async function withdrawGroupInvitation(organiserId: number, groupId: numb
 
 /**
  * Accept an emailed invitation to a group, signed in with the address it was
- * sent to: both sides agreeing, so they are a member, if there is room. Only
- * a declared adult the organiser has come across here, or who has opted in
- * to being invited, and nobody across a block, can be: anybody else's is
- * refused in the same words as an invitation that does not exist. A player
- * under 18 asks to join a group themselves, never invited into one out of
- * the blue.
+ * sent to: both sides agreeing, so they are a member, if there is room. A
+ * declared adult accepting one sent to their own confirmed address has agreed
+ * to it (ADR 0119), as has one the organiser has come across here or who opted
+ * in to being invited; nobody across a block, whose answer is the one an
+ * invitation that does not exist gets. A player under 18 asks to join a group
+ * themselves, never invited into one out of the blue (groupInvitationRefusal).
  */
 export async function acceptGroupInvitation(user: { id: number }, invitation: InvitationRow): Promise<PlayerAcceptResult> {
   const groupId = invitation.groupId!;
   const group = await groupRow(groupId);
   if (!group || group.status !== "active" || group.organiserId !== invitation.invitedBy || user.id === group.organiserId) return invitationInvalid();
-  if (!(await mayJoinByInvitation(group.organiserId, user.id))) return invitationInvalid();
+  const notYet = await groupInvitationRefusal(user.id, invitation);
+  if (notYet) return notYet;
   const db = getDb();
   let joined = false;
   const refused = await withTransaction(async (): Promise<PlayerAcceptResult | null> => {
@@ -399,10 +401,20 @@ export async function acceptGroupInvitation(user: { id: number }, invitation: In
   return { ok: true, kind: "group", groupId, name: group.name };
 }
 
-async function mayJoinByInvitation(organiserId: number, userId: number): Promise<boolean> {
-  if ((await declaredAdult(userId)) !== true || (await blockedBetween(organiserId, userId))) return false;
-  const opted = (await getDb().prepare("SELECT 1 FROM player_profiles WHERE user_id = ? AND (invitable = 1 OR discoverable = 1)").get(userId)) as unknown;
-  return Boolean(opted) || (await related(organiserId, userId));
+/**
+ * Why this account cannot accept this emailed invitation to a group now, or null if it can: a declared adult the
+ * organiser has come across here or who opted in to being invited, or one accepting at their own confirmed address
+ * (ADR 0119; lib/player-invitations.ts ownAddressRefusal, whose refusal says what to do). Never across a block.
+ */
+export async function groupInvitationRefusal(userId: number, invitation: InvitationRow): Promise<Extract<PlayerAcceptResult, { ok: false }> | null> {
+  const group = await groupRow(invitation.groupId!);
+  if (!group || group.status !== "active" || group.organiserId !== invitation.invitedBy || userId === group.organiserId) return invitationInvalid();
+  if ((await blockedBetween(group.organiserId, userId))) return invitationInvalid();
+  if ((await declaredAdult(userId)) === true) {
+    const opted = (await getDb().prepare("SELECT 1 FROM player_profiles WHERE user_id = ? AND (invitable = 1 OR discoverable = 1)").get(userId)) as unknown;
+    if (opted || (await related(group.organiserId, userId))) return null;
+  }
+  return ownAddressRefusal(userId, group.organiserId);
 }
 
 /**

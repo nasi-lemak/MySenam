@@ -185,7 +185,7 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
 
   const input = "rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900";
   const label = "flex flex-col text-xs font-medium text-fg-muted";
-  // A chip that is on is filled and ticked, one that is off is outlined: told apart without colour, and said as pressed (B336).
+  // A chip that is on is filled and ticked, one that is off is outlined: told apart without colour, and said as pressed (B332).
   const toggle = (on: boolean) =>
     `rounded-md border px-2 py-1 text-xs font-medium ${on ? "border-brand-700 bg-brand-700 text-white before:mr-1 before:content-['✓']" : "border-slate-300 bg-white text-slate-600"}`;
   return (

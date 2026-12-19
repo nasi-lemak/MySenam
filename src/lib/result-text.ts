@@ -6,7 +6,7 @@ import "./phrases/competitions";
 /**
  * A score as a sentence that names the winner says it: the winner's points first. Every score is kept with the
  * first-named side's (`first`, the match's side a) first, so one the other side won is turned round ("Siti won
- * 21-12, 21-16", never "Siti won 12-21, 16-21", B329). A draw, or a score with no winner, stays as kept.
+ * 21-12, 21-16", never "Siti won 12-21, 16-21", B325). A draw, or a score with no winner, stays as kept.
  */
 export function winnerFirst(score: string | null, winner: number | null, first: number | null): string {
   if (!score) return "";

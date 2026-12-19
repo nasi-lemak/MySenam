@@ -7,7 +7,7 @@ import { EMAIL_SHAPE, requestRegistration } from "@/lib/registration";
 export const dynamic = "force-dynamic";
 
 /**
- * `{ email }` → always `202 { ok: true }`, whatever the address: a link to
+ * `{ email, next? }` → always `202 { ok: true }`, whatever the address: a link to
  * finish signing up is emailed to an address no account holds, a notice with
  * how to sign in to one that has an account (lib/registration.ts). Nothing
  * else is taken before the address is proved; a name, phone or password sent
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  const { email, website, locale } = (body ?? {}) as Record<string, unknown>;
+  const { email, website, locale, next } = (body ?? {}) as Record<string, unknown>;
   if (typeof email !== "string" || email.trim().length > 320 || !EMAIL_SHAPE.test(email.trim()))
     return NextResponse.json({ error: "Please provide a valid email address." }, { status: 400 });
 
@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
   // A field no person sees: a form that fills it in is a script. It is told what everybody is, and nothing is sent.
   if (typeof website === "string" && website !== "") return accepted();
 
-  await requestRegistration(email, languageOf(req, locale));
+  // Where the sign-up was going, if a page on this site (lib/registration.ts returnPath): carried in the emailed link.
+  await requestRegistration(email, languageOf(req, locale), next);
   return accepted();
 }
 

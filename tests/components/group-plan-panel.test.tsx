@@ -161,16 +161,23 @@ describe("each stage's one next action", () => {
     expect(screen.getAllByRole("button", { name: "Vote for this date" })).toHaveLength(2);
   });
 
-  it("puts sending the link first, counts one player as one, and marks the date voted for in words", () => {
+  it("puts sending the link first, shows only a headcount the organiser chose, and marks the date voted for in words", () => {
     const { container } = show(plan({ voted: 0, choices: { ...plan().choices, people: 1 } }));
     const share = screen.getByRole("link", { name: "Share on WhatsApp" });
     const firstDate = screen.getAllByRole("heading", { level: 2 })[0];
     expect(share.compareDocumentPosition(firstDate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(container.textContent).toContain("1 player");
-    expect(container.textContent).not.toContain("1 players");
+    // 1 is the search's "not asked" (B297): no "1 player" the organiser never chose.
+    expect(container.textContent).not.toMatch(/\b1 player/);
     expect(screen.getByText("Your vote")).toBeTruthy();
     expect(screen.getByText(/^You voted for .*1 Mar.*You can change your vote/)).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Vote for this date" })).toHaveLength(1);
+  });
+
+  it("shows a headcount the organiser chose, and the plan's own name above its sport (B297)", () => {
+    const { container } = show(plan({ name: "Thursday crew", choices: { ...plan().choices, people: 4 } }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Thursday crew");
+    expect(container.textContent).toContain("4 players");
+    expect(container.textContent).toMatch(/Badminton/);
   });
 
   it("organiser, date picked: find a court is the primary action, and a booking made first can still be shown", () => {
@@ -249,6 +256,15 @@ describe("each stage's one next action", () => {
     expect(within(tools).getByRole("link", { name: "Tell the group on WhatsApp" }).className).toContain("bg-primary");
     expect(screen.getByRole("link", { name: "Add to calendar" }).className).not.toContain("bg-primary");
     expect(whatsappText("Tell the group on WhatsApp")).toContain("Booked: Badminton");
+  });
+
+  it("organiser, booked with a game: friends pay their share in the game, with a link to it, not on a split it cannot have (B296)", () => {
+    show(plan({ owner: true, closed: true, selected: 0, linked: true }), { ...booked, gameAvailable: true }, { paymentShare: { published: false, canEnable: false, canDisable: false } });
+    const tools = screen.getByTestId("plan-organiser");
+    expect(within(tools).queryByText(/split the cost on Manage booking and payments first/)).toBeNull();
+    const inGame = within(tools).getByTestId("plan-shares-in-game");
+    expect(inGame.textContent).toContain("friends pay their share in the game");
+    expect(within(inGame).getByRole("link", { name: "Open group game" }).getAttribute("href")).toBe(`/api/plans/${id}/game`);
   });
 
   it("D8: turning Pay your share on says first, exactly, what the link's holders will see, and sends nothing until agreed", async () => {

@@ -8,7 +8,7 @@ const OpenIfSet = createContext<(() => void) | null>(null);
 
 /**
  * The settings most venues never need (its sales tax, the time zone, a calendar feed), folded under *Advanced* on the
- * venue's page (B321; docs/features/venue-operations.md#branches-and-staff). Each is still there and still fetched, so a
+ * venue's page (B317; docs/features/venue-operations.md#branches-and-staff). Each is still there and still fetched, so a
  * setting already made opens the fold itself and nothing set is hidden from staff; the fold remembers nothing.
  */
 export function AdvancedSettings({ venueId, children }: { venueId: number; children: ReactNode }) {

@@ -23,7 +23,7 @@ function seen(venueId: number): boolean {
 }
 
 /**
- * *You're live* on Today, once a venue has gone live (B323; docs/features/venue-operations.md#today): it says customers can
+ * *You're live* on Today, once a venue has gone live (B319; docs/features/venue-operations.md#today): it says customers can
  * find and book it now, with the booking link to copy, share on WhatsApp or print as a QR poster, the same card
  * the venue's tab keeps. Shown in the first {@link LIVE_CARD_DAYS} days after going live until *Got it* puts it away on
  * this browser (a convenience: nothing is saved anywhere else); the link stays on the venue's tab for good.

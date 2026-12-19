@@ -51,7 +51,7 @@ import { chooseGamePaymentWindow, GAME_SHARE_DEADLINES_READY, parseGamePaymentWi
 import { recordDispute, savePaymentSettings, settleBill, startBookingPayment, startSharePayment } from "../src/lib/payments";
 import { applyReplacementAllocation, reviewReplacementAllocation, REPLACEMENT_REFUND_READY } from "../src/lib/game-replacement-refund-transaction";
 import { reviewReplacementReversal } from "../src/lib/game-replacement-refund-reversals";
-import { region } from "../src/lib/region";
+import { region, shortDate } from "../src/lib/region";
 import { classifyProposedWithdrawal, parseGameWithdrawalPreference, setVenueGameWithdrawalPreference, venueGameWithdrawalPreference } from "../src/lib/game-withdrawal-cutoff";
 import { recordGameShareConsent, reviewGameShareTerms } from "../src/lib/game-share-cancellation-consent";
 import { calculateHostFinancialExposure, hostFinancialExposureOf } from "../src/lib/game-financial-exposure";
@@ -215,6 +215,43 @@ describe("venue player payment window preference", () => {
 });
 
 describe("joining", () => {
+  it("tells the host who asked, with the level they gave, and writes the game's date in words (B299)", async () => {
+    const { host, game } = await hostGame({ spots: 2 });
+    const a = await player("Siti Aminah");
+    await setPlayerLevel(a.id, game.sport, "intermediate");
+    const b = await player("Bala");
+    sent.length = 0;
+    expect((await joinReviewed(a, game.id)).ok).toBe(true);
+    const told = sent.at(-1)!;
+    expect(told.to).toBe(host.email);
+    expect(told.subject).toMatch(/^Siti wants to join your game, /);
+    expect(told.text).toContain("Siti has asked to join your game");
+    expect(told.text).toContain("The level they gave for this sport: Intermediate.");
+    // The date in words, as a booking's email writes it, never the stored ISO date.
+    expect(told.subject).not.toContain(game.date);
+    expect(told.subject).toContain(shortDate(game.date, "en", true));
+    expect(told.text).not.toContain(a.phone);
+    expect(told.text).not.toContain("Aminah");
+    // No level given: none said.
+    expect((await joinReviewed(b, game.id)).ok).toBe(true);
+    expect(sent.at(-1)!.subject).toMatch(/^Bala wants to join your game, /);
+    expect(sent.at(-1)!.text).not.toContain("The level they gave");
+  });
+
+  it("gives the player let in the game's calendar entry and the way there in the You're in email (B300)", async () => {
+    const { host, game } = await hostGame({ spots: 2 });
+    const a = await player();
+    expect((await joinReviewed(a, game.id)).ok).toBe(true);
+    const row = (await myGames(host.id)).hosting.find((g) => g.id === game.id)!.players!.find((p) => p.userId === a.id)!;
+    sent.length = 0;
+    expect((await decide(host.id, row.id, "accept")).ok).toBe(true);
+    const told = sent.at(-1)!;
+    expect(told.to).toBe(a.email);
+    expect(told.subject).toMatch(/^You're in: /);
+    expect(told.text).toMatch(new RegExp(`Add it to your calendar: \\S+/api/games/${game.id}/calendar\\?format=ics`));
+    expect(told.text).toMatch(new RegExp(`Getting there: \\S+/venue/${game.venueId}#getting-here`));
+  });
+
   it("is asking; the host says yes or no; full is full", async () => {
     const { host, game } = await hostGame({ spots: 1 });
     const a = await player();

@@ -96,13 +96,13 @@ describe("a class on several weekdays", () => {
 describe("repeat for next term", () => {
   it("fills the form in with the term after, and schedules nothing until confirmed", async () => {
     await show();
-    // The dates in words (B335).
+    // The dates in words (B331).
     expect(screen.getByText("Junior Badminton, last session Thu, 10 Dec 2026")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Repeat for next term" }));
     });
     expect(posts).toHaveLength(0);
-    // Said on the form it filled in (B328), the date in words (B335).
+    // Said on the form it filled in (B324), the date in words (B331).
     expect(screen.getByTestId("outcome-beside").textContent).toMatch(/filled in for the next term of Junior Badminton, from Tue, 15 Dec 2026/);
     expect(screen.getByTestId("outcome-beside").closest("form")).toBe(document.getElementById("schedule-class"));
     expect((screen.getByLabelText("Class name") as HTMLInputElement).value).toBe("Junior Badminton");
@@ -136,7 +136,7 @@ describe("the classes listed and the schedule form", () => {
       })
     );
 
-  it("writes each class's day in words (B335), names its places and waiting on a phone's card (B336), and shares its page (B337)", async () => {
+  it("writes each class's day in words (B331), names its places and waiting on a phone's card (B332), and shares its page (B333)", async () => {
     listing();
     await show();
     const row = screen.getByTestId("class-row-41");
@@ -151,7 +151,7 @@ describe("the classes listed and the schedule form", () => {
     expect(text).toBe(`Morning Yoga at Studio Hari: ${window.location.origin}/classes?class=41`);
   });
 
-  it("says a refusal beside the Schedule button, not above the list (B328)", async () => {
+  it("says a refusal beside the Schedule button, not above the list (B324)", async () => {
     listing();
     await show();
     fireEvent.change(screen.getByLabelText("Class name"), { target: { value: "Morning Yoga" } });
@@ -163,7 +163,7 @@ describe("the classes listed and the schedule form", () => {
     expect(screen.queryByTestId("outcome-banner")?.textContent ?? "").toBe("");
   });
 
-  it("names the courts it does not offer for a class, and what to do (B337)", async () => {
+  it("names the courts it does not offer for a class, and what to do (B333)", async () => {
     listing({ classes: [] });
     render(
       <ClassesTab

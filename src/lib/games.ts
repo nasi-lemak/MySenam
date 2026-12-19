@@ -15,9 +15,9 @@ import type { ErrorCode, T } from "./i18n";
 import { addDays, formatHour, isPastSlot, slotStartsAt, todayISO } from "./time";
 import type { Near } from "./store";
 import { isWho, whoRefusal, type Who } from "./who";
-import type { Sport } from "./types";
+import type { Refusal, Sport } from "./types";
 import { COUNTER_METHODS } from "./types";
-import { money, region, momentText } from "./region";
+import { money, region, momentText, shortDate } from "./region";
 import { paidGamePolicyRefusal } from "./game-payment-policy";
 import { newGamePaymentWindow } from "./game-payment-window";
 import { signOffHolds } from "./sign-offs";
@@ -40,6 +40,8 @@ import {
   newInvitationToken,
   openEmailInvitationCount,
   openEmailInvitations,
+  ageToDeclare,
+  ownAddressRefusal,
   tellInvitationWithdrawn,
   withdrawPlayerInvitation,
   type EmailInvitation,
@@ -905,7 +907,7 @@ async function fillPlaces(game: OpenGame): Promise<void> {
       await tellPlayer(p.user_id, game, "offered", { dedupeKey: `game-offer:${p.id}:${until}` });
     } else {
       await db.prepare("UPDATE open_game_players SET status = 'requested', decided_at = NULL WHERE id = ?").run(p.id);
-      await tellHost(game, "asked");
+      await tellHost(game, "asked", { player: p.user_id });
     }
   }
 }
@@ -1296,7 +1298,7 @@ export async function askToJoin(user: { id: number; phone: string }, gameId: num
     if (status === "accepted") {
       await setShareDeadline(gameId, user.id);
       await tellHost(game, "joined");
-    } else if (status === "requested") await tellHost(game, "asked");
+    } else if (status === "requested") await tellHost(game, "asked", { player: user.id });
     return { status, fromOffer };
   });
   if ("error" in outcome) return { ok: false, error: outcome.error, code: outcome.code, status: outcome.status };
@@ -1395,7 +1397,7 @@ export async function joinWithFriend(user: { id: number; phone: string }, gameId
       pairPlayerId: rowId,
     });
     if (status === "accepted") await setShareDeadline(gameId, user.id);
-    await tellHost(game, status === "accepted" ? "joined" : "asked");
+    await tellHost(game, status === "accepted" ? "joined" : "asked", { player: user.id });
     return { status };
   });
   if ("error" in outcome) return { ok: false, error: outcome.error, ...(outcome.code ? { code: outcome.code, status: 409 } : {}) };
@@ -1809,26 +1811,45 @@ async function invitationGameTerms(game: OpenGame, invitation: InvitationRow): P
 /** Read-only invitation preview. Token/address verification is done by usableInvitation before calling.
  * Repeat the invitation visibility and player-safety checks; never consume or release a place on preview.
  */
-export async function previewGameInvitation(user: { id: number }, invitation: InvitationRow): Promise<GameInvitationPreview | null> {
+export async function previewGameInvitation(user: { id: number }, invitation: InvitationRow): Promise<GameInvitationPreview | (Refusal & { status?: number })> {
   const gameId = invitation.gameId!;
   const game = await gameById(gameId);
-  if (!game || game.status !== "open" || game.hostId === user.id || isPastSlot(game.date, game.startHour, game.timeZone)) return null;
+  if (!game || game.status !== "open" || game.hostId === user.id || isPastSlot(game.date, game.startHour, game.timeZone)) return invitationInvalid();
   const pairLead = invitation.pairPlayerId ?? null;
   const byHost = game.hostId === invitation.invitedBy;
   const inviter = await myPlace(invitation.invitedBy, gameId);
   if (pairLead !== null) {
-    if (game.visibility === "private" || !["accepted", "requested"].includes(inviter?.status ?? "")) return null;
+    if (game.visibility === "private" || !["accepted", "requested"].includes(inviter?.status ?? "")) return invitationInvalid();
     const lead = await getDb().prepare("SELECT 1 FROM open_game_players WHERE id = ? AND game_id = ? AND user_id = ? AND status IN ('accepted','requested')").get(pairLead, gameId, invitation.invitedBy);
-    if (!lead) return null;
-  } else if (!byHost && (game.visibility === "private" || inviter?.status !== "accepted")) return null;
-  const pairConsent = pairLead !== null && user.id !== invitation.invitedBy
-    && (await declaredAdult(user.id)) === true && (await declaredAdult(invitation.invitedBy)) === true
-    && !(await blockedBetween(invitation.invitedBy, user.id));
-  if ((!pairConsent && !(await mayInvite(invitation.invitedBy, user.id))) || (await blockedInGame(user.id, gameId))) return null;
-  if (game.adultsOnly && (await declaredAdult(user.id)) !== true) return null;
+    if (!lead) return invitationInvalid();
+  } else if (!byHost && (game.visibility === "private" || inviter?.status !== "accepted")) return invitationInvalid();
+  const notYet = await gameInvitationRefusal(user.id, invitation.invitedBy, game);
+  if (notYet) return notYet;
   const existing = await myPlace(user.id, gameId);
-  if (!byHost && (existing?.status === "declined" || existing?.status === "removed")) return null;
+  if (!byHost && (existing?.status === "declined" || existing?.status === "removed")) return invitationInvalid();
   return invitationGameTerms(game, invitation);
+}
+
+/**
+ * Why this account cannot accept this emailed invitation to a game now, or null. The inviter may invite them by the
+ * rules on who may be invited (mayInvite), or they accept at their own confirmed address as a declared adult, their
+ * agreement with that one inviter for this one game (ADR 0119; ownAddressRefusal, whose refusal says what they can do:
+ * say their age, confirm their address, or, under 18, be invited through a group). Never across a block in the game,
+ * which is the one answer every unusable invitation gets. An adults-only game asks somebody who has not said their age
+ * for it, and refuses anybody else not a declared adult in those same words.
+ */
+async function gameInvitationRefusal(userId: number, invitedBy: number, game: OpenGame): Promise<(Refusal & { status?: number }) | null> {
+  if (await blockedInGame(userId, game.id)) return invitationInvalid();
+  if (!(await mayInvite(invitedBy, userId))) {
+    const refused = await ownAddressRefusal(userId, invitedBy);
+    if (refused) return refused;
+  }
+  if (game.adultsOnly) {
+    const adult = await declaredAdult(userId);
+    if (adult === null) return ageToDeclare();
+    if (adult !== true) return invitationInvalid();
+  }
+  return null;
 }
 
 export async function acceptGameInvitation(user: { id: number; phone: string }, invitation: InvitationRow, expectedTerms?: unknown): Promise<PlayerAcceptResult> {
@@ -1862,13 +1883,12 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
     if (pairLead !== null) {
       if (game.visibility === "private" || !["accepted", "requested"].includes((await myPlace(invitation.invitedBy, gameId))?.status ?? "")) return refuseAcceptance();
     } else if (!byHost && (game.visibility === "private" || (await myPlace(invitation.invitedBy, gameId))?.status !== "accepted")) return { refused: invitationInvalid() };
-    // B175: a declared adult's own yes to a specific adult friend's email is consent to
-    // this invitation only, not a change to discoverability or consent to future invitations.
-    const pairConsent = pairLead !== null && user.id !== invitation.invitedBy
-      && (await declaredAdult(user.id)) === true && (await declaredAdult(invitation.invitedBy)) === true
-      && !(await blockedBetween(invitation.invitedBy, user.id));
-    if ((!pairConsent && !(await mayInvite(invitation.invitedBy, user.id))) || (await blockedInGame(user.id, gameId))) return refuseAcceptance();
-    if (game.adultsOnly && (await declaredAdult(user.id)) !== true) return refuseAcceptance();
+    // ADR 0119: a declared adult's own yes to an invitation sent to their own confirmed address is consent to this
+    // invitation only, never a change to whether they can be found or invited by anybody else.
+    const notYet = await gameInvitationRefusal(user.id, invitation.invitedBy, game);
+    // An age to say or an address to confirm is a step the invitee can take: the invitation (and a friend's kept place) stays for it.
+    if (notYet && (notYet.code === "PLAYER_INVITATION_AGE" || notYet.code === "PLAYER_INVITATION_CONFIRM_EMAIL")) return { refused: notYet };
+    if (notYet) return refuseAcceptance(notYet);
     // Phone verification is an intermediate step the customer can complete; keep the invitation for retry.
     const noPhone = await (await import("./phone-check")).phoneRefusal(user.id);
     if (noPhone) return { refused: { ...noPhone, status: 403 } };
@@ -1921,7 +1941,7 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
     if (pairLead !== null && fromOffer) await fillPlaces(game);
     if (status === "accepted") await setShareDeadline(gameId, user.id);
     if (status === "accepted") await tellHost(game, "joined");
-    else if (status === "requested") await tellHost(game, "asked");
+    else if (status === "requested") await tellHost(game, "asked", { player: user.id });
     return { status };
   });
   if ("refused" in outcome) return outcome.refused;
@@ -3119,8 +3139,8 @@ export async function remindPlayers(now = new Date()): Promise<number> {
 
 // ------------------------------------------------------------ telling people
 
-/** A game's date and hours, in the reader's language. */
-const when = (g: OpenGame, locale = "en") => `${g.date} ${formatHour(g.startHour, locale)}–${formatHour(g.endHour, locale)}`;
+/** A game's date in words, as a booking's email writes it, and its hours, in the reader's language (B299). */
+const when = (g: OpenGame, locale = "en") => `${shortDate(g.date, locale, true)} ${formatHour(g.startHour, locale)}–${formatHour(g.endHour, locale)}`;
 
 async function emailUser(userId: number, venueId: number, subject: Written, body: Written, dedupeKey?: string, link = "/games"): Promise<void> {
   await emailPlayer({ venueId, userId, subject, body, link: `${baseUrl()}${link}`, dedupeKey });
@@ -3148,7 +3168,12 @@ async function tellPlayer(
           tr,
           tr("mail.game.accepted.b", { host: g.hostName, game: game(tr), code: g.bookingCode }),
           g.share > 0 && (g.courtPaid ? tr("mail.game.courtPaid") : tr(g.payOnline ? "mail.game.shareOnline" : "mail.game.shareVenue", { share }))
-        ),
+        ) +
+        // Its calendar entry (signed out: signing in, then the game's card) and the venue's *Getting here* (B300).
+        tr("mail.game.accepted.calendar", {
+          calendar: `${baseUrl()}/api/games/${g.id}/calendar?format=ics`,
+          directions: `${baseUrl()}/venue/${g.venueId}#getting-here`,
+        }),
     ],
     declined: [(tr) => tr("mail.game.declined.s", at(tr)), (tr) => tr("mail.game.declined.b", { host: g.hostName, game: game(tr) })],
     removed: [(tr) => tr("mail.game.removed.s", at(tr)), (tr) => sentences(tr, tr("mail.game.removed.b", { host: g.hostName, game: game(tr) }), tr("mail.refundShare"))],
@@ -3198,10 +3223,27 @@ export async function remindToAnswer(userId: number, g: OpenGame, group: string,
 /**
  * An email to a game's host, in their language. Somebody leaving is named (their first name, as the host's own game
  * shows it), with the place free again, any share they had paid owed back to them by the venue, and where to find
- * somebody else: the game's own card, with its suggested players and its link to share.
+ * somebody else: the game's own card, with its suggested players and its link to share. Somebody asking to join
+ * (`player`) is named the same way, with the level they gave for the game's sport, as their word (B299).
  */
-async function tellHost(g: OpenGame, what: "asked" | "joined" | "left", opts: { name?: string; owed?: number } = {}): Promise<void> {
+async function tellHost(g: OpenGame, what: "asked" | "joined" | "left", opts: { name?: string; owed?: number; player?: number } = {}): Promise<void> {
   const at = (tr: T) => ({ venue: g.venueName, when: when(g, tr.locale) });
+  if (what === "asked") {
+    const who = (await getDb()
+      .prepare("SELECT u.name, pl.level FROM users u LEFT JOIN player_levels pl ON pl.user_id = u.id AND pl.sport = ? WHERE u.id = ?")
+      .get(g.sport, opts.player ?? 0)) as { name: string; level: Level | null } | undefined;
+    const name = who ? firstName(who.name) : "";
+    const level = who?.level ?? null;
+    await emailUser(
+      g.hostId,
+      g.venueId,
+      (tr) => tr("mail.game.asked.s", { name, ...at(tr) }),
+      (tr) => sentences(tr, tr("mail.game.asked.b", { name, ...at(tr) }), level !== null && tr("mail.game.asked.level", { level: tr(`games.level.${level}`) })),
+      undefined,
+      `/games?game=${g.id}`
+    );
+    return;
+  }
   if (what === "left" && opts.name) {
     const name = opts.name;
     await emailUser(

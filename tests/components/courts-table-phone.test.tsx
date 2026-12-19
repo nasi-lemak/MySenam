@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { CourtsTab } from "../../src/components/admin/CourtsTab";
 
 /**
- * B325 (the journey walk of 19 December 2026): on a phone the courts table was 620 px wide, so each court's Peak price,
+ * B321 (the journey walk of 19 December 2026): on a phone the courts table was 620 px wide, so each court's Peak price,
  * Save and *Rates for all* were off the right of the screen with nothing to say so. Below sm each court is a card: every
  * field with its column's name over it and Save at its foot, the table's head not shown; from sm, the table as before. The
  * same fields and the same Save, in the same order.

@@ -92,7 +92,7 @@ const REGIONS: Record<CountryCode, Region> = {
     tagline: "gelanggang, gim dan kelas, satu tempahan",
     locales: ["en", "ms", "zh", "ta"],
     // Perlis to Sabah, Johor to the Thai border; a map with nothing on it opens on Peninsular Malaysia, where most
-    // people live (centred on the South China Sea it showed a phone mostly water, B317).
+    // people live (centred on the South China Sea it showed a phone mostly water, B313).
     map: { bounds: { south: 0.85, north: 7.4, west: 99.6, east: 119.3 }, center: [3.9, 102.1], zoom: 6 },
     gateway: "billplz",
     // Service tax on rental and leasing, from 1 January 2026; a venue's

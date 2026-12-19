@@ -1,9 +1,11 @@
+import { declaredAdult } from "./player-profiles";
 import { linkIn } from "./link-locale";
 import crypto from "crypto";
 import { getDb, withTransaction } from "./db";
 import { errorText, translator, type ErrorCode, type Locale, type Phrase, type Vars } from "./i18n";
 import { abandonUnsent, accountLocale, drainOutbox, enqueue } from "./outbox";
-import { keyedHash } from "./secrets";
+import { keyedHash, seal, unseal } from "./secrets";
+import { blockedBetween } from "./player-safety";
 import type { Refusal } from "./types";
 
 /**
@@ -49,6 +51,36 @@ function refuse(code: ErrorCode, status?: number): Refusal & { status?: number }
 /** Every invitation that cannot be used, for whatever reason, is refused in these words. */
 export const invitationInvalid = () => refuse("PLAYER_INVITATION_INVALID", 404);
 
+/** The invitee has not said whether they are 18 or over: the invitation page asks, and they accept after. */
+export const ageToDeclare = () => refuse("PLAYER_INVITATION_AGE", 409);
+
+/**
+ * Accepting an invitation emailed to this account's own address is the account holder's agreement with that one
+ * sender, for that one game or group (ADR 0119): the address must be one the account has confirmed
+ * (`email_confirmed_at`: proved by a link emailed to it, by Google, or by a password reset), and they must have
+ * declared they are 18 or over. It makes nobody findable or invitable by anybody else and changes no setting of theirs.
+ *
+ * Null when that agreement stands. Otherwise the refusal that says what they can do: say their age (asked on the
+ * invitation page, recorded as declared), confirm their address, or, declared under 18, be invited through a group
+ * both sides agreed to. A block between them gets the one answer every unusable invitation gets, so nobody learns of
+ * it. Only ever called for the account usableInvitation matched, so nothing here is told to anybody else.
+ */
+export async function ownAddressRefusal(userId: number, invitedBy: number): Promise<(Refusal & { status?: number }) | null> {
+  if (userId === invitedBy || (await blockedBetween(invitedBy, userId))) return invitationInvalid();
+  // Agreement with the sender counts only where the sender is a declared adult too, as a friend's invitation always
+  // required (B175): a child's account never brings an adult it has not met into contact through an address it typed.
+  // The same one answer as any unusable link, so nothing is said about the sender's age.
+  if ((await declaredAdult(invitedBy)) !== true) return invitationInvalid();
+  const who = (await getDb()
+    .prepare("SELECT u.email_confirmed_at IS NOT NULL AS confirmed, p.adult FROM users u LEFT JOIN player_profiles p ON p.user_id = u.id WHERE u.id = ?")
+    .get(userId)) as { confirmed: boolean; adult: number | null } | undefined;
+  if (!who) return invitationInvalid();
+  if (who.adult === null || who.adult === undefined) return ageToDeclare();
+  if (who.adult !== 1) return refuse("PLAYER_INVITATION_UNDER_18", 403);
+  if (!who.confirmed) return refuse("PLAYER_INVITATION_CONFIRM_EMAIL", 403);
+  return null;
+}
+
 /**
  * The address as typed, trimmed, if it has the shape of one; otherwise a
  * refusal. The inviter's own address is refused too: compared with their own
@@ -72,31 +104,43 @@ export const EMAIL_INVITES_TODAY = `(SELECT COUNT(*) FROM player_invitations WHE
 export const FROM_EMAIL_INVITATION = (alias: string, target: "game_id" | "group_id") =>
   `EXISTS (SELECT 1 FROM player_invitations i WHERE i.${target} = ${alias}.${target} AND i.used_by = ${alias}.user_id AND i.invited_by = ${alias}.invited_by)`;
 
-/** An invitation by email the host or organiser sees: that one is out, and until when; nothing about who. */
+/**
+ * An invitation by email the host or organiser sees: that one is out, and until when; nothing about who holds the
+ * address, and the address itself only to the account that typed it (B298).
+ */
 export interface EmailInvitation {
   id: number;
   expiresAt: string;
+  /** The address it was sent to, for whoever invited only: never whether an account holds it. */
+  address?: string;
   /** Withdrawn before it was accepted: shown as such until it would have run out. */
   withdrawn?: true;
   /** A friend's invitation that goes with this player's row (its id): joining a game with a friend (lib/games.ts). */
   pairOf?: number;
 }
 
-/** The email invitations out for a game or a group, not yet accepted or run out, and those withdrawn that would not have run out yet. */
-export async function openEmailInvitations(target: { gameId: number } | { groupId: number }): Promise<EmailInvitation[]> {
+/**
+ * The email invitations out for a game or a group, not yet accepted or run out, and those withdrawn that would not
+ * have run out yet; with `viewerId`, the address of each that account sent (B298).
+ */
+export async function openEmailInvitations(target: { gameId: number } | { groupId: number }, viewerId?: number | null): Promise<EmailInvitation[]> {
   const [column, id] = "gameId" in target ? ["game_id", target.gameId] : ["group_id", target.groupId];
   const rows = (await getDb()
     .prepare(
-      `SELECT id, expires_at, revoked_at IS NOT NULL AS withdrawn, pair_player_id FROM player_invitations
+      `SELECT id, expires_at, revoked_at IS NOT NULL AS withdrawn, pair_player_id, CASE WHEN invited_by = ? THEN address_sealed END AS address_sealed FROM player_invitations
         WHERE ${column} = ? AND used_at IS NULL AND (cancelled_at IS NULL OR revoked_at IS NOT NULL) AND expires_at > datetime('now') ORDER BY id`
     )
-    .all(id)) as { id: number; expires_at: string; withdrawn: boolean; pair_player_id: number | null }[];
-  return rows.map((r) => ({
-    id: r.id,
-    expiresAt: r.expires_at,
-    ...(r.withdrawn === true ? { withdrawn: true as const } : {}),
-    ...(r.pair_player_id !== null ? { pairOf: Number(r.pair_player_id) } : {}),
-  }));
+    .all(viewerId ?? 0, id)) as { id: number; expires_at: string; withdrawn: boolean; pair_player_id: number | null; address_sealed: string | null }[];
+  return rows.map((r) => {
+    const address = r.address_sealed ? unseal(r.address_sealed) : null;
+    return {
+      id: r.id,
+      expiresAt: r.expires_at,
+      ...(address ? { address } : {}),
+      ...(r.withdrawn === true ? { withdrawn: true as const } : {}),
+      ...(r.pair_player_id !== null ? { pairOf: Number(r.pair_player_id) } : {}),
+    };
+  });
 }
 
 /** How many email invitations are out for a game, for its limit on invitations waiting for an answer. */
@@ -132,11 +176,12 @@ export async function issueInvitation(input: {
   const db = getDb();
   const [column, id] = "gameId" in input.target ? ["game_id", input.target.gameId] : ["group_id", input.target.groupId];
   await db
-    .prepare(`UPDATE player_invitations SET cancelled_at = datetime('now') WHERE ${column} = ? AND email_hash = ? AND used_at IS NULL AND cancelled_at IS NULL`)
+    .prepare(`UPDATE player_invitations SET cancelled_at = datetime('now'), address_sealed = NULL WHERE ${column} = ? AND email_hash = ? AND used_at IS NULL AND cancelled_at IS NULL`)
     .run(id, emailHash(input.email));
+  // The address, sealed, for the inviter's own list only (B298; migration 0618): accepting checks its hash, never this.
   const made = await db
-    .prepare(`INSERT INTO player_invitations (${column}, invited_by, token_hash, email_hash, expires_at, pair_player_id) VALUES (?, ?, ?, ?, ?, ?)`)
-    .run(id, input.invitedBy, tokenHash(input.token), emailHash(input.email), input.expiresAt, input.pairPlayerId ?? null);
+    .prepare(`INSERT INTO player_invitations (${column}, invited_by, token_hash, email_hash, expires_at, pair_player_id, address_sealed) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, input.invitedBy, tokenHash(input.token), emailHash(input.email), input.expiresAt, input.pairPlayerId ?? null, seal(input.email));
   const locale = await accountLocale(input.invitedBy);
   // The link opens the invitation in the email's language (lib/link-locale.ts).
   const vars = typeof input.vars.link === "string" ? { ...input.vars, link: linkIn(input.vars.link, locale) } : input.vars;
@@ -191,7 +236,7 @@ export async function usableInvitation(user: { id: number; email: string }, toke
 export async function claimInvitation(id: number, userId: number): Promise<boolean> {
   const done = await getDb()
     .prepare(
-      `UPDATE player_invitations SET used_at = datetime('now'), used_by = ?
+      `UPDATE player_invitations SET used_at = datetime('now'), used_by = ?, address_sealed = NULL
         WHERE id = ? AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > datetime('now')`
     )
     .run(userId, id);
@@ -220,13 +265,18 @@ export interface GameInvitationPreview {
 
 export type PlayerInvitationPreview = GameInvitationPreview | { kind: "group" };
 
-/** Preview is read-only and only available to the account matching a live token. */
-export async function previewPlayerInvitation(user: { id: number; email: string }, token: unknown): Promise<PlayerInvitationPreview | null> {
+/**
+ * Preview is read-only and only available to the account matching a live token: what accepting would take, or the
+ * refusal accepting would give now (an age to declare, an address to confirm, under 18), so the page can ask for
+ * what is missing before the tap. Anything else that cannot be used is the one PLAYER_INVITATION_INVALID.
+ */
+export async function previewPlayerInvitation(user: { id: number; email: string }, token: unknown): Promise<PlayerInvitationPreview | (Refusal & { status?: number })> {
   const invitation = await usableInvitation(user, token);
-  if (!invitation) return null;
+  if (!invitation) return invitationInvalid();
   if (invitation.gameId !== null) return (await import("./games")).previewGameInvitation(user, invitation);
-  // No group identity or roster is disclosed. The existing acceptance path checks membership eligibility.
-  return { kind: "group" };
+  // No group identity or roster is disclosed; acceptance checks the group itself again under its lock.
+  const refused = await (await import("./groups")).groupInvitationRefusal(user.id, invitation);
+  return refused ?? { kind: "group" };
 }
 
 export type PlayerAcceptResult =

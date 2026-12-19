@@ -95,7 +95,8 @@ describe("organising a game for a group", () => {
   it("is offered to the group's members, through opening a game from their own booking", async () => {
     await open(group({ mine: { memberId: 30, role: "member", status: "member" } }));
     const link = screen.getByRole("link", { name: "Organise a group game" });
-    expect(link.getAttribute("href")).toBe("/games#open-game");
+    // The hosting form with this group already chosen (B298).
+    expect(link.getAttribute("href")).toBe("/games/host?group=7");
     expect(screen.getByTestId("organise-group-game").textContent).toContain("each member is invited and says yes or no");
     cleanup();
     await open(group({ mine: { memberId: 31, role: "organiser", status: "member" } }));

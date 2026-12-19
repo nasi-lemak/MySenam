@@ -74,7 +74,7 @@ export interface SearchStart {
   host?: boolean;
   /**
    * The address carried a search with its activity (from Home, a shared search, Back or a refresh): the page opens on what
-   * it found, the choices folded to one line with *Change* (B309), rather than the whole form above the results.
+   * it found, the choices folded to one line with *Change* (B305), rather than the whole form above the results.
    */
   handed?: boolean;
 }
@@ -310,7 +310,7 @@ export default function SearchClient({
     <div className={PLAYER_PAGE}>
       <PlayerHeading title={t("search.title")} description={folded ? undefined : t("search.intro")} />
 
-      {/* No activity yet: said first, before the form it asks about, so it is in view on a phone (B309). */}
+      {/* No activity yet: said first, before the form it asks about, so it is in view on a phone (B305). */}
       {!sport && (
         <p className={`${PLAYER_PANEL} p-4 text-center text-fg-muted`} data-testid="search-choose">
           {t("search.choose")}

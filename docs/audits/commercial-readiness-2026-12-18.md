@@ -288,4 +288,4 @@ For an agent resuming this work without repeating it:
   (`tests/phrase-parts.test.ts`); staff screens that write announce it
   (`tests/announce-staff.test.ts`); manager-only routes are listed in
   `src/lib/roles.ts` and `tests/admin-route-classes.test.ts`; the next free
-  limitation numbers are S71, B280 and M47.
+  limitation numbers are S74, B334 and M47.

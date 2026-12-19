@@ -77,7 +77,7 @@ describe("an application waiting", () => {
     await act(async () => {});
     const approve = screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement;
     expect(approve.disabled).toBe(true);
-    // Why, said on the page beside it (B324: it was only a hover title, which a phone never shows), and gone once it can be pressed.
+    // Why, said on the page beside it (B320: it was only a hover title, which a phone never shows), and gone once it can be pressed.
     expect(screen.getByTestId("approve-why-7").textContent).toBe("Tick every check below first");
     expect(approve.getAttribute("aria-describedby")).toBe("approve-why-7");
 

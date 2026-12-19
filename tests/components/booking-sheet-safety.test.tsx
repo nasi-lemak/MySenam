@@ -215,7 +215,7 @@ describe("how it was paid", () => {
   });
 });
 
-// B320: the venue's own words on how to pay it, where payment is at the counter; the money goes to the venue directly.
+// B316: the venue's own words on how to pay it, where payment is at the counter; the money goes to the venue directly.
 describe("how to pay the venue", () => {
   const NOTE = "DuitNow to 012-345 6789, or cash at the front desk";
   const withNote = (over: Record<string, unknown> = {}) => {

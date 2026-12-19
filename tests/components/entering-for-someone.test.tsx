@@ -142,7 +142,7 @@ describe("a tournament entered for somebody the account acts for", () => {
     });
   });
 
-  it("once the one they act for is in, offers to enter yourself by that name, and asks first about the second fee (B336)", async () => {
+  it("once the one they act for is in, offers to enter yourself by that name, and asks first about the second fee (B332)", async () => {
     const singles = { ...mixedJuniors, name: "Open Singles", teamSize: 1, category: "open", ageRange: null };
     answer = { tournament: singles, mine: null, managed: [{ ...hana, name: "Hana" }], people: [people[0]], signedIn: true };
     render(<TournamentPage />);

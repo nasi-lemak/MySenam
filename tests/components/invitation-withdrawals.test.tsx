@@ -202,6 +202,19 @@ describe("the organiser's group", () => {
     expect(screen.getByText(en("err.INVITATION_ACCEPTED_GROUP"))).toBeTruthy();
   });
 
+  it("shows the organiser the address each invitation went to, counts one member as one, and organises a game with the group chosen (B298)", async () => {
+    routes["GET /api/groups/7"] = {
+      body: { group: group({ emailInvites: [{ id: 9, expiresAt: "2026-12-01 10:00:00", address: "Typo@nowhere.my" }, { id: 10, expiresAt: "2026-12-01 10:00:00" }] }), signedIn: true },
+    };
+    const { container } = render(<GroupPage params={resolved({ id: "7" })} />);
+    await settle();
+    await settle();
+    expect(screen.getAllByTestId("email-invite-address").map((x) => x.textContent)).toEqual(["Typo@nowhere.my"]);
+    expect(container.textContent).toContain("1 member ·");
+    expect(container.textContent).not.toContain("1 members");
+    expect(within(screen.getByTestId("organise-group-game")).getByRole("link", { name: en("groups.organiseGame") }).getAttribute("href")).toBe("/games/host?group=7");
+  });
+
   it("offers nothing to a member who is not the organiser", async () => {
     routes["GET /api/groups/7"] = {
       body: { group: group({ mine: { memberId: 31, role: "member", status: "member" }, emailInvites: [{ id: 9, expiresAt: "2026-12-01 10:00:00" }] }), signedIn: true },

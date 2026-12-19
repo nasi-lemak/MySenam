@@ -526,7 +526,7 @@ describe("front desk reads what a manager changes", () => {
     expect(desk.querySelector('input[type="date"]')).toBeNull();
     expect(desk.textContent).toContain("A manager changes this.");
     expect(buttons(desk).filter((b) => b === en("c.remove"))).toHaveLength(2);
-    // Its public page, to copy or share on WhatsApp (B332): the address only, nothing else.
+    // Its public page, to copy or share on WhatsApp (B328): the address only, nothing else.
     const shared = new URL(desk.querySelector('[data-testid="league-share-whatsapp"]')!.getAttribute("href")!).searchParams.get("text")!;
     expect(shared).toMatch(new RegExp(`^${LEAGUE_FORMING.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} at .+: ${window.location.origin}/leagues/\\d+$`));
     cleanup();

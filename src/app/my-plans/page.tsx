@@ -23,7 +23,7 @@ const recruitmentLabel = {
 
 function PlanRow({ t, plan, following, recruitment }: { t: T; plan: GroupPlanView; following: boolean; recruitment?: RecruitmentRequestState }) {
   return <li className="space-y-1 rounded-xl border border-slate-200 p-4">
-    <Link href={`/plan/${plan.id}`} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{t("poll.title", { sport: sportLabel(t, plan.choices.sport) })}</Link>
+    <Link href={`/plan/${plan.id}`} className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline">{plan.name || t("poll.title", { sport: sportLabel(t, plan.choices.sport) })}</Link>
     <p className="text-sm text-slate-600">{[plan.choices.area, ...plan.options.map(o => shortDate(o.date, t.locale, true))].filter(Boolean).join(" · ")}</p>
     {!following && recruitment && <p className="text-sm font-medium text-slate-700">{t("recruit.title")}: {t(recruitmentLabel[recruitment])}</p>}
     {following && <PlanFollow id={plan.id} status="on" compact />}
@@ -42,7 +42,11 @@ export default async function MyPlansPage() {
     <Link href="/play#your-plans" className={BACK_LINK}>← {t("nav.play")}</Link>
     <h1 className="text-2xl font-bold">{t("poll.myPlans")}</h1>
     <h2 className="font-semibold">{t("poll.organisedPlans")}</h2>
-    {organised.length === 0 ? <p className="text-sm text-slate-600">{t("poll.organisedEmpty")}</p> : <ul className="space-y-2">
+    {organised.length === 0 ? <div className="space-y-1" data-testid="plans-empty">
+      <p className="text-sm text-slate-600">{t("poll.organisedEmpty")}</p>
+      {/* Where a plan starts: the court search's times, with *Create a date poll* under them (B297). */}
+      <Link href="/search?way=times" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline">{t("poll.startOne")}</Link>
+    </div> : <ul className="space-y-2">
       {organised.map(plan => <PlanRow key={plan.id} t={t} plan={plan} following={false} recruitment={recruitment.get(plan.id)} />)}
     </ul>}
     <h2 className="font-semibold">{t("poll.followedPlans")}</h2>

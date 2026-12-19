@@ -91,7 +91,7 @@ export async function upcomingHolidays(venueId: number): Promise<Holiday[]> {
 
 /**
  * The state whose public holidays a venue's list starts on, as its address names it (Malaysia only; `stateOfAddress` in
- * lib/holiday-calendar.ts): what the holidays' *Fill in* and the setup checklist's holidays step start on (B322). Null where
+ * lib/holiday-calendar.ts): what the holidays' *Fill in* and the setup checklist's holidays step start on (B318). Null where
  * the address names none, or outside Malaysia.
  */
 export async function holidayState(venueId: number): Promise<MyState | null> {

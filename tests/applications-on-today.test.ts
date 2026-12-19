@@ -14,7 +14,7 @@ import { createVenue } from "../src/lib/store";
 import { GET as attentionGet } from "../src/app/api/admin/attention/route";
 
 /**
- * B318 (the journey walk of 19 December 2026): the platform owner's *Today* said nothing needed them while a venue waited to go
+ * B314 (the journey walk of 19 December 2026): the platform owner's *Today* said nothing needed them while a venue waited to go
  * live. The attention data *Today* is told from carries how many wait, for the owner alone; a venue's manager is told nothing
  * of other businesses' applications.
  */

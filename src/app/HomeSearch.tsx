@@ -222,7 +222,7 @@ export function HomeSearch({
   async function go(e: React.FormEvent) {
     e.preventDefault();
     // A court search, or dropping in, is for one activity: with all of them chosen and more than one offered, the search page
-    // could only ask for one, below its whole form (B309). Asked here, beside the field, before leaving the page.
+    // could only ask for one, below its whole form (B305). Asked here, beside the field, before leaving the page.
     if ((choice.mode === "venue" || choice.mode === "dropin") && !choice.sport && sports.length > 1) {
       setStatus("needsActivity");
       document.getElementById(`${ids}-sport`)?.focus();

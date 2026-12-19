@@ -351,6 +351,33 @@ export async function mySeries(hostId: number): Promise<Series[]> {
   return all;
 }
 
+/** The weekly game a new weekly booking would carry on, as its confirmation offers it in one tap (B301). */
+export interface CarryInto {
+  seriesId: number;
+  /** The booking of the new weekly booking that carries it on (carryOn takes it). */
+  bookingCode: string;
+  title: string | null;
+  groupName: string | null;
+}
+
+/**
+ * Which of the host's weekly games the weekly booking `seriesCode` (just made, as a renewal is) carries on: the one
+ * whose `carryOn` booking is of it, by the same rule the host's weekly games list offers it (the same court and time,
+ * starting after its last date). Null when it carries none on, or is somebody else's.
+ */
+export async function seriesToCarryInto(hostId: number, seriesCode: string): Promise<CarryInto | null> {
+  const code = seriesCode.trim().toUpperCase();
+  if (!code) return null;
+  for (const s of await mySeries(hostId)) {
+    if (!s.carryOn) continue;
+    const of = (await getDb().prepare("SELECT series_code FROM bookings WHERE UPPER(code) = UPPER(?) AND user_id = ?").get(s.carryOn, hostId)) as
+      | { series_code: string | null }
+      | undefined;
+    if (of?.series_code?.toUpperCase() === code) return { seriesId: s.id, bookingCode: s.carryOn, title: s.title, groupName: s.group?.name ?? null };
+  }
+  return null;
+}
+
 /**
  * The host ending the weekly game: no more dates get a game. With
  * `callOffUpcoming`, the games still to come are called off too (players

@@ -276,7 +276,7 @@ describe("the plan and readiness over real venues", () => {
       "courts",
       "prices",
       "peak-hours",
-      // The checklist's optional public holidays, in the plan too (B322).
+      // The checklist's optional public holidays, in the plan too (B318).
       "holidays",
       "booking-rules",
       "cancellation-terms",

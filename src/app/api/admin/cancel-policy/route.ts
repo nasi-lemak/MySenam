@@ -18,7 +18,7 @@ async function venueOf(req: NextRequest, raw: unknown) {
 /**
  * The gateway the venue has connected, or else those the install lets it connect (lib/gateways), by whether they refund
  * through their own API: the settings offer "refund it straight away" only through one that does, and say which leave it to
- * staff (B320).
+ * staff (B316).
  */
 async function refundGateways(venueId: number): Promise<{ through: string[]; byHand: string[] }> {
   const account = await venueAccount(venueId);

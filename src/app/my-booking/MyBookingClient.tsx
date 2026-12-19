@@ -853,7 +853,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                     : b.paidVia === "pass" || b.paidVia === "credit"
                       ? `${t("mine.paid", { amount: b.totalPrice })} · ${t(b.paidVia === "pass" ? "bw.paid.pass" : "bw.paid.credit")}`
                       : t("mine.paid", { amount: b.totalPrice })
-                  // Cancelled and never paid: nothing is owed, so no "pay at counter" (B311).
+                  // Cancelled and never paid: nothing is owed, so no "pay at counter" (B307).
                   : b.status === "cancelled"
                     ? t("mine.nothingOwed")
                     : t("mine.unpaid", { amount: b.totalPrice }),
@@ -865,7 +865,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               </div>
             ))}
           </dl>
-          {/* Still to pay at the counter: how, in the venue's own words, the money going to it directly (B320). */}
+          {/* Still to pay at the counter: how, in the venue's own words, the money going to it directly (B316). */}
           {b.status === "confirmed" && b.paymentStatus !== "paid" && b.totalPrice > 0 && !b.holdUntil && (
             <PaymentNote t={t} venue={result.venue.name} note={result.venue.paymentNote} className="mt-3" />
           )}
@@ -1204,7 +1204,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               )}
             </>
           )}
-          {/* The whole weekly series after this week's own changes and cancel (B310): the one week first, the series last. */}
+          {/* The whole weekly series after this week's own changes and cancel (B306): the one week first, the series last. */}
           {ownBooking && b.seriesCode && b.status === "confirmed" && (
             <div className="mt-3" data-testid="booking-series-management">
               <SeriesCancelControl

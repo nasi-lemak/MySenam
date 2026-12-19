@@ -72,7 +72,7 @@ async function windowOverrideAlerts(venueIds: number[] | null) {
  * coaches with lessons coming and no email address; and children on teams whom nobody acts for now, by team and since when, nothing of
  * the child (managers and the owner, ADR 0102) (lib/people-attention.ts).
  * And `applicationsWaiting` (the platform owner's; null for anybody else): how many venues wait for the owner's decision to go
- * live, for a line on *Today* that opens *Going live* (lib/applications.ts, B318).
+ * live, for a line on *Today* that opens *Going live* (lib/applications.ts, B314).
  */
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);

@@ -5,7 +5,7 @@ import { useStaffT } from "./StaffLanguage";
 
 /**
  * A competition's or a class's public page, passed on from the dashboard: *Copy link* and *Share on WhatsApp*, the message
- * in the staff language. The public address only, never a token, a code or anybody's name (B332). WhatsApp opens with the
+ * in the staff language. The public address only, never a token, a code or anybody's name (B328). WhatsApp opens with the
  * message ready; MySenam sends nothing.
  */
 export function ShareLinks({ path, message, testId }: { path: string; message: (origin: string, link: string) => string; testId: string }) {

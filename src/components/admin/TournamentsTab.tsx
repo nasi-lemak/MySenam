@@ -102,10 +102,10 @@ export function TournamentsTab({ venues }: { venues: ManagedVenue[] }) {
   const [list, setList] = useState<Tournament[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [catalog, setCatalog] = useState<{ templates: CompetitionTemplate[]; venueTemplates: VenueTemplate[] }>({ templates: [], venueTemplates: [] });
-  // Whether the venue takes payment online: without it, entry fees are paid at its counter (B330).
+  // Whether the venue takes payment online: without it, entry fees are paid at its counter (B326).
   const [paysOnline, setPaysOnline] = useState(true);
   const [open, setOpen] = useState<TournamentDetail | null>(null);
-  // A refusal or what was done, beside the control that caused it where it names its place (a match's row: `match-<id>`), else in the banner (B328).
+  // A refusal or what was done, beside the control that caused it where it names its place (a match's row: `match-<id>`), else in the banner (B324).
   const [outcome, setError, setNotice] = useOutcome();
   useAnnounce(outcome.error);
   const top = useRef<HTMLDivElement>(null);
@@ -193,7 +193,7 @@ export function TournamentsTab({ venues }: { venues: ManagedVenue[] }) {
     await load();
   }
 
-  /** A tournament just set up: said, and opened at the top, its form gone (B332). */
+  /** A tournament just set up: said, and opened at the top, its form gone (B328). */
   async function created(made: Tournament) {
     await show(made.id);
     setNotice(t("tn.created", { name: made.name }));
@@ -330,7 +330,7 @@ const stagesOf = (format: string, consolation: boolean): StageKey[] =>
           ? ["group", "knockout", "final"]
           : ["group"];
 
-/** A refused hold beside the button that asked for it, with each booking in its way: the day, the time and the court (B333). */
+/** A refused hold beside the button that asked for it, with each booking in its way: the day, the time and the court (B329). */
 function HoldRefusal({ outcome, at, clashes }: { outcome: Outcome; at: string; clashes: HoldClash[] }) {
   const t = useStaffT();
   if (outcome.at !== at || !outcome.error) return null;
@@ -631,7 +631,7 @@ function Create({
         <label className={label}>
           {t("tn.entryFee", { cur: currencySymbol() })}
           <input type="number" min={0} step={0.01} value={f.entryFee} onChange={(e) => setF({ ...f, entryFee: e.target.value })} className={`w-24 ${input}`} />
-          {/* MySenam holds no money: without the venue's own online payment, fees are paid to it at its counter (B330). */}
+          {/* MySenam holds no money: without the venue's own online payment, fees are paid to it at its counter (B326). */}
           {!paysOnline && Number(f.entryFee) > 0 && <span className="mt-0.5 max-w-[16rem] font-normal text-fg-muted">{t("tn.feeAtCounter")}</span>}
         </label>
         <label className={label}>
@@ -971,7 +971,7 @@ function ResultsByPeople({ tn, onTournament }: { tn: TournamentDetail; onTournam
       ? t("tn.report.walkover", { name: names.get(r.winner ?? 0) ?? "" })
       : r.winner === null
         ? t("tn.report.draw", { score: r.score ?? "" })
-        : // The winner's points first, as the sentence names the winner (B329).
+        : // The winner's points first, as the sentence names the winner (B325).
           t("tn.report.won", { name: names.get(r.winner) ?? "", score: winnerFirst(r.score, r.winner, tn.matches.find((m) => m.id === r.matchId)?.a ?? null) });
   const live = state.officials.filter((o) => !o.revokedAt);
   /** When, in the reader's own time, a stamp the database wrote in UTC. */
@@ -1622,7 +1622,7 @@ function Manage({
    * route refuses front desk a correction by what is asked; the desk is left with the refusal saying so).
    */
   async function result(matchId: number, input: ResultInput): Promise<boolean> {
-    // A refusal is said on the match's own row (B328).
+    // A refusal is said on the match's own row (B324).
     const done = await call(`${base}/matches/${matchId}`, input, `match-${matchId}`);
     if (done.ok || done.data.code !== "KNOCKOUT_STARTED" || !runs) return done.ok;
     const preview = await call(`${base}/matches/${matchId}`, { ...input, preview: true }, `match-${matchId}`);
@@ -1630,7 +1630,7 @@ function Manage({
     return false;
   }
   const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
-  // Entries in whose fee is not yet ticked off: how many and how much (B330). MySenam holds no money; this is the venue's own list.
+  // Entries in whose fee is not yet ticked off: how many and how much (B326). MySenam holds no money; this is the venue's own list.
   const owing = tn.entries.filter((e) => e.status === "entered" && !e.paid && (e.fee ?? tn.entryFee) > 0);
   const unpaid = { n: owing.length, amount: owing.reduce((sum, e) => sum + (e.fee ?? tn.entryFee), 0) };
   return (
@@ -1673,7 +1673,7 @@ function Manage({
           {runs && (tn.status === "open" || tn.status === "closed") && (
             <button
               onClick={async () => {
-                // Fees not yet paid are said before the draw: the draw does not wait for them (B330).
+                // Fees not yet paid are said before the draw: the draw does not wait for them (B326).
                 const body = unpaid.n > 0 ? `${t("tn.drawConfirmBody")} ${t.plural("tn.drawUnpaid", unpaid.n, { amount: money(unpaid.amount) })}` : t("tn.drawConfirmBody");
                 if (await ask({ title: t("tn.drawConfirm"), body, confirmLabel: t("tn.makeDraw"), cancelLabel: t("c.neverMind") }))
                   void post(base, { action: "draw" });
@@ -2165,7 +2165,7 @@ function MoveFixture({ m, venue, save }: { m: Match; venue: ManagedVenue; save: 
   );
 }
 
-/** A match's name, as the public page names it: "Final", "Semi-final", "Group 2", "Losers' round 1" (B336). */
+/** A match's name, as the public page names it: "Final", "Semi-final", "Group 2", "Losers' round 1" (B332). */
 function matchName(t: StaffT, m: Pick<Match, "stage" | "groupNo" | "round" | "placement" | "bracket">, swiss: boolean, rounds: Map<BracketKind, number>): string {
   if (m.stage === "group") return swiss ? t("sw.round", { n: m.round }) : t("tn.group", { n: m.groupNo ?? "" });
   if (m.bracket && m.bracket !== "main") return bracketLabel(t, m, rounds);
@@ -2210,7 +2210,7 @@ function MatchRow({
   swiss?: boolean;
   /** How many rounds each bracket has, to name a match in a double elimination or a consolation draw. */
   rounds?: Map<BracketKind, number>;
-  /** A refusal of what was sent from this row is shown on it (B328). */
+  /** A refusal of what was sent from this row is shown on it (B324). */
   outcome: Outcome;
   save: (body: object) => Promise<boolean>;
 }) {
@@ -2220,7 +2220,7 @@ function MatchRow({
   const [confirmDialog, ask] = useConfirm();
   const tally = rules.scoring.kind === "tally";
   const [score, setScore] = useState(m.score ?? "");
-  // What a changed result was, said on the row once it has changed (B331).
+  // What a changed result was, said on the row once it has changed (B327).
   const [was, setWas] = useState<string | null>(null);
   const known = m.a !== null && m.b !== null;
   const side = (id: number | null) => (id === null ? t("tn.tbd") : names.get(id) ?? "?");
@@ -2238,7 +2238,7 @@ function MatchRow({
     const before = decided ? stands() : null;
     if ((await save(body)) && before) setWas(before);
   };
-  /** A result that takes somebody out of a match, or changes the winner, is asked about first (B331). */
+  /** A result that takes somebody out of a match, or changes the winner, is asked about first (B327). */
   const confirmFirst = async (title: string, body: string, confirmLabel: string, then: object) => {
     const lines = [body, decided ? t("tn.wasLine", { was: stands() }) : ""].filter(Boolean).join(" ");
     if (await ask({ title, body: lines, confirmLabel, cancelLabel: t("c.neverMind"), tone: "danger" })) await send(then);
@@ -2264,7 +2264,7 @@ function MatchRow({
       <span className={`min-w-[10rem] flex-1 ${m.winner === m.b && m.b !== null ? "font-semibold" : ""}`}>{side(m.b)}</span>
       {known && (
         <>
-          {/* Scores are kept with the first-named side's points first: the field says whose (B329). */}
+          {/* Scores are kept with the first-named side's points first: the field says whose (B325). */}
           <label className="flex flex-col text-xs text-slate-500">
             {t("tn.scoreFirst", { name: side(m.a) })}
             <input
@@ -2279,7 +2279,7 @@ function MatchRow({
               {t("tn.drawn")}
             </button>
           )}
-          {/* Each side by its full name, wrapping where it is long (B327). */}
+          {/* Each side by its full name, wrapping where it is long (B323). */}
           {[m.a!, m.b!].map((w) => (
             <button key={w} onClick={() => void won(w)} className="max-w-[14rem] whitespace-normal break-words rounded-md border border-slate-300 px-2 py-1 text-left text-xs">
               {t("tn.nameWon", { name: side(w) })}

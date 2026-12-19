@@ -781,7 +781,7 @@ export async function officialDay(
   if ((await tournamentById(who.tournamentId))?.format === "performance") return { ok: false, error: "This link is for a climbing event's counts only.", code: "OFC_PERF_ONLY" };
   const actor: Actor = { id: null, name: who.official.name, role: "official" };
   const done = action === "call" ? await callFixture(matchId, actor, {}, now) : action === "start" ? await startFixture(matchId, actor, now) : await releaseCall(matchId, actor, now);
-  // An official cannot check anybody in: the refusal says who does (B328).
+  // An official cannot check anybody in: the refusal says who does (B324).
   if (!done.ok && done.code === "TD_NOT_HERE") {
     const name = String(done.vars?.name ?? "");
     return { ok: false, error: `${name} has not been checked in yet. The front desk checks players in: ask them, then call the match again.`, code: "TD_NOT_HERE_OFFICIAL", vars: { name } };

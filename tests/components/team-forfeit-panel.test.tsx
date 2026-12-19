@@ -145,7 +145,7 @@ describe("forfeits on the staff screen", () => {
 describe("a league of teams opened on the staff screen", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
 
-  it("keeps the league opened in the address, and opens it again from there (B334)", async () => {
+  it("keeps the league opened in the address, and opens it again from there (B330)", async () => {
     window.history.replaceState(null, "", "/admin?tab=leagues");
     await open("manager");
     expect(new URLSearchParams(window.location.search).get("teamLeague")).toBe("7");
@@ -159,7 +159,7 @@ describe("a league of teams opened on the staff screen", () => {
     expect(screen.getByRole("heading", { name: "Premier" })).toBeTruthy();
   });
 
-  it("writes its season and its match nights in words (B335), with its public page to copy and share (B332)", async () => {
+  it("writes its season and its match nights in words (B331), with its public page to copy and share (B328)", async () => {
     await open("manager");
     const panel = screen.getByRole("heading", { name: "Premier" }).closest("div")!.parentElement!;
     expect(panel.textContent).toContain("Tue, 1 Dec 2026");

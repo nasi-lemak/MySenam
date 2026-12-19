@@ -141,7 +141,7 @@ describe("the account page", () => {
     expect(screen.getByText("MS-PAST")).toBeTruthy();
   });
 
-  it("lists a weekly booking once, its next week shown and the weeks after folded under it (B315)", async () => {
+  it("lists a weekly booking once, its next week shown and the weeks after folded under it (B311)", async () => {
     const weekly = (id: number, k: number) => row({ id, code: `MS-WK${id}`, date: day(k), seriesCode: "SR-WEEKLY", courtName: "Court 2", sport: "badminton" });
     const bookings = [weekly(11, 1), weekly(12, 8), weekly(13, 15), row({ id: 5, code: "MS-SOLO", date: day(3) }), weekly(14, 22)];
     route = (u) =>

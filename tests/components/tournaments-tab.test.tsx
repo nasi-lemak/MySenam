@@ -462,7 +462,7 @@ describe("an official's link", () => {
   });
 });
 
-/** Found by the browser walk of tournaments on 19 December 2026 (B327–B336). */
+/** Found by the browser walk of tournaments on 19 December 2026 (B323–B332). */
 describe("a match's row, as the walk found it", () => {
   const court = { ...(venue as object), courts: [{ id: 7, name: "Court 1", sport: "badminton", activities: [] }] } as never;
   const match = { id: 70, stage: "knockout", groupNo: null, round: 1, position: 1, placement: null, a: 1, b: 2, courtId: 7, courtName: "Court 1", date: "2027-02-20", minute: 540, hour: 9, score: null, winner: null, next: null, nextSlot: null, loserNext: null, loserNextSlot: null, minutes: 45, status: "scheduled", bracket: "main" };
@@ -482,7 +482,7 @@ describe("a match's row, as the walk found it", () => {
     await act(async () => {});
   };
 
-  it("names each side in full on its button, and the score field says whose points come first (B327, B329)", async () => {
+  it("names each side in full on its button, and the score field says whose points come first (B323, B325)", async () => {
     detail = twoWalkers;
     await openCourt();
     expect(screen.getByRole("button", { name: "Amir Walker won" })).toBeTruthy();
@@ -491,7 +491,7 @@ describe("a match's row, as the walk found it", () => {
     expect(screen.getByLabelText("Score, Amir Walker's points first")).toBeTruthy();
   });
 
-  it("writes the match's day in words and names a one-match knockout its final (B335, B336)", async () => {
+  it("writes the match's day in words and names a one-match knockout its final (B331, B332)", async () => {
     detail = twoWalkers;
     await openCourt();
     const row = screen.getByTestId("match-row-70");
@@ -501,7 +501,7 @@ describe("a match's row, as the walk found it", () => {
     expect(row.textContent).not.toContain("Knockout round");
   });
 
-  it("asks before a walkover or a retirement, and sends nothing when kept (B331)", async () => {
+  it("asks before a walkover or a retirement, and sends nothing when kept (B327)", async () => {
     detail = twoWalkers;
     await openCourt();
     fireEvent.change(screen.getByLabelText("Walkover to…"), { target: { value: "2" } });
@@ -518,7 +518,7 @@ describe("a match's row, as the walk found it", () => {
     expect(posts).toHaveLength(1);
   });
 
-  it("asks before overturning a recorded winner, saying what it was, and says so after (B331); says who entered it (B336)", async () => {
+  it("asks before overturning a recorded winner, saying what it was, and says so after (B327); says who entered it (B332)", async () => {
     detail = { ...twoWalkers, matches: [{ ...match, status: "done", winner: 2, score: "12-21, 16-21", resultBy: "official: Encik Hakim" }] };
     await openCourt();
     const row = screen.getByTestId("match-row-70");
@@ -532,7 +532,7 @@ describe("a match's row, as the walk found it", () => {
     expect(screen.getByTestId("match-row-70").textContent).toContain("Was: Siti Walker won 21-12, 21-16.");
   });
 
-  it("shows a refused result on its own row, not in the banner at the top (B328)", async () => {
+  it("shows a refused result on its own row, not in the banner at the top (B324)", async () => {
     detail = twoWalkers;
     await openCourt();
     fetchMock.mockImplementation(async (url: string, init?: { method?: string; body?: string }) =>
@@ -546,7 +546,7 @@ describe("a match's row, as the walk found it", () => {
   });
 });
 
-describe("entry fees not yet paid (B330)", () => {
+describe("entry fees not yet paid (B326)", () => {
   it("are counted beside the entries, said before the draw, and each is marked paid with 'Mark paid'", async () => {
     detail = {
       ...cup,
@@ -591,7 +591,7 @@ describe("setting a tournament up", () => {
     await act(async () => void fireEvent.click(screen.getAllByRole("button", { name: "Set it up and hold the courts" })[0]));
   };
 
-  it("says it is done and opens the new tournament (B332), with its link to copy and share", async () => {
+  it("says it is done and opens the new tournament (B328), with its link to copy and share", async () => {
     detail = { ...cup, issues: [], status: "open", name: "Spring Open", matches: [] };
     listWith({}, () => ({ ok: true, json: async () => ({ tournament: { ...(detail as object), entries: undefined } }) }));
     await setUp();
@@ -604,7 +604,7 @@ describe("setting a tournament up", () => {
     expect(decodeURIComponent(share)).not.toMatch(/token|officials/);
   });
 
-  it("lists the day, time and court of each booking in the way, beside the button (B333)", async () => {
+  it("lists the day, time and court of each booking in the way, beside the button (B329)", async () => {
     listWith({}, () => ({
       ok: false,
       status: 400,
@@ -617,7 +617,7 @@ describe("setting a tournament up", () => {
     expect(screen.queryByTestId("outcome-banner")?.textContent ?? "").toBe("");
   });
 
-  it("says that without online payment fees are paid at the counter (B330)", async () => {
+  it("says that without online payment fees are paid at the counter (B326)", async () => {
     listWith({ paysOnline: false }, () => ({ ok: true, json: async () => ({}) }));
     render(<TournamentsTab venues={[court]} />);
     await act(async () => {});
@@ -626,7 +626,7 @@ describe("setting a tournament up", () => {
 });
 
 describe("the scoring section", () => {
-  it("names the template it came from as staff read it, not its key (B336)", async () => {
+  it("names the template it came from as staff read it, not its key (B332)", async () => {
     detail = { ...cup, issues: [], status: "open", matches: [] };
     await open();
     expect(screen.getByText("Scoring and ranking (from the template Best of three games (badminton, pickleball))")).toBeTruthy();
