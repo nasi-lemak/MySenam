@@ -21,11 +21,11 @@ staff during a shift, and a venue owner setting up and running branches.
   refusals kept on the day list (ES1), putting the old code back made three of
   the new tests fail.
 - **Recording.** Fixes are in [feature status](../product/feature-status.md),
-  each row citing its tests. What was not fixed is in
-  [known limitations](../roadmap/known-limitations.md#the-usability-review-of-19-december-2026)
-  (B258, B260 to B265) when it is a defect, and in the
-  [roadmap](../roadmap/roadmap.md) as PROPOSED when it is a design choice still
-  to be made.
+  each row citing its tests. The defects (B258 to B265, and B266 to B273 found
+  while fixing them) are in
+  [known limitations](../roadmap/known-limitations.md#the-usability-review-of-19-december-2026),
+  all fixed the same day; design choices still to be made are in the
+  [roadmap](../roadmap/roadmap.md) as PROPOSED.
 
 Identifiers here are this review's own: EP for the customer, ES for staff, EO
 for the owner.
@@ -59,24 +59,24 @@ for the owner.
 | ES1 | A refusal on the day list disappeared at the next refresh (every minute, or on coming back to the tab), often before staff had read it. The schedule did the same with a refused block. | Fixed: background refreshes keep a refusal until staff act on it or dismiss it. |
 | ES2 | The kit hand-over and take-back panels opened off-screen. | Fixed: they open as focused panels, in view. |
 | ES3 | The *in* chip checked a customer out in one tap, and *left* looked like a button but did nothing. | Fixed: both are status chips now, and *Check out* asks first. |
-| ES4 | A blocked schedule cell was released in one tap, without its reason being shown. | Fixed: it opens a panel with the reason, and the help above the grid says so (found in the browser walk). A past cell still blocks in one tap: B258. |
+| ES4 | A blocked schedule cell was released in one tap, without its reason being shown. | Fixed: it opens a panel with the reason, and the help above the grid says so (found in the browser walk). A past cell now says the time has passed and blocks only from *Block anyway* (B258). |
 | ES5 | The no-show badge said what it meant only in a tooltip. | Fixed: it says *2 no-shows*. |
 | ES6 | *Today* and the scanner showed the full price, not what is still due. The scanner also sent no amount for the counter to check against. | Fixed: both show what is due, and the scanner sends the amount shown. *In & paid* in one step sent none either (B259); it now does, and was fixed the same day. |
 | ES7 | Counter forms started on Cash, and a tournament or league fee could be marked unpaid in one tap. | Fixed: no method is chosen until staff choose one, and taking a paid mark back asks first. |
 | ES8 | *Handed back RM X* acted in one tap. | Fixed: a dialog names the amount, the customer, the booking and the method. |
-| ES9 | Staff retype a customer's number to see their credit. | Open: B262. |
-| ES10 | The venue and the filters were lost on changing tab. | The venue is fixed by EO1 for most screens; four screens and the filters are open: B260, B263. |
+| ES9 | Staff retype a customer's number to see their credit. | Fixed: a booking's *Open in Credit & passes* looks the number up there, never putting it in the address (B262). |
+| ES10 | The venue and the filters were lost on changing tab. | Fixed: every screen follows the dashboard's venue (B260), and the day list's filters are kept in the address (B263). |
 | ES11 | The cash-up and the payments to check are in tabs staff don't expect. | Built: *Cash-up* on *Today*, and a line for payments to check that opens them. |
 | ES12 | *and n more* on *Today* looked like a link but did nothing. | Fixed: it opens the list it counts. |
 | ES13 | *Cancel* on a booking row could be read as closing a menu. | Fixed: it reads *Cancel booking*. |
 | ES14 | Pressing Enter in a field of the walk-in sheet booked unpaid. | Fixed: only the button books. |
-| ES15 | Refusals that only a manager may override named no next step. | Open, for several of them: B264. |
+| ES15 | Refusals that only a manager may override named no next step. | Fixed: each says *Ask a manager* and where (B264); the Tamil awaits a native check. |
 
 ## Owners and managers
 
 | ID | Found | Now |
 | -- | ----- | --- |
-| EO1 | Each tab kept its own chosen venue, so two screens could show two branches. | Fixed: one venue in the address, shared by the tabs. Four screens are left out: B260. |
+| EO1 | Each tab kept its own chosen venue, so two screens could show two branches. | Fixed: one venue in the address, shared by every tab and screen (B260). |
 | EO2 | The venue details page is long. | Built: headed parts and a jump list. |
 | EO3 | A save's result appeared at the top of the page, far from the button pressed. | Fixed for venue details, the pin, closed days, courts and the door. Other editors use the banner, which now scrolls into view. |
 | EO4 | The guide's *Open* went to the right tab but not to the form. | Fixed: 27 steps name the form they need. |
@@ -165,6 +165,15 @@ Before the fixes it found EP16 and EP17. After them, on `abdc9a36`:
     because this install is not a marketplace;
   - the guests' 401s on *My teams* and *Your ratings* are answered with a
     *Sign in* on the page.
+
+The same sweep of the staff dashboard, as a manager on a phone and an iPad
+Mini, opened each of its eleven tabs. It found no sideways scrolling, no page
+error and nothing under 44 pixels but the 24-pixel checkboxes the design
+system sets. It found B273: on a phone the tab chips fill most of the first
+screen, so choosing *Credit & passes* changed content below the screen and
+nothing seemed to happen; a tab chosen now brings its content into view. It
+also showed *Retire a court* as the first section of *Courts & rates*, though
+retiring is rare, so the section moved to the foot of the tab.
 
 This was a lab browser, not a real phone.
 
