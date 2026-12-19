@@ -13,6 +13,7 @@ import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
 import "@/lib/phrases/dashboard";
 import { useDashboardVenue } from "./place";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 /**
  * LHDN e-invoicing (MyInvois) for a Malaysian venue: its tax details, how
@@ -298,11 +299,19 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
               {form.mode === "own" && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {field("clientId", t("einv.clientId"), { autoComplete: "off" })}
-                  {field("clientSecret", t("einv.clientSecret"), {
-                    type: "password",
-                    autoComplete: "new-password",
-                    placeholder: settings.hasSecret ? t("einv.secretSaved") : "",
-                  })}
+                  {form && (
+                    <PasswordInput
+                      label={t("einv.clientSecret")}
+                      labelClassName="text-sm font-medium text-slate-700"
+                      className="mt-1"
+                      inputClassName="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+                      text={{ show: t("einv.showSecret"), hide: t("einv.hideSecret") }}
+                      autoComplete="new-password"
+                      placeholder={settings.hasSecret ? t("einv.secretSaved") : ""}
+                      value={form.clientSecret}
+                      onChange={(e) => setForm({ ...form, clientSecret: e.target.value })}
+                    />
+                  )}
                 </div>
               )}
               <div className="flex flex-wrap gap-4 text-sm">

@@ -32,6 +32,7 @@ const pinText = (t: StaffT): PinPickerText => ({
   notFound: t("biz.pin.notFound"),
   pinned: t("biz.pin.pinned"),
   locationFailed: t("biz.pin.locationFailed"),
+  noLookup: t("vn.pinNoLookup"),
 });
 
 /**

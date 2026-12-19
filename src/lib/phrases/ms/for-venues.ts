@@ -32,6 +32,7 @@ const MS: Record<keyof typeof for_venues, string> = {
   "apply.notFound": "Kami tidak menemui alamat itu di peta. Alihkan peta ke pusat anda dan ketik padanya.",
   "apply.pinned": "Pin diletakkan. Seret pin jika kurang tepat.",
   "apply.locationFailed": "Kami tidak dapat mengesan lokasi anda. Sila ketik pada peta.",
+  "apply.mapNoLookup": "Laman ini tidak mencari alamat, jadi letakkan pin sendiri: alihkan peta ke tempat itu dan ketik pintu masuknya, atau gunakan lokasi anda semasa berada di sana.",
   "apply.needPin": "Letakkan pin di peta pada lokasi pusat anda.",
   "apply.signIn": "Pergi ke papan pemuka anda",
   "sup.topic": "Tentang apa",

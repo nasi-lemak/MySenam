@@ -14,6 +14,8 @@ const en = {
   "c.recording": "Recording…",
   "c.saved": "Saved.",
   "c.cancel": "Cancel",
+  "c.showPassword": "Show password",
+  "c.hidePassword": "Hide password",
   "c.neverMind": "Never mind",
   "c.close": "Close",
   "c.change": "Change",

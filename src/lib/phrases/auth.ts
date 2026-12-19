@@ -16,6 +16,8 @@ export default english({
   "auth.chooseMode": "Sign in or register",
   "auth.name": "Name",
   "auth.password": "Password",
+  "auth.showPassword": "Show password",
+  "auth.hidePassword": "Hide password",
   "auth.creating": "Create account",
   "reset.forgot": "Forgot your password?",
   "reset.title": "Forgot your password",

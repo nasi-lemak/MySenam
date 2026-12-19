@@ -24,6 +24,8 @@ import { businessType } from "@/lib/guide/business-types";
 import { decodeFit, guideAddress, selectionOf } from "@/lib/guide/public/select";
 import SalesCount from "@/components/fit/SalesCount";
 import "@/lib/phrases/for-venues";
+import "@/lib/phrases/auth";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 /** The form opened with a choice carried from the sales pages: one more in their daily totals (ADR 0100), nothing about who. */
 const REGISTER_START = [{ event: "register-start", subject: "fit" }];
@@ -301,6 +303,7 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
             notFound: t("apply.notFound"),
             pinned: t("apply.pinned"),
             locationFailed: t("apply.locationFailed"),
+            noLookup: t("apply.mapNoLookup"),
           }}
         />}
         {!locationLater && reverseEnabled && pin && (!googlePlaceId || showIndependent) && ((!form.address.trim() || !form.area.trim()) && !appliedQuickMatch || lookupExpired) &&
@@ -315,12 +318,18 @@ export default function ApplyForm({ paymentUnverified = false, googleDiscovery =
           {field("email", t("apply.email"), { type: "email", maxLength: 200, autoComplete: "email" })}
         </div>
         <div>
-          {field("password", t("apply.password"), {
-            type: "password",
-            minLength: 10,
-            maxLength: 200,
-            autoComplete: "new-password",
-          })}
+          <PasswordInput
+            label={t("apply.password")}
+            className="mt-1"
+            inputClassName="rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
+            text={{ show: t("auth.showPassword"), hide: t("auth.hidePassword") }}
+            required
+            minLength={10}
+            maxLength={200}
+            autoComplete="new-password"
+            value={form.password}
+            onChange={(e) => setForm((old) => ({ ...old, password: e.target.value }))}
+          />
           <p className="mt-1 text-xs text-slate-500">{t("apply.passwordHint")}</p>
         </div>
         <label className="block text-sm font-medium text-slate-700">

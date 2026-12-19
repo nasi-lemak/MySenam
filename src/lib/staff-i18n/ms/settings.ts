@@ -452,6 +452,8 @@ const ms: Record<keyof typeof en, string> = {
   "einv.notOffered": "(Tidak ditawarkan pada pemasangan ini.)",
   "einv.clientId": "ID klien",
   "einv.clientSecret": "Rahsia klien",
+  "einv.showSecret": "Tunjukkan rahsia klien",
+  "einv.hideSecret": "Sembunyikan rahsia klien",
   "einv.secretSaved": "Disimpan — biarkan kosong untuk kekalkan",
   "einv.sandbox": "Sandbox (pra-pengeluaran LHDN)",
   "einv.on": "Hidup",

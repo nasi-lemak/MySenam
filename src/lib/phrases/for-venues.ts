@@ -38,6 +38,7 @@ export default english({
   "apply.notFound": "We couldn't find that address on the map. Move the map to your venue and tap it.",
   "apply.pinned": "Pinned. Drag the pin if it isn't quite right.",
   "apply.locationFailed": "We couldn't get your location. Tap the map instead.",
+  "apply.mapNoLookup": "This site doesn't look addresses up, so put the pin in yourself: move the map to the venue and tap the entrance, or use your location while you're there.",
   "apply.needPin": "Drop a pin on the map where the venue is.",
   "apply.signIn": "Go to your dashboard",
   "sup.topic": "What it is about",

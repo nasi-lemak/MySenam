@@ -9,6 +9,7 @@ import { SIGN_UP_NEXT } from "@/lib/registration-shared";
 import { customerNext } from "@/lib/safe-path";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { Button } from "@/components/ui/Button";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import "@/lib/phrases/auth";
 
 /**
@@ -100,10 +101,8 @@ export default function RegisterPage() {
             {t("auth.phone")}
             <input required type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t("auth.phonePlaceholder")} className={inputClass} {...invalidProps("register-error", error)} />
           </label>
-          <label className="block text-sm font-medium text-slate-700">
-            {t("auth.password")}
-            <input type="password" required minLength={8} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("auth.passwordHint")} className={inputClass} {...invalidProps("register-error", error)} />
-          </label>
+          <PasswordInput label={t("auth.password")} className="mt-1" inputClassName="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" text={{ show: t("auth.showPassword"), hide: t("auth.hidePassword") }}
+            required minLength={8} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("auth.passwordHint")} {...invalidProps("register-error", error)} />
           <FormError id="register-error" message={error} />
           <Button type="submit" size="lg" full busy={busy} busyLabel={t("auth.working")}>
             {t("auth.creating")}

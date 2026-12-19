@@ -424,6 +424,24 @@ describe("the routes", () => {
     expect(await res.json()).toEqual({ found: null });
   });
 
+  it("say whether this install looks addresses up at all, so the map never calls an address unknown when nothing is asked", async () => {
+    const { GET } = await import("../src/app/api/geocode/route");
+    const status = async () => (await GET(new NextRequest("http://localhost/api/geocode?status"))).json();
+    const before = process.env.MYSENAM_GEOCODER;
+    try {
+      delete process.env.MYSENAM_GEOCODER;
+      resetGeocoder();
+      expect(await status()).toEqual({ lookup: false });
+      process.env.MYSENAM_GEOCODER = "http://geo.test/";
+      resetGeocoder();
+      expect(await status()).toEqual({ lookup: true });
+    } finally {
+      if (before === undefined) delete process.env.MYSENAM_GEOCODER;
+      else process.env.MYSENAM_GEOCODER = before;
+      resetGeocoder();
+    }
+  });
+
   it("say what the map calls the place at a point, for the address field, and refuse a point that is not one", async () => {
     const { GET } = await import("../src/app/api/geocode/route");
     const ask = (qs: string) => GET(new NextRequest(`http://localhost/api/geocode?${qs}`, { headers: { "x-forwarded-for": "10.9.9.8" } }));

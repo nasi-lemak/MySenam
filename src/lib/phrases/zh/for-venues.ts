@@ -32,6 +32,7 @@ const ZH: Record<keyof typeof for_venues, string> = {
   "apply.notFound": "在地图上找不到该地址。请将地图移到您的场馆并点击。",
   "apply.pinned": "已标记。如果位置不太准确，请拖动图钉。",
   "apply.locationFailed": "无法获取您的位置。请直接点击地图。",
+  "apply.mapNoLookup": "本网站不查找地址，请自行放置图钉：把地图移到场馆，点击入口；或在场馆时使用您的位置。",
   "apply.needPin": "请在地图上标记场馆位置。",
   "apply.signIn": "前往管理后台",
   "sup.topic": "关于什么",

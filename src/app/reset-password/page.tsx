@@ -7,6 +7,7 @@ import { translateError } from "@/lib/i18n";
 import { customerNext, safePath } from "@/lib/safe-path";
 import { invalidProps } from "@/components/ui/FormError";
 import { Button } from "@/components/ui/Button";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import "@/lib/phrases/auth";
 
 /**
@@ -72,22 +73,21 @@ export default function ResetPasswordPage() {
         </div>
       ) : (
         <form onSubmit={save} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <label className="block text-sm font-medium text-slate-700">
-            {t("reset.newPassword")}
-            <input
-              type="password"
-              required
-              autoFocus
-              minLength={8}
-              maxLength={200}
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={t("auth.passwordHint")}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
-              {...invalidProps("reset-error", error)}
-            />
-          </label>
+          <PasswordInput
+            label={t("reset.newPassword")}
+            className="mt-1"
+            inputClassName="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
+            text={{ show: t("auth.showPassword"), hide: t("auth.hidePassword") }}
+            required
+            autoFocus
+            minLength={8}
+            maxLength={200}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder={t("auth.passwordHint")}
+            {...invalidProps("reset-error", error)}
+          />
           {/* An alert as FormError draws one, with the way on (a new link) beside the words. */}
           {error && (
             <p id="reset-error" role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm font-medium text-danger">

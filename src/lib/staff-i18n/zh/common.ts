@@ -15,6 +15,8 @@ const zh: Record<keyof typeof en, string> = {
   "c.recording": "正在记录…",
   "c.saved": "已保存。",
   "c.cancel": "取消",
+  "c.showPassword": "显示密码",
+  "c.hidePassword": "隐藏密码",
   "c.neverMind": "算了",
   "c.close": "关闭",
   "c.change": "修改",

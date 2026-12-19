@@ -10,6 +10,8 @@ const TA: Record<keyof typeof auth, string> = {
   "auth.chooseMode": "உள்நுழை அல்லது பதிவு செய்",
   "auth.name": "பெயர்",
   "auth.password": "கடவுச்சொல்",
+  "auth.showPassword": "கடவுச்சொல்லைக் காட்டு",
+  "auth.hidePassword": "கடவுச்சொல்லை மறை",
   "auth.creating": "கணக்கை உருவாக்கு",
   "reset.forgot": "கடவுச்சொல் மறந்துவிட்டதா?",
   "reset.title": "கடவுச்சொல் மறந்துவிட்டது",

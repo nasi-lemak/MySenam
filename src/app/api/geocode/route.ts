@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { findAddress, placeAt } from "@/lib/geo";
+import { findAddress, geocoderOn, placeAt } from "@/lib/geo";
 import { rateLimit } from "@/lib/rate-limit";
 import { discoverAddresses } from "@/lib/location-discovery";
 
@@ -10,10 +10,13 @@ export const dynamic = "force-dynamic";
  * forms can put the pin on it; `?lat=&lng=` — what the map calls the place
  * there (`{ place }`), so a form can fill its address in from the phone's
  * location. Asked through here rather than from the browser so every lookup
- * shares one queue and one cache (lib/geo.ts).
+ * shares one queue and one cache (lib/geo.ts). `?status` — whether this
+ * install looks addresses up at all (`{ lookup }`), so the map can say so
+ * rather than call every address unknown where nothing is configured.
  */
 export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
+  if (params.has("status")) return NextResponse.json({ lookup: geocoderOn() });
   if (params.has("lat") || params.has("lng")) {
     // Both given, as numbers: Number("") and Number(null) would read as 0, a point in the sea off Africa.
     const number = (v: string | null) => (v !== null && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : NaN);

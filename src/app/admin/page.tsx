@@ -24,6 +24,7 @@ import { DASHBOARD_AREAS, areaOf, type DashboardArea } from "@/lib/guide/shell";
 import { safePath } from "@/lib/safe-path";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { Button, STAFF_TAP } from "@/components/ui/Button";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import type { TwoFactorStatus } from "@/lib/two-factor";
 import { StaffZones, useAccountLanguage, useStaffT } from "@/components/admin/StaffLanguage";
 import { useTabInAddress } from "@/components/admin/place";
@@ -225,6 +226,7 @@ export default function AdminPage() {
               type="email"
               required
               autoFocus
+              autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@venue.com"
@@ -232,17 +234,17 @@ export default function AdminPage() {
               {...invalidProps("staff-sign-in-error", error)}
             />
           </label>
-          <label className="block text-sm font-medium text-slate-700">
-            {t("sh.password")}
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
-              {...invalidProps("staff-sign-in-error", error)}
-            />
-          </label>
+          <PasswordInput
+            label={t("sh.password")}
+            className="mt-1"
+            inputClassName="rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none"
+            text={{ show: t("c.showPassword"), hide: t("c.hidePassword") }}
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            {...invalidProps("staff-sign-in-error", error)}
+          />
           </>
           )}
           {/* Said the moment it appears, the fields marked invalid and pointing to it (SYS-A1). */}

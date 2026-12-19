@@ -156,6 +156,20 @@ describe("the owner's tenancy decisions", () => {
     expect((await logOf(owner)).some((e) => e.action === "venue.added" && e.detail.includes("Owner Added Hall"))).toBe(true);
   });
 
+  it("a venue added with its pin is on the map from the start; a pin outside the country adds nothing", async () => {
+    const res = await post(venuesPost, "/api/admin/venues", owner, { name: "Pinned Hall", area: "PJ", address: "12 Jalan SS2/61", phone: "0377770032", lat: 3.1185, lng: 101.623 });
+    expect(res.status).toBe(201);
+    const { venue } = (await res.json()) as { venue: { id: number; lat: number | null; lng: number | null } };
+    expect([venue.lat, venue.lng]).toEqual([3.1185, 101.623]);
+    const stored = (await getDb().prepare("SELECT lat, lng FROM venues WHERE id = ?").get(venue.id)) as { lat: number; lng: number };
+    expect([Number(stored.lat), Number(stored.lng)]).toEqual([3.1185, 101.623]);
+    const abroad = await post(venuesPost, "/api/admin/venues", owner, { name: "Abroad Hall", area: "London", address: "1 Strand", phone: "0377770033", lat: 51.5, lng: -0.12 });
+    expect(abroad.status).toBe(400);
+    expect(await getDb().prepare("SELECT 1 FROM venues WHERE name = 'Abroad Hall'").get()).toBeUndefined();
+    const half = await post(venuesPost, "/api/admin/venues", owner, { name: "Half Hall", area: "PJ", address: "2 Jalan SS2", phone: "0377770034", lat: 3.1 });
+    expect(half.status).toBe(400);
+  });
+
   it("approving or refusing an application to list a venue is logged with the owner, and the venue's manager can read it", async () => {
     const applied = await submitApplication({
       businessName: "Fresh Hall", area: "Ipoh", address: "1 Jalan Baru", venuePhone: "0500000001", contactName: "Fay",

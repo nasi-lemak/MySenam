@@ -18,6 +18,8 @@ export interface PinPickerText {
   notFound: string;
   pinned: string;
   locationFailed: string;
+  /** Where this install looks no address up: the pin is put in by hand, and nothing claims an address is unknown. */
+  noLookup: string;
 }
 
 /** For the dashboard, which is in English. */
@@ -31,7 +33,18 @@ export const PIN_TEXT_EN: PinPickerText = {
   notFound: "That address isn't on the map. Move the map there and tap the entrance.",
   pinned: "Pinned. Drag the pin if it isn't quite right.",
   locationFailed: "Couldn't get your location. Tap the map instead.",
+  noLookup: "This site doesn't look addresses up, so put the pin in yourself: move the map to the venue and tap the entrance, or use your location while you're there.",
 };
+
+// Whether this install looks addresses up (`GET /api/geocode?status`), asked by each map as it opens.
+async function addressLookup(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/geocode?status");
+    return res.ok && ((await readJson(res)) as { lookup?: boolean }).lookup === true;
+  } catch {
+    return false;
+  }
+}
 
 type Status = "idle" | "looking" | "found" | "notFound" | "locationFailed";
 
@@ -65,6 +78,13 @@ export default function PinPicker({
   const [fromAddress, setFromAddress] = useState(false);
 
   const [gate] = useState(() => new LatestLocationRequest());
+  // Unknown until asked; only an install that looks addresses up offers to find one or fills an address in.
+  const [lookup, setLookup] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void addressLookup().then((on) => { if (live) setLookup(on); });
+    return () => { live = false; };
+  }, []);
   const q = query.trim();
   const pinKey = pin ? pin.lat + ":" + pin.lng : "";
   const ownPin = useRef<string | null>(null);
@@ -117,14 +137,14 @@ export default function PinPicker({
   const [lookedUp, setLookedUp] = useState("");
   const [manual, setManual] = useState(false);
   useEffect(() => {
-    if (manual || (pin && !fromAddress) || q.length < 8 || q === lookedUp) return;
+    if (lookup !== true || manual || (pin && !fromAddress) || q.length < 8 || q === lookedUp) return;
     debounce.current = setTimeout(() => {
       debounce.current = null;
       setLookedUp(q);
       void lookUp(q);
     }, 1200);
     return cancelDebounce;
-  }, [q, pin, fromAddress, lookedUp, lookUp, manual, cancelDebounce]);
+  }, [q, pin, fromAddress, lookedUp, lookUp, manual, cancelDebounce, lookup]);
 
   function find() {
     cancelDebounce();
@@ -156,7 +176,7 @@ export default function PinPicker({
         setView(p);
         publishPin(p);
         setStatus("idle");
-        if (callbacks.current.onPlace)
+        if (callbacks.current.onPlace && lookup !== false)
           void fetch(`/api/geocode?lat=${p.lat}&lng=${p.lng}`, { signal: request.signal })
             .then((res) => (res.ok ? (readJson(res) as Promise<{ place?: string | null }>) : null))
             .then((data) => {
@@ -169,7 +189,8 @@ export default function PinPicker({
     );
   }
 
-  const message = pin && status !== "looking" ? text.pinned : status === "idle" ? text.hint : text[status];
+  const message =
+    pin && status !== "looking" ? text.pinned : status === "idle" ? (lookup === false ? text.noLookup : text.hint) : text[status];
   const button =
     "rounded-md border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
   return (
@@ -177,9 +198,11 @@ export default function PinPicker({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium text-slate-700">{text.label}</span>
         <span className="flex gap-2">
-          <button type="button" className={button} disabled={q.length < 3 || status === "looking"} onClick={find}>
-            {text.find}
-          </button>
+          {lookup === true && (
+            <button type="button" className={button} disabled={q.length < 3 || status === "looking"} onClick={find}>
+              {text.find}
+            </button>
+          )}
           <button type="button" className={button} onClick={here}>
             {text.useLocation}
           </button>

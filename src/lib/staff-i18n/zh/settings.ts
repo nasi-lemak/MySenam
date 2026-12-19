@@ -452,6 +452,8 @@ const zh: Record<keyof typeof en, string> = {
   "einv.notOffered": "（此系统不提供。）",
   "einv.clientId": "客户端 ID",
   "einv.clientSecret": "客户端密钥",
+  "einv.showSecret": "显示客户端密钥",
+  "einv.hideSecret": "隐藏客户端密钥",
   "einv.secretSaved": "已保存 — 留空则保留",
   "einv.sandbox": "沙盒（LHDN 预生产环境）",
   "einv.on": "开启",

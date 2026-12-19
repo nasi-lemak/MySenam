@@ -15,6 +15,8 @@ const ms: Record<keyof typeof en, string> = {
   "c.recording": "Merekod…",
   "c.saved": "Disimpan.",
   "c.cancel": "Batal",
+  "c.showPassword": "Tunjukkan kata laluan",
+  "c.hidePassword": "Sembunyikan kata laluan",
   "c.neverMind": "Tidak jadi",
   "c.close": "Tutup",
   "c.change": "Ubah",

@@ -31,15 +31,19 @@ const places: Record<string, { lat: number; lng: number }> = {
   "3 Jalan Maarof, Bangsar": { lat: 3.135, lng: 101.672 },
 };
 let asked: string[] = [];
+// Whether the install looks addresses up (`GET /api/geocode?status`).
+let lookupOn = true;
 
 beforeEach(() => {
   vi.useFakeTimers();
   asked = [];
+  lookupOn = true;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      asked.push(url);
       const u = new URL(url, "http://local");
+      if (u.searchParams.has("status")) return new Response(JSON.stringify({ lookup: lookupOn }), { status: 200 });
+      asked.push(url);
       if (u.searchParams.has("lat")) return new Response(JSON.stringify({ place: "Jalan Telawi, Bangsar, Kuala Lumpur, Malaysia" }), { status: 200 });
       return new Response(JSON.stringify({ found: places[u.searchParams.get("q") ?? ""] ?? null }), { status: 200 });
     })
@@ -63,6 +67,10 @@ function Form() {
 }
 
 const type = async (value: string) => {
+  // The map first asks whether this install looks addresses up.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
   fireEvent.change(screen.getByLabelText("address"), { target: { value } });
   // The pause before the lookup, then its answer.
   await act(async () => {
@@ -129,5 +137,32 @@ describe("the venue's pin, without hunting for it", () => {
       await vi.advanceTimersByTimeAsync(10);
     });
     expect((screen.getByLabelText("address") as HTMLInputElement).value).toBe("Unit 5");
+  });
+});
+
+describe("where this install looks no address up", () => {
+  it("offers no Find, says to put the pin in by hand rather than that the address is unknown, and looks nothing up", async () => {
+    lookupOn = false;
+    render(<Form />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(screen.queryByText(PIN_TEXT_EN.find)).toBeNull();
+    expect(screen.getByText(PIN_TEXT_EN.noLookup)).toBeTruthy();
+    await type("12 Jalan SS2/61, Petaling Jaya");
+    expect(asked).toEqual([]);
+    expect(screen.queryByText(PIN_TEXT_EN.notFound)).toBeNull();
+    fireEvent.click(screen.getByText("tap the map"));
+    expect(screen.getByTestId("pin").textContent).toBe("3.2,101.7");
+    expect(screen.getByText(PIN_TEXT_EN.pinned)).toBeTruthy();
+  });
+
+  it("offers Find where it does", async () => {
+    render(<Form />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(screen.getByText(PIN_TEXT_EN.find)).toBeTruthy();
+    expect(screen.getByText(PIN_TEXT_EN.hint)).toBeTruthy();
   });
 });

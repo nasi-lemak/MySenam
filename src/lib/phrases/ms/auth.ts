@@ -11,6 +11,8 @@ const MS: Record<keyof typeof auth, string> = {
   "auth.chooseMode": "Log masuk atau daftar",
   "auth.name": "Nama",
   "auth.password": "Kata laluan",
+  "auth.showPassword": "Tunjukkan kata laluan",
+  "auth.hidePassword": "Sembunyikan kata laluan",
   "auth.creating": "Buka akaun",
   "reset.forgot": "Lupa kata laluan?",
   "reset.title": "Lupa kata laluan",

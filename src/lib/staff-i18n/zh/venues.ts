@@ -209,6 +209,7 @@ const zh: Record<keyof typeof en, string> = {
   "vn.pinNotFound": "地图上找不到该地址。请将地图移到那里并点击入口。",
   "vn.pinPinned": "已标注。如果位置不太准确，请拖动图钉。",
   "vn.pinLocationFailed": "无法获取您的位置。请改为点击地图。",
+  "vn.pinNoLookup": "本网站不查找地址，请自行放置图钉：把地图移到场馆，点击入口；或在场馆时使用您的位置。",
   "vn.pinMoved": "已移动 {name} 的图钉。",
   "vn.savePin": "保存图钉",
   // Backups

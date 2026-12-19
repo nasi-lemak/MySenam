@@ -454,6 +454,8 @@ const en = {
   "einv.notOffered": "(Not offered on this install.)",
   "einv.clientId": "Client ID",
   "einv.clientSecret": "Client secret",
+  "einv.showSecret": "Show the client secret",
+  "einv.hideSecret": "Hide the client secret",
   "einv.secretSaved": "Saved — leave blank to keep",
   "einv.sandbox": "Sandbox (LHDN pre-production)",
   "einv.on": "On",

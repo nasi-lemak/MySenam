@@ -6,6 +6,7 @@ import type { Admin } from "@/lib/admin-auth";
 import type { ManagedVenue } from "./shared";
 import { useUnsaved } from "./unsaved";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { LanguageChoice } from "./LanguageChoice";
 import { staffLocales } from "@/lib/staff-locales";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
@@ -415,18 +416,22 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
           className={`w-40 ${inputClass}`}
         />
         <input
-          required type="email" placeholder={t("c.email")} aria-label={t("c.email")} value={newStaff.email}
+          required type="email" autoComplete="off" placeholder={t("c.email")} aria-label={t("c.email")} value={newStaff.email}
           onChange={(e) => setNewStaff({ ...newStaff, email: e.target.value })}
           className={`w-52 ${inputClass}`}
         />
         {typed && (
-          <input
-            required={!options.invitations} type="password" minLength={8}
+          <PasswordInput
+            required={!options.invitations} minLength={8}
+            // A new colleague's password: never the manager's own, filled in by the browser.
+            autoComplete="new-password"
             placeholder={t("vn.password")}
             aria-label={t("vn.password")}
             value={newStaff.password}
             onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
-            className={`w-56 ${inputClass}`}
+            className="w-56"
+            inputClassName={inputClass}
+            text={{ show: t("c.showPassword"), hide: t("c.hidePassword") }}
           />
         )}
         {!branchManager && (

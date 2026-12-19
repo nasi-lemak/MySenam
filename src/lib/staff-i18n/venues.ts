@@ -212,6 +212,7 @@ const en = {
   "vn.pinNotFound": "That address isn't on the map. Move the map there and tap the entrance.",
   "vn.pinPinned": "Pinned. Drag the pin if it isn't quite right.",
   "vn.pinLocationFailed": "Couldn't get your location. Tap the map instead.",
+  "vn.pinNoLookup": "This site doesn't look addresses up, so put the pin in yourself: move the map to the venue and tap the entrance, or use your location while you're there.",
   "vn.pinMoved": "Moved {name}'s pin.",
   "vn.savePin": "Save the pin",
   // Backups

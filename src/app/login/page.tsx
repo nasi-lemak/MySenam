@@ -9,6 +9,7 @@ import { REGISTRATION_MINUTES, SIGN_UP_NEXT } from "@/lib/registration-shared";
 import { customerNext, safePath, signInError } from "@/lib/safe-path";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { Button } from "@/components/ui/Button";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import "@/lib/phrases/auth";
 
 /** The id of the sign-in form's error, which its fields point to while there is one. */
@@ -168,10 +169,8 @@ export default function LoginPage() {
           <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("auth.emailPlaceholder")} className={inputClass} {...invalidProps(ERROR_ID, error)} />
         </label>
         {mode === "login" && (
-          <label className="block text-sm font-medium text-slate-700">
-            {t("auth.password")}
-            <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("auth.password")} className={inputClass} {...invalidProps(ERROR_ID, error)} />
-          </label>
+          <PasswordInput label={t("auth.password")} className="mt-1" inputClassName="w-full rounded-md border border-slate-300 px-3 py-2 focus:border-brand-500 focus:outline-none" text={{ show: t("auth.showPassword"), hide: t("auth.hidePassword") }}
+            required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...invalidProps(ERROR_ID, error)} />
         )}
         {/* Said the moment it appears (role="alert"), the fields marked invalid and pointing to it (SYS-A1). */}
         <FormError id={ERROR_ID} message={error} />

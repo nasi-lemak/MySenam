@@ -68,7 +68,7 @@ import { ScrollRegion } from "@/components/ui/ScrollRegion";
 import { OutcomeBanner, OutcomeBeside, useOutcome, type Outcome } from "./Outcome";
 import { UnsavedNote, useUnsaved } from "./unsaved";
 import { useOpenWhenAsked } from "./reveal";
-import { Button } from "@/components/ui/Button";
+import { Button, STAFF_TAP } from "@/components/ui/Button";
 
 /**
  * The parts of one venue's page, in the order they are drawn, each under a heading the tab's jump list goes to (EO2):
@@ -77,6 +77,22 @@ import { Button } from "@/components/ui/Button";
 const VENUE_PARTS = ["details", "location", "offer", "messages", "access", "rules", "settings"] as const;
 type VenuePart = (typeof VENUE_PARTS)[number] | "top";
 const partId = (part: VenuePart, venueId: number) => `venue-part-${part}-${venueId}`;
+
+/** What a venue's map says, in the member of staff's language: the new venue's and each venue's own. */
+function venuePinText(t: ReturnType<typeof useStaffT>): PinPickerText {
+  return {
+    label: t("vn.pinLabel"),
+    hint: t("vn.pinHint"),
+    find: t("vn.pinFind"),
+    useLocation: t("vn.pinUseLocation"),
+    looking: t("vn.pinLooking"),
+    found: t("vn.pinFound"),
+    notFound: t("vn.pinNotFound"),
+    pinned: t("vn.pinPinned"),
+    locationFailed: t("vn.pinLocationFailed"),
+    noLookup: t("vn.pinNoLookup"),
+  };
+}
 /** The jump list at the top of the tab, where each part's "Back to sections" returns. */
 const JUMP_LIST = "venues-jump-list";
 
@@ -174,8 +190,11 @@ export function VenuesTab({
   const [outcome, setError, setNotice] = useOutcome();
   const error = outcome.error;
   const [newVenue, setNewVenue] = useState({ name: "", area: "", address: "", phone: "" });
+  // Where the new venue is, put in on the map as it is added: optional, the venue's *Move the pin* later otherwise.
+  const [newPin, setNewPin] = useState<MapPoint | null>(null);
+  const [newPinVersion, setNewPinVersion] = useState(0);
   // A venue typed in and not yet added: asked about before it is thrown away (./unsaved.tsx).
-  useUnsaved(Object.values(newVenue).some((v) => v.trim() !== ""));
+  useUnsaved(Object.values(newVenue).some((v) => v.trim() !== "") || newPin !== null);
   useAnnounce(error);
 
   async function send(
@@ -339,32 +358,59 @@ export function VenuesTab({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                send("/api/admin/venues", "POST", newVenue, t("vn.added", { name: newVenue.name }), () =>
-                  setNewVenue({ name: "", area: "", address: "", phone: "" })
-                );
+                send("/api/admin/venues", "POST", { ...newVenue, ...(newPin ?? {}) }, t("vn.added", { name: newVenue.name }), () => {
+                  setNewVenue({ name: "", area: "", address: "", phone: "" });
+                  setNewPin(null);
+                  setNewPinVersion((n) => n + 1);
+                });
               }}
-              className="mt-2 flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4"
+              className="mt-2 space-y-3 rounded-xl border border-dashed border-slate-300 bg-white p-4"
             >
-              <input
-                required minLength={2} placeholder={t("vn.venueName")} aria-label={t("vn.venueName")} value={newVenue.name}
-                onChange={(e) => setNewVenue({ ...newVenue, name: e.target.value })}
-                className={`w-48 ${inputClass}`}
-              />
-              <input
-                required minLength={2} placeholder={t("vn.areaExample")} aria-label={t("vn.areaExample")} value={newVenue.area}
-                onChange={(e) => setNewVenue({ ...newVenue, area: e.target.value })}
-                className={`w-40 ${inputClass}`}
-              />
-              <input
-                required minLength={2} placeholder={t("vn.address")} aria-label={t("vn.address")} value={newVenue.address}
-                onChange={(e) => setNewVenue({ ...newVenue, address: e.target.value })}
-                className={`w-64 ${inputClass}`}
-              />
-              <input
-                required minLength={2} placeholder={t("c.phone")} aria-label={t("c.phone")} value={newVenue.phone}
-                onChange={(e) => setNewVenue({ ...newVenue, phone: e.target.value })}
-                className={`w-40 ${inputClass}`}
-              />
+              {/* Labels above the fields, so what each is stays said once something is typed in it. */}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="flex flex-col text-xs font-medium text-fg-muted">
+                  {t("vn.venueName")}
+                  <input
+                    required minLength={2} value={newVenue.name} autoComplete="organization"
+                    onChange={(e) => setNewVenue({ ...newVenue, name: e.target.value })}
+                    className={`mt-1 w-full ${inputClass}`}
+                  />
+                </label>
+                <label className="flex flex-col text-xs font-medium text-fg-muted">
+                  {t("vn.area")}
+                  <input
+                    required minLength={2} placeholder={t("vn.areaExample")} value={newVenue.area}
+                    onChange={(e) => setNewVenue({ ...newVenue, area: e.target.value })}
+                    className={`mt-1 w-full ${inputClass}`}
+                  />
+                </label>
+                <label className="flex flex-col text-xs font-medium text-fg-muted sm:col-span-2">
+                  {t("vn.address")}
+                  <input
+                    required minLength={2} value={newVenue.address} autoComplete="street-address"
+                    onChange={(e) => setNewVenue({ ...newVenue, address: e.target.value })}
+                    className={`mt-1 w-full ${inputClass}`}
+                  />
+                </label>
+                <label className="flex flex-col text-xs font-medium text-fg-muted">
+                  {t("c.phone")}
+                  <input
+                    required minLength={2} type="tel" inputMode="tel" autoComplete="tel" value={newVenue.phone}
+                    onChange={(e) => setNewVenue({ ...newVenue, phone: e.target.value })}
+                    className={`mt-1 w-full ${inputClass}`}
+                  />
+                </label>
+              </div>
+              <div className="max-w-xl" data-testid="new-venue-map">
+                <PinPicker
+                  key={newPinVersion}
+                  query={[newVenue.address, newVenue.area].filter((v) => v.trim()).join(", ")}
+                  pin={newPin}
+                  onPin={setNewPin}
+                  onPlace={(place) => setNewVenue((v) => (v.address.trim() ? v : { ...v, address: place.slice(0, 200) }))}
+                  text={venuePinText(t)}
+                />
+              </div>
               <button
                 type="submit"
                 className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
@@ -877,7 +923,8 @@ function VenueStanding({
 }) {
   const t = useStaffT();
   const may = useStaffMay();
-  const [moving, setMoving] = useState(false);
+  // A venue not on the map yet opens with its map, since putting the pin in is what this part is for.
+  const [moving, setMoving] = useState(venue.lat === null || venue.lng === null);
   // The go-live banner's "Pin the venue on the map" opens the map here (`openAndReveal`, ./reveal.ts).
   useOpenWhenAsked(`venue-pin-${venue.id}`, () => setMoving(true));
   // A close-down (ADR 0093): the owner's to start and settle; a manager's to read and ask for. Not the front desk's.
@@ -898,17 +945,7 @@ function VenueStanding({
               tone: "bg-red-50 text-red-700",
             }
           : { text: t("vn.overdue"), tone: "bg-red-50 text-red-700" };
-  const pinText: PinPickerText = {
-    label: t("vn.pinLabel"),
-    hint: t("vn.pinHint"),
-    find: t("vn.pinFind"),
-    useLocation: t("vn.pinUseLocation"),
-    looking: t("vn.pinLooking"),
-    found: t("vn.pinFound"),
-    notFound: t("vn.pinNotFound"),
-    pinned: t("vn.pinPinned"),
-    locationFailed: t("vn.pinLocationFailed"),
-  };
+  const pinText = venuePinText(t);
 
   async function suspend(kind: "administrative" | "security" = "administrative") {
     const reason = await askText({
@@ -945,7 +982,12 @@ function VenueStanding({
         <span className="text-xs text-slate-500">
           {pin ? t("vn.pinnedAt", { lat: pin.lat.toFixed(5), lng: pin.lng.toFixed(5) }) : t("vn.notOnMap")}
         </span>
-        <button onClick={() => setMoving(!moving)} className="text-xs font-medium text-brand-700 underline">
+        <button
+          type="button"
+          onClick={() => setMoving(!moving)}
+          aria-expanded={moving}
+          className={`rounded-md border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 ${STAFF_TAP}`}
+        >
           {moving ? t("vn.closeMap") : pin ? t("vn.movePin") : t("vn.pinIt")}
         </button>
         {venue.closedMarkedAt ? (

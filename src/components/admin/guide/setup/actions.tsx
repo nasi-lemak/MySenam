@@ -21,6 +21,7 @@ import { SetupReadiness } from "../SetupReadiness";
 import { SetupTryIt } from "../SetupTryIt";
 import { friendlyDate } from "./say";
 import { STAFF_TAP } from "@/components/ui/Button";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 
 /**
  * The existing editors and routes the setup journey runs inside its steps
@@ -463,7 +464,7 @@ function StaffAction({ venueId, view, onChanged }: ActionProps) {
         </label>
         <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("c.email")}
-          <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={`mt-1 w-56 ${inputClass}`} />
+          <input required type="email" autoComplete="off" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={`mt-1 w-56 ${inputClass}`} />
         </label>
         <label className="flex flex-col text-xs font-medium text-slate-600">
           {t("gs.act.staff.role")}
@@ -486,10 +487,8 @@ function StaffAction({ venueId, view, onChanged }: ActionProps) {
           </label>
         )}
         {options?.typedPassword && (
-          <label className="flex flex-col text-xs font-medium text-slate-600">
-            {t("gs.act.staff.password")}
-            <input type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={`mt-1 w-44 ${inputClass}`} />
-          </label>
+          <PasswordInput label={t("gs.act.staff.password")} labelClassName="flex flex-col text-xs font-medium text-slate-600" className="mt-1 w-44" inputClassName={inputClass} text={{ show: t("c.showPassword"), hide: t("c.hidePassword") }}
+            minLength={8} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         )}
         <button type="submit" disabled={busy || options === null} className={primary}>
           {options?.invitations === false ? t("gs.act.staff.add") : t("gs.act.staff.invite")}

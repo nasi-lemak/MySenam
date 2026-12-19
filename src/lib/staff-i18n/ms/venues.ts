@@ -209,6 +209,7 @@ const ms: Record<keyof typeof en, string> = {
   "vn.pinNotFound": "Alamat itu tiada di peta. Alihkan peta ke sana dan ketik pintu masuk.",
   "vn.pinPinned": "Sudah dipin. Seret pin jika kurang tepat.",
   "vn.pinLocationFailed": "Tidak dapat mengesan lokasi anda. Ketik peta sahaja.",
+  "vn.pinNoLookup": "Laman ini tidak mencari alamat, jadi letakkan pin sendiri: alihkan peta ke tempat itu dan ketik pintu masuknya, atau gunakan lokasi anda semasa berada di sana.",
   "vn.pinMoved": "Pin {name} dialihkan.",
   "vn.savePin": "Simpan pin",
   // Backups
