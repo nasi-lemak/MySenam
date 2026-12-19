@@ -279,6 +279,28 @@ describe("the confirmation", () => {
     expect(share.getByRole("link", { name: /Directions/ }).getAttribute("href")).toBe("https://www.google.com/maps/dir/?api=1&destination=3.1,101.7");
   });
 
+  it("copies the booking's code, and the message WhatsApp would send, for any other app", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      const form = await openForm(0);
+      await fillAndBook(form);
+      const dialog = within(screen.getByRole("dialog", { name: "Booking confirmed!" }));
+      await act(async () => void fireEvent.click(dialog.getByRole("button", { name: "Copy code" })));
+      expect(writeText).toHaveBeenLastCalledWith("MS-AAAAA1");
+      expect(dialog.getByTestId("booking-done-copy-code").textContent).toContain("Copied");
+      const share = within(screen.getByTestId("booking-done-share"));
+      await act(async () => void fireEvent.click(share.getByRole("button", { name: /Copy message/ })));
+      const sent = new URL(share.getByRole("link", { name: /Share/ }).getAttribute("href")!).searchParams.get("text");
+      expect(writeText).toHaveBeenLastCalledWith(sent);
+      // What the share already says, never the link that manages the booking.
+      expect(sent).toContain("MS-AAAAA1");
+      expect(sent).not.toContain("abc.def");
+    } finally {
+      Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    }
+  });
+
   it("signed out, does not: a guest's booking is not on an account to open as a game", async () => {
     const form = await openForm(0);
     await fillAndBook(form);

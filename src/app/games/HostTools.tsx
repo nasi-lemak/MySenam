@@ -5,6 +5,8 @@ import { announce } from "@/components/ui/Announcer";
 import { useRef, useState } from "react";
 import { gamePlaces } from "@/components/games/GameCard";
 import { buttonClass } from "@/components/ui/Button";
+import { CopyButton } from "@/components/ui/CopyButton";
+import { WhatsAppShare } from "@/components/WhatsAppShare";
 import { accountDetour } from "@/lib/phone-detour";
 import { translateError, type T } from "@/lib/i18n";
 import { formatHour } from "@/lib/time";
@@ -137,9 +139,19 @@ export function HostTools({ t, g, act, refresh, focused = false }: { t: T; g: Op
       {link && (
         <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm text-slate-700" data-testid="recruit-share">
           <p>{t("games.linkMade", { time: link.expiresAt.slice(0, 16) })}</p>
-          <input readOnly aria-label={t("games.shareLink")} value={link.url} onFocus={(e) => e.target.select()} className="w-full rounded border border-slate-200 px-2 py-1 font-mono" data-testid="game-link" />
-          {link.code && <p>{t("games.codeMade")} <strong className="font-mono text-slate-900" data-testid="game-code">{link.code}</strong></p>}
-          <a href={`https://wa.me/?text=${encodeURIComponent(linkMessage(t, g, link))}`} target="_blank" rel="noopener noreferrer" className="inline-block font-medium text-brand-700 underline" data-testid="game-link-share">{t("games.linkShare")}</a>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <input readOnly aria-label={t("games.shareLink")} value={link.url} onFocus={(e) => e.target.select()} className="w-full rounded border border-slate-200 px-2 py-1 font-mono" data-testid="game-link" />
+            <CopyButton text={link.url} label={t("share.copyLink")} copiedLabel={t("share.copied")} failedLabel={t("share.copyFailed")} testId="game-link-copy" />
+          </div>
+          {link.code && (
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>
+                {t("games.codeMade")} <strong className="font-mono text-slate-900" data-testid="game-code">{link.code}</strong>
+              </span>
+              <CopyButton text={link.code} label={t("share.copyCode")} copiedLabel={t("share.copied")} failedLabel={t("share.copyFailed")} testId="game-code-copy" />
+            </p>
+          )}
+          <WhatsAppShare text={linkMessage(t, g, link)} label={t("games.linkShare")} className="font-medium text-brand-700 underline" testId="game-link-share" />
         </div>
       )}
       <details open={focused ? undefined : true} className="rounded-lg border border-slate-200 p-3" data-testid="recruit-invite-options">

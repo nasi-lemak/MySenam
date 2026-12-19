@@ -437,9 +437,10 @@ function FixtureRow({
       {captainHere && f.mine && f.status !== "void" && <MessagesLink kind="team-fixture" id={f.id} what="match" />}
       {captainHere && f.mine && f.status === "scheduled" && (
         // For the captain's own team chat: when and where, and the league's page; no line-up, so no junior's name travels.
+        <span className="ml-3">
         <WhatsAppShare
           testId={`fixture-share-${f.id}`}
-          className="ml-3 text-xs text-brand-700 underline"
+          className="text-xs text-brand-700 underline"
           label={t("share.whatsapp")}
           text={t("tml.shareFixture", {
             league: league.name,
@@ -452,6 +453,7 @@ function FixtureRow({
             link: `${window.location.origin}/team-leagues/${league.id}`,
           })}
         />
+        </span>
       )}
       {captainHere && f.mine && (f.status === "scheduled" || (f.status === "reported" && f.reportedBy === f.mine.leagueTeamId)) && (
         <ReportForm t={t} league={league} f={f} post={post} />

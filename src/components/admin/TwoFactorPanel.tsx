@@ -6,10 +6,30 @@ import type { TwoFactorStatus } from "@/lib/two-factor";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
+import { CopyButton } from "@/components/ui/CopyButton";
+import { STAFF_TAP } from "@/components/ui/Button";
+
+/** The recovery codes as a text file to keep: a line saying what they are, then one code a line. */
+export function recoveryFile(heading: string, codes: string[]): string {
+  return `${heading}\n\n${codes.join("\n")}\n`;
+}
+
+/** Hands the browser the codes as a .txt file to save; nothing is sent anywhere. */
+function downloadRecovery(text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "two-factor-recovery-codes.txt";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
 
 /**
  * This staff account's two-factor authentication: set up with an authenticator app,
- * recovery codes shown once, and turned off again where the install allows.
+ * recovery codes shown once (to copy or save as a text file), and turned off again where the install allows. The code
+ * fields are forms, so Enter sends them, and say they take a one-time code, so a phone offers the one it received.
  */
 export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; onChange: (s: TwoFactorStatus) => void }) {
   const t = useStaffT();
@@ -42,6 +62,42 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
   }
 
   const input = "w-28 rounded-md border border-slate-300 px-2 py-1 text-center font-mono tracking-widest";
+  const quiet = `text-xs font-semibold text-brand-700 underline ${STAFF_TAP}`;
+  const codeField = (
+    <input
+      aria-label={t("tfa.code")}
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      autoCorrect="off"
+      spellCheck={false}
+      placeholder="123456"
+      value={code}
+      onChange={(e) => setCode(e.target.value)}
+      className={input}
+      data-testid="tfa-code"
+    />
+  );
+
+  async function renew() {
+    const d = await post({ action: "renew", code });
+    if (d) {
+      setRecovery(d.recoveryCodes);
+      announce(t("tfa.recoveryShown"));
+      setCode("");
+    }
+  }
+
+  async function turnOn() {
+    const d = await post({ action: "confirm", code });
+    if (d) {
+      setRecovery(d.recoveryCodes);
+      announce(t("tfa.recoveryShown"));
+      setSetup(null);
+      setCode("");
+      onChange(d.status);
+    }
+  }
+
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
       <h3 className="font-semibold">{t("tfa.title")}</h3>
@@ -50,14 +106,20 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
           <p className="text-emerald-700">
             {t("tfa.recoveryShown")}
           </p>
-          <ul className="grid grid-cols-2 gap-1 font-mono text-sm sm:grid-cols-5">
+          <ul className="grid grid-cols-2 gap-1 font-mono text-sm sm:grid-cols-5" data-testid="tfa-recovery">
             {recovery.map((c) => (
               <li key={c} className="rounded bg-slate-50 px-2 py-1">
                 {c}
               </li>
             ))}
           </ul>
-          <button onClick={() => setRecovery(null)} className="text-xs font-semibold text-brand-700 underline">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <CopyButton text={recovery.join("\n")} label={t("tfa.copyAll")} copiedLabel={t("c.copied")} failedLabel={t("c.copyFailed")} className={quiet} testId="tfa-copy-all" />
+            <button type="button" onClick={() => downloadRecovery(recoveryFile(t("tfa.fileHeading"), recovery))} className={quiet} data-testid="tfa-download">
+              {t("tfa.download")}
+            </button>
+          </div>
+          <button type="button" onClick={() => setRecovery(null)} className="text-xs font-semibold text-brand-700 underline">
             {t("tfa.saved")}
           </button>
         </div>
@@ -66,24 +128,25 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
           <p className="text-slate-600">
             {t("tfa.onSince", { date: status.enabledAt ? clock.day(status.enabledAt) : "", n: status.recoveryLeft })}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <input aria-label={t("tfa.code")} inputMode="numeric" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} className={input} />
+          {/* Enter asks for new recovery codes, the first of the two; turning it off is only ever its own button. */}
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy && code) void renew();
+            }}
+          >
+            {codeField}
             <button
+              type="submit"
               disabled={busy || !code}
-              onClick={async () => {
-                const d = await post({ action: "renew", code });
-                if (d) {
-                  setRecovery(d.recoveryCodes);
-                  announce(t("tfa.recoveryShown"));
-                  setCode("");
-                }
-              }}
               className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
             >
               {t("tfa.newCodes")}
             </button>
             {!status.required && (
               <button
+                type="button"
                 disabled={busy || !code}
                 onClick={async () => {
                   const d = await post({ action: "disable", code });
@@ -98,7 +161,7 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
                 {t("tfa.turnOff")}
               </button>
             )}
-          </div>
+          </form>
           <p className="text-xs text-slate-500">{t("tfa.eitherNeeds")}</p>
         </div>
       ) : setup ? (
@@ -107,27 +170,26 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={setup.qr} alt={t("tfa.qrAlt")} width={180} height={180} />
           <p className="text-xs text-slate-500">
-            {t("tfa.typeKey")} <span className="font-mono">{setup.secret.match(/.{1,4}/g)?.join(" ")}</span>
+            {t("tfa.typeKey")} <span className="font-mono" data-testid="tfa-key">{setup.secret.match(/.{1,4}/g)?.join(" ")}</span>{" "}
+            {/* The key itself, without the spaces it is shown with: what an authenticator app's "enter a key" takes. */}
+            <CopyButton text={setup.secret} label={t("tfa.copyKey")} copiedLabel={t("c.copied")} failedLabel={t("c.copyFailed")} className={quiet} testId="tfa-copy-key" />
           </p>
-          <div className="flex items-center gap-2">
-            <input aria-label={t("tfa.code")} inputMode="numeric" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} className={input} />
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy && code.length >= 6) void turnOn();
+            }}
+          >
+            {codeField}
             <button
+              type="submit"
               disabled={busy || code.length < 6}
-              onClick={async () => {
-                const d = await post({ action: "confirm", code });
-                if (d) {
-                  setRecovery(d.recoveryCodes);
-                  announce(t("tfa.recoveryShown"));
-                  setSetup(null);
-                  setCode("");
-                  onChange(d.status);
-                }
-              }}
               className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
             >
               {t("tfa.turnOn")}
             </button>
-          </div>
+          </form>
         </div>
       ) : (
         <div className="mt-2 space-y-2">

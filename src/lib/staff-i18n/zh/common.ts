@@ -62,6 +62,7 @@ const zh: Record<keyof typeof en, string> = {
   "c.export": "导出",
   "c.copy": "复制",
   "c.copied": "已复制",
+  "c.copyFailed": "无法复制。请选中下方文字后复制。",
   "c.paid": "已付款",
   "c.unpaid": "未付款",
   "c.via.cash": "现金",

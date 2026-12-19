@@ -49,8 +49,9 @@ export default function Wallet() {
     }
   }
 
-  async function payTopUp() {
-    if (!topUp) return;
+  async function payTopUp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!topUp || paying || !(Number(topUp.amount) >= 10)) return;
     setPaying(true);
     setTopUpError(null);
     try {
@@ -118,7 +119,7 @@ export default function Wallet() {
 
       {topUpVenues.length > 0 &&
         (topUp ? (
-          <div className="mt-3 space-y-2 rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-sm">
+          <form onSubmit={payTopUp} className="mt-3 space-y-2 rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-sm">
             <div className="flex flex-wrap items-end gap-2">
               {topUpVenues.length > 1 && (
                 <label className="text-xs text-slate-600">
@@ -149,7 +150,7 @@ export default function Wallet() {
                 />
               </label>
               <button
-                onClick={payTopUp}
+                type="submit"
                 disabled={paying || !(Number(topUp.amount) >= 10)}
                 className="rounded-lg bg-brand-600 px-4 py-1.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
               >
@@ -161,7 +162,7 @@ export default function Wallet() {
               {t("wallet.topUpHow")}
             </p>
             {topUpError && <p className="text-xs font-medium text-red-700">{topUpError}</p>}
-          </div>
+          </form>
         ) : (
           <button
             onClick={() => setTopUp({ venueId: topUpVenues[0].id, amount: "50" })}
@@ -179,6 +180,10 @@ export default function Wallet() {
             placeholder="GV-XXXX-XXXX"
             value={voucher}
             onChange={(e) => setVoucher(e.target.value.toUpperCase())}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="characters"
+            spellCheck={false}
             className="mt-0.5 block w-40 rounded-md border border-slate-300 px-2 py-1 font-mono text-sm"
           />
         </label>

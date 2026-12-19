@@ -31,7 +31,7 @@ export function VenueShare({ text, url, className = "mt-3" }: { text: string; ur
 
   return (
     <div role="group" aria-label={t("venue.share.label")} className={`${className} flex flex-wrap items-center gap-2`} data-testid="venue-share">
-      <WhatsAppShare text={text} label={t("share.whatsapp")} testId="venue-share-whatsapp" className={buttonClass({ variant: "secondary", size: "lg" })} />
+      <WhatsAppShare text={text} label={t("share.whatsapp")} testId="venue-share-whatsapp" copy={false} className={buttonClass({ variant: "secondary", size: "lg" })} />
       <Button variant="secondary" size="lg" onClick={() => void copy()}>
         {t("venue.share.copy")}
       </Button>

@@ -62,6 +62,7 @@ const ms: Record<keyof typeof en, string> = {
   "c.export": "Eksport",
   "c.copy": "Salin",
   "c.copied": "Disalin",
+  "c.copyFailed": "Tidak dapat menyalin. Pilih teks di bawah dan salinnya.",
   "c.paid": "Dibayar",
   "c.unpaid": "Belum dibayar",
   "c.via.cash": "Tunai",

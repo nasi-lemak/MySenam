@@ -61,6 +61,7 @@ const en = {
   "c.export": "Export",
   "c.copy": "Copy",
   "c.copied": "Copied",
+  "c.copyFailed": "Could not copy. Select the text below and copy it.",
   "c.paid": "Paid",
   "c.unpaid": "Unpaid",
   "c.via.cash": "Cash",

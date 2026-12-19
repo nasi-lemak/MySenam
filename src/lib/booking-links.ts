@@ -141,6 +141,11 @@ export function googleCalendarUrl(b: BookingShareInfo): string {
  * that manages the booking, the check-in pass or a door code: those are the customer's own.
  */
 export function whatsappShareUrl(b: BookingShareInfo, t?: T): string {
+  return `https://wa.me/?text=${encodeURIComponent(bookingShareText(b, t))}`;
+}
+
+/** The booking as a message to pass on (WhatsApp's, and what *Copy message* copies): when, where, the price and its code. */
+export function bookingShareText(b: BookingShareInfo, t?: T): string {
   const site = b.siteName ?? t?.site ?? DEFAULT_SITE_NAME;
   const text = t
     ? t("done.shareText", {
@@ -158,7 +163,7 @@ export function whatsappShareUrl(b: BookingShareInfo, t?: T): string {
       `💰 ${money(b.totalPrice)}\n` +
       `🎟️ Code: ${b.code}\n\nSee you there!`;
   const where = b.venueAddress ? `\n📍 ${b.venueAddress}` : "";
-  return `https://wa.me/?text=${encodeURIComponent(text + where + addressCredit(b))}`;
+  return text + where + addressCredit(b);
 }
 
 export { directionsUrl } from "./directions-url";

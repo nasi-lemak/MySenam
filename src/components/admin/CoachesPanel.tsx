@@ -17,6 +17,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { LanguageChoice } from "./LanguageChoice";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
+import { CopyButton } from "@/components/ui/CopyButton";
 import {
   isTeachingLanguage,
   LESSON_FORMATS,
@@ -278,12 +279,10 @@ export function CoachesPanel({ venue }: { venue: ManagedVenue }) {
                 <span className="mt-1 block rounded-md bg-amber-50 p-2 text-xs text-amber-900">
                   {t("coach.shownOnce")}
                   <input readOnly aria-label={t("coach.copyLink")} value={fresh[c.id].pageUrl} className={`mt-1 block w-full ${input}`} onFocus={(e) => e.target.select()} />
-                  <button type="button" className="mr-3 font-medium text-brand-700 underline" onClick={() => void navigator.clipboard?.writeText(fresh[c.id].pageUrl)}>
-                    {t("coach.copyLink")}
-                  </button>
-                  <button type="button" className="font-medium text-brand-700 underline" onClick={() => void navigator.clipboard?.writeText(fresh[c.id].calendarUrl)}>
-                    {t("coach.copyCalendar")}
-                  </button>
+                  <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <CopyButton text={fresh[c.id].pageUrl} label={t("coach.copyLink")} copiedLabel={t("c.copied")} failedLabel={t("c.copyFailed")} className="font-medium text-brand-700 underline" testId={`coach-copy-link-${c.id}`} />
+                    <CopyButton text={fresh[c.id].calendarUrl} label={t("coach.copyCalendar")} copiedLabel={t("c.copied")} failedLabel={t("c.copyFailed")} className="font-medium text-brand-700 underline" testId={`coach-copy-calendar-${c.id}`} />
+                  </span>
                 </span>
               )}
             </span>
