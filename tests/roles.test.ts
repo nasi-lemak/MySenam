@@ -121,7 +121,7 @@ describe("what front desk may not do", () => {
     const ask = (cookie: string, action: string) =>
       POST(new NextRequest("http://localhost/api/admin/setup", { method: "POST", headers: { cookie }, body: JSON.stringify({ venueId, action }) }));
     const before = await read(deskCookie);
-    for (const action of ["detailsChecked", "dismiss"]) {
+    for (const action of ["detailsChecked", "dismiss", "restore"]) {
       const res = await ask(deskCookie, action);
       expect(res.status, action).toBe(403);
       expect((await res.json()).code).toBe("MANAGER_ONLY");
@@ -136,6 +136,10 @@ describe("what front desk may not do", () => {
     const hidden = await ask(managerCookie, "dismiss");
     expect(hidden.status).toBe(200);
     expect((await hidden.json()).dismissed).toBe(true);
+    // Folded, never gone for good: a manager shows it again.
+    const back = await ask(managerCookie, "restore");
+    expect(back.status).toBe(200);
+    expect((await back.json()).dismissed).toBe(false);
   });
 
   it("runs the day: payments, cancellations and the like still work", async () => {

@@ -116,7 +116,8 @@ export function AccountingPanel({ venueId, from, to }: { venueId: number; from: 
     // Only words the dashboard has: what the address says is chosen from a list, never shown as it came.
     const why = placeParam("why") ?? "";
     setNote(result === "connected" ? t("xr.flash.connected") : t("xr.flash.failed", { why: t(`xr.why.${WHY.includes(why) ? why : "bad_state"}` as StaffPhrase) }));
-    setPlaceParams({ xero: null, why: null, venue: null });
+    // The venue stays: it is the dashboard's, and the report is on it (components/admin/place.tsx useDashboardVenue).
+    setPlaceParams({ xero: null, why: null });
   }, [t]);
 
   /** One request to the route; its answer's refusal in the staff language. */

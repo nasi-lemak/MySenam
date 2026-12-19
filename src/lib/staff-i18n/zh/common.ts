@@ -6,6 +6,11 @@ import type en from "../common";
 
 const zh: Record<keyof typeof en, string> = {
   "c.save": "保存",
+  "c.unsaved": "有未保存的更改",
+  "c.unsavedTitle": "不保存就离开？",
+  "c.unsavedBody": "这里有尚未保存的更改。现在离开，这些更改将会丢失。",
+  "c.unsavedLeave": "不保存，离开",
+  "c.unsavedStay": "留在此页",
   "c.saving": "保存中…",
   "c.recording": "正在记录…",
   "c.saved": "已保存。",

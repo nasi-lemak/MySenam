@@ -4,8 +4,9 @@ import { readJson } from "@/lib/read-response";
 import { setupComplete, setupSteps, type SetupStepId, type SetupStepState } from "@/lib/setup-steps";
 import { useEffect, useState } from "react";
 import { useStaffT } from "./StaffLanguage";
-import { setPlaceParams } from "./place";
-import { revealWhenReady } from "./reveal";
+import { addressVenue, setPlaceParams } from "./place";
+import { openAndReveal, revealWhenReady } from "./reveal";
+import { guardLeave } from "./unsaved";
 import { useTabName } from "./TabNames";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
@@ -46,8 +47,10 @@ interface Shown {
  * tabs. This says what to do, in order, and ticks itself off from what the
  * venue has actually done. Its steps, which are needed and which are done, are
  * the venue guide's plan's own (`setupSteps`, lib/setup-steps.ts; COM-04): it
- * only words them. It goes once the needed steps are done, or when the owner
- * says they know their way round.
+ * only words them. It goes once the needed steps are done. When the owner says
+ * they know their way round it folds to its one line, with *Show again*, and
+ * is never hidden for good. It reads itself again when the page is looked at
+ * again (a test booking made in another window ticks itself off).
  *
  * `compact` (a venue already live, on *Today*): one line, the steps left and a
  * way to open them, rather than the first screen of every tab (OPS-1).
@@ -85,8 +88,16 @@ export function SetupChecklist({
 
   useEffect(() => {
     const bump = () => setSaved((n) => n + 1);
+    // Back on the dashboard after its booking page, or another window: what was done there is ticked off.
+    const shown = () => {
+      if (document.visibilityState === "visible") bump();
+    };
     window.addEventListener("setup:refresh", bump);
-    return () => window.removeEventListener("setup:refresh", bump);
+    document.addEventListener("visibilitychange", shown);
+    return () => {
+      window.removeEventListener("setup:refresh", bump);
+      document.removeEventListener("visibilitychange", shown);
+    };
   }, []);
 
   useEffect(() => {
@@ -96,7 +107,7 @@ export function SetupChecklist({
       .catch(() => setSetup(null));
   }, [venueId, refreshKey, saved]);
 
-  async function act(action: "detailsChecked" | "dismiss") {
+  async function act(action: "detailsChecked" | "dismiss" | "restore") {
     setRefused(null);
     const res = await fetch("/api/admin/setup", {
       method: "POST",
@@ -106,10 +117,11 @@ export function SetupChecklist({
     const data = await readJson(res);
     if (!res.ok) return setRefused(t.err(data, t("c.tryAgain")));
     setSetup(data);
-    announce(t("c.saved"));
+    if (action === "restore") setOpen(true);
+    announce(action === "dismiss" ? t("set.folded") : t("c.saved"));
   }
 
-  if (!setup || setup.dismissed) return null;
+  if (!setup) return null;
   // The one list of steps (lib/setup-steps.ts): as the server made it, or made here by the same function from its facts.
   const states =
     setup.steps ??
@@ -121,17 +133,24 @@ export function SetupChecklist({
     });
   if (setupComplete(states)) return null;
 
-  /** To the form a step is about: its tab, on this venue, scrolled to the form with its first field ready to type in. */
-  const go = (tab: Tab, target: string) => {
-    setPlaceParams({ venue: String(venueId) });
-    onGo(tab);
-    revealWhenReady(target);
-  };
+  /**
+   * To the form a step is about: its tab, on this venue, scrolled to the form with its first field ready to type in.
+   * Asked first where a form holds unsaved edits (./unsaved.tsx); `open` opens a part that starts shut (the map).
+   */
+  const go = (tab: Tab, target: string, open = false) =>
+    guardLeave(() => {
+      addressVenue(venueId);
+      onGo(tab);
+      if (open) openAndReveal(target);
+      else revealWhenReady(target);
+    });
   /** To the guide's setup plan, open at one of its steps (a review is said there, where it is recorded). */
-  const toGuide = (step: SetupStepId) => {
-    setPlaceParams({ venue: String(venueId), view: "setup", stage: "plan", focus: null, step });
-    onGo("guide");
-  };
+  const toGuide = (step: SetupStepId) =>
+    guardLeave(() => {
+      addressVenue(venueId);
+      setPlaceParams({ view: "setup", stage: "plan", focus: null, step });
+      onGo("guide");
+    });
 
   const shown: Record<SetupStepId, Shown> = {
     courts: {
@@ -145,6 +164,10 @@ export function SetupChecklist({
       actions: (
         <>
           <Go onClick={() => go("venues", `venue-hours-${venueId}`)}>{place}</Go>
+          {/* Going live needs the venue on the map (lib/applications.ts goLiveNeeds): the map, opened. */}
+          <button onClick={() => go("venues", `venue-pin-${venueId}`, true)} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline hover:text-brand-800 sm:min-h-0">
+            {t("set.pinIt")}
+          </button>
           {/* A thumb's target on a phone (44 px), a line of text on a screen. */}
           <button onClick={() => act("detailsChecked")} className="inline-flex min-h-11 items-center text-sm text-slate-500 underline hover:text-brand-700 sm:min-h-0">
             {t("set.hoursRight")}
@@ -195,6 +218,23 @@ export function SetupChecklist({
     .filter((s) => s.required || s.id !== "cancellation-terms")
     .map((s) => ({ ...shown[s.id], id: s.id, done: s.done, optional: !s.required }));
   const left = states.filter((s) => s.required && !s.done).length;
+
+  // Folded by "I know my way round": its one line, and the way to have it back in full.
+  if (setup.dismissed)
+    return (
+      <section className="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-2" data-testid="setup-folded">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold text-brand-900">{venueName ? t("set.titleNamed", { venue: venueName }) : t("set.title")}</h2>
+          <span className="text-sm text-brand-800">
+            {t.plural("set.stepsLeft", left)}
+            <button onClick={() => act("restore")} className={`ml-3 inline-flex min-h-8 ${STAFF_TAP} items-center font-medium underline`}>
+              {t("set.showAgain")}
+            </button>
+          </span>
+        </div>
+        {refused && <p className="mt-2 text-sm font-medium text-red-700">{refused}</p>}
+      </section>
+    );
 
   return (
     <section className={`rounded-xl border border-brand-200 bg-brand-50/60 ${compact && !open ? "px-4 py-2" : "p-5"}`} data-testid={compact ? "setup-line" : "setup-checklist"}>

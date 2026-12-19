@@ -82,6 +82,7 @@ const zh: Record<keyof typeof en, string> = {
   "ct.doorButtonTitle": "此门的密码，以及已获得密码的人",
   "ct.unmanned": "无人值守",
   "ct.staffed": "有人值守",
+  "ct.doorCode": "门禁密码",
   "ct.settingAria": "{name}：室内或室外",
   "ct.settingUnset": "室内/室外？",
   "ct.airconTitle": "有冷气",

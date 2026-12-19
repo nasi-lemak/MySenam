@@ -32,6 +32,7 @@ import { AttendanceReport, LessonSettings, RegisterButton } from "./AttendancePa
 import { SessionMessagesSection } from "./SessionMessages";
 import { useAnnounce } from "./useAnnounce";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import { useDashboardVenue } from "./place";
 
 const STATUS: Record<ClassStatus, StaffPhrase> = { scheduled: "cls.status.scheduled", cancelled: "cls.status.cancelled" };
 const ONLY: Record<string, StaffPhrase> = { women: "cls.onlyWomen", men: "cls.onlyMen" };
@@ -42,7 +43,7 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
   // Scheduling, changing and cancelling classes, and the coaches, are a manager's (lib/roles.ts); the desk sees them and fills them.
   const may = useStaffMay();
   const t = useStaffT();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [classes, setClasses] = useState<ClassSession[] | null>(null);
   const [roster, setRoster] = useState<{
     session: ClassSession;
@@ -828,7 +829,10 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
       )}
       {venue && (
         <ManagerOnly may="coaches">
-          <CoachesPanel key={venue.id} venue={venue} />
+          {/* Where the guide's coaches steps land (lib/guide/steps.ts). */}
+          <div id="coaches" className="scroll-mt-4">
+            <CoachesPanel key={venue.id} venue={venue} />
+          </div>
         </ManagerOnly>
       )}
       {confirmDialog}

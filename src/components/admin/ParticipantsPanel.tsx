@@ -14,6 +14,7 @@ import { StaffDateWords } from "./StaffDateWords";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { useDashboardVenue } from "./place";
 
 type Flag = "counter-shortcut" | "reported" | "exception" | "in-person-agreement";
 const CATEGORIES = ["custody_dispute", "guardian_unavailable", "safeguarding"] as const;
@@ -84,7 +85,7 @@ export function ParticipantsPanel({ venues, role = "manager", owner = false }: {
   const t = useStaffT();
   const clock = useStaffClock();
   const manager = role !== "desk";
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [phone, setPhone] = useState("");
   const [found, setFound] = useState<Found[] | null>(null);
   const [lastLook, setLastLook] = useState<"phone" | "review" | "everywhere">("phone");

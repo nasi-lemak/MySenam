@@ -12,6 +12,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
 import "@/lib/phrases/dashboard";
+import { useDashboardVenue } from "./place";
 
 /**
  * LHDN e-invoicing (MyInvois) for a Malaysian venue: its tax details, how
@@ -92,7 +93,7 @@ export function EInvoicePanel({ venues }: { venues: ManagedVenue[] }) {
     consolidated_credit: t("einv.kind.consolidatedCredit"),
     individual: t("einv.kind.individual"),
   };
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [settings, setSettings] = useState<EInvoiceSettings | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [list, setList] = useState<EInvoice[]>([]);

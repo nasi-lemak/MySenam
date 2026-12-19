@@ -9,6 +9,7 @@ import type { StaffText } from "@/lib/staff-text";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import { useDashboardVenue } from "./place";
 
 interface Row {
   number: string;
@@ -31,7 +32,7 @@ interface Row {
 export function ReceiptsPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const clock = useStaffClock();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [rows, setRows] = useState<Row[] | null>(null);
   // Found by number, booking code, name or number, receipts or credit notes, a page at a time (X1-7).
   const [query, setQuery] = useState<ListQuery>(FIRST_PAGE);

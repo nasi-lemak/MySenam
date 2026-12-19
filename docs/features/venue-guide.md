@@ -458,9 +458,26 @@ not only on its tab: the tab opens on the checklist's venue, scrolls to the form
 and puts the cursor in its first field (`revealWhenReady` in
 `src/components/admin/reveal.ts`): *Courts & rates* on the form to add courts,
 the hours step on the venue's opening hours, online payments on that panel, and
-photos on the venue's photos. While a venue has no courts, its Courts tab shows
+photos on the venue's photos. The hours step also says a venue needs its map pin
+to go live (`goLiveStatus` asks for it, the checklist's steps do not count it)
+and its *Put it on the map* opens the pin picker under the venue's details. The
+plan's steps do the same: each step's configure target names the form it is
+about (`anchor` in `SETUP_STEPS`, `{venue}` the venue's id; `anchorFor` in
+`src/lib/guide/shell.ts`), and its *Open {screen}* opens that tab on the
+guide's venue, scrolled to that form, as the checklist's buttons do; a form
+folded under *More settings* is unfolded (`tests/guide-setup-ui.test.tsx`;
+`tests/components/dashboard-usability.test.tsx` holds every anchor to an id the
+dashboard draws). While a venue has no courts, its Courts tab shows
 only the form to add them; rates, booking rules, doors, outages and the rest
 appear with the first court (`tests/components/setup-checklist-forms.test.tsx`).
+*Hide this; I know my way round* folds the checklist to its one line (the steps
+left and *Show again*, `action: "restore"`); it is never hidden for good. The
+checklist and the go-live banner read themselves again when the dashboard is
+looked at again after a while away (a test booking made on the booking page in
+another window ticks itself off). Each thing the go-live banner says a draft
+still needs is a button to where it is put right, on that venue: *Add at least
+one court* to the form to add courts, *Pin the venue on the map* to the pin
+picker, opened (`openAndReveal`, `src/components/admin/reveal.ts`).
 The checklist and the journey name a tab as the signed-in account's own tab bar
 does (`TabNamesProvider`, `src/components/admin/TabNames.tsx`): the venue's tab
 is *Branches & staff* to a business's manager, every venue signed up on the

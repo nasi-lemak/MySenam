@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
-import { dismissSetup, markDetailsChecked, venueSetup } from "@/lib/setup";
+import { dismissSetup, markDetailsChecked, restoreSetup, venueSetup } from "@/lib/setup";
 import { jsonObject } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(await venueSetup(venueId), { headers: { "Cache-Control": "no-store" } });
 }
 
-/** `{ venueId?, action: "detailsChecked" | "dismiss" }` */
+/** `{ venueId?, action: "detailsChecked" | "dismiss" | "restore" }`: hours said right, the checklist folded to one line, or shown again. */
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin(req);
   if (admin instanceof NextResponse) return admin;
@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
   if (denied) return denied;
   if (body.action === "detailsChecked") await markDetailsChecked(venueId);
   else if (body.action === "dismiss") await dismissSetup(venueId);
+  else if (body.action === "restore") await restoreSetup(venueId);
   else return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   return NextResponse.json(await venueSetup(venueId));
 }

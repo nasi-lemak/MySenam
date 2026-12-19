@@ -15,6 +15,7 @@ import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import { useDashboardVenue } from "./place";
 
 /**
  * A venue's own online payment account, and what came through it.
@@ -62,7 +63,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
     failed: t("opay.state.failed"),
     processing: t("opay.state.processing"),
   };
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [settings, setSettings] = useState<PaymentSettings | null>(null);
   const [recruitmentReadyVenue, setRecruitmentReadyVenue] = useState<number | null>(null);
   const [recruitmentQueueVenue, setRecruitmentQueueVenue] = useState<number | null>(null);

@@ -8,6 +8,8 @@ import type { ManagedVenue } from "./shared";
 import { CashUpSheet } from "./CashUpSheet";
 import { methodText } from "./cash-up-words";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
+import { useDashboardVenue } from "./place";
+import { useUnsaved } from "./unsaved";
 
 type Loaded = CashUp & { scope: "own" | "all"; deskDays: string[] };
 
@@ -20,7 +22,7 @@ type Loaded = CashUp & { scope: "own" | "all"; deskDays: string[] };
 export function CashUpPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const clock = useStaffClock();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [date, setDate] = useState("");
   const [staffId, setStaffId] = useState("");
   const [data, setData] = useState<Loaded | null>(null);
@@ -30,6 +32,17 @@ export function CashUpPanel({ venues }: { venues: ManagedVenue[] }) {
   const [countNote, setCountNote] = useState("");
   const [countMsg, setCountMsg] = useState<string | null>(null);
   const asked = useRef(0);
+  // A count typed and not saved: a change of branch (here or on another panel) or of tab asks first (./unsaved.tsx).
+  useUnsaved(Object.values(counted).some((v) => v.trim() !== "") || countNote.trim() !== "");
+  // Another branch is another drawer: what was typed for the last one, and whose shift it was, go with it.
+  const [countedFor, setCountedFor] = useState(venueId);
+  if (countedFor !== venueId) {
+    setCountedFor(venueId);
+    setStaffId("");
+    setCounted({});
+    setCountNote("");
+    setCountMsg(null);
+  }
 
   useEffect(() => {
     if (!venueId) return;
@@ -85,10 +98,7 @@ export function CashUpPanel({ venues }: { venues: ManagedVenue[] }) {
         {venues.length > 1 && (
           <select
             value={venueId}
-            onChange={(e) => {
-              setVenueId(Number(e.target.value));
-              setStaffId("");
-            }}
+            onChange={(e) => setVenueId(Number(e.target.value))}
             aria-label={t("c.venue")}
             className={input}
           >

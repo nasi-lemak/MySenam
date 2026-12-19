@@ -18,7 +18,9 @@ import { setupComplete, setupSteps, takesMoneyOnline, type SetupFacts, type Setu
  * venue guide's plan uses too (COM-04). Each step is read from what the venue
  * has actually done, not ticked by hand, except the hours: whether they are
  * right is the owner's call, so saving the venue's details, or saying they
- * are right as they are, counts.
+ * are right as they are, counts. Saying they know their way round
+ * (`dismissed`) folds the checklist to one line, with a way to show it again
+ * (`restoreSetup`); it never hides it for good.
  */
 export interface VenueSetup extends SetupFacts {
   venueId: number;
@@ -94,7 +96,12 @@ export async function markDetailsChecked(venueId: number): Promise<void> {
   await setFlag(key("details_checked", venueId));
 }
 
-/** "I know my way round": no checklist for this venue again. */
+/** "I know my way round": the checklist for this venue folded to its one line, until somebody shows it again. */
 export async function dismissSetup(venueId: number): Promise<void> {
   await setFlag(key("dismissed", venueId));
+}
+
+/** "Show again": the checklist for this venue in full once more. */
+export async function restoreSetup(venueId: number): Promise<void> {
+  await getDb().prepare("DELETE FROM settings WHERE key = ?").run(key("dismissed", venueId));
 }

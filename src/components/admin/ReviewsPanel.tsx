@@ -8,6 +8,7 @@ import { useStaffT } from "./StaffLanguage";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { useDashboardVenue } from "./place";
 
 /**
  * What customers said about the venue (lib/reviews.ts): answer each one
@@ -19,7 +20,7 @@ const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 
 export function ReviewsPanel({ venues, isOwner }: { venues: ManagedVenue[]; isOwner: boolean }) {
   const t = useStaffT();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [reviews, setReviews] = useState<StaffReview[]>([]);
   const [requests, setRequests] = useState(true);
   const [reported, setReported] = useState<(StaffReview & { venueName: string })[] | null>(null);

@@ -12,7 +12,9 @@ import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { formatHour } from "@/lib/time";
 import { money } from "@/lib/region";
 import type { VenueOffer } from "@/lib/venue-offer";
-import { bookingsChanged } from "./place";
+import { addressVenue, bookingsChanged } from "./place";
+import { openAndReveal, revealWhenReady } from "./reveal";
+import { guardLeave } from "./unsaved";
 import { useAnnounce } from "./useAnnounce";
 import "@/lib/phrases/dashboard";
 
@@ -44,6 +46,7 @@ export function GoLiveBanner({
   refreshKey,
   onChange,
   live = false,
+  onGo,
 }: {
   venueId: number;
   /** Shown when there is more than one branch. */
@@ -52,6 +55,8 @@ export function GoLiveBanner({
   onChange: () => void;
   /** Live and listed: only its test bookings left over from setting up, if any, are shown. */
   live?: boolean;
+  /** Changes the dashboard's tab: each missing item is then a button to where it is put right. */
+  onGo?: (tab: "courts" | "venues") => void;
 }) {
   const t = useStaffT();
   // The venue's tab by the name on this account's tab bar (B92).
@@ -77,8 +82,16 @@ export function GoLiveBanner({
 
   useEffect(() => {
     const bump = () => setSaved((n) => n + 1);
+    // Back on the dashboard from another window: what was done there (a pin, a court) is no longer missing.
+    const shown = () => {
+      if (document.visibilityState === "visible") bump();
+    };
     window.addEventListener("setup:refresh", bump);
-    return () => window.removeEventListener("setup:refresh", bump);
+    document.addEventListener("visibilitychange", shown);
+    return () => {
+      window.removeEventListener("setup:refresh", bump);
+      document.removeEventListener("visibilitychange", shown);
+    };
   }, []);
 
   useEffect(() => {
@@ -203,9 +216,34 @@ export function GoLiveBanner({
           {status.offer && <GoLiveOffer offer={status.offer} waiting={waiting} byHand={status.approvalByHand !== false} />}
           {!waiting && status.missing.length > 0 && (
             <ul className="mt-2 list-inside list-disc">
-              {status.missing.map((m, i) => (
-                <li key={m}>{t.say(status.missingPhrases?.[i], m)}</li>
-              ))}
+              {status.missing.map((m, i) => {
+                const words = t.say(status.missingPhrases?.[i], m);
+                const fix = onGo && fixFor(status.missingPhrases?.[i]?.key);
+                return (
+                  <li key={m}>
+                    {fix ? (
+                      // To where it is put right, on this venue: the form to add courts, or the map opened (B92's tab names).
+                      <button
+                        type="button"
+                        onClick={() =>
+                          guardLeave(() => {
+                            addressVenue(venueId);
+                            onGo(fix.tab);
+                            const id = fix.id(venueId);
+                            if (fix.open) openAndReveal(id);
+                            else revealWhenReady(id);
+                          })
+                        }
+                        className="font-medium underline hover:text-amber-950"
+                      >
+                        {words}
+                      </button>
+                    ) : (
+                      words
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {error && <p className="mt-2 font-medium text-red-700">{error}</p>}
@@ -236,6 +274,13 @@ export function GoLiveBanner({
     {tests.length > 0 ? testPanel : testsNotice}
     </>
   );
+}
+
+/** Where each thing a draft still needs to go live is put right (lib/applications.ts `goLiveNeeds`), by its phrase. */
+function fixFor(key: string | undefined): { tab: "courts" | "venues"; id: (venueId: number) => string; open: boolean } | null {
+  if (key === "srv.app.addCourt") return { tab: "courts", id: () => "add-courts", open: false };
+  if (key === "srv.app.pin") return { tab: "venues", id: (venueId) => `venue-pin-${venueId}`, open: true };
+  return null;
 }
 
 /**

@@ -11,6 +11,7 @@ import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { StatusPill, type StatusTone } from "@/components/StatusPill";
 import { useAnnounce } from "./useAnnounce";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import { useDashboardVenue } from "./place";
 
 const STATUS_TONES: Record<string, StatusTone> = {
   sent: "success",
@@ -54,7 +55,7 @@ const PLATFORM = 0;
 export function MessagesPanel({ venues, isOwner = false }: { venues: ManagedVenue[]; isOwner?: boolean }) {
   const t = useStaffT();
   const clock = useStaffClock();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 1);
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [messages, setMessages] = useState<OutboxMessage[] | null>(null);
   const [summary, setSummary] = useState<OutboxSummary | null>(null);
   const [error, setError] = useState<string | null>(null);

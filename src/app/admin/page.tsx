@@ -27,6 +27,7 @@ import { Button, STAFF_TAP } from "@/components/ui/Button";
 import type { TwoFactorStatus } from "@/lib/two-factor";
 import { StaffZones, useAccountLanguage, useStaffT } from "@/components/admin/StaffLanguage";
 import { useTabInAddress } from "@/components/admin/place";
+import { guardLeave, LeaveGuard } from "@/components/admin/unsaved";
 import { rememberStaffRole } from "@/components/admin/useStaffRole";
 import { StaffMayProvider } from "@/components/admin/StaffMay";
 import { TabNamesProvider } from "@/components/admin/TabNames";
@@ -87,7 +88,9 @@ export default function AdminPage() {
   const [branchRequired, setBranchRequired] = useState(false);
   const [switching, setSwitching] = useState(false);
   // The tab is in the address (?tab=schedule), so a reload, Back or a link keeps the place (components/admin/place.tsx).
-  const [addressedTab, setTab] = useTabInAddress<Tab>(TABS, "bookings");
+  const [addressedTab, setTabNow] = useTabInAddress<Tab>(TABS, "bookings");
+  // A change of tab asks first where a form holds unsaved edits (components/admin/unsaved.tsx).
+  const setTab = useCallback((next: Tab) => guardLeave(() => setTabNow(next)), [setTabNow]);
   // Signed in: the dashboard in the account's own language, where it has one.
   useAccountLanguage(admin?.locale);
 
@@ -343,6 +346,7 @@ export default function AdminPage() {
     <TabNamesProvider names={Object.fromEntries(tabs)}>
     <StaffZones venues={venues}>
     <div className="min-h-screen space-y-6">
+      <LeaveGuard />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{t("sh.dashboard")}</h1>
@@ -430,6 +434,7 @@ export default function AdminPage() {
             refreshKey={`${tab}:${venue.courts.length}`}
             onChange={refreshVenues}
             live={venue.publishedAt !== null && venue.suspendedAt === null}
+            onGo={setTab}
           />
         ))}
       {/* Setting the venue up is a manager's (lib/roles.ts): front desk is not given the checklist, whose ticks it may not make.
@@ -461,7 +466,7 @@ export default function AdminPage() {
           <ErrorsPanel />
         </Suspense>
       )}
-      {isOwner && <FirstRun onSeeded={refreshVenues} />}
+      {isOwner && <FirstRun onSeeded={refreshVenues} onGo={setTab} />}
       {/* On a test site only (MYSENAM_SYNTHETIC_DATA=on): people to sign in as (lib/personas.ts). */}
       {isOwner && <TestAccounts />}
       {/* Where customers book: to copy, share or print, for each venue that is live. With the venue's details (Setup),
@@ -481,7 +486,7 @@ export default function AdminPage() {
           {withElements(t("sh.noVenues"), {
             tab: (
               <button onClick={() => setTab("venues")} className="font-medium text-brand-700 underline">
-                {t("sh.tab.venuesStaff")}
+                {label.venues}
               </button>
             ),
           })}

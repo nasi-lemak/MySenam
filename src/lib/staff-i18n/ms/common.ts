@@ -6,6 +6,11 @@ import type en from "../common";
 
 const ms: Record<keyof typeof en, string> = {
   "c.save": "Simpan",
+  "c.unsaved": "Perubahan belum disimpan",
+  "c.unsavedTitle": "Keluar tanpa menyimpan?",
+  "c.unsavedBody": "Ada perubahan di sini yang belum disimpan. Jika anda keluar sekarang, perubahan itu akan hilang.",
+  "c.unsavedLeave": "Keluar tanpa menyimpan",
+  "c.unsavedStay": "Kekal di sini",
   "c.saving": "Menyimpan…",
   "c.recording": "Merekod…",
   "c.saved": "Disimpan.",

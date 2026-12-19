@@ -15,7 +15,7 @@ import type { StaffPhrase, StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import type { VenueReport } from "@/lib/reports";
 import { percent, todayLocal } from "./shared";
-import { placeParam } from "./place";
+import { placeParam, useDashboardVenue } from "./place";
 import { ActivityPanel } from "./ActivityPanel";
 import { AllBranchesReport } from "./AllBranchesReport";
 import { BookingSources } from "./BookingSources";
@@ -145,10 +145,8 @@ export function ReportsTab({
   owner?: boolean;
 }) {
   const t = useStaffT();
-  const [venueId, setVenueId] = useState(() => {
-    const returnedVenue = Number(placeParam("venue"));
-    return placeParam("xero") && venues.some(v => v.id === returnedVenue) ? returnedVenue : venues[0]?.id ?? 1;
-  });
+  // The dashboard's one venue (./place.tsx): back from Xero's consent screen it is the venue that went (lib/accounting-push.ts).
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   // The accounting return parameters are consumed by the existing mounted panel.
   const [accountingReturn] = useState(() => Boolean(placeParam("xero")));
   // A business whose branches are shown together (*All branches*), instead of one venue.
@@ -190,12 +188,6 @@ export function ReportsTab({
   const [busy, setBusy] = useState(false);
   // The customers section's answer, from the figures its panel reads (lib/report-answers.ts `customersAnswer`), for the period it was read for.
   const [customers, setCustomers] = useState<{ key: string; answer: Answer } | null>(null);
-
-  // Back from Xero's consent screen for a venue: the report opens on that venue (lib/accounting-push.ts).
-  useEffect(() => {
-    const back = Number(placeParam("venue"));
-    if (placeParam("xero") && venues.some((v) => v.id === back)) setVenueId(back);
-  }, [venues]);
 
   // The latest venue and period asked for: an answer for one asked for earlier that arrives later is
   // dropped, so a venue's figures never show under another venue's name.

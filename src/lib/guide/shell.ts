@@ -64,6 +64,16 @@ export interface ConfigureTarget {
   tab: DashboardTab;
   /** A part of the tab, where one is addressable; the tab alone otherwise. */
   view?: string;
+  /**
+   * The element id of the form on that tab, where it has one: the guide's *Open* lands on it, scrolled to with its first
+   * field focused, as the set-up checklist's steps do (components/admin/reveal.ts). `{venue}` is the venue's id.
+   */
+  anchor?: string;
+}
+
+/** A configure target's anchor for one venue: its `{venue}` filled in; null where it has none. */
+export function anchorFor(target: ConfigureTarget | null | undefined, venueId: number): string | null {
+  return target?.anchor ? target.anchor.replace("{venue}", String(venueId)) : null;
 }
 
 /**
