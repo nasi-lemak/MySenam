@@ -215,8 +215,16 @@ one rather than the other.
   take over. Only the **newest** for an address works: asking again replaces
   it, and the database allows one open link per address. The page shows the
   address and asks for the name, phone number and password (at least 8
-  characters), as signing up always has; the browser that asked is taken back
-  where it was, another browser to the account page. The page sends no
+  characters), as signing up always has, and once the account is made goes
+  where the sign-up started: the page the form was opened from (its `next`)
+  goes with the request (`registration_requests.next_path`, migration 0615)
+  and is carried in the emailed link (`/register?token=…&next=…`), so another
+  browser or device lands there too (B298); with none, the browser that asked
+  goes where it remembered, else the homepage. The path is checked as sign-in's
+  `next` is, on the way in and again on the page
+  ([security](security.md#where-sign-in-sends-you-next)): only a page on this
+  site, never an absolute address. An address that has an account is sent a
+  sign-in link that goes there too. The page sends no
   `Referer`, and the token goes in request bodies, not addresses.
 - **One account per address.** Using the link and making the account are one
   transaction; the unique address on `users` is the backstop. The same link

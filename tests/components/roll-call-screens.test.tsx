@@ -315,6 +315,21 @@ describe("sharing on WhatsApp", () => {
     expect(calls.some((c) => c.method === "GET" && c.url.startsWith("/api/games/17"))).toBe(false);
   });
 
+  it("a friend signed out from a shared link sees the game and Sign in to join first, before finding or hosting games (B297)", async () => {
+    window.history.replaceState(null, "", "/games?game=31");
+    routes["/api/games"] = { body: { games: [], signedIn: false } };
+    routes["/api/games/31"] = { body: { game: game({ id: 31, visibility: "public" }) } };
+    render(<GamesPage />);
+    await settle();
+    const summary = screen.getByTestId("shared-game");
+    const signIn = within(summary).getByRole("link", { name: "Sign in to join" });
+    expect(signIn.getAttribute("href")).toContain(encodeURIComponent("/games?game=31"));
+    // Nothing of finding a game, hosting one or typing a code comes before it.
+    for (const later of [screen.getByTestId("host-game"), screen.getByTestId("game-discovery-more"), screen.getByRole("button", { name: /code/i })])
+      expect(summary.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("somebody the address does not open for is told so: to sign in, or to ask whoever sent it", async () => {
     window.history.replaceState(null, "", "/games?game=99");
     routes["/api/games"] = { body: { games: [], signedIn: false } };

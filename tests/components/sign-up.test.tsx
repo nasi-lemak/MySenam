@@ -66,8 +66,9 @@ describe("the sign-up form", () => {
     const status = await screen.findByRole("status");
     expect(status.textContent).toContain(en("su7.checkTitle"));
     expect(status.textContent).toContain(en("su7.check", { email: "aina@example.my", minutes: REGISTRATION_MINUTES }));
-    expect(sentBody("/api/auth/register")).toEqual({ email: "aina@example.my", website: "", locale: "en" });
-    // Nobody was signed in or sent anywhere; where to go afterwards waits in this browser.
+    // Where to land afterwards goes with the emailed link too, for another browser (B298).
+    expect(sentBody("/api/auth/register")).toEqual({ email: "aina@example.my", website: "", locale: "en", next: "/games/groups/7" });
+    // Nobody was signed in or sent anywhere; where to go afterwards waits in this browser too.
     expect(router.push).not.toHaveBeenCalled();
     expect(window.localStorage.getItem(SIGN_UP_NEXT)).toBe("/games/groups/7");
     // Another address: the form again.
@@ -154,6 +155,34 @@ describe("the page the emailed link opens", () => {
     });
     // Nothing kept in this browser of where it started: the home page, as every customer sign-in with no destination.
     expect(router.push).toHaveBeenCalledWith("/");
+  });
+
+  it("lands where the sign-up was going when its link is opened in another browser, and only on this site (B298)", async () => {
+    for (const [carried, lands] of [
+      ["/player-invitation?token=abc", "/player-invitation?token=abc"],
+      ["https://elsewhere.example/steal", "/"],
+      ["//elsewhere.example", "/"],
+    ]) {
+      router.push.mockClear();
+      window.localStorage.clear();
+      window.history.replaceState({}, "", `/register?token=${token}&next=${encodeURIComponent(carried)}`);
+      replies["POST /api/auth/register/link"] = { status: 200, body: { email: "aina@example.my" } };
+      replies["POST /api/auth/register/complete"] = { status: 201, body: { user: { id: 9 } } };
+      const view = render(
+        <LanguageProvider locale="en">
+          <RegisterPage />
+        </LanguageProvider>
+      );
+      await screen.findByText(en("su7.finishIntro", { email: "aina@example.my" }));
+      fireEvent.change(screen.getByLabelText(en("auth.name")), { target: { value: "Nur Aina" } });
+      fireEvent.change(screen.getByLabelText(en("auth.phone")), { target: { value: "0123456789" } });
+      fireEvent.change(screen.getByLabelText(en("auth.password")), { target: { value: "a long enough password" } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: en("auth.creating") }));
+      });
+      expect(router.push).toHaveBeenCalledWith(lands);
+      view.unmount();
+    }
   });
 
   it("gives the one neutral answer for a link that cannot be used, with sign-in and a new link", async () => {

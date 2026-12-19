@@ -369,7 +369,8 @@ address.
 ### A game's summary
 
 A game named in the address (`/games?game=ID`, from a card, an email, a link
-or an invitation code) is shown on top with what it takes to decide
+or an invitation code) is shown first, under the page's heading and before
+finding a game, *Host a game* and the code box (B297), with what it takes to decide
 (`src/components/games/GameSummary.tsx`): its title where it has one, what
 is played and where, its format and what to bring where the host said, when it
 starts and ends, the host's first name and level, the level and kind of game,
@@ -387,7 +388,10 @@ unchanged, the rest of the court being the host's booking; and that the host
 can change the share only until somebody has paid it. A game no longer open
 says *Not taking players* or *Called off* and offers no way in. Nothing about
 anybody's contact is shown, and nothing about check-in, which is the host's
-booking's own. Who may see a game is unchanged: a private one only through
+booking's own. Signed out, its way in is *Sign in to join*, coming back to
+the game; signing up instead comes back to it too, whichever browser opens
+the emailed link ([signing up](../architecture/authentication.md#signing-up)).
+Who may see a game is unchanged: a private one only through
 its host's invitations, links and codes ([below](#invitations-links-and-private-games)).
 
 ### Hosting: where it starts and what it costs

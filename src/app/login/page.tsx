@@ -59,7 +59,8 @@ export default function LoginPage() {
       const res = await fetch(`/api/auth/${mode}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mode === "login" ? { email, password } : { email, website, locale: t.locale }),
+        // Signing up, where to land once the account is made goes with the emailed link too, for another browser (B298).
+        body: JSON.stringify(mode === "login" ? { email, password } : { email, website, locale: t.locale, ...(nextParam() !== "/" ? { next: nextParam() } : {}) }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(translateError(t, data) || t("auth.failed"));

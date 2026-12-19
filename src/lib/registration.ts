@@ -6,6 +6,7 @@ import { baseUrl, drainOutbox, enqueue, type OutboxMessage } from "./outbox";
 import { siteName } from "./site";
 import { errorText, isLocale, translator, type ErrorCode, type Locale } from "./i18n";
 import { linkIn } from "./link-locale";
+import { customerNext } from "./safe-path";
 import { googleConfig } from "./oauth";
 import { AUTH_MAIL_COOLDOWN_SECONDS, MIN_PASSWORD } from "./password-reset";
 import type { Refusal } from "./types";
@@ -73,12 +74,22 @@ export const registrationInvalid = () => refuse("REGISTRATION_INVALID");
  * that writes the request down, whatever the address: the account is looked
  * for, and the email made and queued, after the reply.
  */
-export async function requestRegistration(email: string, locale: Locale = "en"): Promise<{ ok: true }> {
+export async function requestRegistration(email: string, locale: Locale = "en", next?: unknown): Promise<{ ok: true }> {
   await getDb()
-    .prepare("INSERT INTO registration_requests (email, locale) VALUES (?, ?)")
-    .run(email.trim().slice(0, 320), locale);
+    .prepare("INSERT INTO registration_requests (email, locale, next_path) VALUES (?, ?, ?)")
+    .run(email.trim().slice(0, 320), locale, returnPath(next));
   workThroughSoon();
   return { ok: true };
+}
+
+/**
+ * Where to land once the account is made, carried in the emailed link: only a page on this site, by the one check
+ * sign-in uses for `next` (lib/safe-path.ts, never an absolute address); null for none, or anything else.
+ */
+export function returnPath(next: unknown): string | null {
+  if (typeof next !== "string") return null;
+  const path = customerNext(next);
+  return path === "/" ? null : path;
 }
 
 /** The requests this process is working through, one run after another. */
@@ -114,12 +125,12 @@ export async function processRegistrationRequests(limit = 25): Promise<number> {
     .prepare(
       `DELETE FROM registration_requests WHERE id IN (
          SELECT id FROM registration_requests ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED)
-       RETURNING id, email, locale, created_at >= datetime('now', '-${REGISTRATION_MINUTES} minutes') AS fresh`
+       RETURNING id, email, locale, next_path, created_at >= datetime('now', '-${REGISTRATION_MINUTES} minutes') AS fresh`
     )
-    .all(limit)) as { id: number; email: string; locale: string; fresh: boolean }[];
+    .all(limit)) as { id: number; email: string; locale: string; next_path: string | null; fresh: boolean }[];
   let queued = 0;
   for (const r of taken.sort((a, b) => a.id - b.id))
-    if (r.fresh && EMAIL_SHAPE.test(r.email) && (await answerRequest(r.email, isLocale(r.locale) ? r.locale : "en"))) queued++;
+    if (r.fresh && EMAIL_SHAPE.test(r.email) && (await answerRequest(r.email, isLocale(r.locale) ? r.locale : "en", returnPath(r.next_path)))) queued++;
   return queued;
 }
 
@@ -131,7 +142,7 @@ const newToken = () => crypto.randomBytes(24).toString("base64url");
  * account holds the address (replacing any still open), a notice where one
  * does. The link, its row and its email are written together.
  */
-async function answerRequest(email: string, locale: Locale): Promise<boolean> {
+async function answerRequest(email: string, locale: Locale, next: string | null = null): Promise<boolean> {
   const db = getDb();
   const token = newToken();
   return db.transaction(async (): Promise<boolean> => {
@@ -170,7 +181,7 @@ async function answerRequest(email: string, locale: Locale): Promise<boolean> {
         .get(account.email, locale)) as { id: number };
       const parts = [
         t("su7.mail.existing.b", { name: account.name.split(/\s+/)[0], site }),
-        t("su7.mail.existing.signIn", { link: linkIn(`${baseUrl()}/login`, locale) }),
+        t("su7.mail.existing.signIn", { link: linkIn(`${baseUrl()}/login${next ? `?next=${encodeURIComponent(next)}` : ""}`, locale) }),
         // Only where the button is there to press.
         account.google && googleConfig() ? t("su7.mail.existing.google") : null,
         t(account.has_password ? "su7.mail.existing.reset" : "su7.mail.existing.setPassword", { link: linkIn(`${baseUrl()}/forgot-password`, locale) }),
@@ -187,7 +198,8 @@ async function answerRequest(email: string, locale: Locale): Promise<boolean> {
           `INSERT INTO registration_links (email, kind, token_hash, locale, expires_at) VALUES (?, 'link', ?, ?, datetime('now', '+${REGISTRATION_MINUTES} minutes')) RETURNING id`
         )
         .get(email, hashOf(token), locale)) as { id: number };
-      const link = linkIn(`${baseUrl()}/register?token=${token}`, locale);
+      // Where the sign-up was going, so the link lands there in whichever browser opens it (B298).
+      const link = linkIn(`${baseUrl()}/register?token=${token}${next ? `&next=${encodeURIComponent(next)}` : ""}`, locale);
       const queued = await send(email, locale, t("su7.mail.new.s", { site }), t("su7.mail.new.b", { site, link, minutes: REGISTRATION_MINUTES }));
       // Written off for the security-mail allowance: nobody has this link, so it is void.
       if (queued.status === "abandoned") await db.prepare("UPDATE registration_links SET replaced_at = datetime('now') WHERE id = ?").run(row.id);

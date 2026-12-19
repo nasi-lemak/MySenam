@@ -542,6 +542,35 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">{t("games.title")}</h1>
+        {/* A game named in the address, with all it takes to decide (components/games/GameSummary.tsx), first on the page,
+            before finding or hosting games: a friend sent the link came for it, and signed out its *Sign in to join* is the
+            way on (B297). Someone else's game, opened from a link to it: a booking at the venue from here came by a shared
+            link (lib/booking-source.ts). */}
+        {shared && (
+          <div className="mt-3">
+            <GameSummary
+              t={t}
+              game={shared.game}
+              heading={shared.link ? t("games.shared") : t("cfx.gameOpened")}
+              venueHref={withSource(`/venue/${shared.game.venueId}`, "shared")}
+              action={join(shared.game, "shared", shared.link)}
+            />
+          </div>
+        )}
+        {sharedMissing && (
+          <section role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-testid="shared-missing">
+            {signedIn ? (
+              t("games.sharedMissing")
+            ) : (
+              <>
+                {t("games.sharedSignIn")}{" "}
+                <Link href={`/login?next=${encodeURIComponent(sharedMissing)}`} className="font-semibold underline">
+                  {t("games.sharedSignInButton")}
+                </Link>
+              </>
+            )}
+          </section>
+        )}
         <p className="mt-1 text-sm text-slate-600">{t("games.intro")}</p>
         <details className="mt-2 text-sm" data-testid="game-discovery-more">
           <summary className="w-fit cursor-pointer py-1 font-medium text-brand-700">{t("games.more")}</summary>
@@ -583,33 +612,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
       {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
 
-      {/* A game named in the address, with all it takes to decide (components/games/GameSummary.tsx). Someone else's game,
-          opened from a link to it: a booking at the venue from here came by a shared link (lib/booking-source.ts). */}
       {discoveryFailed && <div className="space-y-2 rounded-lg border border-line p-3 text-sm" data-testid="discovery-load-error"><p role="alert">{t("err.SITE_BUSY")}</p><button type="button" className="min-h-11 text-brand-700 underline" onClick={() => void load()}>{t("error.retry")}</button></div>}
-      {shared && (
-        <GameSummary
-          t={t}
-          game={shared.game}
-          heading={shared.link ? t("games.shared") : t("cfx.gameOpened")}
-          venueHref={withSource(`/venue/${shared.game.venueId}`, "shared")}
-          action={join(shared.game, "shared", shared.link)}
-        />
-      )}
-
-      {sharedMissing && (
-        <section role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-testid="shared-missing">
-          {signedIn ? (
-            t("games.sharedMissing")
-          ) : (
-            <>
-              {t("games.sharedSignIn")}{" "}
-              <Link href={`/login?next=${encodeURIComponent(sharedMissing)}`} className="font-semibold underline">
-                {t("games.sharedSignInButton")}
-              </Link>
-            </>
-          )}
-        </section>
-      )}
 
       {signedIn && mine && focus !== null && (
         <MyGames t={t} mine={{ ...mine, hosting: mine.hosting.filter((g) => g.id === focus), playing: mine.playing.filter((g) => g.id === focus), noShows: 0, marks: [] }} act={act} refresh={load} focus={focus} say={(msg, err) => (err ? fail(err) : msg ? tell(msg) : setNotice(null))} />

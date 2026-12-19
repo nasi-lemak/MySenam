@@ -81,7 +81,9 @@ A page that goes on somewhere it was handed (`?next=` on sign-in, Google
 sign-in, the phone and about pages, the header's *Sign in*, which hands on the
 page it was pressed on, the password reset, whose request and emailed link
 carry it (`password_reset_requests.next`, migration 0351, kept as long as the
-request), and the page a sign-up link opens, from the browser's own storage)
+request), and the page a sign-up link opens, which its request and emailed
+link carry (`registration_requests.next_path`, migration 0615) and, failing
+that, the browser's own storage)
 goes only to a page on this site, by one check, checked again at each step,
 `safePath` (`src/lib/safe-path.ts`; `safeNext` in `src/lib/oauth.ts` is the
 same validation). Customer sign-in, Google sign-in, sign-up and password reset default to the home page (`/`) when no valid destination is supplied; profile and phone flows keep their own fallback. A direct visit to the protected account page asks sign-in to return there. The validator refuses anything not starting with
