@@ -410,11 +410,15 @@ interface StaffOptions {
   typedPassword: boolean;
 }
 
+const DEFAULT_STAFF_OPTIONS: StaffOptions = { invitations: true, typedPassword: false };
+
 /** Invite staff: `POST /api/admin/admins`, the Venue details screen's own request (an emailed invitation to choose their own password; a typed password only where this install cannot email). */
 function StaffAction({ venueId, view, onChanged }: ActionProps) {
   const t = useStaffT();
   const [form, setForm] = useState({ name: "", email: "", role: "desk", locale: "", password: "" });
-  const [options, setOptions] = useState<StaffOptions>({ invitations: true, typedPassword: false });
+  // Not known until the route says whether this install can email: pressed before that, a form needing a password would
+  // send none and be refused. Unknown after a failed read, the emailed invitation (the usual case) is assumed.
+  const [options, setOptions] = useState<StaffOptions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -422,8 +426,8 @@ function StaffAction({ venueId, view, onChanged }: ActionProps) {
   useEffect(() => {
     void fetch("/api/admin/admins", { cache: "no-store" })
       .then((r) => (r.ok ? readJson(r) : null))
-      .then((d) => d && setOptions({ invitations: d.invitationsPossible !== false, typedPassword: !!d.typedPassword }))
-      .catch(() => undefined);
+      .then((d) => setOptions(d ? { invitations: d.invitationsPossible !== false, typedPassword: !!d.typedPassword } : DEFAULT_STAFF_OPTIONS))
+      .catch(() => setOptions(DEFAULT_STAFF_OPTIONS));
   }, []);
 
   async function invite(e: React.FormEvent) {
@@ -434,7 +438,7 @@ function StaffAction({ venueId, view, onChanged }: ActionProps) {
     try {
       const body: Record<string, unknown> = { name: form.name, email: form.email, venueId, role: form.role };
       if (form.locale) body.locale = form.locale;
-      if (options.typedPassword && form.password) body.password = form.password;
+      if (options?.typedPassword && form.password) body.password = form.password;
       const res = await fetch("/api/admin/admins", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("gd.failed")));
@@ -450,7 +454,7 @@ function StaffAction({ venueId, view, onChanged }: ActionProps) {
 
   const s = view.profile.staff;
   return (
-    <form onSubmit={invite} className="space-y-3">
+    <form onSubmit={invite} aria-busy={options === null} className="space-y-3">
       <p className="text-sm text-slate-600">{t("gs.act.staff.have", { managers: s.managers, desk: s.desk, pending: s.pendingInvitations })}</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col text-xs font-medium text-slate-600">
@@ -481,14 +485,14 @@ function StaffAction({ venueId, view, onChanged }: ActionProps) {
             </select>
           </label>
         )}
-        {options.typedPassword && (
+        {options?.typedPassword && (
           <label className="flex flex-col text-xs font-medium text-slate-600">
             {t("gs.act.staff.password")}
             <input type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={`mt-1 w-44 ${inputClass}`} />
           </label>
         )}
-        <button type="submit" disabled={busy} className={primary}>
-          {options.invitations ? t("gs.act.staff.invite") : t("gs.act.staff.add")}
+        <button type="submit" disabled={busy || options === null} className={primary}>
+          {options?.invitations === false ? t("gs.act.staff.add") : t("gs.act.staff.invite")}
         </button>
       </div>
       <p className="text-xs text-slate-600">{t(form.role === "manager" ? "gs.act.staff.managerNote" : "gs.act.staff.deskNote")}</p>

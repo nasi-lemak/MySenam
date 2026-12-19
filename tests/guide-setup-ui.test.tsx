@@ -559,8 +559,9 @@ describe("the actions a card runs, against the real routes", () => {
     await act(async () => within(card).getByRole("button", { name: "Do it here" }).click());
     fireEvent.change(within(card).getAllByLabelText("Name")[0], { target: { value: "Nina Desk" } });
     fireEvent.change(within(card).getAllByLabelText("Email")[0], { target: { value: "nina-ui@setup.my" } });
-    // This install may be unable to email: then the form asks for a password, once it has asked the route what it can do.
-    await act(async () => new Promise((r) => setTimeout(r, 100)));
+    // This install may be unable to email: then the form asks for a password, once it has asked the route what it can do;
+    // until then it cannot be sent (a fixed wait here failed under the full run's load).
+    await waitFor(() => expect((within(card).getByRole("button", { name: /Send invitation|Add the account/ }) as HTMLButtonElement).disabled).toBe(false), { timeout: 10_000 });
     const password = within(card).queryByLabelText(/Password/);
     if (password) fireEvent.change(password, { target: { value: "a long enough password" } });
     await act(async () => within(card).getByRole("button", { name: /Send invitation|Add the account/ }).click());

@@ -94,7 +94,9 @@ Checks run on the merged branch:
 - `npm run docs:check`: 234 passed.
 - Each fixer's affected tests, run in memory on PGlite and in jsdom: about 190 files in all, every one passing.
 
-The full suite and the browser walk are recorded in the
+The full suite found one more (B266, fixed): the set-up journey's staff card
+could be sent before it knew whether a password was needed. The full suite and
+the browser walk are recorded in the
 [commercial-readiness record](commercial-readiness-2026-12-18.md#verified-results).
 None of this was checked on PostgreSQL apart from what that record says, and
 no gateway was used.
