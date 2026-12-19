@@ -36,7 +36,11 @@ marked paid that way exactly as *unpaid → method* marks it
 (`src/lib/counter-pay.ts`: `setPaymentStatus`, `payment.paid` in the
 activity log with "on check-in", the paid message). A check-in refused
 (too early, a membership to decide) takes no payment; one checked in whose
-payment is then refused says so beside the booking and stays unpaid. A lane
+payment is then refused says so beside the booking and stays unpaid. The
+request carries the amount the row showed as due (`expectedCounterCents`),
+so a share paid after the list was read refuses the payment
+(`COUNTER_AMOUNT_CHANGED`) rather than taking the old amount; the check-in
+stands. A lane
 given on arrival is chosen first, as for any check-in, and the method goes
 with it. A booking already paid, free or on an account is checked straight
 in. Tests: `tests/booking-extensions.test.ts` (the route),

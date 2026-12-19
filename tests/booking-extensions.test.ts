@@ -34,6 +34,7 @@ let deskCookie: string;
 let otherDeskCookie: string;
 let allDay: number;
 let allDayCourt: Court;
+let secondAllDayCourt: Court;
 const date = addDays(todayISO(), 4);
 const SIX = 18 * 60;
 let n = 0;
@@ -66,9 +67,10 @@ beforeAll(async () => {
   const all = await createVenue({ name: "All Hours Hall", area: "Cheras", address: "2 Jalan Lanjut", phone: "0312340001", openMin: 0, closeMin: 24 * 60 });
   if (!all.ok) throw new Error(all.error);
   allDay = all.venue.id;
-  const c = await createResources({ venueId: allDay, sport: "badminton", count: 1, offPeakRate: 20, peakRate: 20 });
+  const c = await createResources({ venueId: allDay, sport: "badminton", count: 2, offPeakRate: 20, peakRate: 20 });
   if (!c.ok) throw new Error(c.error);
   allDayCourt = c.courts[0];
+  secondAllDayCourt = c.courts[1];
 
   const d = await createAdmin({ name: "Dina Desk", email: "desk@extend.test", password: "a long enough password", venueId, role: "desk" });
   if (!d.ok) throw new Error("admin");
@@ -176,5 +178,30 @@ describe("the desk's routes", () => {
     expect((await findBookingByCode(made.booking.code))?.checkedInAt).toBeTruthy();
     const log = await listActivity([allDay], { bookingCode: made.booking.code });
     expect(log.find((e) => e.action === "payment.paid")?.detail).toContain("on check-in");
+  });
+
+  it("In & paid takes only the amount the row showed: a share paid meanwhile refuses the payment, the check-in stands (B259)", async () => {
+    const { zone } = await venueHours(allDay);
+    const [h, m] = new Date().toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":").map(Number);
+    const start = Math.ceil((h * 60 + m + 1) / 60) * 60; // the next hour, within check-in's hour before
+    if (start + 60 > 24 * 60) return;
+    const made = await createBooking({ courtId: secondAllDayCourt.id, date: todayISO(zone), start, end: start + 60, name: "Walk In Late", phone: phone() });
+    if (!made.ok) throw new Error(made.error);
+    const shown = Math.round(made.booking.totalPrice * 100);
+    // An amount without a method, or not a whole positive number of cents, is refused before anybody is checked in.
+    expect((await checkInPost(req("POST", "/api/admin/check-in", { code: made.booking.code, expectedCounterCents: shown }, otherDeskCookie))).status).toBe(400);
+    expect((await checkInPost(req("POST", "/api/admin/check-in", { code: made.booking.code, paidVia: "cash", expectedCounterCents: 12.5 }, otherDeskCookie))).status).toBe(400);
+    expect((await findBookingByCode(made.booking.code))?.checkedInAt).toBeFalsy();
+    // A player's share lands after the desk read the day list.
+    await getDb().prepare("UPDATE bookings SET shares_paid = 5 WHERE id = ?").run(made.booking.id);
+    const stale = await checkInPost(req("POST", "/api/admin/check-in", { code: made.booking.code, paidVia: "cash", expectedCounterCents: shown }, otherDeskCookie));
+    expect(stale.status).toBe(200);
+    expect((await stale.json()).paymentError).toMatchObject({ code: "COUNTER_AMOUNT_CHANGED" });
+    const after = await findBookingByCode(made.booking.code);
+    expect(after).toMatchObject({ paymentStatus: "unpaid" });
+    expect(after?.checkedInAt).toBeTruthy();
+    // Paid with the amount now due.
+    const right = await setPaymentStatus(made.booking.code, true, "cash", "desk", undefined, allDay, shown - 500);
+    expect(right.ok).toBe(true);
   });
 });

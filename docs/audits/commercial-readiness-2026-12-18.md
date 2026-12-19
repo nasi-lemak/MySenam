@@ -242,16 +242,19 @@ no-show history. Applied migrations, released or on staging, are not edited.
    for it: the cases M44 refuses, and PostgreSQL.
    **M46**: a share handed back on a booking paid with credit, a pass or on an
    account (P2).
-2. PostgreSQL 19: the whole suite, as the release profile does (16 was run on
+2. **The usability review** ([its record](usability-review-2026-12-19.md)): most
+   findings fixed, B259 (P2) among them; left: B258 and B260 to B265 (P3), and
+   the roadmap's proposed screens.
+3. PostgreSQL 19: the whole suite, as the release profile does (16 was run on
    the changed files only).
-3. A browser walk of the new screens (join, leave and pay reviews, the host's
+4. A browser walk of the new screens (join, leave and pay reviews, the host's
    money, minimums, interest, the manager's editors, *By invoice* and the
    owed-back return page) on the preview build.
-4. The persona journeys the brief lists, beyond the money paths already
+5. The persona journeys the brief lists, beyond the money paths already
    reviewed: first-time and returning player, parent, coach, front desk,
    single- and multi-venue owner, platform admin; empty, loading, failed,
    expired and interrupted states.
-5. Restore the drafts' screens where the reconciliation kept the released ones
+6. Restore the drafts' screens where the reconciliation kept the released ones
    ([reconciliation](draft-reconciliation-2026-12-16.md)).
 
 ## Handover
@@ -282,4 +285,4 @@ For an agent resuming this work without repeating it:
   (`tests/phrase-parts.test.ts`); staff screens that write announce it
   (`tests/announce-staff.test.ts`); manager-only routes are listed in
   `src/lib/roles.ts` and `tests/admin-route-classes.test.ts`; the next free
-  limitation numbers are S71, B258 and M47.
+  limitation numbers are S71, B266 and M47.

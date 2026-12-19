@@ -23,7 +23,8 @@ export const dynamic = "force-dynamic";
  * `paidVia` (cash, qr, transfer or card, as staff say: never assumed) is
  * *In & paid*: once it is checked in, an unpaid booking is marked paid that
  * way, as `POST /api/admin/payments` marks it (lib/counter-pay.ts), in the
- * same request. Refused, nothing is paid; checked in but the payment refused,
+ * same request, with `expectedCounterCents` (the amount the row showed as due), so a share paid meanwhile refuses the
+ * payment (`COUNTER_AMOUNT_CHANGED`). Refused, nothing is paid; checked in but the payment refused,
  * the answer carries the booking and `paymentError`, and it stays unpaid.
  *
  * *Scan to check in* (ADR 0097) is this same check-in: `{ token }` in place of
@@ -43,7 +44,10 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  const { code: given, token, out, placeId, mark, admit, note, laneId, paidVia, via } = (body ?? {}) as Record<string, unknown>;
+  const { code: given, token, out, placeId, mark, admit, note, laneId, paidVia, via, expectedCounterCents } = (body ?? {}) as Record<string, unknown>;
+  // *In & paid*: the amount the desk was shown, checked again when the payment is taken (lib/store.ts `setPaymentStatus`).
+  if (expectedCounterCents !== undefined && (typeof paidVia !== "string" || typeof expectedCounterCents !== "number" || !Number.isSafeInteger(expectedCounterCents) || expectedCounterCents <= 0))
+    return NextResponse.json({ error: "expectedCounterCents must be a positive whole number, with paidVia." }, { status: 400 });
   if (via !== undefined && via !== null && ((via !== "scan" && via !== "code") || out === true || placeId !== undefined || (laneId !== undefined && laneId !== null)))
     return NextResponse.json({ error: "via must be scan or code, with a check-in." }, { status: 400 });
   // The customer's QR code carries the booking's check-in token, not its code: the same booking, found by it.
@@ -136,7 +140,7 @@ export async function POST(req: NextRequest) {
     await logAction(admin, { venueId, action: "checkin.membership_admitted", bookingCode: result.booking.code, detail: `Admitted ${admitted(lapsed)}${why}` });
   // In & paid: the payment as staff took it, once they are in. Nothing owed (paid already, free) takes nothing.
   if (typeof paidVia === "string" && result.booking.paymentStatus !== "paid" && result.booking.totalPrice > 0) {
-    const taken = await takeCounterPayment(admin, venueId, result.booking.code, paidVia as CounterMethod, "on check-in");
+    const taken = await takeCounterPayment(admin, venueId, result.booking.code, paidVia as CounterMethod, "on check-in", expectedCounterCents as number | undefined);
     if (!taken.ok)
       return NextResponse.json({ booking: result.booking, paymentError: { error: taken.error, ...(taken.code ? { code: taken.code } : {}), ...(taken.vars ? { vars: taken.vars } : {}) } });
     return NextResponse.json({ booking: taken.booking });

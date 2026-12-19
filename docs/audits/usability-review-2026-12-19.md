@@ -1,0 +1,100 @@
+# Usability review, 19 December 2026
+
+A review of everyday use, done on the branch `claude/preview-recruitment` (from
+commit `73bcedbb`). It looked for the problems feature tests tend to miss:
+actions hidden or out of sight, confusing navigation, steps nobody needs,
+controls that behave differently for the same job, and mistakes that are hard
+to undo. It covered three people: a customer booking and paying, front desk
+staff during a shift, and a venue owner setting up and running branches.
+
+## How it was done
+
+- **Finding.** Three readers each walked one person's screens in the code, from
+  the components and the routes behind them. This was static review: nothing
+  was used in a browser at this stage.
+- **Confirming.** Before anything was changed, each finding was checked against
+  the code it named. A finding that the code did not bear out was dropped. One
+  note, that the counter form's *Take payment now* started on Cash, was out of
+  date: it was fixed before this review as B78, and no counter method starts on
+  Cash today.
+- **Fixing.** Each fix came with a test that reproduces the problem. For the
+  refusals kept on the day list (ES1), putting the old code back made three of
+  the new tests fail.
+- **Recording.** Fixes are in [feature status](../product/feature-status.md),
+  each row citing its tests. What was not fixed is in
+  [known limitations](../roadmap/known-limitations.md#the-usability-review-of-19-december-2026)
+  (B258, B260 to B265) when it is a defect, and in the
+  [roadmap](../roadmap/roadmap.md) as PROPOSED when it is a design choice still
+  to be made.
+
+Identifiers here are this review's own: EP for the customer, ES for staff, EO
+for the owner.
+
+## Customers
+
+| ID | Found | Now |
+| -- | ----- | --- |
+| EP1 | My Booking's cancel preview promised a refund, and then the cancellation refused it. This happened on a late booking at a venue that allows no late cancelling. | Fixed: the preview and the cancellation ask one check (`customerCancelCheck`), and a refusal is shown with the venue's contact. A started booking is now refused as *already started* at any cutoff; before, it read *at least N hours before*. |
+| EP2 | After paying online for a split share, an entry, a league fee or a game share, the return page had no way back to what was paid for, and gave the unpaid case no next step. | Fixed: each kind links back, whatever the answer. A split share shows *Try again* or *Check again*. Tested only against a fake gateway. |
+| EP3 | Any refusal on a waiting-list offer hid *Claim*, even one that left the offer standing. The way out said *Back to classes*. | Fixed: the offer is read again and kept, with the reason under *Claim*. |
+| EP4 | On My Booking, *Pay* sat below other sections, and *Book again* showed on upcoming bookings. A started booking still offered changes. | Fixed. |
+| EP5 | A booking opened from the account's list could not be left with Back. | Fixed: a history entry holds the booking code only, never the phone. |
+| EP6 | *Let it go*, leaving a game's waiting list and withdrawing a join request acted in one tap. | Fixed: they ask first. *No thanks* stays one tap. |
+| EP7 | The guest email field did not say what the email is for. | Fixed: it says the email gets the booking link back. |
+| EP8 | *See your waiting lists* did not go to them. | Fixed. |
+| EP9 | On the booking grid, a disabled cell says why only on hover. | Open: B265. |
+| EP10 | The door's self check-in allowed checking in before the waiver was ticked, and gave no way to buy a pass when there was none. | Fixed. |
+| EP11 | My Booking's *Sign in* lost the page. | Fixed: it returns here, and only to a safe address. |
+| EP12 | The split payer's form had unlabelled fields and English-only refusals. | Fixed: refusals now have codes and are said in the payer's language. |
+
+## Front desk
+
+| ID | Found | Now |
+| -- | ----- | --- |
+| ES1 | A refusal on the day list disappeared at the next refresh (every minute, or on coming back to the tab), often before staff had read it. The schedule did the same with a refused block. | Fixed: background refreshes keep a refusal until staff act on it or dismiss it. |
+| ES2 | The kit hand-over and take-back panels opened off-screen. | Fixed: they open as focused panels, in view. |
+| ES3 | The *in* chip checked a customer out in one tap, and *left* looked like a button but did nothing. | Fixed: both are status chips now, and *Check out* asks first. |
+| ES4 | A blocked schedule cell was released in one tap, without its reason being shown. | Fixed: it opens a panel with the reason. A past cell still blocks in one tap: B258. |
+| ES5 | The no-show badge said what it meant only in a tooltip. | Fixed: it says *2 no-shows*. |
+| ES6 | *Today* and the scanner showed the full price, not what is still due. The scanner also sent no amount for the counter to check against. | Fixed: both show what is due, and the scanner sends the amount shown. *In & paid* in one step sent none either (B259); it now does, and was fixed the same day. |
+| ES7 | Counter forms started on Cash, and a tournament or league fee could be marked unpaid in one tap. | Fixed: no method is chosen until staff choose one, and taking a paid mark back asks first. |
+| ES8 | *Handed back RM X* acted in one tap. | Fixed: a dialog names the amount, the customer, the booking and the method. |
+| ES9 | Staff retype a customer's number to see their credit. | Open: B262. |
+| ES10 | The venue and the filters were lost on changing tab. | The venue is fixed by EO1 for most screens; four screens and the filters are open: B260, B263. |
+| ES11 | The cash-up and the payments to check are in tabs staff don't expect. | Proposed on the roadmap. |
+| ES12 | *and n more* on *Today* looked like a link but did nothing. | Fixed: it opens the list it counts. |
+| ES13 | *Cancel* on a booking row could be read as closing a menu. | Fixed: it reads *Cancel booking*. |
+| ES14 | Pressing Enter in a field of the walk-in sheet booked unpaid. | Fixed: only the button books. |
+| ES15 | Refusals that only a manager may override named no next step. | Open, for several of them: B264. |
+
+## Owners and managers
+
+| ID | Found | Now |
+| -- | ----- | --- |
+| EO1 | Each tab kept its own chosen venue, so two screens could show two branches. | Fixed: one venue in the address, shared by the tabs. Four screens are left out: B260. |
+| EO2 | The venue details page is long. | Proposed on the roadmap. |
+| EO3 | A save's result appeared at the top of the page, far from the button pressed. | Fixed for venue details, the pin, closed days, courts and the door. Other editors use the banner, which now scrolls into view. |
+| EO4 | The guide's *Open* went to the right tab but not to the form. | Fixed: 27 steps name the form they need. |
+| EO5 | The go-live banner never said the venue needs a map pin, and its items were not links. | Fixed: they are buttons, and the hours step mentions the pin. |
+| EO6 | Unsaved edits were lost without a word on changing tab, venue or page. | Fixed for venue details, court rates and the cash-up count. Back and the other editors are open: B261. |
+| EO7 | Some editors save as they change and others with *Save*. | Proposed on the roadmap. |
+| EO8 | A court, or a branch still being set up, cannot be removed. | Proposed on the roadmap. |
+| EO9 | The door button did not say what it opens. | Fixed: it reads *Door code*, with a staffed or unmanned badge. |
+| EO10 | The set-up list and the go-live banner disagreed, and *Hide* hid the checklist for good. | Fixed: it folds to one line with *Show again*, and both read again when the page comes back into view. |
+| EO11 | Several tab names don't say what is in them. | Proposed on the roadmap. |
+| EO12 | Queues waiting on staff are folded inside their tabs. | Proposed on the roadmap. |
+| EO13 | Small dead ends: first-run tab names were not buttons, closed days showed as stored dates, and the no-venues notice used another tab name. | Fixed. |
+
+## Verified
+
+Checks run on the merged branch:
+
+- `npx tsc --noEmit -p .`: no errors.
+- `npx eslint` on every changed file: clean.
+- `npm run docs:check`: 234 passed.
+- Each fixer's affected tests, run in memory on PGlite and in jsdom: about 190 files in all, every one passing.
+
+The full suite and the browser walk are recorded in the
+[commercial-readiness record](commercial-readiness-2026-12-18.md#verified-results).
+None of this was checked on PostgreSQL apart from what that record says, and
+no gateway was used.

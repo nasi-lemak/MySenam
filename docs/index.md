@@ -248,6 +248,7 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 | Audits by date, and a tracker of the launch audit's open items | [Audits](audits/index.md) |
 | The refinement round after the integration: the owner's decisions D1 to D19, workstreams, staging walk, findings, tests | [Refinement tracker](audits/refinement-2026-12-15.md) |
 | The integration and review of the 54 draft pull requests of December 2026: what each became, findings, tests, decisions | [Integration tracker](audits/pr-integration-2026-12-15.md) |
+| Everyday usability for customers, front desk staff and owners: findings, fixes, what is left | [Usability review](audits/usability-review-2026-12-19.md) |
 | The drafts #113 to #138 (recruitment and game-share money): findings, fixes, owner decisions, activation blockers | [Commercial readiness](audits/commercial-readiness-2026-12-18.md) |
 | The ChatGPT draft stack #56 to #94 put on the released code as a preview, not reviewed: design choices, renumbered migrations, phrases, tests adapted, open problems | [Draft reconciliation](audits/draft-reconciliation-2026-12-16.md) |
 | The business-process audit of 6 November 2026: every finding with evidence and status, and what is left in order | [Findings register](audits/findings-register-2026-11-06.md) ([E to H](audits/findings-register-2026-11-06-e-to-h.md)), [remediation roadmap](audits/remediation-roadmap-2026-11-06.md), [the hardening round that followed](audits/hardening-2026-11-07.md) |

@@ -7,6 +7,7 @@ here, and accepted work is carried to the [roadmap](../roadmap/roadmap.md) or
 
 | Audit | Date | What it covered |
 | ----- | ---- | --------------- |
+| [Usability review](usability-review-2026-12-19.md) | 19 December 2026 | Everyday use by a customer, front desk staff and an owner on `claude/preview-recruitment`: hidden actions, navigation, needless steps, inconsistent controls and recovery; what was fixed (EP, ES, EO) and what is recorded (B258, B260 to B265, roadmap) |
 | [Commercial readiness: recruitment and game-share money](commercial-readiness-2026-12-18.md) | 18 December 2026 | The drafts #113 to #138 put together on `claude/preview-recruitment`: what is live and what is staged, the money findings (G, P, R, U), what was fixed and how it was checked, the owner's decisions and the activation blockers |
 | [Reconciliation of the draft stack](draft-reconciliation-2026-12-16.md) | 16 December 2026 | The ChatGPT drafts #56 to #94 put on the released code on the preview branch `claude/preview-stack`, not reviewed and not release-checked: which design was kept where they differ, the renumbered migrations, phrases, adapted tests and open problems |
 | [Post-integration refinement](refinement-2026-12-15.md) | 15 December 2026 | The owner's nineteen decisions after the integration, the workstreams that carry them out, the staging walk of build `3cafbeb`, findings, tests and what is left for the owner |

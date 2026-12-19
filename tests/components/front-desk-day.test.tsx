@@ -83,7 +83,7 @@ describe("check in and paid in one step", () => {
     // Nothing sent until a method is pressed: none is assumed.
     expect(posts()).toHaveLength(0);
     await act(async () => within(row).getByText("QR").click());
-    expect(posts()).toEqual([{ url: "/api/admin/check-in", body: { code: "MS-UNPAID", out: false, paidVia: "qr" } }]);
+    expect(posts()).toEqual([{ url: "/api/admin/check-in", body: { code: "MS-UNPAID", out: false, paidVia: "qr", expectedCounterCents: 2000 } }]);
   });
 
   it("checks in and leaves the payment for later", async () => {
@@ -141,7 +141,7 @@ describe("asked in the row, not in a dialog", () => {
     expect(panel.textContent).toContain("Aina's membership was cancelled.");
     await act(async () => void fireEvent.change(within(panel).getByLabelText("Why are you admitting them? (kept with the check-in)"), { target: { value: "Renewed at the counter today" } }));
     await act(async () => within(panelRow("MS-UNPAID")!).getByText("Admit and check in").click());
-    expect(posts().at(-1)).toEqual({ url: "/api/admin/check-in", body: { code: "MS-UNPAID", out: false, admit: true, note: "Renewed at the counter today", paidVia: "card" } });
+    expect(posts().at(-1)).toEqual({ url: "/api/admin/check-in", body: { code: "MS-UNPAID", out: false, admit: true, note: "Renewed at the counter today", paidVia: "card", expectedCounterCents: 2000 } });
   });
 
   it("leaves a lapsed member out when staff do not admit them", async () => {

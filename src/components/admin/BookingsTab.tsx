@@ -97,6 +97,14 @@ const PRINT_CSS = `@media print {
   #day-sheet { position: absolute; left: 0; top: 0; width: 100%; }
 }`;
 
+/**
+ * What the row shows as due at the counter, in cents (the price less what players paid), sent with a counter payment so the
+ * server refuses it if that changed meanwhile (`COUNTER_AMOUNT_CHANGED`); nothing when nothing is due.
+ */
+function counterDueCents(b: { totalPrice: number; sharesPaid: number }): number | undefined {
+  return Math.round((b.totalPrice - b.sharesPaid) * 100) || undefined;
+}
+
 /** Somebody on a members' session to admit or not, asked in the booking's row: who and why, and the reason staff give. */
 interface Admitting {
   code: string;
@@ -107,6 +115,8 @@ interface Admitting {
   note: string;
   /** *In & paid*: the method, sent again with the admission. */
   paidVia?: CounterMethod;
+  /** *In & paid*: the amount the row showed as due, in cents, checked again by the server. */
+  paidCents?: number;
 }
 
 /** More time on a booking: the minutes asked, and what they would do (lib/store.ts `extendBooking`, previewed). */
@@ -204,7 +214,7 @@ export function BookingsTab({
   // The booking being moved, and the courts it could go to.
   const [moving, setMoving] = useState<{ code: string; courts: Court[] } | null>(null);
   // A lane given on arrival: the lane to check the booking in on (lib/lanes.ts), its own first; and how it was paid, for *In & paid*.
-  const [laneFor, setLaneFor] = useState<{ code: string; own: { id: number; name: string }; courts: Court[]; via?: CounterMethod } | null>(null);
+  const [laneFor, setLaneFor] = useState<{ code: string; own: { id: number; name: string }; courts: Court[]; via?: CounterMethod; cents?: number } | null>(null);
   // An unpaid booking whose *check in* was pressed: in and paid (how, as staff say), or in and paid later.
   const [checkingIn, setCheckingIn] = useState<string | null>(null);
   // Somebody on a members' session whose membership no longer covers it (`MV6_DESK_WARNING`): asked in the booking's row.
@@ -399,20 +409,20 @@ export function BookingsTab({
       const res = await fetch(`/api/admin/bookings/move?code=${encodeURIComponent(b.code)}`, { cache: "no-store" });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("bk.courtsLoadFailed")));
-      setLaneFor({ code: b.code, own: { id: b.courtId, name: b.courtName }, courts: data.courts, ...(via ? { via } : {}) });
+      setLaneFor({ code: b.code, own: { id: b.courtId, name: b.courtName }, courts: data.courts, ...(via ? { via, cents: counterDueCents(b) } : {}) });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("bk.courtsLoadFailed"));
     }
   }
 
-  async function checkInOnLane(code: string, laneId: number, via?: CounterMethod) {
+  async function checkInOnLane(code: string, laneId: number, via?: CounterMethod, cents?: number) {
     setError(null);
     setNotice(null);
     try {
       const res = await fetch("/api/admin/check-in", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, laneId, ...(via ? { paidVia: via } : {}) }),
+        body: JSON.stringify({ code, laneId, ...(via ? { paidVia: via, expectedCounterCents: cents } : {}) }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("bk.checkInFailed")));
@@ -956,18 +966,18 @@ export function BookingsTab({
   }
 
   /** Checked in (or out); with `paidVia`, *In & paid*: checked in and marked paid that way in the same request. */
-  async function toggleCheckIn(code: string, out: boolean, admit?: { note: string }, paidVia?: CounterMethod) {
+  async function toggleCheckIn(code: string, out: boolean, admit?: { note: string }, paidVia?: CounterMethod, paidCents?: number) {
     setError(null);
     setCheckingIn(null);
     try {
       const res = await fetch("/api/admin/check-in", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, out, ...(admit ? { admit: true, note: admit.note } : {}), ...(paidVia ? { paidVia } : {}) }),
+        body: JSON.stringify({ code, out, ...(admit ? { admit: true, note: admit.note } : {}), ...(paidVia ? { paidVia, expectedCounterCents: paidCents } : {}) }),
       });
       const data = await readJson(res);
       const lines = !res.ok && !admit ? admissionLines(data) : null;
-      if (lines) return setAdmitting({ code, out, lines, note: "", ...(paidVia ? { paidVia } : {}) });
+      if (lines) return setAdmitting({ code, out, lines, note: "", ...(paidVia ? { paidVia, paidCents } : {}) });
       if (!res.ok) throw new Error(t.err(data, t("bk.checkInFailed")));
       setAdmitting(null);
       await load();
@@ -983,14 +993,14 @@ export function BookingsTab({
     setAdmitting(null);
     if (!a || !admit) return;
     if (a.placeId !== undefined) await markPerson(a.code, a.placeId, "arrived", { note: a.note });
-    else await toggleCheckIn(a.code, a.out, { note: a.note }, a.paidVia);
+    else await toggleCheckIn(a.code, a.out, { note: a.note }, a.paidVia, a.paidCents);
   }
 
   /** *In & paid* (how, as staff say) or *In, pay later*; a lane given on arrival is chosen first, as for any check-in. */
   function checkInFor(b: AdminBookingRow, via?: CounterMethod) {
     setCheckingIn(null);
     if (b.laneOnArrival) return openLane(b, via);
-    return toggleCheckIn(b.code, false, undefined, via);
+    return toggleCheckIn(b.code, false, undefined, via, via ? counterDueCents(b) : undefined);
   }
 
   /** What 30 or 60 minutes more would do (worked out, nothing kept), shown in the row before staff say how it is paid. */
@@ -1531,7 +1541,7 @@ export function BookingsTab({
           <p className="mt-0.5 text-xs text-slate-600">{t("bowl.laneHelp")}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
-              onClick={() => checkInOnLane(laneFor.code, laneFor.own.id, laneFor.via)}
+              onClick={() => checkInOnLane(laneFor.code, laneFor.own.id, laneFor.via, laneFor.cents)}
               className="rounded-lg border border-brand-500 bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
             >
               {t("bowl.keepLane", { lane: laneFor.own.name })}
@@ -1539,7 +1549,7 @@ export function BookingsTab({
             {laneFor.courts.map((c) => (
               <button
                 key={c.id}
-                onClick={() => checkInOnLane(laneFor.code, c.id, laneFor.via)}
+                onClick={() => checkInOnLane(laneFor.code, c.id, laneFor.via, laneFor.cents)}
                 className="rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"
               >
                 {c.name}
@@ -2747,7 +2757,7 @@ function PaymentChip({ b, act }: { b: AdminBookingRow; act: Act }) {
       <span className="inline-flex flex-wrap items-center gap-1">
         <MethodPicker
           label={series ? t("bk.seriesPaidBy", { series: b.seriesCode ?? "" }) : b.recruitmentCheckout ? t("bk.due", { amount: money(b.totalPrice - b.sharesPaid) }) : t("bk.paidBy")}
-          onPick={(via) => (series ? act.paySeries(b.seriesCode!, via) : act.togglePaid(b.code, true, via, Math.round((b.totalPrice - b.sharesPaid) * 100) || undefined))}
+          onPick={(via) => (series ? act.paySeries(b.seriesCode!, via) : act.togglePaid(b.code, true, via, counterDueCents(b)))}
           onCancel={() => act.setPaying(null)}
         />
         {/* Or with passes: one for the booking, or each person's own for their place. Not a booking with extras. */}
