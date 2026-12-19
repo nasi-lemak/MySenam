@@ -13,7 +13,7 @@ table in `src/lib/region.ts`:
 | Currency | RM, ringgit | S$, dollars |
 | Time zone | Asia/Kuala_Lumpur | Asia/Singapore |
 | Phone numbers | +60, written locally with a leading 0 | +65, eight digits |
-| Languages | English, Bahasa Malaysia, Simplified Chinese and Tamil | English, Simplified Chinese and Tamil |
+| Languages | English, Bahasa Malaysia, Simplified Chinese and Tamil | English, Malay, Simplified Chinese and Tamil (the Malay and Chinese are Malaysia's words, unchecked for Singapore) |
 | Map and address lookups | Malaysia | Singapore |
 | Default payment gateway | Billplz (FPX, cards) | Stripe (cards, PayNow) |
 | Counter QR scheme | DuitNow QR | PayNow QR |

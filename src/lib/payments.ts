@@ -134,6 +134,40 @@ function readAccount(row: AccountRow): GatewayAccount | null {
   return { provider: gateway.id, sandbox: row.sandbox === 1, credentials };
 }
 
+/**
+ * How long an account a venue replaced or removed is kept, so pages opened with it are still checked with its keys
+ * (M32): pages are offered for at most a day (`startBookingPayment`), and a gateway retries a callback for some days.
+ */
+export const RETIRED_ACCOUNT_DAYS = 7;
+
+/**
+ * The venue's account as it stands, kept as retired before it is replaced or removed, unless the venue says its keys
+ * may have leaked (`revoke`): then none is kept, and every retired one is forgotten too. Nothing is kept when the
+ * account is unchanged (the same gateway, keys and mode).
+ */
+async function retireAccount(existing: AccountRow | undefined, revoke: boolean, next?: GatewayAccount): Promise<void> {
+  if (!existing) return;
+  const db = getDb();
+  if (revoke) {
+    await db.prepare("DELETE FROM retired_payment_accounts WHERE venue_id = ?").run(existing.venue_id);
+    return;
+  }
+  const was = readAccount(existing);
+  if (!was) return;
+  if (next && next.provider === was.provider && next.sandbox === was.sandbox && JSON.stringify(next.credentials) === JSON.stringify(was.credentials)) return;
+  await db
+    .prepare(
+      `INSERT INTO retired_payment_accounts (venue_id, provider, credentials, sandbox, in_force_from, keep_until)
+       VALUES (?, ?, ?, ?, ?, datetime('now', '+${RETIRED_ACCOUNT_DAYS} days'))`
+    )
+    .run(existing.venue_id, existing.provider, existing.credentials, existing.sandbox, existing.updated_at);
+}
+
+/** Retired accounts past their seven days: deleted, keys and all (the scheduler's refund round, lib/scheduler.ts). */
+export async function forgetRetiredPaymentAccounts(): Promise<number> {
+  return (await getDb().prepare("DELETE FROM retired_payment_accounts WHERE keep_until <= datetime('now')").run()).changes;
+}
+
 const choice = (g: PaymentGateway): GatewayChoice => ({
   id: g.id,
   name: g.name,
@@ -223,6 +257,8 @@ export async function savePaymentSettings(
     enabled: boolean;
     /** Try the credentials against the gateway before saving them (the settings form does). */
     check?: boolean;
+    /** The keys being replaced may have leaked: pages opened with them are no longer checked with them (M32). */
+    revokeOld?: boolean;
   }
 ): Promise<SettingsResult> {
   if (!await getVenue(venueId)) return { ok: false, error: "Venue not found." };
@@ -264,6 +300,8 @@ export async function savePaymentSettings(
     if (refused) return { ok: false, error: refused };
   }
 
+  // The account being replaced is kept a while, for pages already opened with it (M32).
+  await retireAccount(existing, input.revokeOld === true, { provider: gateway.id, sandbox, credentials: plain });
   await getDb()
     .prepare(`
       INSERT INTO venue_payment_accounts (venue_id, provider, credentials, sandbox, enabled, updated_at)
@@ -279,7 +317,12 @@ export async function savePaymentSettings(
   return { ok: true, settings: await paymentSettings(venueId) };
 }
 
-export async function removePaymentSettings(venueId: number): Promise<void> {
+/**
+ * The venue takes payments at the counter only. Its account is kept as retired for seven days, so pages already sent
+ * are still recorded when paid, unless the venue says its keys may have leaked (`revoke`).
+ */
+export async function removePaymentSettings(venueId: number, opts: { revoke?: boolean } = {}): Promise<void> {
+  await retireAccount(await accountRow(venueId), opts.revoke === true);
   await getDb().prepare("DELETE FROM venue_payment_accounts WHERE venue_id = ?").run(venueId);
 }
 
@@ -745,8 +788,8 @@ async function pendingPaymentFor(bookingIds: number[], amount: number, maxAgeMin
  */
 export async function accountForBill(provider: string, billId: string): Promise<GatewayAccount | null> {
   const row = await getDb()
-    .prepare("SELECT venue_id, purpose, provider FROM online_payments WHERE bill_id = ?")
-    .get(billId) as { venue_id: number | null; purpose: string; provider: string } | undefined;
+    .prepare("SELECT venue_id, purpose, provider, created_at FROM online_payments WHERE bill_id = ?")
+    .get(billId) as { venue_id: number | null; purpose: string; provider: string; created_at: string } | undefined;
   if (!row || row.provider !== provider) return null;
   // A venue's fee was billed to the platform's account, and is checked with its key.
   // So was a venue's WhatsApp pack.
@@ -758,6 +801,17 @@ export async function accountForBill(provider: string, billId: string): Promise<
   // Checked even when the venue has since switched online payment off: a page
   // it already sent can still be paid, and that money still arrived.
   const account = await accountRow(row.venue_id);
+  // One the venue has since replaced or removed: checked with the account it was opened with, while that is kept (M32).
+  if (!account || String(account.updated_at) > String(row.created_at)) {
+    const retired = (await getDb()
+      .prepare(
+        `SELECT venue_id, provider, credentials, sandbox, 1 AS enabled, in_force_from AS updated_at FROM retired_payment_accounts
+          WHERE venue_id = ? AND provider = ? AND in_force_from <= ? AND retired_at > ? AND keep_until > datetime('now')
+          ORDER BY in_force_from DESC, retired_at LIMIT 1`
+      )
+      .get(row.venue_id, provider, row.created_at, row.created_at)) as AccountRow | undefined;
+    if (retired) return readAccount(retired);
+  }
   if (!account || account.provider !== provider) return null;
   return readAccount(account);
 }

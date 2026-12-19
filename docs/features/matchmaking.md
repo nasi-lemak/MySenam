@@ -170,8 +170,10 @@ and only that (`src/lib/games.ts`).
   make, like any online payment for something that did not happen; money that
   arrives too late to count is owed back as [above](#hosting-and-joining).
   The host owes a handed-back share again; one who had
-  already paid the rest online owes just that share, and what they paid keeps
-  its own receipt ([business rules](../product/business-rules.md#money)).
+  already paid the rest, online or at the counter, owes just that share, and
+  what they paid keeps its own receipt; a counter payment goes back at the
+  counter with the booking if it is cancelled (`counter_part`, migration 0612;
+  [business rules](../product/business-rules.md#money)).
 - **No-shows.** After the game, the host can mark a player who did not come, with a reason; the
   player is told and can answer it, a manager reviews it, and it counts only at the game's venue
   ([no-show marks](#no-show-marks)). Three that count at a venue in 90 days, and that player cannot

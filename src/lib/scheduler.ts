@@ -23,7 +23,7 @@ import { notifyCoaches } from "./coach-schedule";
 import { runWebhooks } from "./webhooks";
 import { passOnExpiredOffers } from "./store";
 import { holdStrandedBookings, releaseExpiredHolds } from "./holds";
-import { reconcileRefunds, settlePendingRefunds, settleRefundClaims } from "./payments";
+import { forgetRetiredPaymentAccounts, reconcileRefunds, settlePendingRefunds, settleRefundClaims } from "./payments";
 import { closeDueEntries } from "./tournaments";
 import { checkMessages, clearAlert, heartbeat, raiseAlert } from "./alerts";
 import { checkDiskHealth } from "./disk-health";
@@ -119,6 +119,8 @@ async function runShortWork(now: Date, result: TickResult): Promise<void> {
     await settlePendingRefunds();
     // Owed at any venue: reconciled; asked of the gateway where the venue refunds by itself, its staff told where they must act.
     await reconcileRefunds();
+    // A venue's replaced or removed payment account, kept seven days for pages opened with it (M32): its keys deleted after.
+    await forgetRetiredPaymentAccounts();
   } catch (err) {
     console.error("[mysenam] settling interrupted refunds failed:", err);
     await raiseAlert("scheduler:settling-refunds-failed", failed("srv.work.settlingRefunds"), err instanceof Error ? err.stack ?? err.message : String(err));

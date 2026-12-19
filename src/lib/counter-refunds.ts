@@ -86,6 +86,8 @@ export interface StaffCancelPreview {
   how: PaidHowKind;
   /** A deposit paid online to hold it: goes back online, whatever is chosen (less the venue's share on `keep`). */
   deposit: number;
+  /** Paid at the counter before a share it counted on was handed back (lib/games.ts `unpayShare`): goes back with it at the counter (or as credit), less the venue's share on `keep`. */
+  counterPart: number;
   /**
    * Taken at the counter for time added after it was paid, on receipts of their own (lib/booking-extensions.ts): goes back
    * with it, each by the method it was taken (or as stored credit on `credit`), less the venue's share on `keep`.
@@ -160,21 +162,24 @@ export async function staffCancelTerms(b: Booking, role: StaffRole): Promise<Sta
   const how = howPaid(b);
   const paid = how === "none" ? 0 : roundMoney((b.totalPrice - (b.sharesPaid ?? 0)) * (await paidPartLeft(b.id)));
   const deposit = roundMoney(Math.max(0, (b.depositPaid ?? 0) - (await depositGone(b.id))));
+  // Paid at the counter before a share was handed back: goes back at the counter with the booking, whatever it owes now.
+  const counterPart = roundMoney(b.counterPart ?? 0);
   const added = await extensionsToGiveBack(b.id);
   const extensions = added.amount;
   const bought = await addonPurchasesToGiveBack(b.id);
   const extras = roundMoney(bought.customer + bought.players);
-  const all = roundMoney(paid + deposit + extensions + extras);
+  const all = roundMoney(paid + deposit + counterPart + extensions + extras);
   const account = await bookedFromAccount(b.id);
   const options: StaffCancelOption[] = [{ outcome: "back", refund: all, kept: 0 }];
-  if (how === "counter" && paid > 0 && account) options.push({ outcome: "credit", refund: all, kept: 0 });
+  if (((how === "counter" && paid > 0) || counterPart > 0) && account) options.push({ outcome: "credit", refund: all, kept: 0 });
   if (keptPercent !== null && all > 0) {
     // A player's extras go back in full, as their share does; the rest by the booking's terms.
     const back = roundMoney((all - bought.players) * (1 - keptPercent / 100) + bought.players);
     options.push({ outcome: "keep", refund: back, kept: roundMoney(all - back) });
   }
   // The desk puts right its own counter takings of the day; anything older is a manager's (as `setPaymentStatus` says).
-  const earlier = (how === "counter" && paid > 0 && paidBeforeToday(b.paidAt, zone)) || (extensions > 0 && paidBeforeToday(added.earliestPaidAt, zone)) ||
+  const earlier = (how === "counter" && paid > 0 && paidBeforeToday(b.paidAt, zone)) || (counterPart > 0 && paidBeforeToday(b.counterPartAt ?? null, zone)) ||
+    (extensions > 0 && paidBeforeToday(added.earliestPaidAt, zone)) ||
     (extras > 0 && paidBeforeToday(bought.earliestPaidAt, zone));
   return {
     code: b.code,
@@ -188,6 +193,7 @@ export async function staffCancelTerms(b: Booking, role: StaffRole): Promise<Sta
     paidAt: b.paidAt,
     how,
     deposit,
+    counterPart,
     extensions,
     extras,
     late,
@@ -336,20 +342,31 @@ function settlementFor(
   };
 }
 
-/** A booking's own payment, where it was made at the counter (not on an account): `share` of what is left of it. */
+/**
+ * The money paid at the counter on a booking (not on an account), `share` of it: its own payment, what is left of it, and
+ * what the booker had paid there before a share was handed back (`counter_part`, lib/games.ts `unpayShare`), whether or not
+ * the booking is paid now. One method where they were all taken the same way, else none said.
+ */
 async function counterMoney(bookingId: number, share = 1) {
   const row = (await getDb()
     .prepare(
-      `SELECT b.code, b.user_id, b.payment_status, b.paid_via, b.account_id, (b.total_price - b.shares_paid)::float AS own, c.venue_id
+      `SELECT b.code, b.user_id, b.payment_status, b.paid_via, b.account_id, (b.total_price - b.shares_paid)::float AS own,
+              b.counter_part::float AS counter_part, b.counter_part_via, c.venue_id
          FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.id = ?`
     )
     .get(bookingId)) as
-    | { code: string; user_id: number | null; payment_status: string; paid_via: string | null; account_id: number | null; own: number; venue_id: number }
+    | { code: string; user_id: number | null; payment_status: string; paid_via: string | null; account_id: number | null; own: number;
+        counter_part: number; counter_part_via: string | null; venue_id: number }
     | undefined;
-  if (!row || row.payment_status !== "paid" || row.account_id !== null || !isCounter(row.paid_via as PaidVia | null)) return null;
-  const amount = roundMoney(Number(row.own) * (await paidPartLeft(bookingId)) * share);
+  if (!row) return null;
+  const ownAtCounter = row.payment_status === "paid" && row.account_id === null && isCounter(row.paid_via as PaidVia | null);
+  const own = ownAtCounter ? roundMoney(Number(row.own) * (await paidPartLeft(bookingId)) * share) : 0;
+  const earlier = roundMoney(Number(row.counter_part ?? 0) * share);
+  const amount = roundMoney(own + earlier);
   if (amount <= 0) return null;
-  const via = (COUNTER_METHODS as readonly string[]).includes(row.paid_via ?? "") ? (row.paid_via as CounterMethod) : null;
+  const methods = [...(own > 0 ? [row.paid_via] : []), ...(earlier > 0 ? [row.counter_part_via] : [])];
+  const same = methods.every((m) => m === methods[0]);
+  const via = same && (COUNTER_METHODS as readonly string[]).includes(methods[0] ?? "") ? (methods[0] as CounterMethod) : null;
   return { row, amount, via };
 }
 
@@ -1140,7 +1157,7 @@ export async function counterRefundStatus(bookingIds: number[]): Promise<Counter
   const bookings = (await db
     .prepare(
       `SELECT b.id, b.status, b.payment_status, b.paid_via, b.account_id, b.total_price::float AS total, (b.total_price - b.shares_paid)::float AS own,
-              b.late_cancelled, b.late_kept_percent, c.venue_id
+              b.counter_part::float AS counter_part, b.late_cancelled, b.late_kept_percent, c.venue_id
          FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.id IN (${marks})`
     )
     .all(...ids)) as {
@@ -1151,6 +1168,7 @@ export async function counterRefundStatus(bookingIds: number[]): Promise<Counter
     account_id: number | null;
     total: number;
     own: number;
+    counter_part: number;
     late_cancelled: number;
     late_kept_percent: number | null;
     venue_id: number;
@@ -1234,7 +1252,9 @@ export async function counterRefundStatus(bookingIds: number[]): Promise<Counter
     const paid = b.payment_status === "paid";
     // Its own payment taken at the counter (not on an account, credit, a pass or online).
     const counterPaid = paid && b.account_id === null && isCounter(b.paid_via);
-    if (!counterPaid && owed.length === 0 && paidOut.length === 0) {
+    // Paid there before a share was handed back (lib/games.ts `unpayShare`), whether or not it is paid now.
+    const counterPart = roundMoney(Number(b.counter_part ?? 0));
+    if (!counterPaid && counterPart <= 0 && owed.length === 0 && paidOut.length === 0) {
       // Paid another way and cancelled late on terms that kept all of it: nothing goes back, and the page says so.
       if (paid && b.status === "cancelled" && b.late_cancelled === 1 && (b.late_kept_percent ?? 0) >= 100 && b.total > 0)
         out.push({ ...empty(id), state: "nothing", paid: roundMoney(b.total), retained: roundMoney(b.total), via: b.paid_via });
@@ -1243,12 +1263,14 @@ export async function counterRefundStatus(bookingIds: number[]): Promise<Counter
     // A settled row has its payout (or credit) written beside it in the same transaction: the larger of the two counts it once,
     // and a staff cancellation's own payout or credit, which has no owed row, is counted too.
     const refunded = Math.max(sum(back), sum(paidOut));
-    const creditedSum = Math.max(sum(toCredit), counterPaid ? sum(credited) : 0);
+    const creditedSum = Math.max(sum(toCredit), counterPaid || counterPart > 0 ? sum(credited) : 0);
     const stillOwed = sum(open);
-    const ownCounter = counterPaid ? roundMoney(Number(b.own)) : 0;
+    const ownOnly = counterPaid ? roundMoney(Number(b.own)) : 0;
+    const ownCounter = roundMoney(ownOnly + counterPart);
     const paidAtCounter = roundMoney(ownCounter + sum(mine(extensions)) + sum(mine(extras)));
     const keptPercent = b.status === "cancelled" && b.late_cancelled === 1 ? (b.late_kept_percent ?? 0) : 0;
-    const retained = keptPercent > 0 && ownCounter > 0 ? roundMoney(ownCounter * (await paidPartLeft(id)) * (keptPercent / 100)) : 0;
+    const retained =
+      keptPercent > 0 && ownCounter > 0 ? roundMoney((ownOnly * (await paidPartLeft(id)) + counterPart) * (keptPercent / 100)) : 0;
     const historicalNotReturned = roundMoney(owed.reduce((total, row) => total + Number(row.historical_remainder), 0));
     let state: CounterRefundState;
     if (unreviewed.has(id)) state = "unverified";

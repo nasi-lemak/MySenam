@@ -25,13 +25,13 @@ describe("Malaysia, the default", () => {
 });
 
 describe("Singapore", () => {
-  it("is dollars, Stripe, English, Chinese and Tamil, on Singapore's map and clock", () => {
+  it("is dollars, Stripe, English, Malay, Chinese and Tamil, on Singapore's map and clock", () => {
     process.env.MYSENAM_COUNTRY = "SG";
     expect(money(18.5)).toBe("S$18.50");
     expect(money(4.8 * 3)).toBe("S$14.40");
     expect(money(20)).toBe("S$20");
     expect(currencySymbol()).toBe("S$");
-    expect(offeredLocales()).toEqual(["en", "zh", "ta"]);
+    expect(offeredLocales()).toEqual(["en", "ms", "zh", "ta"]);
     const t = translator("en");
     expect(t("pay.how")).toBe("Card or PayNow, through Stripe. Or pay at the counter as usual.");
     expect(t("home.fromRate", { rate: 15 })).toContain("S$15");

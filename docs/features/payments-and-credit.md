@@ -162,6 +162,15 @@ running booking software and running a payments business.
   sandbox account. Nothing needs configuring on the Billplz side — each bill
   says where to report back, which is why `MYSENAM_URL` must be the install's
   public `https://` address.
+- **Replacing the keys, switching gateway or removing the account** keeps the
+  account as it was for 7 days (`retired_payment_accounts`, migration 0613,
+  sealed as the live one is): a page already sent, paid in the venue's own
+  account, is checked with the keys it was opened with and recorded; a page
+  opened since is checked with the new keys only. Ticking *the keys I am
+  replacing or removing may have leaked* keeps none, and forgets any kept, so
+  nothing signed with them is believed; a payment on such a page is then
+  recorded by hand from the gateway's own record. Past its 7 days the
+  scheduler deletes it, keys and all (`tests/payment-account-retired.test.ts`).
 - **Paying** — a *Pay online* button appears on the booking confirmation, on
   `/my-booking`, on the account page's bookings, after a class enrolment
   (the customer's own, online; the counter takes payment as it enrols), on a
@@ -180,8 +189,8 @@ running booking software and running a payments business.
   never thanked as received. A weekly series is paid in one bill; weeks already settled are left
   out. Pressing the button twice sends the customer to the same bill.
 - **Marked paid** only when Billplz says so, in a callback or the customer's
-  redirect back, only after its signature checks out under that venue's
-  key, and only for the amount the page asked for
+  redirect back, only after its signature checks out under the key the
+  venue's page was opened with, and only for the amount the page asked for
   ([settlement checks](#settlement-checks)). Either can arrive first; both are
   safe to repeat. The Bookings tab shows
   these as `✓ online`, which cannot be toggled off by mistake: that money is in

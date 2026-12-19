@@ -2734,8 +2734,9 @@ function PaymentChip({ b, act }: { b: AdminBookingRow; act: Act }) {
       onClick={() => (paid ? act.togglePaid(b.code, false) : act.setPaying(b.code))}
       title={[
         ...((b.depositPaid ?? 0) > 0 ? [t("bk.depositPaidOnline", { amount: money(b.depositPaid ?? 0) })] : []),
-        ...(b.sharesPaid - (b.depositPaid ?? 0) > 0
-          ? [t("bk.sharesPaidOnline", { amount: money(b.sharesPaid - (b.depositPaid ?? 0)) })]
+        ...((b.counterPart ?? 0) > 0 ? [t("cp.bk.counterPart", { amount: money(b.counterPart ?? 0) })] : []),
+        ...(b.sharesPaid - (b.depositPaid ?? 0) - (b.counterPart ?? 0) > 0.005
+          ? [t("bk.sharesPaidOnline", { amount: money(b.sharesPaid - (b.depositPaid ?? 0) - (b.counterPart ?? 0)) })]
           : []),
         ...(paid
           ? [...(b.paidVia ? [t("bk.viaSentence", { via: t(`c.via.${b.paidVia}`) })] : []), t("bk.clickUnpaid")]
@@ -3356,7 +3357,7 @@ function optionLabel(t: StaffT, p: StaffCancelPreview, o: StaffCancelOption): st
       ? t("p8a.cx.keep", { kept: money(o.kept), pct: p.keptPercent ?? 0, amount: money(o.refund) })
       : t("p8a.cx.keepAll", { pct: p.keptPercent ?? 0 });
   if (o.refund <= 0) return t("p8a.cx.confirm");
-  if (p.how === "counter" && p.deposit <= 0 && !(p.extensions > 0) && !(p.extras > 0)) return t("p8a.cx.backTill", { amount: money(o.refund), via: p.paidVia ? t(`c.via.${p.paidVia}`) : t("p8a.day.viaUnrecorded") });
+  if (p.how === "counter" && p.deposit <= 0 && !(p.counterPart > 0) && !(p.extensions > 0) && !(p.extras > 0)) return t("p8a.cx.backTill", { amount: money(o.refund), via: p.paidVia ? t(`c.via.${p.paidVia}`) : t("p8a.day.viaUnrecorded") });
   return t("p8a.cx.back", { amount: money(o.refund) });
 }
 
@@ -3406,6 +3407,7 @@ function CancelPanel({
       </p>
       <p className="mt-1 text-slate-700">{paidLine}</p>
       {p.deposit > 0 && <p className="text-slate-700">{t("p8a.cx.deposit", { amount: money(p.deposit) })}</p>}
+      {p.counterPart > 0 && <p className="text-slate-700">{t("cp.cx.counterPart", { amount: money(p.counterPart) })}</p>}
       {p.extensions > 0 && <p className="text-slate-700">{t("fd.xp.cancel", { amount: money(p.extensions) })}</p>}
       {p.extras > 0 && <p className="text-slate-700">{t("xa.cx.extras", { amount: money(p.extras) })}</p>}
       <p className="text-slate-600">{terms}</p>

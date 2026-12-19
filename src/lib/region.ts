@@ -115,7 +115,9 @@ const REGIONS: Record<CountryCode, Region> = {
     phone: { countryCode: "65", trunk: "", minDigits: 8, example: "9123 4567" },
     placeExample: "Tampines, Bishan",
     tagline: "courts, gyms and classes, one booking",
-    locales: ["en", "zh", "ta"],
+    // Malay is Singapore's national language and one of its four official ones; the words are Malaysia's (no translator
+    // has checked them for Singapore), as the Chinese are Malaysia's simplified Chinese.
+    locales: ["en", "ms", "zh", "ta"],
     map: { bounds: { south: 1.15, north: 1.48, west: 103.59, east: 104.1 }, center: [1.352, 103.82], zoom: 11 },
     gateway: "stripe",
     tax: { name: "GST", venueRate: 9 },

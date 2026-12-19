@@ -64,6 +64,7 @@ const ZH: Record<keyof typeof booking, string> = {
   "acct.pastTitle": "过往及已取消",
   "bw.what": "内容",
   "mine.depositPaid": "已在线支付订金 {cur}{amount}；尚需在场馆支付 {cur}{rest}。",
+  "mine.counterPart": "已在柜台支付 {cur}{amount}；因一名球员的份额已退还，尚需支付 {cur}{rest}。",
   "mine.concession": "{name}优惠价（减 {amount}）：请在前台出示证明。",
   "mine.concessionSeen": "{name}优惠价（减 {amount}）：已核实证明。",
   "pay.paidOnline": "已在线付款",

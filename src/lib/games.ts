@@ -16,6 +16,7 @@ import { addDays, formatHour, isPastSlot, slotStartsAt, todayISO } from "./time"
 import type { Near } from "./store";
 import { isWho, whoRefusal, type Who } from "./who";
 import type { Sport } from "./types";
+import { COUNTER_METHODS } from "./types";
 import { money, region, momentText } from "./region";
 import { paidGamePolicyRefusal } from "./game-payment-policy";
 import { newGamePaymentWindow } from "./game-payment-window";
@@ -2819,25 +2820,37 @@ async function shareOwedBack(playerId: number, bookingGone = false): Promise<num
  * longer counts: the booking owes it again, and one that shares alone had paid
  * for is unpaid again.
  *
- * One the booker had paid the rest of online is short by the share, and the
- * booker owes just that. What they paid becomes a part paid, as a deposit is:
- * on a receipt of its own, dated when it was paid so it stays in that period,
- * and counted towards the booking, which is unpaid for the share.
+ * One the booker had paid the rest of, online or at the counter, is short by
+ * the share, and the booker owes just that (M33: one rule whichever way they
+ * paid). What they paid becomes a part paid, as a deposit is: on a receipt of
+ * its own, dated when it was paid so it stays in that period (and in that
+ * day's cash-up, with who took it), and counted towards the booking, which is
+ * unpaid for the share. A counter part is given back at the counter with the
+ * booking if it is cancelled (lib/counter-refunds.ts `counterMoney`). Paid
+ * with credit, with a pass or on a company account, the booking stays paid
+ * (known limitation M46).
  */
 export async function unpayShare(bookingId: number, amount: number): Promise<void> {
   const db = getDb();
   const before = (await db
     .prepare(
-      `SELECT b.code, b.user_id, b.name, b.phone, b.payment_status, b.paid_via, b.paid_at, b.total_price::float AS total_price,
-              b.shares_paid::float AS shares_paid, c.venue_id
+      `SELECT b.code, b.user_id, b.name, b.phone, b.payment_status, b.paid_via, b.paid_at, b.paid_by, b.paid_by_name, b.account_id,
+              b.total_price::float AS total_price, b.shares_paid::float AS shares_paid, c.venue_id
          FROM bookings b JOIN courts c ON c.id = b.court_id WHERE b.id = ?`
     )
     .get(bookingId)) as
     | { code: string; user_id: number | null; name: string; phone: string; payment_status: string; paid_via: string | null;
-        paid_at: string | null; total_price: number; shares_paid: number; venue_id: number }
+        paid_at: string | null; paid_by: number | null; paid_by_name: string | null; account_id: number | null; total_price: number;
+        shares_paid: number; venue_id: number }
     | undefined;
   if (!before) return;
   const sharesNow = Math.max(0, Math.round((before.shares_paid - amount) * 100) / 100);
+  const atCounter =
+    before.payment_status === "paid" && before.account_id === null && (before.paid_via === null || (COUNTER_METHODS as readonly string[]).includes(before.paid_via));
+  if (atCounter && sharesNow < before.total_price) {
+    await keepCounterPart(bookingId, before, sharesNow);
+    return;
+  }
   await db.prepare("UPDATE bookings SET shares_paid = ? WHERE id = ?").run(sharesNow, bookingId);
   if (before.payment_status !== "paid" || before.paid_via !== "online" || sharesNow >= before.total_price) return;
 
@@ -2873,6 +2886,46 @@ export async function unpayShare(bookingId: number, amount: number): Promise<voi
       taxable: true,
       issuedAt,
     });
+}
+
+/**
+ * `unpayShare` on a booking whose rest the booker paid at the counter: what they paid there (the booking's own receipt as it
+ * stood, written down as a receipt of its own while the booking is still paid, dated when it was paid and kept with who
+ * took it) becomes the booking's counter part, counted towards it; the booking is unpaid for the share handed back. The
+ * receipt is written before the row changes, so it is the receipt the booker was given.
+ */
+async function keepCounterPart(
+  bookingId: number,
+  before: { payment_status: string; paid_via: string | null; paid_at: string | null; paid_by: number | null; paid_by_name: string | null;
+    total_price: number; shares_paid: number },
+  sharesNow: number
+): Promise<void> {
+  const db = getDb();
+  const part = Math.max(0, Math.round((before.total_price - before.shares_paid) * 100) / 100);
+  if (part > 0) {
+    const { n } = (await db
+      .prepare("SELECT COUNT(*)::int AS n FROM receipts WHERE kind = 'receipt' AND source LIKE ?")
+      .get(`booking-part:${bookingId}:counter-%`)) as { n: number };
+    const source = `booking-part:${bookingId}:counter-${Number(n) + 1}`;
+    const { keepBookingReceipt } = await import("./documents");
+    if (await keepBookingReceipt(bookingId, source, before.paid_at))
+      await db.prepare("UPDATE receipts SET staff_id = ?, staff_name = ? WHERE source = ?").run(before.paid_by, before.paid_by_name, source);
+  }
+  const reopen = `UPDATE bookings SET payment_status = 'unpaid', paid_at = NULL, paid_via = NULL, paid_by = NULL, paid_by_name = NULL, shares_paid = ?`;
+  if (part <= 0) {
+    await db.prepare(`${reopen} WHERE id = ?`).run(sharesNow, bookingId);
+    return;
+  }
+  // One method while every part was taken the same way; none said once they differ. When the first was taken, kept.
+  await db
+    .prepare(
+      `${reopen},
+              counter_part_via = CASE WHEN counter_part = 0 OR counter_part_via IS NOT DISTINCT FROM ?::text THEN ?::text ELSE NULL END,
+              counter_part_at = COALESCE(counter_part_at, ?::text),
+              counter_part = counter_part + ?
+        WHERE id = ?`
+    )
+    .run(Math.round((sharesNow + part) * 100) / 100, before.paid_via, before.paid_via, before.paid_at, part, bookingId);
 }
 
 /**

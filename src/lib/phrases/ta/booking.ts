@@ -64,6 +64,7 @@ const TA: Record<keyof typeof booking, string> = {
   "acct.pastTitle": "கடந்தவை & ரத்து செய்யப்பட்டவை",
   "bw.what": "என்ன",
   "mine.depositPaid": "{cur}{amount} முன்பணம் ஆன்லைனில் செலுத்தப்பட்டது; {cur}{rest} இன்னும் மையத்தில் செலுத்த வேண்டும்.",
+  "mine.counterPart": "{cur}{amount} ஏற்கனவே கவுண்டரில் செலுத்தப்பட்டது; ஒரு வீரரின் பங்கு திருப்பி அளிக்கப்பட்டதால் {cur}{rest} இன்னும் செலுத்த வேண்டும்.",
   "mine.concession": "{name} விலை ({amount} தள்ளுபடி): கவுண்டரில் உங்கள் சான்றைக் காட்டுங்கள்.",
   "mine.concessionSeen": "{name} விலை ({amount} தள்ளுபடி): சான்று சரிபார்க்கப்பட்டது.",
   "pay.paidOnline": "ஆன்லைனில் செலுத்தப்பட்டது",

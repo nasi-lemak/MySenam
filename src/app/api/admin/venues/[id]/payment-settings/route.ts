@@ -45,7 +45,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   }
   // `{ provider, credentials: { … }, sandbox, enabled }`; Billplz's three keys
   // may also come at the top level, as they did before there was a choice.
-  const { provider, credentials, apiKey, collectionId, xSignatureKey, sandbox, enabled } = (body ?? {}) as Record<
+  const { provider, credentials, apiKey, collectionId, xSignatureKey, sandbox, enabled, revokeOld } = (body ?? {}) as Record<
     string,
     unknown
   >;
@@ -65,9 +65,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     enabled: enabled !== false,
     // A wrong key shows up here, not as a customer's failed payment.
     check: true,
+    // The old keys may have leaked: pages opened with them are no longer checked with them (M32).
+    revokeOld: revokeOld === true,
   });
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
-  await logFromRequest(req, { venueId, action: "settings.changed", detail: `Online payment account saved (${result.settings.providerName})` });
+  await logFromRequest(req, {
+    venueId,
+    action: "settings.changed",
+    detail: `Online payment account saved (${result.settings.providerName})${revokeOld === true ? "; the old keys were said to have leaked and are no longer trusted" : ""}`,
+  });
   return NextResponse.json({ settings: result.settings, ...await recruitmentFlags(venueId, manager) }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
@@ -75,7 +81,13 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const access = await venueFor(req, params);
   if (access instanceof NextResponse) return access;
   const { venueId, manager } = access;
-  await removePaymentSettings(venueId);
-  await logFromRequest(req, { venueId, action: "settings.changed", detail: "Online payment account removed" });
+  // `?revoke=1`: the keys may have leaked, so none is kept for pages already sent (M32).
+  const revoke = req.nextUrl.searchParams.get("revoke") === "1";
+  await removePaymentSettings(venueId, { revoke });
+  await logFromRequest(req, {
+    venueId,
+    action: "settings.changed",
+    detail: `Online payment account removed${revoke ? "; its keys were said to have leaked and are no longer trusted" : ""}`,
+  });
   return NextResponse.json({ settings: await paymentSettings(venueId), ...await recruitmentFlags(venueId, manager) }, { headers: { "Cache-Control": "private, no-store" } });
 }

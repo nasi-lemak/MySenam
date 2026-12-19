@@ -114,9 +114,13 @@ change, update this page, and update [feature status](feature-status.md).
 - **Shares handed back are owed again.** A player who paid a game share and
   leaves, or is taken out, is refunded by the venue; the share comes off what
   the booking has had paid towards it, so the host owes it again. If the host
-  had already paid the rest online, what they paid stands on a receipt of its
-  own, dated when it was paid, and the booking is unpaid for just the share.
-  The same holds for a friend's share in a split cost.
+  had already paid the rest, online or at the counter, what they paid stands on
+  a receipt of its own, dated when it was paid (a counter payment stays in that
+  day's cash-up, with who took it), and the booking is unpaid for just the
+  share. What the host paid at the counter goes back at the counter with the
+  booking if it is cancelled. The same holds for a friend's share in a split
+  cost. A host who paid with stored credit, with a pass or on a company account
+  is not yet asked for the share (known limitation M46).
 - **A court paid in full takes no game shares.** A game with a share is not
   opened on a booking already paid in full, and once a game's booking is paid
   in full no share is taken through the app and nobody is told to pay the

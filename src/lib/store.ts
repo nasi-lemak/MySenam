@@ -646,6 +646,9 @@ interface BookingRow {
   class_id: number | null;
   shares_paid?: number | string;
   deposit_paid?: number | string;
+  counter_part?: number | string;
+  counter_part_via?: string | null;
+  counter_part_at?: string | null;
   group_code?: string | null;
   players?: number;
   concession_name?: string | null;
@@ -786,6 +789,9 @@ function toBooking(r: BookingRow): Booking {
     classId: r.class_id,
     sharesPaid: Number(r.shares_paid ?? 0),
     depositPaid: Number(r.deposit_paid ?? 0),
+    counterPart: Number(r.counter_part ?? 0),
+    counterPartVia: (r.counter_part_via ?? null) as PaidVia | null,
+    counterPartAt: r.counter_part_at ?? null,
     groupCode: r.group_code ?? null,
     players: r.players ?? 1,
     concessionName: r.concession_name ?? null,
@@ -4483,7 +4489,7 @@ async function rescheduleBookingOnce(
   }
   // Friends have paid their share for this time: moving it is for the venue,
   // who can square it with them. A game's players are asked themselves.
-  const friendsPaid = booking.sharesPaid - (booking.depositPaid ?? 0) - (live ? await gameSharesPaid(booking.id) : 0);
+  const friendsPaid = booking.sharesPaid - (booking.depositPaid ?? 0) - (booking.counterPart ?? 0) - (live ? await gameSharesPaid(booking.id) : 0);
   if (by === "customer" && friendsPaid > 0.005) return refuse("RESCHEDULE_SHARED");
   // A lesson keeps its coach unless staff choose another; an open game's proposal never holds a coach's time.
   if (to.coachId !== undefined && !booking.coachId) return refuse("COACH_NOT_FOUND");
@@ -9407,12 +9413,15 @@ async function noteOnlineRefundDue(
       share,
       d.amount === null ? undefined : { key: code, amount: roundMoney(Math.max(0, Number(d.amount) - gone)) }
     );
-  // So is a part paid online before a share it counted on was handed back (lib/games.ts, unpayShare),
-  // or the part a chargeback left (lib/payments.ts, disputeLost): each is this booking's alone.
+  // So is a part paid online or at the counter before a share it counted on was handed back (lib/games.ts, unpayShare),
+  // or the part a chargeback left (lib/payments.ts, disputeLost): each is this booking's alone. A counter part goes back
+  // whole (less a late share), as the counter hands it back (lib/counter-refunds.ts `counterMoney`): places taken off
+  // since came off the rest of the price.
   const parts = (await getDb()
     .prepare("SELECT source, total::float AS total FROM receipts WHERE kind = 'receipt' AND (source LIKE ? OR source LIKE ?)")
     .all(`booking-part:${bookingId}:%`, `booking-paid:${bookingId}:%`)) as { source: string; total: number }[];
-  for (const p of parts) await creditReceipt(p.source, why, share * left, { key: code, amount: Number(p.total) });
+  for (const p of parts)
+    await creditReceipt(p.source, why, p.source.startsWith(`booking-part:${bookingId}:counter-`) ? share : share * left, { key: code, amount: Number(p.total) });
 }
 
 /* ---------------- Memberships ---------------- */

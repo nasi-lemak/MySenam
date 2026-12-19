@@ -82,6 +82,8 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The keys being replaced or removed may have leaked: none is kept for pages already sent (M32).
+  const [revokeOld, setRevokeOld] = useState(false);
   useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
@@ -203,9 +205,10 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
           call(
             `/api/admin/venues/${venueId}/payment-settings`,
             "PUT",
-            form,
+            { ...form, revokeOld },
             form.enabled ? t("opay.savedOn") : t("opay.savedOff")
           );
+          setRevokeOld(false);
         }}
         className="mt-3 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2"
       >
@@ -280,6 +283,15 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
             <code className="select-all rounded bg-slate-100 px-1.5 py-0.5 font-mono">{gateway.callbackUrl}</code>
           </p>
         )}
+        {settings?.configured && (
+          <label className="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2" data-testid="revoke-old-keys">
+            <input type="checkbox" checked={revokeOld} onChange={(e) => setRevokeOld(e.target.checked)} className="mt-0.5 accent-brand-600" />
+            <span>
+              {t("opay.revokeOld")}
+              <span className="block text-xs text-slate-500">{t("opay.revokeOldHelp")}</span>
+            </span>
+          </label>
+        )}
         <div className="flex gap-2 sm:col-span-2">
           <button
             type="submit"
@@ -293,8 +305,10 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
               type="button"
               disabled={busy}
               onClick={async () => {
-                if (await ask({ title: t("opay.removeConfirm"), body: t("opay.removeBody"), confirmLabel: t("c.remove"), cancelLabel: t("c.neverMind"), tone: "danger" }))
-                  call(`/api/admin/venues/${venueId}/payment-settings`, "DELETE", undefined, t("opay.removed"));
+                if (await ask({ title: t("opay.removeConfirm"), body: t(revokeOld ? "opay.removeBodyRevoked" : "opay.removeBody"), confirmLabel: t("c.remove"), cancelLabel: t("c.neverMind"), tone: "danger" })) {
+                  call(`/api/admin/venues/${venueId}/payment-settings${revokeOld ? "?revoke=1" : ""}`, "DELETE", undefined, t("opay.removed"));
+                  setRevokeOld(false);
+                }
               }}
               className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
             >

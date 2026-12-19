@@ -476,7 +476,7 @@ export async function bookingSale(bookingId: number): Promise<BookingSale | null
   const b = (await db
     .prepare(
       `SELECT b.code, b.user_id, b.name, b.phone, b.date, b.start_min, b.end_min, b.total_price::float AS total_price,
-              b.shares_paid::float AS shares_paid, b.deposit_paid::float AS deposit_paid, b.tax_rate, b.status, b.payment_status, b.paid_via,
+              b.shares_paid::float AS shares_paid, b.deposit_paid::float AS deposit_paid, b.counter_part::float AS counter_part, b.tax_rate, b.status, b.payment_status, b.paid_via,
               b.coach_fee::float AS coach_fee, k.name AS coach_name, b.lights_fee::float AS lights_fee, b.lights_from_min,
               b.concession_name, b.concession_off::float AS concession_off, b.concession_check, b.players,
               b.concession_preset, cn.name AS cn_name, cn.proof AS cn_proof, cn.preset AS cn_preset,
@@ -489,7 +489,7 @@ export async function bookingSale(bookingId: number): Promise<BookingSale | null
     .get(bookingId)) as
     | {
         code: string; user_id: number | null; name: string; phone: string; date: string; start_min: number; end_min: number;
-        total_price: number; shares_paid: number; deposit_paid: number; tax_rate: number | string | null; status: string; payment_status: string;
+        total_price: number; shares_paid: number; deposit_paid: number; counter_part: number; tax_rate: number | string | null; status: string; payment_status: string;
         paid_via: string | null; court_name: string; sport: string; venue_id: number; lane_hidden: boolean;
         coach_fee: number; coach_name: string | null; lights_fee: number; lights_from_min: number | null;
         concession_name: string | null; concession_off: number; concession_check: string | null; players: number;
@@ -609,8 +609,9 @@ export async function bookingSale(bookingId: number): Promise<BookingSale | null
         ]
       : []),
     ...(b.deposit_paid > 0 ? [{ description: "Deposit paid online, on its own receipt", amount: -b.deposit_paid }] : []),
-    ...(b.shares_paid - b.deposit_paid > 0.005
-      ? [{ description: "Paid by other players, on their own receipts", amount: -roundMoney(b.shares_paid - b.deposit_paid) }]
+    ...(b.counter_part > 0 ? [{ description: "Paid earlier at the counter, on its own receipt", amount: -b.counter_part }] : []),
+    ...(b.shares_paid - b.deposit_paid - b.counter_part > 0.005
+      ? [{ description: "Paid by other players, on their own receipts", amount: -roundMoney(b.shares_paid - b.deposit_paid - b.counter_part) }]
       : []),
   ];
   return {

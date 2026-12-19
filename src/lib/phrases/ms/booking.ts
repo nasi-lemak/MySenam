@@ -71,6 +71,7 @@ const MS: Record<keyof typeof booking, string> = {
   "acct.pastTitle": "Lepas & dibatalkan",
   "bw.what": "Apa",
   "mine.depositPaid": "Deposit {cur}{amount} dibayar dalam talian; {cur}{rest} lagi dibayar di pusat.",
+  "mine.counterPart": "{cur}{amount} sudah dibayar di kaunter; bahagian seorang pemain dipulangkan, jadi {cur}{rest} masih perlu dibayar.",
   "mine.concession": "Harga {name} (diskaun {amount}): tunjukkan bukti anda di kaunter.",
   "mine.concessionSeen": "Harga {name} (diskaun {amount}): bukti telah dilihat.",
   "pay.paidOnline": "Dibayar dalam talian",

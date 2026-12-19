@@ -77,6 +77,7 @@ export default english({
   "acct.pastTitle": "Past & cancelled",
   "bw.what": "What",
   "mine.depositPaid": "{cur}{amount} deposit paid online; {cur}{rest} still to pay at the venue.",
+  "mine.counterPart": "{cur}{amount} already paid at the counter; a player's share was handed back, so {cur}{rest} is still to pay.",
   "mine.concession": "{name} price ({amount} off): show your proof at the counter.",
   "mine.concessionSeen": "{name} price ({amount} off): proof seen.",
   "pay.paidOnline": "Paid online",

@@ -113,28 +113,42 @@ that a Stripe page closes with its hold holds for ordinary holds.
 
 ## Owner decisions
 
-1. **M32: pages opened before a venue changes its payment account.** Either
-   keep, for each page, the key it was opened with (the key stays encrypted at
-   rest as today; more key material is kept), or refuse to remove or replace an
-   account while its pages can still be paid (a venue whose key leaked must
-   then wait or ask the operator). Until decided, staff can record such a
-   payment by hand from the gateway's own record.
-2. **M33: a share handed back after the host paid at the counter.** Either the
-   booking reopens and the host owes the share at the counter (as online), or
-   the venue absorbs it and the app says so. Both are business rules about
-   who owes the venue.
-3. **Tax, for the venue's adviser and the owner** (none blocks the first
-   launch; the 6% default and the copy telling venues to ask their accountant
-   stand): whether court hire is *rental or leasing* at 6%, another taxable
-   service at 8%, or out of scope; when a booking's tax falls due, made or paid
-   (M43); whether the counter rounds cash to 5 sen (not built); what a receipt
-   must carry (registered name, SSM number or UEN) and whether bookings need
-   their own invoice series, which today is the booking code beside `R-…`
-   numbers; and whether a Singapore install offers Malay as well as English,
-   Chinese and Tamil.
-4. **Closing the draft pull requests.** #113 to #138 are integrated here (#135
-   to #137 through #138); closing them, with a comment, waits on the owner's
-   yes.
+The owner asked, on 19 December 2026, for these to be decided here rather
+than waiting on them. Each is decided as below; the tax answers stay the
+venue's adviser's to confirm, and nothing in the app presents them as
+verified.
+
+1. **M32, decided and built.** A replaced or removed account is kept, sealed,
+   for 7 days, so a page opened with it and paid in the venue's own gateway
+   account is checked with the keys it was opened with and recorded. A venue
+   that ticks *the keys may have leaked* keeps none. Refusing to remove an
+   account was rejected: a venue whose key leaked must be able to stop it at
+   once. Asking the gateway server to server was not chosen either: it needs
+   the old API key too, and Billplz's own signature is already the evidence.
+   `tests/payment-account-retired.test.ts`.
+2. **M33, decided and built.** The host owes a handed-back share at the
+   counter, by the same rule as online, rather than the venue absorbing it.
+   It is the host's game, and one rule whichever way they paid is easier to
+   explain. Before this fix, a later cancellation also handed the host the
+   player's share. The host's counter payment stays on a receipt of its own,
+   in its day's cash-up, and goes back at the counter with the booking.
+   `tests/counter-share-handed-back.test.ts`. Credit, pass and account
+   payments are not yet covered (M46, P2).
+3. **Tax: provisional starting points, for the venue's adviser.** None of
+   these is presented as verified, and the copy telling venues to ask their
+   accountant stands.
+   - Court hire: keep the 6% *rental or leasing* default.
+   - When tax falls due: keep it at booking for launch (M43 stays recorded).
+   - Rounding cash to 5 sen: not built, and on the
+     [roadmap](../roadmap/roadmap.md) as deferred.
+   - What a receipt carries: unchanged. Booking codes beside `R-…` numbers,
+     with the registered name and number the venue enters.
+   - Singapore: keeps English, Chinese and Tamil, with Malay offered where the
+     install's languages allow.
+
+   Any of these is a setting or a copy change if the adviser says otherwise.
+4. **Closing the draft pull requests: done.** #87 to #138 are closed, each
+   with a comment.
 
 - **Closing an account (PJ2, S70): decided 19 December 2026.** The owner
   agreed with the recommendation: the download and the closing take every

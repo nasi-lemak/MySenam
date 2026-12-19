@@ -805,6 +805,14 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   })}
                 </p>
               )}
+              {(b.counterPart ?? 0) > 0 && b.paymentStatus === "unpaid" && (
+                <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900" data-testid="counter-part">
+                  {t("mine.counterPart", {
+                    amount: b.counterPart!.toFixed(2),
+                    rest: (Math.round((b.totalPrice - (b.sharesPaid ?? 0)) * 100) / 100).toFixed(2),
+                  })}
+                </p>
+              )}
               <div id="booking-entry" className="scroll-mt-24">
               {result.court.unmanned && result.door?.by === "counter" ? (
                 <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700" data-testid="door-counter">

@@ -485,6 +485,14 @@ export interface Booking {
   sharesPaid: number;
   /** Of sharesPaid, what the booker paid online as a deposit to hold it (lib/holds.ts). */
   depositPaid?: number;
+  /**
+   * Of sharesPaid, what the booker had paid at the counter before a share it counted on was handed back (lib/games.ts
+   * `unpayShare`), on a receipt of its own: given back at the counter with the booking. How it was taken (null where
+   * parts were taken in different ways) and when the first was.
+   */
+  counterPart?: number;
+  counterPartVia?: PaidVia | null;
+  counterPartAt?: string | null;
   /** A lesson: the coach on it, and their fee inside the price (lib/coaching.ts). */
   coachId?: number | null;
   coachFee?: number;

@@ -100,9 +100,11 @@ describe("a booking's receipt with a built-in concession", () => {
     const { line } = await paidAt(student, 10);
     cookieLang = "ta";
     expect(receiptLineText(await serverT(), line)).toBe("மாணவர் விலை");
-    // Singapore offers English, Chinese and Tamil: a Malay cookie reads in English.
+    // Singapore offers its four official languages: Malay reads in Malay; a language not offered reads in English.
     process.env.MYSENAM_COUNTRY = "SG";
     cookieLang = "ms";
+    expect((await serverT()).locale).toBe("ms");
+    cookieLang = "fr";
     expect((await serverT()).locale).toBe("en");
     expect(receiptLineText(await serverT(), line)).toBe("Student price");
   });
