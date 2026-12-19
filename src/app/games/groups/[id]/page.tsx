@@ -82,7 +82,7 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
         </h1>
         <p className="text-sm text-slate-600">
           {sportLabel(t, group.sport)}
-          {group.area && ` · ${group.area}`} · {t("groups.members", { n: group.members })} · {t("groups.organiser")}: {group.organiserName}
+          {group.area && ` · ${group.area}`} · {t.plural("groups.members", group.members)} · {t("groups.organiser")}: {group.organiserName}
         </p>
         {group.description && <p className="mt-2 text-sm">{group.description}</p>}
         {group.privacy === "public" && group.status === "active" && (
@@ -140,7 +140,8 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
       {/* A member hosting a game for the group: the ordinary way, a game opened from their own booking with this group's roll call (lib/roll-call.ts). */}
       {group.mine?.status === "member" && group.status === "active" && (
         <p className="text-sm text-slate-600" data-testid="organise-group-game">
-          <Link href="/games#open-game" className="font-semibold text-brand-700 underline">
+          {/* The hosting form with this group already chosen for the roll call (B301). */}
+          <Link href={`/games/host?group=${group.id}`} className="font-semibold text-brand-700 underline">
             {t("groups.organiseGame")}
           </Link>{" "}
           {t("groups.organiseHint")}
@@ -182,6 +183,8 @@ export default function GroupPage({ params }: { params: Promise<{ id: string }> 
           {(group.emailInvites ?? []).map((x) => (
             <li key={`email-${x.id}`} className="flex flex-wrap items-center gap-2 text-slate-500" data-testid="email-invite">
               <span>{x.withdrawn ? t("rv7.withdrawnEmail") : t("gi7.invitedEmail")}</span>
+              {/* The address the organiser typed, theirs only (B301): which one this is, and whether it was mistyped. */}
+              {x.address && <span className="break-all font-medium text-slate-700" data-testid="email-invite-address">{x.address}</span>}
               {organiser && !x.withdrawn && (
                 <button
                   onClick={async () => {

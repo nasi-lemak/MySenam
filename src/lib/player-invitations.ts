@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { getDb, withTransaction } from "./db";
 import { errorText, translator, type ErrorCode, type Locale, type Phrase, type Vars } from "./i18n";
 import { abandonUnsent, accountLocale, drainOutbox, enqueue } from "./outbox";
-import { keyedHash } from "./secrets";
+import { keyedHash, seal, unseal } from "./secrets";
 import { blockedBetween } from "./player-safety";
 import type { Refusal } from "./types";
 
@@ -99,31 +99,43 @@ export const EMAIL_INVITES_TODAY = `(SELECT COUNT(*) FROM player_invitations WHE
 export const FROM_EMAIL_INVITATION = (alias: string, target: "game_id" | "group_id") =>
   `EXISTS (SELECT 1 FROM player_invitations i WHERE i.${target} = ${alias}.${target} AND i.used_by = ${alias}.user_id AND i.invited_by = ${alias}.invited_by)`;
 
-/** An invitation by email the host or organiser sees: that one is out, and until when; nothing about who. */
+/**
+ * An invitation by email the host or organiser sees: that one is out, and until when; nothing about who holds the
+ * address, and the address itself only to the account that typed it (B301).
+ */
 export interface EmailInvitation {
   id: number;
   expiresAt: string;
+  /** The address it was sent to, for whoever invited only: never whether an account holds it. */
+  address?: string;
   /** Withdrawn before it was accepted: shown as such until it would have run out. */
   withdrawn?: true;
   /** A friend's invitation that goes with this player's row (its id): joining a game with a friend (lib/games.ts). */
   pairOf?: number;
 }
 
-/** The email invitations out for a game or a group, not yet accepted or run out, and those withdrawn that would not have run out yet. */
-export async function openEmailInvitations(target: { gameId: number } | { groupId: number }): Promise<EmailInvitation[]> {
+/**
+ * The email invitations out for a game or a group, not yet accepted or run out, and those withdrawn that would not
+ * have run out yet; with `viewerId`, the address of each that account sent (B301).
+ */
+export async function openEmailInvitations(target: { gameId: number } | { groupId: number }, viewerId?: number | null): Promise<EmailInvitation[]> {
   const [column, id] = "gameId" in target ? ["game_id", target.gameId] : ["group_id", target.groupId];
   const rows = (await getDb()
     .prepare(
-      `SELECT id, expires_at, revoked_at IS NOT NULL AS withdrawn, pair_player_id FROM player_invitations
+      `SELECT id, expires_at, revoked_at IS NOT NULL AS withdrawn, pair_player_id, CASE WHEN invited_by = ? THEN address_sealed END AS address_sealed FROM player_invitations
         WHERE ${column} = ? AND used_at IS NULL AND (cancelled_at IS NULL OR revoked_at IS NOT NULL) AND expires_at > datetime('now') ORDER BY id`
     )
-    .all(id)) as { id: number; expires_at: string; withdrawn: boolean; pair_player_id: number | null }[];
-  return rows.map((r) => ({
-    id: r.id,
-    expiresAt: r.expires_at,
-    ...(r.withdrawn === true ? { withdrawn: true as const } : {}),
-    ...(r.pair_player_id !== null ? { pairOf: Number(r.pair_player_id) } : {}),
-  }));
+    .all(viewerId ?? 0, id)) as { id: number; expires_at: string; withdrawn: boolean; pair_player_id: number | null; address_sealed: string | null }[];
+  return rows.map((r) => {
+    const address = r.address_sealed ? unseal(r.address_sealed) : null;
+    return {
+      id: r.id,
+      expiresAt: r.expires_at,
+      ...(address ? { address } : {}),
+      ...(r.withdrawn === true ? { withdrawn: true as const } : {}),
+      ...(r.pair_player_id !== null ? { pairOf: Number(r.pair_player_id) } : {}),
+    };
+  });
 }
 
 /** How many email invitations are out for a game, for its limit on invitations waiting for an answer. */
@@ -159,11 +171,12 @@ export async function issueInvitation(input: {
   const db = getDb();
   const [column, id] = "gameId" in input.target ? ["game_id", input.target.gameId] : ["group_id", input.target.groupId];
   await db
-    .prepare(`UPDATE player_invitations SET cancelled_at = datetime('now') WHERE ${column} = ? AND email_hash = ? AND used_at IS NULL AND cancelled_at IS NULL`)
+    .prepare(`UPDATE player_invitations SET cancelled_at = datetime('now'), address_sealed = NULL WHERE ${column} = ? AND email_hash = ? AND used_at IS NULL AND cancelled_at IS NULL`)
     .run(id, emailHash(input.email));
+  // The address, sealed, for the inviter's own list only (B301; migration 0617): accepting checks its hash, never this.
   const made = await db
-    .prepare(`INSERT INTO player_invitations (${column}, invited_by, token_hash, email_hash, expires_at, pair_player_id) VALUES (?, ?, ?, ?, ?, ?)`)
-    .run(id, input.invitedBy, tokenHash(input.token), emailHash(input.email), input.expiresAt, input.pairPlayerId ?? null);
+    .prepare(`INSERT INTO player_invitations (${column}, invited_by, token_hash, email_hash, expires_at, pair_player_id, address_sealed) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, input.invitedBy, tokenHash(input.token), emailHash(input.email), input.expiresAt, input.pairPlayerId ?? null, seal(input.email));
   const locale = await accountLocale(input.invitedBy);
   // The link opens the invitation in the email's language (lib/link-locale.ts).
   const vars = typeof input.vars.link === "string" ? { ...input.vars, link: linkIn(input.vars.link, locale) } : input.vars;
@@ -218,7 +231,7 @@ export async function usableInvitation(user: { id: number; email: string }, toke
 export async function claimInvitation(id: number, userId: number): Promise<boolean> {
   const done = await getDb()
     .prepare(
-      `UPDATE player_invitations SET used_at = datetime('now'), used_by = ?
+      `UPDATE player_invitations SET used_at = datetime('now'), used_by = ?, address_sealed = NULL
         WHERE id = ? AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > datetime('now')`
     )
     .run(userId, id);

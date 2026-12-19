@@ -554,9 +554,10 @@ describe("an organiser withdrawing an emailed invitation to a group", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.withdrawn).toBe(true);
+    // Each with the address the organiser typed, theirs only (B301).
     expect(body.group.emailInvites).toEqual([
-      { id: pending.id, expiresAt: expect.any(String), withdrawn: true },
-      { id: toAccept.id, expiresAt: expect.any(String) },
+      { id: pending.id, expiresAt: expect.any(String), withdrawn: true, address: "rv7-group-nobody@nowhere.my" },
+      { id: toAccept.id, expiresAt: expect.any(String), address: friend.email },
     ]);
     expect(body.group.members).toBe(1);
     const again = await groupPost(organiser, groupId, { action: "withdrawInvitation", invitationId: pending.id });

@@ -218,7 +218,7 @@ export async function groupView(groupId: number, viewerId: number | null): Promi
       )
       .all(groupId)) as { id: number; user_id: number; name: string; role: "organiser" | "member"; status: MemberStatus }[];
     group.roster = rows.map((r) => ({ memberId: r.id, userId: r.user_id, name: firstName(r.name), role: r.role, status: r.status }));
-    if (organiser) group.emailInvites = await openEmailInvitations({ groupId });
+    if (organiser) group.emailInvites = await openEmailInvitations({ groupId }, viewerId);
   }
   return group;
 }

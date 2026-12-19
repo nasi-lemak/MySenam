@@ -1236,13 +1236,17 @@ themselves, because a group is the only way a player under 18 can be invited
 to a game, so it must not be a door anybody can walk through. The organiser
 invites by email, as a host does: the same answer and work whatever the
 address, a single-use link that lasts seven days, and *invited by email* on
-the organiser's roster until it is accepted; the organiser can withdraw one
+the organiser's roster until it is accepted, with the address the organiser
+typed beside it, for them only, so two out can be told apart and a mistyped
+one seen (B301; kept sealed and cleared once accepted or replaced:
+[security](../architecture/security.md)); the organiser can withdraw one
 not yet accepted as a host does (above), under the group's row lock, an
 accepted one being refused with `INVITATION_ACCEPTED_GROUP` (remove the
 member instead). Accepting makes a member, if
 there is room, of a declared adult the organiser has come across or who opted
-in to being invited; anybody else's link is refused like one that cannot be
-used, and a player under 18 asks to join themselves. A public group is
+in to being invited, or of a declared adult at their own confirmed address
+([who may accept](#invitations-links-and-private-games)); a player under 18 is told to ask to join
+themselves. A public group is
 listed; a private one is seen only by its members, not by somebody invited
 by email until they accept. A public, open group's page offers anybody *Share
 on WhatsApp*: its name, sport and area and its page, where others ask to join
@@ -1257,7 +1261,8 @@ filtered list can be shared and comes back with Back, and *All sports* is the
 filter's own first choice. Starting a group asks which sport: none is chosen
 for the organiser (`tests/components/play-community.test.tsx`). A member of an
 active group is offered *Organise a group game* on its page: it leads to
-opening a game from a court they booked on `/games`, with this group's
+opening a game from a court they booked (`/games/host?group=ID`, the group
+already chosen when it is one of theirs), with this group's
 [roll call](#roll-call-for-a-groups-games), the one way a group's game is
 organised; nothing new is booked or paid by the group. The groups a member is
 offered on `/games` (the roll call's group when opening a game, and *Invite a

@@ -1934,6 +1934,15 @@ function OpenOne({
   // The group whose members are each invited and answer in or out (lib/roll-call.ts); "" none.
   const [groupId, setGroupId] = useState("");
   const groups = useMyGroups();
+  // Come from a group's *Organise a group game* (`?group=ID`, B301): chosen once the player's own groups say it is theirs.
+  const wantedGroup = useRef<string | null>(null);
+  useEffect(() => {
+    const wanted = wantedGroup.current;
+    if (wanted && groups.some((x) => String(x.id) === wanted)) {
+      setGroupId(wanted);
+      wantedGroup.current = null;
+    }
+  }, [groups]);
   // The codes of the bookings a game can be opened on now, by the server's own rules (lib/games.ts hostableBookings):
   // a booking split with friends, held until paid or looking for an opponent is not offered. Null until known.
   const [hostable, setHostable] = useState<string[] | null>(null);
@@ -1969,6 +1978,8 @@ function OpenOne({
     const params = new URLSearchParams(window.location.search);
     const named = params.get("booking");
     if (named) setCode(named.toUpperCase());
+    const group = params.get("group");
+    if (group && /^[1-9][0-9]{0,9}$/.test(group)) wantedGroup.current = group;
     if (named && params.get("groupPlan") === "1") {
       setPlanBooking(named.toUpperCase());
       setVisibility("private");

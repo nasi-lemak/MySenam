@@ -13,7 +13,7 @@ import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/l
 import { getDb, transactionStats } from "../src/lib/db";
 import { decide, gameForViewer, gamePlayers, INVITES_PER_DAY, inviteByEmail, invitesToday, myGames, openGame, setPlayerLevel } from "../src/lib/games";
 import { createGroup, decideMember, groupView, inviteToGroup, joinGroup } from "../src/lib/groups";
-import { acceptPlayerInvitation } from "../src/lib/player-invitations";
+import { acceptPlayerInvitation, openEmailInvitations } from "../src/lib/player-invitations";
 import { blockPlayer } from "../src/lib/player-safety";
 import { playerProfile, saveProfile } from "../src/lib/player-profiles";
 import { resetRateLimits } from "../src/lib/rate-limit";
@@ -479,6 +479,34 @@ describe("inviting to a group by email", () => {
     // Now on the roster by first name, as members are.
     expect((await groupView(id, organiser.id))?.roster?.map((r) => r.userId)).toContain(willing.id);
     expect((await groupView(id, organiser.id))?.emailInvites).toHaveLength(2);
+  });
+
+  it("shows the organiser the address they typed, sealed at rest, to nobody else, and forgets it once accepted (B301)", async () => {
+    const organiser = await person({ adult: true });
+    const made = await createGroup(organiser.id, { name: "Address gi7", sport, capacity: 5 });
+    if (!made.ok) throw new Error(made.error);
+    const id = made.group.id;
+    const willing = await person({ adult: true, invitable: true });
+    await inviteToGroup(organiser.id, id, willing.email);
+    await inviteToGroup(organiser.id, id, "Typo-Address@nowhere.my");
+    const view = (await groupView(id, organiser.id))!;
+    expect(view.emailInvites?.map((x) => x.address)).toEqual([willing.email, "Typo-Address@nowhere.my"]);
+    // The route the organiser's page reads carries it; nothing else about who holds the address.
+    const res = await groupRoute.GET(req(`http://localhost/api/groups/${id}`, "GET", organiser.cookie), params(id));
+    const seen = JSON.stringify(await res.json());
+    expect(seen).toContain("Typo-Address@nowhere.my");
+    expect(seen).not.toContain(willing.name.split(" ")[0]);
+    // Anybody else asking for the same list gets no address.
+    expect((await openEmailInvitations({ groupId: id }, willing.id)).every((x) => x.address === undefined)).toBe(true);
+    expect((await openEmailInvitations({ groupId: id })).every((x) => x.address === undefined)).toBe(true);
+    const kept = JSON.stringify(await getDb().prepare("SELECT * FROM player_invitations WHERE group_id = ?").all(id));
+    expect(kept.toLowerCase()).not.toContain("nowhere.my");
+    expect(kept).not.toContain(willing.email);
+    // Accepted: the member is on the roster under their name, and the address is no longer kept.
+    expect((await accept(willing, await tokenFor(willing.email))).status).toBe(200);
+    const used = (await getDb().prepare("SELECT address_sealed FROM player_invitations WHERE group_id = ? AND used_at IS NOT NULL").get(id)) as { address_sealed: string | null };
+    expect(used.address_sealed).toBeNull();
+    expect((await groupView(id, organiser.id))?.emailInvites?.map((x) => x.address)).toEqual(["Typo-Address@nowhere.my"]);
   });
 
   it("is not spent on a full group", async () => {

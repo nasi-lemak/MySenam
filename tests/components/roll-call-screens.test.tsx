@@ -250,6 +250,27 @@ describe("opening a game with a group", () => {
     expect(asked.every((u) => u === "/api/groups?mine=1")).toBe(true);
   });
 
+  it("has the group chosen when come from its *Organise a group game*, only a group the player is in (B301)", async () => {
+    routes["/api/my/bookings"] = { body: { bookings } };
+    routes["/api/games/hostable"] = { body: { codes: bookings.map((b) => b.code) } };
+    routes["POST /api/games"] = { body: { ok: true } };
+    window.history.replaceState(null, "", "/games/host?group=7");
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect((screen.getByLabelText(/^Invite a group/) as HTMLSelectElement).value).toBe("7");
+    expect(screen.getByText("Each member is invited and answers I'm in or I'm out.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Find players" }));
+    });
+    expect(posts("/api/games")[0].body).toMatchObject({ bookingCode: "MS-OPEN1", groupId: 7 });
+    cleanup();
+    // A group the player is not a member of is not chosen.
+    window.history.replaceState(null, "", "/games/host?group=9");
+    render(<GamesPage hostOnly />);
+    await settle();
+    expect((screen.getByLabelText(/^Invite a group/) as HTMLSelectElement).value).toBe("");
+  });
+
   it("asks nothing about groups of a player in none", async () => {
     routes["/api/groups"] = { body: { groups: [] } };
     routes["/api/my/bookings"] = { body: { bookings } };

@@ -267,7 +267,11 @@ not stop it, so the answer itself must say nothing:
   group and to the account signed in with that address, and runs out (48
   hours or the game's start; 7 days for a group). The host or organiser sees
   *invited by email* until it is accepted, never a name, an account or
-  whether they opted in. Who may accept is decided on acceptance: the rules on
+  whether they opted in; a group's organiser also sees the address they
+  typed, and only the account that sent it does (B301): it is kept sealed
+  (`seal`, the key outside the database), never used to look anybody up or
+  to accept (the hash is), and cleared once accepted or replaced, the row
+  going two days after it runs out (`tests/player-invitations.test.ts`). Who may accept is decided on acceptance: the rules on
   who may be invited ([ADR 0016](decisions/0016-matchmaking-on-open-games.md)),
   or a declared adult at their own confirmed address
   ([ADR 0119](decisions/0119-accepting-an-invitation-sent-to-your-own-address-is-agreement.md)).

@@ -137,7 +137,7 @@ export default function GroupsPage() {
               </Link>
               <span className="text-slate-500">
                 {sportLabel(t, g.sport)}
-                {g.area && ` · ${g.area}`} · {t("groups.members", { n: g.members })}
+                {g.area && ` · ${g.area}`} · {t.plural("groups.members", g.members)}
                 {g.privacy === "private" && ` · ${t("games.private")}`}
                 {g.mine?.status === "member" && ` · ${g.mine.role === "organiser" ? t("groups.organiser") : t("groups.member")}`}
               </span>
