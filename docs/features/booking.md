@@ -1173,7 +1173,15 @@ until 6:45 PM while you pay online* with the button to pay (by the booking's
 own link, [below](#links-that-open-a-booking)); booked outright, payable at
 the counter, or online where the venue takes it. It never says "payable at the
 counter" for a booking that will be let go. It links back to the venue and to
-My Booking. The offer's message itself is unchanged (its WhatsApp template is
+My Booking (and, where the offer's details could not be read, on to finding a
+court or class). A claim that does not go through says *Offer unavailable*, with
+no *Claim my place*, only where the offer itself is gone: run out or not this
+link's (`OFFER_EXPIRED`, `OFFER_INVALID`), or gone when asked again after the
+claim's refusal (the place taken meanwhile, or the entry no longer able to have
+it, which puts the entry back or passes the place on). Anything else (no answer,
+too many tries, a rule the claim met) keeps the offer, with the reason under
+*Claim my place* to try again (`tests/components/q8a-customer-flows.test.tsx`).
+The offer's message itself is unchanged (its WhatsApp template is
 fixed), so the page is where the hold is said.
 
 A live offer **holds the place**: it is a claim on the court that lapses with
@@ -1499,6 +1507,16 @@ kept, keep their own words (`tests/cancel-words.test.ts`, `tests/account-summary
 `tests/components/account-hub.test.tsx`, `tests/components/q8a-customer-flows.test.tsx`). Once cancelled, a paid booking's total no longer reads
 *✓ paid*: it reads *paid, refunded*, *paid, refund owed*, *paid, kept by the venue* or *paid, booking cancelled*, as the app
 knows it (`src/lib/cancel-words.ts`).
+
+The preview refuses exactly what the cancellation would refuse, by the same check (`customerCancelCheck` in
+`src/lib/store.ts`, which `customerCancel` itself asks): already cancelled, hired kit still out, arrived, past the cutoff
+on terms that allow no late cancelling (`CANCEL_CUTOFF`, *Bookings can only be cancelled at least 48 hours before they
+start. Please call the venue.*), or started (`CANCEL_STARTED`). Refused, *My Booking* says why beside where the cancel button
+was, with the venue's number (`VenueContact`), and the account page says it on the booking's card; neither shows a dialog
+that promises a refund the cancellation would then refuse (`tests/customer-cancel-counter-owed.test.ts`,
+`tests/components/my-booking-actions.test.tsx`). A booking that has started or ended (opened from the history list, say)
+offers no *Change date or time*, no taking somebody off and no cancel: one under way says it can no longer be changed or
+cancelled here.
 
 A customer cancelling a booking they paid at the counter gets a credit note, and the money is written down as **owed back at the
 counter** (less the venue's late share, on the terms the booking was sold on) until a member of staff hands it over: the credit note is the record
@@ -2620,7 +2638,7 @@ The confirmation's email and text message say the same (`msg.confirmedLink`,
 `msg.seriesLink`); WhatsApp keeps the template Meta approved
 ([templates](../integrations/whatsapp-templates.md)). A weekly booking's calendar file
 holds every session, each with its code. Joined to a waiting list, a signed-in
-customer is shown the way to their lists on the account page.
+customer is shown the way straight to their lists on My Booking (`/my-booking#waitlist`).
 
 ## Finding your booking
 
@@ -2639,13 +2657,18 @@ and *Show fewer* when there are more. The full authorised list already came
 with the server response; expanding it does not fetch it again. Returning
 from a booking detail preserves the open/expanded history view. Each opens on the
 same page, by its own code and the number it was booked with, with everything
-the page offers, and *All my bookings* goes back to the list. *Find a booking by
+the page offers, as a step of its own in the browser's history: the browser's
+Back, or *All my bookings*, goes back to the list, and Forward opens the booking
+again (only its code is kept in the history entry, never the phone). *Find a booking by
 its code* stays, folded, for one the account does not hold (made at the counter
 under another number, or under another address). Signed out, the page asks for
 the code and phone and shows the venue contact and the ways to
 [get the booking's link again](#getting-a-bookings-link-again): by email to the
 address on the booking, from the venue's counter, or, signed in with a checked
-number, *Add it to my account*. Signing in lists the bookings made
+number, *Add it to my account*. Its *Sign in* link comes back to the page as it
+is, the booking open by its own link, as the header's does (`signInHref` in
+`src/components/AuthNav.tsx`; the sign-in page goes on only to a page on this
+site, `src/lib/safe-path.ts`). Signing in lists the bookings made
 with the account, under the email address it confirmed, claimed by its checked
 number, or made by the venue for its children through its own relationship to
 them ([below](#bookings-on-the-account); a number that merely matches never ties a
@@ -2654,6 +2677,11 @@ booking to an account). The account's list comes with the page
 nothing of its own as it opens (`src/components/MyBookingsList.tsx`;
 `tests/components/q8a-customer-flows.test.tsx`,
 `tests/components/requests-on-load.test.tsx`).
+
+**One booking, what to do first.** On a booking still to pay that can be paid online (held until paid above all), paying
+(and splitting the cost) comes directly under its status and hold notice, before its details, the way in, help and the
+rest. *Book again* is offered for what was played or cancelled, not for a booking still to come; *Change date or time* and
+*Cancel* only before it starts ([cancellation](#cancellation-and-no-shows); `tests/components/my-booking-actions.test.tsx`).
 
 **On a guest's own phone.** Signed out, *Booked on this phone* lists the
 bookings still to come that this device made (a court, a class place) or opened

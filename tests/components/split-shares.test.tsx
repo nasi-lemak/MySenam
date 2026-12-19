@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 
 import { SplitCost, SplitPay } from "../../src/components/SplitCost";
 import { LevelHint } from "../../src/components/LevelHint";
+import { LanguageProvider } from "../../src/components/Language";
 
 /**
  * The booker's side of a split (components/SplitCost.tsx): a split made before comes back with its link and who has
@@ -110,6 +111,41 @@ describe("a friend paying a share", () => {
   it("is told the booker sees the name they give, not their number or email", () => {
     render(<SplitPay token="abcdefghijklmnopqr" />);
     expect(screen.getByText("Whoever sent you this link sees the name you give here, not your number or email.")).toBeTruthy();
+  });
+
+  it("sees each field's label in sight, not only as a placeholder that goes once typed in", () => {
+    const { container } = render(<SplitPay token="abcdefghijklmnopqr" />);
+    for (const [label, type] of [["Name", "text"], ["Phone", "tel"], ["Email (optional)", "email"]] as const) {
+      const input = screen.getByLabelText(label) as HTMLInputElement;
+      expect(input.closest("label")?.textContent).toContain(label);
+      expect(input.type).toBe(type);
+      expect(input.getAttribute("aria-label")).toBeNull();
+    }
+    expect(container.querySelectorAll("input[aria-label]")).toHaveLength(0);
+  });
+
+  it("is told why a share cannot be paid in their own language, by the refusal's code", async () => {
+    replies["/api/split/abcdefghijklmnopqr/pay"] = { status: 409, body: { error: "Every share is paid already.", code: "SPLIT_FULL" } };
+    render(
+      <LanguageProvider locale="ms">
+        <SplitPay token="abcdefghijklmnopqr" />
+      </LanguageProvider>
+    );
+    fireEvent.change(screen.getByLabelText("Nama"), { target: { value: "Siti Aminah" } });
+    fireEvent.change(screen.getByLabelText("Telefon"), { target: { value: "0123334444" } });
+    await act(async () => void fireEvent.submit(screen.getByRole("button", { name: "Bayar bahagian saya" }).closest("form")!));
+    await settle();
+    expect(screen.getByTestId("split-pay-error").textContent).toBe("Semua bahagian sudah dibayar.");
+  });
+
+  it("refused with no reason given, is told the payment page could not be opened, never a blank", async () => {
+    replies["/api/split/abcdefghijklmnopqr/pay"] = { status: 409, body: {} };
+    render(<SplitPay token="abcdefghijklmnopqr" />);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Siti Aminah" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "0123334444" } });
+    await act(async () => void fireEvent.submit(screen.getByRole("button", { name: "Pay my share" }).closest("form")!));
+    await settle();
+    expect(screen.getByTestId("split-pay-error").textContent).toBe("The payment page could not be opened.");
   });
 });
 

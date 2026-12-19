@@ -19,7 +19,9 @@ on a message arriving. Messages are the copy they keep:
   email, with the booking attached as a calendar invite (each week of a
   series, and a reminder an hour before), so it is in their diary in a tap.
   It costs next to nothing. The booking form asks for the address as *Email
-  (for your code + calendar)*.
+  (to get your booking link back if lost, and for your calendar)*: the link
+  is emailed again only to the address on the booking
+  ([getting a booking's link again](../features/booking.md#getting-a-bookings-link-again)).
   The confirmation says its link opens the booking itself, and that without
   it the booking is found on *My Booking* by its code and phone number
   (`msg.confirmedLink`); on WhatsApp the approved template keeps its own

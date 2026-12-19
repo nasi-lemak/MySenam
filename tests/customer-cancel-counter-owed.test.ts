@@ -339,6 +339,55 @@ describe("what a customer is told before cancelling on My Booking (round 11's fo
   });
 });
 
+describe("a cancellation the customer may not make is refused by the preview too, never offered as a confirm", () => {
+  it("late, with no late cancelling on the terms it was sold on: the preview refuses it in the cancellation's own words, by link and by account", async () => {
+    const v = await createVenue({ name: "Strict Hall", area: "Ipoh", address: "x", phone: "0355550205", openMin: at(7), closeMin: at(23) });
+    if (!v.ok) throw new Error("venue");
+    // A 48-hour cutoff and late cancelling off: tomorrow is past it.
+    expect((await updateVenue(v.venue.id, { cancelCutoffHours: 48 })).ok).toBe(true);
+    const c = await createCourt({ venueId: v.venue.id, name: "Strict", sport: "badminton", offPeakRate: 20, peakRate: 20 });
+    if (!c.ok) throw new Error(c.error);
+    const owner = await user();
+    const ph = owner.phone;
+    const made = await createBooking({ courtId: c.court.id, date: addDays(today(), 1), hours: [10], name: "Siti", phone: ph, email: "siti@cc.test", userId: owner.id });
+    if (!made.ok) throw new Error(JSON.stringify(made));
+
+    const seen = await previewCustomerCancel(made.booking.code, ph);
+    expect(seen).toMatchObject({ ok: false, code: "CANCEL_CUTOFF", vars: { n: 48 } });
+    if (seen.ok) throw new Error("previewed");
+    expect(seen.error).toBe("Bookings can only be cancelled at least 48 hours before they start. Please call the venue.");
+    // The cancellation itself refuses it in the same words, with the same code.
+    const done = await cancelBooking(made.booking.code, ph);
+    expect(done).toEqual(seen);
+    // Through the routes, by link and by account: refused the same, nothing cancelled.
+    const token = bookingLinkToken(made.booking.code, made.booking.date);
+    const byLink = await post(cancelRoute, "/api/bookings/cancel", null, { code: made.booking.code, phone: ph, token, preview: true });
+    expect(byLink.status).toBeGreaterThanOrEqual(400);
+    expect(await byLink.json()).toMatchObject({ code: "CANCEL_CUTOFF", error: seen.error });
+    const byAccount = await post(myCancelRoute, "/api/my/bookings/cancel", owner.cookie, { bookingId: made.booking.id, preview: true });
+    expect(byAccount.status).toBeGreaterThanOrEqual(400);
+    expect(await byAccount.json()).toMatchObject({ code: "CANCEL_CUTOFF", error: seen.error });
+    expect(await cancelUserBooking(owner.id, made.booking.id)).toEqual(seen);
+    expect(await status(made.booking.id)).toBe("confirmed");
+  });
+
+  it("once it has started, both refuse it as started, even where late cancelling is allowed", async () => {
+    const s = slot();
+    const ph = phone();
+    // Late Hall keeps 25% of a late cancellation, but never once the booking has begun.
+    const made = await createBooking({ courtId: lateCourt, date: s.date, hours: [s.hour], name: "Raj", phone: ph, email: "raj@cc.test" });
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Ten minutes into it, in the venue's own time (Kuala Lumpur, UTC+8).
+    vi.setSystemTime(new Date(`${s.date}T${String(s.hour).padStart(2, "0")}:10:00+08:00`));
+    const seen = await previewCustomerCancel(made.booking.code, ph);
+    expect(seen).toMatchObject({ ok: false, code: "CANCEL_STARTED" });
+    expect(await cancelBooking(made.booking.code, ph)).toEqual(seen);
+    vi.useRealTimers();
+    expect(await status(made.booking.id)).toBe("confirmed");
+  });
+});
+
 describe("the customer is told honestly", () => {
   it("the cancel route says the venue will return the money at the counter, and the message the same; the obligation records it was told", async () => {
     const b = await paidAtCounter({}, "cash");

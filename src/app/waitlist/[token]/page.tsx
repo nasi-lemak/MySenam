@@ -42,7 +42,10 @@ export default function ClaimPage({ params }: { params: Promise<{ token: string 
   const t = useT();
   const [offer, setOffer] = useState<OfferView | null>(null);
   const [result, setResult] = useState<Claimed | null>(null);
+  // The offer is gone (run out, not this link, or the place taken): said instead of the offer.
   const [error, setError] = useState<string | null>(null);
+  // A claim that did not go through while the offer still stands (a hiccup, a rule the claim met): said under Claim, to try again.
+  const [claimError, setClaimError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The venue's waiver, asked here where the place is booked: its venue, once the claim says one is needed.
   const [waiverVenue, setWaiverVenue] = useState<{ id: number; name: string } | null>(null);
@@ -67,9 +70,26 @@ export default function ClaimPage({ params }: { params: Promise<{ token: string 
     };
   }, [token, t]);
 
+  /**
+   * Whether the offer still stands after a claim was refused, asked afresh: false only where the offer itself is refused
+   * as run out or not this link's (the claim gives the place to the next, or puts the entry back to wait, when the place
+   * was taken meanwhile or the entry may no longer have it). Anything else (no answer, too many tries) leaves it standing.
+   */
+  const offerStands = useCallback(async (): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/waitlist/claim?token=${encodeURIComponent(token)}`, { cache: "no-store" });
+      const data = await readJson(res).catch(() => null);
+      if (res.ok && data?.offer) setOffer(data.offer);
+      return !(data?.code === "OFFER_EXPIRED" || data?.code === "OFFER_INVALID");
+    } catch {
+      return true;
+    }
+  }, [token]);
+
   const claim = useCallback(async () => {
     setBusy(true);
     setError(null);
+    setClaimError(null);
     try {
       const res = await fetch("/api/waitlist/claim", {
         method: "POST",
@@ -82,7 +102,18 @@ export default function ClaimPage({ params }: { params: Promise<{ token: string 
         setWaiverVenue({ id: data.vars.venueId, name: typeof data.vars.venue === "string" ? data.vars.venue : "" });
         return;
       }
-      if (!res.ok) throw new Error(translateError(t, data) || t("claim.failed"));
+      if (!res.ok) {
+        const message = translateError(t, data) || t("claim.failed");
+        const gone = data?.code === "OFFER_EXPIRED" || data?.code === "OFFER_INVALID" || (res.status < 500 && !(await offerStands()));
+        if (gone) {
+          setError(message);
+          announce(`${t("claim.goneTitle")} ${message}`);
+        } else {
+          setClaimError(message);
+          announce(message);
+        }
+        return;
+      }
       setResult(data);
       // The place is theirs (or held until paid): said as the heading and its first line say it.
       const won = data as Claimed;
@@ -91,14 +122,14 @@ export default function ClaimPage({ params }: { params: Promise<{ token: string 
           .filter(Boolean)
           .join(" ")
       );
-    } catch (err) {
-      const message = err instanceof Error ? err.message : t("claim.failed");
-      setError(message);
-      announce(`${t("claim.goneTitle")} ${message}`);
+    } catch {
+      // No answer: the offer is as it was, to claim again.
+      setClaimError(t("claim.failed"));
+      announce(t("claim.failed"));
     } finally {
       setBusy(false);
     }
-  }, [token, t, agreeWaiver]);
+  }, [token, t, agreeWaiver, offerStands]);
 
   const venueId = result?.venue?.id ?? offer?.venue.id ?? null;
   const unpaid = result ? result.bookings.filter((b) => b.paymentStatus === "unpaid" && b.totalPrice > 0) : [];
@@ -236,11 +267,17 @@ export default function ClaimPage({ params }: { params: Promise<{ token: string 
             >
               {busy ? t("claim.working") : t("claim.button")}
             </button>
+            {claimError && (
+              // Said to a screen reader once, by the announcement the claim makes (components/ui/Announcer.tsx), not again as an alert.
+              <p className="mt-2 text-sm text-red-600" data-testid="claim-error">
+                {claimError}
+              </p>
+            )}
             <DeclineOffer token={token} disabled={busy} onDeclined={() => setDeclined(true)} />
           </>
         )}
-        {/* Back to the venue the offer is at; the classes list where it is not known. */}
-        <Link href={venueId ? `/venue/${venueId}` : "/classes"} className="mt-5 block text-sm font-medium text-brand-700 underline">
+        {/* Back to the venue the offer is at; where it is not known (a court's offer or a class's), to finding somewhere to play. */}
+        <Link href={venueId ? `/venue/${venueId}` : "/"} className="mt-5 block text-sm font-medium text-brand-700 underline">
           {venueId ? t("q8a.claim.toVenue") : t("claim.back")}
         </Link>
       </div>

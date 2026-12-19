@@ -20,6 +20,7 @@ import { receiptPath } from "@/lib/receipts";
 import { voucherOfPayment, voucherPath } from "@/lib/vouchers";
 import { coachDifferences } from "@/lib/lesson-coaches";
 import { purchaseById } from "@/lib/addon-purchases";
+import { splitPath } from "@/lib/splits";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +81,12 @@ export default async function PaymentReturnPage({
     (settled.settlementIssue === "hold_lapsed"
       ? settled.refundOwed + settled.refunded >= settled.amount - 0.005
       : settled.settlementIssue !== "overpaid" && settled.settlementIssue !== "short_after_settled"));
+  // A tournament entry fee, a league's, a share of a game or of a friend's booking: back to that one, whatever became of the
+  // payment, where it is still known; else the list. Never to My Booking, which is the booker's.
+  const paidFor = payment && FOR_SOMETHING.includes(payment.purpose) ? await whatItWasFor(payment.id) : {};
+  // A share of a friend's booking (lib/splits.ts): its own page, by its link; the venue's page where that is gone.
+  const splitBack = paidFor.split ? splitPath(paidFor.split) : payment?.venueId ? `/venue/${payment.venueId}` : "/";
+
   if (settled && notApplied) {
     const lapsed = settled.settlementIssue === "hold_lapsed";
     const owed = owedWhole && !convertedFullRefund;
@@ -93,10 +100,10 @@ export default async function PaymentReturnPage({
             <div className="mt-4 rounded-xl bg-slate-50 py-3 font-mono text-xl font-bold tracking-widest text-slate-700">{settled.bookingCodes.join(", ")}</div>
           )}
           <Link
-            href={settled.bookingCodes.length > 0 ? await myBookingLink(settled.bookingCodes) : "/my-booking"}
+            href={settled.purpose === "split" ? splitBack : settled.bookingCodes.length > 0 ? await myBookingLink(settled.bookingCodes) : "/my-booking"}
             className="mt-5 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
           >
-            {t("pay.toMyBooking")}
+            {settled.purpose === "split" ? t(paidFor.split ? "pret.splitBack" : "pso.back") : t("pay.toMyBooking")}
           </Link>
         </div>
       </div>
@@ -127,9 +134,6 @@ export default async function PaymentReturnPage({
         </div>
       </div>
     );
-
-  // A tournament entry fee, a league's or a share of a game: back to that one, where it is still known; else the list.
-  const paidFor = payment?.status === "paid" && ["entry", "league", "share"].includes(payment.purpose) ? await whatItWasFor(payment.id) : {};
 
   // A tournament entry fee.
   if (payment?.purpose === "entry" && payment.status === "paid")
@@ -187,6 +191,79 @@ export default async function PaymentReturnPage({
         </div>
       </div>
     );
+
+  // A share of a friend's booking (lib/splits.ts), which has no booking of the payer's to show: paid, counted towards it; paid
+  // after every share was taken or the booking went, owed back; or not paid, to try again from the same share page.
+  if (payment?.purpose === "split") {
+    const counted = payment.status === "paid" && payment.refundOwed + payment.refunded <= 0;
+    const owedBack = payment.status === "paid" && !counted;
+    const notPaid = !counted && !owedBack && !!result && !result.paid;
+    const unknown = !counted && !owedBack && !notPaid;
+    // Not paid: the share page again, to pay from; otherwise the share page, to see who has paid.
+    const back = !paidFor.split ? t("pso.back") : notPaid ? t("pret.splitTryAgain") : t("pret.splitBack");
+    return (
+      <div className="mx-auto max-w-sm">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm" data-testid="split-return">
+          <div className="text-4xl">{counted ? "✅" : owedBack ? "↩️" : outcomeIcon(result)}</div>
+          <h1 className="mt-2 text-xl font-bold">
+            {counted ? t("pay.shareTitle") : owedBack ? t("hd1.pay.owedTitle") : notPaid ? t("pay.notPaidTitle") : t("pay.unknownTitle")}
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            {counted
+              ? t("pay.shareBody", { amount: payment.amount })
+              : owedBack
+                ? t("hd1.pay.owedBody", { amount: money(payment.amount) })
+                : notPaid
+                  ? t("pret.notPaid.split")
+                  : t("pret.unknownBody")}
+          </p>
+          {counted && receiptLink}
+          {unknown && <CheckAgain query={query} label={t("cf1.pay.checkAgain")} />}
+          <Link
+            href={splitBack}
+            className={`mt-5 inline-block w-full rounded-lg py-2.5 font-semibold ${
+              unknown ? "border border-brand-600 text-brand-700 hover:bg-brand-50" : "bg-brand-600 text-white hover:bg-brand-700"
+            }`}
+            data-testid="split-back"
+          >
+            {back}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // A tournament entry fee, a league's or a share of a game not paid, or not heard yet: said in its own words, and back to
+  // what it was for (to try again there), never the booking wording and My Booking.
+  if (payment && (payment.purpose === "entry" || payment.purpose === "league" || payment.purpose === "share") && payment.status !== "paid") {
+    const notPaid = !!result && !result.paid;
+    const [href, known, list] =
+      payment.purpose === "entry"
+        ? [paidFor.tournament ? `/tournaments/${paidFor.tournament}` : "/tournaments", "cf1.pay.entryBack", "pay.entryBack"] as const
+        : payment.purpose === "league"
+          ? [paidFor.league ? `/leagues/${paidFor.league}` : "/leagues", "cf1.pay.leagueBack", "pay.leagueBack"] as const
+          : [paidFor.game ? `/games?game=${paidFor.game}` : "/games", "cf1.pay.shareBack", "pay.shareBack"] as const;
+    const found = payment.purpose === "entry" ? paidFor.tournament : payment.purpose === "league" ? paidFor.league : paidFor.game;
+    return (
+      <div className="mx-auto max-w-sm">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm" data-testid="other-return">
+          <div className="text-4xl">{outcomeIcon(result)}</div>
+          <h1 className="mt-2 text-xl font-bold">{notPaid ? t("pay.notPaidTitle") : t("pay.unknownTitle")}</h1>
+          <p className="mt-2 text-sm text-slate-600">{notPaid ? t(`pret.notPaid.${payment.purpose}`) : t("pret.unknownBody")}</p>
+          {!notPaid && <CheckAgain query={query} label={t("cf1.pay.checkAgain")} />}
+          <Link
+            href={href}
+            className={`mt-5 inline-block w-full rounded-lg py-2.5 font-semibold ${
+              notPaid ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-brand-600 text-brand-700 hover:bg-brand-50"
+            }`}
+            data-testid="other-back"
+          >
+            {t(found ? known : list)}
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   // A membership fee: the membership it made, or why there is none.
   if (payment?.purpose === "membership") {
@@ -524,16 +601,7 @@ export default async function PaymentReturnPage({
             {t("again.button")}
           </Link>
         )}
-        {/* Not heard yet: the same address again, which asks for the gateway's answer afresh. */}
-        {outcome === "unknown" && (
-          <a
-            href={`/payments/return${query.size > 0 ? `?${query.toString()}` : ""}`}
-            className="mt-4 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
-            data-testid="check-again"
-          >
-            {t("cf1.pay.checkAgain")}
-          </a>
-        )}
+        {outcome === "unknown" && <CheckAgain query={query} label={t("cf1.pay.checkAgain")} />}
         {outcome === "notPaid" && toPay.length > 0 && due > 0 && (
           <div data-testid="pay-again">
             <p className="mt-4 text-sm font-semibold text-slate-700">{t("q8a.pay.again")}</p>
@@ -555,26 +623,43 @@ export default async function PaymentReturnPage({
   );
 }
 
+/** What an entry, league, share or split payment was for (`whatItWasFor`): each goes back there, not to My Booking. */
+const FOR_SOMETHING: readonly string[] = ["entry", "league", "share", "split"];
+
+/** Not heard yet: the same address again, which asks for the gateway's answer afresh. */
+function CheckAgain({ query, label }: { query: URLSearchParams; label: string }) {
+  return (
+    <a
+      href={`/payments/return${query.size > 0 ? `?${query.toString()}` : ""}`}
+      className="mt-4 inline-block w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700"
+      data-testid="check-again"
+    >
+      {label}
+    </a>
+  );
+}
+
 /** My Booking, opened on the first of these bookings by its signed link (lib/booking-access.ts); the bare page if none is found. */
 async function myBookingLink(codes: string[]): Promise<string> {
   const first = codes[0] ? await findBookingByCode(codes[0]) : null;
   return first ? bookingLinkPath(first.code, first.date) : "/my-booking";
 }
 
-/** The tournament, league or game a paid entry fee, league fee or share was for, where its row is still there. */
-async function whatItWasFor(paymentId: number): Promise<{ tournament?: number; league?: number; game?: number }> {
+/** The tournament, league, game or friend's booking (its split's link token) a fee or share was for, where its row is still there. */
+async function whatItWasFor(paymentId: number): Promise<{ tournament?: number; league?: number; game?: number; split?: string }> {
   const row = (await getDb()
     .prepare(
-      `SELECT te.tournament_id AS tournament, ls.league_id AS league, gp.game_id AS game
+      `SELECT te.tournament_id AS tournament, ls.league_id AS league, gp.game_id AS game, bs.token AS split
          FROM online_payments p
          LEFT JOIN tournament_entries te ON te.id = p.tournament_entry_id
          LEFT JOIN league_places lp ON lp.id = p.league_place_id
          LEFT JOIN league_seasons ls ON ls.id = lp.season_id
          LEFT JOIN open_game_players gp ON gp.id = p.game_player_id
+         LEFT JOIN booking_splits bs ON bs.id = p.split_id
         WHERE p.id = ?`
     )
-    .get(paymentId)) as { tournament: number | null; league: number | null; game: number | null } | undefined;
-  return { tournament: row?.tournament ?? undefined, league: row?.league ?? undefined, game: row?.game ?? undefined };
+    .get(paymentId)) as { tournament: number | null; league: number | null; game: number | null; split: string | null } | undefined;
+  return { tournament: row?.tournament ?? undefined, league: row?.league ?? undefined, game: row?.game ?? undefined, split: row?.split ?? undefined };
 }
 
 /**

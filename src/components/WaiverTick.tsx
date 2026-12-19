@@ -11,7 +11,9 @@ import { useT } from "@/components/Language";
  * signed-in account that of itself and the people it manages, by a number it
  * has proved (`/api/venues/[id]/waiver`), never anybody else, so a stranger is
  * still shown the box. `self` is whether the account takes part itself;
- * `people` the people it manages who do.
+ * `people` the people it manages who do. `asked`: the page already knows the
+ * box is needed (the door's check-in says so, lib/entries.ts), so it is shown
+ * without asking again, and never missing where the page waits for it.
  */
 export default function WaiverTick({
   venueId,
@@ -20,6 +22,7 @@ export default function WaiverTick({
   onChange,
   self = true,
   people = [],
+  asked = false,
 }: {
   venueId: number;
   venueName: string;
@@ -27,21 +30,24 @@ export default function WaiverTick({
   onChange: (v: boolean) => void;
   self?: boolean;
   people?: number[];
+  asked?: boolean;
 }) {
   const t = useT();
-  const [asks, setAsks] = useState(false);
+  const [found, setFound] = useState(false);
+  const asks = asked || found;
   const who = `self=${self ? 1 : 0}${people.length > 0 ? `&people=${people.join(",")}` : ""}`;
 
   useEffect(() => {
+    if (asked) return;
     let live = true;
     fetch(`/api/venues/${venueId}/waiver?${who}`, { cache: "no-store" })
       .then((res) => (res.ok ? readJson(res) : null))
-      .then((data) => live && setAsks(!!data?.waiver && data.agreed !== true))
+      .then((data) => live && setFound(!!data?.waiver && data.agreed !== true))
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [venueId, who]);
+  }, [venueId, who, asked]);
 
   if (!asks) return null;
   return (

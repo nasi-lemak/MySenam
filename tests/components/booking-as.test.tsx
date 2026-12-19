@@ -96,7 +96,7 @@ describe("the booking form, signed in", () => {
     const form = await openForm();
     await act(async () => fireEvent.click(within(form).getByRole("button", { name: "Change details" })));
     expect(within(form).queryByTestId("booking-as")).toBeNull();
-    expect([value(form, "Name"), value(form, "Phone"), value(form, "Email (for your code + calendar)")]).toEqual([ME.name, ME.phone, ME.email]);
+    expect([value(form, "Name"), value(form, "Phone"), value(form, "Email (to get your booking link back if lost, and for your calendar)")]).toEqual([ME.name, ME.phone, ME.email]);
     expect(document.activeElement).toBe(within(form).getByLabelText("Name"));
     fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Aisyah's sister" } });
     fireEvent.change(within(form).getByLabelText("Phone"), { target: { value: "0198765432" } });
@@ -143,7 +143,7 @@ describe("the booking form, signed out", () => {
     rememberGuest({ name: "Mei Ling", phone: "0198765432", email: "mei@example.my" });
     atCounter = true;
     const form = await openForm();
-    expect([value(form, "Name"), value(form, "Phone"), value(form, "Email (for your code + calendar)")]).toEqual(["", "", ""]);
+    expect([value(form, "Name"), value(form, "Phone"), value(form, "Email (to get your booking link back if lost, and for your calendar)")]).toEqual(["", "", ""]);
     expect(window.localStorage.getItem("mysenam.guest")).toBeNull();
     // Nor does the browser offer the staff member's own details: a number pad, and no autofill.
     const phone = within(form).getByLabelText("Phone") as HTMLInputElement;

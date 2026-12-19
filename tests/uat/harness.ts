@@ -420,7 +420,7 @@ export async function fillContact(
   }
   await name.fill(c.name);
   await scope.getByLabel("Phone", { exact: true }).fill(c.phone);
-  if (c.email !== undefined) await scope.getByLabel(c.emailLabel ?? "Email (for your code + calendar)").fill(c.email);
+  if (c.email !== undefined) await scope.getByLabel(c.emailLabel ?? "Email (to get your booking link back if lost, and for your calendar)").fill(c.email);
 }
 
 /** Waits until nothing matches (Playwright's own assertions are not Vitest's). */

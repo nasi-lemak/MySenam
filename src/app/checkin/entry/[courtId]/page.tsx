@@ -8,6 +8,7 @@ import { translateError, type Phrase } from "@/lib/i18n";
 import type { EntryOptions } from "@/lib/entries";
 import type { Busyness } from "@/lib/types";
 import { intlTag, region } from "@/lib/region";
+import WaiverTick from "@/components/WaiverTick";
 import "@/lib/phrases/venue";
 
 interface Info {
@@ -64,6 +65,8 @@ export default function EntryCheckInPage({ params }: { params: Promise<{ courtId
     }
   }
 
+  // The venue's waiver not yet agreed to as it stands: every way in waits for the box, and says so (the server refuses without it).
+  const tickFirst = !!info?.mine?.waiverNeeded && !waiver;
   const button = "w-full rounded-lg border border-brand-300 px-3 py-2 text-left text-sm font-medium text-brand-800 hover:bg-brand-50 disabled:opacity-50";
   const mine = info?.mine;
   const nothing = mine && !mine.membership && !mine.travel && mine.passes.length === 0;
@@ -101,31 +104,41 @@ export default function EntryCheckInPage({ params }: { params: Promise<{ courtId
             ) : mine?.alreadyIn ? (
               <p className="mt-4 text-sm font-medium text-brand-800">{t("nbk.ci.already")}</p>
             ) : nothing ? (
-              <p className="mt-4 text-sm text-slate-700">{t("nbk.ci.none")}</p>
+              <div className="mt-4 text-sm text-slate-700">
+                <p>{t("nbk.ci.none")}</p>
+                {/* What would let them in, a tap away: the venue's passes, to buy where it sells them online. */}
+                <Link href={`/venue/${info.venue.id}#passes`} className="mt-2 inline-block font-semibold text-brand-800 underline" data-testid="entry-passes">
+                  {t("nbk.ci.passes", { venue: info.venue.name })}
+                </Link>
+              </div>
             ) : (
               <div className="mt-4 space-y-2">
                 {/* Only where the venue has a waiver this person has not agreed to as it stands. */}
                 {mine?.waiverNeeded && (
-                  <label className="flex items-center gap-2 text-xs text-slate-600">
-                    <input type="checkbox" checked={waiver} onChange={(e) => setWaiver(e.target.checked)} />
-                    {t("nbk.ci.waiver")}
-                  </label>
+                  <>
+                    <WaiverTick venueId={info.venue.id} venueName={info.venue.name} checked={waiver} onChange={setWaiver} asked />
+                    {tickFirst && (
+                      <p id="entry-tick-first" className="text-xs font-medium text-amber-800" data-testid="entry-tick-first">
+                        {t("nbk.ci.tickFirst")}
+                      </p>
+                    )}
+                  </>
                 )}
                 {mine?.membership && (
-                  <button type="button" disabled={busy} onClick={() => void checkIn({ by: "membership" })} className={button}>
+                  <button type="button" disabled={busy || tickFirst} aria-describedby={tickFirst ? "entry-tick-first" : undefined} onClick={() => void checkIn({ by: "membership" })} className={button}>
                     {t("nbk.ci.use")}: {t("nbk.ci.membership", { code: mine.membership.code, plan: mine.membership.plan })}
                   </button>
                 )}
                 {travel &&
                   (travel.visitedToday || travel.used < travel.perMonth ? (
-                    <button type="button" disabled={busy} onClick={() => void checkIn({ by: "travel" })} className={button}>
+                    <button type="button" disabled={busy || tickFirst} aria-describedby={tickFirst ? "entry-tick-first" : undefined} onClick={() => void checkIn({ by: "travel" })} className={button}>
                       {t("nbk.ci.use")}: {t("travel.use", { home: travel.home.name, left: travel.perMonth - travel.used, n: travel.perMonth })}
                     </button>
                   ) : (
                     <p className="text-sm text-slate-700">{t("travel.usedUp", { home: travel.home.name, n: travel.perMonth })}</p>
                   ))}
                 {mine?.passes.map((p) => (
-                  <button key={p.id} type="button" disabled={busy} onClick={() => void checkIn({ by: "pass", passId: p.id })} className={button}>
+                  <button key={p.id} type="button" disabled={busy || tickFirst} aria-describedby={tickFirst ? "entry-tick-first" : undefined} onClick={() => void checkIn({ by: "pass", passId: p.id })} className={button}>
                     {t("nbk.ci.use")}:{" "}
                     {p.dayPass
                       ? p.usedToday

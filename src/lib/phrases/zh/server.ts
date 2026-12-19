@@ -2251,6 +2251,13 @@ const ZH: Record<keyof typeof server, string> = {
   "cf1.pay.entryBack": "返回该比赛",
   "cf1.pay.leagueBack": "返回该联赛",
   "cf1.pay.shareBack": "返回该球局",
+  "pret.notPaid.entry": "未扣任何款项。您的报名费尚未支付：请从赛事页面重试。",
+  "pret.notPaid.league": "未扣任何款项。您的联赛费用尚未支付：请从联赛页面重试。",
+  "pret.notPaid.share": "未扣任何款项。您的份额尚未支付：请从球局页面重试。",
+  "pret.notPaid.split": "未扣任何款项。您的份额尚未支付：请从收到的链接重试。",
+  "pret.unknownBody": "如果款项已从您的账户扣除，场馆很快就会看到。请稍后再查看。",
+  "pret.splitBack": "查看谁已付款",
+  "pret.splitTryAgain": "重新支付您的份额",
 
   // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
   "journey.homeTitle": "今天想做什么运动？",

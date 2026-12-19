@@ -41,7 +41,7 @@ import { PaymentDeadline, pendingShareDeadline } from "@/components/games/Paymen
 import { gameFiltersSearch, moreFiltersOn, narrowed, narrowingParams, PLACES_STEPS, PRICE_STEPS, readGameFilters, rememberSport } from "@/components/games/game-filters";
 import { PLAY_SPORT_ALL } from "@/lib/play-sport-cookie";
 import { buttonClass, ButtonLink } from "@/components/ui/Button";
-import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
+import { useAskText, useConfirm, type ConfirmOptions } from "@/components/ui/ConfirmDialog";
 import "@/lib/phrases/games";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
@@ -867,6 +867,20 @@ function Narrower({
   );
 }
 
+/**
+ * What is asked before giving up a place not yet taken, as the court's waiting list asks before its own (components/DeclineOffer.tsx,
+ * components/MyWaitlist.tsx): letting an offered place go to the next person, leaving the waiting list, withdrawing a request
+ * to the host. None is undone by asking again. An invitation's *No thanks* stays one tap: null.
+ */
+function giveUpQuestion(t: T, g: OpenGame): ConfirmOptions | null {
+  const status = g.mine?.status;
+  const asked = { cancelLabel: t("dlg.notNow"), tone: "danger" as const };
+  if (status === "offered") return { ...asked, title: t("games.letGoTitle"), body: t("games.letGoBody"), confirmLabel: t("games.letGo") };
+  if (status === "waitlisted") return { ...asked, title: t("games.leaveWaitTitle"), body: t("games.leaveWaitBody"), confirmLabel: t("games.withdraw") };
+  if (status === "requested") return { ...asked, title: t("games.withdrawAskTitle"), body: t("games.withdrawAskBody", { name: g.hostName }), confirmLabel: t("games.withdraw") };
+  return null;
+}
+
 /** The way to join a game, and what came of the last try, beside it. */
 function JoinButton({ outcome, ...props }: JoinProps & { outcome: Outcome | null }) {
   return (
@@ -894,6 +908,13 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null, termsInSummar
   // Joining with a friend: the short form open, and the friend's address typed.
   const [pairOpen, setPairOpen] = useState(false);
   const [friend, setFriend] = useState("");
+  const [confirmDialog, ask] = useConfirm();
+  // Giving up a place offered, a place in the queue or a request: asked first (`giveUpQuestion`); No thanks to an invitation is not.
+  const giveUp = async () => {
+    const question = giveUpQuestion(t, g);
+    if (question && !(await ask(question))) return;
+    await act(`/api/games/${g.id}`, { action: "leave" });
+  };
   if (!signedIn)
     return (
       // Back to this game once signed in: by its link where it came with one, else by its number (a public game opens by it).
@@ -906,9 +927,10 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null, termsInSummar
     return (
       <span className="text-sm text-slate-600">
         {t("games.asked", { name: g.hostName })}{" "}
-        <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={quiet}>
+        <button onClick={() => void giveUp()} className={quiet}>
           {t("games.withdraw")}
         </button>
+        {confirmDialog}
       </span>
     );
   if (g.mine?.status === "accepted") return <Link href={`/games/mine?game=${g.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 underline">{t(pendingShareDeadline(g, g.mine) ? "games.paymentDeadline.pending" : "games.in")} · {t("games.mineTitle")}</Link>;
@@ -916,9 +938,10 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null, termsInSummar
     return (
       <span className="text-sm text-slate-600">
         {t("games.waitlisted")}{" "}
-        <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={quiet}>
+        <button onClick={() => void giveUp()} className={quiet}>
           {t("games.withdraw")}
         </button>
+        {confirmDialog}
       </span>
     );
   if (g.mine?.status === "offered" || g.mine?.status === "invited")
@@ -928,9 +951,10 @@ function JoinControls({ t, g, signedIn, act, link, myLevel = null, termsInSummar
         <button onClick={() => void act(`/api/games/${g.id}`, { action: "join", termsVersion: g.joinTermsVersion })} className={button}>
           {g.mine.status === "offered" ? t("games.takePlace") : t("games.acceptInvite")}
         </button>
-        <button onClick={() => void act(`/api/games/${g.id}`, { action: "leave" })} className={quiet}>
+        <button onClick={() => void giveUp()} className={quiet}>
           {g.mine.status === "offered" ? t("games.letGo") : t("games.declineInvite")}
         </button>
+        {confirmDialog}
       </span>
     );
   // Worded as the card words it (components/games/GameCard.tsx): somebody who left or was turned down may ask again.
@@ -1157,6 +1181,9 @@ function MyGames({
   const [leaving, setLeaving] = useState<number | null>(null);
   async function reviewLeave(g: OpenGame) {
     if (g.mine?.status !== "accepted") {
+      // A place offered, the queue or a request: asked first, as on the list (`giveUpQuestion`); an invitation's No thanks is not.
+      const question = giveUpQuestion(t, g);
+      if (question && !(await ask(question))) return;
       await act(`/api/games/${g.id}`, { action: "leave" });
       return;
     }

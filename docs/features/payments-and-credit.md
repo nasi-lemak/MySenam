@@ -184,7 +184,13 @@ running booking software and running a payments business.
   offers *Check again*; a booking let go unpaid offers *Book again* (the same
   court and time while that is still ahead); an unpaid gift voucher links to the
   venue's gift page; and an entry fee, a league fee or a share of a game goes
-  back to that tournament, league or game (`tests/payment-return-friction.test.tsx`). Money that counted for nothing
+  back to that tournament, league or game whatever came of the payment: not paid,
+  it says nothing was taken and to try again there; not known yet, *Check again*
+  as well; never the booking wording or *Go to My Booking*. A friend's share of a
+  [split](#splitting-the-cost-with-friends) has no booking of the payer's to show:
+  paid, *Your share is paid* and *See who has paid* back on its share page
+  (`/split/<token>`); not paid, *Try paying your share again* there; owed back,
+  *Payment received, owed back* (`tests/payment-return-friction.test.tsx`). Money that counted for nothing
   because the booking was cancelled, or paid another way, before it came is shown as *Payment received, owed back*,
   never thanked as received. A weekly series is paid in one bill; weeks already settled are left
   out. Pressing the button twice sends the customer to the same bill.
@@ -1312,8 +1318,12 @@ player pays their own share (`tests/components/booking-payment.test.tsx`).
 
 - **Each friend** opens the link (`/split/<token>`), sees the venue, court,
   time, the booker's first name and their share, and pays it with their name
-  and number (filled in from their account, or this device's last guest
-  booking, where known) on the venue's own payment page (purpose `split`). It counts
+  and number (each field labelled in sight, as the booking form's are; filled in
+  from their account, or this device's last guest booking, where known) on the
+  venue's own payment page (purpose `split`). A share that cannot be paid is
+  refused by its code (`SPLIT_FULL`, `SPLIT_CANCELLED`, `SPLIT_PAYER`…,
+  `startSplitPayment` in `src/lib/payments.ts`) and said in the friend's language
+  (`tests/split-pay-route.test.ts`, `tests/components/split-shares.test.tsx`). It counts
   towards the booking (`bookings.shares_paid`), as an open game's shares do,
   and each share has its own receipt. The page says how many shares are paid
   and stops taking payment once all are, or once the booking is paid,

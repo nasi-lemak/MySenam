@@ -2308,6 +2308,13 @@ export default english({
   "cf1.pay.entryBack": "Back to the tournament",
   "cf1.pay.leagueBack": "Back to the league",
   "cf1.pay.shareBack": "Back to the game",
+  "pret.notPaid.entry": "Nothing was taken. Your entry is not paid yet: try again from the tournament.",
+  "pret.notPaid.league": "Nothing was taken. Your league fee is not paid yet: try again from the league.",
+  "pret.notPaid.share": "Nothing was taken. Your share is not paid yet: try again from the game.",
+  "pret.notPaid.split": "Nothing was taken. Your share is not paid yet: try again from the link you were sent.",
+  "pret.unknownBody": "If money left your account, the venue will see it shortly. Check again in a moment.",
+  "pret.splitBack": "See who has paid",
+  "pret.splitTryAgain": "Try paying your share again",
 
   // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
   "journey.homeTitle": "What would you like to do today?",

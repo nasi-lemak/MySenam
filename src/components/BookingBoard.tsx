@@ -3097,9 +3097,9 @@ function SlotWaitlistModal({
               {t("queue.onNote")}
             </p>
             {leaveToken && <LeaveLink t={t} token={leaveToken} />}
-            {/* Signed in, every list they are on is on their account page, with a place offered to claim. */}
+            {/* Signed in, every list they are on is on My Booking, with a place offered to claim (components/MyWaitlist.tsx). */}
             {signedIn && (
-              <a href="/account#waitlist" className="mt-2 block text-sm font-medium text-brand-700 underline">
+              <a href="/my-booking#waitlist" className="mt-2 block text-sm font-medium text-brand-700 underline">
                 {t("bf1.queue.mine")}
               </a>
             )}
