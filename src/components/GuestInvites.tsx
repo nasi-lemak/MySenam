@@ -156,7 +156,9 @@ export function GuestInvites() {
                     {t("guests.phone")}
                     <input
                       required
+                      type="tel"
                       inputMode="tel"
+                      autoComplete="off"
                       placeholder={region().phone.example}
                       value={form.phone}
                       onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -166,6 +168,7 @@ export function GuestInvites() {
                   <label className="text-xs text-slate-600">
                     {t("guests.name")}
                     <input
+                      autoComplete="off"
                       value={form.name}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
                       className={`mt-0.5 block w-36 ${input}`}

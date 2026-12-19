@@ -318,9 +318,18 @@ export default function CoachBooking({
       {ready && (
         <>
           <BookingAs t={t} known={known} name={who.name} phone={who.phone} email={who.email} className="space-y-4">
-            <input aria-label={t("form.name")} placeholder={t("form.name")} required minLength={2} value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} className={input} />
-            <input aria-label={t("form.phone")} placeholder={t("form.phone")} required type="tel" value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} className={input} />
-            <input aria-label={t("form.emailOptional")} placeholder={t("form.emailOptional")} type="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} className={input} />
+            <label className="block text-sm font-medium text-slate-700">
+              {t("form.name")}
+              <input required minLength={2} autoComplete="name" value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} className={input} />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              {t("form.phone")}
+              <input required type="tel" inputMode="tel" autoComplete="tel" value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} placeholder={t("auth.phonePlaceholder")} className={input} />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              {t("form.emailOptional")}
+              <input type="email" autoComplete="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} className={input} />
+            </label>
           </BookingAs>
           {signedIn ? (
             <label className="block text-sm font-medium text-slate-700">

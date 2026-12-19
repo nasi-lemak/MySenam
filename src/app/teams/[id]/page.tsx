@@ -213,7 +213,7 @@ export default function TeamPage() {
           >
             <label className="flex flex-col text-xs text-slate-500">
               {t("tm.ui.inviteEmail")}
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={`w-64 ${input}`} name="inviteEmail" />
+              <input type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className={`w-64 ${input}`} name="inviteEmail" />
             </label>
             <button className={primary}>{t("tm.ui.sendInvite")}</button>
           </form>

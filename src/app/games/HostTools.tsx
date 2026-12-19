@@ -179,6 +179,8 @@ export function HostTools({ t, g, act, refresh, focused = false }: { t: T; g: Op
           type="email"
           required
           placeholder={t("games.inviteEmail")}
+          aria-label={t("games.inviteEmail")}
+          autoComplete="off"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className="rounded-md border border-slate-300 px-2 py-1 text-xs"
@@ -339,7 +341,10 @@ function EditGame({ t, g, refresh }: { t: T; g: OpenGame; refresh?: () => Promis
         </label>
         <LevelHint level={level} sport={g.sport} className="text-slate-500" />
       </div>
-      <input placeholder={t("games.note")} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className={`min-w-0 flex-1 ${input}`} name="note" />
+      <label className="flex min-w-0 flex-1 flex-col text-fg-muted">
+        {t("games.note")}
+        <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className={`min-w-0 ${input}`} name="note" />
+      </label>
       <label className="flex basis-full flex-col text-slate-500 sm:basis-auto">
         {t("games.titleField")}
         <input value={title} maxLength={GAME_TITLE_MAX} placeholder={t("games.titlePlaceholder")} onChange={(e) => setTitle(e.target.value)} className={`sm:w-64 ${input}`} name="title" />

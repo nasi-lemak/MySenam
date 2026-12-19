@@ -62,23 +62,23 @@ export default function GiftVoucherForm({ venueId, venueName, min, max }: { venu
       </label>
       <label className={label}>
         {t("gift.yourName")}
-        <input required minLength={2} value={form.buyerName} onChange={set("buyerName")} className={input} />
+        <input required minLength={2} autoComplete="name" value={form.buyerName} onChange={set("buyerName")} className={input} />
       </label>
       <label className={label}>
         {t("gift.yourEmail")}
-        <input type="email" required value={form.buyerEmail} onChange={set("buyerEmail")} className={input} />
+        <input type="email" required autoComplete="email" value={form.buyerEmail} onChange={set("buyerEmail")} className={input} />
       </label>
       <label className={label}>
         {t("gift.yourPhone")}
-        <input type="tel" value={form.buyerPhone} onChange={set("buyerPhone")} className={input} />
+        <input type="tel" inputMode="tel" autoComplete="tel" value={form.buyerPhone} onChange={set("buyerPhone")} className={input} />
       </label>
       <label className={label}>
         {t("gift.to")}
-        <input value={form.recipientName} onChange={set("recipientName")} maxLength={100} className={input} />
+        <input autoComplete="off" value={form.recipientName} onChange={set("recipientName")} maxLength={100} className={input} />
       </label>
       <label className={label}>
         {t("gift.message")}
-        <textarea value={form.message} onChange={set("message")} maxLength={300} rows={3} className={input} />
+        <textarea autoComplete="off" value={form.message} onChange={set("message")} maxLength={300} rows={3} className={input} />
       </label>
       <p className="text-xs text-slate-500">{t("gift.terms", { venue: venueName })}</p>
       {error && <p className="text-sm font-medium text-red-700">{error}</p>}

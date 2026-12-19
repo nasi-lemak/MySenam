@@ -103,13 +103,28 @@ describe("applying for an activity", () => {
     expect(done).toHaveBeenCalledTimes(1);
   });
 
+  it("names the certification's number by a label that stays while it is typed, and sends it", async () => {
+    stub(() => json({ ok: true }));
+    render(<ApprovalForm info={{ ...INFO, kind: "certification", questions: [], declaration: null, waiverText: null, courts: [] }} onDone={() => {}} />);
+    const reference = screen.getByLabelText("Its number and who issued it") as HTMLInputElement;
+    expect(reference.required).toBe(true);
+    expect(reference.placeholder).toBe("");
+    fireEvent.change(reference, { target: { value: "WA L1 0042, World Archery" } });
+    fireEvent.change(screen.getByLabelText("The day it runs out"), { target: { value: "2027-06-30" } });
+    fireEvent.click(screen.getByLabelText("I am 18 or over"));
+    await submit();
+    expect(posted().data).toMatchObject({ certReference: "WA L1 0042, World Archery", certExpiresOn: "2027-06-30" });
+  });
+
   it("asks a minor for a parent or guardian's name and agreement, and sends them as declared", async () => {
     stub(() => json({ ok: true }));
     render(<ApprovalForm info={INFO} onDone={() => {}} />);
-    expect(screen.queryByPlaceholderText("Parent or guardian's name")).toBeNull();
+    expect(screen.queryByLabelText("Parent or guardian's name")).toBeNull();
     fireEvent.click(screen.getByLabelText("I am under 18"));
-    const guardian = screen.getByPlaceholderText("Parent or guardian's name") as HTMLInputElement;
+    // Named by a label that stays while typing, and not filled in with the applicant's own name.
+    const guardian = screen.getByLabelText("Parent or guardian's name") as HTMLInputElement;
     expect(guardian.required).toBe(true);
+    expect(guardian.getAttribute("autocomplete")).toBe("off");
     fireEvent.change(guardian, { target: { value: "Puan Rohana" } });
     fireEvent.click(screen.getByLabelText("My parent or guardian named here agrees to this application for Archery at Pusat Memanah."));
     await submit();

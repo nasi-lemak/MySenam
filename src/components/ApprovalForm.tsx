@@ -220,7 +220,10 @@ export function ApprovalForm({ info, onDone, initialFor }: { info: ApplyInfo; on
       {info.kind === "certification" && (
         <div className={box}>
           <p className="text-sm font-medium">{t("apr.certTitle")}</p>
-          <input required placeholder={t("apr.certReference")} value={certReference} onChange={(e) => setCertReference(e.target.value)} className="block w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
+          <label className="block text-xs text-fg-muted">
+            {t("apr.certReference")}
+            <input required autoComplete="off" value={certReference} onChange={(e) => setCertReference(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
+          </label>
           <label className="block text-xs text-slate-600">
             {t("apr.certExpires")}
             <input type="date" required value={certExpiresOn} onChange={(e) => setCertExpiresOn(e.target.value)} className="mt-1 block rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
@@ -293,13 +296,17 @@ export function ApprovalForm({ info, onDone, initialFor }: { info: ApplyInfo; on
         </label>
         {adult === false && (
           <div className="space-y-2 pl-6">
-            <input
-              required
-              placeholder={t("apr.guardianName")}
-              value={guardianName}
-              onChange={(e) => setGuardianName(e.target.value)}
-              className="block w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
-            />
+            {/* The applicant is under 18 and names their parent or guardian: somebody else's name, so not filled in with their own. */}
+            <label className="block text-xs text-fg-muted">
+              {t("apr.guardianName")}
+              <input
+                required
+                autoComplete="off"
+                value={guardianName}
+                onChange={(e) => setGuardianName(e.target.value)}
+                className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+              />
+            </label>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={guardianDeclaration} onChange={(e) => setGuardianDeclaration(e.target.checked)} className="mt-1" required />
               {t("apr.guardianDeclaration", { activity, venue: info.venueName })}

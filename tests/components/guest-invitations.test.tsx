@@ -76,6 +76,10 @@ describe("the resident's guest screen", () => {
         </LanguageProvider>
       );
       fireEvent.click(await screen.findByRole("button", { name: en("guests.invite") }));
+      // The guest's number and name are somebody else's: a phone keypad, and not filled in with the inviter's own.
+      const phone = screen.getByLabelText(en("guests.phone")) as HTMLInputElement;
+      expect([phone.type, phone.inputMode, phone.autocomplete]).toEqual(["tel", "tel", "off"]);
+      expect(screen.getByLabelText(en("guests.name")).getAttribute("autocomplete")).toBe("off");
       fireEvent.change(screen.getByLabelText(en("guests.phone")), { target: { value: "0130000004" } });
       fireEvent.change(screen.getByLabelText(en("guests.name")), { target: { value: "Visitor" } });
       fireEvent.change(screen.getByLabelText(en("gi6.email")), { target: { value: "visitor@example.my" } });

@@ -442,3 +442,67 @@ describe("a league of teams", () => {
     expect(screen.getByText("Save the dates")).toBeTruthy();
   });
 });
+
+describe("the dates a team cannot play", () => {
+  const posts: Record<string, unknown>[] = [];
+  const stub = (body: object) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+        if (init?.method === "POST") posts.push(JSON.parse(init.body ?? "{}"));
+        const reply = url.startsWith("/api/teams/") ? { team: { roster: [{ id: 1, name: "Amir", junior: false }, { id: 2, name: "Bala", junior: false }] } } : body;
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => reply, text: async () => JSON.stringify(reply) };
+      })
+    );
+  beforeEach(() => {
+    posts.length = 0;
+  });
+
+  it("are a list of date fields a captain adds to and takes from, sent as the list of dates the league keeps", async () => {
+    stub({ league: { ...league, entered: [{ ...league.entered[0], blackouts: ["2026-12-15"] }, league.entered[1]] }, captained: [], signedIn: true });
+    render(<TeamLeaguePage />);
+    expect(await screen.findByText("Your team: Shuttle Club")).toBeTruthy();
+    // No box to type dates into by hand: each date is its own field, the saved one shown.
+    expect(document.querySelector("textarea")).toBeNull();
+    const first = screen.getByLabelText("Date the team cannot play 1") as HTMLInputElement;
+    expect(first.type).toBe("date");
+    expect(first.value).toBe("2026-12-15");
+    expect([first.min, first.max]).toEqual([league.startsOn, league.endsOn]);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Add another date" })));
+    fireEvent.change(screen.getByLabelText("Date the team cannot play 2"), { target: { value: "2027-01-05" } });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Add another date" })));
+    // A field left empty is not sent.
+    await act(async () => void fireEvent.click(screen.getByText("Save the dates")));
+    expect(posts.at(-1)).toEqual({ action: "blackouts", leagueTeamId: 11, dates: ["2026-12-15", "2027-01-05"] });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Remove date 1" })));
+    expect((screen.getByLabelText("Date the team cannot play 1") as HTMLInputElement).value).toBe("2027-01-05");
+    await act(async () => void fireEvent.click(screen.getByText("Save the dates")));
+    expect(posts.at(-1)).toEqual({ action: "blackouts", leagueTeamId: 11, dates: ["2027-01-05"] });
+  });
+
+  it("are picked as dates on entering a team, and sent as the entry's blackouts", async () => {
+    stub({ league: { ...league, status: "forming", entered: [], mine: [], fixtures: [], standings: [], teams: 0 }, captained: [{ id: 9, name: "New Team", sport: "badminton", members: 2 }], signedIn: true });
+    render(<TeamLeaguePage />);
+    expect(await screen.findByText("Enter the team")).toBeTruthy();
+    expect(document.querySelector("textarea")).toBeNull();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Add a date" })));
+    fireEvent.change(screen.getByLabelText("Date the team cannot play 1"), { target: { value: "2026-12-22" } });
+    await act(async () => void fireEvent.submit(screen.getByText("Enter the team").closest("form")!));
+    expect(posts.at(-1)).toMatchObject({ action: "enter", teamId: 9, blackouts: ["2026-12-22"] });
+  });
+});
+
+describe("inviting somebody to a team", () => {
+  it("does not fill their email in with the captain's own", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const body = url.includes("/history") ? { history: { tournaments: [], leagues: [] } } : { team, signedIn: true };
+        return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) };
+      })
+    );
+    render(<TeamPage />);
+    expect(await screen.findByText("Invite somebody")).toBeTruthy();
+    expect(screen.getByLabelText("Their email address").getAttribute("autocomplete")).toBe("off");
+  });
+});

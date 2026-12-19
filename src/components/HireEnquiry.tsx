@@ -59,7 +59,7 @@ export default function HireEnquiry({ venueId, venueName }: { venueId: number; v
   }
 
   const input = "mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none";
-  const label = "flex flex-col text-xs font-medium text-slate-500";
+  const label = "flex flex-col text-xs font-medium text-fg-muted";
   return (
     <section className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
       <h2 className="font-semibold text-slate-900">🎉 {t("hire.title")}</h2>
@@ -74,15 +74,15 @@ export default function HireEnquiry({ venueId, venueName }: { venueId: number; v
         <form onSubmit={send} className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className={label}>
             {t("form.name")}
-            <input required minLength={2} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} />
+            <input required minLength={2} autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} />
           </label>
           <label className={label}>
             {t("form.phone")}
-            <input required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={input} />
+            <input required type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={input} />
           </label>
           <label className={label}>
             {t("hire.email")}
-            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={input} />
+            <input type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={input} />
           </label>
           <label className={label}>
             {t("hire.kind")}

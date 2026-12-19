@@ -74,7 +74,7 @@ export function PartnerInvite({ t, state, act, words = "entry" }: { t: T; state:
           >
             <label className="flex flex-col text-xs font-medium text-slate-500">
               {t("ptn.ui.email")}
-              <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`mt-1 ${input}`} />
+              <input required type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className={`mt-1 ${input}`} />
             </label>
             <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{t("ptn.ui.send")}</button>
           </form>
