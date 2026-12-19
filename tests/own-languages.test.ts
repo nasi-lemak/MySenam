@@ -91,11 +91,13 @@ describe("a member of staff's own language", () => {
     expect(chosenStaffLocale("ta")).toBeNull();
     expect(chosenStaffLocale("xx")).toBeNull();
     expect(staffReaderLocale(null)).toBe("en");
-    // Singapore offers no Malay: a Malay choice falls back to the install's first.
+    // Singapore offers Malay too (19 December 2026); a language it does not offer falls back to the install's first.
     process.env.MYSENAM_COUNTRY = "SG";
-    expect(chosenStaffLocale("ms")).toBeNull();
-    expect(staffReaderLocale("ms")).toBe("en");
+    expect(chosenStaffLocale("ms")).toBe("ms");
+    expect(staffReaderLocale("ms")).toBe("ms");
     expect(staffReaderLocale("zh")).toBe("zh");
+    expect(chosenStaffLocale("ta")).toBeNull();
+    expect(staffReaderLocale("xx")).toBe("en");
   });
 
   it("may be set by the manager who makes the account, and refused when the dashboard has no such language", async () => {
