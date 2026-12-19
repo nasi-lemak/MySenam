@@ -91,6 +91,13 @@ of the admin dashboard by scanning a QR code.
 - **Recovery codes**, ten, are shown once when it is turned on, for a lost
   phone; each signs in once, and new ones can be made (which voids the old).
   Only their hashes are kept, and the app's secret is sealed like payment keys.
+  Shown, they can be copied all at once or downloaded as a text file; the
+  setup key has its own *Copy*. A recovery code has letters and a dash, so the
+  sign-in's code field, which shows a phone's number pad for the app's six
+  digits, has *Use a recovery code instead* for the keyboard, and the panel's
+  field once it is on takes the keyboard. Enter there does nothing: new codes
+  and turning it off are each only their own button
+  (`tests/components/copy-and-codes.test.tsx`, `tests/components/sign-in-errors.test.tsx`).
 - **Compulsory by default on a production marketplace** (`MYSENAM_MARKETPLACE=on`
   and `NODE_ENV=production`): the platform owner, business managers and venue
   managers must have it, front desk may choose, with nothing set. `off` (or a

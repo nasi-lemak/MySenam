@@ -118,6 +118,13 @@ staff form for someone else's details (a new colleague's email and password) say
 browser never fills in the staff member's own. `tests/components/password-visibility.test.tsx` fails on any plain
 `type="password"` input in the source.
 
+Whatever a person may want to paste elsewhere has a `CopyButton` (`src/components/ui/CopyButton.tsx`): it says
+*✓ Copied* on itself and to a screen reader, and where the browser refuses it shows the text selected to copy by hand.
+Every *Share on WhatsApp* (`WhatsAppShare`) has *Copy message* beside it, copying the same message, link included,
+for Telegram, Messenger or a text message; a link alone has *Copy link*, a booking or invitation code *Copy code*.
+Nothing is copied that the share does not already show (`tests/components/copy-and-codes.test.tsx`). A code a
+person types (a booking code, a voucher) is never corrected, capitalised or spell-checked by the phone.
+
 ## Tables that scroll
 
 A table wider than a phone (a report, the schedule, a list of passes) or a code sample scrolls sideways in its own
