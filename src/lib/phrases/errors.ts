@@ -451,6 +451,7 @@ export default english({
   "err.GC8_GUEST_ALONE": "A member's or resident's guest is booked for their own place only: book anybody else with them separately.",
   // A name too long to keep on a booking, enrolment, waiting list or account (d8a, lib/contact-fields.ts)
   "err.NAME_TOO_LONG": "Please keep the name to {max} characters.",
+  "err.NAME_CHARACTERS": "A name cannot hold line breaks, tabs or other hidden characters.",
   "err.P8B_PRICE_ADJUSTED": "The venue has set this booking's price: no code or concession can be added to it now. Ask the venue.",
   "err.Q8A_LINK_EXPIRED": "This link has run out. Type the booking code and the phone number it was booked with.",
   "err.ATTEMPT_KEY_TAKEN": "This booking was already sent with other details. Check My Booking before booking again.",

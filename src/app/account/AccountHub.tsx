@@ -20,6 +20,7 @@ import MembershipFreeze from "@/components/MembershipFreeze";
 import MyReceipts from "@/components/MyReceipts";
 import MyAttendance from "@/components/MyAttendance";
 import { ChangePassword } from "@/components/ChangePassword";
+import { AccountName } from "@/components/AccountName";
 import { BookAgain } from "@/components/BookAgain";
 import { PlayerPreferences } from "@/components/PlayerPreferences";
 import { MyMatches } from "@/components/MyMatches";
@@ -513,7 +514,7 @@ export default function AccountHub({ initial = null, listVenue = false, staffWor
       <LazySection id="settings" active={activeSection === "settings"} title={t("hub.settings")} anchors={["profile", "sporting-preferences"]} reserve={520}>
         <div className="space-y-6">
           <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
-            <Profile t={t} user={user} phone={phone} gender={gender} />
+            <Profile t={t} user={user} phone={phone} gender={gender} onName={(name) => setSummary((s) => (s ? { ...s, user: { ...s.user, name } } : s))} />
           </div>
           <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
             <ChangePassword endpoint="/api/my/password" />
@@ -556,8 +557,8 @@ function moneyHeadline(t: T, m: AccountSummary["money"]): string[] {
   return lines;
 }
 
-/** Their name, email, phone (and whether it is checked) and the self-description they gave, each with its way to change. */
-function Profile({ t, user, phone, gender }: { t: T; user: AccountSummary["user"]; phone: AccountSummary["phone"]; gender: string | null }) {
+/** Their name, email, phone (and whether it is checked) and the self-description they gave, each with its way to change but the email. */
+function Profile({ t, user, phone, gender, onName }: { t: T; user: AccountSummary["user"]; phone: AccountSummary["phone"]; gender: string | null; onName: (name: string) => void }) {
   const link = buttonClass({ variant: "link", size: "lg" });
   return (
     <section aria-labelledby="profile-title">
@@ -565,6 +566,7 @@ function Profile({ t, user, phone, gender }: { t: T; user: AccountSummary["user"
         {t("hub.details")}
       </h3>
       <dl className="mt-2 space-y-1 text-base">
+        <AccountName t={t} name={user.name} onChanged={onName} />
         <div className="flex flex-wrap items-center gap-x-2">
           <dt className="text-fg-muted">{t("auth.email")}</dt>
           <dd>{user.email}</dd>
