@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Notice } from "@/lib/notices";
 import { todayLocal } from "./shared";
 import { addDays } from "@/lib/time";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { StaffDateWords } from "./StaffDateWords";
@@ -24,6 +25,8 @@ export function NoticesEditor({ venueId, intro }: { venueId: number | "site"; in
   useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
   const [f, setF] = useState({ text: "", link: "", startsOn: todayLocal(), endsOn: addDays(todayLocal(), 13) });
+  // A notice typed and not yet put up: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(f.text.trim() !== "" || f.link.trim() !== "");
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/notices?venueId=${venueId}`, { cache: "no-store" });
     if (res.ok) setNotices((await readJson(res)).notices);

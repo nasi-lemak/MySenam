@@ -3,6 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { ReschedulePolicy } from "@/lib/reschedule-policy";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 import { RescheduleObservations } from "./RescheduleObservations";
@@ -56,6 +57,8 @@ export function ReschedulePolicyEditor({ venueId }: { venueId: number }) {
   }
 
   const dirty = !!policy && (policy.maxCustomerChanges !== saved?.maxCustomerChanges || policy.maxPostponementDays !== saved?.maxPostponementDays || (policy.minNoticeHours ?? null) !== (saved?.minNoticeHours ?? null) || !!policy.keepPromoWindow !== !!saved?.keepPromoWindow || (policy.feeCents ?? 0) !== (saved?.feeCents ?? 0) || (policy.freeChanges ?? 0) !== (saved?.freeChanges ?? 0));
+  // Not yet saved: asked about before a change of tab, venue or page throws it away (./unsaved.tsx).
+  useUnsaved(dirty);
   const valid = (n: number | null, max: number) => n === null || (Number.isInteger(n) && n >= 0 && n <= max);
   const invalid = !!policy && (!valid(policy.maxCustomerChanges, 20) || !valid(policy.maxPostponementDays, 365) || !valid(policy.minNoticeHours ?? null, 168) || !valid(policy.feeCents ?? 0, 100000) || !valid(policy.freeChanges ?? 0, 20));
   const input = "w-20 rounded-md border border-slate-300 px-2 py-1 text-sm disabled:opacity-50";

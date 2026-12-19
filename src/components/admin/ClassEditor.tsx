@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { ClassSession } from "@/lib/types";
 import { currencySymbol } from "@/lib/region";
+import { useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { ClassMakeupSetting } from "./ClassMakeupSetting";
@@ -31,7 +32,8 @@ export function ClassEditor({
   onClose: () => void;
 }) {
   const t = useStaffT();
-  const [form, setForm] = useState({
+  // What is typed beside the class as it was opened: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [form, setForm] = useDraft({
     name: session.name,
     instructor: session.instructor,
     capacity: String(session.capacity),
@@ -41,7 +43,7 @@ export function ClassEditor({
     coach: session.coachId ? String(session.coachId) : "",
   });
   // What the class says about itself (components/admin/ClassDetailsFields.tsx).
-  const [details, setDetails] = useState(detailsForm(session));
+  const [details, setDetails] = useDraft(() => detailsForm(session));
   const [coaches, setCoaches] = useState<{ id: number; name: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

@@ -6,6 +6,7 @@ import type { Court } from "@/lib/types";
 import { offsetMs } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 import { formatMinute } from "@/lib/interval";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { sportLabel } from "@/lib/i18n";
 import { batchRefusal } from "./batch-refusal";
@@ -45,6 +46,8 @@ export function OutagesPanel({ venueId, courts }: { venueId: number; courts: Cou
   const t = useStaffT();
   const [outages, setOutages] = useState<Outage[]>([]);
   const [form, setForm] = useState({ courtId: "", startsOn: today(), endsOn: "", open: false, reason: "", allSport: false });
+  // A closure typed and not yet made: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(form.courtId !== "" || form.endsOn !== "" || form.reason.trim() !== "");
   const chosen = courts.find((c) => String(c.id) === form.courtId) ?? courts[0];
   // Every court of the chosen one's sport, for taking them all out together (all or none).
   const sameSport = courts.filter((c) => c.sport === chosen?.sport);

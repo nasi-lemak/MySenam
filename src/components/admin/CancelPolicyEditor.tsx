@@ -3,6 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { CancelPolicy } from "@/lib/cancel-policy";
+import { useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { HelpTip } from "./guide/HelpTip";
 import { useAnnounce } from "./useAnnounce";
@@ -18,7 +19,8 @@ import { GameWithdrawalCutoffEditor } from "./GameWithdrawalCutoffEditor";
  */
 export function CancelPolicyEditor({ venueId }: { venueId: number }) {
   const t = useStaffT();
-  const [policy, setPolicy] = useState<CancelPolicy | null>(null);
+  // What is typed beside what was read or saved: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [policy, setPolicy, takePolicy] = useDraft<CancelPolicy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,11 +28,11 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
   useAnnounce(notice);
 
   useEffect(() => {
-    setPolicy(null);
+    takePolicy(null);
     void fetch(`/api/admin/cancel-policy?venueId=${venueId}`, { cache: "no-store" })
       .then((r) => readJson(r))
-      .then((d: { policy?: CancelPolicy }) => setPolicy(d.policy ?? null));
-  }, [venueId]);
+      .then((d: { policy?: CancelPolicy }) => takePolicy(d.policy ?? null));
+  }, [venueId, takePolicy]);
 
   async function save() {
     setBusy(true);
@@ -44,7 +46,7 @@ export function CancelPolicyEditor({ venueId }: { venueId: number }) {
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("cxl.couldNotSave")));
-      setPolicy(data.policy);
+      takePolicy(data.policy);
       setNotice(t("c.saved"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("cxl.couldNotSave"));

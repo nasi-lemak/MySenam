@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { HoldPolicy } from "@/lib/holds";
 import { DEPOSIT_PERCENTS } from "@/lib/types";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 
@@ -17,6 +18,11 @@ export function HoldPolicyEditor({ venueId, canPayOnline }: { venueId: number; c
   const [minutes, setMinutes] = useState("15");
   const [deposit, setDeposit] = useState("");
   const [offer, setOffer] = useState("30");
+  // Typed and not yet saved, against the policy as read: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(
+    !!policy &&
+      (minutes !== String(policy.minutes) || deposit !== (policy.depositPercent ? String(policy.depositPercent) : "") || offer !== String(policy.offerMinutes))
+  );
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

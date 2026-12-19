@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import type { GamePaymentPolicy } from "@/lib/game-payment-policy";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 import { useStaffRole } from "./useStaffRole";
@@ -40,6 +41,8 @@ export function GamePaymentPolicyEditor({ venueId }: { venueId: number }) {
 
   const valid = !!policy && Number.isInteger(policy.minHostDepositPercent) && policy.minHostDepositPercent >= 0 && policy.minHostDepositPercent <= 99;
   const dirty = !!policy && !!saved && (policy.allowPaidGames !== saved.allowPaidGames || policy.requireOnlinePayments !== saved.requireOnlinePayments || policy.minHostDepositPercent !== saved.minHostDepositPercent);
+  // Not yet saved: asked about before a change of tab, venue or page throws it away (./unsaved.tsx).
+  useUnsaved(dirty);
 
   async function save() {
     if (!policy || !dirty || !valid || busy) return;

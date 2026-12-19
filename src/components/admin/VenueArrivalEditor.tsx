@@ -6,6 +6,7 @@ import { ARRIVAL_KINDS, ARRIVAL_NAME_LIMIT, ARRIVAL_NOTE_LIMIT, MAX_ARRIVAL_POIN
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
+import { useDraft } from "./unsaved";
 import "@/lib/phrases/dashboard";
 
 type DraftPoint = Omit<ArrivalPoint, "lat" | "lng"> & { coordinates: string };
@@ -29,8 +30,10 @@ export function VenueArrivalEditor({ venue, onSave }: {
   onSave: (url: string, method: string, body: unknown, okMessage: string) => Promise<void>;
 }) {
   const t = useStaffT();
-  const [note, setNote] = useState(venue.arrival?.note ?? "");
-  const [points, setPoints] = useState<DraftPoint[]>(() => (venue.arrival?.points ?? []).map(({ lat, lng, ...p }) => ({
+  // What is typed beside what was saved (the editor is drawn afresh once a save is read back): unsaved, it is asked
+  // about before it is thrown away (./unsaved.tsx).
+  const [note, setNote] = useDraft(venue.arrival?.note ?? "");
+  const [points, setPoints] = useDraft<DraftPoint[]>(() => (venue.arrival?.points ?? []).map(({ lat, lng, ...p }) => ({
     ...p, coordinates: lat !== null && lng !== null ? `${lat}, ${lng}` : "",
   })));
   const [saving, setSaving] = useState(false);

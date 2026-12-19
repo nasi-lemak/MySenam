@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useState } from "react";
 import type { TournamentDetail } from "@/lib/tournaments";
 import { currencySymbol } from "@/lib/region";
+import { useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAnnounce } from "./useAnnounce";
@@ -24,7 +25,8 @@ export function TournamentDetailsEditor({
   onClose: () => void;
 }) {
   const t = useStaffT();
-  const [form, setForm] = useState({
+  // What is typed beside the tournament as it was opened: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [form, setForm] = useDraft({
     name: tn.name,
     description: tn.description ?? "",
     entriesCloseOn: tn.entriesCloseOn ?? "",

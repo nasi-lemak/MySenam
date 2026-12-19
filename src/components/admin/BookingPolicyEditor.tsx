@@ -12,6 +12,7 @@ import { sportLabel } from "@/lib/i18n";
 import { activity } from "@/lib/activity-registry";
 import type { StaffT } from "@/lib/staff-i18n";
 import type { StaffText } from "@/lib/staff-text";
+import { useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { HelpTip } from "./guide/HelpTip";
 import { useAnnounce } from "./useAnnounce";
@@ -143,7 +144,8 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
   const [levels, setLevels] = useState<Levels | null>(null);
   const [effective, setEffective] = useState<Effective | null>(null);
   const [level, setLevel] = useState<Level>({ level: "venue" });
-  const [form, setForm] = useState<Form | null>(null);
+  // What is typed beside the level's own settings: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [form, setForm, takeForm] = useDraft<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -175,10 +177,10 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
   }, [levels, level]);
 
   useEffect(() => {
-    if (own) setForm(toForm(own));
+    if (own) takeForm(toForm(own));
     setError(null);
     setNotice(null);
-  }, [own]);
+  }, [own, takeForm]);
 
   /** What applies now at this level, everything inherited: the placeholders. */
   const now = useMemo(() => {

@@ -9,6 +9,7 @@ import type { ChallengeView, LadderDetail, Ladder, LadderSettings } from "@/lib/
 import { addressNames, LoadFailed, useOpenedInAddress } from "./place";
 import type { ManagedVenue } from "./shared";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -156,6 +157,8 @@ function Create({ t, venue, send }: { t: StaffT; venue: ManagedVenue; send: Send
     declineIs: "free",
     remindDays: "",
   });
+  // A name or description typed and not yet created: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(f.name.trim() !== "" || f.description.trim() !== "");
   const [ct, setCt] = useState({ on: false, minutes: "" });
   return (
     <form

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Pack } from "@/lib/whatsapp-credit";
 import type { Usage } from "@/lib/whatsapp-usage";
 import { money } from "@/lib/region";
+import { useUnsaved } from "./unsaved";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { useAnnounce } from "./useAnnounce";
@@ -44,6 +45,8 @@ export function WhatsAppEditor({ venueId, isOwner }: { venueId: number; isOwner:
   const [busy, setBusy] = useState(false);
   const [bookings, setBookings] = useState("");
   const [grant, setGrant] = useState("");
+  // A number typed and not yet sent: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(bookings !== "" || grant !== "");
   useAnnounce(error);
 
   const load = useCallback(async () => {

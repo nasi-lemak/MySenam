@@ -11,6 +11,7 @@ import { FormError } from "@/components/ui/FormError";
 import { announce } from "@/components/ui/Announcer";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { StaffDateWords } from "./StaffDateWords";
+import { useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { todayLocal, type ManagedVenue } from "./shared";
 
@@ -46,7 +47,8 @@ export function DateHoursRow({ venue }: { venue: ManagedVenue }) {
   const [confirmDialog, ask] = useConfirm();
   const blank = (): Form => ({ date: "", openMin: venue.openMin, closeMin: venue.closeMin, scope: "venue", courtIds: [], reason: "" });
   const [list, setList] = useState<DateHoursListed[] | null>(null);
-  const [form, setForm] = useState<Form>(blank);
+  // What is typed beside an empty form: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [form, setForm, takeForm] = useDraft<Form>(blank);
   const [preview, setPreview] = useState<{ for: string; preview: DateHoursPreview; clash: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -98,7 +100,7 @@ export function DateHoursRow({ venue }: { venue: ManagedVenue }) {
       }
       if (!previewOnly) {
         setNotice(t("dh.saved", { date: longDate(form.date, t.locale) }));
-        setForm(blank());
+        takeForm(blank());
         setPreview(null);
         await load();
       }

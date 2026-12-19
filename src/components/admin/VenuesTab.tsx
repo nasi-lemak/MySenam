@@ -68,6 +68,89 @@ import { ScrollRegion } from "@/components/ui/ScrollRegion";
 import { OutcomeBanner, OutcomeBeside, useOutcome, type Outcome } from "./Outcome";
 import { UnsavedNote, useUnsaved } from "./unsaved";
 import { useOpenWhenAsked } from "./reveal";
+import { Button } from "@/components/ui/Button";
+
+/**
+ * The parts of one venue's page, in the order they are drawn, each under a heading the tab's jump list goes to (EO2):
+ * a long page of settings, on a phone too, with each part one tap away and a way back to the list from each.
+ */
+const VENUE_PARTS = ["details", "location", "offer", "messages", "access", "rules", "settings"] as const;
+type VenuePart = (typeof VENUE_PARTS)[number] | "top";
+const partId = (part: VenuePart, venueId: number) => `venue-part-${part}-${venueId}`;
+/** The jump list at the top of the tab, where each part's "Back to sections" returns. */
+const JUMP_LIST = "venues-jump-list";
+
+/**
+ * Bring a part to the top of the screen and put the focus on its heading, so a screen reader and the keyboard carry on
+ * from there: at once, without changing the address (nothing to go Back through, and the page does not glide).
+ */
+function jumpTo(id: string): void {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView?.({ block: "start" });
+  if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+  el.focus({ preventScroll: true });
+}
+
+/** A part of the tab: its heading, the place the jump list lands, and the way back to the list. */
+function PartHead({ id, title }: { id: string; title: string }) {
+  return (
+    <div className="flex w-full flex-wrap items-center justify-between gap-x-3 border-t border-slate-100 pt-3" data-venue-part={id}>
+      <h4 id={id} tabIndex={-1} className="scroll-mt-24 text-sm font-semibold text-slate-800">
+        {title}
+      </h4>
+      <BackToSections />
+    </div>
+  );
+}
+
+function BackToSections() {
+  const t = useStaffT();
+  return (
+    <Button variant="link" size="sm" className="text-xs" onClick={() => jumpTo(JUMP_LIST)}>
+      {t("vn.jump.back")}
+    </Button>
+  );
+}
+
+/**
+ * What the tab holds, a tap from each: one venue's parts; a group for each of several branches; the owner, with
+ * every venue, the venues by name; then the parts of the tab for every venue (closed days, online payments, staff).
+ */
+function JumpList({ venues, owner, staff }: { venues: ManagedVenue[]; owner: boolean; staff: boolean }) {
+  const t = useStaffT();
+  const go = (id: string, label: string) => (
+    <li key={id}>
+      <Button variant="secondary" size="sm" className="text-xs" onClick={() => jumpTo(id)}>
+        {label}
+      </Button>
+    </li>
+  );
+  const parts = (venueId: number) => VENUE_PARTS.map((part) => go(partId(part, venueId), t(`vn.part.${part}`)));
+  const list = "mt-1 flex flex-wrap gap-1.5";
+  return (
+    <nav id={JUMP_LIST} tabIndex={-1} aria-labelledby={`${JUMP_LIST}-heading`} className="scroll-mt-24 rounded-xl border border-slate-200 bg-white p-3 shadow-sm" data-testid="venues-jump-list">
+      <h2 id={`${JUMP_LIST}-heading`} className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        {t("vn.jump.title")}
+      </h2>
+      {owner || venues.length === 1 ? (
+        <ul className={list}>{owner ? venues.map((v) => go(partId("top", v.id), v.name)) : parts(venues[0].id)}</ul>
+      ) : (
+        venues.map((v) => (
+          <div key={v.id} className="mt-2">
+            <h3 className="text-xs font-semibold text-slate-700">{v.name}</h3>
+            <ul className={list}>{parts(v.id)}</ul>
+          </div>
+        ))
+      )}
+      <ul className={`${list} mt-2 border-t border-slate-100 pt-2`}>
+        {go("venues-closed-days", t("vn.closedDays"))}
+        {go("online-payments", t("vn.jump.payments"))}
+        {staff && go("staff-accounts", t("vn.staffAccounts"))}
+      </ul>
+    </nav>
+  );
+}
 
 /* ---------------- Venues & staff tab ---------------- */
 
@@ -91,6 +174,8 @@ export function VenuesTab({
   const [outcome, setError, setNotice] = useOutcome();
   const error = outcome.error;
   const [newVenue, setNewVenue] = useState({ name: "", area: "", address: "", phone: "" });
+  // A venue typed in and not yet added: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(Object.values(newVenue).some((v) => v.trim() !== ""));
   useAnnounce(error);
 
   async function send(
@@ -130,6 +215,8 @@ export function VenuesTab({
   return (
     <div className="space-y-5">
       <OutcomeBanner outcome={outcome} />
+
+      {venues.length > 0 && <JumpList venues={venues} owner={isOwner} staff={managesStaff} />}
 
       {isOwner && <ApplicationsPanel onChange={() => void onChange()} />}
 
@@ -173,7 +260,12 @@ export function VenuesTab({
       )}
 
       <section>
-        <h2 className="text-lg font-bold">{t("vn.closedDays")}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <h2 id="venues-closed-days" tabIndex={-1} className="scroll-mt-24 text-lg font-bold">
+            {t("vn.closedDays")}
+          </h2>
+          {venues.length > 0 && <BackToSections />}
+        </div>
         <p className="mt-1 text-sm text-slate-500">{t("vn.closedIntro")}</p>
         <div className="mt-3 space-y-3">
           {venues.map((venue) => (
@@ -217,7 +309,14 @@ export function VenuesTab({
         )}
       </MoreSettings>
 
-      <OnlinePaymentsPanel venues={venues} desk={admin.role === "desk"} />
+      <div>
+        {venues.length > 0 && (
+          <div className="flex justify-end">
+            <BackToSections />
+          </div>
+        )}
+        <OnlinePaymentsPanel venues={venues} desk={admin.role === "desk"} />
+      </div>
 
 
       <ManagerOnly may="billing">
@@ -277,7 +376,12 @@ export function VenuesTab({
       )}
 
       {managesStaff && (
-        <div id="staff-accounts" className="scroll-mt-4">
+        <div id="staff-accounts" className="scroll-mt-24">
+          {venues.length > 0 && (
+            <div className="flex justify-end">
+              <BackToSections />
+            </div>
+          )}
           <StaffAccounts admin={admin} venues={venues} onError={setError} onNotice={setNotice} />
         </div>
       )}
@@ -302,6 +406,8 @@ function ClosuresRow({
   const [closures, setClosures] = useState<VenueClosure[]>([]);
   const [date, setDate] = useState("");
   const [reason, setReason] = useState("");
+  // A day to close typed and not yet closed: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(date !== "" || reason.trim() !== "");
   const [confirmDialog, ask] = useConfirm();
 
   const load = useCallback(async () => {
@@ -509,6 +615,11 @@ function VenueRow({
 
   return (
     <div id={`venue-details-${venue.id}`} className="flex scroll-mt-4 flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      {/* The venue's name, where the owner's jump list lands; then its parts, each under its heading (EO2). */}
+      <h3 id={partId("top", venue.id)} tabIndex={-1} className="w-full scroll-mt-24 text-base font-semibold text-slate-900">
+        {venue.name}
+      </h3>
+      <PartHead id={partId("details", venue.id)} title={t("vn.part.details")} />
       {/* Front desk sees the venue's details and settings, and a manager changes them (lib/roles.ts). */}
       <ManagerChangesNote may="venueDetails" />
       <ManagerOnly may="venueDetails" note={false} className="flex flex-wrap items-end gap-2">
@@ -700,6 +811,9 @@ function VenueRow({
       </button>
       <UnsavedNote when={dirty} />
       <OutcomeBeside outcome={outcome} at={`details-${venue.id}`} />
+      </ManagerOnly>
+      <PartHead id={partId("location", venue.id)} title={t("vn.part.location")} />
+      <ManagerOnly may="venueDetails" note={false} className="flex flex-wrap items-end gap-2">
       <VenueStanding venue={venue} isOwner={isOwner} onSave={onSave} outcome={outcome} onRefresh={onRefresh} />
       <LocationAttribution source={venue.independentLocation} />
       {managesDetails && (
@@ -711,22 +825,27 @@ function VenueRow({
       )}
       </ManagerOnly>
       {/* These open to be read, by front desk too: each is read-only inside for the desk (its own ManagerOnly). */}
+      <PartHead id={partId("offer", venue.id)} title={t("vn.part.offer")} />
       <FacilitiesEditor key={venue.amenities.join(",")} venue={venue} onSave={onSave} />
       <VenueArrivalEditor key={JSON.stringify(venue.arrival)} venue={venue} onSave={onSave} />
       <PhotosEditor venue={venue} />
       <AddonsEditor venue={venue} />
+      <PartHead id={partId("messages", venue.id)} title={t("vn.part.messages")} />
       <div id={`venue-messages-${venue.id}`} className="w-full scroll-mt-4">
         <WhatsAppEditor venueId={venue.id} isOwner={isOwner} />
       </div>
       <MessagePreviewPanel venueId={venue.id} />
+      <PartHead id={partId("access", venue.id)} title={t("vn.part.access")} />
       <AccessEditor venueId={venue.id} />
       <div id={`venue-import-${venue.id}`} className="w-full scroll-mt-4">
         <CustomerImport venueId={venue.id} />
       </div>
+      <PartHead id={partId("rules", venue.id)} title={t("vn.part.rules")} />
       <HouseRulesEditor venueId={venue.id} />
       <PolicyOverridesEditor venueId={venue.id} />
       <WaiverEditor venueId={venue.id} />
       <ManagerOnly may="cancelPolicy" note={false} className="w-full"><div id={`venue-cancel-policy-${venue.id}`} className="w-full scroll-mt-4"><CancelPolicyEditor venueId={venue.id} /></div></ManagerOnly>
+      <PartHead id={partId("settings", venue.id)} title={t("vn.part.settings")} />
       <ManagerOnly may="bookingAlerts" note={false} className="w-full"><BookingAlertsEditor venueId={venue.id} /></ManagerOnly>
       <ManagerOnly may="calendarFeed" note={false} className="w-full"><CalendarFeedEditor venueId={venue.id} /></ManagerOnly>
       <ManagerOnly may="venueTax" note={false} className="w-full"><TaxEditor venueId={venue.id} /></ManagerOnly>

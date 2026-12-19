@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { AccessEntry, AccessKind, AccessSettings, VenueAccess } from "@/lib/access";
 import { money, region } from "@/lib/region";
 import type { StaffT } from "@/lib/staff-i18n";
+import { useDraft, useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { PhoneCheckAdvice } from "./PhoneCheckAdvice";
@@ -40,12 +41,15 @@ export function AccessEditor({ venueId }: { venueId: number }) {
   const KIND_LABELS = kindLabels(t);
   const [open, setOpen] = useState(false);
   const [s, setS] = useState<State | null>(null);
-  const [mode, setMode] = useState<VenueAccess>("public");
-  const [listed, setListed] = useState(true);
-  const [note, setNote] = useState("");
+  // What is typed beside what was read or saved: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [mode, setMode, takeMode] = useDraft<VenueAccess>("public");
+  const [listed, setListed, takeListed] = useDraft(true);
+  const [note, setNote, takeNote] = useDraft("");
   const [person, setPerson] = useState({ phone: "", name: "", label: "", kind: "resident" as AccessKind, expiresOn: "", account: "" });
   const [paste, setPaste] = useState("");
-  const [guests, setGuests] = useState({ perResident: "0", days: "3" });
+  const [guests, setGuests, takeGuests] = useDraft({ perResident: "0", days: "3" });
+  // A person or a list typed and not yet added.
+  useUnsaved([person.phone, person.name, person.label, person.account, paste].some((v) => v.trim() !== ""));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,18 +57,21 @@ export function AccessEditor({ venueId }: { venueId: number }) {
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
 
-  const take = (data: State) => {
-    setS((old) => ({ ...data, phoneChecks: data.phoneChecks ?? old?.phoneChecks ?? false }));
-    if (data.guests) setGuests({ perResident: String(data.guests.perResident), days: String(data.guests.days) });
-    setMode(data.settings.access);
-    setListed(data.settings.access !== "members" || data.settings.listed);
-    setNote(data.settings.note ?? "");
-  };
+  const take = useCallback(
+    (data: State) => {
+      setS((old) => ({ ...data, phoneChecks: data.phoneChecks ?? old?.phoneChecks ?? false }));
+      if (data.guests) takeGuests({ perResident: String(data.guests.perResident), days: String(data.guests.days) });
+      takeMode(data.settings.access);
+      takeListed(data.settings.access !== "members" || data.settings.listed);
+      takeNote(data.settings.note ?? "");
+    },
+    [takeGuests, takeMode, takeListed, takeNote]
+  );
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/admin/venue-access?venueId=${venueId}`, { cache: "no-store" });
     if (res.ok) take(await readJson(res));
-  }, [venueId]);
+  }, [venueId, take]);
 
   useEffect(() => {
     if (open && s === null) void load();

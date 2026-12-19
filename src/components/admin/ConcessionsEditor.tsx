@@ -6,6 +6,7 @@ import { sportLabel } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { type Sport } from "@/lib/types";
 import { CONCESSION_PRESETS, type ConcessionPreset } from "@/lib/concessions-shared";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { HelpTip } from "./guide/HelpTip";
@@ -51,6 +52,8 @@ export function ConcessionsEditor({ venueId }: { venueId: number }) {
     preset: ConcessionPreset | null;
     scope: "booking" | "participant";
   }>({ name: "", percent: "20", proof: "", sport: "", offPeakOnly: false, preset: null, scope: "booking" });
+  // A concession typed and not yet added: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(form.name.trim() !== "" || form.proof.trim() !== "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useAnnounce(error);

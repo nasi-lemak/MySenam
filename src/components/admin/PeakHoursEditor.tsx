@@ -7,6 +7,7 @@ import { calendarUntil, MY_STATES } from "@/lib/holiday-calendar";
 import { region } from "@/lib/region";
 import { todayISO, type PeakRules } from "@/lib/time";
 import { clockOf, parseClock } from "@/lib/interval";
+import { useDraft, useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { HelpTip } from "./guide/HelpTip";
@@ -24,15 +25,17 @@ const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
  */
 export function PeakHoursEditor({ venueId }: { venueId: number }) {
   const t = useStaffT();
-  const [rules, setRules] = useState<Rules | null>(null);
+  // What is typed beside what was read or saved: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [rules, setRules, takeRules] = useDraft<Rules | null>(null);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [day, setDay] = useState({ date: "", name: "" });
+  useUnsaved(day.date !== "" || day.name.trim() !== "");
   // Which state's own holidays to fill in, in Malaysia; "" for those every state keeps.
   const [state, setState] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [lm, setLm] = useState({ on: false, hours: 3, percent: 20, offPeakOnly: true });
+  const [lm, setLm, takeLm] = useDraft({ on: false, hours: 3, percent: 20, offPeakOnly: true });
   useAnnounce(error);
   useAnnounce(notice);
   // A free hour every so many paid hours played (lib/loyalty.ts): null is off.
@@ -60,17 +63,17 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
   }
 
   useEffect(() => {
-    setRules(null);
+    takeRules(null);
     void fetch(`/api/admin/peak-rules?venueId=${venueId}`, { cache: "no-store" })
       .then((r) => readJson(r))
       .then((d: { rules?: Rules; holidays?: Holiday[] }) => {
         if (!d.rules) return;
-        setRules(d.rules);
+        takeRules(d.rules);
         const l = d.rules.lastMinute;
-        setLm(l ? { on: true, hours: l.hours, percent: l.percent, offPeakOnly: l.offPeakOnly } : { on: false, hours: 3, percent: 20, offPeakOnly: true });
+        takeLm(l ? { on: true, hours: l.hours, percent: l.percent, offPeakOnly: l.offPeakOnly } : { on: false, hours: 3, percent: 20, offPeakOnly: true });
         setHolidays(d.holidays ?? []);
       });
-  }, [venueId]);
+  }, [venueId, takeRules, takeLm]);
 
   async function send(url: string, method: string, body?: unknown): Promise<Record<string, unknown> | null> {
     setBusy(true);
@@ -96,7 +99,7 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
   async function saveRules() {
     const data = await send("/api/admin/peak-rules", "POST", { venueId, ...rules });
     if (!data) return;
-    setRules(data.rules as Rules);
+    takeRules(data.rules as Rules);
     setNotice(t("pk.savedRules"));
   }
 
@@ -106,7 +109,8 @@ export function PeakHoursEditor({ venueId }: { venueId: number }) {
       lastMinute: lm.on ? { hours: lm.hours, percent: lm.percent, offPeakOnly: lm.offPeakOnly } : { off: true },
     });
     if (!data) return;
-    setRules(data.rules as Rules);
+    takeRules(data.rules as Rules);
+    takeLm(lm);
     setNotice(lm.on ? t("pk.savedLastMinute") : t("pk.lastMinuteOff"));
   }
 

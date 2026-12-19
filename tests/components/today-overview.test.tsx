@@ -169,13 +169,13 @@ describe("Today", () => {
     const shape = (box: HTMLElement) => ({
       box: box.className,
       rows: [...box.children].map((c) => c.className),
-      // The heading, and the walk-in button or its place.
-      head: [...box.children[0].children].map((c) => c.tagName === "BUTTON" || c.tagName === "SPAN"),
+      // The heading, and beside it the cash-up and walk-in buttons or their places, in one group.
+      head: [...box.children[0].children].map((c) => (c.tagName === "DIV" ? [...c.children].map((b) => b.tagName === "BUTTON" || b.tagName === "SPAN") : false)),
       parts: [...box.children[1].children].map((c) => c.className),
       figures: box.querySelectorAll("dt").length + box.querySelectorAll("dd").length,
     });
     const waiting = shape(place);
-    expect(waiting.head).toEqual([false, true]);
+    expect(waiting.head).toEqual([false, [true, true]]);
     expect(waiting.figures).toBe(8);
     await act(async () => held!.release());
     await act(async () => {});

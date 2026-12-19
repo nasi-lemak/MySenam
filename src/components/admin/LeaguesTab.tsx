@@ -11,6 +11,7 @@ import type { League, LeagueDetail, LeagueMatch, MatchStatus, SeasonStatus } fro
 import type { CompetitionTemplate } from "@/lib/competition-templates";
 import { longDate, money, currencySymbol } from "@/lib/region";
 import type { StaffT } from "@/lib/staff-i18n";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -207,6 +208,8 @@ function Create({ venue, post, templates }: { venue: ManagedVenue; post: (url: s
     // "": the sport's own template.
     template: "",
   });
+  // A name or description typed and not yet created: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(f.name.trim() !== "" || f.description.trim() !== "");
   const chosen = templates.find((x) => x.key === (f.template || ownTemplate(f.sport)));
   const label = "flex flex-col text-xs font-medium text-slate-500";
 

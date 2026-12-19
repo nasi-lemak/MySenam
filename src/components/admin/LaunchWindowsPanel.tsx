@@ -13,6 +13,7 @@ import type { StaffPhrase } from "@/lib/staff-i18n";
 import type { LaunchReason } from "@/lib/launch-day";
 import type { RowFault, RowWarning } from "@/lib/tide-import";
 import type { Stranded } from "@/lib/launch-worklist";
+import { useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -143,7 +144,8 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
   const [stations, setStations] = useState<Station[]>([]);
   const [stranded, setStranded] = useState<Stranded[]>([]);
   const [kept, setKept] = useState<Stranded[]>([]);
-  const [form, setForm] = useState<Form | null>(null);
+  // A window being written or changed, beside what it was opened with: unsaved, it is asked about before it is lost (./unsaved.tsx).
+  const [form, setForm, takeForm] = useDraft<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -215,7 +217,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("c.failed")));
       worklist(data);
-      setForm(null);
+      takeForm(null);
       setNotice(t("wtrs.saved"));
       await load();
     } catch (err) {
@@ -277,7 +279,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
                 {r.strength === "hard" && ` (${t("safe1.strength.hardTag")})`}
               </span>
               <span className="flex gap-3">
-                <button type="button" className={link} aria-label={t("wtrs.edit", { court: courtName(r.courtId) })} onClick={() => setForm(formOf(r))}>
+                <button type="button" className={link} aria-label={t("wtrs.edit", { court: courtName(r.courtId) })} onClick={() => takeForm(formOf(r))}>
                   {t("c.edit")}
                 </button>
                 <button type="button" className={link} aria-label={t("wtrs.remove", { court: courtName(r.courtId) })} onClick={() => void remove(r)}>
@@ -290,7 +292,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
       )}
 
       {!form && (
-        <button type="button" className={`mt-3 ${button}`} onClick={() => setForm(blank(courts[0].id))}>
+        <button type="button" className={`mt-3 ${button}`} onClick={() => takeForm(blank(courts[0].id))}>
           {t("wtrs.add")}
         </button>
       )}
@@ -447,7 +449,7 @@ export function LaunchWindowsPanel({ venueId, courts }: { venueId: number; court
             <button type="button" disabled={busy} className={button} onClick={() => void save()}>
               {busy ? t("c.saving") : t("c.save")}
             </button>
-            <button type="button" className={link} onClick={() => setForm(null)}>
+            <button type="button" className={link} onClick={() => takeForm(null)}>
               {t("c.cancel")}
             </button>
           </div>
