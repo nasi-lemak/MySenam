@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
 import { logAction } from "./activity";
 import type { Admin } from "./admin-auth";
-import { bookingLinkPath } from "./booking-access";
+import { bookingLinkPath, checkBookingLink } from "./booking-access";
 import { getDb } from "./db";
 import { isLocale, type Locale } from "./i18n";
 import { enqueue } from "./outbox";
@@ -14,7 +14,7 @@ import type { Booking } from "./types";
  * Getting back into a booking made without an account, without weakening what its code and phone allow (S38, the owner's
  * decision D14 of 15 December 2026; ADR 0109; docs/features/booking.md#getting-a-bookings-link-again).
  *
- * The code and phone only find a booking. Three ways give its signed link (lib/booking-access.ts), or put it on an
+ * The code and phone only find a booking. These ways give its signed link (lib/booking-access.ts), or put it on an
  * account, to somebody who has lost it:
  *
  * - **By email, to the address on the booking only** (`sendLinkAgain`): never an address typed in. The same answer whether
@@ -26,6 +26,9 @@ import type { Booking } from "./types";
  * - **By the account's checked number** (`claimByCheckedPhone`): a signed-in account whose phone number was checked
  *   (lib/phone-check.ts: a code sent to it, or a message from it), and is the booking's, asks for it by its code. Never for a
  *   booking naming a child, nor one already another account's.
+ * - **By the booking's own signed link** (`claimByLink`, S71): a signed-in account that holds the link (the device it was
+ *   booked or opened on keeps it, lib/device-bookings.ts) asks for it with that link, which already lets its holder see and
+ *   change it whole (S38). The same exclusions as by a number.
  *
  * A guardian reaches a child's counter booking through the relationship it was booked through (lib/store.ts
  * `HELD_THROUGH_RELATIONSHIP`), not here.
@@ -153,8 +156,31 @@ export async function claimByCheckedPhone(userId: number, code: unknown): Promis
   if (typeof code !== "string" || code.trim() === "" || code.length > 40) return REFUSED;
   const booking = await findBookingByCode(code);
   if (!booking) return REFUSED;
+  return claimOnNumber(userId, booking, phone);
+}
+
+/**
+ * The same, proved by the booking's own signed link rather than a checked number (S71): the link its holder already sees
+ * and changes it whole by (lib/booking-access.ts, S38), still working, for this booking and no other. Taken only from the
+ * request's body, never logged. With it, the rest of its weekly series on the booking's own number, as the link already
+ * manages them (lib/booking-management.ts `mayManageSeries`). The same exclusions, and the same one answer for every
+ * booking it cannot have, a link that is not the booking's (forged, run out, another booking's) among them.
+ */
+export async function claimByLink(userId: number, code: unknown, token: unknown): Promise<ClaimResult> {
+  if (typeof code !== "string" || code.trim() === "" || code.length > 40) return REFUSED;
+  if (typeof token !== "string" || token === "" || token.length > 100) return REFUSED;
+  const booking = await findBookingByCode(code);
+  if (!booking || checkBookingLink(booking.code, token) !== "ok") return REFUSED;
+  return claimOnNumber(userId, booking, booking.phone);
+}
+
+/**
+ * Put a booking, and the rest of its weekly series on `phone`, on the account where it may be: no account of its own,
+ * nobody else's claim, its number `phone`, nobody named on it (a child's name is their guardians' only), and not under
+ * another account's proved address.
+ */
+async function claimOnNumber(userId: number, booking: Booking, phone: string): Promise<ClaimResult> {
   const db = getDb();
-  // Claimable: no account, its number the account's checked one, nobody named, not under another account's proved address.
   const CLAIMABLE = `b.user_id IS NULL AND (b.claimed_by_user_id IS NULL OR b.claimed_by_user_id = ?)
     AND phone_key(b.phone) = phone_key(?) AND length(phone_key(b.phone)) >= 7
     AND NOT EXISTS (SELECT 1 FROM booking_participants bp WHERE bp.booking_id = b.id AND bp.takes_part_as = 'participant')

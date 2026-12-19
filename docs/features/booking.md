@@ -2699,7 +2699,14 @@ bookings still to come that this device made (a court, a class place) or opened
 on My Booking, each by its own signed link, and the phone field starts with the
 number this device last booked with (`src/lib/device-bookings.ts`). They are
 kept only in this browser, at most ten, never at the venue's counter, and go
-with the booking form's *Not … ? Clear*. A code is found however it is typed:
+with the booking form's *Not … ? Clear*. Signed in on the same phone (a guest
+who booked and then made an account), those the account does not hold are listed
+with its bookings still to come as *On this phone, not on your account*, each
+opening by its own link, in place of *No upcoming bookings*; each has *Add to my
+account*, which puts it on the account by that link
+([below](#getting-a-bookings-link-again); S71). A booking opened by its link
+while signed in, and not on the account, offers the same
+(`tests/components/device-bookings-signed-in.test.tsx`). A code is found however it is typed:
 any case, with spaces or without the dash, and a single booking's `MS-` left
 off (`7k2pqx`); a weekly booking's `SR-` is typed (`src/lib/booking-code.ts`;
 `tests/booking-code.test.ts`).
@@ -2992,6 +2999,15 @@ one of three ways, none of which needs an SMS or WhatsApp to be set up
   under another account's proved address: each of those, and a code that does not exist,
   gets the same answer. Without a checked number it says to check it first; an install
   that cannot check numbers offers nobody this.
+- **By the booking's own link** (S71). Signed in, *Add to my account* on a booking this
+  device holds by its own signed link, or on one opened by that link, puts it on the
+  account by the link (`POST /api/bookings/claim` with `{code, token}`: the link in the
+  request's body only, never a header or the address, and never logged), with the rest of
+  its weekly series on its number; no checked number is needed, since the link already lets
+  its holder see and change the booking whole. The same exclusions and the same one
+  answer as by a number, a link that is not the booking's own or has run out among them,
+  in the lookup's limit (`src/lib/booking-recovery.ts` `claimByLink`;
+  `tests/booking-claim-by-link.test.ts`).
 
 Email delivery is the [email integration](../integrations/messaging.md), not yet verified
 against the live provider. Tests: `tests/booking-recovery.test.ts`,

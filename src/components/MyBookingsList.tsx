@@ -7,7 +7,7 @@ import type { T } from "@/lib/i18n";
 import { shortDate } from "@/lib/region";
 import { formatHour } from "@/lib/time";
 import { stillToCome, upcomingSoonestFirst, pastNewestFirst } from "@/lib/booking-order";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { UserBookingRow } from "@/lib/store";
 import { bookingPaidWords, bookingWhat, bookingWho } from "@/lib/booking-words";
 import { StatusPill } from "@/components/StatusPill";
@@ -26,12 +26,14 @@ const HISTORY_PREVIEW = 20;
  * for (a child the account books for), what it is (the class, the lesson and
  * its coach, or the court) and how it is paid (lib/booking-words.ts).
  */
-export function MyBookingsList({ t, bookings, onOpen, history: controlledHistory, onHistoryChange }: {
+export function MyBookingsList({ t, bookings, onOpen, history: controlledHistory, onHistoryChange, aside = null }: {
   t: T;
   bookings: UserBookingRow[];
   onOpen: (b: UserBookingRow) => void;
   history?: BookingHistoryView;
   onHistoryChange?: (next: BookingHistoryView) => void;
+  /** Bookings still to come that this device holds and the account does not (S71): shown with these, in place of "none". */
+  aside?: ReactNode;
 }) {
   const [localHistory, setLocalHistory] = useState<BookingHistoryView>({ open: false, showAll: false });
   const history = controlledHistory ?? localHistory;
@@ -44,8 +46,9 @@ export function MyBookingsList({ t, bookings, onOpen, history: controlledHistory
     <div className="space-y-4" data-testid="my-bookings">
       <section className="space-y-2">
         <h2 className={PLAYER_SECTION_TITLE}>{t("acct.upcoming")}</h2>
+        {aside}
         {upcoming.length === 0 ? (
-          <p className={`${PLAYER_PANEL} p-5 text-sm text-fg-muted`}>
+          aside ? null : <p className={`${PLAYER_PANEL} p-5 text-sm text-fg-muted`}>
             {t("acct.noneUpcoming")}{" "}
             <a href="/search" className="font-medium text-brand-700 underline">
               {t("acct.bookOne")}
