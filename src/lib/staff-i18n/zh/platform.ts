@@ -384,6 +384,7 @@ const zh: Record<keyof typeof en, string> = {
   "biz.rm.hold.entries": "报名（{n}）",
   "biz.rm.hold.customers": "客户资料（{n}）",
   "biz.rm.hold.staff": "以此为据点的员工账户（{n}）",
+  "biz.rm.hold.promotions": "已被使用或在其他分店提供的优惠码（{n}）",
 };
 
 export default zh;

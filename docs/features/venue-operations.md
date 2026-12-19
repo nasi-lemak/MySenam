@@ -2166,7 +2166,9 @@ staff → Add a branch*, *Remove* beside a branch *being set up*, confirmed in t
 - **Which.** Never live (not published, no approved application, no close-down started), not the business's only branch (a business
   that never goes live is cleared away by the [stale-draft purge](../product/marketplace.md#running-the-marketplace)), and holding nothing sold or
   anybody's: no booking (but a cancelled test booking with no money taken and no customer's account, the set-up checklist's
-  trying-out), payment, receipt, pass, membership, entry or customers' details, nor a staff account based there.
+  trying-out), payment, receipt, pass, membership, entry or customers' details, nor a staff account based there, nor a promo
+  code of its own that has been used or is offered at another branch (removing the code would take that use's record or
+  the other branch's offer with it).
 - **What goes with it:** its courts, rates and rules, classes, events, photos, its draft application and its own activity log; the
   database's foreign keys say what else, as for the stale-draft purge.
 - **Anything else is refused**, naming what it holds with counts. A branch that has gone live closes for good through a

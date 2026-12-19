@@ -384,6 +384,7 @@ const ms: Record<keyof typeof en, string> = {
   "biz.rm.hold.entries": "penyertaan ({n})",
   "biz.rm.hold.customers": "butiran pelanggan ({n})",
   "biz.rm.hold.staff": "akaun kakitangan yang berpangkalan di situ ({n})",
+  "biz.rm.hold.promotions": "kod promosi yang telah digunakan, atau ditawarkan di cawangan lain ({n})",
 };
 
 export default ms;

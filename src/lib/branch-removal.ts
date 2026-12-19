@@ -19,7 +19,7 @@ import { removeVenuePhotoFiles } from "./photos";
  */
 
 /** What a branch holds that keeps it, as the manager is told. */
-export type Holding = "bookings" | "payments" | "passes" | "memberships" | "entries" | "customers" | "staff";
+export type Holding = "bookings" | "payments" | "passes" | "memberships" | "entries" | "customers" | "staff" | "promotions";
 
 /** Foreign keys (`table.column`) into venues and courts whose rows are the branch's own set-up, removed with it. */
 export const SET_UP = new Set([
@@ -113,6 +113,14 @@ const PEOPLE_IN_SET_UP: { sql: string; holding: Holding }[] = [
   { sql: "SELECT COUNT(*)::int AS n FROM team_league_teams t JOIN team_leagues l ON l.id = t.league_id WHERE l.venue_id = ?", holding: "entries" },
   { sql: "SELECT COUNT(*)::int AS n FROM waiver_signatures s JOIN venue_waivers w ON w.id = s.waiver_id WHERE w.venue_id = ?", holding: "customers" },
   { sql: "SELECT COUNT(*)::int AS n FROM favourite_coaches f JOIN coaches c ON c.id = f.coach_id WHERE c.venue_id = ?", holding: "customers" },
+  // Its promo codes are set-up only while nobody has used one and none covers another branch: removing the code would
+  // take a use's record (who had a first-time discount) or a live branch's offer with it, through their cascades.
+  {
+    sql: `SELECT COUNT(*)::int AS n FROM promo_codes p WHERE p.venue_id = ?
+      AND (EXISTS (SELECT 1 FROM promo_uses u WHERE u.promo_id = p.id)
+        OR EXISTS (SELECT 1 FROM promo_code_branches b WHERE b.promo_id = p.id AND b.venue_id <> p.venue_id))`,
+    holding: "promotions",
+  },
 ];
 
 /**

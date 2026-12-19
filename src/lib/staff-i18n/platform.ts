@@ -388,6 +388,7 @@ const en = {
   "biz.rm.hold.entries": "entries ({n})",
   "biz.rm.hold.customers": "customers' details ({n})",
   "biz.rm.hold.staff": "staff accounts based there ({n})",
+  "biz.rm.hold.promotions": "promo codes used, or offered at other branches ({n})",
 } satisfies Record<string, string>;
 
 export default en;

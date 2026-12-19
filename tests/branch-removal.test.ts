@@ -140,6 +140,32 @@ describe("removing a branch still being set up", () => {
     expect((await remove(asManager, standing)).status).toBe(200);
   });
 
+  it("keeps a draft whose promo code is offered at another branch or has been used, whose removal would take them with it", async () => {
+    const id = await draft();
+    const db = getDb();
+    const promo = (await db
+      .prepare("INSERT INTO promo_codes (code, venue_id, description, kind, value, valid_from, valid_to) VALUES ('IVY10', ?, '10% off', 'percent', 10, ?, ?) RETURNING id")
+      .get(id, today, addDays(today, 30))) as { id: number };
+    // Its own code, offered only there: set-up, removed with it.
+    expect(await branchHoldings(id)).toEqual({});
+    // Offered at the live branch too: a live offer would go with the draft.
+    await db.prepare("INSERT INTO promo_code_branches (promo_id, venue_id) VALUES (?, ?)").run(promo.id, live);
+    expect(await (await remove(asManager, id)).json()).toMatchObject({ code: "BRANCH_HOLDS", holds: { promotions: 1 } });
+    expect(await exists(id)).toBe(true);
+    // Used once on a booking at the live branch: the record of that discount would go too.
+    await db.prepare("DELETE FROM promo_code_branches WHERE promo_id = ? AND venue_id = ?").run(promo.id, live);
+    const liveCourt = (await db.prepare("SELECT id FROM courts WHERE venue_id = ? ORDER BY id LIMIT 1").get(live)) as { id: number };
+    const used = await createBooking({ courtId: liveCourt.id, date: addDays(today, 5), start: 10 * 60, end: 11 * 60, name: "Promo", phone: "0123337777" });
+    if (!used.ok) throw new Error(used.error);
+    await db.prepare("INSERT INTO promo_uses (promo_id, booking_id, discount) VALUES (?, ?, 2)").run(promo.id, used.booking.id);
+    expect(await branchHoldings(id)).toEqual({ promotions: 1 });
+    expect(await getDb().prepare("SELECT 1 FROM promo_uses WHERE booking_id = ?").get(used.booking.id)).toBeTruthy();
+    // Clear it for the next tests' cap.
+    await db.prepare("DELETE FROM promo_uses WHERE promo_id = ?").run(promo.id);
+    await adminCancelBooking(used.booking.code);
+    expect((await remove(asManager, id)).status).toBe(200);
+  });
+
   it("points a live branch to the close-down, and keeps a business's only branch", async () => {
     const res = await remove(asManager, live);
     expect(res.status).toBe(409);

@@ -40,7 +40,8 @@
    `src/lib/branch-removal.ts`, as set-up (`SET_UP`, removed with it) or as something sold or somebody's (`HOLDS`: bookings, payments
    and receipts, passes, memberships, entries, customers' details, a staff account based there); a key in neither keeps every branch,
    so a table added later is somebody's until somebody says otherwise, and a test names it. Entrants of its events, signatures of its
-   waiver and customers' favourite coaches keep it too. **The one exception the owner's rule needs** is the set-up checklist's own
+   waiver, customers' favourite coaches, and a promo code of its own that was used or is offered at another branch keep it too
+   (each would go through its cascade). **The one exception the owner's rule needs** is the set-up checklist's own
    trying-out: a *cancelled test booking* with no money taken on it and no customer's account is set-up. A standing test booking keeps
    the branch, since it may be an advance booking the manager means to keep as real.
 6. **Anything else is refused**, naming what it holds with counts (`BRANCH_HOLDS`), and a branch that has gone live is pointed to the
