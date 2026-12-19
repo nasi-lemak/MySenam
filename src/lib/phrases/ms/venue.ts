@@ -56,6 +56,12 @@ const MS: Record<keyof typeof venue, string> = {
   "board.queueHint": "Sudah ditempah — klik untuk masuk senarai menunggu",
   "board.reservedFor": "Dikhaskan untuk {name}",
   "board.unavailable": "Tidak tersedia",
+  "board.whyPast": "Sudah lepas: waktu ini telah berlalu",
+  "board.whyClosed": "Tutup: {reason}",
+  "board.whyClosedDay": "Tutup pada hari itu",
+  "board.whyBooked": "Sudah ditempah",
+  "board.whyOutside": "Di luar waktu operasi",
+  "board.whyOk": "OK",
   "board.sharedSlot": "{time} · {cur}{rate} · tinggal {left} daripada {capacity} tempat ({level})",
   "board.plainSlot": "{time} · {cur}{rate}",
   // A cell's name for a screen reader and for speech control: its row and time, then what it shows (WCAG 2.5.3).

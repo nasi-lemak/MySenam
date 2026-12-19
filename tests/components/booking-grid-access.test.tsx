@@ -122,3 +122,67 @@ describe("small buttons on the way to a booking, on a phone", () => {
     expect(screen.getByRole("button", { name: /Ask about private hire/ }).className).toMatch(/\bmin-h-11\b.*\bsm:min-h-0\b/);
   });
 });
+
+describe("a cell that cannot be chosen, tapped on a phone (B265)", () => {
+  /** The board on a day, with these cells and this day's closure, if any. */
+  async function boardWith(slots: ReturnType<typeof slot>[], { date = addDays(todayISO(), 1), closure = null as null | { date: string; reason: string } } = {}) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/api/availability"))
+          return { ok: true, json: async () => ({ availability: [{ ...availability[0], slots, starts: [] }], closure, memberRates: false }) };
+        if (String(url).includes("/api/auth/me")) return { ok: true, json: async () => ({ user: null }) };
+        return { ok: true, json: async () => ({}) };
+      })
+    );
+    await act(async () =>
+      void render(
+        <LanguageProvider locale="en">
+          <BookingBoard venueId={1} sports={["badminton"]} dates={[date]} />
+        </LanguageProvider>
+      )
+    );
+  }
+  /** A tap: on a phone it lands on the cell around the disabled button, which lets it through. */
+  const tap = async (button: HTMLElement) => act(async () => void fireEvent.click(button.closest("td")!));
+  const said = () => screen.getByTestId("board-why-region").textContent;
+
+  it("says why in the page, not only in a tooltip, and keeps the button disabled and named as before", async () => {
+    await boardWith([slot(8), { ...slot(9, false), className: "Yoga Flow" } as never, { ...slot(10, false), outside: true } as never, { ...slot(11, false), blocked: true }]);
+    const [eight, nine, ten, eleven] = cells();
+    for (const shut of [nine, ten, eleven]) {
+      expect(shut.hasAttribute("disabled")).toBe(true);
+      // A tap passes through the disabled button to its cell, which hears it.
+      expect(shut.className).toMatch(/\bdisabled:pointer-events-none\b/);
+    }
+    expect(eleven.getAttribute("aria-label")).toBe("Badminton Court 1, 11:00 AM: Unavailable");
+    expect(said()).toBe("");
+
+    await tap(nine);
+    expect(screen.getByTestId("board-why").textContent).toContain("Badminton Court 1, 9:00 AM: Reserved for Yoga Flow");
+    await tap(ten);
+    expect(said()).toContain("Badminton Court 1, 10:00 AM: Outside opening hours");
+    // A block by the venue is not explained: unavailable, as its tooltip says.
+    await tap(eleven);
+    expect(said()).toContain("Badminton Court 1, 11:00 AM: Unavailable");
+    // OK puts it away, and choosing a free time does too.
+    await act(async () => screen.getByRole("button", { name: "OK" }).click());
+    expect(said()).toBe("");
+    await tap(nine);
+    await act(async () => void fireEvent.click(eight, { detail: 1 }));
+    expect(screen.queryByTestId("board-why")).toBeNull();
+  });
+
+  it("says a closed day's reason, and that a time has gone", async () => {
+    const tomorrow = addDays(todayISO(), 1);
+    // A closed day's times come shut, none to queue for.
+    await boardWith([{ ...slot(8, false), blocked: true }, { ...slot(9, false), blocked: true }], { date: tomorrow, closure: { date: tomorrow, reason: "Public holiday" } });
+    await tap(cells()[0]);
+    expect(said()).toContain("Badminton Court 1, 8:00 AM: Closed: Public holiday");
+    cleanup();
+    // Midnight today is gone by the time the test runs.
+    await boardWith([slot(0, false), slot(23)], { date: todayISO() });
+    await tap(cells()[0]);
+    expect(said()).toContain("Badminton Court 1, 12:00 AM: Past: this time has gone");
+  });
+});
