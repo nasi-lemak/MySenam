@@ -17,6 +17,7 @@ import {
   joinWithFriend,
   leaveGame,
   previewGameLeave,
+  reopenGame,
   revokeGameLinks,
   withdrawEmailInvitation,
   type GameChanges,
@@ -54,8 +55,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
  * is emailed to confirm their own; lib/games.ts joinWithFriend), "leave"
  * (also turns down an invitation or a held place), "pay" (your share,
  * online, to the venue — answers with where to pay), "invite" (`userId` or
- * `email`); or, for its host, "close", "cancel" (call it off, keeping the
- * court), "link" (`hours`: a link to share), "unlink" (withdraw them all)
+ * `email`); or, for its host, "close" (stop taking players), "reopen" (take
+ * players again, until it starts), "cancel" (call it off, keeping the
+ * court), "link" (`hours`, at most 14 days: a link to share; left out, until
+ * the game starts), "unlink" (withdraw them all)
  * and, for a weekly game, "inviteRegulars" (last week's players invited);
  * for its host or whoever sent it, "withdrawInvitation" (`invitationId`: an
  * invitation by email not yet accepted; its link then works no more);
@@ -196,6 +199,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         ? await leaveGame(user.id, gameId, { version: body.leaveVersion })
         : body.action === "close"
           ? await closeGame(user.id, gameId)
+          : body.action === "reopen"
+            ? await reopenGame(user.id, gameId)
           : body.action === "cancel"
             ? await cancelGame(user.id, gameId)
             : null;

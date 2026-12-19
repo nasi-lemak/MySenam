@@ -119,7 +119,14 @@ and only that (`src/lib/games.ts`).
   paid are shown as possible, capped at the balance and dropped once the game
   starts or the court is paid; paid online shares that could be owed back are
   shown apart, not added to the debt. It promises no settlement and moves no
-  money.
+  money. On the host's card it is folded under *Paying for the court*, its
+  line saying what is left to pay, below the people asking to join so they
+  are answered first, and in everyday words (*Court price*, *Paid so far*,
+  *Still to pay*; the booking's own figures, paid to the venue, MySenam
+  holding no money and nothing promised). The card's count of who is in
+  counts the host, as its *n of m players, host included* does, and the
+  shares paid are the others' (B290; `src/components/games/HostFinancialSummary.tsx`,
+  `tests/components/games-host-usability.test.tsx`).
 
   **Built but not active.** Each of these is behind a readiness constant that
   is `false` in code, with no setting or environment variable to turn it on;
@@ -389,15 +396,37 @@ anybody's contact is shown, and nothing about check-in, which is the host's
 booking's own. Who may see a game is unchanged: a private one only through
 its host's invitations, links and codes ([below](#invitations-links-and-private-games)).
 
+A player who asks to join from a game's summary keeps the summary in view,
+without a second way in, above their own card saying where they stand; opened
+as one of their own (a roll call posted, a reminder), the card alone answers.
+A player's own game at `/games/mine?game=ID` is headed by what it is (its
+title, or *Badminton at Arena PJ*), not *Manage game*, which is the host's.
+Once they have left it, withdrawn or said no, the page says *You're not in
+this game now.* and, where the game as last shown was public and taking
+players, offers *Ask to join again* (*Join again* where the host lets
+everybody in), leading to its summary; nothing is looked up for it there (B292).
+
 ### Hosting: where it starts and what it costs
 
 *Host a game* is at the top of `/games`: signed in, it leads to the focused
 `/games/host` screen (the chosen sport is carried); signed out, to signing in
 and back to it. The discovery page no longer mounts the hosting form. Hosting
-shows the booking first, places, share and visibility, with additional settings
-under *More*; after opening, the host can go directly to their own game in
-`/games/mine?game=ID` (a weekly creation goes to `/games/mine`). Private game
-confirmation says it is invitation-only, not that strangers can discover it.
+shows the booking first; for a weekly booking, *Every week* or *This date
+only*, starting on every week; then the format, the places, the level, the
+share and visibility, with additional settings under *More*. Choosing a format
+that fixes how many play sets *Players wanted* from it, one fewer for the host
+(doubles three, singles one; `FORMAT_PLAYERS` in `src/lib/game-details.ts`, a
+fact of the format, never of the sport), and the host may change it after
+(B288). After opening, *Your game is open* offers *Share on WhatsApp* and
+*Copy link* at once: a public game by its own address (`/games?game=ID`), a
+private one by a link made only when the host taps *Make a link* there
+([sharing on WhatsApp](#invitations-links-and-private-games); B289); the host
+can also go directly to their own game in `/games/mine?game=ID` (a weekly
+creation goes to `/games/mine`). Private game confirmation says it is
+invitation-only, not that strangers can discover it. Opening a weekly game
+with a group says that the group is invited to each date six days before it,
+and that the first date's invitations have gone now only where it is that near
+([roll call](#roll-call-for-a-groups-games); B291).
 Existing Play, My Booking, account and court-confirmation shortcuts point to
 `/games/host` with their booking and repeat parameters intact. The account and
 owned booking’s existing game, and the host’s own Play reminders, link directly
@@ -860,6 +889,17 @@ list?*) and *Withdraw* of a request to the host (*Withdraw your request?*), on
 scheduler expires invitations and held places and passes each freed place on;
 each such notice carries a key, so a job run twice sends it once.
 
+**Stopping taking players, and taking them again.** *Stop taking players*
+asks first: nobody new can join or ask, everybody in stays in, and it can be
+undone until the start. A stopped game says *Not taking players* and offers
+*Take players again* (`reopen`, `reopenGame` in `src/lib/games.ts`): refused
+once the game has started or is called off, and taken under the game's row
+lock as every place change is, so a place that freed while it was stopped
+goes to whoever waits. A stopped game keeps the host's *Change details*,
+*Withdraw links* and *Call it off*; making a link and inviting wait until it
+takes players again (B286; `tests/game-reopen.test.ts`,
+`tests/components/games-host-usability.test.tsx`).
+
 Once a game has started, nobody's place changes by an answer: the server
 refuses accepting, declining, joining and stopping it, so `/games` offers none
 of them. The host's card says *This game has started* where *Stop the game*
@@ -935,7 +975,11 @@ invites it by name, as before.
 
 A **private** game is never listed or suggested. Only its host's invitations
 and links lead to it: a link lasts what the host chooses (at most 14 days,
-never past the game), only the SHA-256 of its secret is kept, and the host
+never past the game): until the game starts unless the host picks a day,
+three days or a week where that is sooner (`createGameLink` with no `hours`
+lasts until the start, or 14 days where the game is further off), and the
+host's page says until when in the venue's time and the reader's language,
+never as stored (B287). Only the SHA-256 of its secret is kept, and the host
 can withdraw every link at once. A link is a way in, not the host's yes.
 Each link also has a short code, such as `K7Q4-MXR2`, for reading out or
 typing: under *Have an invitation code?* on *Find a game*
@@ -947,9 +991,12 @@ O, I and L read as 0, 1 and 1. A wrong, withdrawn or run-out code, or one for a
 game no longer open, gets one answer, and an address may try ten codes in
 fifteen minutes ([ADR 0080](../architecture/decisions/0080-a-private-games-link-has-a-short-code-to-type.md)).
 
-**Sharing on WhatsApp.** Beside a link the host has made, *Share on WhatsApp*
-opens WhatsApp with a message in the host's language: the venue, the date and
-time, the places left, the link and its code. A player who has a place in a
+**Sharing on WhatsApp.** Beside a link the host has made, and on *Your game is
+open*, *Share on WhatsApp* opens WhatsApp with a message in the host's
+language: the game's title where it has one, the sport, the venue, the date in
+words and the time, the level, the share each pays the venue (or *Free to
+join*), the places left, and the way in: the game's own address, or the link
+and its code. No other token, no booking code, nobody's name (B289). A player who has a place in a
 **public** game can pass it on too, from their own card: the game's address by
 its number, which a listed game opens for anybody; a private game has no such
 button for its players, since only its host's invitations and links lead to it

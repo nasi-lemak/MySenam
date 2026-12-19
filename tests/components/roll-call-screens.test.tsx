@@ -340,7 +340,8 @@ describe("sharing on WhatsApp", () => {
       fireEvent.click(within(screen.getByTestId("hosted-21")).getByRole("button", { name: "Make a link" }));
     });
     const text = textOf(screen.getByTestId("game-link-share"));
-    expect(text).toContain("Game at Arena PJ,");
+    // What is played, and where (B289).
+    expect(text).toContain("Badminton at Arena PJ,");
     expect(text).toContain("Places left: 3.");
     expect(text).toContain("Ask to join: https://mysenam.com/games?game=21&link=SECRET");
     expect(text).toContain("Or type the code K7Q4-MXR2 under Join with a code.");

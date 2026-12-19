@@ -16,12 +16,12 @@ import { addDays, formatHour, slotStartsAt, todayISO } from "@/lib/time";
 import { type Sport } from "@/lib/types";
 import { useOfferedSports } from "@/components/OfferedSports";
 import type { AgainSettings, GamePlayer, Level, OpenGame } from "@/lib/games";
-import { GAME_TITLE_MAX, gameFormatsFor, gameKitFor, PAIR_HOLD_HOURS, type GameFormat, type GameKit } from "@/lib/game-details";
+import { GAME_TITLE_MAX, gameFormatsFor, gameKitFor, PAIR_HOLD_HOURS, playersWantedFor, type GameFormat, type GameKit } from "@/lib/game-details";
 import type { MyMark } from "@/lib/no-show-marks";
 import { momentText, shortDate } from "@/lib/region";
 import type { Intensity } from "@/lib/player-profiles";
 import { Suggested } from "./Suggested";
-import { HostTools, linkMessage, SafetyButtons, TOLD } from "./HostTools";
+import { HostTools, linkMessage, SafetyButtons, ShareGame, TOLD } from "./HostTools";
 import { HostMove, localTime, PlayerMove } from "./MoveGame";
 import { MessagesLink } from "@/components/MessagesLink";
 import { EmptyState } from "@/components/EmptyState";
@@ -126,6 +126,10 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [joinedHref, setJoinedHref] = useState<string | null>(null);
   const discoveryRun = useRef(0);
+  // A game asked to join from its summary here: its summary stays in view once it is one of this player's own (B292).
+  const keepSummary = useRef<number | null>(null);
+  // The game the focused management page last showed this player in, to say where they stand once it is gone (B292).
+  const [lastFocused, setLastFocused] = useState<OpenGame | null>(null);
   // A game named in the address that this viewer cannot see: the address to come back to once signed in.
   const [sharedMissing, setSharedMissing] = useState<string | null>(null);
   // What came of the last thing done to one game, shown beside it: `at` names the place on the page.
@@ -146,6 +150,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
   const [discoveryFailed, setDiscoveryFailed] = useState(false);
   const [hostNext, setHostNext] = useState("/games/host");
   const [createdHref, setCreatedHref] = useState<string | null>(null);
+  const [created, setCreated] = useState<OpenGame | null>(null);
   const [manageNext, setManageNext] = useState("/games/mine");
   const [manageId, setManageId] = useState<number | null>(null);
   useEffect(() => {
@@ -292,6 +297,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     const link = q.get("link") || undefined;
     const named = Number.isSafeInteger(sharedId) && sharedId > 0;
     let ownGames: OpenGame[] = [];
+    let playingGames: OpenGame[] = [];
     if (data.signedIn) {
       // Discovery needs levels for joining advice, not the personal roster or weekly series.
       // Only an explicitly opened game needs the viewer's own card (roll call, invitation, payment, etc.).
@@ -310,7 +316,8 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
         const myGames = await readJson(m);
         if (run !== discoveryRun.current) return;
         setMine(myGames);
-        ownGames = [...(myGames.hosting ?? []), ...(myGames.playing ?? [])];
+        playingGames = myGames.playing ?? [];
+        ownGames = [...(myGames.hosting ?? []), ...playingGames];
       } else setMine(null);
     } else {
       setMine(null);
@@ -318,7 +325,10 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     }
     if (run !== discoveryRun.current) return;
     if (named && ownGames.some((g) => g.id === sharedId)) {
-      setShared(null);
+      // Opened as one of their own (a roll call posted, a reminder), their card answers; asked to join from its summary
+      // here, the summary stays, without a second way in, above the card that now says where they stand.
+      const asked = keepSummary.current === sharedId ? (playingGames.find((g) => g.id === sharedId) ?? null) : null;
+      setShared(asked ? { game: asked, ...(link ? { link } : {}) } : null);
       setSharedMissing(null);
       setFocus(sharedId);
     } else if (named) {
@@ -354,6 +364,13 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
   useEffect(() => {
     if (focus !== null) document.getElementById(`game-${focus}`)?.scrollIntoView?.({ block: "center" });
   }, [focus, mine]);
+
+  // The game a player is shown in on its own management page, kept as it was last shown (B292).
+  useEffect(() => {
+    if (!manageOnly || manageId === null) return;
+    const g = mine?.playing.find((x) => x.id === manageId);
+    if (g) setLastFocused(g);
+  }, [manageOnly, manageId, mine]);
 
   // What came of an action, shown at the top and said to a screen reader (docs/development/design-system.md#announcing).
   const tell = (text: string) => {
@@ -403,11 +420,15 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     if (hostMode) {
       const id = Number(data.game?.id);
       setCreatedHref(Number.isSafeInteger(id) && id > 0 ? `/games/mine?game=${id}` : "/games/mine");
+      // The game just opened (a weekly game's first date), to pass on from this screen (B289).
+      const first = (data.game ?? (Array.isArray(data.series?.games) ? [...data.series.games].sort((a: OpenGame, b: OpenGame) => a.date.localeCompare(b.date) || a.startHour - b.startHour)[0] : null)) as OpenGame | null;
+      setCreated(first && Number.isSafeInteger(Number(first.id)) && first.status === "open" ? first : null);
       return;
     }
     if (!manageOnly && at && /^(?:list|suggested|shared)-\d+$/.test(at) && "action" in body && (body.action === "join" || body.action === "joinWithFriend")) {
       const id = Number(at.split("-").at(-1));
       setJoinedHref(`/games/mine?game=${id}`);
+      if (at.startsWith("shared-")) keepSummary.current = id;
     }
     await load();
   }
@@ -479,13 +500,20 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
     } : mine;
     const hasGames = Boolean(selected && (selected.hosting.length || selected.playing.length));
     const hasMarks = Boolean(selected && ((selected.marks ?? []).length || selected.noShows));
+    // A game the player plays in is theirs to answer, not to manage: headed by what it is (B292).
+    const played = manageId !== null ? selected?.playing.find((g) => g.id === manageId) : undefined;
+    const heading = manageId === null ? t("games.mineTitle") : played ? (played.title ?? t("games.playerHeading", { sport: sportLabel(t, played.sport), venue: played.venueName })) : selected?.hosting.length ? t("games.manageGame") : t("games.mineTitle");
+    // Gone from their games since it was shown (they left, withdrew or said no): said so, with the way back in where its
+    // last view says it is a public game still taking players. Nothing is looked up for it here.
+    const gone = manageId !== null && !hasGames && lastFocused?.id === manageId ? lastFocused : null;
+    const way = gone && gone.visibility === "public" && gone.status === "open" && slotStartsAt(gone.date, gone.startHour, gone.timeZone) > new Date() ? (gone.autoAccept ? "games.joinAgain" : "games.askAgain") : null;
     return (
       <div className="mx-auto max-w-3xl space-y-4" data-testid="my-games-page">
         <Link href={manageId === null ? "/games" : "/games/mine"} className={BACK_LINK}>
           ← {t(manageId === null ? "games.title" : "games.mineTitle")}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">{t(manageId === null ? "games.mineTitle" : "games.manageGame")}</h1>
+          <h1 className="text-2xl font-bold">{heading}</h1>
           {signedIn && manageId === null && <ButtonLink href="/games/host" variant="primary" size="lg">{t("games.host")}</ButtonLink>}
         </div>
         {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
@@ -499,7 +527,15 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
         ) : (
           <>
             {(hasGames || hasMarks) && selected && <MyGames t={t} mine={selected} act={act} refresh={load} focus={manageId} focusedManagement={manageId !== null} personalWorkspace say={(msg, err) => (err ? fail(err) : msg ? tell(msg) : setNotice(null))} />}
-            {!hasGames && !hasMarks && !weeklyLoadFailed && (manageId !== null || series.length === 0) && (
+            {gone ? (
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm" data-testid="my-games-left">
+                <p>{t("games.notInIt")}</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  {way && <ButtonLink href={`/games?game=${gone.id}`} variant="primary" size="lg" data-testid="ask-again">{t(way)}</ButtonLink>}
+                  <Link href="/games/mine" className="text-brand-700 underline">{t("games.mineTitle")}</Link>
+                </div>
+              </div>
+            ) : !hasGames && !hasMarks && !weeklyLoadFailed && (manageId !== null || series.length === 0) && (
               <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm" data-testid="my-games-empty">
                 <p>{t(manageId === null ? "games.mineEmpty" : "games.mineMissing")}</p>
                 <Link href={manageId === null ? "/games" : "/games/mine"} className="mt-2 inline-block text-brand-700 underline">{t(manageId === null ? "games.title" : "games.mineTitle")}</Link>
@@ -521,9 +557,12 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
         {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
         {createdHref ? (
-          <div className="flex flex-wrap gap-3" data-testid="host-success-actions">
-            <ButtonLink href={createdHref} variant="primary" size="lg">{t("games.manageGame")}</ButtonLink>
-            <ButtonLink href="/games/mine" variant="secondary" size="lg">{t("games.mineTitle")}</ButtonLink>
+          <div className="space-y-3">
+            {created && <ShareGame t={t} g={created} />}
+            <div className="flex flex-wrap gap-3" data-testid="host-success-actions">
+              <ButtonLink href={createdHref} variant={created ? "secondary" : "primary"} size="lg">{t("games.manageGame")}</ButtonLink>
+              <ButtonLink href="/games/mine" variant="secondary" size="lg">{t("games.mineTitle")}</ButtonLink>
+            </div>
           </div>
         ) : hostLoadFailed ? (
           <button type="button" className="text-brand-700 underline" onClick={() => void load()}>{t("error.retry")}</button>
@@ -592,7 +631,7 @@ export default function GamesClient({ defaultSport = "", hostOnly = false, manag
           game={shared.game}
           heading={shared.link ? t("games.shared") : t("cfx.gameOpened")}
           venueHref={withSource(`/venue/${shared.game.venueId}`, "shared")}
-          action={join(shared.game, "shared", shared.link)}
+          action={focus === shared.game.id ? undefined : join(shared.game, "shared", shared.link)}
         />
       )}
 
@@ -1274,17 +1313,30 @@ function MyGames({
                 {t("games.glance.started")}
               </span>
             ) : g.status === "open" ? (
-              <button onClick={() => void act(`/api/games/${g.id}`, { action: "close" })} className={small}>
+              // Stopping takes every way in away at once, so it asks first; it can be undone until the start (B286).
+              <button
+                onClick={async () => {
+                  if (await ask({ title: t("games.closeAsk.title"), body: t("games.closeAsk.body"), confirmLabel: t("games.close"), cancelLabel: t("dlg.notNow") }))
+                    void act(`/api/games/${g.id}`, { action: "close" }, t("games.closedDone"));
+                }}
+                className={small}
+              >
                 {t("games.close")}
               </button>
+            ) : g.status === "closed" ? (
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-500">{t("games.closed")}</span>
+                <button onClick={() => void act(`/api/games/${g.id}`, { action: "reopen" }, t("games.reopened"))} className={small} data-testid={`reopen-${g.id}`}>
+                  {t("games.reopen")}
+                </button>
+              </span>
             ) : (
-              <span className="text-xs text-slate-500">{g.status === "cancelled" ? t("games.cancelled") : t("games.closed")}</span>
+              <span className="text-xs text-slate-500">{t("games.cancelled")}</span>
             )}
           </div>
           {personalWorkspace && !focusedManagement && <Link href={`/games/mine?game=${g.id}`} className="mt-2 inline-block font-medium text-brand-700 underline" data-testid={`manage-game-${g.id}`}>{t("games.manageGame")}</Link>}
           {focusedManagement && g.status === "open" && !started(g) && <RecruitmentSummary t={t} g={g} act={act} />}
           {g.status !== "cancelled" && <Glance t={t} g={g} />}
-          {g.status !== "cancelled" && g.financialExposure && <HostFinancialSummary t={t} exposure={g.financialExposure} />}
           {g.overCap && g.status !== "cancelled" && !started(g) && <OverCap t={t} g={g} act={act} />}
           {g.rollCall && <RollCallSummary t={t} g={g} canShare={g.status === "open" && !started(g)} act={act} />}
           {(g.players ?? []).length === 0 && (g.emailInvites ?? []).length === 0 ? (
@@ -1397,6 +1449,8 @@ function MyGames({
               ))}
             </ul>
           )}
+          {/* The money, folded, under the people to answer (B290). */}
+          {g.status !== "cancelled" && g.financialExposure && <HostFinancialSummary t={t} exposure={g.financialExposure} />}
           {!started(g) && g.status !== "cancelled" && (
             <HostMove
               t={t}
@@ -1640,9 +1694,9 @@ function useMyGroups(): { id: number; name: string }[] {
 }
 
 /**
- * A hosted game at a glance, from its players' own rows: how many are in, and where the game has a share, how many of
- * them have paid it and what is still owed (in less paid, times the share). Owed to the venue, towards the booking:
- * the host is not collecting it.
+ * A hosted game at a glance, from its players' own rows: how many are in (the host included, as the card's line says),
+ * and where the game has a share, how many of the others have paid it and what is still to pay (those in less those
+ * paid, times the share). Paid to the venue, towards the booking: the host is not collecting it.
  */
 function Glance({ t, g }: { t: T; g: OpenGame }) {
   const players = g.players ?? [];
@@ -1650,15 +1704,18 @@ function Glance({ t, g }: { t: T; g: OpenGame }) {
   const count = players.length > 0 ? inGame.length : g.joined;
   const paid = inGame.filter((p: GamePlayer) => p.paid).length;
   const owed = Math.max(count - paid, 0) * g.share;
+  // Counted as the card's other line counts them, the host included, so the two never read as two numbers (B290);
+  // only the others pay a share, so only theirs are counted as paid.
+  const all = { in: count + 1 };
   return (
     <p className="mt-1 text-xs font-medium text-slate-700" data-testid={`glance-${g.id}`}>
       {g.share <= 0
-        ? t("games.glance.in", { in: count })
+        ? t("games.glance.in", all)
         : g.courtPaid
-          ? t("games.glance.courtPaid", { in: count, paid })
+          ? t("games.glance.courtPaid", all)
         : owed > 0
-          ? t("games.glance.inPaidOwed", { in: count, paid, owed: owed.toFixed(2) })
-          : t("games.glance.inPaid", { in: count, paid })}
+          ? t("games.glance.inPaidOwed", { ...all, paid, owed: owed.toFixed(2) })
+          : t("games.glance.inPaid", { ...all, paid })}
     </p>
   );
 }
@@ -1919,7 +1976,8 @@ function OpenOne({
   const [waitlist, setWaitlist] = useState(true);
   const [intensity, setIntensity] = useState<Intensity>("any");
   const [adultsOnly, setAdultsOnly] = useState(false);
-  const [weekly, setWeekly] = useState(false);
+  // Every week or this date only; null until chosen, when a weekly booking starts on every week (B288).
+  const [weeklyChoice, setWeekly] = useState<boolean | null>(null);
   // Its title, format and what to bring (lib/game-details.ts): each optional, the choices the booking's activity offers.
   const [title, setTitle] = useState("");
   const [format, setFormat] = useState<GameFormat | "">("");
@@ -2004,6 +2062,7 @@ function OpenOne({
   // A different sport is an alternative, not an implicit substitute.
   const chosen = code ? upcoming.find((b) => b.code.toUpperCase() === code.toUpperCase()) : planBooking === null ? recommended : undefined;
   const recommendation = !code && chosen !== undefined;
+  const weekly = weeklyChoice ?? Boolean(chosen?.seriesCode);
   const otherSportOnly = !code && !chosen && upcoming.length > 0 && Boolean(sport);
   const bookingLabel = (b: MyBooking) => `${sportLabel(t, b.sport)} · ${b.venueName}, ${b.courtName} · ${shortDate(b.date, t.locale, true)} ${formatHour(b.startHour, t.locale)}–${formatHour(b.endHour, t.locale)}`;
   function pickBooking(next: string) {
@@ -2011,7 +2070,7 @@ function OpenOne({
     setCode(next);
     // Never silently carry a custom charge or weekly scope to a different booking.
     setShare(planBooking !== null ? "0" : "");
-    setWeekly(false);
+    setWeekly(null);
     setInviteAgain(false);
     setGroupId("");
   }
@@ -2025,9 +2084,30 @@ function OpenOne({
   const formats = chosen ? gameFormatsFor(chosen.sport) : [];
   const kits = chosen ? gameKitFor(chosen.sport) : [];
   const formatSent = format && formats.includes(format) ? format : null;
+  /** A format chosen sets *Players wanted* from how many play it (lib/game-details.ts FORMAT_PLAYERS; B288); the host may change it after. */
+  function pickFormat(next: GameFormat | "") {
+    setFormat(next);
+    const wanted = playersWantedFor(next, chosen?.mostSpots);
+    if (wanted !== null) setSpots(wanted);
+  }
   const kitSent = kit.filter((k) => kits.includes(k));
   const weeklyGame = Boolean(weekly && chosen?.seriesCode);
   const invitingAgain = again !== null && again.players > 0 && inviteAgain;
+  /**
+   * What opening says, as it will happen (B291): a weekly game's group is invited to each date ROLL_CALL_DAYS before
+   * it (lib/roll-call.ts), the first at once only where it is that near; a one-off game's group is invited now.
+   */
+  const openedText = (answer: Record<string, unknown>) => {
+    if (weeklyGame && groupId) {
+      const games = (answer.series as { games?: { date: string }[] } | undefined)?.games ?? [];
+      const first = games.map((x) => x.date).sort()[0] ?? chosen?.date ?? "";
+      const now = first !== "" && first <= addDays(todayISO(), ROLL_CALL_DAYS);
+      return `${t("games.weeklyStarted")} ${t(now ? "games.rollCall.weeklyOpenedNow" : "games.rollCall.weeklyOpened", { days: ROLL_CALL_DAYS })}`;
+    }
+    if (weeklyGame) return t("games.weeklyStarted");
+    if (groupId) return t("games.rollCall.opened");
+    return t(visibility === "private" ? "games.openedPrivate" : "games.opened");
+  };
   const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
   return (
@@ -2088,16 +2168,10 @@ function OpenOne({
                 ...(groupId ? { groupId: Number(groupId) } : {}),
                 ...(invitingAgain ? { inviteFrom: again!.gameId } : {}),
               },
-              invitingAgain
-                ? (answer) => {
-                    const opened = weeklyGame ? t("games.weeklyStarted") : groupId ? t("games.rollCall.opened") : t(visibility === "private" ? "games.openedPrivate" : "games.opened");
-                    return typeof answer.invited === "number" ? `${opened} ${t.plural("games.again.invited", answer.invited)}` : opened;
-                  }
-                : groupId
-                  ? t("games.rollCall.opened")
-                  : weeklyGame
-                    ? t("games.weeklyStarted")
-                    : t(visibility === "private" ? "games.openedPrivate" : "games.opened")
+              (answer) => {
+                const opened = openedText(answer);
+                return invitingAgain && typeof answer.invited === "number" ? `${opened} ${t.plural("games.again.invited", answer.invited)}` : opened;
+              }
             ).finally(() => { submitLock.current = false; setSubmitting(false); });
           }}
           className="mt-3 flex flex-wrap items-end gap-3 text-sm"
@@ -2134,10 +2208,52 @@ function OpenOne({
               name="title"
             />
           </label>
+          {/* A weekly booking: every week, or this date only, in view since it is ticked for the host (B288). */}
+          {chosen?.seriesCode && (
+            <fieldset className="flex basis-full flex-wrap gap-x-4 gap-y-1 text-slate-700" data-testid="host-weekly">
+              <legend className="sr-only">{t("games.weeklyChoice")}</legend>
+              <label className="flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5">
+                <input type="radio" checked={weekly} onChange={() => setWeekly(true)} name="weekly" />
+                {t("games.weekly")}
+              </label>
+              <label className="flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5">
+                <input type="radio" checked={!weekly} onChange={() => setWeekly(false)} name="weekly" value="once" />
+                {t("games.weeklyOnce")}
+              </label>
+            </fieldset>
+          )}
+          {/* The format and the level in view, beside the places: the format sets how many are wanted (B288). */}
+          {formats.length > 0 && (
+            <label className="flex flex-col text-xs text-slate-500">
+              {t("games.format")}
+              <select value={formatSent ?? ""} onChange={(e) => pickFormat(e.target.value as GameFormat | "")} className={input} name="format">
+                <option value="">{t("games.format.none")}</option>
+                {formats.map((f) => (
+                  <option key={f} value={f}>
+                    {t(`games.format.${f}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="flex flex-col text-xs text-slate-500">
             {t("games.spots")}
             <input type="number" min={1} max={chosen?.mostSpots ?? 10} value={spotsSent} onChange={(e) => setSpots(Number(e.target.value))} className={`w-20 ${input}`} />
           </label>
+          <div className="flex max-w-xs flex-col gap-1">
+            <label className="flex flex-col text-xs text-slate-500">
+              {t("games.levelWanted")}
+              <select value={level} onChange={(e) => setLevel(e.target.value as Level | "")} className={input}>
+                <option value="">{t("games.allLevels")}</option>
+                {LEVELS.map((l) => (
+                  <option key={l} value={l} title={t(levelHintPhrase(l, chosen?.sport))}>
+                    {levelLabel(t, l)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <LevelHint level={level} sport={chosen?.sport} />
+          </div>
           <label className="flex flex-col text-xs text-slate-500">
             {t("games.shareEach")}
             <input
@@ -2161,33 +2277,6 @@ function OpenOne({
           <details className="basis-full rounded-lg border border-slate-200 p-3" data-testid="host-more-options" open={again ? true : undefined}>
             <summary className="cursor-pointer font-medium text-brand-700">{t("games.more")}</summary>
             <div className="mt-3 flex flex-wrap items-end gap-3">
-              {formats.length > 0 && (
-                <label className="flex flex-col text-xs text-slate-500">
-                  {t("games.format")}
-                  <select value={formatSent ?? ""} onChange={(e) => setFormat(e.target.value as GameFormat | "")} className={input} name="format">
-                    <option value="">{t("games.format.none")}</option>
-                    {formats.map((f) => (
-                      <option key={f} value={f}>
-                        {t(`games.format.${f}`)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <div className="flex max-w-xs flex-col gap-1">
-                <label className="flex flex-col text-xs text-slate-500">
-                  {t("games.levelWanted")}
-                  <select value={level} onChange={(e) => setLevel(e.target.value as Level | "")} className={input}>
-                    <option value="">{t("games.allLevels")}</option>
-                    {LEVELS.map((l) => (
-                      <option key={l} value={l} title={t(levelHintPhrase(l, chosen?.sport))}>
-                        {levelLabel(t, l)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <LevelHint level={level} sport={chosen?.sport} />
-              </div>
               <label className="flex flex-col text-xs text-slate-500">
                 {t("games.whoCanJoin")}
                 <select value={whoCan} onChange={(e) => setWhoCan(e.target.value as Who)} className={input}>
@@ -2220,12 +2309,6 @@ function OpenOne({
                 <input type="checkbox" checked={adultsOnly} onChange={(e) => setAdultsOnly(e.target.checked)} name="adultsOnly" />
                 {t("games.adultsOnlyOption")}
               </label>
-              {chosen?.seriesCode && (
-                <label className="flex items-center gap-1.5 pb-2 text-slate-600">
-                  <input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} name="weekly" />
-                  {t("games.weekly")}
-                </label>
-              )}
               {groups.length > 0 && (
                 <label className="flex flex-col text-xs text-slate-500">
                   {weekly && chosen?.seriesCode ? t("games.rollCall.groupWeekly") : t("games.rollCall.group")}

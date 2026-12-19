@@ -8,41 +8,152 @@ import { buttonClass } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { WhatsAppShare } from "@/components/WhatsAppShare";
 import { accountDetour } from "@/lib/phone-detour";
-import { translateError, type T } from "@/lib/i18n";
-import { formatHour } from "@/lib/time";
-import { shortDate } from "@/lib/region";
+import { sportLabel, translateError, type T } from "@/lib/i18n";
+import { formatHour, slotStartsAt } from "@/lib/time";
+import { momentClock, momentDay, shortDate } from "@/lib/region";
 import type { GamePlayer, Level, OpenGame } from "@/lib/games";
 import type { PlayerSuggestion } from "@/lib/matchmaking";
 import type { Group } from "@/lib/groups";
 import { reasonText } from "./Suggested";
 import { LevelHint } from "@/components/LevelHint";
 import { levelHintPhrase } from "@/lib/level-hints";
-import { GAME_TITLE_MAX, gameFormatsFor, gameKitFor, type GameFormat, type GameKit } from "@/lib/game-details";
+import { GAME_TITLE_MAX, LINK_MAX_HOURS, gameFormatsFor, gameKitFor, type GameFormat, type GameKit } from "@/lib/game-details";
 import "@/lib/phrases/games";
 
 type Act = (url: string, body: object, done?: string) => Promise<void>;
+/** A link the host made (lib/games.ts createGameLink): its address, its short code, and when it stops working (UTC). */
+type MadeLink = { url: string; code?: string; expiresAt: string };
 
 /** Where a player stands who hears when their game is called off (lib/games.ts cancelGame): an unanswered invitation is only withdrawn. */
 export const TOLD: string[] = ["requested", "accepted", "waitlisted", "offered"];
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 
-/** A game's link as a WhatsApp message, in the host's language: where and when, places left, the link and its code. */
+/**
+ * A game as a WhatsApp message, in the sharer's language: its title where it has one; what is played, where and when,
+ * in words; the level; what each player pays the venue (or that it is free); the places left; and the way in, which is
+ * the game's own address or a link the host made, with its code. Nothing else: no booking code, no other token, nobody's
+ * name or contact (components/WhatsAppShare.tsx).
+ */
 export function linkMessage(t: T, g: OpenGame, link: { url: string; code?: string }): string {
   const when = `${shortDate(g.date, t.locale, true)}, ${formatHour(g.startHour, t.locale)}–${formatHour(g.endHour, t.locale)}`;
-  const text = t("games.linkShareText", { venue: g.venueName, when, left: gamePlaces(g).left, link: link.url });
-  return link.code ? `${text}\n${t("games.linkShareCode", { code: link.code })}` : text;
+  const level = `${g.level ? t(`games.level.${g.level}`) : t("games.allLevels")}${g.intensity !== "any" ? ` · ${t(`games.intensity.${g.intensity}`)}` : ""}`;
+  const lines = [
+    ...(g.title ? [g.title] : []),
+    t("games.linkShareText", { sport: sportLabel(t, g.sport), venue: g.venueName, when }),
+    t("games.linkShareLevel", { level }),
+    g.share > 0 && !g.courtPaid ? t("games.linkShareCost", { amount: g.share.toFixed(2) }) : t("games.linkShareFree"),
+    t("games.linkSharePlaces", { left: gamePlaces(g).left, link: link.url }),
+    ...(link.code ? [t("games.linkShareCode", { code: link.code })] : []),
+  ];
+  return lines.join("\n");
+}
+
+/** When a link stops working, in the venue's time and the reader's language: "Sat, 21 Dec, 8:00 PM". */
+function linkUntil(t: T, g: OpenGame, at: string): string {
+  return `${shortDate(momentDay(at, g.timeZone), t.locale, true)}, ${momentClock(at, g.timeZone, t.locale)}`;
+}
+
+/**
+ * How long a link may last, as the host chooses (docs/features/matchmaking.md#invitations-links-and-private-games): until
+ * the game starts by default (fourteen days where it is further off), or a day, three days or a week where that is
+ * sooner. Sent as hours; the server never lets one outlast the game's start.
+ */
+function linkChoices(t: T, g: OpenGame): { hours: number; label: string }[] {
+  const left = (slotStartsAt(g.date, g.startHour, g.timeZone).getTime() - Date.now()) / 3_600_000;
+  const shorter = [24, 72, 168].filter((h) => h < left && h < LINK_MAX_HOURS).map((h) => ({ hours: h, label: h === 24 ? t("games.linkLasts.day") : t("games.linkLasts.days", { n: h / 24 }) }));
+  const last = left <= LINK_MAX_HOURS ? t("games.linkLasts.start") : t("games.linkLasts.days", { n: LINK_MAX_HOURS / 24 });
+  return [{ hours: LINK_MAX_HOURS, label: last }, ...shorter];
+}
+
+/** A link made, to pass on: until when it works, the address and its code, each to copy, and the message for WhatsApp. */
+function LinkShare({ t, g, link }: { t: T; g: OpenGame; link: MadeLink }) {
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm text-slate-700" data-testid="recruit-share">
+      <p data-testid="game-link-until">{t("games.linkMade", { time: linkUntil(t, g, link.expiresAt) })}</p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <input readOnly aria-label={t("games.shareLink")} value={link.url} onFocus={(e) => e.target.select()} className="w-full rounded border border-slate-200 px-2 py-1 font-mono" data-testid="game-link" />
+        <CopyButton text={link.url} label={t("share.copyLink")} copiedLabel={t("share.copied")} failedLabel={t("share.copyFailed")} testId="game-link-copy" />
+      </div>
+      {link.code && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span>
+            {t("games.codeMade")} <strong className="font-mono text-slate-900" data-testid="game-code">{link.code}</strong>
+          </span>
+          <CopyButton text={link.code} label={t("share.copyCode")} copiedLabel={t("share.copied")} failedLabel={t("share.copyFailed")} testId="game-code-copy" />
+        </p>
+      )}
+      <WhatsAppShare text={linkMessage(t, g, link)} label={t("games.linkShare")} className="font-medium text-brand-700 underline" testId="game-link-share" />
+    </div>
+  );
+}
+
+/**
+ * Passing a game on the moment it is open (the hosting screen's *Your game is open*): a public game by its own address,
+ * which opens it for anybody, with *Share on WhatsApp* and *Copy*; a private one has no such address, so one tap makes
+ * its link (until the game starts) and then offers the same. Nothing is made or sent until the host asks.
+ */
+export function ShareGame({ t, g }: { t: T; g: OpenGame }) {
+  const [link, setLink] = useState<MadeLink | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const big = buttonClass({ variant: "primary", size: "lg" });
+  if (g.visibility === "public") {
+    const url = `${typeof window === "undefined" ? "" : window.location.origin}/games?game=${g.id}`;
+    return (
+      <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-sm" data-testid="host-share-now">
+        <p className="font-medium">{t("games.shareNow")}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <WhatsAppShare text={linkMessage(t, g, { url })} label={t("games.linkShare")} className={big} testId="host-share-whatsapp" />
+          <CopyButton text={url} label={t("share.copyLink")} copiedLabel={t("share.copied")} failedLabel={t("share.copyFailed")} testId="host-share-copy-link" />
+        </div>
+      </div>
+    );
+  }
+  async function make() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/games/${g.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "link" }) });
+      const data = await readJson(res);
+      if (!res.ok || typeof data.url !== "string" || typeof data.expiresAt !== "string") {
+        const message = (!res.ok && (translateError(t, data) || data.error)) || t("err.SITE_BUSY");
+        setError(message);
+        announce(message);
+        return;
+      }
+      setLink(data as MadeLink);
+      announce(t("ann.done"));
+    } catch {
+      setError(t("err.SITE_BUSY"));
+      announce(t("err.SITE_BUSY"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-sm" data-testid="host-share-now">
+      <p className="font-medium">{t("games.shareNowPrivate")}</p>
+      {error && <p role="alert" className="text-red-700">{error}</p>}
+      {link ? <LinkShare t={t} g={g} link={link} /> : (
+        <button type="button" disabled={busy} onClick={() => void make()} className={big}>{t("games.shareLink")}</button>
+      )}
+    </div>
+  );
 }
 
 /**
  * A host's tools for one open game beyond saying yes or no: players who might
- * suit it (only those who opted in), inviting by email, a link to share,
- * changing its details, and calling the game off, which asks first.
+ * suit it (only those who opted in), inviting by email, a link to share (for as
+ * long as the host chooses), changing its details, and calling the game off,
+ * which asks first. On a game that has stopped taking players, only what still
+ * works there: withdrawing its links, changing its details and calling it off.
  */
 export function HostTools({ t, g, act, refresh, focused = false }: { t: T; g: OpenGame; act: Act; refresh?: () => Promise<void>; focused?: boolean }) {
   const [candidates, setCandidates] = useState<PlayerSuggestion[] | null>(null);
   const [email, setEmail] = useState("");
-  const [link, setLink] = useState<{ url: string; code?: string; expiresAt: string } | null>(null);
+  const [link, setLink] = useState<MadeLink | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [groups, setGroups] = useState<{ id: number; name: string }[] | null>(null);
   const [cancelAsk, setCancelAsk] = useState(false);
@@ -50,10 +161,13 @@ export function HostTools({ t, g, act, refresh, focused = false }: { t: T; g: Op
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [withdrawAsk, setWithdrawAsk] = useState(false);
+  const [hours, setHours] = useState(LINK_MAX_HOURS);
   const lock = useRef(false);
   const places = gamePlaces(g);
   const small = "rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium hover:border-brand-500";
-  if (g.status !== "open") return null;
+  if (g.status === "cancelled") return null;
+  const open = g.status === "open";
+  const choices = linkChoices(t, g);
 
   // Only explicit actions send invitations or create/withdraw a share link.
   // Keep inputs and suggestions intact on refusal or an uncertain network result.
@@ -103,7 +217,7 @@ export function HostTools({ t, g, act, refresh, focused = false }: { t: T; g: Op
   }
 
   async function makeLink() {
-    const data = await request(`/api/games/${g.id}`, { action: "link", hours: 72 });
+    const data = await request(`/api/games/${g.id}`, { action: "link", hours: choices.some((c) => c.hours === hours) ? hours : LINK_MAX_HOURS });
     if (data && typeof data.url === "string" && typeof data.expiresAt === "string") {
       setLink(data);
       announce(t("ann.done"));
@@ -131,30 +245,28 @@ export function HostTools({ t, g, act, refresh, focused = false }: { t: T; g: Op
     <div className="mt-2 space-y-2 border-t border-slate-100 pt-2" data-testid={`host-tools-${g.id}`}>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {notice && <p role="status" className="text-sm text-brand-700">{notice}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy} onClick={() => void makeLink()} className={focused && !places.full ? buttonClass({ variant: "primary", size: "lg" }) : small}>
-          {t("games.shareLink")}
-        </button>
-      </div>
-      {link && (
-        <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm text-slate-700" data-testid="recruit-share">
-          <p>{t("games.linkMade", { time: link.expiresAt.slice(0, 16) })}</p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <input readOnly aria-label={t("games.shareLink")} value={link.url} onFocus={(e) => e.target.select()} className="w-full rounded border border-slate-200 px-2 py-1 font-mono" data-testid="game-link" />
-            <CopyButton text={link.url} label={t("share.copyLink")} copiedLabel={t("share.copied")} failedLabel={t("share.copyFailed")} testId="game-link-copy" />
-          </div>
-          {link.code && (
-            <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span>
-                {t("games.codeMade")} <strong className="font-mono text-slate-900" data-testid="game-code">{link.code}</strong>
-              </span>
-              <CopyButton text={link.code} label={t("share.copyCode")} copiedLabel={t("share.copied")} failedLabel={t("share.copyFailed")} testId="game-code-copy" />
-            </p>
+      {open && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={busy} onClick={() => void makeLink()} className={focused && !places.full ? buttonClass({ variant: "primary", size: "lg" }) : small}>
+            {t("games.shareLink")}
+          </button>
+          {choices.length > 1 && (
+            <label className="flex items-center gap-1 text-xs text-slate-600">
+              {t("games.linkLasts")}
+              <select value={hours} onChange={(e) => setHours(Number(e.target.value))} className="rounded-md border border-slate-300 px-2 py-1 text-xs" name="linkHours">
+                {choices.map((c) => (
+                  <option key={c.hours} value={c.hours}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
-          <WhatsAppShare text={linkMessage(t, g, link)} label={t("games.linkShare")} className="font-medium text-brand-700 underline" testId="game-link-share" />
         </div>
       )}
-      <details open={focused ? undefined : true} className="rounded-lg border border-slate-200 p-3" data-testid="recruit-invite-options">
+      {link && open && <LinkShare t={t} g={g} link={link} />}
+      {!open && <p className="text-xs text-slate-600" data-testid={`closed-tools-${g.id}`}>{t("games.closedTools")}</p>}
+      {open && <details open={focused ? undefined : true} className="rounded-lg border border-slate-200 p-3" data-testid="recruit-invite-options">
         <summary className="cursor-pointer font-medium">{t("games.inviteOptions")}</summary>
         <div className="mt-3 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -223,7 +335,7 @@ export function HostTools({ t, g, act, refresh, focused = false }: { t: T; g: Op
           </ul>
         ))}
         </div>
-      </details>
+      </details>}
       <details open={focused ? undefined : true} className="rounded-lg border border-slate-200 p-3" data-testid="recruit-management-options">
         <summary className="cursor-pointer font-medium">{t("games.manageOptions")}</summary>
         <div className="mt-3 flex flex-wrap items-center gap-2">

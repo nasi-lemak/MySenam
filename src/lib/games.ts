@@ -26,7 +26,7 @@ import { blockedBetween, blockedInGame, related } from "./player-safety";
 import { declaredAdult, type Intensity } from "./player-profiles";
 import { contactDetail } from "./messages";
 import { gameSpotsOn, OPEN_GAME_SPOTS } from "./court-activities";
-import { cleanTitle, GAME_TITLE_MAX, PAIR_HOLD_HOURS, gameFormatsFor, gameKitFor, isGameFormat, isGameKit, type GameDetails, type GameFormat, type GameKit } from "./game-details";
+import { cleanTitle, GAME_TITLE_MAX, LINK_MAX_HOURS, PAIR_HOLD_HOURS, gameFormatsFor, gameKitFor, isGameFormat, isGameKit, type GameDetails, type GameFormat, type GameKit } from "./game-details";
 import {
   claimInvitation,
   EMAIL_INVITES_TODAY,
@@ -124,8 +124,8 @@ export const INVITE_HOURS = 48;
 export const INVITES_PER_DAY = 30;
 /** Invitations waiting for an answer in one game, at most, per place in it. */
 export const OPEN_INVITES_PER_SPOT = 3;
-/** The longest a shareable link lasts. */
-export const LINK_MAX_HOURS = 24 * 14;
+/** The longest a shareable link lasts, in lib/game-details.ts so the host's page offers the same. */
+export { LINK_MAX_HOURS };
 /** How long a friend's place is kept for them, joining a game with somebody (`joinWithFriend`), in lib/game-details.ts. */
 export { PAIR_HOLD_HOURS };
 
@@ -988,6 +988,28 @@ export async function closeGame(hostId: number, gameId: number): Promise<GameRes
     .prepare("UPDATE open_games SET status = 'closed' WHERE id = ? AND host_id = ? AND status = 'open'")
     .run(gameId, hostId);
   if (done.changes === 0) return { ok: false, error: "That game is not open.", status: 404 };
+  return { ok: true, game: (await gameById(gameId))! };
+}
+
+/**
+ * The host taking players again on a game they stopped (closeGame, or closeIfReady): until it starts, never once it is
+ * called off. Under the game's row lock, as every change that takes or frees a place, so it cannot cross a call-off or
+ * a place being taken; a place that freed while it was stopped goes to whoever waits, as a freed place would. A game
+ * already taking players is left as it is. Its links and invitations are as they were: stopping withdrew none.
+ */
+export async function reopenGame(hostId: number, gameId: number): Promise<GameResult> {
+  const game = await gameById(gameId);
+  if (!game || game.hostId !== hostId) return { ok: false, error: "Not found.", status: 404 };
+  const refused = await withTransaction(async (): Promise<string | null> => {
+    const places = await lockPlaces(gameId);
+    if (!places || places.status === "cancelled") return "That game is already called off.";
+    if (isPastSlot(game.date, game.startHour, game.timeZone)) return "That game has started.";
+    if (places.status === "open") return null;
+    await getDb().prepare("UPDATE open_games SET status = 'open' WHERE id = ? AND host_id = ? AND status = 'closed'").run(gameId, hostId);
+    await fillPlaces({ ...game, status: "open" });
+    return null;
+  });
+  if (refused) return { ok: false, error: refused };
   return { ok: true, game: (await gameById(gameId))! };
 }
 
@@ -1929,14 +1951,15 @@ const hashCode = (code: string) => hashToken(`code:${code}`);
 /**
  * A link to the game for the host to pass on, as a private game's way in:
  * only the hash of its secret is kept, it lasts `hours` (at most
- * LINK_MAX_HOURS, never past the game), and the host can withdraw it.
+ * LINK_MAX_HOURS, never past the game: by default until the game starts, or
+ * LINK_MAX_HOURS where that is later), and the host can withdraw it.
  * Anybody holding it can see the game and ask; the host still decides
  * unless they let everybody in.
  */
 export async function createGameLink(
   hostId: number,
   gameId: number,
-  hours = 72
+  hours = LINK_MAX_HOURS
 ): Promise<{ ok: true; token: string; url: string; code: string; expiresAt: string } | { ok: false; error: string; status?: number }> {
   const game = await gameById(gameId);
   if (!game || game.hostId !== hostId) return { ok: false, error: "Not found.", status: 404 };

@@ -194,17 +194,17 @@ describe("the week at a glance", () => {
     ];
     render(<GamesPage manageOnly />);
     await settle();
-    // The next date in full: in, paid, still owed (one unpaid at RM5).
-    expect(screen.getByTestId("glance-31").textContent).toBe("3 in · 2 paid · RM5.00 still owed");
+    // The next date in full: in (the host included, as the card's line counts them, B290), paid, still to pay (one unpaid at RM5).
+    expect(screen.getByTestId("glance-31").textContent).toBe("4 in, host included · 2 paid their share · RM5.00 still to pay the venue");
     expect(within(screen.getByTestId("hosted-31")).getByTestId("host-tools-31")).toBeTruthy();
     // A one-off game is its own next date; free, it says only who is in.
-    expect(screen.getByTestId("glance-40").textContent).toBe("0 in");
+    expect(screen.getByTestId("glance-40").textContent).toBe("1 in, host included");
     // Later dates, one line each.
     expect(screen.queryByTestId("hosted-32")).toBeNull();
     expect(screen.getByTestId("hosted-line-32").textContent).toContain("2 of 9 players, host included");
     expect(screen.getByTestId("hosted-line-33").textContent).toContain("Called off");
     await act(async () => fireEvent.click(screen.getByTestId("hosted-line-32")));
-    expect(within(screen.getByTestId("hosted-32")).getByTestId("glance-32").textContent).toBe("1 in · 0 paid · RM5.00 still owed");
+    expect(within(screen.getByTestId("hosted-32")).getByTestId("glance-32").textContent).toBe("2 in, host included · 0 paid their share · RM5.00 still to pay the venue");
     // The past, on asking.
     expect(screen.queryByTestId("hosted-30")).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Show 1 past game" })));

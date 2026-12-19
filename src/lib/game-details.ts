@@ -59,6 +59,21 @@ const BY_CATEGORY: Record<ActivityCategory, { formats: GameFormat[]; kit: GameKi
   specialist: { formats: ["social", "training", "match"], kit: ["own_kit", "kit_provided", "hire_at_venue"] },
 };
 
+/**
+ * How many play one game of a format that fixes it, the host included: two for singles, four for doubles, three a side
+ * on a half court, five a side on a full one. A format that fixes no number (a rotation, a match, drills) is left out.
+ * A fact of the format, never a branch on the sport (AGENTS.md: configured by data): choosing a format on the hosting
+ * form sets *Players wanted* from it, one fewer for the host, and the host may still change it.
+ */
+export const FORMAT_PLAYERS: Partial<Record<GameFormat, number>> = { singles: 2, doubles: 4, mixed_doubles: 4, half_court: 6, full_court: 10 };
+
+/** The players a game of this format looks for besides the host, at most `most`; null where the format fixes none. */
+export function playersWantedFor(format: GameFormat | "" | null, most?: number): number | null {
+  const n = format ? FORMAT_PLAYERS[format] : undefined;
+  if (n === undefined) return null;
+  return Math.max(1, Math.min(n - 1, most ?? n - 1));
+}
+
 const known = <T extends string>(all: readonly T[], keys: readonly string[] | undefined): T[] | undefined =>
   keys ? keys.filter((k): k is T => (all as readonly string[]).includes(k)) : undefined;
 
@@ -91,3 +106,9 @@ export type GameDetails = { title: string | null; format: GameFormat | null; equ
  * day, or until the game starts. Here, browser-safe, so the page says the number the server keeps to.
  */
 export const PAIR_HOLD_HOURS = 24;
+
+/**
+ * The longest a link to a game lasts (lib/games.ts `createGameLink`): fourteen days, never past the game's start. Here,
+ * browser-safe, so the host's page offers no longer.
+ */
+export const LINK_MAX_HOURS = 24 * 14;

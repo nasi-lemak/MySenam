@@ -361,12 +361,19 @@ describe("the /games page, signed in", () => {
     })];
     render(<GamesPage manageOnly />);
     await settle();
-    const finance = within(screen.getByTestId("host-financial-summary"));
-    expect(finance.getByText("Booking finances")).toBeTruthy();
-    expect(finance.getByText("Outstanding now")).toBeTruthy();
-    expect(finance.getByText("Estimated remaining balance")).toBeTruthy();
-    expect(finance.getByText("Recorded player shares potentially refundable")).toBeTruthy();
-    expect(finance.getByText(/Unpaid or unfilled places are not guaranteed income/)).toBeTruthy();
+    // In everyday words (B290): what is left to pay in its folded line, the rest on opening it, meaning what it meant.
+    const box = screen.getByTestId("host-financial-summary");
+    expect(box.tagName).toBe("DETAILS");
+    expect(box.hasAttribute("open")).toBe(false);
+    expect(box.querySelector("summary")!.textContent).toBe("Paying for the court · RM60 left to pay");
+    const finance = within(box);
+    expect(finance.getByText("Still to pay")).toBeTruthy();
+    expect(finance.getByText("If the 2 players in the game who haven't paid yet pay their shares")).toBeTruthy();
+    expect(finance.getByText("Then left for you to pay")).toBeTruthy();
+    expect(finance.getByText("Shares paid online, refunded by the venue if those players leave")).toBeTruthy();
+    expect(finance.getByText(/Places nobody pays for stay part of your booking/)).toBeTruthy();
+    expect(finance.getByText(/MySenam holds no money, and nothing here is promised/)).toBeTruthy();
+    expect(box.textContent).not.toMatch(/payout|guaranteed settlement|recorded booking balance/);
   });
 
   it("shows the host two who asked together as one request, and a friend's place kept by email", async () => {
@@ -448,9 +455,12 @@ describe("the /games page, signed in", () => {
       fireEvent.click(within(bala).getByRole("button", { name: "Accept" }));
     });
     expect(posts("/api/games/15/players/101")[0].body).toEqual({ action: "accept" });
+    // Stopping asks first (B286); confirmed, it is sent.
     await act(async () => {
       fireEvent.click(within(screen.getByTestId("hosted-15")).getByRole("button", { name: "Stop taking players" }));
     });
+    const dialog = screen.getByRole("dialog", { name: "Stop taking players?" });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Stop taking players" })));
     expect(posts("/api/games/15")[0].body).toEqual({ action: "close" });
   });
 
@@ -563,7 +573,7 @@ describe("the /games page, signed in", () => {
     expect(within(playing).getByTestId("court-paid-17").textContent).toBe("Court paid: no share to pay");
     expect(within(playing).queryByRole("button", { name: /Pay my/ })).toBeNull();
     expect(playing.textContent).not.toMatch(/pay the host|with the host/i);
-    expect(screen.getByTestId("glance-15").textContent).toBe("2 in · 0 paid · court paid, no more shares");
+    expect(screen.getByTestId("glance-15").textContent).toBe("3 in, host included · court paid, no shares to pay");
   });
 
   it("opens one of the player's upcoming bookings, suggesting a share that splits the court evenly", async () => {
