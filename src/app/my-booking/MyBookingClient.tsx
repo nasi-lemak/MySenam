@@ -8,7 +8,8 @@ import { announce } from "@/components/ui/Announcer";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Booking, Court } from "@/lib/types";
 import { hoursUntilSlot, todayISO } from "@/lib/time";
-import { downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-links";
+import { bookingShareText, downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-links";
+import { CopyButton } from "@/components/ui/CopyButton";
 import CheckInQr from "@/components/CheckInQr";
 import { VenueArrival } from "@/components/VenueArrival";
 import type { ArrivalVenue } from "@/lib/venue-arrival";
@@ -544,6 +545,10 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
                   placeholder="MS-XXXXXX"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
                   className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-mono tracking-wider focus:border-brand-500 focus:outline-none"
                 />
               </label>
@@ -583,6 +588,10 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               placeholder="MS-XXXXXX"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="characters"
+              spellCheck={false}
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-mono tracking-wider focus:border-brand-500 focus:outline-none"
             />
           </label>
@@ -959,7 +968,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                 b.checkInToken && <CheckInQr token={b.checkInToken} />
               )}
               </div>
-              <div className="mt-5 grid grid-cols-3 gap-2 text-xs font-medium">
+              <div className="mt-5 grid grid-cols-2 gap-2 text-xs font-medium" data-testid="my-booking-share">
                 {(() => {
                   const shareInfo = {
                     siteName: t.site,
@@ -984,6 +993,15 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                       >
                         💬 {t("acct.share")}
                       </a>
+                      <CopyButton
+                        text={bookingShareText(shareInfo, t)}
+                        label={`📋 ${t("share.copyMessage")}`}
+                        copiedLabel={t("share.copied")}
+                        failedLabel={t("share.copyFailed")}
+                        className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
+                        manualClassName="col-span-2 block"
+                        testId="my-booking-copy"
+                      />
                       <a
                         href={googleCalendarUrl(shareInfo)}
                         target="_blank"

@@ -31,7 +31,8 @@ import { useT } from "@/components/Language";
 import { errorText, hasPhrase, translateError } from "@/lib/i18n";
 import { sportLabel } from "@/lib/i18n";
 import type { Phrase, T } from "@/lib/i18n";
-import { directionsUrl, downloadIcs, googleCalendarUrl, icsCalendar, whatsappShareUrl, type BookingShareInfo } from "@/lib/booking-links";
+import { bookingShareText, directionsUrl, downloadIcs, googleCalendarUrl, icsCalendar, whatsappShareUrl, type BookingShareInfo } from "@/lib/booking-links";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { choiceSearch } from "@/lib/booking-address";
 import CheckInQr from "@/components/CheckInQr";
 import type { AppliedCounterPromo } from "@/components/CounterPromoEntry";
@@ -2784,9 +2785,14 @@ function ConfirmationModal({
             </div>
           )}
           {!isGroup && (
-            <div id="booking-done-code" className="mt-4 rounded-xl bg-brand-50 py-4 text-3xl font-bold tracking-widest text-brand-700">
-              {seriesCode ?? booking.code}
-            </div>
+            <>
+              <div id="booking-done-code" className="mt-4 rounded-xl bg-brand-50 py-4 text-3xl font-bold tracking-widest text-brand-700">
+                {seriesCode ?? booking.code}
+              </div>
+              <p className="mt-1">
+                <CopyButton text={seriesCode ?? booking.code} label={t("share.copyCode")} copiedLabel={t("share.copied")} failedLabel={t("share.copyFailed")} testId="booking-done-copy-code" />
+              </p>
+            </>
           )}
           {forNames && <p className="mt-2 text-sm font-medium text-slate-700">{t("guard.forLine", { name: forNames })}</p>}
           {/* Made for a ladder challenge: added to it now, once paid, or not, and why; the booking stands either way. */}
@@ -2944,7 +2950,7 @@ function ConfirmationModal({
         )}
         <ChatLink t={t} number={confirmation.chatNumber} code={seriesCode ?? booking.code} />
         {!isSeries && booking.checkInToken && <CheckInQr token={booking.checkInToken} />}
-        <div className={`mt-5 grid gap-2 text-xs font-medium ${directions ? "grid-cols-2" : "grid-cols-3"}`} data-testid="booking-done-share">
+        <div className="mt-5 grid grid-cols-2 gap-2 text-xs font-medium" data-testid="booking-done-share">
           <a
             href={whatsappShareUrl(shareInfo, t)}
             target="_blank"
@@ -2953,6 +2959,16 @@ function ConfirmationModal({
           >
             📤 {t("done.share")}
           </a>
+          {/* The same message, for Telegram, Messenger or a text: what WhatsApp would send, and nothing more. */}
+          <CopyButton
+            text={bookingShareText(shareInfo, t)}
+            label={`📋 ${t("share.copyMessage")}`}
+            copiedLabel={t("share.copied")}
+            failedLabel={t("share.copyFailed")}
+            className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
+            manualClassName="col-span-2 block"
+            testId="booking-done-copy"
+          />
           <a
             href={googleCalendarUrl(shareInfo)}
             target="_blank"
@@ -2973,7 +2989,7 @@ function ConfirmationModal({
               href={directions}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
+              className="col-span-2 rounded-lg border border-slate-300 py-2 text-center text-slate-700 hover:border-brand-500 hover:text-brand-700"
             >
               🧭 {t("venue.directions")}
             </a>

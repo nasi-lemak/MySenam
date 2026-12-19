@@ -88,3 +88,30 @@ describe("what a coach prefers to teach (B142)", () => {
     expect(saved.at(-1)).toMatchObject({ teaching: { languages: [], activities: [{ sport: "tennis", levels: [], ageMin: null, ageMax: null, formats: [] }] } });
   });
 });
+
+describe("a coach's new link", () => {
+  it("copies the schedule link and the calendar feed link, each saying Copied", async () => {
+    const coach = { id: 4, venueId: 1, name: "Ana Lim", bio: null, sports: ["tennis"], rate: 80, active: true, hours: [], timeOff: [] };
+    const link = { pageUrl: "https://example.test/coach/tok-page", calendarUrl: "https://example.test/coach/tok-page/calendar.ics" };
+    fetchMock.mockImplementation(async (_url: string, init?: { method?: string; body?: string }) =>
+      init?.method === "POST"
+        ? { ok: true, json: async () => ({ coaches: [coach], contacts: { 4: { email: null, linkUntil: "2027-12-01 00:00:00" } }, link }) }
+        : { ok: true, json: async () => ({ coaches: [coach], contacts: {}, choice: "customer" }) }
+    );
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      render(<CoachesPanel venue={venue(1)} />);
+      await act(async () => {});
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Make a schedule link" })));
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Copy schedule link" })));
+      expect(writeText).toHaveBeenLastCalledWith(link.pageUrl);
+      expect(screen.getByTestId("coach-copy-link-4").textContent).toContain("Copied");
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Copy calendar feed link" })));
+      expect(writeText).toHaveBeenLastCalledWith(link.calendarUrl);
+      expect(screen.getByTestId("coach-copy-calendar-4").textContent).toContain("Copied");
+    } finally {
+      Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    }
+  });
+});

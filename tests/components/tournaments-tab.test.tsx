@@ -437,3 +437,27 @@ describe("the tournament open, in the address", () => {
     expect(rule.closest("fieldset")!.className).toContain("[&_select]:border-transparent");
   });
 });
+
+describe("an official's link", () => {
+  it("is shown once with Copy beside it, which copies exactly that link and says Copied", async () => {
+    detail = { ...cup, issues: [] };
+    const official = "https://example.test/officials/tok-official";
+    const listed = fetchMock.getMockImplementation() as (url: string, init?: { method?: string; body?: string }) => Promise<unknown>;
+    fetchMock.mockImplementation(async (url: string, init?: { method?: string; body?: string }) =>
+      init?.method === "POST" && url.endsWith("/officials") ? { ok: true, json: async () => ({ link: official }) } : listed(url, init)
+    );
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      await open();
+      fireEvent.change(screen.getByLabelText("Official's name"), { target: { value: "Encik Hakim" } });
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Give an official a link" })));
+      expect(screen.getByTestId("official-link").textContent).toBe(official);
+      await act(async () => void fireEvent.click(screen.getByTestId("official-link-copy")));
+      expect(writeText).toHaveBeenCalledWith(official);
+      expect(screen.getByTestId("official-link-copy").textContent).toContain("Copied");
+    } finally {
+      Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    }
+  });
+});

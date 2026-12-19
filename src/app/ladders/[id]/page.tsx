@@ -549,10 +549,32 @@ function ChallengeCourt({ t, x, p, c, url, post, other }: { t: T; x: LadderDetai
         <Link href={challengeBookingHref(p.bookingPage, c, x.courtTime.matchMinutes)} className={plain}>
           {t("ofc1.lb.book")}
         </Link>
-        <input aria-label={t("ofc1.lb.code")} placeholder={t("ofc1.lb.code")} value={code} onChange={(e) => setCode(e.target.value)} className={`w-40 ${input}`} />
-        <button className={button} disabled={code.trim().length < 3} onClick={() => void post(url, { action: "attach_booking", code }).then((ok) => ok && setCode(""))}>
-          {t("ofc1.lb.attach")}
-        </button>
+        {/* Made another way: added by its code, typed or pasted; Enter adds it. */}
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (code.trim().length < 3) return;
+            void post(url, { action: "attach_booking", code }).then((ok) => ok && setCode(""));
+          }}
+        >
+          <label className="text-xs font-medium text-slate-600">
+            {t("ofc1.lb.code")}
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              className={`mt-0.5 block w-40 font-mono ${input}`}
+              data-testid="ladder-booking-code"
+            />
+          </label>
+          <button type="submit" className={button} disabled={code.trim().length < 3}>
+            {t("ofc1.lb.attach")}
+          </button>
+        </form>
       </div>
       )}
     </div>

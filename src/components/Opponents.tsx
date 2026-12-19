@@ -7,6 +7,7 @@ import { useT } from "@/components/Language";
 import { ActivityGlyph } from "@/components/Glyph";
 import { LevelHint } from "@/components/LevelHint";
 import { MessagesLink } from "@/components/MessagesLink";
+import { WhatsAppShare } from "@/components/WhatsAppShare";
 import { sportLabel, translateError, type T } from "@/lib/i18n";
 import { levelFamily } from "@/lib/level-hints";
 import { readJson } from "@/lib/read-response";
@@ -487,9 +488,7 @@ export function OpponentPanel({ code, sport }: { code: string; sport: string }) 
         </div>
       ) : (
         <>
-          <a href={`https://wa.me/?text=${encodeURIComponent(shareText(t, live, url))}`} target="_blank" rel="noopener" className="font-semibold text-emerald-700 underline" data-testid="opp-whatsapp">
-            {t("opp.share")}
-          </a>
+          <WhatsAppShare text={shareText(t, live, url)} label={t("opp.share")} className="font-semibold text-emerald-700 underline" testId="opp-whatsapp" />
           {waiting.length === 0 ? (
             <p className="text-slate-500">{t("opp.noRequests")}</p>
           ) : (

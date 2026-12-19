@@ -386,6 +386,31 @@ describe("focused game recruitment", () => {
     expect(screen.queryByTestId("game-link")).toBeNull();
   });
 
+  it("copies the link, its code and the whole message, each saying Copied: for a chat that is not WhatsApp", async () => {
+    window.history.replaceState(null, "", "/games/mine?game=31");
+    mine.hosting = [game({ id: 31, spots: 4, joined: 1 })];
+    routes["POST /api/games/31"] = { body: { url: "https://example.test/games?game=31&link=abc", code: "ABCD", expiresAt: "2026-12-19T12:00:00Z" } };
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      render(<GamesPage manageOnly />);
+      await settle();
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Make a link" })));
+      const share = within(screen.getByTestId("recruit-share"));
+      await act(async () => fireEvent.click(share.getByRole("button", { name: "Copy link" })));
+      expect(writeText).toHaveBeenLastCalledWith("https://example.test/games?game=31&link=abc");
+      expect(share.getByTestId("game-link-copy").textContent).toContain("Copied");
+      await act(async () => fireEvent.click(share.getByRole("button", { name: "Copy code" })));
+      expect(writeText).toHaveBeenLastCalledWith("ABCD");
+      await act(async () => fireEvent.click(share.getByRole("button", { name: "Copy message" })));
+      const sent = new URL(share.getByTestId("game-link-share").getAttribute("href")!).searchParams.get("text");
+      expect(writeText).toHaveBeenLastCalledWith(sent);
+      expect(sent).toContain("ABCD");
+    } finally {
+      Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    }
+  });
+
   it("retains an email on a refused invitation instead of pretending it was sent", async () => {
     window.history.replaceState(null, "", "/games/mine?game=31");
     mine.hosting = [game({ id: 31 })];

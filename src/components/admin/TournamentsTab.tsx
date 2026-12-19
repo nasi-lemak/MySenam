@@ -38,6 +38,7 @@ import { ManagerOnly, useStaffMay } from "./StaffMay";
 import { StaffDateWords } from "./StaffDateWords";
 import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { useAnnounce } from "./useAnnounce";
 
 /** A sentence the server wrote: its English, and its phrase for the staff language where it sent one. */
@@ -1003,7 +1004,8 @@ function ResultsByPeople({ tn, onTournament }: { tn: TournamentDetail; onTournam
         </form>
         {link && (
           <p className="mt-2 break-all rounded-md bg-amber-50 px-3 py-2 text-amber-900">
-            {t("tn.sendLink")} <span className="font-mono text-xs">{link}</span>
+            {t("tn.sendLink")} <span className="font-mono text-xs" data-testid="official-link">{link}</span>{" "}
+            <CopyButton text={link} label={t("c.copy")} copiedLabel={t("c.copied")} failedLabel={t("c.copyFailed")} className="text-xs font-semibold text-amber-950 underline" testId="official-link-copy" />
           </p>
         )}
         {tn.format === "performance" && <CorrectionRequests tn={tn} requests={state.corrections} base={base} reload={load} onTournament={onTournament} />}

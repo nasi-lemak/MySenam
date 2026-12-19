@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { translateError } from "@/lib/i18n";
 import type { InviteVenue } from "@/lib/guest-invites";
 import { region } from "@/lib/region";
@@ -148,6 +149,20 @@ export function GuestInvites() {
                     name: sent.name,
                     link: `${window.location.origin}/venue/${v.id}`,
                   })}
+                  {/* The venue's public page the message asks them to send: copied as it is said, for whatever app they send it in. */}
+                  {!sent.invited && phoneChecks && (
+                    <>
+                      {" "}
+                      <CopyButton
+                        text={`${window.location.origin}/venue/${v.id}`}
+                        label={t("share.copyLink")}
+                        copiedLabel={t("share.copied")}
+                        failedLabel={t("share.copyFailed")}
+                        className="font-semibold text-emerald-900 underline"
+                        testId="guest-link-copy"
+                      />
+                    </>
+                  )}
                 </p>
               )}
               {form?.venueId === v.id ? (

@@ -97,6 +97,35 @@ describe("the resident's guest screen", () => {
   });
 });
 
+describe("a guest put on the list by number", () => {
+  it("offers Copy link beside the venue's page the resident is asked to send, copying just that", async () => {
+    replies["GET /api/my/guests"] = { status: 200, body: { venues: [venue([])], phoneChecks: true } };
+    replies["POST /api/my/guests"] = { status: 201, body: { guest: guest(5, "Siti", false, false), venues: [venue([guest(5, "Siti", false, false)])], phoneChecks: true } };
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      render(
+        <LanguageProvider locale="en">
+          <GuestInvites />
+        </LanguageProvider>
+      );
+      fireEvent.click(await screen.findByRole("button", { name: en("guests.invite") }));
+      fireEvent.change(screen.getByLabelText(en("guests.phone")), { target: { value: "0130000005" } });
+      fireEvent.change(screen.getByLabelText(en("guests.name")), { target: { value: "Siti" } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: en("guests.add") }));
+      });
+      const link = `${window.location.origin}/venue/7`;
+      expect((await screen.findByText(/Siti is on the list/)).textContent).toContain(link);
+      await act(async () => void fireEvent.click(screen.getByRole("button", { name: en("share.copyLink") })));
+      expect(writeText).toHaveBeenCalledWith(link);
+      expect(screen.getByTestId("guest-link-copy").textContent).toContain(en("share.copied"));
+    } finally {
+      Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    }
+  });
+});
+
 describe("the invitation page", () => {
   const token = "t".repeat(32);
 

@@ -183,6 +183,27 @@ describe("a ladder's page for a player", () => {
     expect(document.body.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 
+  it("adds a booking made another way by its code, in a labelled field a phone does not correct, Enter included", async () => {
+    answer = { ladder: ladder(), mine: [place(challenge())], partnered: [], people: [], managed: [], signedIn: true };
+    render(<LadderPage />);
+    await act(async () => {});
+    const fetchMock = vi.mocked(fetch);
+    const posts = () => fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST").map(([u, init]) => [u, JSON.parse(String((init as RequestInit).body))]);
+    const field = screen.getByLabelText(t("ofc1.lb.code"));
+    expect(field.getAttribute("placeholder")).toBeNull();
+    expect(field.getAttribute("autocomplete")).toBe("off");
+    expect(field.getAttribute("autocorrect")).toBe("off");
+    expect(field.getAttribute("autocapitalize")).toBe("characters");
+    expect(field.getAttribute("spellcheck")).toBe("false");
+    // Too short to be a code: Enter sends nothing.
+    fireEvent.change(field, { target: { value: "MS" } });
+    await act(async () => void fireEvent.submit(field.closest("form")!));
+    expect(posts()).toEqual([]);
+    fireEvent.change(field, { target: { value: "MS-LAD001" } });
+    await act(async () => void fireEvent.submit(field.closest("form")!));
+    expect(posts()).toEqual([["/api/ladders/41/challenges/90", { action: "attach_booking", code: "MS-LAD001" }]]);
+  });
+
   it("leaves the ladder only once confirmed in the page's own dialog, which says who moves up and what is cancelled", async () => {
     answer = { ladder: ladder(), mine: [place(challenge())], partnered: [], people: [], managed: [], signedIn: true };
     render(<LadderPage />);
