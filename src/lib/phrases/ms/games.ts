@@ -247,7 +247,7 @@ const MS: Record<keyof typeof games, string> = {
   "games.finance.estimate": "Baki yang tinggal untuk anda bayar",
   "games.finance.refundable": "Bahagian yang dibayar dalam talian, dipulangkan oleh pusat jika pemain itu keluar",
   "games.finance.warning": "Tempat yang tiada siapa bayar kekal sebahagian tempahan anda: baki yang belum dibayar ialah tanggungan anda, dan bahagian yang dipulangkan oleh pusat perlu anda bayar semula.",
-  "games.finance.scope": "Ini angka tempahan itu sendiri. Bahagian dibayar kepada pusat: MySenam tidak memegang wang, dan tiada apa-apa di sini dijanjikan.",
+  "games.finance.scope": "Ini angka tempahan itu sendiri. Bahagian dibayar kepada pusat: {site} tidak memegang wang, dan tiada apa-apa di sini dijanjikan.",
   "games.sum.auto": "Hos membenarkan sesiapa sahaja masuk: sertai dan anda terus masuk.",
   "games.sum.ask": "Hos yang memutuskan: minta, dan anda masuk sebaik sahaja hos menerima.",
   "games.sum.waitlist": "Sudah penuh: masuk senarai menunggu, dan tempat yang kosong diberi kepada yang paling lama menunggu.",

@@ -491,7 +491,8 @@ function Create({
         setClashes(done.ok ? [] : ((done.data.clashList as HoldClash[] | undefined) ?? []));
         if (!done.ok) return;
         setF({ ...f, name: "", description: "" });
-        onCreated(done.data.tournament as Tournament);
+        // The answer carries the tournament set up; without one the list, reloaded, shows it.
+        if (done.data.tournament) onCreated(done.data.tournament as Tournament);
       }}
       className="space-y-3 rounded-xl border border-dashed border-slate-300 bg-white p-4"
     >
@@ -2265,7 +2266,7 @@ function MatchRow({
       {known && (
         <>
           {/* Scores are kept with the first-named side's points first: the field says whose (B325). */}
-          <label className="flex flex-col text-xs text-slate-500">
+          <label className="flex flex-col text-xs text-fg-muted">
             {t("tn.scoreFirst", { name: side(m.a) })}
             <input
               value={score}

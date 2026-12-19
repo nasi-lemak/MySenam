@@ -247,7 +247,7 @@ const ZH: Record<keyof typeof games, string> = {
   "games.finance.estimate": "届时您还需支付",
   "games.finance.refundable": "在线已付的分摊费（若这些球友退出，由场馆退还）",
   "games.finance.warning": "没人付费的名额仍算在您的预订里：剩下要付的由您负责；场馆退还给球友的分摊费，也要由您补上。",
-  "games.finance.scope": "这些是该预订本身的记录。分摊费付给场馆：MySenam 不经手任何款项，这里的数字也不是承诺。",
+  "games.finance.scope": "这些是该预订本身的记录。分摊费付给场馆：{site} 不经手任何款项，这里的数字也不是承诺。",
   "games.sum.auto": "发起人允许任何人加入：加入即可参加。",
   "games.sum.ask": "由发起人决定：提出申请，发起人接受后即可参加。",
   "games.sum.waitlist": "已满：可加入候补名单，空出的名额会给等候最久的人。",

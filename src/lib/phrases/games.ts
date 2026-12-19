@@ -252,7 +252,7 @@ export default english({
   "games.finance.estimate": "Then left for you to pay",
   "games.finance.refundable": "Shares paid online, refunded by the venue if those players leave",
   "games.finance.warning": "Places nobody pays for stay part of your booking: what is left to pay is yours, and a share the venue refunds is yours to pay again.",
-  "games.finance.scope": "These are the booking's own figures. Shares are paid to the venue: MySenam holds no money, and nothing here is promised.",
+  "games.finance.scope": "These are the booking's own figures. Shares are paid to the venue: {site} holds no money, and nothing here is promised.",
   "games.sum.auto": "The host lets everybody in: join and you are in.",
   "games.sum.ask": "The host decides: ask, and you are in once they accept.",
   "games.sum.waitlist": "It is full: join the waiting list, and a place that frees goes to whoever has waited longest.",

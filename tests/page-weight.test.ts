@@ -165,15 +165,23 @@ const ROUTES: { route: string; entries: string[]; budget: number }[] = [
   // refusals, errors.ts, for the pass picker's explanations), /my-booking 559 (from 1057), /login 181 (from 686), /play 353
   // (from 823), /classes 531 (from 1029), /tournaments/[id] 500 (from 963), /admin 1444 (from 1923).
   { route: "/", entries: ["src/app/page.tsx"], budget: 365 },
-  { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 980 },
-  { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 615 },
+  // Raised on 19 December 2026 from 980: the journey-walk fixes (B284 the guest's weekly sign-in link, B285 the booking's
+  // own refusal kept apart from the venue's contact) made /venue/[id] 997 kB.
+  { route: "/venue/[id]", entries: ["src/app/venue/[id]/page.tsx"], budget: 1040 },
+  // Raised on 19 December 2026 from 615: claiming a booking by its link and the series' week n of m (B302–B311) made
+  // /my-booking 617 kB.
+  { route: "/my-booking", entries: ["src/app/my-booking/page.tsx"], budget: 650 },
   // Raised on 19 December 2026 from 200: the password field's Show button (ui/PasswordInput.tsx) and its phrases made
   // /login 204 kB.
   { route: "/login", entries: ["src/app/login/page.tsx"], budget: 225 },
-  { route: "/play", entries: ["src/app/play/page.tsx"], budget: 390 },
+  // Raised on 19 December 2026 from 390: the host's plain money summary and Take players again (B286–B292) made /play
+  // 391 kB.
+  { route: "/play", entries: ["src/app/play/page.tsx"], budget: 420 },
   // Raised on 19 December 2026 from 585: *Copy message* beside each WhatsApp share (ui/CopyButton.tsx) made /classes 587 kB.
   { route: "/classes", entries: ["src/app/classes/page.tsx"], budget: 645 },
-  { route: "/tournaments/[id]", entries: ["src/app/tournaments/[id]/layout.tsx", "src/app/tournaments/[id]/page.tsx"], budget: 550 },
+  // Raised on 19 December 2026 from 550: a player's result refusals shown beside the result form (refusalText, which
+  // carries the refusals in errors.ts) and confirming a walkover (B322–B333) made /tournaments/[id] 629 kB.
+  { route: "/tournaments/[id]", entries: ["src/app/tournaments/[id]/layout.tsx", "src/app/tournaments/[id]/page.tsx"], budget: 690 },
   { route: "/admin", entries: ["src/app/admin/layout.tsx", "src/app/admin/page.tsx"], budget: 1590 },
 ];
 
