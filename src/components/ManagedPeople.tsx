@@ -386,7 +386,7 @@ export default function ManagedPeople() {
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-sm text-fg-muted">
               {t("guard.name")}
-              <input required maxLength={40} value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} className={field} />
+              <input required maxLength={40} autoComplete="off" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} className={field} />
             </label>
             <label className="text-sm text-fg-muted">
               {t("guard.birthYear")}

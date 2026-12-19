@@ -232,7 +232,7 @@ describe("changing a game", () => {
     fireEvent.change(within(form).getByLabelText("Players wanted"), { target: { value: "6" } });
     fireEvent.change(within(form).getByLabelText(/Each player pays/), { target: { value: "6.5" } });
     fireEvent.change(within(form).getByLabelText("Level"), { target: { value: "intermediate" } });
-    fireEvent.change(within(form).getByPlaceholderText("Note for players (optional)"), { target: { value: "Court 3" } });
+    fireEvent.change(within(form).getByLabelText("Note for players (optional)"), { target: { value: "Court 3" } });
     fireEvent.click(within(form).getByLabelText("This and later dates"));
     await act(async () => fireEvent.submit(form));
     await settle();
@@ -395,6 +395,9 @@ describe("focused game recruitment", () => {
     const options = screen.getByTestId("recruit-invite-options");
     options.setAttribute("open", "");
     const field = within(options).getByPlaceholderText("Invite by email") as HTMLInputElement;
+    // Somebody else's address: named for a screen reader, and not filled in with the host's own.
+    expect(within(options).getByLabelText("Invite by email")).toBe(field);
+    expect(field.getAttribute("autocomplete")).toBe("off");
     fireEvent.change(field, { target: { value: "friend@example.test" } });
     await act(async () => fireEvent.submit(field.closest("form")!));
     expect(field.value).toBe("friend@example.test");

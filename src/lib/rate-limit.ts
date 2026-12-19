@@ -50,6 +50,8 @@ export const POLICIES = {
   photoUpload: { limit: 30, windowMs: 60 * MINUTE },
   /** Sending or trying a code to check a phone number: a person needs a few, a script many. */
   phoneCode: { limit: 10, windowMs: 10 * MINUTE },
+  /** Changing the account's name (`PATCH /api/my/name`), per account: a person corrects theirs a few times, never dozens of times an hour. */
+  accountName: { limit: 10, windowMs: 60 * MINUTE },
   /** Booking codes are short, so lookup/cancel are guessable without this. */
   bookingLookup: { limit: 20, windowMs: 10 * MINUTE },
   /**

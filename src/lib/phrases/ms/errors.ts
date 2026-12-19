@@ -443,6 +443,7 @@ const MS: Record<keyof typeof errors, string> = {
   "err.GC8_GUEST_ALONE": "Tetamu ahli atau penghuni ditempah untuk tempatnya sendiri sahaja: tempah orang lain bersamanya secara berasingan.",
   // A name too long to keep on a booking, enrolment, waiting list or account (d8a, lib/contact-fields.ts)
   "err.NAME_TOO_LONG": "Sila hadkan nama kepada {max} aksara.",
+  "err.NAME_CHARACTERS": "Nama tidak boleh mengandungi baris baharu, tab atau aksara tersembunyi lain.",
   "err.P8B_PRICE_ADJUSTED": "Pusat telah menetapkan harga tempahan ini: tiada kod atau konsesi boleh ditambah sekarang. Tanya pusat.",
   "err.Q8A_LINK_EXPIRED": "Pautan ini telah tamat tempoh. Taip kod tempahan dan nombor telefon yang digunakan semasa menempah.",
   "err.ATTEMPT_KEY_TAKEN": "Tempahan ini sudah dihantar dengan butiran lain. Semak Tempahan Saya sebelum menempah lagi.",

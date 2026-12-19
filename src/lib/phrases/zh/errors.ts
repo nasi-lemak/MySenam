@@ -432,6 +432,7 @@ const ZH: Record<keyof typeof errors, string> = {
   "err.GC8_GUEST_ALONE": "会员或住户的访客只能为其本人的名额预订：请另外为其他人预订。",
   // A name too long to keep on a booking, enrolment, waiting list or account (d8a, lib/contact-fields.ts)
   "err.NAME_TOO_LONG": "姓名请不要超过 {max} 个字符。",
+  "err.NAME_CHARACTERS": "姓名不能包含换行、制表符或其他隐藏字符。",
   "err.P8B_PRICE_ADJUSTED": "场馆已为此预订定价：现在无法再使用优惠码或优惠价。请联系场馆。",
   "err.Q8A_LINK_EXPIRED": "此链接已失效。请输入预订编号和预订时使用的电话号码。",
   "err.ATTEMPT_KEY_TAKEN": "此预订已用其他资料提交过。再次预订前请先查看“我的预订”。",

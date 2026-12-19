@@ -2249,13 +2249,10 @@ function OpenOne({
                   )}
                 </label>
               )}
-              <input
-                placeholder={t("games.note")}
-                value={note}
-                maxLength={300}
-                onChange={(e) => setNote(e.target.value)}
-                className={`min-w-0 flex-1 ${input}`}
-              />
+              <label className="flex min-w-0 flex-1 flex-col text-xs text-fg-muted">
+                {t("games.note")}
+                <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className={`min-w-0 ${input}`} />
+              </label>
               {kits.length > 0 && <KitChoice t={t} kits={kits} chosen={kitSent} onChange={setKit} open={kitSent.length > 0} />}
             </div>
           </details>

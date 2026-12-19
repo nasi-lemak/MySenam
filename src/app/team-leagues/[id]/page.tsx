@@ -21,6 +21,7 @@ import { useScrollToHash } from "@/components/useScrollToHash";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
 import "@/lib/phrases/competitions";
 import { BACK_LINK } from "@/components/ui/player-surface";
+import { DateWords } from "@/components/DateWords";
 
 type Captained = { id: number; name: string; sport: string; members: number };
 type RosterMember = { id: number; name: string | null; junior: boolean; role: string };
@@ -28,6 +29,48 @@ type RosterMember = { id: number; name: string | null; junior: boolean; role: st
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 const small = "rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
 const primary = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
+
+/**
+ * The dates a team cannot play, one date field each, with *Add another date* and *Remove*: the list the server takes as
+ * `blackouts` on entering and `dates` on changing them (lib/team-leagues.ts, `readBlackouts`), blanks left out. Each
+ * date is offered from the league's first day to its last.
+ */
+function BlackoutDates({ t, league, dates, onChange, name }: { t: T; league: TeamLeagueDetail; dates: string[]; onChange: (dates: string[]) => void; name: string }) {
+  const tap = "pointer-coarse:min-h-11";
+  return (
+    <fieldset>
+      <legend className="text-xs text-fg-muted">{t("tml.blackouts")}</legend>
+      <ul className="mt-1 space-y-1">
+        {dates.map((d, i) => (
+          <li key={i} className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center text-xs text-fg-muted">
+              <span className="sr-only">{t("tml.blackoutDate", { n: i + 1 })}</span>
+              <input
+                type="date"
+                min={league.startsOn}
+                max={league.endsOn}
+                value={d}
+                onChange={(e) => onChange(dates.map((x, j) => (j === i ? e.target.value : x)))}
+                className={`${input} ${tap}`}
+                name={`${name}-${i}`}
+              />
+              <DateWords value={d} />
+            </label>
+            <button type="button" className={`${small} ${tap}`} aria-label={t("tml.blackoutRemoveLabel", { n: i + 1 })} onClick={() => onChange(dates.filter((_, j) => j !== i))}>
+              {t("tml.blackoutRemove")}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className={`${small} ${tap} mt-1`} onClick={() => onChange([...dates, ""])}>
+        {dates.length === 0 ? t("tml.blackoutAdd") : t("tml.blackoutAddAnother")}
+      </button>
+    </fieldset>
+  );
+}
+
+/** The dates to send: the filled-in fields, each once. */
+const chosenDates = (dates: string[]) => [...new Set(dates.filter(Boolean))];
 
 /** What game number `i` of a team match is called: "Singles 1", "Doubles 1", "The match". */
 function gameLabel(t: T, kinds: string[], i: number): string {
@@ -246,7 +289,7 @@ function EnterForm({ t, league, teams, post }: { t: T; league: TeamLeagueDetail;
   const [members, setMembers] = useState<{ id: number; name: string | null; junior: boolean }[]>([]);
   const [picked, setPicked] = useState<number[]>([]);
   const [home, setHome] = useState("");
-  const [blackouts, setBlackouts] = useState("");
+  const [blackouts, setBlackouts] = useState<string[]>([]);
   useEffect(() => {
     if (!teamId) return;
     void fetch(`/api/teams/${teamId}`, { cache: "no-store" })
@@ -266,7 +309,7 @@ function EnterForm({ t, league, teams, post }: { t: T; league: TeamLeagueDetail;
           teamId: Number(teamId),
           memberIds: picked,
           homeCourtId: home ? Number(home) : undefined,
-          blackouts: blackouts.split(/[\s,]+/).filter(Boolean),
+          blackouts: chosenDates(blackouts),
         });
       }}
     >
@@ -305,10 +348,7 @@ function EnterForm({ t, league, teams, post }: { t: T; league: TeamLeagueDetail;
           </select>
         </label>
       )}
-      <label className="flex flex-col text-xs text-slate-500">
-        {t("tml.blackouts")}
-        <textarea rows={2} value={blackouts} onChange={(e) => setBlackouts(e.target.value)} placeholder="2026-12-01" className={input} name="blackouts" />
-      </label>
+      <BlackoutDates t={t} league={league} dates={blackouts} onChange={setBlackouts} name="blackouts" />
       <p className="text-xs text-slate-500">{t("tml.enterNote")}</p>
       <button className={primary}>{t("tml.enterButton")}</button>
     </form>
@@ -317,7 +357,7 @@ function EnterForm({ t, league, teams, post }: { t: T; league: TeamLeagueDetail;
 
 /** A captain's own team in the league: its roster and the dates it cannot play, and withdrawing it. */
 function MyTeamCard({ t, league, entry, post }: { t: T; league: TeamLeagueDetail; entry: TeamLeagueDetail["entered"][number]; post: (b: object) => Promise<boolean> }) {
-  const [dates, setDates] = useState((entry.blackouts ?? []).join("\n"));
+  const [dates, setDates] = useState<string[]>(entry.blackouts ?? []);
   const [members, setMembers] = useState<{ id: number; name: string | null }[]>([]);
   const [picked, setPicked] = useState<number[]>((entry.roster ?? []).filter((r) => r.memberId !== null).map((r) => r.memberId!));
   useEffect(() => {
@@ -345,12 +385,9 @@ function MyTeamCard({ t, league, entry, post }: { t: T; league: TeamLeagueDetail
               {t("tml.saveRoster")}
             </button>
           </fieldset>
-          <label className="flex flex-col text-xs text-slate-500">
-            {t("tml.blackouts")}
-            <textarea rows={2} value={dates} onChange={(e) => setDates(e.target.value)} className={input} name={`blackouts${entry.id}`} />
-          </label>
+          <BlackoutDates t={t} league={league} dates={dates} onChange={setDates} name={`blackouts${entry.id}`} />
           <div className="space-x-2">
-            <button className={small} onClick={() => void post({ action: "blackouts", leagueTeamId: entry.id, dates: dates.split(/[\s,]+/).filter(Boolean) })}>
+            <button className={small} onClick={() => void post({ action: "blackouts", leagueTeamId: entry.id, dates: chosenDates(dates) })}>
               {t("tml.saveBlackouts")}
             </button>
             <button className={small} onClick={() => void post({ action: "withdraw", leagueTeamId: entry.id })}>

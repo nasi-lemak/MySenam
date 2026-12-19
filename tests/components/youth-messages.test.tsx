@@ -192,6 +192,21 @@ describe("the organiser's advanced settings", () => {
     expect(bodyOf(posts()[0])).toEqual({ action: "adult", memberUserId: 2, role: "adult", declaredRole: "coach" });
   });
 
+  it("takes the group's rest hours as times of day, sent as HH:MM", async () => {
+    fetchMock.mockImplementation(async (_u: string, init?: RequestInit) => (init?.method === "POST" ? json({ ok: true }) : json({ state: state({ marked: true }) })));
+    wrap(<YouthGroupPanel groupId={4} />);
+    await act(async () => {});
+    const from = screen.getByLabelText("From") as HTMLInputElement;
+    const to = screen.getByLabelText("To") as HTMLInputElement;
+    // A time picker, not text checked against a pattern.
+    expect([from.type, to.type]).toEqual(["time", "time"]);
+    expect(from.getAttribute("pattern")).toBeNull();
+    fireEvent.change(from, { target: { value: "21:30" } });
+    fireEvent.change(to, { target: { value: "07:30" } });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Save the group's rest hours" })));
+    expect(bodyOf(posts()[0])).toEqual({ action: "quiet", from: "21:30", to: "07:30" });
+  });
+
   it("stops being a youth group only once confirmed in the page's own dialog, which says the conversation closes for good", async () => {
     fetchMock.mockImplementation(async (_u: string, init?: RequestInit) => (init?.method === "POST" ? json({ ok: true }) : json({ state: state({ marked: true }) })));
     wrap(<YouthGroupPanel groupId={4} />);

@@ -607,6 +607,23 @@ describe("the /games page, signed in", () => {
     expect(screen.getByText("Your private game is open. Invite the people you want to play with.")).toBeTruthy();
   });
 
+  it("names the note for players by a label that stays while it is typed, and sends it", async () => {
+    routes["/api/my/bookings"] = {
+      body: { bookings: [{ code: "MS-OPEN1", date: day, startHour: 19, endHour: 21, status: "confirmed", totalPrice: 50, classId: null, courtName: "Court 1", venueName: "Arena PJ", venueTimeZone: "Asia/Kuala_Lumpur", sport: "badminton" }] },
+    };
+    routes["/api/games/hostable"] = { body: { codes: ["MS-OPEN1"] } };
+    routes["POST /api/games"] = { body: { ok: true } };
+    render(<GamesPage hostOnly />);
+    await settle();
+    const note = within(screen.getByTestId("host-more-options")).getByLabelText("Note for players (optional)") as HTMLInputElement;
+    expect(note.placeholder).toBe("");
+    fireEvent.change(note, { target: { value: "Bring a spare racket" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Find players" }));
+    });
+    expect(posts("/api/games")[0].body).toMatchObject({ bookingCode: "MS-OPEN1", note: "Bring a spare racket" });
+  });
+
   it("looks for as many as a team sport's game takes, and says what the level wanted means for it", async () => {
     routes["/api/my/bookings"] = {
       body: {
@@ -858,6 +875,8 @@ describe("one group", () => {
     });
     expect(posts("/api/groups/7/members/31")[0].body).toEqual({ action: "accept" });
     expect(posts("/api/groups/7/members/32")[0].body).toEqual({ action: "remove" });
+    // Somebody else's address: not filled in with the organiser's own.
+    expect(screen.getByLabelText("Invite by email").getAttribute("autocomplete")).toBe("off");
     fireEvent.change(screen.getByPlaceholderText("Invite by email"), { target: { value: "dina@example.my" } });
     await act(async () => {
       fireEvent.submit(screen.getByPlaceholderText("Invite by email").closest("form")!);

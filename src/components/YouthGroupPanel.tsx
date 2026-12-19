@@ -212,11 +212,11 @@ export function YouthGroupPanel({ groupId }: { groupId: number }) {
               >
                 <label className="block font-medium">
                   {t("pmy.group.quietFrom")}
-                  <input value={from} onChange={(e) => setFrom(e.target.value)} placeholder="21:30" pattern="[0-9]{1,2}:[0-9]{2}" required className={input} />
+                  <input type="time" step={60} value={from} onChange={(e) => setFrom(e.target.value)} required className={input} />
                 </label>
                 <label className="block font-medium">
                   {t("pmy.group.quietTo")}
-                  <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="07:30" pattern="[0-9]{1,2}:[0-9]{2}" required className={input} />
+                  <input type="time" step={60} value={to} onChange={(e) => setTo(e.target.value)} required className={input} />
                 </label>
                 <button type="submit" className={small}>
                   {t("pmy.group.quietSave")}
