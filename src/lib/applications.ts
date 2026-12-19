@@ -604,7 +604,7 @@ async function goLiveNeeds(venueId: number): Promise<StaffText[]> {
   if (!venue) return [said("srv.app.gone")];
   const missing: StaffText[] = [];
   const { courts } = (await db
-    .prepare("SELECT COUNT(*)::int AS courts FROM courts WHERE venue_id = ?")
+    .prepare("SELECT COUNT(*)::int AS courts FROM courts WHERE venue_id = ? AND retired_at IS NULL")
     .get(venueId)) as { courts: number };
   if (courts === 0) return [said("srv.app.addCourt")];
   if ((venue.lat === null || venue.lng === null) && !readGooglePlaceId(venue.google_place_id)) missing.push(said("srv.app.pin"));
@@ -797,7 +797,7 @@ async function setupSummary(venueId: number): Promise<SetupSummary> {
     .prepare(
       `SELECT COUNT(*)::int AS courts, string_agg(DISTINCT sport, ', ' ORDER BY sport) AS sports,
               MIN(off_peak_rate)::float AS low, MAX(peak_rate)::float AS high
-         FROM courts WHERE venue_id = ?`
+         FROM courts WHERE venue_id = ? AND retired_at IS NULL`
     )
     .get(venueId)) as { courts: number; sports: string | null; low: number | null; high: number | null };
   return { courts: row.courts, sports: row.sports ?? "", lowRate: row.low, highRate: row.high };

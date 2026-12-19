@@ -25,6 +25,7 @@ import {
   getAdminSlots,
   getAvailability,
   getCourt,
+  getOccupancy,
   getVenue,
   listBookingsForDate,
   setPaymentStatus,
@@ -168,6 +169,20 @@ describe("retiring a court", () => {
     expect(report.byCourt.find((c) => c.courtId === old)).toMatchObject({ courtName: "Court 3 (old floor)" });
     // Nothing of it was deleted.
     expect(await getCourt(old)).toMatchObject({ id: old, name: "Court 3 (old floor)" });
+  });
+
+  it("offers nothing in the reports and the occupancy grid from the day it was retired, and keeps the days before", async () => {
+    const today = todayISO(ZONE);
+    const report = (await venueReport(venueId, yesterday, today))!;
+    const retired = report.byCourt.find((c) => c.courtId === old)!;
+    const onSale = report.byCourt.find((c) => c.courtId === other)!;
+    // Yesterday counts in full for both; today only for the court still on sale.
+    expect(retired.sellableHours).toBeGreaterThan(0);
+    expect(retired.sellableHours).toBeLessThan(onSale.sellableHours);
+    const grid = await getOccupancy(venueId, yesterday, 2);
+    expect(grid.days[0].perCourt.find((c) => c.courtId === old)!.sellable).toBeGreaterThan(0);
+    expect(grid.days[1].perCourt.find((c) => c.courtId === old)!.sellable).toBe(0);
+    expect(grid.days[1].perCourt.find((c) => c.courtId === other)!.sellable).toBeGreaterThan(0);
   });
 
   it("is brought back on sale as it was, by a manager, and is bookable again", async () => {

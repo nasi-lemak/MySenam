@@ -2,7 +2,7 @@ import { getDb } from "./db";
 import { SAME_CREDIT } from "./branches";
 import { creditScope } from "./mode";
 import { Sport } from "./types";
-import { addDays, dayOfWeek, todayISO } from "./time";
+import { addDays, dayOfWeek, localDateOf, todayISO } from "./time";
 import { venueTax } from "./tax";
 import { changeOn, hoursOn, parseWeekHours, storedHours } from "./week-hours";
 import { courtHoursOn, policiesFor } from "./booking-policy";
@@ -906,7 +906,7 @@ async function readUse(
     `)
     .all(venueId)) as UseRecords["cover"];
 
-  const courtOpen = await courtHours(venueId, courts, usual, openOn);
+  const courtOpen = await courtHours(venueId, courts, usual, openOn, venueZoneOf(venue));
 
   return { venue, courts, records: { courts, openOn, cover, sold, blocks, outages, classes, courtOpen, today: todayISO(venueZoneOf(venue)) }, closedDays };
 }
@@ -933,14 +933,17 @@ async function courtHours(
   venueId: number,
   courts: { id: number; sport: Sport }[],
   usual: ReturnType<typeof storedHours>,
-  openOn: Map<string, { start: number; end: number }>
+  openOn: Map<string, { start: number; end: number }>,
+  zone: string
 ): Promise<Map<number, Map<string, { start: number; end: number }>>> {
   const out = new Map<number, Map<string, { start: number; end: number }>>();
   if (courts.length === 0 || openOn.size === 0) return out;
   const rows = (await getDb()
-    .prepare("SELECT id, dated_changes FROM courts WHERE venue_id = ?")
-    .all(venueId)) as { id: number; dated_changes: string | null }[];
+    .prepare("SELECT id, dated_changes, retired_at FROM courts WHERE venue_id = ?")
+    .all(venueId)) as { id: number; dated_changes: string | null; retired_at: string | null }[];
   const changes = new Map(rows.map((r) => [r.id, hoursChangesOf(r.dated_changes)]));
+  // A retired court is off sale from the venue's date it was retired on (lib/court-retirement.ts): no hours from then.
+  const retiredFrom = new Map(rows.filter((r) => r.retired_at).map((r) => [r.id, localDateOf(r.retired_at!, zone)]));
   const asked = courts.map((c) => ({ id: c.id, venueId, sport: c.sport, hoursChanges: changes.get(c.id) ?? [] }));
   // The policies are the same from one court's change of hours to the next: read once for each such stretch.
   const policies = new Map<string, Awaited<ReturnType<typeof policiesFor>>>();
@@ -950,6 +953,8 @@ async function courtHours(
     if (!policies.has(key)) policies.set(key, await policiesFor(asked, date));
     const these = policies.get(key)!;
     for (const c of courts) {
+      const retired = retiredFrom.get(c.id);
+      if (retired !== undefined && date >= retired) continue;
       const on = courtHoursOn(these.get(c.id)!, usual, date, c.id);
       if (!on.closed && on.closeMin > on.openMin) out.get(c.id)!.set(date, { start: on.openMin, end: on.closeMin });
     }

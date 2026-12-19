@@ -5726,7 +5726,8 @@ export async function getOccupancy(venueId: number, start: string, numDays: numb
       date,
       perCourt: courts.map((c) => {
         const occupants = held.get(c.id)!;
-        const offered = open * c.capacity;
+        // A retired court offers nothing from the venue's date it was retired on (lib/court-retirement.ts).
+        const offered = c.retiredAt && date >= localDateOf(c.retiredAt, zone) ? 0 : open * c.capacity;
         const blocked = Math.min(
           offered,
           minutes(occupants.filter((o) => o.kind === "block" || o.kind === "outage"), (o) => Math.min(o.places, c.capacity)) / 60
@@ -7545,7 +7546,7 @@ export async function getLiveOccupancy(venueId: number): Promise<LiveOccupancy[]
   const db = getDb();
   const { zone } = await venueHours(venueId);
   const courts = (
-    await db.prepare("SELECT * FROM courts WHERE venue_id = ? ORDER BY id").all(venueId) as CourtRow[]
+    await db.prepare("SELECT * FROM courts WHERE venue_id = ? AND retired_at IS NULL ORDER BY id").all(venueId) as CourtRow[]
   ).map(toCourt);
   if (courts.length === 0) return [];
 

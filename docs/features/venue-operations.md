@@ -2139,6 +2139,9 @@ rates → Retire a court* ([ADR 0118](../architecture/decisions/0118-a-court-is-
   languages): online, at the counter, by the venue's API, a weekly series, a quote, a move onto it, a class or a class moved onto it.
   The database refuses any new hold of its time for a customer as well, so a booking that read the court just before it was retired
   is refused when it writes.
+- **Out of the figures from that day.** Reports and the occupancy grid count none of its hours as sellable from the venue's date
+  it was retired on, and keep the days before; live occupancy and the go-live checklist leave it out
+  (`tests/court-retirement.test.ts`, *offers nothing in the reports and the occupancy grid*).
 - **Refused while anything depends on it.** A booking not yet over (a test booking too), a class session to come, time held for
   somebody (a waiting-list offer, an application's slot, players being found for a game, a proposed new time), a tournament or
   team-league match on it, an event still to run that lists it among its courts, a block an event put on it, or a link with another
