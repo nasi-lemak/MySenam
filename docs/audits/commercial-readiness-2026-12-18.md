@@ -66,9 +66,9 @@ venues, Billplz or the counter) waits on it.
 | G1 | Venue, player | A share paid after the host called the game off counted towards the court and marked the place paid (reproduced) | `settleShare` checked the booking, not the game | Money for a game that is off is owed back; no page opens for one | `tests/game-share-settlement-guards.test.ts` | Yes | P0, fixed |
 | G2 | Venue, host | A page opened for a share larger than what was left on the court; paid, the excess was owed back but the page should not have been offered (reproduced) | No balance check before opening the page | Refused with `SHARE_OVER_BALANCE`: pay the venue at the counter | `tests/game-share-settlement-guards.test.ts` | Yes | P1, fixed |
 | G5 | Venue, player | A page opened for an old share amount, paid after the host changed the share, counted the old amount (reproduced) | Settlement did not compare the page's amount with the game's share | Owed back in full when they differ | `tests/game-share-settlement-guards.test.ts` | Yes | P2, fixed |
-| G3 | Venue, host | A share handed back on a booking the host paid at the counter leaves it marked paid; the venue refunds the share and nobody owes it | `unpayShare` reopens only online payments | Recorded as M33 | — | Owner decision | P1, [open](#owner-decisions) |
+| G3 | Venue, host | A share handed back on a booking the host paid at the counter leaves it marked paid; the venue refunds the share and nobody owes it | `unpayShare` reopens only online payments | The host owes the share at the counter as online; their counter payment kept on its own receipt and given back at the counter with the booking (M33, migration 0612). Credit, pass and account payments recorded as M46 | `tests/counter-share-handed-back.test.ts` | Yes | P1, [fixed](#owner-decisions) |
 | G4 | Player | Staged deadlines are judged by when the callback arrives, not when the player paid | `settleShare` compares with `now()` | Recorded as M34; an activation blocker | — | No (staged) | P2, open |
-| P1-1 | Venue, customer | Once a venue removes its payment account or connects another gateway, callbacks for pages opened before are refused and the money is never recorded | `accountForBill` uses the venue's account as it is now | Recorded as M32 | — | Owner decision | P1, [open](#owner-decisions) |
+| P1-1 | Venue, customer | Once a venue removes its payment account or connects another gateway, callbacks for pages opened before are refused and the money is never recorded | `accountForBill` uses the venue's account as it is now | The account as it was kept 7 days, sealed, for pages opened with it; none where the venue says the keys may have leaked (M32, migration 0613) | `tests/payment-account-retired.test.ts` | Yes | P1, [fixed](#owner-decisions) |
 | P1-2 | Venue | Turning a cancelled booking's online payment into credit could credit money still owed back for another booking on the same payment | The credit step looked at one booking | No credit while the payment carries another cancelled booking; staff refund it | `tests/booking-refund-guards.test.ts` | Yes | P1, fixed |
 | P2-1 | Customer, venue | A payment page could open for a booking whose hold had already lapsed | No hold check before opening | Refused with `HOLD_LAPSED` | `tests/booking-refund-guards.test.ts` | Yes | P2, fixed |
 | P2-2 | Customer | Receipts and held-payment notices said "We received" | Copy | They say the venue received it, in all four languages | `tests/booking-refund-guards.test.ts` | Yes | P2, fixed |
@@ -212,6 +212,17 @@ None of these stops the first launch; each must be done before its switch.
   the throwaway PostgreSQL 16 server, the 59 database files this branch
   changed or added, with privacy, holds, games and roll call: 751 tests, all
   passed. PostgreSQL 19, which production runs, was not available here.
+- M33's and M32's tests each fail with their fix reverted and pass with it
+  (PGlite): all three of M33's, and the three of M32's that need the old keys
+  kept (the fourth, keys said to have leaked, passes either way, as it
+  should). With the changes, the 55 PGlite files on games, counter refunds,
+  cash-up, receipts, payments, regions, phrases, scheduler and migrations:
+  624 tests, all passed; the 72 files on payment settings, languages and
+  counter refunds: 1,247 tests, all passed. On the throwaway PostgreSQL 16
+  server, 53 of those database files: 596 tests, all passed. There, the
+  retired account's seven days were first checked as text, which the
+  PostgreSQL driver returns as an object; it is now checked exactly, in
+  seconds.
 
 ## Compatibility kept only where something was deployed
 
@@ -229,6 +240,8 @@ no-show history. Applied migrations, released or on staging, are not edited.
 
 1. **Recruitment dispute clearance**: built (RD1), migration 0611. Still open
    for it: the cases M44 refuses, and PostgreSQL.
+   **M46**: a share handed back on a booking paid with credit, a pass or on an
+   account (P2).
 2. PostgreSQL 19: the whole suite, as the release profile does (16 was run on
    the changed files only).
 3. A browser walk of the new screens (join, leave and pay reviews, the host's
@@ -252,12 +265,13 @@ For an agent resuming this work without repeating it:
 - **Already reviewed, don't redo:** recruitment (#138), game-share money,
   booking payments, counter against online payment, Malaysian and Singapore
   tax. Their findings and fixes are in the table above; open ones are in
-  [known limitations](../roadmap/known-limitations.md) (M32, M33, M34, M42,
-  M43) and the owner's decisions above.
-- **Waiting on the owner:** M32 and M33 (above), the tax questions for the
-  adviser, and closing the draft pull requests #55 to #138 (with a comment
-  each). Nothing on this branch is merged into the default branch; that needs
-  a release check (`node scripts/verify.mjs release --pg docker`).
+  [known limitations](../roadmap/known-limitations.md) (M34, M42, M43, M44,
+  M46). M32 and M33 are fixed, as decided above.
+- **Waiting on the owner:** nothing now. They delegated M32, M33 and the tax
+  questions, which are decided above. The tax answers stay provisional for
+  each venue's adviser. The draft pull requests are closed. Nothing on this
+  branch is merged into the default branch; that needs a release check
+  (`node scripts/verify.mjs release --pg docker`).
 - **How it was tested here:** PGlite for the whole suite; a throwaway
   PostgreSQL 16 server (`TEST_DATABASE_URL`) for the changed database files.
   The reviewers' reproductions are kept outside the repository and are
@@ -268,4 +282,4 @@ For an agent resuming this work without repeating it:
   (`tests/phrase-parts.test.ts`); staff screens that write announce it
   (`tests/announce-staff.test.ts`); manager-only routes are listed in
   `src/lib/roles.ts` and `tests/admin-route-classes.test.ts`; the next free
-  limitation numbers are S71, B258 and M46.
+  limitation numbers are S71, B258 and M47.
