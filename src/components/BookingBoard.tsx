@@ -48,6 +48,7 @@ const CounterHelpTip = lazy(() => import("@/components/admin/guide/HelpTip").the
 const CounterPromoEntry = lazy(() => import("@/components/CounterPromoEntry"));
 const ParticipantPicker = lazy(() => import("@/components/admin/ParticipantPicker").then((m) => ({ default: m.ParticipantPicker })));
 import { SplitCost } from "@/components/SplitCost";
+import CarryOnWeekly from "@/components/games/CarryOnWeekly";
 import AddonPicker, { pickedList, pickedTotal, type OfferedAddon, type Picked } from "@/components/AddonPicker";
 import { forgetGuest, rememberedGuest, rememberGuest } from "@/lib/guest-memory";
 import { rememberBooking } from "@/lib/device-bookings";
@@ -2957,6 +2958,8 @@ function ConfirmationModal({
         {confirmation.payOnline && !isSeries && !isGroup && holdUntil === null && booking.paymentStatus === "unpaid" && booking.totalPrice > 0 && (
           <SplitCost code={booking.code} phone={booking.phone} total={booking.totalPrice} venueName={confirmation.venue.name} date={booking.date} sport={booking.sport} bookingLink={confirmation.link} />
         )}
+        {/* A weekly booking that carries on one of the host's weekly games (a renewal, say): carried on in one tap (B304). */}
+        {confirmation.signedIn && isSeries && seriesCode && !booking.classId && !booking.participantId && <CarryOnWeekly seriesCode={seriesCode} />}
         {/* The court booked on the account: a tap from finding players or inviting a group, each answering in or out. */}
         {confirmation.signedIn && !booking.classId && !booking.participantId && !isGroup && (
           <a

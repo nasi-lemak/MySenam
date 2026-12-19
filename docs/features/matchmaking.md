@@ -1156,6 +1156,12 @@ most). Nobody is carried over: each week's players still answer.
   are not yet any weekly game's, the one at the same court and time, the same
   weekday and starting after the last date chosen first. Carrying on is the
   host's tap; nothing is carried on by itself.
+- **Right after booking the next weeks** (B304): the confirmation of the
+  host's weekly booking that is the one a weekly game of theirs would carry on
+  into, by the same rule (`seriesToCarryInto`; a renewal is such a booking),
+  asks *Carry on your weekly game?*, its title named where it has one, and
+  carries it on in one tap, saying so. A weekly booking that carries none on,
+  or a guest's, asks nothing.
 - Dates that cannot take a game are skipped and said, as when it was started;
   a weekly booking that is the host's own and not yet a weekly game's is the
   only kind accepted.

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { mySeries, startSeries, weeklyBookings } from "@/lib/game-series";
+import { mySeries, seriesToCarryInto, startSeries, weeklyBookings } from "@/lib/game-series";
 import { invitePrevious, type Level } from "@/lib/games";
 import { tickOutbox } from "@/lib/notify";
 import { slotStartsAt } from "@/lib/time";
@@ -15,10 +15,14 @@ export const dynamic = "force-dynamic";
 /**
  * The signed-in host's weekly games still going, each with its dates' games and the booking that would carry it on
  * (lib/game-series.ts); and `weeklyBookings`, the host's weekly bookings not yet any weekly game's, to carry one on into.
+ * With `?carryInto=SERIES_CODE` (a weekly booking just made): only `{ carry }`, the weekly game it would carry on, or
+ * null (B304).
  */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  const into = req.nextUrl.searchParams.get("carryInto");
+  if (into !== null) return NextResponse.json({ carry: /^[A-Za-z0-9-]{1,40}$/.test(into) ? await seriesToCarryInto(user.id, into) : null });
   return NextResponse.json({ series: await mySeries(user.id), weeklyBookings: await weeklyBookings(user.id) });
 }
 

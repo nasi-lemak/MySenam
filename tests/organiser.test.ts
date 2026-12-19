@@ -3,9 +3,12 @@ import { payShareReviewed, joinReviewed, leaveReviewed } from "./helpers/game-sh
 
 process.env.MYSENAM_DB = ":memory:";
 
-import { registerUser, type User } from "../src/lib/auth";
+import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
+import { NextRequest } from "next/server";
+import { GET as seriesGet } from "../src/app/api/games/series/route";
+import { POST as seriesPost } from "../src/app/api/games/series/[id]/route";
 import { getDb } from "../src/lib/db";
-import { carryOn, mySeries, nextWeeks, RUN_OUT_DAYS, startSeries, weeklyBookings } from "../src/lib/game-series";
+import { carryOn, mySeries, nextWeeks, RUN_OUT_DAYS, seriesToCarryInto, startSeries, weeklyBookings } from "../src/lib/game-series";
 import { cancelGame, editGame, gameById, gamePlayers, openGame } from "../src/lib/games";
 import { createGroup, decideMember, joinGroup } from "../src/lib/groups";
 import { savePaymentSettings, settleBill } from "../src/lib/payments";
@@ -200,6 +203,51 @@ describe("a weekly game that keeps going", () => {
       ok: false,
       error: "Those weekly bookings are already a weekly game.",
     });
+  });
+
+  it("is offered to carry on in one tap from the next weekly booking just made, to its host only (B304)", async () => {
+    expect((await setHouseRules(venueId, { aheadDays: 30 })).ok).toBe(true);
+    onTestFinished(async () => void (await setHouseRules(venueId, {})));
+    const host = await player();
+    const first = await weekly(host, 1, 2);
+    const started = await startSeries(host.id, { bookingCode: first.bookings[0].code, spots: 3, level: null, share: 5, autoAccept: false, title: "Tuesday smash" });
+    if (!started.ok) throw new Error(started.error);
+    // A weekly booking at another time carries nothing on.
+    const elsewhere = await weekly(host, 15, 2);
+    expect(await seriesToCarryInto(host.id, elsewhere.seriesCode!)).toBeNull();
+    // The next weeks, booked as a renewal books them: the same court and time, after its last date.
+    const next = await weekly(host, 15, 2, first.hour);
+    expect(await seriesToCarryInto(host.id, next.seriesCode!)).toEqual({
+      seriesId: started.series.id,
+      bookingCode: next.bookings[0].code,
+      title: "Tuesday smash",
+      groupName: null,
+    });
+    // Nobody else's, by code alone.
+    const other = await player();
+    expect(await seriesToCarryInto(other.id, next.seriesCode!)).toBeNull();
+
+    // The confirmation asks the route, then carries it on with the answer, in one tap.
+    const cookie = async (u: User) => `${SESSION_COOKIE}=${(await createSession(u.id)).token}`;
+    const ask = async (u: User | null, code: string) =>
+      seriesGet(new NextRequest(`http://localhost/api/games/series?carryInto=${encodeURIComponent(code)}`, { headers: u ? { cookie: await cookie(u) } : {} }));
+    expect((await ask(null, next.seriesCode!)).status).toBe(401);
+    expect(await (await ask(other, next.seriesCode!)).json()).toEqual({ carry: null });
+    expect(await (await ask(host, "not a code!")).json()).toEqual({ carry: null });
+    const { carry } = await (await ask(host, next.seriesCode!)).json();
+    expect(carry).toMatchObject({ seriesId: started.series.id, bookingCode: next.bookings[0].code });
+    const carried = await seriesPost(
+      new NextRequest(`http://localhost/api/games/series/${carry.seriesId}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: await cookie(host) },
+        body: JSON.stringify({ action: "carryOn", bookingCode: carry.bookingCode }),
+      }),
+      { params: Promise.resolve({ id: String(carry.seriesId) }) }
+    );
+    expect(carried.status).toBe(200);
+    expect((await carried.json()).series.games).toHaveLength(4);
+    // Carried on: not offered again.
+    expect(await (await ask(host, next.seriesCode!)).json()).toEqual({ carry: null });
   });
 
   it("says when the next weeks can be booked while they are further ahead than the venue takes bookings", async () => {
