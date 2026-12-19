@@ -343,6 +343,17 @@ proves it holds its number, once. *Verify your phone number* offers two ways:
   writes the wording of authentication templates itself; the code goes in as
   its one parameter.
 
+## Changing the account's name
+
+The account page's *Your details* shows the name the account goes by with *Change*
+(`PATCH /api/my/name`, `src/lib/account-name.ts`). Only the signed-in account's own name
+changes, taken from the session: two to a hundred characters once trimmed, as every name a
+customer gives, and no control characters, line breaks or direction overrides
+(`NAME_CHARACTERS`), ten changes an hour. What a booking, receipt or entry took when it was
+made keeps the name given then. Changing the email is not offered: it would move which
+guest bookings the account sees, and is [proposed](../roadmap/roadmap.md) until designed.
+Tested in `tests/account-name.test.ts` and `tests/components/customer-forms.test.tsx`.
+
 ## Forgotten passwords
 
 *Forgot your password?* sits under both sign-in forms — the customer one at
