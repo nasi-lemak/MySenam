@@ -34,9 +34,12 @@ function downloadRecovery(text: string) {
 export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; onChange: (s: TwoFactorStatus) => void }) {
   const t = useStaffT();
   const clock = useStaffClock();
-  const [setup, setSetup] = useState<{ secret: string; qr: string } | null>(null);
+  const [setup, setSetup] = useState<{ secret: string; uri: string; qr: string } | null>(null);
   const [code, setCode] = useState("");
   const [recovery, setRecovery] = useState<string[] | null>(null);
+  // Turning it on is told to the page only once the codes are put away: a page that redraws on the news (the gate that
+  // requires two-factor gives way to the dashboard) would otherwise take the codes off screen before anyone saw them.
+  const [turnedOn, setTurnedOn] = useState<TwoFactorStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useAnnounce(error);
@@ -97,7 +100,7 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
       announce(t("tfa.recoveryShown"));
       setSetup(null);
       setCode("");
-      onChange(d.status);
+      setTurnedOn(d.status);
     }
   }
 
@@ -122,7 +125,18 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
               {t("tfa.download")}
             </button>
           </div>
-          <button type="button" onClick={() => setRecovery(null)} className="text-xs font-semibold text-brand-700 underline">
+          <button
+            type="button"
+            onClick={() => {
+              setRecovery(null);
+              if (turnedOn) {
+                setTurnedOn(null);
+                onChange(turnedOn);
+              }
+            }}
+            className={`rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white ${STAFF_TAP}`}
+            data-testid="tfa-saved"
+          >
             {t("tfa.saved")}
           </button>
         </div>
@@ -165,8 +179,13 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
       ) : setup ? (
         <div className="mt-2 space-y-2">
           <p className="text-slate-600">{t("tfa.scan")}</p>
+          <p className="text-xs text-slate-500">{t("tfa.apps")}</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={setup.qr} alt={t("tfa.qrAlt")} width={180} height={180} />
+          {/* On a phone the QR code is on the phone itself: the same address as a link opens the authenticator app there. */}
+          <a href={setup.uri} className={`inline-flex items-center rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 ${STAFF_TAP}`} data-testid="tfa-open-app">
+            {t("tfa.openApp")}
+          </a>
           <p className="text-xs text-slate-500">
             {t("tfa.typeKey")} <span className="font-mono" data-testid="tfa-key">{setup.secret.match(/.{1,4}/g)?.join(" ")}</span>{" "}
             {/* The key itself, without the spaces it is shown with: what an authenticator app's "enter a key" takes. */}
@@ -201,7 +220,7 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
             onClick={async () => {
               const d = await post({ action: "start" });
               if (!d) return;
-              setSetup({ secret: d.secret, qr: d.qr });
+              setSetup({ secret: d.secret, uri: d.uri, qr: d.qr });
               announce(t("tfa.scan"));
             }}
             className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"

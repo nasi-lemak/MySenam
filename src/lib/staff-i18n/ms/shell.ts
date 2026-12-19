@@ -158,6 +158,8 @@ const ms: Record<keyof typeof en, string> = {
   "tfa.copyAll": "Salin semua",
   "tfa.download": "Muat turun sebagai fail teks",
   "tfa.copyKey": "Salin kunci",
+  "tfa.openApp": "Di telefon ini? Buka dalam aplikasi pengesah anda",
+  "tfa.apps": "Mana-mana aplikasi pengesah boleh digunakan, contohnya Google Authenticator atau Microsoft Authenticator, kedua-duanya percuma.",
   "tfa.fileHeading": "Kod pemulihan pengesahan dua faktor. Setiap satu melog masuk anda sekali, sebagai ganti kod daripada aplikasi anda. Simpan di tempat yang selamat.",
   "link.copyPrompt": "Salin pautan ini:",
   "link.copyTitle": "Salin pautan secara manual",

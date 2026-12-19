@@ -158,6 +158,8 @@ const zh: Record<keyof typeof en, string> = {
   "tfa.copyAll": "全部复制",
   "tfa.download": "下载为文本文件",
   "tfa.copyKey": "复制密钥",
+  "tfa.openApp": "就在这部手机上？在身份验证器应用中打开",
+  "tfa.apps": "任何身份验证器应用都可以，例如 Google Authenticator 或 Microsoft Authenticator，均为免费。",
   "tfa.fileHeading": "双重验证恢复码。每个恢复码可代替应用中的验证码登录一次。请妥善保管。",
   "link.copyPrompt": "复制此链接：",
   "link.copyTitle": "请手动复制链接",

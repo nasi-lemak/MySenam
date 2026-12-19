@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
@@ -164,7 +165,7 @@ describe("staff two-factor", () => {
       vi.fn(async (_url: string, init?: RequestInit) => {
         const body = JSON.parse(String(init?.body ?? "{}"));
         posts.push(body);
-        if (body.action === "start") return { ok: true, status: 200, json: async () => ({ secret: SECRET, qr: "data:image/png;base64,AA" }) };
+        if (body.action === "start") return { ok: true, status: 200, json: async () => ({ secret: SECRET, uri: `otpauth://totp/MySenam:me?secret=${SECRET}`, qr: "data:image/png;base64,AA" }) };
         return { ok: true, status: 200, json: async () => ({ recoveryCodes: CODES, status: { enabled: true, required: false, enabledAt: "2026-12-19 10:00:00", recoveryLeft: 3 } }) };
       })
     );
@@ -209,6 +210,28 @@ describe("staff two-factor", () => {
     });
     expect(text).toBe(recoveryFile("Two-factor recovery codes. Each signs you in once, in place of a code from your app. Keep them somewhere safe.", CODES));
     for (const c of CODES) expect(text.split("\n")).toContain(c);
+  });
+
+  it("where the page swaps the gate for the dashboard once it is on, keeps the recovery codes on screen until they are put away", async () => {
+    // The page requiring two-factor draws the panel only while it is off, as the dashboard's gate does: told it is on,
+    // it would take the panel, and the codes in it, away.
+    function Gate() {
+      const [status, setStatus] = useState(off);
+      return status.enabled ? <p>Dashboard</p> : <TwoFactorPanel status={status} onChange={setStatus} />;
+    }
+    render(<Gate />);
+    await click(screen.getByRole("button", { name: "Set up two-factor authentication" }));
+    // On a phone the QR code is on the phone itself: the same address opens the authenticator app.
+    expect(screen.getByTestId("tfa-open-app").getAttribute("href")).toBe(`otpauth://totp/MySenam:me?secret=${SECRET}`);
+    expect(screen.getByText(/Google Authenticator or Microsoft Authenticator/)).toBeTruthy();
+    const field = screen.getByLabelText("Code");
+    fireEvent.change(field, { target: { value: "123456" } });
+    await act(async () => void fireEvent.submit(field.closest("form")!));
+    expect(screen.getByTestId("tfa-recovery").textContent).toContain("a1b2c-3d4e5");
+    expect(screen.queryByText("Dashboard")).toBeNull();
+    await click(screen.getByRole("button", { name: "I have saved them" }));
+    expect(screen.getByText("Dashboard")).toBeTruthy();
+    expect(screen.queryByTestId("tfa-recovery")).toBeNull();
   });
 
   it("once on, takes a recovery code on the keyboard, and Enter neither renews the codes nor turns it off", async () => {

@@ -158,6 +158,8 @@ const en = {
   "tfa.copyAll": "Copy all",
   "tfa.download": "Download as a text file",
   "tfa.copyKey": "Copy the key",
+  "tfa.openApp": "On this phone? Open it in your authenticator app",
+  "tfa.apps": "Any authenticator app works, for example Google Authenticator or Microsoft Authenticator, both free.",
   "tfa.fileHeading": "Two-factor recovery codes. Each signs you in once, in place of a code from your app. Keep them somewhere safe.",
   "link.copyPrompt": "Copy this link:",
   "link.copyTitle": "Copy the link by hand",

@@ -89,10 +89,13 @@ of the admin dashboard by scanning a QR code.
   addresses are kept as a keyed hash, not as addresses
   (`tests/two-factor-attempts.test.ts`).
 - **Recovery codes**, ten, are shown once when it is turned on, for a lost
-  phone; each signs in once, and new ones can be made (which voids the old).
+  phone, and stay on screen until *I have saved them* is pressed, even where
+  the page goes on to the dashboard once two-factor is on; each signs in once, and new ones can be made (which voids the old).
   Only their hashes are kept, and the app's secret is sealed like payment keys.
   Shown, they can be copied all at once or downloaded as a text file; the
-  setup key has its own *Copy*. A recovery code has letters and a dash, so the
+  setup key has its own *Copy*. Setting up on a phone, where the QR code cannot
+  be scanned by the phone showing it, a link opens the same setup address in
+  the authenticator app. A recovery code has letters and a dash, so the
   sign-in's code field, which shows a phone's number pad for the app's six
   digits, has *Use a recovery code instead* for the keyboard, and the panel's
   field once it is on takes the keyboard. Enter there does nothing: new codes
