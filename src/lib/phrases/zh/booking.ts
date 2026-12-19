@@ -14,7 +14,7 @@ const ZH: Record<keyof typeof booking, string> = {
   "claim.button": "领取我的名额",
   "claim.working": "正在领取…",
   "claim.failed": "无法领取名额",
-  "claim.back": "返回课程",
+  "claim.back": "查找场地或课程",
   "ack.button": "我已阅读",
   "ack.done": "谢谢。场馆已知道您看过了。",
   "hold.released": "此预订因未按时付款已被释放，未收取任何费用。",

@@ -256,6 +256,56 @@ describe("the /games page, signed in", () => {
     expect(screen.getByRole("link", { name: "Playing preferences" })).toBeTruthy();
   });
 
+  it("asks before letting an offered place go, leaving the waiting list or withdrawing a request; No thanks to an invitation is one tap", async () => {
+    games = [
+      game({ id: 21, mine: { playerId: 9, status: "offered", paid: false, expiresAt: null }, venueName: "Offered Hall" }),
+      game({ id: 22, mine: { playerId: 9, status: "waitlisted", paid: false, expiresAt: null }, venueName: "Queue Hall" }),
+      game({ id: 23, mine: { playerId: 9, status: "invited", paid: false, expiresAt: null }, venueName: "Invite Hall" }),
+      game({ id: 16, mine: { playerId: 9, status: "requested", paid: false, expiresAt: null }, venueName: "Asked Arena" }),
+    ];
+    for (const id of [21, 22, 23, 16]) routes[`POST /api/games/${id}`] = { body: { ok: true } };
+    render(<GamesPage />);
+    await settle();
+    // Let it go: asked, and Not now leaves the place held.
+    await act(async () => void fireEvent.click(within(screen.getByTestId("game-21")).getByRole("button", { name: "Let it go" })));
+    let dialog = screen.getByRole("dialog", { name: "Let this place go?" });
+    expect(dialog.textContent).toContain("It goes to the next person waiting");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
+    expect(posts("/api/games/21")).toEqual([]);
+    await act(async () => void fireEvent.click(within(screen.getByTestId("game-21")).getByRole("button", { name: "Let it go" })));
+    dialog = screen.getByRole("dialog", { name: "Let this place go?" });
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Let it go" })));
+    expect(posts("/api/games/21").map((c) => c.body)).toEqual([{ action: "leave" }]);
+    // Leaving the waiting list: asked first.
+    await act(async () => void fireEvent.click(within(screen.getByTestId("game-22")).getByRole("button", { name: "Withdraw" })));
+    dialog = screen.getByRole("dialog", { name: "Leave the waiting list?" });
+    expect(posts("/api/games/22")).toEqual([]);
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Withdraw" })));
+    expect(posts("/api/games/22").map((c) => c.body)).toEqual([{ action: "leave" }]);
+    // Withdrawing a request to the host: asked first, naming the host.
+    await act(async () => void fireEvent.click(within(screen.getByTestId("game-16")).getByRole("button", { name: "Withdraw" })));
+    dialog = screen.getByRole("dialog", { name: "Withdraw your request?" });
+    expect(dialog.textContent).toContain("Aina will no longer see it");
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Not now" })));
+    expect(posts("/api/games/16")).toEqual([]);
+    // No thanks to an invitation: at once.
+    await act(async () => void fireEvent.click(within(screen.getByTestId("game-23")).getByRole("button", { name: "No thanks" })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(posts("/api/games/23").map((c) => c.body)).toEqual([{ action: "leave" }]);
+  });
+
+  it("on My games, asks before letting an offered place go, as the list does", async () => {
+    mine.playing = [game({ id: 24, mine: { playerId: 9, status: "offered", paid: false, expiresAt: null } })];
+    routes["POST /api/games/24"] = { body: { ok: true } };
+    render(<GamesPage manageOnly />);
+    await settle();
+    await act(async () => void fireEvent.click(within(screen.getByTestId("playing-24")).getByRole("button", { name: "Let it go" })));
+    const dialog = screen.getByRole("dialog", { name: "Let this place go?" });
+    expect(posts("/api/games/24")).toEqual([]);
+    await act(async () => void fireEvent.click(within(dialog).getByRole("button", { name: "Let it go" })));
+    expect(posts("/api/games/24").map((c) => c.body)).toEqual([{ action: "leave" }]);
+  });
+
   it("joins with a friend: two places, the share each, the friend confirming their own; only where two places are free in a public game", async () => {
     games = [game({ id: 13, autoAccept: true }), game({ id: 17, joined: 2, venueName: "One Left" }), game({ id: 18, visibility: "private", venueName: "Private" })];
     routes["POST /api/games/13"] = { body: { game: game({ id: 13 }) } };

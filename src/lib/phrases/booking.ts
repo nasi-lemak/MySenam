@@ -25,7 +25,7 @@ export default english({
   "claim.button": "Claim my place",
   "claim.working": "Claiming…",
   "claim.failed": "Could not claim the place",
-  "claim.back": "Back to classes",
+  "claim.back": "Find a court or class",
   "ack.button": "I have seen this",
   "ack.done": "Thank you. The venue knows you have seen it.",
   "hold.released": "This booking was let go because it was not paid in time. Nothing was charged.",

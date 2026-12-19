@@ -849,7 +849,14 @@ that first locks the game's row, so two people answering at once cannot both
 have the last place (B16, fixed). A freed place goes to whoever has waited
 longest: where the host lets everybody in it is held for them and they are
 emailed to take it or let it go; where the host decides, they become an
-ordinary request. Nobody is ever moved into a game without saying yes. The
+ordinary request. Nobody is ever moved into a game without saying yes.
+Giving up a place not yet taken is asked first, as the court's waiting list asks
+before its own: *Let it go* on a held place (*Let this place go?*: it goes to the
+next person waiting), *Withdraw* from the waiting list (*Leave the waiting
+list?*) and *Withdraw* of a request to the host (*Withdraw your request?*), on
+`/games` and on *My games* alike; *No thanks* to an invitation stays one tap
+(`giveUpQuestion` in `src/app/games/GamesClient.tsx`;
+`tests/components/games-screens.test.tsx`). The
 scheduler expires invitations and held places and passes each freed place on;
 each such notice carries a key, so a job run twice sends it once.
 

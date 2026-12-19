@@ -2297,6 +2297,13 @@ const MS: Record<keyof typeof server, string> = {
   "cf1.pay.entryBack": "Kembali ke kejohanan ini",
   "cf1.pay.leagueBack": "Kembali ke liga ini",
   "cf1.pay.shareBack": "Kembali ke permainan ini",
+  "pret.notPaid.entry": "Tiada apa-apa yang ditolak. Penyertaan anda belum dibayar: cuba lagi dari kejohanan.",
+  "pret.notPaid.league": "Tiada apa-apa yang ditolak. Yuran liga anda belum dibayar: cuba lagi dari liga.",
+  "pret.notPaid.share": "Tiada apa-apa yang ditolak. Bahagian anda belum dibayar: cuba lagi dari permainan.",
+  "pret.notPaid.split": "Tiada apa-apa yang ditolak. Bahagian anda belum dibayar: cuba lagi dari pautan yang dihantar kepada anda.",
+  "pret.unknownBody": "Jika wang telah keluar dari akaun anda, pusat akan melihatnya tidak lama lagi. Semak semula sebentar lagi.",
+  "pret.splitBack": "Lihat siapa yang sudah bayar",
+  "pret.splitTryAgain": "Cuba bayar bahagian anda sekali lagi",
 
   // Drafts #56-#94 (reconciled 16 December 2026, docs/audits/draft-reconciliation-2026-12-16.md).
   "journey.homeTitle": "Apa yang anda ingin lakukan hari ini?",

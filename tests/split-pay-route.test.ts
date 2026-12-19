@@ -107,7 +107,7 @@ describe("paying a share by the link", () => {
 
   it("refuses a link that is not one", async () => {
     fakeStripe();
-    expect(await post("not-a-real-link", { name: "Friend", phone: "91000002" })).toEqual({ status: 404, body: { error: "That link is not valid." } });
+    expect(await post("not-a-real-link", { name: "Friend", phone: "91000002" })).toEqual({ status: 404, body: { error: "That link is not valid.", code: "SPLIT_LINK_INVALID" } });
     expect(gateway.calls).toHaveLength(0);
   });
 
@@ -116,11 +116,11 @@ describe("paying a share by the link", () => {
     const { token } = await split(9);
     for (const body of [{}, { name: "F", phone: "91000003" }, { name: "Friend", phone: "123" }, { name: 7, phone: 91000003 }, "not json"]) {
       const res = await post(token, body);
-      expect(res, JSON.stringify(body)).toEqual({ status: 400, body: { error: "Give your name and phone number." } });
+      expect(res, JSON.stringify(body)).toEqual({ status: 400, body: { error: "Give your name and phone number.", code: "SPLIT_PAYER" } });
     }
     expect(await post(token, { name: "Friend", phone: "91000003", email: "not-an-email" })).toEqual({
       status: 400,
-      body: { error: "That email address does not look right." },
+      body: { error: "That email address does not look right.", code: "SPLIT_EMAIL" },
     });
     expect(gateway.calls).toHaveLength(0);
     expect(await shares(token)).toBe(0);
@@ -132,11 +132,11 @@ describe("paying a share by the link", () => {
     const first = await post(token, { name: "Friend Four", phone: "91000004" });
     expect(first.status).toBe(200);
     await settleBill({ billId: first.body.url!.split("/").pop()!, paid: true, paidAt: null });
-    expect(await post(token, { name: "Friend Five", phone: "91000005" })).toEqual({ status: 409, body: { error: "Every share is paid already." } });
+    expect(await post(token, { name: "Friend Five", phone: "91000005" })).toEqual({ status: 409, body: { error: "Every share is paid already.", code: "SPLIT_FULL" } });
 
     const other = await split(11);
     expect(await adminCancelBooking(other.booking.code)).toMatchObject({ ok: true });
-    expect(await post(other.token, { name: "Friend Six", phone: "91000006" })).toEqual({ status: 409, body: { error: "That booking was cancelled." } });
+    expect(await post(other.token, { name: "Friend Six", phone: "91000006" })).toEqual({ status: 409, body: { error: "That booking was cancelled.", code: "SPLIT_CANCELLED" } });
     expect(gateway.calls).toHaveLength(1);
   });
 
@@ -147,7 +147,7 @@ describe("paying a share by the link", () => {
     expect((await findBooking(booking.code, booking.phone))!.paymentStatus).toBe("paid");
     expect(await post(token, { name: "Friend Seven", phone: "91000007" })).toEqual({
       status: 409,
-      body: { error: "That booking is paid in full: there is nothing left to pay here." },
+      body: { error: "That booking is paid in full: there is nothing left to pay here.", code: "SPLIT_PAID" },
     });
     expect(gateway.calls).toHaveLength(0);
   });

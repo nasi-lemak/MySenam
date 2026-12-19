@@ -992,7 +992,11 @@ checking out are logged (`entry.admitted`, `entry.checked_out`).
 [poster](#the-self-check-in-poster)) lets a signed-in customer check themself in on their
 own membership (on their proved number), pass or day pass. Nothing is paid
 there, and only the account holder is let in that way: a child is let in at
-the desk. Where the resource does not allow it, the page says to go to the
+the desk. Where the venue has a waiver they have not agreed to as it stands,
+the page asks with the same box the booking form uses, the waiver a tap away
+(`WaiverTick`), and every way in waits for it, saying why; with nothing on the
+account that lets them in, it links to the venue's passes
+(`tests/components/entry-check-in.test.tsx`). Where the resource does not allow it, the page says to go to the
 desk (`NBK_SELF_OFF`). At a time nobody is on the counter (the venue's
 [staffed times](#resources-nobody-is-standing-next-to)), the customer must also
 have been [inducted](#inductions) at the venue, as the door code asks

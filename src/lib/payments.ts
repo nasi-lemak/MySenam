@@ -2494,22 +2494,26 @@ export async function startSplitPayment(
   payer: { name: unknown; phone: unknown; email?: unknown }
 ): Promise<StartResult> {
   const { splitByToken } = await import("./splits");
+  // Each refusal by its code, so the friend's page says it in their language (components/SplitCost.tsx `SplitPay`).
+  const no = (code: ErrorCode, status: number, vars?: Record<string, string | number>): StartResult => ({
+    ok: false, error: errorText(ENGLISH, code, vars), code, ...(vars ? { vars } : {}), status,
+  });
   const split = await splitByToken(token);
-  if (!split) return { ok: false, error: "That link is not valid.", status: 404 };
-  if (split.closed === "cancelled") return { ok: false, error: "That booking was cancelled.", status: 409 };
-  if (split.closed === "withdrawn") return { ok: false, error: "That share is no longer asked for.", status: 409 };
-  if (split.closed === "paid") return { ok: false, error: "That booking is paid in full: there is nothing left to pay here.", status: 409 };
-  if (split.closed === "started") return { ok: false, error: "That booking has started, so its shares can no longer be paid online.", status: 409 };
-  if (split.closed === "full") return { ok: false, error: "Every share is paid already.", status: 409 };
+  if (!split) return no("SPLIT_LINK_INVALID", 404);
+  if (split.closed === "cancelled") return no("SPLIT_CANCELLED", 409);
+  if (split.closed === "withdrawn") return no("SPLIT_WITHDRAWN", 409);
+  if (split.closed === "paid") return no("SPLIT_PAID", 409);
+  if (split.closed === "started") return no("SPLIT_STARTED", 409);
+  if (split.closed === "full") return no("SPLIT_FULL", 409);
   const name = typeof payer.name === "string" ? payer.name.trim().slice(0, 80) : "";
   const phone = typeof payer.phone === "string" ? payer.phone.trim() : "";
   const email = typeof payer.email === "string" && payer.email.trim() ? payer.email.trim() : null;
-  if (name.length < 2 || phone.length < 7) return { ok: false, error: "Give your name and phone number.", status: 400 };
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "That email address does not look right.", status: 400 };
+  if (name.length < 2 || phone.length < 7) return no("SPLIT_PAYER", 400);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return no("SPLIT_EMAIL", 400);
   const venue = (await getVenue(split.venueId))!;
-  if (!isOpen(venue)) return { ok: false, error: `${venue.name} is not taking payment online at the moment.`, status: 409 };
+  if (!isOpen(venue)) return no("SPLIT_NOT_NOW", 409, { venue: venue.name });
   const account = await venueAccount(split.venueId);
-  if (!account) return { ok: false, error: `${venue.name} does not take payment online.`, status: 409 };
+  if (!account) return no("SPLIT_OFFLINE", 409, { venue: venue.name });
   let bill;
   try {
     bill = await openCheckout(account, {

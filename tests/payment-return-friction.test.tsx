@@ -154,3 +154,90 @@ describe("a paid entry fee, league fee or share", () => {
     expect(html).toContain("Back to the game");
   });
 });
+
+describe("not paid: an entry fee, league fee or share says so in its own words, and goes back to what it was for", () => {
+  it("a share of a game not paid: back to that game, never the booking wording or My Booking", async () => {
+    paid = false;
+    const made = await createBooking({ courtId, date, hours: [21], name: "Host", phone: "0123000998" });
+    if (!made.ok) throw new Error(made.error);
+    const g = (await db()
+      .prepare("INSERT INTO open_games (booking_id, host_id, spots, share) VALUES (?, ?, 2, 10) RETURNING id")
+      .get(made.booking.id, userId)) as { id: number };
+    const other = await registerUser({ name: "Siti", email: "siti-friction@example.my", phone: "0123000333", password: "a long enough password" });
+    if (!other.ok) throw new Error(other.error);
+    const gp = (await db()
+      .prepare("INSERT INTO open_game_players (game_id, user_id, status) VALUES (?, ?, 'accepted') RETURNING id")
+      .get(g.id, other.user.id)) as { id: number };
+    const { bill } = await payment("share", "pending", { game_player_id: gp.id });
+    const html = await page(bill);
+    expect(html).toContain("Payment not completed");
+    expect(html).toContain("Nothing was taken. Your share is not paid yet: try again from the game.");
+    expect(html).toContain(`href="/games?game=${g.id}"`);
+    expect(html).toContain("Back to the game");
+    expect(html).not.toContain("Your booking still stands");
+    expect(html).not.toContain("Go to My Booking");
+  });
+
+  it("an entry fee not heard yet: Check again, and back to the tournament", async () => {
+    // The gateway says paid, but the payment is not settled yet: not known.
+    const t = (await db()
+      .prepare(
+        "INSERT INTO tournaments (venue_id, name, sport, format, max_entries, starts_on, ends_on, start_min, end_min) VALUES (?, 'Cup', 'badminton', 'knockout', 8, ?, ?, 540, 1080) RETURNING id"
+      )
+      .get(venueId, date, date)) as { id: number };
+    const e = (await db().prepare("INSERT INTO tournament_entries (tournament_id, user_id, name) VALUES (?, ?, 'Bala') RETURNING id").get(t.id, userId)) as { id: number };
+    const { bill } = await payment("entry", "pending", { tournament_entry_id: e.id });
+    const html = await page(bill);
+    expect(html).toContain("We could not confirm that payment");
+    expect(html).toContain('data-testid="check-again"');
+    expect(html).toContain(`href="/tournaments/${t.id}"`);
+    expect(html).not.toContain("Go to My Booking");
+  });
+});
+
+describe("a share of a friend's booking (a split)", () => {
+  async function split(hour: number): Promise<{ splitId: number; token: string }> {
+    const made = await createBooking({ courtId, date, hours: [hour], name: "Host", phone: `01230007${hour}` });
+    if (!made.ok) throw new Error(made.error);
+    const token = `splittoken${hour}abcdefgh`;
+    const row = (await db()
+      .prepare("INSERT INTO booking_splits (booking_id, parts, share, token) VALUES (?, 2, 10, ?) RETURNING id")
+      .get(made.booking.id, token)) as { id: number };
+    return { splitId: row.id, token };
+  }
+
+  it("paid: says the share is paid, with no empty booking code, and goes back to its share page", async () => {
+    const { splitId, token } = await split(9);
+    const { bill } = await payment("split", "paid", { split_id: splitId });
+    const html = await page(bill);
+    expect(html).toContain("Your share is paid");
+    expect(html).not.toContain("has been paid for .");
+    expect(html).not.toContain("Show your booking code");
+    expect(html).toContain(`href="/split/${token}"`);
+    expect(html).toContain("See who has paid");
+    expect(html).not.toContain("Go to My Booking");
+  });
+
+  it("not paid: says nothing was taken and offers to try again from the same share page", async () => {
+    paid = false;
+    const { splitId, token } = await split(10);
+    const { bill } = await payment("split", "pending", { split_id: splitId });
+    const html = await page(bill);
+    expect(html).toContain("Payment not completed");
+    expect(html).toContain("Nothing was taken. Your share is not paid yet: try again from the link you were sent.");
+    expect(html).toContain(`href="/split/${token}"`);
+    expect(html).toContain("Try paying your share again");
+    expect(html).not.toContain("Your booking still stands");
+    expect(html).not.toContain("Go to My Booking");
+  });
+
+  it("paid after every share was taken: owed back, and back to the share page", async () => {
+    const { splitId, token } = await split(11);
+    const { bill, id } = await payment("split", "paid", { split_id: splitId });
+    await db().prepare("UPDATE online_payments SET refund_due = amount WHERE id = ?").run(id);
+    const html = await page(bill);
+    expect(html).toContain("Payment received, owed back");
+    expect(html).not.toContain("Your share is paid");
+    expect(html).toContain(`href="/split/${token}"`);
+  });
+});

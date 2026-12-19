@@ -5,6 +5,7 @@ import { bookingJsonHeaders } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/Language";
+import { translateError } from "@/lib/i18n";
 import { money } from "@/lib/region";
 import { mostSplitParts } from "@/lib/court-activities";
 import { knownContact } from "@/lib/known-contact";
@@ -72,12 +73,12 @@ export function SplitCost({ code, phone, total, venueName, date, sport, bookingL
         body: JSON.stringify({ code, phone, parts, token }),
       });
       const data = await readJson(res);
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) throw new Error(translateError(t, data) || t("split.makeFailed"));
       setLink(made(data));
       // The link to send appears: said, with the message it goes with.
       announce(t("ann.done"));
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = err instanceof Error && err.message ? err.message : t("split.makeFailed");
       setError(message);
       announce(message);
     } finally {
@@ -172,17 +173,29 @@ export function SplitPay({ token }: { token: string }) {
         const data = res ? await readJson(res).catch(() => ({})) : {};
         if (res?.ok && data.url) window.location.href = data.url;
         else {
-          setError(data.error ?? t("pay.failed"));
-          announce(data.error ?? t("pay.failed"));
+          // Said in the friend's language by its code (lib/payments.ts `startSplitPayment`); the general failure where there is none.
+          const message = (res && !res.ok ? translateError(t, data) : "") || t("pay.failed");
+          setError(message);
+          announce(message);
           setBusy(false);
         }
       }}
     >
-      <input aria-label={t("form.name")} placeholder={t("form.name")} required minLength={2} value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} className={input} />
-      <input aria-label={t("form.phone")} placeholder={t("form.phone")} required type="tel" value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} className={input} />
-      <input aria-label={t("form.emailOptional")} placeholder={t("form.emailOptional")} type="email" value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} className={input} />
+      {/* Labelled in sight, as the booking form is: a placeholder that goes once typed in is no label. */}
+      <label className="block text-sm font-medium text-slate-700">
+        {t("form.name")}
+        <input required minLength={2} autoComplete="name" placeholder={t("auth.namePlaceholder")} value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} className={`mt-1 ${input}`} />
+      </label>
+      <label className="block text-sm font-medium text-slate-700">
+        {t("form.phone")}
+        <input required type="tel" inputMode="tel" autoComplete="tel" placeholder={t("auth.phonePlaceholder")} value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} className={`mt-1 ${input}`} />
+      </label>
+      <label className="block text-sm font-medium text-slate-700">
+        {t("split.email")}
+        <input type="email" autoComplete="email" placeholder={t("auth.emailPlaceholder")} value={who.email} onChange={(e) => setWho({ ...who, email: e.target.value })} className={`mt-1 ${input}`} />
+      </label>
       <p className="text-xs text-slate-500">{t("split.nameShown")}</p>
-      {error && <p className="text-rose-700">{error}</p>}
+      {error && <p className="text-rose-700" data-testid="split-pay-error">{error}</p>}
       <button type="submit" disabled={busy} className="w-full rounded-md bg-brand-600 py-2 font-semibold text-white disabled:opacity-50">
         {busy ? t("split.paying") : t("split.pay")}
       </button>

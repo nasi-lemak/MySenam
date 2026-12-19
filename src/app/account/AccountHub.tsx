@@ -161,6 +161,9 @@ export default function AccountHub({ initial = null, listVenue = false, staffWor
     // Late and unpaid: no fee, but a strike against the number, where the venue counts them.
     const strike = late && b.paymentStatus !== "paid" && b.venueStrikeLimit !== null;
     let preview: CustomerCancelPreview | null = null;
+    // Refused (past the cutoff with no late cancelling, started, arrived): said on its card, by the venue's number, never asked as a
+    // confirm the cancellation would then refuse (lib/store.ts `customerCancelCheck`).
+    let refused: string | null = null;
     try {
       const seen = await fetch("/api/my/bookings/cancel", {
         method: "POST",
@@ -168,8 +171,13 @@ export default function AccountHub({ initial = null, listVenue = false, staffWor
         body: JSON.stringify({ bookingId: b.id, preview: true }),
       });
       if (seen.ok) preview = ((await readJson(seen)) as { preview?: CustomerCancelPreview }).preview ?? null;
+      else if (seen.status < 500) refused = translateError(t, await readJson(seen)) || t("mine.cancelFailed");
     } catch {
       // The venue's terms alone, then.
+    }
+    if (refused) {
+      say(refused, b.id);
+      return;
     }
     const words = cancelDialogWords(t, { preview, strike, giveBack: terms.giveBack, askLate, keepPercent: keep, venue: b.venueName });
     const yes = await ask({
@@ -881,6 +889,8 @@ function BookingCard({
   const held = isHeld(b);
   const [changing, setChanging] = useState(false);
   const terms = lateNow(b);
+  // Started (still listed until it ends): nothing to change or cancel online, so neither is offered.
+  const begun = hoursUntilSlot(b.date, b.startHour, b.venueTimeZone) <= 0;
   const who = bookingWho(t, b);
   // Players are in the open game on it: its time moves through the game, which asks them (PLY-07; lib/game-moves.ts).
   const gameMoves = !!b.openGameId && (b.openGamePlayers ?? 0) > 0;
@@ -945,7 +955,7 @@ function BookingCard({
       {b.whoOwes && <WhoOwesYou bookingId={b.id} initial={b.whoOwes} />}
       {!b.checkedInAt && b.checkInToken && <CheckInQr token={b.checkInToken} />}
       {/* Another time, as My Booking moves it: by its code and the phone it was booked with; with players in its game, through the game. */}
-      {onChanged && b.classId === null && gameMoves && (
+      {onChanged && !begun && b.classId === null && gameMoves && (
         <div className="mt-3">
           <p className="text-sm text-fg-muted">{t("bw.moveGameNote")}</p>
           <ButtonLink href={`/games/mine?game=${b.openGameId}`} variant="secondary" size="lg" full className="mt-2" data-testid={`move-game-${b.code}`}>
@@ -954,6 +964,7 @@ function BookingCard({
         </div>
       )}
       {onChanged &&
+        !begun &&
         b.classId === null &&
         !gameMoves &&
         (changing ? (
@@ -999,15 +1010,18 @@ function BookingCard({
       {/* A class place: can't come is the cancel before the cutoff, a notice to the venue after it (components/CantCome.tsx). */}
       {onChanged && b.classId !== null && <CantCome source={{ bookingId: b.id }} who={b.participantName ?? null} onCancel={onCancel} onDone={onChanged} />}
       {/* Several people on it: one can be taken off, the others staying booked. */}
-      {onChanged && b.classId === null && (b.participantName || (b.players ?? 1) > 1) && (
+      {onChanged && !begun && b.classId === null && (b.participantName || (b.players ?? 1) > 1) && (
         <WithdrawPeople source={{ bookingId: b.id }} onDone={(_booking, message) => onChanged(message)} />
       )}
-      {/* Cancel: asked first in a dialog that says what happens (FAM-07). */}
+      {/* Cancel: asked first in a dialog that says what happens (FAM-07); once it has started, not offered. */}
+      {begun && <p className="mt-2 text-sm text-fg-muted" data-testid="booking-started">{t("mine.startedNoChanges")}</p>}
       <div className={`mt-2 grid gap-2 ${onCancelSeries ? "sm:grid-cols-2" : ""}`}>
-        <Button variant="danger" size="lg" full onClick={onCancel}>
-          {/* Past the cutoff where the venue lets a court be given back, nothing refunded (lib/cancel-policy.ts). */}
-          {terms.late && terms.giveBack ? t("q8a.giveBack") : t("mine.cancelBooking")}
-        </Button>
+        {!begun && (
+          <Button variant="danger" size="lg" full onClick={onCancel}>
+            {/* Past the cutoff where the venue lets a court be given back, nothing refunded (lib/cancel-policy.ts). */}
+            {terms.late && terms.giveBack ? t("q8a.giveBack") : t("mine.cancelBooking")}
+          </Button>
+        )}
         {onCancelSeries && (
           <Button variant="danger" size="lg" full onClick={onCancelSeries}>
             {t("acct.cancelWholeSeries")}

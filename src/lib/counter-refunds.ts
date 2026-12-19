@@ -9,13 +9,14 @@ import { said, withPhrase } from "./staff-text";
 import { addDays, formatHour, isPastSlot, isWithinCancelWindow, localDateOf, todayISO } from "./time";
 import { extensionsToGiveBack, oweExtensions, payOutExtensions, settleExtensionOwed } from "./booking-extensions";
 import { addonPurchasesToGiveBack, oweAddonPurchases, payOutAddonPurchases, settleAddonPurchaseOwed } from "./addon-purchases";
-import { bookingCancelTerms, lateCancelTerms } from "./cancel-policy";
+import { bookingCancelTerms } from "./cancel-policy";
 import { policyRefusal } from "./policy-overrides";
 import type { StaffRole } from "./roles";
 import { COUNTER_METHODS, PAID_VIA_LABELS, type Booking, type CounterMethod, type PaidVia, type Refusal } from "./types";
 import {
   accessGivenTo,
   adminCancelBooking,
+  customerCancelCheck,
   depositGone,
   findBooking,
   findBookingByCode,
@@ -243,8 +244,8 @@ export interface CustomerCancelPreview {
 /**
  * The figures a customer's own cancellation will use, worked out before they confirm (My Booking): what was paid as the
  * staff's preview counts it (`staffCancelTerms`), and the share the venue keeps by the terms the booking was sold on, as
- * the cancellation itself takes it (`lateCancelTerms`, lib/store.ts `customerCancel`). Writes nothing. Whether it may be
- * cancelled at all is the cancellation's to say.
+ * the cancellation itself takes it (lib/store.ts `customerCancelCheck`). Writes nothing. Refused, in the cancellation's own
+ * words, where the cancellation would refuse it (past the cutoff with no late cancelling, started, arrived, kit still out).
  */
 export async function previewCustomerCancel(code: string, phone: string): Promise<{ ok: true; preview: CustomerCancelPreview } | Refusal> {
   const b = await findBooking(code, phone);
@@ -260,14 +261,14 @@ export async function previewAccountCancel(userId: number, bookingId: number): P
 }
 
 async function previewCancelOf(b: Booking): Promise<{ ok: true; preview: CustomerCancelPreview } | Refusal> {
-  if (b.status === "cancelled") return policyRefusal("ALREADY_CANCELLED");
+  // Refused exactly as the cancellation would refuse it (lib/store.ts `customerCancelCheck`): never a confirm for what cannot go through.
+  const allowed = await customerCancelCheck(b);
+  if (!allowed.ok) return allowed;
   const terms = await staffCancelTerms(b, "manager");
   const all = terms.options.find((o) => o.outcome === "back")!.refund;
   const game = await (await import("./games")).gameCalledOffBy(b.id);
-  if (!terms.late) return { ok: true, preview: { refund: all, kept: 0, late: false, keptPercent: null, how: terms.how, game } };
-  const own = await bookingCancelTerms(b.id);
-  const late = own ? lateCancelTerms(own) : null;
-  const keep = late?.keep ?? null;
+  if (!allowed.late) return { ok: true, preview: { refund: all, kept: 0, late: false, keptPercent: null, how: terms.how, game } };
+  const keep = allowed.keptPercent;
   // The staff preview's own `keep` where it is the same share (it leaves a player's extras whole); else the share of all of it.
   const option = keep !== null && terms.keptPercent === keep ? terms.options.find((o) => o.outcome === "keep") : undefined;
   const refund = keep === null ? all : (option?.refund ?? roundMoney(all * (1 - keep / 100)));

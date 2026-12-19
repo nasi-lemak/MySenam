@@ -356,7 +356,8 @@ describe("My Booking, signed in", () => {
     // Nobody signed in: the account's bookings are not asked, so not refused (B98).
     expect(called("/api/my/bookings")).toEqual([]);
     expect(screen.getByRole("button", { name: "Find my booking" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=/my-booking");
+    // Back to this page as it is, as the header's sign-in link does (components/AuthNav.tsx `signInHref`).
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login?next=%2Fmy-booking");
   });
 
   it("signed out, lists the bookings this phone made or opened by their own links, and fills in its number", async () => {
@@ -445,6 +446,91 @@ describe("a waiting-list offer (X2-2)", () => {
     expect(actions.getByRole("link", { name: /Share/ }).getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\?text=.*MS-HELD01/);
     expect(actions.getByRole("button", { name: /\.ics file/ })).toBeTruthy();
     expect(actions.getByRole("link", { name: /Directions/ }).getAttribute("href")).toBe("https://www.google.com/maps/dir/?api=1&destination=1%20Jalan");
+  });
+});
+
+describe("a waiting-list claim that does not go through", () => {
+  const offer = {
+    venue: { id: 2, name: "SmashPoint", area: "PJ", address: "1 Jalan", timeZone: "Asia/Kuala_Lumpur" },
+    kind: "court",
+    what: "Court 1",
+    instructor: null,
+    date: "2030-05-03",
+    startMin: 1080,
+    endMin: 1140,
+    places: 1,
+    forNames: [],
+    price: 22,
+    offerEnds: "2030-05-01 10:30:00",
+    holdMinutes: null,
+    payOnline: true,
+  };
+
+  it("while the offer still stands, keeps it, with the reason under Claim to try again", async () => {
+    route = (u, init) =>
+      u.startsWith("/api/waitlist/claim?")
+        ? json({ offer })
+        : u === "/api/waitlist/claim" && init?.method === "POST"
+          ? json({ error: "Too many tries. Wait a minute and try again.", code: "RATE_LIMITED" }, false, 429)
+          : undefined;
+    await show(<ClaimPage params={Promise.resolve({ token: "abc" })} />);
+    await act(async () => void screen.getByRole("button", { name: "Claim my place" }).click());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    expect(screen.queryByText("Offer unavailable")).toBeNull();
+    expect(screen.getByTestId("offer-details")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Claim my place" })).toBeTruthy();
+    expect(screen.getByTestId("claim-error").textContent).toBe("Too many tries. Wait a minute and try again.");
+  });
+
+  it("with no answer at all, keeps the offer to claim again", async () => {
+    route = (u, init) => {
+      if (u.startsWith("/api/waitlist/claim?")) return json({ offer });
+      if (u === "/api/waitlist/claim" && init?.method === "POST") throw new TypeError("offline");
+      return undefined;
+    };
+    await show(<ClaimPage params={Promise.resolve({ token: "abc" })} />);
+    await act(async () => void screen.getByRole("button", { name: "Claim my place" }).click());
+    expect(screen.getByRole("button", { name: "Claim my place" })).toBeTruthy();
+    expect(screen.getByTestId("claim-error").textContent).toBe("Could not claim the place");
+  });
+
+  it("run out: says the offer is unavailable, with no Claim button", async () => {
+    route = (u, init) =>
+      u.startsWith("/api/waitlist/claim?")
+        ? json({ offer })
+        : u === "/api/waitlist/claim" && init?.method === "POST"
+          ? json({ error: "This offer has expired.", code: "OFFER_EXPIRED" }, false, 409)
+          : undefined;
+    await show(<ClaimPage params={Promise.resolve({ token: "abc" })} />);
+    await act(async () => void screen.getByRole("button", { name: "Claim my place" }).click());
+    expect(screen.getByText("Offer unavailable")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Claim my place" })).toBeNull();
+  });
+
+  it("the place taken meanwhile (the offer gone when asked again): says the offer is unavailable, and why", async () => {
+    let claimed = false;
+    route = (u, init) => {
+      if (u.startsWith("/api/waitlist/claim?")) return claimed ? json({ error: "This offer is no longer valid.", code: "OFFER_INVALID" }, false, 404) : json({ offer });
+      if (u === "/api/waitlist/claim" && init?.method === "POST") {
+        claimed = true;
+        return json({ error: "That time is no longer free." }, false, 409);
+      }
+      return undefined;
+    };
+    await show(<ClaimPage params={Promise.resolve({ token: "abc" })} />);
+    await act(async () => void screen.getByRole("button", { name: "Claim my place" }).click());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    expect(screen.getByText("Offer unavailable")).toBeTruthy();
+    expect(screen.getByText("That time is no longer free.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Claim my place" })).toBeNull();
+  });
+
+  it("an offer whose details are gone links on to finding a court or class, not to classes", async () => {
+    route = (u) => (u.startsWith("/api/waitlist/claim?") ? json({ error: "This offer has expired.", code: "OFFER_EXPIRED" }, false, 410) : undefined);
+    await show(<ClaimPage params={Promise.resolve({ token: "abc" })} />);
+    expect(screen.getByText("Offer unavailable")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Find a court or class" }).getAttribute("href")).toBe("/");
+    expect(document.body.textContent).not.toContain("Back to classes");
   });
 });
 

@@ -18,7 +18,7 @@ const MS: Record<keyof typeof booking, string> = {
   "claim.button": "Tuntut tempat saya",
   "claim.working": "Sedang menuntut…",
   "claim.failed": "Tidak dapat menuntut tempat itu",
-  "claim.back": "Kembali ke kelas",
+  "claim.back": "Cari gelanggang atau kelas",
   "ack.button": "Saya telah melihat ini",
   "ack.done": "Terima kasih. Pihak tempat tahu anda telah melihatnya.",
   "hold.released": "Tempahan ini dilepaskan kerana tidak dibayar tepat pada masanya. Tiada caj dikenakan.",

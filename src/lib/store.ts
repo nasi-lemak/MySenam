@@ -3557,10 +3557,42 @@ export async function changeDeadline(bookingId: number): Promise<Date | null> {
   return new Date(new Date(row.starts_at).getTime() - (await rescheduleCutoffForBooking(bookingId)) * 3_600_000);
 }
 
-function cutoffMessage(hours: number): string {
-  return hours === 0
-    ? "This booking has already started and can no longer be cancelled."
-    : `Bookings can only be cancelled at least ${hours} hour${hours === 1 ? "" : "s"} before they start. Please call the venue.`;
+/** What a customer's own cancellation of a booking would go by, once nothing refuses it (`customerCancelCheck`). */
+export interface CustomerCancelAllowed {
+  ok: true;
+  /** Past the free-cancellation cutoff, where the venue allows late cancelling. */
+  late: boolean;
+  /** The share the venue keeps of a late one (100: the court given back, nothing refunded); null when not late. */
+  keptPercent: number | null;
+}
+
+/**
+ * Whether a customer may cancel this booking themselves now, and on what terms: refused when it is already cancelled, kit
+ * hired on it is still out, they have arrived (a desk's check-in or their own tap: staff decide, ADR 0069, DEC-45), or it is
+ * past the cutoff where its terms allow no late cancelling, or has started. Asked by the cancellation (`customerCancel`) and
+ * by the preview shown before they confirm (lib/counter-refunds.ts `previewCustomerCancel`), so neither offers what the
+ * other refuses. Writes nothing.
+ */
+export async function customerCancelCheck(booking: Booking): Promise<CustomerCancelAllowed | Refusal> {
+  if (booking.status === "cancelled") return refuse("ALREADY_CANCELLED");
+  if (await hasOpenHire(booking.id))
+    return refuse("KIT_STILL_OUT");
+  // Arrived (a desk's check-in, or their own tap on the QR link): the court is being used, so not a refund and the court freed for
+  // somebody else in one click. Staff decide, on the record (ADR 0069, DEC-45). A door code only shown on their phone is not that:
+  // it cancels on the booking's own terms, and the refund is never taken for having looked (`accessGivenTo`).
+  const access = await accessGivenTo(booking.id);
+  if (access === "verified" || access === "self_checked_in") return refuse("CANCEL_AFTER_ARRIVAL");
+  const cutoff = await cancelCutoffForBooking(booking.id);
+  const zone = await courtZone(booking.courtId);
+  // Late: past the free-cancellation cutoff, which the venue may allow for a share of the price.
+  if (isWithinCancelWindow(booking.date, booking.startHour, cutoff, zone)) return { ok: true, late: false, keptPercent: null };
+  // The share the venue keeps; or, giving the court back where the venue allows that, all of it (lib/cancel-policy.ts):
+  // the terms this booking was sold on (ADR 0069).
+  const own = await bookingCancelTerms(booking.id);
+  const terms = own ? lateCancelTerms(own) : null;
+  if (cutoff === 0 || isPastSlot(booking.date, booking.startHour, zone)) return refuse("CANCEL_STARTED");
+  if (terms === null) return refuse("CANCEL_CUTOFF", { n: cutoff });
+  return { ok: true, late: true, keptPercent: terms.keep };
 }
 
 /** An arrival recorded while a customer's cancellation was being made: it is rolled back and goes to staff. */
@@ -3584,30 +3616,10 @@ async function cancelBookingOnce(code: string, phone: string): Promise<CancelRes
  * Once the booking has started it cannot be cancelled at all.
  */
 async function customerCancel(booking: Booking): Promise<CancelResult> {
-  if (booking.status === "cancelled") return refuse("ALREADY_CANCELLED");
-  if (await hasOpenHire(booking.id))
-    return refuse("KIT_STILL_OUT");
-  // Arrived (a desk's check-in, or their own tap on the QR link): the court is being used, so not a refund and the court freed for
-  // somebody else in one click. Staff decide, on the record (ADR 0069, DEC-45). A door code only shown on their phone is not that:
-  // it cancels on the booking's own terms, and the refund is never taken for having looked (`accessGivenTo`).
-  const access = await accessGivenTo(booking.id);
-  if (access === "verified" || access === "self_checked_in") return refuse("CANCEL_AFTER_ARRIVAL");
-  const cutoff = await cancelCutoffForBooking(booking.id);
-  const zone = await courtZone(booking.courtId);
-  let share = 1;
-  let keptPercent: number | null = null;
-  // Late: past the free-cancellation cutoff, which the venue may allow for a share of the price.
-  const late = !isWithinCancelWindow(booking.date, booking.startHour, cutoff, zone);
-  if (late) {
-    // The share the venue keeps; or, giving the court back where the venue allows that, all of it (lib/cancel-policy.ts):
-    // the terms this booking was sold on (ADR 0069).
-    const own = await bookingCancelTerms(booking.id);
-    const terms = own ? lateCancelTerms(own) : null;
-    if (terms === null || isPastSlot(booking.date, booking.startHour, zone))
-      return { ok: false, error: cutoffMessage(cutoff) };
-    share = (100 - terms.keep) / 100;
-    keptPercent = terms.keep;
-  }
+  const allowed = await customerCancelCheck(booking);
+  if (!allowed.ok) return allowed;
+  const { late, keptPercent } = allowed;
+  const share = keptPercent === null ? 1 : (100 - keptPercent) / 100;
 
   const db = getDb();
   // What goes back of the booker's own payments and of a split's (lib/opponents.ts `lateCancelShares`): the same share, unless an

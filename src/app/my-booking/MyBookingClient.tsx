@@ -5,7 +5,7 @@ import { PlayerHeading } from "@/components/ui/PlayerHeading";
 import { readJson } from "@/lib/read-response";
 import { holdBookingLink, withBookingPhone, withBookingManagement, bookingJsonHeaders } from "@/lib/booking-phone";
 import { announce } from "@/components/ui/Announcer";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Booking, Court } from "@/lib/types";
 import { hoursUntilSlot, todayISO } from "@/lib/time";
 import { downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-links";
@@ -44,6 +44,7 @@ import { OpponentPanel } from "@/components/Opponents";
 import type { UserBookingRow } from "@/lib/store";
 import Link from "next/link";
 import { PlayerJourneyLinks } from "@/components/PlayerJourneyLinks";
+import { signInHref } from "@/components/AuthNav";
 import { deviceBookings, rememberBooking, type DeviceBooking } from "@/lib/device-bookings";
 import { rememberedGuest } from "@/lib/guest-memory";
 import type { MyBookingStart } from "@/lib/my-booking-view";
@@ -157,6 +158,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   /** How money paid online for it is going back. */
   const [refunded, setRefunded] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  /** Why cancelling online is refused, said by the cancel button with the venue's number instead of a confirm. */
+  const [cancelRefused, setCancelRefused] = useState<string | null>(null);
   // The door code for an unmanned court, once asked for.
   const [door, setDoor] = useState<{
     accessCode: string;
@@ -182,7 +185,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
    * address.
    */
   const open = useCallback(
-    async (by: { code: string; phone: string }) => {
+    async (by: { code: string; phone: string }, address: "replace" | "push" | "keep" = "replace") => {
       setBusy(true);
       setError(null);
       setResult(null);
@@ -195,6 +198,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       setKept(null);
       setRefunded([]);
       setJustCancelled([]);
+      setCancelRefused(null);
       try {
         const res = await fetch(`/api/bookings?code=${encodeURIComponent(by.code)}`, withBookingPhone(by.phone));
         const data = await readJson(res);
@@ -208,9 +212,12 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
         if (typeof data.booking?.code === "string") setCode(data.booking.code);
         if (typeof data.link === "string" && data.booking?.date && !signedIn)
           rememberBooking({ code: data.booking.code, date: data.booking.date, link: data.link, venue: data.venue?.name });
-        if (typeof data.link === "string") {
+        if (typeof data.link === "string" && address !== "keep") {
           try {
-            window.history.replaceState(null, "", data.link);
+            // Opened from the account's list: a page of its own in the history, so Back returns to the list (the popstate
+            // handler below), never off My Booking. Only the code goes in the entry's state, never the phone.
+            if (address === "push") window.history.pushState({ myBookingListed: data.booking.code }, "", data.link);
+            else window.history.replaceState(null, "", data.link);
           } catch {
             // An address that cannot be changed (a preview frame): the page works without it.
           }
@@ -252,16 +259,16 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       });
   }, [start]);
 
-  /** One of the account's bookings opened here, as a lookup by its own code and number would. */
+  /** One of the account's bookings opened here, as a lookup by its own code and number would; a step of its own in the history. */
   function openListed(listed: UserBookingRow) {
     setCode(listed.code);
     setPhone(listed.phone);
-    void open({ code: listed.code, phone: listed.phone });
+    void open({ code: listed.code, phone: listed.phone }, "push");
     window.scrollTo?.({ top: 0 });
   }
 
-  /** Back from one booking to the account's list. */
-  function backToList() {
+  /** The account's list shown again, nothing of the booking left on the page. */
+  const showList = useCallback(() => {
     setSeriesOpen(false);
     setResult(null);
     setRecovery(null);
@@ -270,12 +277,46 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
     setKept(null);
     setRefunded([]);
     setJustCancelled([]);
+    setCancelRefused(null);
+  }, []);
+
+  /** Back from one booking to the account's list: the browser's Back where the list opened it, so the two agree. */
+  function backToList() {
+    showList();
     try {
-      window.history.replaceState(null, "", "/my-booking");
+      if ((window.history.state as { myBookingListed?: string } | null)?.myBookingListed) window.history.back();
+      else window.history.replaceState(null, "", "/my-booking");
     } catch {
       // An address that cannot be changed: the list shows all the same.
     }
   }
+
+  // The browser's Back and Forward between the list and a booking opened from it: back to the list, or that booking again
+  // (found by its code in the account's list, which has its number: no phone is kept in the history).
+  const mineRef = useRef(mine);
+  mineRef.current = mine;
+  useEffect(() => {
+    if (!signedIn) return;
+    const onPop = (e: PopStateEvent) => {
+      const listed = (e.state as { myBookingListed?: string } | null)?.myBookingListed;
+      const row = listed ? mineRef.current?.find((m) => m.code === listed) : undefined;
+      if (row) {
+        setCode(row.code);
+        setPhone(row.phone);
+        void open({ code: row.code, phone: row.phone }, "keep");
+        return;
+      }
+      if (window.location.pathname === "/my-booking" && !new URLSearchParams(window.location.search).get("code")) showList();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [signedIn, open, showList]);
+
+  // Signing in comes back to this page as it is now (the booking open, by its link), as the header's link does.
+  const [signIn, setSignIn] = useState("/login?next=%2Fmy-booking");
+  useEffect(() => {
+    setSignIn(signInHref(window.location.pathname, window.location.search));
+  }, [result]);
 
   async function requestRecovery() {
     if (!recovery) return;
@@ -364,6 +405,9 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
     const strike = late && bk.paymentStatus !== "paid" && venue.strikeLimit != null;
     // What cancelling gives back and keeps, by the figures the cancellation itself uses, said before they confirm.
     let preview: CustomerCancelPreview | null = null;
+    // Refused (past the cutoff with no late cancelling, started, arrived): said with the venue's number, never asked as a confirm
+    // the cancellation would then refuse (lib/store.ts `customerCancelCheck`).
+    let refused: string | null = null;
     try {
       const seen = await fetch("/api/bookings/cancel", {
         method: "POST",
@@ -371,9 +415,16 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
         body: JSON.stringify({ code, phone, token: managementToken, preview: true }),
       });
       if (seen.ok) preview = ((await readJson(seen)) as { preview?: CustomerCancelPreview }).preview ?? null;
+      else if (seen.status < 500) refused = translateError(t, await readJson(seen)) || t("mine.cancelFailed");
     } catch {
       // The plain question instead.
     }
+    if (refused) {
+      setCancelRefused(refused);
+      announce(refused);
+      return;
+    }
+    setCancelRefused(null);
     // Asked in a dialog that says where the money (or the pass entry) goes and the open game it calls off (FAM-07, PLY-06).
     const words = cancelDialogWords(t, { preview, strike, giveBack, askLate, keepPercent: keep, venue: venue.name });
     const yes = await ask({
@@ -419,6 +470,10 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   }
 
   const b = result?.booking;
+  const zone = result?.venue.timeZone ?? region().timeZone;
+  // Started, or over (opened from the history list): nothing to change or cancel online, so neither is offered.
+  const begun = !!b && hoursUntilSlot(b.date, b.startHour, zone) <= 0;
+  const over = !!b && hoursUntilSlot(b.date, b.endHour, zone) <= 0;
   // The private ledger belongs to the signed-in booker, never to a holder of a booking link alone.
   const ownBooking = signedIn && b ? mine?.find(row => row.id === b.id && row.code === b.code) : undefined;
 
@@ -461,7 +516,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
       {signedIn === false && (
         <p className="text-sm text-slate-600" data-testid="my-bookings-sign-in">
           {t("mine.signInPrompt")}{" "}
-          <Link href="/login?next=/my-booking" className="font-medium text-brand-700 underline">
+          <Link href={signIn} className="font-medium text-brand-700 underline">
             {t("nav.signIn")}
           </Link>
         </p>
@@ -645,6 +700,36 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           )}
           {/* Held until paid online: until when, in the reader's language (components/BookingPayment.tsx). */}
           <HoldNotice booking={b} timeZone={result.venue.timeZone} />
+          {b.status === "confirmed" && (
+            <div data-testid="booking-pay-section">
+              {(b.depositPaid ?? 0) > 0 && b.paymentStatus === "unpaid" && (
+                <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900">
+                  {t("mine.depositPaid", {
+                    amount: b.depositPaid!.toFixed(2),
+                    rest: (Math.round((b.totalPrice - (b.sharesPaid ?? 0)) * 100) / 100).toFixed(2),
+                  })}
+                </p>
+              )}
+              {(b.counterPart ?? 0) > 0 && b.paymentStatus === "unpaid" && (
+                <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900" data-testid="counter-part">
+                  {t("mine.counterPart", {
+                    amount: b.counterPart!.toFixed(2),
+                    rest: (Math.round((b.totalPrice - (b.sharesPaid ?? 0)) * 100) / 100).toFixed(2),
+                  })}
+                </p>
+              )}
+              {/* Pay online, or split the cost, first while it is still to pay (and above all while it is held): the same as the
+                  account page offers (components/BookingPayment.tsx), which shows nothing once it is paid or not payable online. */}
+              <BookingPayment
+                booking={b}
+                phone={phone}
+                payOnline={!!result.payOnline}
+                depositPercent={result.depositPercent ?? null}
+                venueName={result.venue.name}
+                openGameId={result.openGameId ?? null}
+              />
+            </div>
+          )}
           <dl className="mt-4 space-y-1.5 text-sm">
             {[
               [t("mine.venue"), `${result.venue.name} (${result.venue.area})`],
@@ -719,7 +804,8 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                 <p className="text-sm text-slate-600">{t("plan.replacementTerms")}</p>
               </div>
             )}
-          {b.classId === null && (
+          {/* Book again: for what was played or given up, not for a booking still to come. */}
+          {b.classId === null && (b.status === "cancelled" || over) && (
             <div className="mt-3">
               <BookAgain code={b.code} phone={phone} />
             </div>
@@ -760,15 +846,6 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           )}
           {b.status === "confirmed" && (
             <>
-              {/* Pay online, or split the cost: the same as the account page offers (components/BookingPayment.tsx). */}
-              <BookingPayment
-                booking={b}
-                phone={phone}
-                payOnline={!!result.payOnline}
-                depositPercent={result.depositPercent ?? null}
-                venueName={result.venue.name}
-                openGameId={result.openGameId ?? null}
-              />
               {(result.coachDifferences ?? []).length > 0 && (
                 <CoachDifference items={result.coachDifferences!} source={{ code, phone }} payOnline={!!result.payOnline} />
               )}
@@ -794,22 +871,6 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   {t(b.concessionCheck === "seen" ? "mine.concessionSeen" : "mine.concession", {
                     name: concessionWords(t, { name: b.concessionName, preset: b.concessionPreset }).name,
                     amount: money(b.concessionOff ?? 0),
-                  })}
-                </p>
-              )}
-              {(b.depositPaid ?? 0) > 0 && b.paymentStatus === "unpaid" && (
-                <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900">
-                  {t("mine.depositPaid", {
-                    amount: b.depositPaid!.toFixed(2),
-                    rest: (Math.round((b.totalPrice - (b.sharesPaid ?? 0)) * 100) / 100).toFixed(2),
-                  })}
-                </p>
-              )}
-              {(b.counterPart ?? 0) > 0 && b.paymentStatus === "unpaid" && (
-                <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900" data-testid="counter-part">
-                  {t("mine.counterPart", {
-                    amount: b.counterPart!.toFixed(2),
-                    rest: (Math.round((b.totalPrice - (b.sharesPaid ?? 0)) * 100) / 100).toFixed(2),
                   })}
                 </p>
               )}
@@ -940,7 +1001,12 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               </div>
               {changed && <p role="status" className="mt-3 text-sm font-medium text-brand-700">{changed}</p>}
               {/* Players are in the open game on it: its time changes through the game, which asks them (PLY-07). */}
-              {b.classId === null && (result.openGamePlayers ?? 0) > 0 && result.openGameId ? (
+              {begun && !over && (
+                <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700" data-testid="booking-started">
+                  {t("mine.startedNoChanges")}
+                </p>
+              )}
+              {!begun && b.classId === null && (result.openGamePlayers ?? 0) > 0 && result.openGameId ? (
                 <div className="mt-3">
                   <p className="text-sm text-fg-muted">{t("bw.moveGameNote")}</p>
                   <ButtonLink href={signedIn && (mine ?? []).some((m) => m.code === b.code) ? `/games/mine?game=${result.openGameId}` : `/games?game=${result.openGameId}`} variant="secondary" size="lg" full className="mt-2" data-testid="move-game">
@@ -948,7 +1014,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   </ButtonLink>
                 </div>
               ) : null}
-              {b.classId === null && !((result.openGamePlayers ?? 0) > 0 && result.openGameId) &&
+              {!begun && b.classId === null && !((result.openGamePlayers ?? 0) > 0 && result.openGameId) &&
                 (changing ? (
                   <div className="mt-3">
                     {/* A lesson moves with its coach, to times they take lessons and are free (lib/store.ts rescheduleOptions). */}
@@ -1010,7 +1076,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                 />
               )}
               {/* Several people on it: one can be taken off, the others staying booked (lib/place-withdrawals.ts). */}
-              {b.classId === null && (b.participantName || (b.players ?? 1) > 1) && (
+              {!begun && b.classId === null && (b.participantName || (b.players ?? 1) > 1) && (
                 <WithdrawPeople
                   source={{ code, phone }}
                   onDone={async (_booking, message) => {
@@ -1020,18 +1086,26 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                   }}
                 />
               )}
-              <button
-                onClick={cancel}
-                disabled={busy}
-                className="mt-3 w-full rounded-lg border border-red-300 py-2.5 font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
-              >
-                {/* Past the cutoff where the venue lets a court be given back, nothing refunded (lib/cancel-policy.ts). */}
-                {result.venue.lateCancelKeep == null &&
-                result.venue.lateGiveBack &&
-                hoursUntilSlot(b.date, b.startHour, result.venue.timeZone ?? region().timeZone) < result.venue.cancelCutoffHours
-                  ? t("q8a.giveBack")
-                  : t("mine.cancelBooking")}
-              </button>
+              {cancelRefused && (
+                <div role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" data-testid="cancel-refused">
+                  {cancelRefused}
+                  <VenueContact t={t} venue={result.venue.name} contact={result.venue.contact} code={b.code} className="mt-1 text-xs text-red-800" />
+                </div>
+              )}
+              {!begun && !cancelRefused && (
+                <button
+                  onClick={cancel}
+                  disabled={busy}
+                  className="mt-3 w-full rounded-lg border border-red-300 py-2.5 font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                >
+                  {/* Past the cutoff where the venue lets a court be given back, nothing refunded (lib/cancel-policy.ts). */}
+                  {result.venue.lateCancelKeep == null &&
+                  result.venue.lateGiveBack &&
+                  hoursUntilSlot(b.date, b.startHour, zone) < result.venue.cancelCutoffHours
+                    ? t("q8a.giveBack")
+                    : t("mine.cancelBooking")}
+                </button>
+              )}
             </>
           )}
         </div>
