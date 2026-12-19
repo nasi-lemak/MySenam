@@ -152,6 +152,8 @@ export default english({
 
   // Account
   "acct.greeting": "Hi, {name} 👋",
+  "acct.seriesMore_one": "1 more week of this weekly booking, on {date}",
+  "acct.seriesMore_other": "{n} more weeks of this weekly booking, to {date}",
   "acct.signOut": "Sign out",
   "acct.loadFailed": "Failed to load bookings",
   "hub.nav": "Parts of this page",

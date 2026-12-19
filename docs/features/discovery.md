@@ -29,8 +29,11 @@ activity picked for them. A signed-in customer starts on the activity they
 play most here (the first of [their usual places](booking.md#your-usual)),
 shown chosen in the field, in each way that offers it; it is not written into
 the address, and *All activities* is one choice away (written `sport=all`).
-*Book a venue* or *Drop in* with all activities opens court search, which asks
-for one ([search defaults](#search-defaults-and-empty-results)). *Drop in*
+*Book a venue* or *Drop in* with all activities, where more than one is
+offered, does not leave the page: *Find* says *Choose an activity to search for
+a free time* beside the field and puts the focus on it, since court search could
+only ask for one ([search defaults](#search-defaults-and-empty-results);
+`tests/components/home-search.test.tsx`). *Drop in*
 says the venue decides on the day whether there is room: a day pass is bought
 on the venue's page, not here.
 
@@ -220,8 +223,15 @@ availability*, to the venue's page, never that there is none
 Court search (*Find a time to book*) starts on the activity in its address,
 else a signed-in customer's usual one where it can be booked here, else the
 only activity there is; with several and none of these, it asks *Choose an
-activity* and searches nothing, rather than picking one, as the front page
-does ([the front page](#the-front-page)).
+activity below* above its form, where a phone shows it at once, and searches
+nothing, rather than picking one, as the front page does
+([the front page](#the-front-page)). Arriving with a search whose address names
+its activity (from the front page, a shared search, Back from a venue or a
+refresh), the page opens on what it found: the choices are said in one line
+(*Badminton · Today · Evening · 1 hour · Within 10 km of you*) with *Change*,
+which opens the whole form in its place, so the results, or why there are none,
+are straight under the heading rather than a screen and a half down. With no
+activity in the address the form is open (`tests/components/search-empty.test.tsx`).
 
 Every choice on the search page is kept in its
 address as it is made (`sport, date, from, to, minutes`, then `near`, `km` and
@@ -833,7 +843,7 @@ Classes, court search and Play offer contextual alternatives. The handoff to the
 
 The contextual shortcuts are marketplace-only; signed-in state comes from the server where already known or the existing shared session request. Guest or failed session checks do not reveal them. This is a first pass: unified upcoming class and game summaries, saved discovery preferences across visits, and authenticated persona/browser verification remain separate work.
 
-The marketplace Home page now previews the first three real agenda items (including classes, lessons, games, family sessions and timed competition activities) after search and before the usual-booking recommendations. Classes previews the first three upcoming classes/lessons across the account and its authorised family, independent of discovery filters. Both reuse the account agenda's order, labels, destination links and clash flags; the full agenda remains under the account's *Coming up*. The private learning preview endpoint requires a current account and marketplace context, ignores caller-supplied identities, sends no-store responses, and returns only display fields. It refreshes after the enrolment dialog closes. Nothing is shown when there are no items or the preview is unavailable; no scheduling or payment policy changes. The preview read uses confirmed bookings from yesterday onward and the existing agenda reads, not the account's balance/refund/history summary. Query cost and layout stability require authenticated staging verification.
+Home, on every install (the marketplace and one business's own site, not a storefront), previews the first three real agenda items (including classes, lessons, games, family sessions and timed competition activities) after search and before the usual-booking recommendations. Classes previews the first three upcoming classes/lessons across the account and its authorised family, independent of discovery filters. Both reuse the account agenda's order, labels, destination links and clash flags; the full agenda remains under the account's *Coming up*. The private learning preview endpoint requires a current account and marketplace context, ignores caller-supplied identities, sends no-store responses, and returns only display fields. It refreshes after the enrolment dialog closes. Nothing is shown when there are no items or the preview is unavailable; no scheduling or payment policy changes. The preview read uses confirmed bookings from yesterday onward and the existing agenda reads, not the account's balance/refund/history summary. Query cost and layout stability require authenticated staging verification.
 
 
 ### Discovery guidance
@@ -854,12 +864,12 @@ After an ordinary empty marketplace court search, a player can explicitly reques
 
 ### Proactive pre-arrival on Home and Play (UX-017)
 
-Signed-in marketplace players get one next-session card from the authorised account agenda, independently of discovery filters. Home keeps its search in place, then promotes the next session without repeating it in the compact agenda; Play places it before Your Play, except shared opponent links. Within 24 hours the card is emphasised, and in-progress sessions stay until their end. The client updates the phase each minute and requests a fresh server render at the end. Up to three agenda entries are considered. The venue's *Getting here* note and destinations are reused (with a map opened on a tap), with external directions only to a resolved destination; ladder challenges and unresolved moves do not assume a location. Only the account’s own bookings receive My Booking and eligible entry-section links, never a new access credential; other activities use their existing authorised detail pages. No tracking, routing API, live parking data, background notifications or new storage. Guests and storefronts do not get the card. Verify cancellations, moves, family permissions, time zones, expiry, and mobile/translated UI before deployment.
+Signed-in players get one next-session card from the authorised account agenda, independently of discovery filters, on every install: MySenam's marketplace and one business's own site alike (decided 19 December 2026 after the journey walk found Home silent about a regular's next booking off the marketplace, while Play showed it; `tests/home-next-session.test.ts`). Home keeps its search in place, then promotes the next session without repeating it in the compact agenda; Play places it before Your Play, except shared opponent links. Within 24 hours the card is emphasised, and in-progress sessions stay until their end. The client updates the phase each minute and requests a fresh server render at the end. Up to three agenda entries are considered. The venue's *Getting here* note and destinations are reused (with a map opened on a tap), with external directions only to a resolved destination; ladder challenges and unresolved moves do not assume a location. Only the account’s own bookings receive My Booking and eligible entry-section links, never a new access credential; other activities use their existing authorised detail pages. No tracking, routing API, live parking data, background notifications or new storage. Guests and storefronts do not get the card. Verify cancellations, moves, family permissions, time zones, expiry, and mobile/translated UI before deployment.
 
 
 ### Contextual post-session follow-up (UX-018)
 
-On signed-in marketplace Home and Play, one recent eligible account booking may be shown below upcoming activities for 72 hours after its end. The bounded read uses account booking ownership, excludes cancelled/no-show/released/unpaid-held/demo/test bookings, and reuses the existing reviewable gate (payment/free booking or verified attendance); this is not a claim that the booker personally attended. Ordinary directly owned court bookings at public live venues can use Book Again, hosted games use the host-only Organise Again flow, and class/lesson bookings lead to same-sport learning discovery. Other bookings get same-sport court discovery. Optional review action uses the existing signed link only when no review exists for that number at that venue; review and booking endpoints still enforce eligibility. The card is dismissible for the mounted page and expires locally; no push/email, new tracking, credential changes, or automatic booking/invitation. Other people’s bookings, joined games without own bookings and standalone competition results are outside this first pass. Verify authorisation, confirmed-email ownership, venue closure, lane privacy, overnight dates, no-shows, already-reviewed visits and shared opponent links before deployment.
+On signed-in Home and Play, on every install, one recent eligible account booking may be shown below upcoming activities for 72 hours after its end. The bounded read uses account booking ownership, excludes cancelled/no-show/released/unpaid-held/demo/test bookings, and reuses the existing reviewable gate (payment/free booking or verified attendance); this is not a claim that the booker personally attended. Ordinary directly owned court bookings at public live venues can use Book Again, hosted games use the host-only Organise Again flow, and class/lesson bookings lead to same-sport learning discovery. Other bookings get same-sport court discovery. Optional review action uses the existing signed link only when no review exists for that number at that venue; review and booking endpoints still enforce eligibility. The card is dismissible for the mounted page and expires locally; no push/email, new tracking, credential changes, or automatic booking/invitation. Other people’s bookings, joined games without own bookings and standalone competition results are outside this first pass. Verify authorisation, confirmed-email ownership, venue closure, lane privacy, overnight dates, no-shows, already-reviewed visits and shared opponent links before deployment.
 
 
 ### Sporting continuity (UX-019)

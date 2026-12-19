@@ -62,25 +62,52 @@ export function SeriesRenew({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Renewed | null>(null);
+  // The check could not be made (too many lookups from this address, the server or the network): said, with a retry (B314).
+  const [checkFailed, setCheckFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     let live = true;
     setPlan(null);
+    setChecking(true);
     // The phone goes in its header, never the address (lib/booking-phone.ts, B152).
     fetch(`/api/bookings/renew?code=${encodeURIComponent(code)}`, withBookingPhone(phone))
       .then(async (res) => {
         const data = await readJson(res);
-        if (!live || !res.ok || !data.renewal) return;
+        if (!live) return;
+        // Not offered (not found, not this customer's to manage, not yet, renewed, too late): nothing to show.
+        setCheckFailed(res.status === 429 || res.status >= 500);
+        if (!res.ok || !data.renewal) return;
         setPlan(data.renewal as Plan);
         setPrices(Array.isArray(data.prices) ? (data.prices as (number | null)[]) : []);
         setWeeks((data.renewal as Plan).weeks);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (live) setCheckFailed(true);
+      })
+      .finally(() => {
+        if (live) setChecking(false);
+      });
     return () => {
       live = false;
     };
-  }, [code, phone]);
+  }, [code, phone, attempt]);
 
+  if (!plan && checkFailed)
+    return (
+      <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="series-renew-unchecked">
+        <p role="status">{t("renew.checkFailed")}</p>
+        <button
+          type="button"
+          disabled={checking}
+          onClick={() => setAttempt((a) => a + 1)}
+          className="mt-1 min-h-11 font-semibold text-brand-700 underline disabled:opacity-50"
+        >
+          {t("renew.checkAgain")}
+        </button>
+      </div>
+    );
   if (!plan) return null;
 
   const estimate = prices.slice(0, weeks).reduce<number>((sum, p) => sum + (p ?? 0), 0);

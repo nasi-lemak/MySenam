@@ -1432,7 +1432,11 @@ the time goes while the customer rebooks.
 - Destination fair-use checks (daily, weekly and upcoming bookings, the household and the booking account's actual member window) are shared by ordinary customer moves, manager-assisted customer moves, game-host previews/proposals and completed game moves. Options refuse the restricted day with the existing translated limit code. The move repeats the check inside its serializable booking transaction, excluding the original booking from the count. Staff-led corrections retain their previous treatment. Customer check-in and financial source state are rechecked under the booking lock. The picker freezes its selected date while awaiting preview or confirmation and prevents overlapping submissions; this is a UI safeguard, not a substitute for server-side idempotency.
 - Only times free for the whole length are offered (`rescheduleOptions`), its
   own court first, then another court offering the same activity. The booking's own
-  time counts as free, so it can slide by a few minutes.
+  time counts as free, so it can slide by a few minutes. A customer's list opens near
+  the time booked: times starting more than two hours before it are folded behind
+  *Earlier times (n)*, one tap away, where some later ones are offered (none, and every
+  time is shown); staff see every time (`src/components/ChangeTime.tsx`;
+  `tests/components/weekly-week.test.tsx`).
 - **The price follows the court time, and is shown before the change is
   confirmed.** Every choice of a new time first answers (`money`; a preview
   changes nothing) with what the booking costs now, what it costs at the new
@@ -1671,7 +1675,7 @@ leaving it to the team; `src/lib/series-renewal.ts`):
   after its last booked one was cancelled, by the customer or the venue), nor at
   a suspended venue, nor for a renewed one.
 - **Renewing** (*Renew it* on My Booking, on any week of the series, and on the
-  account page, on its last week still to come; the email's link opens it on
+  account page, on the week the series is listed by, its next; the email's link opens it on
   My Booking): books the
   next N weeks, the series' original length to start with (its first to its
   last week as made), at most the venue's weekly limit and 26
@@ -1690,7 +1694,11 @@ leaving it to the team; `src/lib/series-renewal.ts`):
   (*Weeks booked: 3 of 8. Already taken, so skipped: 10 Dec, 17 Dec.*). The page
   shows about what the weeks cost at today's prices before renewing
   (`GET /api/bookings/renew`); the renewal is charged what the booking route
-  charges then. The new bookings carry the series they renew
+  charges then. Where that check cannot be made (too many lookups from the
+  address, the server or the network failing) the page says so, *We couldn't
+  check whether this weekly booking can be renewed*, with *Check again*,
+  rather than showing nothing; a check by the booking's own link counts apart
+  from lookups by code and number ([rate limiting](../architecture/security.md#rate-limiting)). The new bookings carry the series they renew
   (`bookings.renews_series`, migration 0366): a renewed series is not warned
   about, listed or offered again, and the renewal is a weekly booking of its
   own, with its own `SR-` code and its own warning as it ends.
@@ -2546,7 +2554,10 @@ Past bookings on `/account` have *Book again*, and the latest of them (one per
 venue and activity, three at most) are offered near the top of *Coming up*: one tap opens the venue page
 with the same court and hours picked on the **next day they are free** — the
 same weekday first, since most regulars play the same night each week — else
-another court of the same sport. It is a link, not a booking: the customer
+another court of the same sport. The days looked at are those customers may
+book; a booking on or past the last of them (one the venue made further ahead,
+say) looks at the window's other days instead, so it still lands on the same
+weekday and time rather than on today's empty grid. It is a link, not a booking: the customer
 still sees the price and taps *Book*. `/my-booking` has the same button for a
 booking looked up by code and phone. A past booking that carried a game the
 customer hosted also has *Organise again*, the same link leading on to a new
@@ -2644,8 +2655,16 @@ so with *Try again*. Booked, the
 confirmation links to the booking's own My Booking link (*View my booking*;
 `POST /api/bookings` answers `link`) and says to keep that link: it, the link in
 the confirmation message, or the account the booking is on opens it later, and
-the code and phone number alone only find it ([S38](../roadmap/known-limitations.md#operations-and-security-s)).
-The confirmation's email and text message say the same (`msg.confirmedLink`,
+the code and phone number alone only find it ([S38](../roadmap/known-limitations.md#operations-and-security-s)),
+in those words: *Your code and phone number look the booking up, but cannot
+change or cancel it: only its link can.* Booked signed out on the customer's
+own phone (never at the counter), it also suggests an account, *Keep your
+bookings together*, linking to sign-up and back to My Booking
+(`/login?mode=register&next=/my-booking`): sign-up fills in the name and number
+this phone remembers ([signing up](../architecture/authentication.md#signing-up)) and My Booking
+then offers to add the booking to the account by its link
+([finding your booking](#finding-your-booking)).
+The confirmation's email and text message say the same of the link (`msg.confirmedLink`,
 `msg.seriesLink`); WhatsApp keeps the template Meta approved
 ([templates](../integrations/whatsapp-templates.md)). A weekly booking's calendar file
 holds every session, each with its code. Joined to a waiting list, a signed-in
@@ -2693,13 +2712,25 @@ nothing of its own as it opens (`src/components/MyBookingsList.tsx`;
 (and splitting the cost) comes directly under its status and hold notice, before its details, the way in, help and the
 rest. *Book again* is offered for what was played or cancelled, not for a booking still to come; *Change date or time* and
 *Cancel* only before it starts ([cancellation](#cancellation-and-no-shows); `tests/components/my-booking-actions.test.tsx`).
+A week of a weekly booking says which it is beside its date (*Week 2 of 8*: by its date among the series' weeks, a
+cancelled week still counted; `seriesWeek` in `src/lib/my-booking-view.ts`), and its own *Change date or time* and
+*Cancel* come before *Cancel whole series*, which is last. A cancelled booking that was never paid says *Nothing to pay:
+cancelled* rather than its price to pay at the counter (`tests/components/weekly-week.test.tsx`,
+`tests/my-booking-series-week.test.ts`).
 
 **On a guest's own phone.** Signed out, *Booked on this phone* lists the
 bookings still to come that this device made (a court, a class place) or opened
 on My Booking, each by its own signed link, and the phone field starts with the
 number this device last booked with (`src/lib/device-bookings.ts`). They are
 kept only in this browser, at most ten, never at the venue's counter, and go
-with the booking form's *Not … ? Clear*. A code is found however it is typed:
+with the booking form's *Not … ? Clear*. Signed in on the same phone (a guest
+who booked and then made an account), those the account does not hold are listed
+with its bookings still to come as *On this phone, not on your account*, each
+opening by its own link, in place of *No upcoming bookings*; each has *Add to my
+account*, which puts it on the account by that link
+([below](#getting-a-bookings-link-again); S71). A booking opened by its link
+while signed in, and not on the account, offers the same
+(`tests/components/device-bookings-signed-in.test.tsx`). A code is found however it is typed:
 any case, with spaces or without the dash, and a single booking's `MS-` left
 off (`7k2pqx`); a weekly booking's `SR-` is typed (`src/lib/booking-code.ts`;
 `tests/booking-code.test.ts`).
@@ -2785,7 +2816,9 @@ The account page (`/account`) is the customer's hub, in a personal overview and 
   (*For Arjun*, the account's own saying nothing), what it is (*Junior swim · Pool 1*, *Lesson with Ravi · Court 2*, or the
   court) and how it is paid (*Paid with credit*, *Paid with a pass*, *Paid online*, *Paid at the counter*, *RM15 to pay at the
   counter*, held until paid online, free, or on a company or school account; `src/lib/booking-words.ts`), and whether it
-  carries an open game; then *Book again* for the latest of what they played (one per venue and activity, three at most),
+  carries an open game. A weekly booking of court time is listed once, by its next week (with its renewal, where it is
+  offered), and the weeks after it are folded under it (*3 more weeks of this weekly booking, to Thu 15 Jan*), each
+  still its own card with its own actions once unfolded; unfolded already where a notice is for one of them. Then *Book again* for the latest of what they played (one per venue and activity, three at most),
   the family's session summaries, matches, entry code, and links to make-ups and waiting-list entries on My Booking. Past and cancelled
   bookings are folded below. When nothing is coming up, discovery actions point to courts, games and classes. The
   competitions themselves (entries, places, a league forming) are on
@@ -2992,6 +3025,15 @@ one of three ways, none of which needs an SMS or WhatsApp to be set up
   under another account's proved address: each of those, and a code that does not exist,
   gets the same answer. Without a checked number it says to check it first; an install
   that cannot check numbers offers nobody this.
+- **By the booking's own link** (S71). Signed in, *Add to my account* on a booking this
+  device holds by its own signed link, or on one opened by that link, puts it on the
+  account by the link (`POST /api/bookings/claim` with `{code, token}`: the link in the
+  request's body only, never a header or the address, and never logged), with the rest of
+  its weekly series on its number; no checked number is needed, since the link already lets
+  its holder see and change the booking whole. The same exclusions and the same one
+  answer as by a number, a link that is not the booking's own or has run out among them,
+  in the lookup's limit (`src/lib/booking-recovery.ts` `claimByLink`;
+  `tests/booking-claim-by-link.test.ts`).
 
 Email delivery is the [email integration](../integrations/messaging.md), not yet verified
 against the live provider. Tests: `tests/booking-recovery.test.ts`,

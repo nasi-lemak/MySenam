@@ -230,9 +230,20 @@ export default function AccountHub({ initial = null, listVenue = false, staffWor
   // Class places cancelled whose session is still to come: one given up for that session can be taken back from its own card while
   // nobody has been offered it (components/CantCome.tsx, lib/class-place-releases.ts); the card shows nothing for any other cancellation.
   const givenUp = upcomingSoonestFirst(bookings.filter((b) => b.classId !== null && b.status === "cancelled" && !isPastSlot(b.date, b.endHour, b.venueTimeZone ?? undefined)));
-  // Each weekly series' last week still to come: where renewing it is offered.
-  const lastOfSeries = new Map<string, number>();
-  for (const b of upcoming) if (b.seriesCode) lastOfSeries.set(b.seriesCode, b.id);
+  // A weekly series of court time is listed once (B315): its next week, with the weeks after it folded under it, and its
+  // renewal there (components/SeriesRenew.tsx takes any week of the series). Classes' and anything else's rows stand alone.
+  const entries: { first: AccountBooking; rest: AccountBooking[] }[] = [];
+  const entryOfSeries = new Map<string, { first: AccountBooking; rest: AccountBooking[] }>();
+  for (const b of upcoming) {
+    const key = b.seriesCode && b.classId === null ? b.seriesCode.toUpperCase() : null;
+    const entry = key ? entryOfSeries.get(key) : undefined;
+    if (entry) entry.rest.push(b);
+    else {
+      const made = { first: b, rest: [] as AccountBooking[] };
+      entries.push(made);
+      if (key) entryOfSeries.set(key, made);
+    }
+  }
   // A notice for a booking still listed is shown on its card; one for a booking gone from the list (cancelled), above the list.
   const noticeOnCard = notice?.bookingId != null && upcoming.some((b) => b.id === notice.bookingId) ? notice.bookingId : null;
   // Book again, from the latest of what they played: one per venue and activity, three at most (COM-09).
@@ -336,23 +347,38 @@ export default function AccountHub({ initial = null, listVenue = false, staffWor
           <div className="space-y-3">
             {(summary.agenda ?? []).length > 0 && <h3 className="text-lg font-bold text-fg">{t("acct.upcoming")}</h3>}
           <div className="grid gap-4 sm:grid-cols-2" data-testid="coming-up-bookings">
-            {upcoming.map((b) => (
-              <BookingCard
-                key={b.id}
-                t={t}
-                booking={b}
-                notice={noticeOnCard === b.id ? notice?.text : undefined}
-                onCancel={() => void cancel(b)}
-                onCancelSeries={b.seriesCode ? () => cancelSeries(b.seriesCode!, b.phone) : undefined}
-                renew={b.seriesCode !== null && b.classId === null && lastOfSeries.get(b.seriesCode) === b.id}
-                hostable={hostable.includes(b.code)}
-                onRenewed={() => reload(true)}
-                onChanged={(message) => {
-                  say(message, b.id);
-                  reload(true);
-                }}
-              />
-            ))}
+            {entries.map(({ first, rest }) => {
+              const card = (b: AccountBooking, renew: boolean) => (
+                <BookingCard
+                  key={b.id}
+                  t={t}
+                  booking={b}
+                  notice={noticeOnCard === b.id ? notice?.text : undefined}
+                  onCancel={() => void cancel(b)}
+                  onCancelSeries={b.seriesCode ? () => cancelSeries(b.seriesCode!, b.phone) : undefined}
+                  renew={renew}
+                  hostable={hostable.includes(b.code)}
+                  onRenewed={() => reload(true)}
+                  onChanged={(message) => {
+                    say(message, b.id);
+                    reload(true);
+                  }}
+                />
+              );
+              if (rest.length === 0) return card(first, first.seriesCode !== null && first.classId === null);
+              return (
+                <div key={first.id} className="space-y-2">
+                  {card(first, true)}
+                  {/* Unfolded where a notice is for one of the weeks inside. */}
+                  <details className="rounded-xl border border-line bg-surface" data-testid={`series-weeks-${first.seriesCode}`} open={rest.some((b) => b.id === noticeOnCard) || undefined}>
+                    <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-primary">
+                      {t.plural("acct.seriesMore", rest.length, { date: shortDate(rest[rest.length - 1].date, t.locale, true) })}
+                    </summary>
+                    <div className="space-y-3 px-2 pb-2">{rest.map((b) => card(b, false))}</div>
+                  </details>
+                </div>
+              );
+            })}
           </div>
           </div>
         )}
@@ -864,7 +890,7 @@ function BookingCard({
   booking: AccountBooking;
   /** A game can be opened on it now (lib/games.ts hostableBookings): offered as "Open this booking to players". */
   hostable?: boolean;
-  /** The last week of a weekly series still to come: its renewal, where it is offered (components/SeriesRenew.tsx). */
+  /** The week a weekly series is listed by (its next): its renewal, where it is offered (components/SeriesRenew.tsx). */
   renew?: boolean;
   onRenewed?: () => void;
   /** What was just done to this booking (a change of time, somebody taken off), said on it. */

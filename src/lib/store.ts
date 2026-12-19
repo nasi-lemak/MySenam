@@ -5168,8 +5168,12 @@ export async function bookAgainLink(code: string): Promise<string | null> {
   const court = await bookedCourt(booking);
   if (!court) return null;
   const today = todayISO();
-  // After the booking itself: "again" from one still to come means another time.
-  const days = Array.from({ length: MAX_ADVANCE_DAYS + 1 }, (_, i) => addDays(today, i)).filter((d) => d > booking.date);
+  // After the booking itself: "again" from one still to come means another time. One further ahead than bookings are taken
+  // (made by the venue, or cancelled) has no day after it to book: the days that can be booked, other than its own, instead,
+  // the same weekday first, rather than today's grid with nothing chosen (B312).
+  const bookable = Array.from({ length: MAX_ADVANCE_DAYS + 1 }, (_, i) => addDays(today, i));
+  const after = bookable.filter((d) => d > booking.date);
+  const days = after.length > 0 ? after : bookable.filter((d) => d !== booking.date);
   const sameWeekday = (d: string) =>
     new Date(`${d}T00:00:00Z`).getUTCDay() === new Date(`${booking.date}T00:00:00Z`).getUTCDay();
   const ordered = [...days.filter(sameWeekday), ...days.filter((d) => !sameWeekday(d))];

@@ -215,7 +215,10 @@ one rather than the other.
   take over. Only the **newest** for an address works: asking again replaces
   it, and the database allows one open link per address. The page shows the
   address and asks for the name, phone number and password (at least 8
-  characters), as signing up always has; the browser that asked is taken back
+  characters), as signing up always has, the name and number starting as this
+  device last booked with as a guest where it remembers them (`src/lib/guest-memory.ts`,
+  as the booking form does; the venue's counter keeps none;
+  `tests/components/register-prefill.test.tsx`); the browser that asked is taken back
   where it was, another browser to the account page. The page sends no
   `Referer`, and the token goes in request bodies, not addresses.
 - **One account per address.** Using the link and making the account are one

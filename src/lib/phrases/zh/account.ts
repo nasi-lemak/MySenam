@@ -145,6 +145,8 @@ const ZH: Record<keyof typeof account, string> = {
   "guests.add": "添加访客",
   "guests.failed": "无法添加访客",
   "acct.greeting": "您好，{name} 👋",
+  "acct.seriesMore_one": "此每周预订还有 1 周，在{date}",
+  "acct.seriesMore_other": "此每周预订还有 {n} 周，至{date}",
   "acct.signOut": "退出登录",
   "acct.loadFailed": "预订加载失败",
   "hub.nav": "本页各部分",

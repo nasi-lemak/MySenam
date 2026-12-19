@@ -145,6 +145,8 @@ const TA: Record<keyof typeof account, string> = {
   "guests.add": "விருந்தினரைச் சேர்",
   "guests.failed": "விருந்தினரைச் சேர்க்க முடியவில்லை",
   "acct.greeting": "வணக்கம், {name} 👋",
+  "acct.seriesMore_one": "இந்த வாராந்திர முன்பதிவில் இன்னும் 1 வாரம், {date} அன்று",
+  "acct.seriesMore_other": "இந்த வாராந்திர முன்பதிவில் இன்னும் {n} வாரங்கள், {date} வரை",
   "acct.signOut": "வெளியேறு",
   "acct.loadFailed": "முன்பதிவுகளை ஏற்ற முடியவில்லை",
   "hub.nav": "இந்தப் பக்கத்தின் பகுதிகள்",

@@ -3026,6 +3026,17 @@ function ConfirmationModal({
             {t("bf1.done.view")}
           </a>
         )}
+        {/* A guest on their own phone: an account keeps their bookings together; /register fills in the name and number this
+            phone remembers (lib/guest-memory.ts), and My Booking adds this booking to it by its link. Never at the counter. */}
+        {!confirmation.signedIn && !confirmation.counter && (
+          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-left text-sm" data-testid="done-make-account">
+            <p className="font-semibold text-slate-800">{t("done.accountTitle")}</p>
+            <p className="mt-0.5 text-slate-600">{t("done.accountBody")}</p>
+            <a href={`/login?mode=register&next=${encodeURIComponent("/my-booking")}`} className="mt-2 inline-block font-semibold text-brand-700 underline">
+              {t("done.accountCta")}
+            </a>
+          </div>
+        )}
         {/* Need help? The venue first, with its cancellation terms; then reporting a problem to the platform (lib/support.ts). Not at the counter. */}
         {!confirmation.counter && (
           <BookingHelp t={t} venue={venue.name} contact={contact} code={booking.code} venueId={court.venueId} sport={court.sport} />

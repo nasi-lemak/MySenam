@@ -147,6 +147,8 @@ const MS: Record<keyof typeof account, string> = {
 
   // Akaun
   "acct.greeting": "Hai, {name} 👋",
+  "acct.seriesMore_one": "1 minggu lagi tempahan mingguan ini, pada {date}",
+  "acct.seriesMore_other": "{n} minggu lagi tempahan mingguan ini, hingga {date}",
   "acct.signOut": "Log keluar",
   "acct.loadFailed": "Gagal memuatkan tempahan",
   "hub.nav": "Bahagian halaman ini",

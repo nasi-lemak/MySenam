@@ -10,6 +10,7 @@ import { customerNext } from "@/lib/safe-path";
 import { FormError, invalidProps } from "@/components/ui/FormError";
 import { Button } from "@/components/ui/Button";
 import { PasswordInput } from "@/components/ui/PasswordInput";
+import { rememberedGuest } from "@/lib/guest-memory";
 import "@/lib/phrases/auth";
 
 /**
@@ -30,6 +31,15 @@ export default function RegisterPage() {
   const [busy, setBusy] = useState(false);
   const [dead, setDead] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // The name and number this device booked with last as a guest, as the booking form starts with them (lib/guest-memory.ts):
+  // only fields still empty, every one editable. A counter device keeps none (the booking form forgets them there).
+  useEffect(() => {
+    const guest = rememberedGuest();
+    if (!guest) return;
+    setName((v) => v || guest.name);
+    setPhone((v) => v || guest.phone);
+  }, []);
 
   useEffect(() => {
     const found = new URLSearchParams(window.location.search).get("token") ?? "";

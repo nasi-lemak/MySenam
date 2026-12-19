@@ -41,6 +41,10 @@
     of those and for a code that does not exist. An account with no checked number is told to check it
     (`409 BOOKING_CLAIM_UNCHECKED`). In an install that cannot check numbers nobody can claim: no SMS is required by
     this, and nothing is sent. Explicit only: nothing is ever claimed because numbers match.
+  - **By the booking's own link** (added 19 December 2026, S71, `claimByLink`): a signed-in account holding the
+    booking's signed link (the device a guest booked on keeps it) may put it on itself by that link, with no checked
+    number, since the link already lets its holder see and change the booking whole (S38). The same exclusions and the
+    same one answer, the link taken from the request's body only.
 - **Decision, 2: a guardian's access through the relationship.**
   - **The association is the relationship the venue booked the child through.** The venue may book a child (its
     counter, its own system's key) only where the child has a live guardian on the booking's number

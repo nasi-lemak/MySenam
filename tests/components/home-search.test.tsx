@@ -170,6 +170,14 @@ describe("searching", () => {
     await show();
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Near me" })));
     expect(screen.getByTestId("home-near-you").textContent).toBe("Near you");
+    // On all activities a court search could only ask for one on the next page, below its form (B309): asked here, and
+    // nothing is searched until one is chosen.
+    await act(async () => void fireEvent.click(go()));
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toBe("Choose an activity to search for a free time.");
+    expect(document.activeElement).toBe(screen.getByLabelText("Activity"));
+    fireEvent.change(screen.getByLabelText("Activity"), { target: { value: "badminton" } });
+    expect(screen.queryByRole("alert")).toBeNull();
     await act(async () => void fireEvent.click(go()));
     // The phone's position to about a kilometre: an address passed on does not say exactly where its sender stood.
     expect(push.mock.calls[0][0]).toContain("near=3.10%2C101.60&km=10");

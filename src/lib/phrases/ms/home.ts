@@ -14,6 +14,7 @@ const MS: Record<keyof typeof home, string> = {
   "home.go.dropin": "Cari tempat untuk datang terus",
   "home.field.activity": "Aktiviti",
   "home.field.anyActivity": "Semua aktiviti",
+  "home.needsActivity": "Pilih aktiviti untuk mencari masa yang kosong.",
   "home.field.where": "Di mana",
   "home.field.wherePh": "Kawasan atau tempat, atau di mana-mana",
   "home.field.nearYou": "Berhampiran anda",

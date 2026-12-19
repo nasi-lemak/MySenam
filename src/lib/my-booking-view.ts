@@ -115,7 +115,16 @@ export async function myBookingView(booking: Booking) {
     // What it is, for the page to say (FAM-10 of the product redesign audit): a class place's class, a lesson's coach.
     classTitle: booking.classId ? ((await getClass(booking.classId))?.name ?? null) : null,
     coachName: booking.coachId ? ((await coachById(booking.coachId))?.name ?? null) : null,
+    // A week of a weekly booking: which of how many, by its date among the series' weeks (cancelled ones counted, so a
+    // week keeps its number), for the page to say *Week 2 of 8* (B310).
+    seriesWeek: booking.seriesCode && booking.classId === null ? await seriesWeekOf(booking.seriesCode, booking.date) : null,
   };
+}
+
+async function seriesWeekOf(seriesCode: string, date: string): Promise<{ week: number; of: number } | null> {
+  const weeks = ((await getDb().prepare("SELECT DISTINCT date FROM bookings WHERE UPPER(series_code) = UPPER(?) ORDER BY date").all(seriesCode)) as { date: string }[]).map((r) => String(r.date));
+  const at = weeks.indexOf(date);
+  return weeks.length > 1 && at >= 0 ? { week: at + 1, of: weeks.length } : null;
 }
 
 export type MyBookingView = Awaited<ReturnType<typeof myBookingView>>;

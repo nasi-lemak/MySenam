@@ -72,6 +72,11 @@ export interface SearchStart {
   way?: Way;
   /** Booking to host a game (`host=1`, from *Book a court to host* on /games): carried to the venue, whose confirmation leads on to hosting (B127). */
   host?: boolean;
+  /**
+   * The address carried a search with its activity (from Home, a shared search, Back or a refresh): the page opens on what
+   * it found, the choices folded to one line with *Change* (B309), rather than the whole form above the results.
+   */
+  handed?: boolean;
 }
 
 /** The facilities anybody may ask for, whatever the activity; the court ones come from the activity. */
@@ -129,6 +134,9 @@ export default function SearchClient({
   const part = custom ? null : dayPartOf(fromHour, toHour);
   // On a phone the narrower filters fold away until asked for.
   const [moreOpen, setMoreOpen] = useState(false);
+  // Arrived with a search: its choices said in one line, the results straight under it, until *Change* opens the form.
+  const [folded, setFolded] = useState(Boolean(start.handed && startSport));
+  const formRef = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState(start.area ?? "");
   const [near, setNear] = useState<NearChoice | null>(start.near ?? null);
   const [has, setHas] = useState<SearchChip[]>(() => (startSport ? chipsFor(startSport) : [...AMENITY_CHIPS]).filter((f) => start.has?.includes(f)));
@@ -281,11 +289,43 @@ export default function SearchClient({
   const selectClass =
     "mt-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
 
+  // The search in one line, as it is folded: the activity, the day, the time, how long and where.
+  const summary = [
+    sport ? sportLabel(t, sport) : null,
+    date === today ? t("search.today") : shortDate(date, t.locale, true),
+    way === "walkIn" ? t("walkin.walkIn") : part ? t(`quick.time.${part}`) : `${formatHour(fromHour, t.locale)}–${formatHour(toHour, t.locale)}`,
+    way === "walkIn" ? null : lengthLabel(t, duration),
+    near ? t("near.within", { km: near.km, where: near.where ?? t("near.you") }) : area || null,
+    has.length > 0 ? t("search.filtersOn", { n: has.length }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const unfold = () => {
+    setFolded(false);
+    // The form opens where the line was; the focus goes into it, so a keyboard or a screen reader is not left behind.
+    window.setTimeout(() => formRef.current?.querySelector<HTMLElement>("input, button")?.focus(), 0);
+  };
+
   return (
     <div className={PLAYER_PAGE}>
-      <PlayerHeading title={t("search.title")} description={t("search.intro")} />
+      <PlayerHeading title={t("search.title")} description={folded ? undefined : t("search.intro")} />
 
-      <div className={`${PLAYER_RECORD} space-y-4`}>
+      {/* No activity yet: said first, before the form it asks about, so it is in view on a phone (B309). */}
+      {!sport && (
+        <p className={`${PLAYER_PANEL} p-4 text-center text-fg-muted`} data-testid="search-choose">
+          {t("search.choose")}
+        </p>
+      )}
+
+      {folded ? (
+        <div className={`${PLAYER_RECORD} flex items-center justify-between gap-3`} data-testid="search-summary">
+          <p className="min-w-0 text-sm font-medium text-fg">{summary}</p>
+          <button type="button" aria-expanded={false} onClick={unfold} className="min-h-11 shrink-0 rounded-lg border border-brand-300 px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+            {t("search.change")}
+          </button>
+        </div>
+      ) : (
+      <div ref={formRef} className={`${PLAYER_RECORD} space-y-4`}>
         <ActivityChooser t={t} offered={offered} classes={classes} sport={sport} onPick={setSport} />
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -444,6 +484,7 @@ export default function SearchClient({
           </div>
         )}
       </div>
+      )}
 
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -459,11 +500,7 @@ export default function SearchClient({
         </div>
       )}
 
-      {!sport ? (
-        <p className={`${PLAYER_PANEL} p-6 text-center text-fg-muted`} data-testid="search-choose">
-          {t("search.choose")}
-        </p>
-      ) : loading ? (
+      {!sport ? null : loading ? (
         <div className={`${PLAYER_PANEL} p-8 text-center text-fg-muted`}>
           {t("search.working")}
         </div>

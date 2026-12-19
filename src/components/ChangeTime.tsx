@@ -88,6 +88,9 @@ export function ChangeTime({
   const [quoted, setQuoted] = useState<{ option: RescheduleOption; date: string; money: MoveMoney } | null>(null);
   // Staff moving a paid booking to a cheaper time: the difference given back (the default offered) or kept.
   const [difference, setDifference] = useState<DifferenceChoice>("refund");
+  // A customer's list opens near the time they booked (B310): the times more than two hours earlier are folded behind
+  // *Earlier times*, so the list does not start at the venue's opening, a long way above it. Folded again for each day.
+  const [earlierOpen, setEarlierOpen] = useState(false);
   const [confirmDialog, ask] = useConfirm();
   const length = booking.endMin - booking.startMin;
   // A customer who has paid may not move to a dearer time; staff may.
@@ -97,6 +100,7 @@ export function ChangeTime({
     let live = true;
     setOptions(null);
     setError(null);
+    setEarlierOpen(false);
     fetch(optionsUrl(date), optionsPhone === undefined ? { cache: "no-store" } : withBookingPhone(optionsPhone))
       .then(async (res) => {
         const data = await readJson(res);
@@ -200,6 +204,11 @@ export function ChangeTime({
   }
 
   const shown = (options ?? []).filter((o) => !paidLimit || o.difference <= 0);
+  // Folded only where some times are near or after the one booked: with none, every time is shown.
+  const nearFrom = booking.startMin - 120;
+  const before = shown.filter((o) => o.startMin < nearFrom);
+  const earlier = staff || earlierOpen || before.length === shown.length ? [] : before;
+  const listed = earlier.length > 0 ? shown.filter((o) => o.startMin >= nearFrom) : shown;
   const bookingWindowEnd = lastDate ?? addDays(todayISO(), MAX_ADVANCE_DAYS);
   const latest = !staff && allowance?.latestDate && allowance.latestDate < bookingWindowEnd ? allowance.latestDate : bookingWindowEnd;
   const exhausted = !staff && (deadlinePassed || allowance?.remainingChanges === 0 || latest < todayISO() || !!allowance?.feeDueCents);
@@ -347,7 +356,13 @@ export function ChangeTime({
       <div className="mt-3 flex flex-wrap gap-2">
         {options === null && !error && <p className="text-xs text-slate-500">{t("resched.loading")}</p>}
         {options !== null && shown.length === 0 && <p className="text-xs text-slate-600">{t("resched.none")}</p>}
-        {shown.map((o) => (
+        {earlier.length > 0 && (
+          <button type="button" onClick={() => setEarlierOpen(true)} aria-expanded={false}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-500" data-testid="resched-earlier">
+            {t("resched.earlier", { n: earlier.length })}
+          </button>
+        )}
+        {listed.map((o) => (
           <button
             key={`${o.startMin}-${o.courtId}`}
             disabled={busy || exhausted}

@@ -98,6 +98,8 @@ interface Result {
   link?: string;
   /** The roles supervising it, where the activity asks for somebody on shift: the role, never the person (lib/rosters.ts). */
   supervisedBy?: { key: string; name: string }[];
+  /** A week of a weekly booking: which of how many (lib/my-booking-view.ts). */
+  seriesWeek?: { week: number; of: number } | null;
 }
 
 /** The customer dictionary's words for the roles a venue starts with; a role of its own is shown as the venue named it. */
@@ -144,8 +146,12 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   const [seriesNotice, setSeriesNotice] = useState<string | null>(null);
   const signedIn = start.signedIn;
   const [historyView, setHistoryView] = useState<BookingHistoryView>({ open: false, showAll: false });
-  // Signed out: the bookings this device made or opened, each by its own link (lib/device-bookings.ts).
+  // The bookings this device made or opened, each by its own link (lib/device-bookings.ts): listed signed out, and signed in
+  // where the account does not hold them yet (S71), each with a way to add it.
   const [onDevice, setOnDevice] = useState<DeviceBooking[]>([]);
+  // Adding one of them to the account by its own link: which is being added, and what the last attempt said.
+  const [adding, setAdding] = useState<string | null>(null);
+  const [addNotice, setAddNotice] = useState<{ code: string; text: string; refused: boolean } | null>(null);
   // A link that opened nothing: said as the lookup by link says it.
   // Refused with no code of its own, the address held a link that opened nothing (forged, cut short, another booking's): said
   // as such, since nothing was typed to check, and the same for every such link (lib/my-booking-view.ts).
@@ -234,11 +240,11 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
     [t, signedIn]
   );
 
-  // A guest: the bookings this device knows, and the number it last booked with, so nothing is typed twice (kept in this
-  // browser only, so read here, after the page is drawn).
+  // The bookings this device knows (kept in this browser only, so read here, after the page is drawn); signed out, the number
+  // it last booked with too, so nothing is typed twice.
   useEffect(() => {
-    if (signedIn) return;
     setOnDevice(deviceBookings(todayISO()));
+    if (signedIn) return;
     const guest = rememberedGuest();
     if (guest) setPhone((v) => v || guest.phone);
   }, [signedIn]);
@@ -333,6 +339,33 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
     } catch (err) {
       setError(err instanceof Error ? err.message : t("mine.lookupFailed"));
     } finally { setRecoveryBusy(false); }
+  }
+
+  /**
+   * Signed in: put a booking on the account by its own signed link (S71), which this device holds or the page was opened by;
+   * sent in the request's body only. Then the account's list is read again, which now holds it.
+   */
+  async function addByLink(bookingCode: string, token: string) {
+    setAdding(bookingCode);
+    setAddNotice(null);
+    try {
+      const res = await fetch("/api/bookings/claim", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: bookingCode, token }),
+      });
+      const data = await readJson(res);
+      if (!res.ok) {
+        const text = (res.status === 429 && translateError(t, data)) || t("mine.claimRefused");
+        setAddNotice({ code: bookingCode, text, refused: true });
+        announce(text);
+        return;
+      }
+      await refreshMine();
+      setAddNotice({ code: bookingCode, text: t("mine.addedToAccount"), refused: false });
+      announce(t("mine.addedToAccount"));
+    } catch {
+      setAddNotice({ code: bookingCode, text: t("mine.claimRefused"), refused: true });
+    } finally { setAdding(null); }
   }
 
   /** Signed in: put the booking on the account by the number it has checked, then open it as the account's. */
@@ -481,6 +514,40 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
   const frozen = begun || arrived;
   // The private ledger belongs to the signed-in booker, never to a holder of a booking link alone.
   const ownBooking = signedIn && b ? mine?.find(row => row.id === b.id && row.code === b.code) : undefined;
+  // Signed in: what this device holds by its own link that the account does not (S71).
+  const sameCode = (a: string, c: string) => a.toUpperCase() === c.toUpperCase();
+  const notOnAccount = signedIn ? onDevice.filter((d) => !(mine ?? []).some((m) => sameCode(m.code, d.code))) : [];
+  const tokenOf = (link: string) => new URLSearchParams(link.split("?")[1] ?? "").get("t");
+  const deviceSection = notOnAccount.length > 0 || (addNotice && !addNotice.refused) ? (
+    <section className={`${PLAYER_PANEL} p-4`} data-testid="device-bookings-signed-in">
+      <h2 className="text-sm font-semibold text-slate-800">{t("mine.onDeviceNotOnAccount")}</h2>
+      <p className="mt-0.5 text-xs text-slate-600">{t("mine.onDeviceNote")}</p>
+      <ul className="mt-2 divide-y divide-slate-100 text-sm">
+        {notOnAccount.map((d) => {
+          const token = tokenOf(d.link);
+          return (
+            <li key={d.code} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+              <a href={d.link} className="flex min-h-10 pointer-coarse:min-h-11 min-w-0 flex-1 items-center justify-between gap-2 text-brand-700 hover:underline">
+                <span>
+                  {shortDate(d.date, t.locale, true)}
+                  {d.venue ? ` · ${d.venue}` : ""}
+                </span>
+                <span className="font-mono text-xs text-slate-600">{d.code}</span>
+              </a>
+              {token && (
+                <button type="button" disabled={adding !== null} onClick={() => void addByLink(d.code, token)}
+                  className="min-h-11 rounded-lg border border-brand-600 px-3 text-sm font-semibold text-brand-700 disabled:opacity-50">
+                  {adding === d.code ? t("auth.working") : t("mine.addToAccount")}
+                </button>
+              )}
+              {addNotice?.code === d.code && addNotice.refused && <p role="alert" className="basis-full text-sm text-red-700">{addNotice.text}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      {addNotice && !addNotice.refused && <p role="status" className="mt-1 text-sm font-medium text-emerald-700">{addNotice.text}</p>}
+    </section>
+  ) : null;
 
   return (
     <div className={`mx-auto ${signedIn && !result ? "max-w-3xl" : "max-w-lg"} ${PLAYER_PAGE}`}>
@@ -495,7 +562,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
         </button>
       )}
       {/* Bookings first; restricted guardian and pending reservation actions follow. */}
-      {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} history={historyView} onHistoryChange={setHistoryView} />}
+      {signedIn && !result && mine && <MyBookingsList t={t} bookings={mine} onOpen={openListed} history={historyView} onHistoryChange={setHistoryView} aside={deviceSection} />}
       {signedIn && !result && <EntryPass />}
       {signedIn && !result && <FamilySessions />}
       {signedIn && !result && <MyWaitlist />}
@@ -662,6 +729,17 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                 : t("mine.cancelled")}
             </span>
           </div>
+          {/* Signed in, opened by its own link and not on the account: added to it by that link (S71). */}
+          {signedIn && managementToken && !ownBooking && b.status === "confirmed" && (
+            <div className="mt-3" data-testid="add-to-account">
+              <button type="button" disabled={adding !== null} onClick={() => void addByLink(b.code, managementToken)}
+                className="min-h-11 rounded-lg border border-brand-600 px-4 text-sm font-semibold text-brand-700 disabled:opacity-50">
+                {adding === b.code ? t("auth.working") : t("mine.addToAccount")}
+              </button>
+              {addNotice?.code === b.code && addNotice.refused && <p role="alert" className="mt-1 text-sm text-red-700">{addNotice.text}</p>}
+            </div>
+          )}
+          {addNotice?.code === b.code && !addNotice.refused && <p role="status" className="mt-3 text-sm font-medium text-emerald-700">{addNotice.text}</p>}
           {b.status === "cancelled" && kept !== null && kept > 0 && (
             <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
               {/* All of what was paid kept (a court given back late): nothing goes back, and it says so. */}
@@ -750,7 +828,7 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
               // What it is: the class and its room, the lesson with its coach, or the court (FAM-10).
               [result.classTitle || result.coachName ? t("bw.what") : t("mine.court"), bookingWhat(t, { ...b, courtName: result.court.name, classTitle: result.classTitle ?? null, coachName: result.coachName ?? null })],
               ...((b.players ?? 1) > 1 ? [[t("done.players"), String(b.players)]] : []),
-              [t("mine.date"), shortDate(b.date, t.locale, true)],
+              [t("mine.date"), result.seriesWeek ? `${shortDate(b.date, t.locale, true)} · ${t("mine.seriesWeek", { n: result.seriesWeek.week, of: result.seriesWeek.of })}` : shortDate(b.date, t.locale, true)],
               [t("mine.time"), displayClockRange(b.startHour * 60, b.endHour * 60)],
               // Who takes part, where the booking is for somebody else (a child; ADR 0023).
               [t("mine.bookedBy"), b.participantName ? `${b.name} · ${t("guard.forLine", { name: b.participantName })}` : b.name],
@@ -774,7 +852,10 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                     : b.paidVia === "pass" || b.paidVia === "credit"
                       ? `${t("mine.paid", { amount: b.totalPrice })} · ${t(b.paidVia === "pass" ? "bw.paid.pass" : "bw.paid.credit")}`
                       : t("mine.paid", { amount: b.totalPrice })
-                  : t("mine.unpaid", { amount: b.totalPrice }),
+                  // Cancelled and never paid: nothing is owed, so no "pay at counter" (B311).
+                  : b.status === "cancelled"
+                    ? t("mine.nothingOwed")
+                    : t("mine.unpaid", { amount: b.totalPrice }),
               ],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-4">
@@ -825,23 +906,6 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
           )}
           {ownBooking?.whoOwes && (ownBooking.whoOwes.list || b.status === "confirmed") && (
             <WhoOwesYou key={b.id} bookingId={b.id} initial={ownBooking.whoOwes} />
-          )}
-          {ownBooking && b.seriesCode && b.status === "confirmed" && (
-            <div className="mt-3" data-testid="booking-series-management">
-              <SeriesCancelControl
-                t={t}
-                seriesCode={b.seriesCode}
-                phone={ownBooking.phone}
-                open={seriesOpen}
-                onOpen={() => setSeriesOpen(true)}
-                onClose={() => setSeriesOpen(false)}
-                onDone={(notice) => {
-                  setSeriesNotice(notice);
-                  backToList();
-                  void refreshMine();
-                }}
-              />
-            </div>
           )}
           {/* A weekly booking ending soon: renewed in one step, as a new weekly booking (components/SeriesRenew.tsx). */}
           {b.seriesCode && b.classId === null && b.status === "confirmed" && (
@@ -1134,6 +1198,24 @@ export default function MyBookingClient({ start }: { start: MyBookingStart }) {
                 </button>
               )}
             </>
+          )}
+          {/* The whole weekly series after this week's own changes and cancel (B310): the one week first, the series last. */}
+          {ownBooking && b.seriesCode && b.status === "confirmed" && (
+            <div className="mt-3" data-testid="booking-series-management">
+              <SeriesCancelControl
+                t={t}
+                seriesCode={b.seriesCode}
+                phone={ownBooking.phone}
+                open={seriesOpen}
+                onOpen={() => setSeriesOpen(true)}
+                onClose={() => setSeriesOpen(false)}
+                onDone={(notice) => {
+                  setSeriesNotice(notice);
+                  backToList();
+                  void refreshMine();
+                }}
+              />
+            </div>
           )}
         </div>
       )}

@@ -87,7 +87,8 @@ export default async function HomePage({
     listClasses({ openOnly: true, venueIds, from: today, to: addDays(today, 13) }).catch(() => []),
     findGames({ venueIds, limit: 60 }).catch((): OpenGame[] => []),
     dropInOffer({ venueIds }).catch((): DropInOffer => ({ sports: [], places: [] })),
-    user && marketplace ? readUpcomingHome(user.id, t, prefs.enabled).catch(() => ({ rows: [], next: null, recent: null })) : Promise.resolve({ rows: [], next: null, recent: null }),
+    // A signed-in customer's next session, on every install as on Play; not on a storefront, whose page is the venue's.
+    user && !storefront ? readUpcomingHome(user.id, t, prefs.enabled).catch(() => ({ rows: [], next: null, recent: null })) : Promise.resolve({ rows: [], next: null, recent: null }),
   ]);
 
   // The activity the whole page is about (decision D-2, option B; ADR 0096 as amended on 10 December 2026): the
@@ -267,7 +268,7 @@ export default async function HomePage({
       </section>
 
       {/* After the search, never above it: its space is kept from the first paint, so the search never moves (DSC-06). */}
-      {user && marketplace && <>
+      {user && !storefront && <>
         <PreArrivalCard next={upcoming.next} renderedAt={Date.now()} />
         <UpcomingActivityPreview rows={remainingUpcoming(upcoming.rows, upcoming.next)} />
         {!upcoming.next && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
@@ -298,7 +299,7 @@ export default async function HomePage({
         </section>
       )}
 
-      {user && marketplace && upcoming.next && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
+      {user && !storefront && upcoming.next && <PostSessionCard session={upcoming.recent} renderedAt={Date.now()} />}
       {user && marketplace && <PreferenceShortcuts t={t} preferences={prefs} offered={anyOffered} />}
       {user && marketplace && <SavedDiscovery />}
       {ways.length > (scope ? 0 : 1) && (
