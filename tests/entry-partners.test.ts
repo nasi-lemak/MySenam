@@ -26,6 +26,7 @@ import {
   partnerHousekeeping,
 } from "../src/lib/entry-partners";
 import { myMatches } from "../src/lib/my-matches";
+import { playToday } from "./helpers/match-day";
 
 /**
  * A doubles partner with an account of their own (lib/entry-partners.ts; docs/features/tournaments.md#a-partner-with-their-own-account):
@@ -209,7 +210,8 @@ describe("accepting", () => {
     const listed = (await myMatches(partner.id)).filter((m) => m.kind === "tournament");
     expect(listed).toMatchObject([{ key: `tournament-${final.id}`, asPartner: true, opponent: "Rival Holder / Rival Partner", link: `/tournaments/${t.id}#match-${final.id}` }]);
 
-    // The partner reports, and the other side is asked; the other side's report would be the partner's to answer too.
+    // The partner reports on the match's day, and the other side is asked; the other side's report would be the partner's to answer too.
+    await playToday(t.id);
     const reporting = await lastId();
     expect(await reportResult(partner.id, final.id, { winner: entry, score: "21-15, 21-18" })).toMatchObject({ ok: true });
     expect((await mail(opponent.email, reporting)).filter((m) => m.subject.startsWith("Confirm your result"))).toHaveLength(1);

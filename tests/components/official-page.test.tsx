@@ -55,6 +55,30 @@ describe("an official's page", () => {
     expect(screen.getByText("Saved.")).toBeTruthy();
   });
 
+  it("writes the match's day in words, and says a refused call on the match's own card, with what to do (B328, B335)", async () => {
+    const day = { waiting: [{ id: 50, state: "waiting", overdue: false, minutesLeft: 0 }], courts: [] };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: { method?: string }) =>
+        init?.method === "POST"
+          ? {
+              ok: false,
+              status: 409,
+              json: async () => ({ error: "Aina has not been checked in yet. The front desk checks players in: ask them, then call the match again.", code: "TD_NOT_HERE_OFFICIAL", vars: { name: "Aina" } }),
+            }
+          : { ok: true, json: async () => ({ official: { id: 3, name: "Referee Rahim" }, tournament, day }) }
+      )
+    );
+    render(<OfficialPage />);
+    await act(async () => {});
+    expect(document.body.textContent).toContain("Sat, 5 Dec");
+    expect(document.body.textContent).not.toContain("2026-12-05");
+    fireEvent.click(screen.getByRole("button", { name: "Call the players" }));
+    await act(async () => {});
+    const card = screen.getByRole("button", { name: "Call the players" }).closest("li")!;
+    expect(card.textContent).toContain("Aina has not been checked in yet. The front desk checks players in: ask them, then call the match again.");
+  });
+
   it("says so when the link has been withdrawn", async () => {
     alive = false;
     render(<OfficialPage />);

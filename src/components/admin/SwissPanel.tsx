@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatMinute } from "@/lib/interval";
+import { longDate } from "@/lib/region";
 import type { RoundPreview } from "@/lib/swiss";
 import type { TournamentDetail } from "@/lib/tournaments";
 import { useStaffMay, ManagerOnly } from "./StaffMay";
@@ -141,7 +142,7 @@ export function SwissPanel({ tn, names, base, call }: { tn: TournamentDetail; na
                       </span>
                     ) : (
                       <>
-                        <span className="text-xs text-slate-500">{m.date ? `${m.date} ${m.minute !== null ? formatMinute(m.minute, t.locale) : ""} ${m.courtName ?? ""}` : t("sw.noCourt")}</span>
+                        <span className="text-xs text-slate-500">{m.date ? `${longDate(m.date, t.locale)} ${m.minute !== null ? formatMinute(m.minute, t.locale) : ""} ${m.courtName ?? ""}` : t("sw.noCourt")}</span>
                         <span className={m.winner === m.a ? "font-semibold" : ""}>{name(m.a)}</span>
                         <span className="text-slate-500">{t("tn.versus")}</span>
                         <span className={m.winner === m.b ? "font-semibold" : ""}>{name(m.b)}</span>

@@ -115,3 +115,33 @@ describe("a coach's new link", () => {
     }
   });
 });
+
+describe("a coach's form and row (B335, B336)", () => {
+  it("says which activities and days are chosen, to a screen reader as well as by sight", async () => {
+    render(<CoachesPanel venue={{ id: 1, name: "Club", courts: [{ id: 1, sport: "tennis", activities: [] }, { id: 2, sport: "squash", activities: [] }] } as unknown as ManagedVenue} />);
+    await act(async () => {});
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Add a coach" })));
+    const tennis = screen.getByRole("button", { name: "Tennis" });
+    const squash = screen.getByRole("button", { name: "Squash" });
+    expect(tennis.getAttribute("aria-pressed")).toBe("true");
+    expect(squash.getAttribute("aria-pressed")).toBe("false");
+    // Filled and ticked when on, not by a tint alone.
+    expect(tennis.className).toContain("bg-brand-700");
+    expect(tennis.className).toContain("before:content-['✓']");
+    expect(squash.className).not.toContain("before:content");
+    await act(async () => void fireEvent.click(squash));
+    expect(squash.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Mon" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Sun" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("writes the link's last day and the days off in words", async () => {
+    const coach = { id: 4, venueId: 1, name: "Ana Lim", bio: null, sports: ["tennis"], rate: 80, active: true, hours: [], timeOff: [{ id: 1, from: "2027-01-04", until: "2027-01-06", reason: null }] };
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ coaches: [coach], contacts: { 4: { email: null, linkUntil: "2027-12-20 04:00:00" } }, choice: "customer" }) }));
+    render(<CoachesPanel venue={venue(1)} />);
+    await act(async () => {});
+    expect(document.body.textContent).toContain("link works until Mon, 20 Dec 2027");
+    expect(document.body.textContent).toContain("Mon, 4 Jan 2027 – Wed, 6 Jan 2027");
+    expect(document.body.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+});

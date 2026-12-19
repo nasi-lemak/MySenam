@@ -9,6 +9,7 @@ import TournamentPage from "../../src/app/tournaments/[id]/page";
 import LeaguePage from "../../src/app/leagues/[id]/page";
 import { LanguageProvider } from "../../src/components/Language";
 import { DEFAULT_RULES } from "../../src/lib/tournament-rules";
+import { goAhead, keepAsIs } from "./site-dialog";
 
 /**
  * A guardian entering somebody they act for: the tournament form asks for
@@ -139,6 +140,23 @@ describe("a tournament entered for somebody the account acts for", () => {
       partnerBirthDate: "2014-05-01",
       guardianConsent: true,
     });
+  });
+
+  it("once the one they act for is in, offers to enter yourself by that name, and asks first about the second fee (B336)", async () => {
+    const singles = { ...mixedJuniors, name: "Open Singles", teamSize: 1, category: "open", ageRange: null };
+    answer = { tournament: singles, mine: null, managed: [{ ...hana, name: "Hana" }], people: [people[0]], signedIn: true };
+    render(<TournamentPage />);
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: "Enter" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Enter yourself" }));
+    await act(async () => {});
+    expect(await keepAsIs()).toBe("Enter yourself as well?This is another entry, in your own name, with its own entry fee of RM10.00, paid to the venue.Not nowEnter myself");
+    expect(posts.filter((p) => p.action === "enter")).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Enter yourself" }));
+    await act(async () => {});
+    await goAhead();
+    expect(posts.at(-1)).toMatchObject({ action: "enter" });
+    expect(posts.at(-1)).not.toHaveProperty("participantId");
   });
 
   it("asks for their entry mark by their name, in the customer's language", async () => {

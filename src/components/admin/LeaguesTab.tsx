@@ -23,6 +23,7 @@ import { PayMark } from "./CounterMethod";
 import { ManagerChangesNote, ManagerOnly, useStaffMay } from "./StaffMay";
 import { TeamLeaguesPanel } from "./TeamLeaguesPanel";
 import { LaddersPanel } from "./LaddersPanel";
+import { ShareLinks } from "./ShareLinks";
 import { RatingsPanel } from "./RatingsPanel";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
@@ -359,9 +360,12 @@ function Manage({
               {l.status === "closed" && ` · ${t("lg.stopped")}`}
             </p>
           </div>
-          <a href={`/leagues/${l.id}`} target="_blank" rel="noreferrer" className="text-sm text-brand-700 underline">
-            {t("lg.publicPage")}
-          </a>
+          <div className="flex flex-col items-end gap-1">
+            <a href={`/leagues/${l.id}`} target="_blank" rel="noreferrer" className="text-sm text-brand-700 underline">
+              {t("lg.publicPage")}
+            </a>
+            <ShareLinks path={`/leagues/${l.id}`} testId="league-share" message={(_origin, link) => t("c.shareMessage", { name: l.name, venue: l.venueName, link })} />
+          </div>
         </div>
 
         {current?.status === "forming" && (

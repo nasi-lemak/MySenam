@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import type { ReactElement } from "react";
 import { TournamentsTab } from "../../src/components/admin/TournamentsTab";
@@ -363,7 +363,7 @@ describe("front desk and a manager", () => {
     await openAs("desk");
     expect(screen.queryByText("Move…")).toBeNull();
     knockoutMovedOn(true);
-    fireEvent.change(screen.getByLabelText("Score"), { target: { value: "21-15, 21-18" } });
+    fireEvent.change(screen.getByLabelText("Score, Aina's points first"), { target: { value: "21-15, 21-18" } });
     fireEvent.click(screen.getByRole("button", { name: "Aina won" }));
     await act(async () => {});
     // The result asked for, and no review of a correction after it: the refusal says why.
@@ -459,5 +459,177 @@ describe("an official's link", () => {
     } finally {
       Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
     }
+  });
+});
+
+/** Found by the browser walk of tournaments on 19 December 2026 (B327–B336). */
+describe("a match's row, as the walk found it", () => {
+  const court = { ...(venue as object), courts: [{ id: 7, name: "Court 1", sport: "badminton", activities: [] }] } as never;
+  const match = { id: 70, stage: "knockout", groupNo: null, round: 1, position: 1, placement: null, a: 1, b: 2, courtId: 7, courtName: "Court 1", date: "2027-02-20", minute: 540, hour: 9, score: null, winner: null, next: null, nextSlot: null, loserNext: null, loserNextSlot: null, minutes: 45, status: "scheduled", bracket: "main" };
+  const twoWalkers = {
+    ...cup,
+    issues: [],
+    entries: [
+      { id: 1, name: "Amir Walker", status: "entered", seed: null, paid: false, out: null, entryMark: null },
+      { id: 2, name: "Siti Walker", status: "entered", seed: null, paid: false, out: null, entryMark: null },
+    ],
+    matches: [match],
+  };
+  const openCourt = async () => {
+    render(<TournamentsTab venues={[court]} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    await act(async () => {});
+  };
+
+  it("names each side in full on its button, and the score field says whose points come first (B327, B329)", async () => {
+    detail = twoWalkers;
+    await openCourt();
+    expect(screen.getByRole("button", { name: "Amir Walker won" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Siti Walker won" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Walker won" })).toBeNull();
+    expect(screen.getByLabelText("Score, Amir Walker's points first")).toBeTruthy();
+  });
+
+  it("writes the match's day in words and names a one-match knockout its final (B335, B336)", async () => {
+    detail = twoWalkers;
+    await openCourt();
+    const row = screen.getByTestId("match-row-70");
+    expect(row.textContent).toContain("Sat, 20 Feb 2027");
+    expect(row.textContent).not.toContain("2027-02-20");
+    expect(row.textContent).toContain("Final");
+    expect(row.textContent).not.toContain("Knockout round");
+  });
+
+  it("asks before a walkover or a retirement, and sends nothing when kept (B331)", async () => {
+    detail = twoWalkers;
+    await openCourt();
+    fireEvent.change(screen.getByLabelText("Walkover to…"), { target: { value: "2" } });
+    await act(async () => {});
+    expect(await keepAsIs()).toContain("Give Siti Walker the match by walkover?");
+    expect(posts).toEqual([]);
+    fireEvent.change(screen.getByLabelText("Walkover to…"), { target: { value: "2" } });
+    await act(async () => {});
+    await goAhead();
+    expect(posts).toEqual([{ url: "/api/admin/tournaments/9/matches/70", body: { winner: 2, walkover: true } }]);
+    fireEvent.change(screen.getByLabelText("Retired"), { target: { value: "1:out" } });
+    await act(async () => {});
+    expect(await keepAsIs()).toContain("Siti Walker stopped, and is out of the event?");
+    expect(posts).toHaveLength(1);
+  });
+
+  it("asks before overturning a recorded winner, saying what it was, and says so after (B331); says who entered it (B336)", async () => {
+    detail = { ...twoWalkers, matches: [{ ...match, status: "done", winner: 2, score: "12-21, 16-21", resultBy: "official: Encik Hakim" }] };
+    await openCourt();
+    const row = screen.getByTestId("match-row-70");
+    expect(row.textContent).toContain("entered by Encik Hakim, official");
+    fireEvent.change(screen.getByLabelText("Score, Amir Walker's points first"), { target: { value: "21-19, 21-18" } });
+    fireEvent.click(screen.getByRole("button", { name: "Amir Walker won" }));
+    await act(async () => {});
+    // What it was, with the winner's points first.
+    expect(await goAhead()).toContain("Was: Siti Walker won 21-12, 21-16.");
+    expect(posts).toEqual([{ url: "/api/admin/tournaments/9/matches/70", body: { winner: 1, score: "21-19, 21-18" } }]);
+    expect(screen.getByTestId("match-row-70").textContent).toContain("Was: Siti Walker won 21-12, 21-16.");
+  });
+
+  it("shows a refused result on its own row, not in the banner at the top (B328)", async () => {
+    detail = twoWalkers;
+    await openCourt();
+    fetchMock.mockImplementation(async (url: string, init?: { method?: string; body?: string }) =>
+      init?.method === "POST" ? { ok: false, status: 409, json: async () => ({ error: "That score says the other side won." }) } : { ok: true, json: async () => ({ tournament: detail }) }
+    );
+    fireEvent.change(screen.getByLabelText("Score, Amir Walker's points first"), { target: { value: "10-21, 12-21" } });
+    fireEvent.click(screen.getByRole("button", { name: "Amir Walker won" }));
+    await act(async () => {});
+    expect(screen.getByTestId("match-row-70").textContent).toContain("That score says the other side won.");
+    expect(screen.queryByTestId("outcome-banner")?.textContent ?? "").toBe("");
+  });
+});
+
+describe("entry fees not yet paid (B330)", () => {
+  it("are counted beside the entries, said before the draw, and each is marked paid with 'Mark paid'", async () => {
+    detail = {
+      ...cup,
+      issues: [],
+      status: "open",
+      entryFee: 30,
+      entries: [
+        { id: 1, name: "Aina", status: "entered", seed: null, paid: false, out: null, entryMark: null },
+        { id: 2, name: "Bala", status: "entered", seed: null, paid: true, out: null, entryMark: null },
+        { id: 3, name: "Chong", status: "entered", seed: null, paid: false, out: null, entryMark: null },
+        { id: 4, name: "Dina", status: "waitlisted", seed: null, paid: false, out: null, entryMark: null },
+      ],
+      matches: [],
+    };
+    await open();
+    expect(screen.getByTestId("entries-unpaid").textContent).toBe("2 unpaid · RM60");
+    expect(screen.getAllByRole("button", { name: "Mark paid" })).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: "unpaid" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Make the draw" }));
+    await act(async () => {});
+    expect(await keepAsIs()).toContain("2 entries have not paid their fee yet (RM60 in all).");
+  });
+});
+
+describe("setting a tournament up", () => {
+  const court = { ...(venue as object), courts: [{ id: 7, name: "Court 1", sport: "badminton", activities: [] }] } as never;
+  const listWith = (over: Record<string, unknown>, post: (body: Record<string, unknown>) => { ok: boolean; status?: number; json: () => Promise<unknown> }) =>
+    fetchMock.mockImplementation(async (url: string, init?: { method?: string; body?: string }) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(init.body ?? "{}");
+        posts.push({ url, body });
+        return post(body);
+      }
+      if (url.startsWith("/api/admin/tournaments?")) return { ok: true, json: async () => ({ tournaments: [], competitions: [], templates: TEMPLATES, venueTemplates: [], ...over }) };
+      return { ok: true, json: async () => ({ tournament: detail }) };
+    });
+  const setUp = async () => {
+    render(<TournamentsTab venues={[court]} />);
+    await act(async () => {});
+    fireEvent.change(screen.getByPlaceholderText("Open Singles, November"), { target: { value: "Spring Open" } });
+    // The tournament's form is the first; a competition's is below it.
+    await act(async () => void fireEvent.click(screen.getAllByRole("button", { name: "Set it up and hold the courts" })[0]));
+  };
+
+  it("says it is done and opens the new tournament (B332), with its link to copy and share", async () => {
+    detail = { ...cup, issues: [], status: "open", name: "Spring Open", matches: [] };
+    listWith({}, () => ({ ok: true, json: async () => ({ tournament: { ...(detail as object), entries: undefined } }) }));
+    await setUp();
+    expect(screen.getByRole("heading", { name: /Spring Open/ })).toBeTruthy();
+    // In the banner (and floated at the foot of the screen while the banner is out of sight).
+    expect(screen.getByTestId("outcome-banner").textContent).toBe("Spring Open is set up and its courts are held. Players can enter from its page.");
+    expect(screen.getByTestId("tournament-share-copy")).toBeTruthy();
+    const share = screen.getByTestId("tournament-share-whatsapp").getAttribute("href")!;
+    expect(decodeURIComponent(share)).toContain("/tournaments/9");
+    expect(decodeURIComponent(share)).not.toMatch(/token|officials/);
+  });
+
+  it("lists the day, time and court of each booking in the way, beside the button (B333)", async () => {
+    listWith({}, () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: "2 bookings are already in those hours. Move them, or choose other hours or courts.", clashes: 2, clashList: [{ date: "2027-01-09", startMin: 600, endMin: 660, court: "Court 1" }, { date: "2027-01-09", startMin: 720, endMin: 780, court: "Court 1" }] }),
+    }));
+    await setUp();
+    const said = screen.getByTestId("hold-refusal");
+    expect(said.textContent).toContain("2 bookings are already in those hours.");
+    expect(within(said).getAllByRole("listitem").map((li) => li.textContent)).toEqual([`Sat, 9 Jan 2027, ${formatMinute(600)}–${formatMinute(660)}, Court 1`, `Sat, 9 Jan 2027, ${formatMinute(720)}–${formatMinute(780)}, Court 1`]);
+    expect(screen.queryByTestId("outcome-banner")?.textContent ?? "").toBe("");
+  });
+
+  it("says that without online payment fees are paid at the counter (B330)", async () => {
+    listWith({ paysOnline: false }, () => ({ ok: true, json: async () => ({}) }));
+    render(<TournamentsTab venues={[court]} />);
+    await act(async () => {});
+    expect(screen.getByText(/No online payment is set up, so entry fees are paid at the venue's counter/)).toBeTruthy();
+  });
+});
+
+describe("the scoring section", () => {
+  it("names the template it came from as staff read it, not its key (B336)", async () => {
+    detail = { ...cup, issues: [], status: "open", matches: [] };
+    await open();
+    expect(screen.getByText("Scoring and ranking (from the template Best of three games (badminton, pickleball))")).toBeTruthy();
+    expect(screen.queryByText(/racket_best_of_3/)).toBeNull();
   });
 });

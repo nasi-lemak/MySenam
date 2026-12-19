@@ -406,6 +406,8 @@ const zh: Record<keyof typeof en, string> = {
   "mgr.pv.waOff": "按本场馆目前的设置，不会通过 WhatsApp 发送；此处显示以备开启时参考。",
   "mgr.pv.failed": "无法显示预览",
   "mgr.cls.weekdays": "每周的这些日子",
+  "cls.whereLeftOut_one": "未提供{courts}：它一次只接受一个预订，而课程需要容纳多人。若要在那里开课，请在“场地与收费”中把容量设为大于 1。",
+  "cls.whereLeftOut_other": "未提供{courts}：它们每个一次只接受一个预订，而课程需要容纳多人。若要在其中开课，请在“场地与收费”中把容量设为大于 1。",
   "mgr.cls.sessions_one": "{n} 节课",
   "mgr.cls.sessions_other": "{n} 节课",
   "mgr.cls.termsTitle": "可重复的学期",

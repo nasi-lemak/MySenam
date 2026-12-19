@@ -295,6 +295,13 @@ describe("calling a fixture", () => {
     const semi = pairs(await detail(t.id))[0];
     const refused = await callFixture(semi.id, manager);
     expect(refused).toMatchObject({ ok: false, code: "TD_NOT_HERE", error: expect.stringContaining("has not been checked in") });
+    // An official cannot check players in: the refusal says who can (B328).
+    const token = ok(await addOfficial(t.id, "Rina Referee", ownerId, null)).value.token;
+    expect(await officialDay(token, "call", semi.id)).toMatchObject({
+      ok: false,
+      code: "TD_NOT_HERE_OFFICIAL",
+      error: expect.stringMatching(/has not been checked in yet\. The front desk checks players in: ask them, then call the match again\.$/),
+    });
     for (const f of field) await setEntry(f.entryId, { checkedIn: true });
     expect(await callFixture(semi.id, manager)).toMatchObject({ ok: true });
     // A fixture of the same court, while this one is called there: the court is not free.

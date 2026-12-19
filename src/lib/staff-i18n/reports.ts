@@ -409,6 +409,8 @@ const en = {
   "mgr.pv.waOff": "Not sent on WhatsApp as this venue is set up now; shown for when it is.",
   "mgr.pv.failed": "Could not show the preview",
   "mgr.cls.weekdays": "On these days each week",
+  "cls.whereLeftOut_one": "{courts} is not offered: it takes one booking at a time, and a class needs room for several. To run classes there, give it a capacity above 1 under Courts & rates.",
+  "cls.whereLeftOut_other": "{courts} are not offered: each takes one booking at a time, and a class needs room for several. To run classes on one, give it a capacity above 1 under Courts & rates.",
   "mgr.cls.sessions_one": "{n} session",
   "mgr.cls.sessions_other": "{n} sessions",
   "mgr.cls.termsTitle": "Terms to repeat",

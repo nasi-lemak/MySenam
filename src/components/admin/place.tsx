@@ -61,11 +61,17 @@ export function useTabInAddress<T extends string>(allowed: readonly T[], fallbac
   const setTab = useCallback((next: T) => {
     setTabState(next);
     // What was open on the last screen (a tournament's `id`, a ladder) is not the next screen's.
-    setPlaceParams({ tab: next, id: null, ladder: null }, "push");
+    setPlaceParams({ tab: next, ...NOTHING_OPENED }, "push");
     noteShown();
   }, []);
   return [tab, setTab];
 }
+
+/** What a screen keeps open in the address (`useOpenedInAddress`): a tournament or league, a ladder, a league of teams. */
+export type OpenedKey = "id" | "ladder" | "teamLeague";
+
+/** The address with nothing opened: what a change of tab writes, since what was open on one screen is not the next's. */
+export const NOTHING_OPENED: Record<OpenedKey, null> = { id: null, ladder: null, teamLeague: null };
 
 /** What `useAddressed` fires when it writes its key, so every screen and panel reading the same key follows at once. */
 const PLACE_CHANGED = "place:changed";
@@ -156,7 +162,7 @@ export function openCreditFor(phone: string, venueId: number): void {
   if (typeof window === "undefined") return;
   guardLeave(() => {
     handedCustomer = { phone, at: Date.now() };
-    setPlaceParams({ tab: "credit", id: null, ladder: null }, "push");
+    setPlaceParams({ tab: "credit", ...NOTHING_OPENED }, "push");
     addressVenue(venueId);
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
@@ -187,12 +193,12 @@ export function useDashboardVenue(venues: readonly { id: number }[]): [number, (
 
 /**
  * The competition open on a screen (a tournament or league as `&id=`, a
- * ladder as `&ladder=`), kept in the address while the address is on that
+ * ladder as `&ladder=`, a league of teams as `&teamLeague=`), kept in the address while the address is on that
  * screen's `tab`: opened from it once when the screen first shows, written on
  * every open and removed on close, so a reload or a link someone was sent
  * opens the same one (audit OPS-8). Changing tab takes it out.
  */
-export function useOpenedInAddress(tab: string, key: "id" | "ladder", openId: number | null, show: (id: number) => unknown): void {
+export function useOpenedInAddress(tab: string, key: OpenedKey, openId: number | null, show: (id: number) => unknown): void {
   const asked = useRef(false);
   const showRef = useRef(show);
   showRef.current = show;
@@ -211,7 +217,7 @@ export function useOpenedInAddress(tab: string, key: "id" | "ladder", openId: nu
 }
 
 /** Whether the address, on `tab`, names something under `key` to open (a ladder panel opens itself for it). */
-export const addressNames = (tab: string, key: "id" | "ladder"): boolean => placeParam("tab") === tab && placeParam(key) !== null;
+export const addressNames = (tab: string, key: OpenedKey): boolean => placeParam("tab") === tab && placeParam(key) !== null;
 
 /** A day as the address keeps it: YYYY-MM-DD. */
 export const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);

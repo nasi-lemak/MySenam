@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { readJson } from "@/lib/read-response";
 import { announce } from "@/components/ui/Announcer";
 import { ActivityGlyph } from "@/components/Glyph";
@@ -9,7 +10,6 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/Language";
 import { TeamEntry } from "@/components/TeamEntry";
-import { translateError } from "@/lib/i18n";
 import type { Phrase, T } from "@/lib/i18n";
 import { formatMinute } from "@/lib/interval";
 
@@ -27,7 +27,7 @@ import { PartnerInvite, PartneredEntries } from "@/components/PartnerInvite";
 import type { PartnerState } from "@/lib/entry-partners";
 import { DateWords } from "@/components/DateWords";
 import { tournamentFormatLabel } from "@/components/competitions/labels";
-import { cardDate, statusLabel, tournamentShareText, tournamentWhen } from "@/components/competitions/shared";
+import { cardDate, refusalText, statusLabel, tournamentShareText, tournamentWhen } from "@/components/competitions/shared";
 import { takesEntries, tournamentStatus, venueToday } from "@/lib/competition-status";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
 import "@/lib/phrases/competitions";
@@ -61,7 +61,10 @@ export default function TournamentPage() {
   const [partnerGender, setPartnerGender] = useState<"woman" | "man" | "">("");
   const [who, setWho] = useState<Who>({ id: NOBODY, gender: "" });
   const [team, setTeam] = useState<TeamForm>(EMPTY_TEAM);
-  const [error, setError] = useState<string | null>(null);
+  // A refusal, and where it belongs: a match's (`match-<id>`) is shown on that match's row, beside the form that sent it (B328); others above.
+  const [refusal, setRefusal] = useState<{ text: string; at: string | null } | null>(null);
+  const error = refusal && refusal.at === null ? refusal.text : null;
+  const setError = (text: string | null, at: string | null = null) => setRefusal(text === null ? null : { text, at });
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/tournaments/${id}`, { cache: "no-store" });
@@ -77,7 +80,7 @@ export default function TournamentPage() {
   // An email links to a match on this page (`#match-<id>`): shown once the matches are in.
   useScrollToHash(data !== null);
 
-  async function act(body: object) {
+  async function act(body: object, at: string | null = null) {
     setError(null);
     const res = await fetch(`/api/tournaments/${id}`, {
       method: "POST",
@@ -86,7 +89,7 @@ export default function TournamentPage() {
     });
     const out = await readJson(res);
     if (!res.ok && accountDetour(out)) return;
-    if (!res.ok) return setError(translateError(t, out) || out.error);
+    if (!res.ok) return setError(refusalText(t, out), at);
     // An entry made: the form starts again empty, so a second child is never entered with the first one's date of
     // birth, partner or their guardian's agreement.
     if ((body as { action?: string }).action === "enter") {
@@ -317,7 +320,17 @@ export default function TournamentPage() {
                   {/* A match's messages are the entries' accounts' (see the messaging library's match contexts): not a partner's, who reports and answers results only. */}
                   {ourSide(m) !== null && !partnerOnly(m) && m.a !== null && m.b !== null && m.status !== "bye" && <MessagesLink kind="tournament-match" id={m.id} what="match" />}
                   {x.resultsBy === "players" && ourSide(m) !== null && m.status === "scheduled" && m.a !== null && m.b !== null && (
-                    <MyResult t={t} x={x} m={m} mine={ourSide(m)!} names={names} report={(data.reports ?? []).find((r) => r.matchId === m.id) ?? null} act={act} />
+                    <MyResult
+                      t={t}
+                      x={x}
+                      m={m}
+                      mine={ourSide(m)!}
+                      names={names}
+                      today={today}
+                      report={(data.reports ?? []).find((r) => r.matchId === m.id) ?? null}
+                      refusal={refusal?.at === `match-${m.id}` ? refusal.text : null}
+                      act={(body) => act(body, `match-${m.id}`)}
+                    />
                   )}
                 </li>
               ))}
@@ -355,6 +368,43 @@ function MyResult({
   m,
   mine,
   names,
+  today,
+  report,
+  refusal,
+  act,
+}: {
+  t: T;
+  x: TournamentDetail;
+  m: Match;
+  mine: number;
+  names: Map<number, string>;
+  /** The venue's day: a match is reported on or after its own (B326). */
+  today: string;
+  report: MatchReport | null;
+  /** Why what was sent from this match was refused: shown here, beside it (B328). */
+  refusal: string | null;
+  act: (body: object) => Promise<void>;
+}) {
+  const said = refusal && (
+    <p role="alert" className="mt-1 w-full rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700">
+      {refusal}
+    </p>
+  );
+  return (
+    <>
+      <MyResultBody t={t} x={x} m={m} mine={mine} names={names} today={today} report={report} act={act} />
+      {said}
+    </>
+  );
+}
+
+function MyResultBody({
+  t,
+  x,
+  m,
+  mine,
+  names,
+  today,
   report,
   act,
 }: {
@@ -363,6 +413,7 @@ function MyResult({
   m: Match;
   mine: number;
   names: Map<number, string>;
+  today: string;
   report: MatchReport | null;
   act: (body: object) => Promise<void>;
 }) {
@@ -370,11 +421,11 @@ function MyResult({
   const [note, setNote] = useState("");
   const button = "rounded-md px-2.5 py-1 text-xs font-semibold";
   if (report?.status === "disputed") return <p className="w-full text-xs text-amber-800">{t("result.disputed")}</p>;
-  if (report && report.entryId === mine) return <p className="w-full text-xs text-slate-500">{t("result.waiting", { result: resultSentence(t, report, names) })}</p>;
+  if (report && report.entryId === mine) return <p className="w-full text-xs text-slate-500">{t("result.waiting", { result: resultSentence(t, report, names, m.a) })}</p>;
   if (report)
     return (
       <div className="w-full text-xs">
-        <span className="text-slate-700">{t("result.theyReported", { result: resultSentence(t, report, names) })}</span>{" "}
+        <span className="text-slate-700">{t("result.theyReported", { result: resultSentence(t, report, names, m.a) })}</span>{" "}
         <button onClick={() => void act({ action: "confirm", matchId: m.id })} className={`${button} bg-brand-600 text-white`}>
           {t("result.confirm")}
         </button>{" "}
@@ -392,6 +443,8 @@ function MyResult({
         )}
       </div>
     );
+  // Not before the match's day: nothing can have been played (B326).
+  if (m.date !== null && m.date > today) return <p className="w-full text-xs text-slate-500">{t("result.fromDay", { date: cardDate(t, m.date, today, true) })}</p>;
   return (
     <div className="w-full">
       <span className="text-xs font-medium text-slate-600">{t("result.report")}</span>
@@ -822,6 +875,7 @@ function EnterBox({
   setTeam: (v: TeamForm) => void;
   act: (body: object) => Promise<void>;
 }) {
+  const [confirmDialog, ask] = useConfirm();
   const button = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
   const held = (
     <>
@@ -860,6 +914,8 @@ function EnterBox({
   const theirName = forOther ? (choices.find((c) => c.id === chosen)?.name ?? "") : null;
   const label = (own: Phrase, of: Phrase) => (theirName ? t(of, { name: theirName }) : t(own));
   // A declared minor (or a team event for under-18s) enters with a parent or guardian's agreement.
+  // Somebody they act for is entered and only they themself are left: the button says so, and a second fee is asked about first (B336).
+  const yourselfToo = choices.length === 1 && chosen === "" && managed.length > 0;
   const minors =
     !!x.ageRange &&
     (minorOn(team.birth, x.startsOn) || (x.teamSize === 2 && minorOn(team.partnerBirth, x.startsOn)) || (x.entryKind === "team" && x.ageRange.max !== null && x.ageRange.max < 18));
@@ -867,9 +923,21 @@ function EnterBox({
     <>
     {held}
     {x.entryKind === "team" && chosen === "" && !mine && <TeamEntry t={t} sport={x.sport} roster={x.roster} act={act} />}
+    {confirmDialog}
     <form
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
+        if (
+          yourselfToo &&
+          x.entryFee > 0 &&
+          !(await ask({
+            title: t("tour.enterYourselfTitle"),
+            body: t("tour.enterYourselfBody", { amount: x.entryFee.toFixed(2) }),
+            confirmLabel: t("tour.enterMe"),
+            cancelLabel: t("tour.enterYourselfNo"),
+          }))
+        )
+          return;
         // In a women's or men's doubles the partner is the same as the event; in mixed, the entrant says.
         const pg = x.category === "women" ? "woman" : x.category === "men" ? "man" : partnerGender || undefined;
         void act({
@@ -1046,7 +1114,7 @@ function EnterBox({
       </>
       )}
       <button className={button}>
-        {choices.length === 1 && !forOther ? t("tour.enter") : !picked ? t("tour.enter") : theirName ? t("tour.enterFor", { name: theirName }) : t("tour.enterMe")}
+        {yourselfToo ? t("tour.enterYourself") : choices.length === 1 && !forOther ? t("tour.enter") : !picked ? t("tour.enter") : theirName ? t("tour.enterFor", { name: theirName }) : t("tour.enterMe")}
       </button>
       <span className="text-sm text-slate-500">
         {t("tour.entries", { entered: x.entered, max: x.maxEntries })}

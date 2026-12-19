@@ -22,6 +22,7 @@ import { createTeamLeague, decideFixture, enterTeam, generateFixtures, reportFix
 import { addDays, todayISO } from "../src/lib/time";
 import { applyCorrection, cancelTournament, createTournament, enter, makeDraw, previewResult, recordResult, takeOut, tournamentDetail, type TournamentInput } from "../src/lib/tournaments";
 import { answer, challenge, confirm, createLadder, decide as decideChallenge, join as joinLadder, ladderHousekeeping, report as reportChallenge } from "../src/lib/ladders";
+import { playToday } from "./helpers/match-day";
 
 /**
  * Which results a rating counts, and how each kind of result is treated (lib/rating-eligibility.ts, ADR 0034;
@@ -205,6 +206,7 @@ const scenarios: Record<Situation, () => Promise<void>> = {
     // A player's report waits for the other side: not a result yet. Confirmed, or left to stand, it is recorded like any other.
     const { t, matches } = await drawnWith({}, 4);
     await getDb().prepare("UPDATE tournaments SET results_by = 'players' WHERE id = ?").run(t.id);
+    await playToday(t.id);
     const [m1, m2] = matches.filter((m) => m.status === "scheduled");
     const a1 = await sideUser(m1.a!);
     const b1 = await sideUser(m1.b!);
@@ -226,6 +228,7 @@ const scenarios: Record<Situation, () => Promise<void>> = {
   async disputed() {
     const { t, matches } = await drawnWith({}, 3);
     await getDb().prepare("UPDATE tournaments SET results_by = 'players' WHERE id = ?").run(t.id);
+    await playToday(t.id);
     const m = matches[0];
     const a = await sideUser(m.a!);
     const b = await sideUser(m.b!);

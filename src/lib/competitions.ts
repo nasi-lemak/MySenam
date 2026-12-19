@@ -55,7 +55,7 @@ export interface CompetitionInput extends HoldRequest {
   description?: string;
 }
 
-type Result<T> = { ok: true; value: T } | { ok: false; error: string; clashes?: number };
+type Result<T> = { ok: true; value: T } | { ok: false; error: string; clashes?: number; clashList?: import("./tournaments").HoldClash[] };
 
 interface CRow {
   id: number;
