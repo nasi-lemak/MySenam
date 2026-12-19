@@ -91,6 +91,8 @@ export function BookingAlertsEditor({ venueId }: { venueId: number }) {
         <label className="text-xs text-slate-600">
           WhatsApp
           <input
+            type="tel"
+            inputMode="tel"
             value={form.phone}
             onChange={(e) => setForm({ ...form, phone: e.target.value })}
             placeholder={region().phone.example}

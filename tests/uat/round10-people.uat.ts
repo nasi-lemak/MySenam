@@ -487,7 +487,7 @@ describe("letting yourself in when nobody is on the counter", () => {
       const panel = p.locator("div.rounded-xl").filter({ has: p.getByText("Cleared for unstaffed hours", { exact: true }) }).last();
       await panel.getByLabel("Name", { exact: true }).fill("Siti Tester");
       await panel.getByLabel("Phone", { exact: true }).fill(siti.phone);
-      await panel.getByLabel("IC checked, shown the alarm").fill("Shown the alarm and the way out");
+      await panel.getByLabel("Note", { exact: true }).fill("Shown the alarm and the way out");
       await panel.getByRole("button", { name: "Record induction" }).click();
       await panel.getByText("Siti Tester can now use this venue out of hours.").waitFor();
     });

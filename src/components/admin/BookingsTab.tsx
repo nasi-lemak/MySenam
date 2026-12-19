@@ -1641,6 +1641,8 @@ export function BookingsTab({
                 {label}
                 <input
                   type={type}
+                  inputMode={type === "tel" ? "tel" : undefined}
+                  autoComplete="off"
                   value={correcting[key]}
                   onChange={(e) => setCorrecting({ ...correcting, [key]: e.target.value })}
                   className="mt-1 block w-56 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"

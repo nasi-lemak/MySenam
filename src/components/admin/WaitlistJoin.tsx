@@ -15,7 +15,8 @@ import { announce } from "@/components/ui/Announcer";
 import { agesFigure } from "@/lib/class-details-shared";
 import { useAnnounce } from "./useAnnounce";
 
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900 focus:border-brand-500 focus:outline-none";
+const fieldLabel = "flex flex-col text-xs font-medium text-fg-muted";
 
 /**
  * The language the offer goes in, to start with: the customer language this
@@ -137,18 +138,31 @@ export function WaitlistJoin({
           <ClockField label={t("wl5.until")} value={span.end} after={span.start} onChange={(m) => setSpan({ ...span, end: m })} className={input} />
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
-        <input required minLength={2} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t("wl5.name")} aria-label={t("wl5.name")} className={input} />
-        <input required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder={t("wl5.phone")} aria-label={t("wl5.phone")} className={input} />
-        <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder={t("wl5.email")} aria-label={t("wl5.email")} className={input} />
+      {/* Somebody else's details, typed by staff: never the browser's own (components/admin/WalkInSheet.tsx). */}
+      <div className="flex flex-wrap items-end gap-2">
+        <label className={fieldLabel}>
+          {t("wl5.name")}
+          <input required minLength={2} autoComplete="off" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`mt-1 ${input}`} />
+        </label>
+        <label className={fieldLabel}>
+          {t("wl5.phone")}
+          <input required type="tel" inputMode="tel" autoComplete="off" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`mt-1 ${input}`} />
+        </label>
+        <label className={fieldLabel}>
+          {t("wl5.email")}
+          <input type="email" autoComplete="off" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={`mt-1 ${input}`} />
+        </label>
         {offered.length > 1 && (
-          <select value={language} onChange={(e) => setLanguage(e.target.value as Locale)} aria-label={t("wl5b.language")} title={t("wl5b.language")} className={input}>
-            {offered.map((code) => (
-              <option key={code} value={code}>
-                {LOCALE_NAMES[code]}
-              </option>
-            ))}
-          </select>
+          <label className={fieldLabel}>
+            {t("wl5b.language")}
+            <select value={language} onChange={(e) => setLanguage(e.target.value as Locale)} className={`mt-1 ${input}`}>
+              {offered.map((code) => (
+                <option key={code} value={code}>
+                  {LOCALE_NAMES[code]}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
       </div>
       <ParticipantPicker

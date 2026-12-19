@@ -106,7 +106,8 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
     }
   }
 
-  const inputClass = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
+  const inputClass = "rounded-md border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900 focus:border-brand-500 focus:outline-none";
+  const labelClass = "flex flex-col text-xs font-medium text-fg-muted";
   const placeOf = (a: { venueId: number | null; businessId: number | null; businessName?: string | null }) =>
     a.businessId !== null ? (
       <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">{t("vn.managerOf", { business: a.businessName ?? admin.businessName ?? "" })}</span>
@@ -145,10 +146,10 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
                   {editing?.id === a.id ? (
                     <>
                       <td className="px-3 py-2">
-                        <input aria-label={t("r9a.nameOf", { name: a.name })} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className={`w-36 ${inputClass}`} />
+                        <input autoComplete="off" aria-label={t("r9a.nameOf", { name: a.name })} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className={`w-36 ${inputClass}`} />
                       </td>
                       <td className="px-3 py-2">
-                        <input type="email" aria-label={t("r9a.emailOf", { name: a.name })} value={editing.email} onChange={(e) => setEditing({ ...editing, email: e.target.value })} className={`w-52 ${inputClass}`} />
+                        <input type="email" autoComplete="off" aria-label={t("r9a.emailOf", { name: a.name })} value={editing.email} onChange={(e) => setEditing({ ...editing, email: e.target.value })} className={`w-52 ${inputClass}`} />
                       </td>
                     </>
                   ) : (
@@ -410,63 +411,78 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
         className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4"
       >
         <p className="w-full text-xs text-slate-500">{typed ? (options.invitations ? t("r9a.typedOrInvite") : t("r9a.noEmail")) : t("r9a.inviteHelp")}</p>
-        <input
-          required minLength={2} placeholder={t("c.name")} aria-label={t("c.name")} value={newStaff.name}
-          onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })}
-          className={`w-40 ${inputClass}`}
-        />
-        <input
-          required type="email" autoComplete="off" placeholder={t("c.email")} aria-label={t("c.email")} value={newStaff.email}
-          onChange={(e) => setNewStaff({ ...newStaff, email: e.target.value })}
-          className={`w-52 ${inputClass}`}
-        />
+        {/* A new colleague's name and email, with the words above each box: never the manager's own, filled in by the browser. */}
+        <label className={labelClass}>
+          {t("c.name")}
+          <input
+            required minLength={2} autoComplete="off" value={newStaff.name}
+            onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })}
+            className={`mt-1 w-40 ${inputClass}`}
+          />
+        </label>
+        <label className={labelClass}>
+          {t("c.email")}
+          <input
+            required type="email" autoComplete="off" value={newStaff.email}
+            onChange={(e) => setNewStaff({ ...newStaff, email: e.target.value })}
+            className={`mt-1 w-52 ${inputClass}`}
+          />
+        </label>
         {typed && (
           <PasswordInput
             required={!options.invitations} minLength={8}
             // A new colleague's password: never the manager's own, filled in by the browser.
             autoComplete="new-password"
-            placeholder={t("vn.password")}
-            aria-label={t("vn.password")}
+            label={t("vn.password")}
+            labelClassName={labelClass}
             value={newStaff.password}
             onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
-            className="w-56"
+            className="mt-1 w-56"
             inputClassName={inputClass}
             text={{ show: t("c.showPassword"), hide: t("c.hidePassword") }}
           />
         )}
         {!branchManager && (
-          <select aria-label={t("q8b.l.venue")}
-            value={newStaff.venueId}
-            onChange={(e) => setNewStaff({ ...newStaff, venueId: e.target.value })}
-            className={inputClass}
-          >
-            {isOwner ? <option value="">{t("vn.ownerAll")}</option> : <option value="business">{t("vn.managerAll")}</option>}
-            {venues.map((v) => (
-              <option key={v.id} value={v.id}>{v.name}</option>
-            ))}
-          </select>
+          <label className={labelClass}>
+            {t("q8b.l.venue")}
+            <select
+              value={newStaff.venueId}
+              onChange={(e) => setNewStaff({ ...newStaff, venueId: e.target.value })}
+              className={`mt-1 ${inputClass}`}
+            >
+              {isOwner ? <option value="">{t("vn.ownerAll")}</option> : <option value="business">{t("vn.managerAll")}</option>}
+              {venues.map((v) => (
+                <option key={v.id} value={v.id}>{v.name}</option>
+              ))}
+            </select>
+          </label>
         )}
         {!branchManager && newStaff.venueId !== "" && newStaff.venueId !== "business" && (
-          <select
-            aria-label={t("vn.role")}
-            value={newStaff.role}
-            onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })}
-            title={t("vn.roleHelp")}
-            className={inputClass}
-          >
-            <option value="desk">{t("vn.desk")}</option>
-            <option value="manager">{t("vn.manager")}</option>
-          </select>
+          <label className={labelClass}>
+            {t("vn.role")}
+            <select
+              value={newStaff.role}
+              onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })}
+              title={t("vn.roleHelp")}
+              className={`mt-1 ${inputClass}`}
+            >
+              <option value="desk">{t("vn.desk")}</option>
+              <option value="manager">{t("vn.manager")}</option>
+            </select>
+          </label>
         )}
         {/* Their language, where known: the invitation, the dashboard and their emails are in it; they can change it. */}
         {staffLocales().length > 1 && (
-          <LanguageChoice
-            label={t("sl8.lang.staff")}
-            value={newStaff.locale}
-            onChange={(locale) => setNewStaff({ ...newStaff, locale })}
-            locales={staffLocales()}
-            className={inputClass}
-          />
+          <label className={labelClass}>
+            {t("sl8.lang.staff")}
+            <LanguageChoice
+              label={t("sl8.lang.staff")}
+              value={newStaff.locale}
+              onChange={(locale) => setNewStaff({ ...newStaff, locale })}
+              locales={staffLocales()}
+              className={`mt-1 ${inputClass}`}
+            />
+          </label>
         )}
         <button type="submit" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
           {t("vn.addStaff")}

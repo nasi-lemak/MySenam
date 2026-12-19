@@ -18,7 +18,7 @@ import { announce } from "@/components/ui/Announcer";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
-const label = "flex flex-col text-xs font-medium text-slate-500";
+const label = "flex flex-col text-xs font-medium text-fg-muted";
 const small = "rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-brand-500";
 const primary = "rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700";
 
@@ -434,16 +434,16 @@ function Manage({ t, l, venue, send, close, reload }: { t: StaffT; l: LadderDeta
           <span className="w-full text-sm font-medium">{t("lds.addAtCounter")}</span>
           <label className={label}>
             {t("lds.counterName")}
-            <input required value={counter.name} onChange={(e) => setCounter({ ...counter, name: e.target.value })} className={input} />
+            <input required autoComplete="off" value={counter.name} onChange={(e) => setCounter({ ...counter, name: e.target.value })} className={input} />
           </label>
           <label className={label}>
             {t("lds.counterPhone")}
-            <input required value={counter.phone} onChange={(e) => setCounter({ ...counter, phone: e.target.value })} className={input} />
+            <input required type="tel" inputMode="tel" autoComplete="off" value={counter.phone} onChange={(e) => setCounter({ ...counter, phone: e.target.value })} className={input} />
           </label>
           {l.teamSize === 2 && (
             <label className={label}>
               {t("lds.counterPartner")}
-              <input required value={counter.partnerName} onChange={(e) => setCounter({ ...counter, partnerName: e.target.value })} className={input} />
+              <input required autoComplete="off" value={counter.partnerName} onChange={(e) => setCounter({ ...counter, partnerName: e.target.value })} className={input} />
             </label>
           )}
           {l.audience === "adults" && (

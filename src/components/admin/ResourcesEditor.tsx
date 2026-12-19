@@ -46,7 +46,8 @@ export function withMarks(text: string, marks: Record<string, ReactNode>): React
 /** An activity's name in the staff's language, from the names it was given. */
 const nameOf = (t: StaffT, a: Activity) => a.names[t.locale] ?? a.names.en;
 
-const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm focus:border-brand-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm font-normal text-slate-900 focus:border-brand-500 focus:outline-none";
+const label = "flex flex-col text-xs font-medium text-fg-muted";
 
 async function json<T>(res: Response, t: StaffT): Promise<T> {
   const data = await readJson(res);
@@ -708,37 +709,56 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
       </p>
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
       <form onSubmit={add} className="flex flex-wrap items-end gap-2">
-        <select aria-label={t("res.kind")} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} className={input}>
-          <option value="operational">{t("res.signOff")}</option>
-          <option value="certification">{t("res.certification")}</option>
-        </select>
-        <input required placeholder={t("c.name")} aria-label={t("c.name")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`w-36 ${input}`} />
-        <input aria-label={t("c.phone")} required placeholder={region().phone.example} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`w-36 ${input}`} />
-        <input
-          type="email"
-          placeholder={t("res.accountEmail")} aria-label={t("res.accountEmail")}
-          value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-          className={`w-52 ${input}`}
-        />
-        <select aria-label={t("res.for")} value={form.sport} onChange={(e) => setForm({ ...form, sport: e.target.value })} className={input}>
-          <option value="">{t("res.anythingHere")}</option>
-          {sports.map((s) => (
-            <option key={s} value={s}>
-              {sportLabel(t.customer, s)}
-            </option>
-          ))}
-        </select>
-        {certification && (
+        {/* Labels above the fields; the person's details are typed by staff, never the browser's own. */}
+        <label className={label}>
+          {t("res.kind")}
+          <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} className={`mt-1 ${input}`}>
+            <option value="operational">{t("res.signOff")}</option>
+            <option value="certification">{t("res.certification")}</option>
+          </select>
+        </label>
+        <label className={label}>
+          {t("c.name")}
+          <input required autoComplete="off" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`mt-1 w-36 ${input}`} />
+        </label>
+        <label className={label}>
+          {t("c.phone")}
+          <input required type="tel" inputMode="tel" autoComplete="off" placeholder={region().phone.example} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`mt-1 w-36 ${input}`} />
+        </label>
+        <label className={label}>
+          {t("res.accountEmail")}
           <input
-            required
-            placeholder={t("res.certRef")} aria-label={t("res.certRef")}
-            value={form.reference}
-            onChange={(e) => setForm({ ...form, reference: e.target.value })}
-            className={`w-52 ${input}`}
+            type="email"
+            autoComplete="off"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            className={`mt-1 w-52 ${input}`}
           />
+        </label>
+        <label className={label}>
+          {t("res.for")}
+          <select value={form.sport} onChange={(e) => setForm({ ...form, sport: e.target.value })} className={`mt-1 ${input}`}>
+            <option value="">{t("res.anythingHere")}</option>
+            {sports.map((s) => (
+              <option key={s} value={s}>
+                {sportLabel(t.customer, s)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {certification && (
+          <label className={label}>
+            {t("res.certRef")}
+            <input
+              required
+              autoComplete="off"
+              value={form.reference}
+              onChange={(e) => setForm({ ...form, reference: e.target.value })}
+              className={`mt-1 w-52 ${input}`}
+            />
+          </label>
         )}
-        <label className="flex flex-col text-xs font-medium text-fg-muted">
+        <label className={label}>
           {certification ? t("res.runsOut") : t("res.untilOptional")}
           <input
             type="date"
@@ -749,7 +769,10 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
           />
           <StaffDateWords value={form.expiresOn} />
         </label>
-        <input placeholder={t("res.note")} aria-label={t("res.note")} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={`w-40 ${input}`} />
+        <label className={label}>
+          {t("res.note")}
+          <input autoComplete="off" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={`mt-1 w-40 ${input}`} />
+        </label>
         <label className="flex items-center gap-1 text-xs text-slate-600">
           <input type="checkbox" checked={form.wholeBusiness} onChange={(e) => setForm({ ...form, wholeBusiness: e.target.checked })} />
           {t("res.everyBranch")}

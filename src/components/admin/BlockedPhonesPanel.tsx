@@ -138,27 +138,35 @@ function VenueBlocks({ venue }: { venue: ManagedVenue }) {
         </ul>
       )}
       <form
-        className="mt-3 flex flex-wrap gap-2"
+        className="mt-3 flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           void send("POST", { phone, reason });
         }}
       >
-        <input
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder={region().phone.example}
-          aria-label={t("blk.phoneLabel")}
-          className="w-40 rounded-md border border-slate-300 px-2 py-1.5 text-sm"
-          required
-        />
-        <input
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder={t("blk.whyPh")}
-          aria-label={t("c.reason")}
-          className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm"
-        />
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
+          {t("blk.phoneLabel")}
+          <input
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder={region().phone.example}
+            className="mt-1 w-40 rounded-md border border-slate-300 px-2 py-1.5 text-sm font-normal text-slate-900"
+            required
+          />
+        </label>
+        <label className="flex min-w-0 flex-1 flex-col text-xs font-medium text-fg-muted">
+          {t("c.reason")}
+          <input
+            autoComplete="off"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder={t("blk.whyPh")}
+            className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm font-normal text-slate-900"
+          />
+        </label>
         <button className="rounded-md bg-slate-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-900">
           {t("blk.block")}
         </button>

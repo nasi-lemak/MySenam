@@ -710,6 +710,7 @@ function PassesPanel({ venues, customer }: { venues: ManagedVenue[]; customer: s
           {t("cr.holder")}
           <input
             required
+            autoComplete="off"
             placeholder={t("c.name")}
             value={form.holderName}
             onChange={(e) => setForm({ ...form, holderName: e.target.value })}
@@ -720,6 +721,9 @@ function PassesPanel({ venues, customer }: { venues: ManagedVenue[]; customer: s
           {t("c.phone")}
           <input
             required
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
             placeholder={region().phone.example}
             value={form.holderPhone}
             onChange={(e) => setForm({ ...form, holderPhone: e.target.value })}
@@ -730,6 +734,7 @@ function PassesPanel({ venues, customer }: { venues: ManagedVenue[]; customer: s
           {t("cr.accountEmail")}
           <input
             type="email"
+            autoComplete="off"
             placeholder="they@example.com"
             value={form.accountEmail}
             onChange={(e) => setForm({ ...form, accountEmail: e.target.value })}
@@ -1610,6 +1615,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
           {t("cr.member")}
           <input
             required
+            autoComplete="off"
             placeholder={t("c.name")}
             value={form.holderName}
             onChange={(e) => setForm({ ...form, holderName: e.target.value })}
@@ -1620,6 +1626,9 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
           {t("c.phone")}
           <input
             required
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
             placeholder={region().phone.example}
             value={form.holderPhone}
             onChange={(e) => setForm({ ...form, holderPhone: e.target.value })}
@@ -1714,6 +1723,7 @@ function MembershipsPanel({ venues }: { venues: ManagedVenue[] }) {
           {t("cr.accountEmail")}
           <input
             type="email"
+            autoComplete="off"
             placeholder="they@example.com"
             value={form.accountEmail}
             onChange={(e) => setForm({ ...form, accountEmail: e.target.value })}

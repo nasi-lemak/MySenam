@@ -1996,14 +1996,19 @@ function BookingForm({
           </label>
           {asGuest && (
             <>
-              <input
-                required
-                value={hostPhone}
-                onChange={(e) => setHostPhone(e.target.value)}
-                placeholder={t("gc8.form.hostPhone")}
-                aria-label={t("gc8.form.hostPhone")}
-                className="w-36 rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-900"
-              />
+              {/* The member's number, typed at the counter: the browser never fills in the staff member's own. */}
+              <label className="flex items-center gap-1 font-medium">
+                {t("gc8.form.hostPhone")}
+                <input
+                  required
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="off"
+                  value={hostPhone}
+                  onChange={(e) => setHostPhone(e.target.value)}
+                  className="w-36 rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900"
+                />
+              </label>
               <span className="text-slate-500">{t("gc8.form.note")}</span>
             </>
           )}

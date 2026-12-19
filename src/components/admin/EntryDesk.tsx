@@ -184,11 +184,11 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
         )}
         <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("nbk.desk.phone")}
-          <input type="tel" required value={phone} onChange={(e) => { setPhone(e.target.value); setPeople(null); }} className={`mt-1 ${input}`} />
+          <input type="tel" inputMode="tel" autoComplete="off" required value={phone} onChange={(e) => { setPhone(e.target.value); setPeople(null); }} className={`mt-1 ${input}`} />
         </label>
         <label className="flex flex-col text-xs font-medium text-fg-muted">
           {t("nbk.desk.name")}
-          <input value={name} onChange={(e) => setName(e.target.value)} className={`mt-1 ${input}`} />
+          <input autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} className={`mt-1 ${input}`} />
         </label>
         <button type="submit" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
           {t("nbk.desk.find")}

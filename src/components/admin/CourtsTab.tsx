@@ -1064,27 +1064,41 @@ function InductionsPanel({ venueId }: { venueId: number }) {
         </div>
       )}
 
+      {/* The person inducted, typed by staff: never the browser's own name or number (components/admin/WalkInSheet.tsx). */}
       <form onSubmit={add} className="mt-3 flex flex-wrap items-end gap-2">
-        <input
-          required
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-          placeholder={t("c.name")} aria-label={t("c.name")}
-          className="w-40 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
-        />
-        <input aria-label={t("c.phone")}
-          required
-          value={form.phone}
-          onChange={(e) => setForm({ ...form, phone: e.target.value })}
-          placeholder={region().phone.example}
-          className="w-36 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
-        />
-        <input
-          value={form.note}
-          onChange={(e) => setForm({ ...form, note: e.target.value })}
-          placeholder={t("ct.inductNotePh")} aria-label={t("ct.inductNotePh")}
-          className="w-56 rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none"
-        />
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
+          {t("c.name")}
+          <input
+            required
+            autoComplete="off"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            className="mt-1 w-40 rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900 focus:border-brand-500 focus:outline-none"
+          />
+        </label>
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
+          {t("c.phone")}
+          <input
+            required
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            placeholder={region().phone.example}
+            className="mt-1 w-36 rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900 focus:border-brand-500 focus:outline-none"
+          />
+        </label>
+        <label className="flex flex-col text-xs font-medium text-fg-muted">
+          {t("ct.ind.note")}
+          <input
+            autoComplete="off"
+            value={form.note}
+            onChange={(e) => setForm({ ...form, note: e.target.value })}
+            placeholder={t("ct.inductNotePh")}
+            className="mt-1 w-56 rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900 focus:border-brand-500 focus:outline-none"
+          />
+        </label>
         <button
           type="submit"
           className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
