@@ -47,6 +47,10 @@ for the owner.
 | EP11 | My Booking's *Sign in* lost the page. | Fixed: it returns here, and only to a safe address. |
 | EP12 | The split payer's form had unlabelled fields and English-only refusals. | Fixed: refusals now have codes and are said in the payer's language. |
 | EP13 | Found in the browser walk: a booking checked in before its start still offered *Change date or time* and *Cancel booking*, and both were refused after the tap. | Fixed: both are hidden once checked in, with a sentence saying staff decide. |
+| EP14 | Reported by the venue owner after the review: on a phone, choosing a view in the account page's menu pulled the page down to it (B268). | Fixed: the view changes where the page is; Back returns the last one. |
+| EP15 | Reported by the venue owner: signing out was only at the foot of *Settings & data* (B269). | Fixed: in the header's account menu and the phone's ☰ menu. |
+| EP16 | Found by the phone sweep below: about ninety customer controls were under 44 px to a finger, the touch rule covering the staff dashboard only (B267). | Fixed: the rule covers every page; a scan of the customer source holds it. |
+| EP17 | Found by the phone sweep: *Your ratings*, signed out, was one link with no heading (B270). | Fixed: heading and a *Sign in* button. |
 
 ## Front desk
 
@@ -132,3 +136,35 @@ PostgreSQL 16. Staff screens were checked at 1280 pixels and My Booking on a
 No gateway, email or WhatsApp was used. The walk did not cover the return page
 after paying, the split payer, game confirmations or the owner's unsaved-edits
 guard; those rest on their component tests.
+
+### Phone sweep
+
+The owner found EP14 and EP15 on a phone, which the review had missed: its walk
+looked at My Booking on a phone and staff screens on a desktop, and never moved
+between the account page's views or looked for signing out there. So a sweep
+followed, on a production build with synthetic data on PostgreSQL 16, in
+Chromium emulating an iPhone 13 (390 pixels, touch): 26 public pages as a
+guest, and 15 signed-in pages for two personas (a regular and a parent). On
+each it looked for sideways scrolling, the bottom bar covering the page's end,
+taps that moved the page, controls with no name, controls under 44 pixels and
+failed requests, and on the account page it chose each of the six views.
+
+Before the fixes it found EP16 and EP17. After them, on `abdc9a36`:
+
+- The account page's six views each left the page where it was and the menu
+  at the same place, for both personas; *Sign out* was in the ☰ menu.
+- Nothing a person taps was under 44 pixels but the skip link (drawn only on
+  keyboard focus) and a venue's name inside a game's line of text (exempt in
+  WCAG 2.5.8).
+- No sideways scrolling and no bottom bar over a page's end.
+- What it flagged and was checked as intended:
+  - the jumps on *Classes* and *Play* are links to a section of the same page;
+  - the controls it read as unnamed are inside a folded *More* or a hidden
+    form, and have names;
+  - *For venues*, *Pricing*, *List your venue* and *Make it happen* answer 404
+    because this install is not a marketplace;
+  - the guests' 401s on *My teams* and *Your ratings* are answered with a
+    *Sign in* on the page.
+
+This was a lab browser, not a real phone.
+

@@ -182,7 +182,9 @@ Below 1,024 px a customer has the header's four destinations at the foot of the 
 (where the header offers it, ADR 0095), *Play* and *My Booking*, one tap each (`components/BottomNav.tsx`, from the
 same `navLinks` and `currentNav` as the header in `components/SiteNav.tsx`, so the two never differ). From 1,024 px
 the header shows them in a row and the bar is not drawn. On a phone the header's row is the name, signing in and the
-menu; the menu keeps the four with the venue's pages and the language.
+menu; the menu keeps the four with the venue's pages and the language. Signed in, the menu also holds *Your account* and *Sign out*;
+on a wide screen the header's name opens a small menu with the same two (`components/AuthNav.tsx`), closed by Escape or a
+tap outside.
 
 - **Marked and reachable.** The section you are in carries `aria-current="page"` and is underlined and bold, as in the
   header; each destination is 56 px tall, its words wrapping in a narrow column at any text size and in every
