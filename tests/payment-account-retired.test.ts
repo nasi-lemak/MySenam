@@ -128,9 +128,9 @@ describe("a payment page opened before the venue changed its payment account", (
     const page = await pageOpened();
     expect((await connect("S-new-4")).ok).toBe(true);
     const kept = (await getDb()
-      .prepare("SELECT (keep_until::timestamp - retired_at::timestamp) AS kept FROM retired_payment_accounts WHERE venue_id = ?")
-      .get(venueId)) as { kept: unknown };
-    expect(String(kept.kept)).toMatch(/^7 days|168:00:00|"days":7/);
+      .prepare("SELECT EXTRACT(EPOCH FROM (keep_until::timestamp - retired_at::timestamp))::int AS kept FROM retired_payment_accounts WHERE venue_id = ?")
+      .get(venueId)) as { kept: number };
+    expect(Number(kept.kept)).toBe(7 * 24 * 60 * 60);
     // Past its days, it is no longer used and the scheduler deletes it, keys and all.
     await getDb().prepare("UPDATE retired_payment_accounts SET keep_until = datetime('now', '-1 minutes')").run();
     expect(await paidCallback(page.billId, "S-old-4")).toBe(400);
