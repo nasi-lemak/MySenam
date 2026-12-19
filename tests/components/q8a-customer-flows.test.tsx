@@ -19,6 +19,7 @@ import { accountSummaryOf } from "../helpers/account-summary";
 import BookingBoard from "../../src/components/BookingBoard";
 import { LanguageProvider } from "../../src/components/Language";
 import { addDays, todayISO } from "../../src/lib/time";
+import { shortDate } from "../../src/lib/region";
 
 /**
  * The customer's pages in the round-8 X2 findings: sign-in shows only its
@@ -269,7 +270,9 @@ describe("My Booking, signed in", () => {
     const series = within(screen.getByTestId("booking-series-management"));
     await act(async () => void fireEvent.click(await series.findByRole("button")));
     expect(await screen.findByTestId("series-cancel")).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: booking.date })).toBeTruthy();
+    // Each week is named by its day as a person reads it (B283), never the stored date.
+    expect(screen.getByRole("checkbox", { name: shortDate(booking.date, "en", true) })).toBeTruthy();
+    expect(screen.getByTestId("series-cancel").textContent).not.toContain(booking.date);
     const preview = fetchMock.mock.calls.find(([url]) => url === "/api/bookings/cancel-series");
     expect(JSON.parse(preview?.[1]?.body ?? "{}")).toEqual({ seriesCode: "SR-TEST", phone: booking.phone, preview: true });
   });
