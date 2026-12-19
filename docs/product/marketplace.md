@@ -306,7 +306,13 @@ live, with the evidence in front of them.
 Lookups go only to a Nominatim-compatible service the operator runs or has
 licensed and names in `MYSENAM_GEOCODER`, cached and rate limited per visitor.
 Unset, `off`, or set to OpenStreetMap's public server, nothing is looked up
-and the panel says so (`src/lib/geo.ts`, `tests/geo.test.ts`).
+and the panel says so (`src/lib/geo.ts`, `tests/geo.test.ts`). So does every
+map where a pin is put in (`GET /api/geocode?status`): it offers no *Find the
+address*, fills no address in from the phone's location, and says to put the
+pin in by hand rather than that the address is not on the map
+(`tests/components/pin-picker.test.tsx`). The platform owner's *Add a venue*
+has the same map, and the venue is added with its pin; a venue not yet on the
+map opens its *Listing and location* with the map showing.
 
 ## The map
 

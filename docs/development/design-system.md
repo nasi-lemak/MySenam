@@ -111,6 +111,13 @@ Tailwind's palette, checks the muted ink on each, and scans the staff source for
 `aria-invalid` and point to it. A date a person picks is written out beside the field in the site's language
 (`DateWords`), on staff screens as on customers'.
 
+Every password field is a `PasswordInput` (`src/components/ui/PasswordInput.tsx`), with a button that shows what was
+typed and hides it again; the button never sends the form, and the field is named by its label alone. A field for
+the person's own login says so to the browser (`username` or `email`, `current-password` or `new-password`), and a
+staff form for someone else's details (a new colleague's email and password) says `off` and `new-password`, so the
+browser never fills in the staff member's own. `tests/components/password-visibility.test.tsx` fails on any plain
+`type="password"` input in the source.
+
 ## Tables that scroll
 
 A table wider than a phone (a report, the schedule, a list of passes) or a code sample scrolls sideways in its own
