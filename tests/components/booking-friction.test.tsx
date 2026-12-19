@@ -307,6 +307,30 @@ describe("the confirmation", () => {
     expect(within(screen.getByRole("dialog", { name: "Booking confirmed!" })).queryByTestId("find-players")).toBeNull();
   });
 
+  it("says in plain words what the code and number do, and what only the link does (B313)", async () => {
+    const form = await openForm(0);
+    await fillAndBook(form);
+    const text = screen.getByRole("dialog", { name: "Booking confirmed!" }).textContent ?? "";
+    expect(text).toContain("Your code and phone number look the booking up, but cannot change or cancel it: only its link can.");
+    expect(text).not.toContain("alone only find it");
+  });
+
+  it("signed out, suggests an account, filled in from this phone (B313)", async () => {
+    const form = await openForm(0);
+    await fillAndBook(form);
+    const offer = within(screen.getByRole("dialog", { name: "Booking confirmed!" })).getByTestId("done-make-account");
+    expect(offer.textContent).toContain("your name and number are filled in");
+    expect(within(offer).getByRole("link", { name: "Create an account" }).getAttribute("href")).toBe("/login?mode=register&next=%2Fmy-booking");
+  });
+
+  it("signed in, does not suggest an account (B313)", async () => {
+    user = { id: 7, name: "Siti", phone: "0123456789", email: "" };
+    const form = await openForm(0);
+    await act(async () => void fireEvent.submit(form));
+    await settle(0);
+    expect(within(screen.getByRole("dialog", { name: "Booking confirmed!" })).queryByTestId("done-make-account")).toBeNull();
+  });
+
   it("puts every week of a weekly booking in the calendar file", async () => {
     const weeks = [booked("MS-AAAAA1", DAY), booked("MS-AAAAA2", addDays(DAY, 7)), booked("MS-AAAAA3", addDays(DAY, 14))];
     bookingAnswer = {

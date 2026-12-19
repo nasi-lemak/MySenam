@@ -172,7 +172,10 @@ export default english({
   "done.groupCodes": "Each court's code: show them at the desk",
   "done.title": "Booking confirmed!",
   "done.body":
-    "Show this code at the counter. To see, change or cancel {what} later, keep its link: “View my booking” below opens it, and so does the link in any confirmation we send. The code and your phone number alone only find it.",
+    "Show this code at the counter. To see, change or cancel {what} later, keep its link: “View my booking” below opens it, and so does the link in any confirmation we send. Your code and phone number look the booking up, but cannot change or cancel it: only its link can.",
+  "done.accountTitle": "Keep your bookings together",
+  "done.accountBody": "With an account, your bookings are in one list on any phone, and this one can be added to it from My Booking. On this phone your name and number are filled in for you.",
+  "done.accountCta": "Create an account",
   "done.theSeries": "the series",
   "done.theBooking": "the booking",
   "done.venue": "Venue",

@@ -166,7 +166,10 @@ const MS: Record<keyof typeof venue, string> = {
   "done.groupCodes": "Kod setiap gelanggang: tunjukkan di kaunter",
   "done.title": "Tempahan disahkan!",
   "done.body":
-    "Tunjukkan kod ini di kaunter. Untuk melihat, menukar atau membatalkan {what} kemudian, simpan pautannya: “Lihat tempahan saya” di bawah membukanya, begitu juga pautan dalam sebarang pengesahan yang kami hantar. Kod dan nombor telefon anda sahaja hanya mencarinya.",
+    "Tunjukkan kod ini di kaunter. Untuk melihat, menukar atau membatalkan {what} kemudian, simpan pautannya: “Lihat tempahan saya” di bawah membukanya, begitu juga pautan dalam sebarang pengesahan yang kami hantar. Kod dan nombor telefon anda boleh mencari tempahan ini, tetapi tidak boleh menukar atau membatalkannya: hanya pautannya boleh.",
+  "done.accountTitle": "Simpan semua tempahan anda bersama",
+  "done.accountBody": "Dengan akaun, tempahan anda berada dalam satu senarai pada mana-mana telefon, dan tempahan ini boleh ditambah kepadanya dari Tempahan Saya. Pada telefon ini nama dan nombor anda diisi untuk anda.",
+  "done.accountCta": "Buat akaun",
   "done.theSeries": "siri ini",
   "done.theBooking": "tempahan ini",
   "done.venue": "Pusat",

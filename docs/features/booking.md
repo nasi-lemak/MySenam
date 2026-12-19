@@ -2651,8 +2651,16 @@ so with *Try again*. Booked, the
 confirmation links to the booking's own My Booking link (*View my booking*;
 `POST /api/bookings` answers `link`) and says to keep that link: it, the link in
 the confirmation message, or the account the booking is on opens it later, and
-the code and phone number alone only find it ([S38](../roadmap/known-limitations.md#operations-and-security-s)).
-The confirmation's email and text message say the same (`msg.confirmedLink`,
+the code and phone number alone only find it ([S38](../roadmap/known-limitations.md#operations-and-security-s)),
+in those words: *Your code and phone number look the booking up, but cannot
+change or cancel it: only its link can.* Booked signed out on the customer's
+own phone (never at the counter), it also suggests an account, *Keep your
+bookings together*, linking to sign-up and back to My Booking
+(`/login?mode=register&next=/my-booking`): sign-up fills in the name and number
+this phone remembers ([signing up](../architecture/authentication.md#signing-up)) and My Booking
+then offers to add the booking to the account by its link
+([finding your booking](#finding-your-booking)).
+The confirmation's email and text message say the same of the link (`msg.confirmedLink`,
 `msg.seriesLink`); WhatsApp keeps the template Meta approved
 ([templates](../integrations/whatsapp-templates.md)). A weekly booking's calendar file
 holds every session, each with its code. Joined to a waiting list, a signed-in
