@@ -101,7 +101,8 @@ a hand-made API call.
   built), and the form fills in from its template. Make up to 20 at a time:
   *8 lanes* become Lane 1 to Lane 8, numbered on from any already there.
   Rates are per hour, or per person where the resource is priced that way.
-  The venue's cap on courts counts each one.
+  The venue's cap on courts counts each one not
+  [retired](venue-operations.md#retiring-a-court).
 - **Add your own activity** (managers): a name in at least English, a
   category and a model; the rest is optional, its picture included
   ([below](#pictures)). It belongs to the business

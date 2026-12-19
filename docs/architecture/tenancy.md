@@ -212,7 +212,9 @@ that venue as its first branch and the applicant as its manager.
   first one did — on the platform owner's approval, or on their own where the
   install sets `MYSENAM_AUTO_APPROVE_BRANCHES=on` and the branch's pin and
   address agree (see *Checking a venue is real*). A new branch may
-  [start from another's set-up](#starting-a-branch-from-another).
+  [start from another's set-up](#starting-a-branch-from-another), and one that
+  never went live or sold anything may be
+  [removed](../features/venue-operations.md#removing-a-branch-still-being-set-up).
 - **Credit, passes and memberships** bought at any branch work at every
   branch of that business, and nowhere else. A member pays each branch's
   member rate wherever they play, and is not sold a second membership at
@@ -293,7 +295,7 @@ ahead, holding unpaid and deposits, weekly series, guests, peak hours,
 cancellation, late shares, strikes and refunds, last-minute prices, the free
 hour for regulars, discount stacking, choosing a coach, asking for reviews);
 its hours from a later date (`venue_hours_changes`, in force and waiting);
-each court with every setting but its door code and unstaffed opening, with
+each court not [retired](../features/venue-operations.md#retiring-a-court) with every setting but its door code and unstaffed opening, with
 its activities at their rates, the courts it takes when booked, its rates and
 own hours from a later date (`court_changes`) and its booking rules; the
 venue's booking rules, sport rules, holidays still to come, the waiver in

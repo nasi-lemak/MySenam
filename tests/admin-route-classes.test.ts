@@ -128,6 +128,8 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "POST /api/admin/bookings/withdraw": "desk",
   "GET /api/admin/branches": "desk",
   "POST /api/admin/branches": "manager",
+  // Removing a branch still being set up (lib/branch-removal.ts): a business manager's or the platform owner's, checked inside too.
+  "DELETE /api/admin/branches": "manager",
   "GET /api/admin/businesses": "owner",
   "POST /api/admin/businesses": "owner",
   "GET /api/admin/calendar-feed": "desk",
@@ -182,6 +184,9 @@ const ROUTE_CLASS: Record<string, "manager" | "owner" | "desk" | "account"> = {
   "PUT /api/admin/court-fill": "manager",
   "GET /api/admin/court-links": "desk",
   "POST /api/admin/court-links": "manager",
+  // Retiring a court and bringing it back (ADR 0118); the desk reads the retired ones and what keeps one on sale.
+  "GET /api/admin/court-retirement": "desk",
+  "POST /api/admin/court-retirement": "manager",
   "POST /api/admin/courts": "manager",
   // The same rates on every court of a sport at once, as changing one court is (lib/court-batches.ts).
   "PATCH /api/admin/courts": "manager",

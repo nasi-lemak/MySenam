@@ -16,7 +16,7 @@ import type { AddressDetails } from "@/lib/venue-address";
 import type { StaffT } from "@/lib/staff-i18n";
 import type { ManagedVenue } from "./shared";
 import { useStaffT } from "./StaffLanguage";
-import { useAskText } from "@/components/ui/ConfirmDialog";
+import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
 
@@ -36,6 +36,8 @@ const pinText = (t: StaffT): PinPickerText => ({
 
 interface BranchRequest {
   id: number;
+  /** The branch it is for: a draft one may be removed (lib/branch-removal.ts). */
+  venueId: number | null;
   businessName: string;
   area: string;
   status: "draft" | "pending" | "approved" | "rejected";
@@ -78,6 +80,7 @@ export function BranchRequestPanel({
   const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, askConfirm] = useConfirm();
   useAnnounce(error);
   useAnnounce(notice);
 
@@ -88,6 +91,37 @@ export function BranchRequestPanel({
   useEffect(() => {
     void load();
   }, [load]);
+
+  /** Remove a branch still being set up that sold nothing (ADR 0118), after the site's own dialog naming it. */
+  async function removeDraft(r: BranchRequest) {
+    if (r.venueId === null) return;
+    setError(null);
+    setNotice(null);
+    const go = await askConfirm({
+      title: t("biz.rm.title", { name: r.businessName }),
+      body: t("biz.rm.body", { name: r.businessName }),
+      confirmLabel: t("biz.rm.remove"),
+      cancelLabel: t("c.neverMind"),
+      tone: "danger",
+    });
+    if (!go) return;
+    const res = await fetch(`/api/admin/branches?venueId=${r.venueId}`, { method: "DELETE" });
+    const data = await readJson(res);
+    if (!res.ok) {
+      if (data.code === "BRANCH_HOLDS") {
+        const holds = Object.entries((data.holds ?? {}) as Record<string, number>)
+          .map(([kind, n]) => t(`biz.rm.hold.${kind}` as "biz.rm.hold.bookings", { n }))
+          .join(", ");
+        return setError(t("biz.rm.holds", { name: r.businessName, holds }));
+      }
+      if (data.code === "BRANCH_LIVE") return setError(t("biz.rm.live", { name: r.businessName }));
+      if (data.code === "BRANCH_ONLY_ONE") return setError(t("biz.rm.onlyOne", { name: r.businessName }));
+      return setError(t.err(data, t("biz.doFailed")));
+    }
+    setNotice(t("biz.rm.removed", { name: r.businessName }));
+    await load();
+    onChange();
+  }
 
   function restoreOriginal() {
     if (!manualSnapshot) return;
@@ -135,6 +169,7 @@ export function BranchRequestPanel({
 
   return (
     <section>
+      {confirmDialog}
       <h2 className="text-lg font-bold">{t("biz.addBranch")}</h2>
       <p className="mt-1 text-sm text-slate-500">{t("biz.addBranchIntro", { business: businessName })}</p>
       <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4">
@@ -200,7 +235,19 @@ export function BranchRequestPanel({
             <li key={r.id}>
               <span className="font-medium">{r.businessName}</span> ({r.area}) ·{" "}
               {r.status === "draft" ? (
-                <span className="text-slate-600">{t("biz.settingUp")}</span>
+                <>
+                  <span className="text-slate-600">{t("biz.settingUp")}</span>
+                  {r.venueId !== null && (
+                    <button
+                      type="button"
+                      onClick={() => void removeDraft(r)}
+                      aria-label={t("biz.rm.removeFor", { name: r.businessName })}
+                      className="ml-2 min-h-11 rounded-md px-2 text-sm text-red-700 underline hover:bg-red-50"
+                    >
+                      {t("biz.rm.remove")}
+                    </button>
+                  )}
+                </>
               ) : r.status === "pending" ? (
                 <span className="text-amber-700">{t("biz.waiting")}</span>
               ) : r.status === "approved" ? (

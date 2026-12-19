@@ -183,6 +183,8 @@ interface CourtRow {
   peak_weekend_until_min?: number | null;
   lights_fee?: number | string | null;
   lights_from_min?: number | null;
+  /** When a manager took it off sale for good (migration 0614, lib/court-retirement.ts); null while on sale. */
+  retired_at?: string | null;
 }
 
 /** A court's rates and own hours set from later dates, as its row lists them (migration 0253). */
@@ -719,6 +721,7 @@ function toCourtAsStored(r: CourtRow): Court {
     noun: r.noun ?? null,
     heading: r.heading ?? null,
     ...courtPricingOf(r),
+    ...(r.retired_at ? { retiredAt: r.retired_at } : {}),
   };
 }
 
@@ -737,9 +740,14 @@ function courtPricingOf(r: CourtRow): Pick<Court, "ownPeak" | "lights"> {
   };
 }
 
-/** SQL: court `alias` can be booked for the activity bound to the `?`. */
+/** SQL: court `alias` is on sale, not retired (migration 0614, lib/court-retirement.ts). */
+export function onSaleSql(alias = "c"): string {
+  return `${alias}.retired_at IS NULL`;
+}
+
+/** SQL: court `alias` can be booked for the activity bound to the `?`: it offers it and is on sale. */
 function offersSql(alias = "c"): string {
-  return `EXISTS (SELECT 1 FROM court_activities ca WHERE ca.court_id = ${alias}.id AND ca.sport = ?)`;
+  return `${onSaleSql(alias)} AND EXISTS (SELECT 1 FROM court_activities ca WHERE ca.court_id = ${alias}.id AND ca.sport = ?)`;
 }
 
 /** The court a booking is on, as offered for what was booked. */
@@ -810,7 +818,8 @@ function toBooking(r: BookingRow): Booking {
 export async function listVenues(): Promise<(Venue & { courts: Court[] })[]> {
   const db = getDb();
   const venues = (await db.prepare("SELECT * FROM venues ORDER BY id").all() as VenueRow[]).map(toVenue);
-  const courts = (await db.prepare("SELECT * FROM courts ORDER BY id").all() as CourtRow[]).map(toCourt);
+  // Courts on sale: a retired court is read by its id alone (getCourt), for its history (lib/court-retirement.ts).
+  const courts = (await db.prepare("SELECT * FROM courts WHERE retired_at IS NULL ORDER BY id").all() as CourtRow[]).map(toCourt);
   return venues.map((v) => ({ ...v, courts: courts.filter((c) => c.venueId === v.id) }));
 }
 
@@ -823,7 +832,7 @@ export async function listVenuesByIds(ids: number[]): Promise<(Venue & { courts:
     toVenue
   );
   const courts = (
-    (await db.prepare(`SELECT * FROM courts WHERE venue_id IN (${list}) ORDER BY id`).all(...ids)) as CourtRow[]
+    (await db.prepare(`SELECT * FROM courts WHERE venue_id IN (${list}) AND retired_at IS NULL ORDER BY id`).all(...ids)) as CourtRow[]
   ).map(toCourt);
   return venues.map((v) => ({ ...v, courts: courts.filter((c) => c.venueId === v.id) }));
 }
@@ -831,7 +840,7 @@ export async function listVenuesByIds(ids: number[]): Promise<(Venue & { courts:
 /** The courts of these venues, at the rates in force today, in id order: one read for a page of cards (B148). */
 export async function courtsOfVenues(ids: number[]): Promise<Court[]> {
   if (ids.length === 0) return [];
-  return ((await getDb().prepare("SELECT * FROM courts WHERE venue_id = ANY(?::int[]) ORDER BY id").all(ids)) as CourtRow[]).map(toCourt);
+  return ((await getDb().prepare("SELECT * FROM courts WHERE venue_id = ANY(?::int[]) AND retired_at IS NULL ORDER BY id").all(ids)) as CourtRow[]).map(toCourt);
 }
 
 /** A venue's arrival record with each pin's submission origin, which `getVenue` leaves out (lib/venue-arrival.ts). */
@@ -845,8 +854,9 @@ export async function getVenue(id: number): Promise<(Venue & { courts: Court[] }
   const row = await db.prepare("SELECT * FROM venues WHERE id = ?").get(id) as VenueRow | undefined;
   if (!row) return null;
   const venue = toVenue(row);
+  // Its courts on sale; a retired one is read by its id (getCourt) and listed for staff by lib/court-retirement.ts.
   const courts = (
-    await db.prepare("SELECT * FROM courts WHERE venue_id = ? ORDER BY id").all(id) as CourtRow[]
+    await db.prepare("SELECT * FROM courts WHERE venue_id = ? AND retired_at IS NULL ORDER BY id").all(id) as CourtRow[]
   ).map(toCourt);
   return { ...venue, courts };
 }
@@ -1415,8 +1425,9 @@ export async function getAvailability(
   classRooms = false
 ): Promise<CourtAvailability[]> {
   const db = getDb();
+  // Courts on sale: a retired one is off the grid (lib/court-retirement.ts).
   let courts = (
-    await db.prepare("SELECT * FROM courts WHERE venue_id = ? ORDER BY id").all(venueId) as CourtRow[]
+    await db.prepare("SELECT * FROM courts WHERE venue_id = ? AND retired_at IS NULL ORDER BY id").all(venueId) as CourtRow[]
   ).map(toCourt);
   // A studio run as classes is booked through its classes, not the grid.
   if (!classRooms) courts = courts.filter((c) => !c.classesOnly);
@@ -1724,7 +1735,7 @@ function venueFilter(opts: {
   // nothing to book yet, rather than "0 courts" to somebody looking.
   const clauses: string[] = [
     listRule(opts.venueIds),
-    "EXISTS (SELECT 1 FROM courts c WHERE c.venue_id = v.id)",
+    "EXISTS (SELECT 1 FROM courts c WHERE c.venue_id = v.id AND c.retired_at IS NULL)",
   ];
   const params: (string | number)[] = [];
   if (opts.venueIds) {
@@ -1740,7 +1751,7 @@ function venueFilter(opts: {
   const features = (opts.courtFilters ?? []).map(courtFilterSql);
   if (opts.sport || features.length > 0) {
     clauses.push(
-      `EXISTS (SELECT 1 FROM courts c WHERE c.venue_id = v.id${opts.sport ? ` AND ${offersSql()}${opts.classesToo ? "" : " AND NOT c.classes_only"}` : ""}${features.map((f) => ` AND ${f}`).join("")})`
+      `EXISTS (SELECT 1 FROM courts c WHERE c.venue_id = v.id AND ${onSaleSql()}${opts.sport ? ` AND ${offersSql()}${opts.classesToo ? "" : " AND NOT c.classes_only"}` : ""}${features.map((f) => ` AND ${f}`).join("")})`
     );
     if (opts.sport) params.push(opts.sport);
   }
@@ -1806,7 +1817,7 @@ export async function listVenuePage(
   if (rows.length === 0) return { venues: [], total, page, pageSize };
   const courts = (
     (await db
-      .prepare(`SELECT * FROM courts WHERE venue_id IN (${rows.map(() => "?").join(",")}) ORDER BY id`)
+      .prepare(`SELECT * FROM courts WHERE venue_id IN (${rows.map(() => "?").join(",")}) AND retired_at IS NULL ORDER BY id`)
       .all(...rows.map((r) => r.id))) as CourtRow[]
   ).map(toCourt);
   return {
@@ -2602,6 +2613,7 @@ export async function quoteFor(input: {
 } & WhenInput): Promise<{ ok: true; span: Span; quote: Quote; allowed: true } | { ok: true; span: Span; quote: Quote; allowed: false; refusal: Refusal } | Refusal> {
   const found = await getCourt(input.courtId);
   if (!found) return refuse("COURT_NOT_FOUND");
+  if (found.retiredAt) return refuse("COURT_RETIRED", { court: found.name });
   if (input.sport !== undefined && !courtOffers(found, input.sport)) return refuse("SPORT_NOT_HERE", { sport: activityName(input.sport) });
   const court = courtFor(found, input.sport ?? found.sport);
   if (!isValidDateString(input.date)) return refuse("NO_HOURS");
@@ -2865,6 +2877,9 @@ export async function createBookingSeries(
 
   const found = await getCourt(courtId);
   if (!found) return refuse("COURT_NOT_FOUND");
+  // A retired court is off sale for good, on every path that books, the counter's too (lib/court-retirement.ts); the
+  // database refuses its claim as well, for a booking that read the court just before it was retired.
+  if (found.retiredAt) return refuse("COURT_RETIRED", { court: found.name });
   // The court as offered for what is being booked: its rules and rates for that.
   if (input.sport !== undefined && !courtOffers(found, input.sport)) return refuse("SPORT_NOT_HERE", { sport: activityName(input.sport) });
   const court = courtFor(found, input.sport ?? found.sport);
@@ -3739,7 +3754,7 @@ export interface AdminCourtSlots {
 /** The staff schedule's column width at a venue: the finest any of its courts' policies draws, never under 15 minutes. */
 export async function scheduleGrid(venueId: number): Promise<number> {
   const courts = (
-    (await getDb().prepare("SELECT * FROM courts WHERE venue_id = ? ORDER BY id").all(venueId)) as CourtRow[]
+    (await getDb().prepare("SELECT * FROM courts WHERE venue_id = ? AND retired_at IS NULL ORDER BY id").all(venueId)) as CourtRow[]
   ).map(toCourt);
   if (courts.length === 0) return 60;
   const policies = await policiesFor(courts);
@@ -3749,12 +3764,16 @@ export async function scheduleGrid(venueId: number): Promise<number> {
 /** The staff schedule of a venue on a date: columns for blocking, and every entry to the minute. */
 export async function getAdminSlots(venueId: number, date: string): Promise<AdminCourtSlots[]> {
   const db = getDb();
-  const courts = (
-    await db.prepare("SELECT * FROM courts WHERE venue_id = ? ORDER BY id").all(venueId) as CourtRow[]
-  ).map(toCourt);
-  if (courts.length === 0) return [];
   const hours = await venueHours(venueId, date);
   const { zone } = hours;
+  // A retired court is a column only on days before the one it was retired on, when what it held is still shown; it is
+  // retired with nothing on it from that day (lib/court-retirement.ts), so no cell of it is offered from then.
+  const courts = (
+    await db.prepare("SELECT * FROM courts WHERE venue_id = ? ORDER BY id").all(venueId) as CourtRow[]
+  )
+    .map(toCourt)
+    .filter((c) => !c.retiredAt || date < localDateOf(c.retiredAt, zone));
+  if (courts.length === 0) return [];
   // Hours for this date only for some courts (lib/date-hours.ts): the grid runs from the earliest opening to the latest
   // close, and each such day's courts are shown shut outside their own hours (a court's day, `courtDays`).
   const ownDay = ((await readDateHours([venueId], date)).get(venueId) ?? []).filter((h) => h.courtId !== null);
@@ -4563,6 +4582,7 @@ async function rescheduleBookingOnce(
   if (to.courtId !== undefined) {
     const chosen = await getCourt(to.courtId);
     if (!chosen) return refuse("COURT_NOT_FOUND");
+    if (chosen.retiredAt) return refuse("COURT_RETIRED", { court: chosen.name });
     if (chosen.venueId !== fromCourt.venueId)
       return { ok: false, error: "A booking can only move within the same venue." };
     if (!courtOffers(chosen, booking.sport))
@@ -8393,6 +8413,7 @@ export async function createClassSessions(input: {
 
   const court = await getCourt(courtId);
   if (!court) return refuse("COURT_NOT_FOUND");
+  if (court.retiredAt) return refuse("COURT_RETIRED", { court: court.name });
   if (!Number.isInteger(weeks) || weeks < 1 || weeks > MAX_CLASS_WEEKS)
     return { ok: false, error: `Weeks must be between 1 and ${MAX_CLASS_WEEKS}.` };
   const weekdaysWrong = weekdaysRefusal(date, input.weekdays);

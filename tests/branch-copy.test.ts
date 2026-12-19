@@ -250,6 +250,17 @@ describe("starting a branch from another's set-up", () => {
     if (!added.ok) throw new Error(added.error);
     expect(added.copied).toMatchObject({ courts: 3, skippedCourts: ["Climbing wall"] });
   });
+
+  it("leaves out a retired court: it is off sale, so the new branch does not start with it", async () => {
+    await getDb()
+      .prepare("INSERT INTO courts (venue_id, name, sport, off_peak_rate, peak_rate, retired_at) VALUES (?, 'Old Court', 'badminton', 10, 10, datetime('now'))")
+      .run(source);
+    const added = await addBranch(manager, { ...branch("Copy Three"), copyFrom: source });
+    if (!added.ok) throw new Error(added.error);
+    expect(added.copied).toMatchObject({ courts: 3 });
+    const names = (await getDb().prepare("SELECT name FROM courts WHERE venue_id = ?").all(added.venueId)) as { name: string }[];
+    expect(names.map((c) => c.name)).not.toContain("Old Court");
+  });
 });
 
 

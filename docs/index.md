@@ -46,7 +46,7 @@ where something new belongs, is in [documentation](development/documentation.md)
 | Open games, suggested games and players, invitations, private games, weekly games, community groups, Make It Happen and sessions proposed between two players, blocking and reporting | [Open games and matchmaking](features/matchmaking.md) |
 | Messages between players: the contexts a conversation can be in, adults who opted in, text with no contact details, limits, a digest of notices that never carry the message, blocking, reports, moderation by the venue that owns the context; supervised youth groups (minors, with a guardian's consent, supervisors, never private; guardians who disagree; a reported adult is not told; the interim safeguards pending legal review: the launch switch, recorded custody decisions, restrictions and reviews, evidence and legal holds) | [Messages between players](features/player-messages.md) |
 | Check-in, unstaffed hours, equipment hire, notes, waivers, hire enquiries, booking alerts | [Venue operations](features/venue-operations.md) |
-| Check-in, unstaffed hours, who supervises a session (rosters, qualifications), equipment hire, notes, waivers, hire enquiries, booking alerts | [Venue operations](features/venue-operations.md) |
+| Check-in, unstaffed hours, who supervises a session (rosters, qualifications), equipment hire, notes, waivers, hire enquiries, booking alerts, retiring a court, removing a branch still being set up | [Venue operations](features/venue-operations.md) |
 | The venue sales page (`/for-venues`), how MySenam fits a kind of venue (public), the adaptive setup journey, the personalised operating playbook, contextual help | [The venue guide](features/venue-guide.md) |
 | Search, favourite venues, next free times on cards, near me, facilities, getting here (arrival details and directions), sharing a search, photos, reviews, notices, SEO, installing as an app | [Discovery](features/discovery.md) |
 | Group plans: one link for a group's game, from a date poll to the booked court, calendar entries, the game and paying shares, and restarting on the same link (Save My Game) | [Group planning](features/group-planning.md) |
@@ -190,7 +190,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0114 The map's tiles come from one configuration, each with an origin-only referrer, and no test asks the provider for one](architecture/decisions/0114-map-tiles-from-one-configuration-with-an-origin-only-referrer.md) ·
 [0115 Changed benefits apply to an automatic renewal only after seven days' notice, and what decided each renewal is kept](architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md) ·
 [0116 The English customer phrases are in parts, each imported by the client modules that say it](architecture/decisions/0116-english-phrases-in-parts-imported-by-the-modules-that-say-them.md) ·
-[0117 Untested preview builds for staging, never for production](architecture/decisions/0117-preview-builds-for-staging.md)
+[0117 Untested preview builds for staging, never for production](architecture/decisions/0117-preview-builds-for-staging.md) ·
+[0118 A court is retired, not deleted, and only a branch that sold nothing is removed](architecture/decisions/0118-a-court-is-retired-not-deleted-and-only-a-branch-that-sold-nothing-is-removed.md)
 
 ## Integrations
 

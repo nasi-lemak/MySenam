@@ -99,6 +99,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "payment.dispute_reconciled": "Reconciled a payment dispute with the gateway",
   "court.created": "Added a court",
   "court.changed": "Changed a court",
+  "court.retired": "Retired a court: off sale for good, its bookings and history kept",
+  "court.brought_back": "Brought a retired court back on sale",
   "credit.changed": "Changed stored credit",
   "membership.sold": "Sold a membership",
   "membership.voided": "Voided a membership",
@@ -380,6 +382,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "rates.withdrawn": "Withdrew a court's rates set from a later date",
   // Round 9 (R9C): new branches and test bookings
   "venue.branch_added": "Added a branch, or started one from another branch's set-up",
+  "venue.branch_removed": "Removed a branch still being set up, which had never gone live or sold anything",
   "booking.test_cleared": "Cleared a test booking made before going live",
   "booking.test_kept": "Kept a booking made before going live as a real one",
   // Round 9 (R9E): a weekly series moved in one step, and counter money owed back after the venue cancelled

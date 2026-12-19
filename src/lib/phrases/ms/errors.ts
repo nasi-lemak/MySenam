@@ -55,6 +55,7 @@ const MS: Record<keyof typeof errors, string> = {
 
   // Penolakan yang boleh dilihat pelanggan.
   "err.COURT_NOT_FOUND": "Gelanggang tidak dijumpai.",
+  "err.COURT_RETIRED": "{court} tidak lagi boleh ditempah di sini. Sila pilih gelanggang lain.",
   "err.VENUE_NOT_FOUND": "Pusat tidak dijumpai.",
   "err.UNKNOWN_SPORT": "Sukan tidak dikenali.",
   "err.NO_SPORT_AT_VENUE": "Pusat itu tiada gelanggang {sport}.",

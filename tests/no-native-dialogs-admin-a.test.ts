@@ -28,6 +28,7 @@ const FILES = [
   "CoachesPanel",
   "ConcessionsEditor",
   "CountedGrid",
+  "CourtRetirement",
   "CounterSalesPanel",
   "CourtsTab",
   "CreditTab",

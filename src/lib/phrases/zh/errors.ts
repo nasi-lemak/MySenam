@@ -51,6 +51,7 @@ const ZH: Record<keyof typeof errors, string> = {
   "err.RENEW_NOT_YET": "此每周预订可从 {date} 起续订。",
   "err.RENEW_TOO_LATE": "此每周预订结束已久，无法续订。请重新进行每周预订。",
   "err.COURT_NOT_FOUND": "找不到该场地。",
+  "err.COURT_RETIRED": "{court} 已不再开放预订。请选择其他场地。",
   "err.VENUE_NOT_FOUND": "找不到该场馆。",
   "err.UNKNOWN_SPORT": "未知的运动项目。",
   "err.NO_SPORT_AT_VENUE": "该场馆没有 {sport} 场地。",

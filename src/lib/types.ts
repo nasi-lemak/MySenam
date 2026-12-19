@@ -223,6 +223,11 @@ export interface Court extends CourtFeatures {
   lights?: LightsFee | null;
   /** Its own hours set from a later date, soonest first (migration 0253, ADR 0027). */
   hoursChanges?: CourtHoursChange[];
+  /**
+   * When a manager took it off sale for good (migration 0614, ADR 0118); absent while on sale. A retired court is
+   * left out of every list of courts (`getVenue`, the grid, search) but read by its id, so its history keeps its name.
+   */
+  retiredAt?: string;
 }
 
 /** A court's own peak windows: each pair in minutes of the business day; null keeps the venue's. */

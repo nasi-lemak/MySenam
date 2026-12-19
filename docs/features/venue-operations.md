@@ -1,6 +1,6 @@
 # Running a venue day to day
 
-Authoritative for the desk's tools: check-in and crowd levels, unstaffed hours and door codes, equipment hire, notes on customers, waivers, private hire enquiries and booking alerts.
+Authoritative for the desk's tools: check-in and crowd levels, unstaffed hours and door codes, equipment hire, notes on customers, waivers, private hire enquiries and booking alerts; and for retiring a court and removing a branch still being set up.
 Status: [feature status](../product/feature-status.md#venue-operations).
 
 ## Check-in and live crowd levels
@@ -2124,3 +2124,58 @@ a save's result, closed days, the door's button),
 `tests/components/tournaments-tab.test.tsx` (the address, read-only
 settings), `tests/components/reports-weeks.test.tsx` (*new*, month names)
 and `tests/components/desk-sees-what-it-may.test.tsx`.
+
+## Retiring a court
+
+A court is never deleted: what it sold names it for as long as that is kept. A manager **retires** it instead, under *Courts &
+rates → Retire a court* ([ADR 0118](../architecture/decisions/0118-a-court-is-retired-not-deleted-and-only-a-branch-that-sold-nothing-is-removed.md),
+`src/lib/court-retirement.ts`, migration 0614, `POST /api/admin/court-retirement`).
+
+- **Confirmed in the site's own dialog**, naming the court. Managers only (`MANAGER_ONLY`); the front desk sees the section
+  read-only. Logged (`court.retired`, `court.brought_back`).
+- **Off sale from that moment.** It leaves the booking page and its grid, search and the venue's count of courts, the any-court
+  choice, the staff schedule from the day it was retired (days before it still show what it held), and every court picker on the
+  dashboard. Every path that books refuses it with *{court} is no longer booked here* (`COURT_RETIRED`, in the four customer
+  languages): online, at the counter, by the venue's API, a weekly series, a quote, a move onto it, a class or a class moved onto it.
+  The database refuses any new hold of its time for a customer as well, so a booking that read the court just before it was retired
+  is refused when it writes.
+- **Refused while anything depends on it.** A booking not yet over (a test booking too), a class session to come, time held for
+  somebody (a waiting-list offer, an application's slot, players being found for a game, a proposed new time), a tournament or
+  team-league match on it, an event still to run that lists it among its courts, a block an event put on it, or a link with another
+  court. The refusal lists each with its code or name and its date, up to 50; **nothing is cancelled or moved for it**: the manager
+  moves or cancels each through the day list, the class, the event or *Linked courts*, which tell the customers as they always do. A
+  block the venue put on it for itself (maintenance) does not keep it.
+- **Nothing is deleted.** Its past bookings, their receipts and credit notes, payments, reports, the sales journal and the activity
+  log keep its name; it is read by its id wherever something it sold is shown.
+- **Retired** lists the venue's retired courts for all staff, each with the day it was retired, and *Bring back* for a manager, which
+  puts it on sale again as it was, within the courts a venue may have itself.
+
+Tests: `tests/court-retirement.test.ts` (a booking still to come refuses it and stays as it was; off sale on every path and in the
+grid; the database refuses a claim written after; past bookings, receipts and reports keep its name; bringing it back restores sale;
+the desk is turned away).
+
+## Removing a branch still being set up
+
+A branch that has **never gone live and never sold anything** is only its business's set-up, and may be removed outright: *Venues &
+staff → Add a branch*, *Remove* beside a branch *being set up*, confirmed in the site's own dialog naming it
+([ADR 0118](../architecture/decisions/0118-a-court-is-retired-not-deleted-and-only-a-branch-that-sold-nothing-is-removed.md),
+`src/lib/branch-removal.ts`, `DELETE /api/admin/branches`).
+
+- **Who.** The business's manager, or the platform owner (through the route); not a branch's own manager, nor the front desk.
+  Logged under the business (`venue.branch_removed`), since the branch's own log goes with it.
+- **Which.** Never live (not published, no approved application, no close-down started), not the business's only branch (a business
+  that never goes live is cleared away by the [stale-draft purge](../product/marketplace.md#running-the-marketplace)), and holding nothing sold or
+  anybody's: no booking (but a cancelled test booking with no money taken and no customer's account, the set-up checklist's
+  trying-out), payment, receipt, pass, membership, entry or customers' details, nor a staff account based there, nor a promo
+  code of its own that has been used or is offered at another branch (removing the code would take that use's record or
+  the other branch's offer with it).
+- **What goes with it:** its courts, rates and rules, classes, events, photos, its draft application and its own activity log; the
+  database's foreign keys say what else, as for the stale-draft purge.
+- **Anything else is refused**, naming what it holds with counts. A branch that has gone live closes for good through a
+  [close-down](../product/marketplace.md#closing-a-venue-for-good), which settles what its customers hold.
+
+Tests: `tests/branch-removal.test.ts` (one started from another's set-up is removed, its source untouched, and logged; a paid
+booking, a pass sold, a standing booking or a customer's details refuse it; a live branch is pointed to the close-down; the only
+branch is kept; the desk, a branch manager and another business's manager are turned away; every foreign key into venues and courts
+is classified).
+

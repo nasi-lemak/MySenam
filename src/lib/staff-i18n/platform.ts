@@ -373,6 +373,22 @@ const en = {
   "vsc.ev.registerDone": "Application made",
   "vsc.sub.fit": "with a choice",
   "vsc.sub.plain": "without a choice",
+  "biz.rm.remove": "Remove",
+  "biz.rm.removeFor": "Remove {name}",
+  "biz.rm.title": "Remove {name}?",
+  "biz.rm.body": "{name} has never gone live, so it is removed with everything set up there: its courts, rates, rules, classes, photos and its own log. A branch that has sold anything or holds a customer's details is not removed. This cannot be undone.",
+  "biz.rm.removed": "{name} was removed. The business's log says so.",
+  "biz.rm.holds": "{name} is not removed: it holds {holds}.",
+  "biz.rm.live": "{name} has gone live, so it is not removed. A live branch closes for good through a close-down, which settles what its customers hold: ask for one under Close-down.",
+  "biz.rm.onlyOne": "{name} is the business's only branch, so it is not removed here.",
+  "biz.rm.hold.bookings": "bookings ({n})",
+  "biz.rm.hold.payments": "payments or receipts ({n})",
+  "biz.rm.hold.passes": "passes sold ({n})",
+  "biz.rm.hold.memberships": "memberships ({n})",
+  "biz.rm.hold.entries": "entries ({n})",
+  "biz.rm.hold.customers": "customers' details ({n})",
+  "biz.rm.hold.staff": "staff accounts based there ({n})",
+  "biz.rm.hold.promotions": "promo codes used, or offered at other branches ({n})",
 } satisfies Record<string, string>;
 
 export default en;

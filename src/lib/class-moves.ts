@@ -165,6 +165,8 @@ async function plan(classId: number, to: ClassMoveTo, scopeIn: unknown): Promise
     toCourt = await getCourt(to.courtId);
     // Another venue's court is not said to exist (nothing of it is named).
     if (!toCourt || toCourt.venueId !== chosen.venueId) return refuse("COURT_NOT_FOUND");
+    // A retired court takes nothing new (lib/court-retirement.ts).
+    if (toCourt.retiredAt) return refuse("COURT_RETIRED", { court: toCourt.name });
   }
 
   // The sessions: this one, or with the series from it on, or every one of the term not yet begun.
