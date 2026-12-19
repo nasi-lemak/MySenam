@@ -566,6 +566,12 @@ const ZH: Record<keyof typeof games, string> = {
   "who.men": "仅限男性",
   // Players invited to a game or a group by email: an invitation to accept, never a lookup of the address (gi7.)
   "err.PLAYER_INVITATION_INVALID": "此邀请无法使用。它可能已过期、已被使用或已被替换，或所发送的电子邮件地址与此账户的不同。请邀请人重新发送。",
+  "err.PLAYER_INVITATION_AGE": "请说明您是否年满18岁，然后才能接受此邀请。这是您自己的说法，不会被核实。",
+  "err.PLAYER_INVITATION_UNDER_18": "您已说明未满18岁，因此不能接受通过电子邮件发送的邀请。未满18岁的玩家只能由同一社区群组的成员邀请参加比赛：请申请加入一个群组，其成员之后可以从群组邀请您。",
+  "err.PLAYER_INVITATION_CONFIRM_EMAIL": "请先确认此账户的电子邮件地址：在登录页面使用“忘记密码？”让我们向该地址发送链接，然后再次打开此邀请。",
+  "gi7.age.ask": "接受之前：您是否年满18岁？这是您自己的说法，不会被核实，并会保存在您的偏好设置中。说明这一点并不会让其他玩家找到或邀请您。",
+  "gi7.age.error": "无法保存。请重试。",
+  "gi7.confirmLink": "发送链接以确认您的电子邮件",
   "gi7.invitedEmail": "已通过电子邮件邀请，尚未接受",
   "gi7.title": "打球邀请",
   "gi7.intro": "接受后，即表示您接受所邀请的球局或群组。请用接收此邀请的电子邮件地址所对应的账户登录。",

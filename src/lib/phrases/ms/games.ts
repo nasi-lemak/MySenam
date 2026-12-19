@@ -566,6 +566,12 @@ const MS: Record<keyof typeof games, string> = {
   "who.men": "Lelaki sahaja",
   // Players invited to a game or a group by email: an invitation to accept, never a lookup of the address (gi7.)
   "err.PLAYER_INVITATION_INVALID": "Jemputan ini tidak boleh digunakan. Ia mungkin telah tamat tempoh, telah digunakan atau diganti, atau dihantar ke alamat e-mel selain akaun ini. Minta orang yang menjemput anda menghantarnya semula.",
+  "err.PLAYER_INVITATION_AGE": "Nyatakan sama ada anda berumur 18 tahun ke atas untuk menerima jemputan ini. Ia kata-kata anda sendiri, tidak disemak.",
+  "err.PLAYER_INVITATION_UNDER_18": "Anda telah menyatakan bahawa anda berumur bawah 18 tahun, jadi anda tidak boleh menerima jemputan yang dihantar melalui e-mel. Pemain bawah 18 tahun hanya dijemput ke permainan oleh seseorang dalam kumpulan komuniti yang sama: minta untuk menyertai kumpulan, dan ahlinya boleh menjemput anda dari situ.",
+  "err.PLAYER_INVITATION_CONFIRM_EMAIL": "Sahkan alamat e-mel akaun ini dahulu: gunakan \"Lupa kata laluan?\" di halaman log masuk untuk menerima pautan ke alamat itu, kemudian buka jemputan ini semula.",
+  "gi7.age.ask": "Sebelum anda menerima: adakah anda berumur 18 tahun ke atas? Ia kata-kata anda sendiri, tidak disemak, dan disimpan bersama pilihan anda. Menyatakannya tidak membolehkan pemain lain mencari atau menjemput anda.",
+  "gi7.age.error": "Tidak dapat menyimpannya. Cuba lagi.",
+  "gi7.confirmLink": "Hantar pautan untuk mengesahkan e-mel anda",
   "gi7.invitedEmail": "Dijemput melalui e-mel, belum diterima",
   "gi7.title": "Jemputan bermain",
   "gi7.intro": "Menerima jemputan ini bermakna anda menyahut jemputan ke permainan atau kumpulan yang dihantar kepada anda. Log masuk dengan akaun yang menggunakan alamat e-mel yang menerima jemputan ini.",

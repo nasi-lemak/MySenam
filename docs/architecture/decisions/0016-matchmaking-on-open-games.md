@@ -31,7 +31,10 @@
     first name, a level and a distance band, never a point, a phone number,
     an email or a calendar. Somebody under 18, or who has not said, is never
     suggested and can be invited only by a fellow member of a community group,
-    whose membership both sides agreed to.
+    whose membership both sides agreed to. A declared adult accepting an
+    invitation emailed to their own confirmed address has agreed to that one
+    sender, for that one game or group, and to nobody else
+    ([ADR 0119](0119-accepting-an-invitation-sent-to-your-own-address-is-agreement.md)).
   - **No new money.** Shares are paid to the venue as before; nothing is
     charged because players match, nothing moves between players, and there
     is no wallet. A freed place is held for the next in line, never filled

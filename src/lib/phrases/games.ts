@@ -572,6 +572,12 @@ export default english({
   "who.men": "Men only",
   // Players invited to a game or a group by email: an invitation to accept, never a lookup of the address (gi7.)
   "err.PLAYER_INVITATION_INVALID": "This invitation cannot be used. It may have run out, been used or replaced, or been sent to another email address than this account's. Ask whoever invited you to send it again.",
+  "err.PLAYER_INVITATION_AGE": "Say whether you are 18 or over to accept this invitation. It is your word, not checked.",
+  "err.PLAYER_INVITATION_UNDER_18": "You have said you are under 18, so you cannot take up an invitation sent by email. Players under 18 are invited to games only by somebody in a community group with them: ask to join a group, and its members can invite you from there.",
+  "err.PLAYER_INVITATION_CONFIRM_EMAIL": "Confirm this account's email address first: use Forgot your password? on the sign-in page to have a link sent to it, then open this invitation again.",
+  "gi7.age.ask": "Before you accept: are you 18 or over? It is your word, not checked, and it is saved with your preferences. Saying so does not let other players find you or invite you.",
+  "gi7.age.error": "Could not save that. Try again.",
+  "gi7.confirmLink": "Have a link sent to confirm your email",
   "gi7.invitedEmail": "Invited by email, not yet accepted",
   "gi7.title": "Invitation to play",
   "gi7.intro": "Accepting takes up the invitation to the game or group it was sent for. Sign in with the account that uses the email address the invitation was sent to.",

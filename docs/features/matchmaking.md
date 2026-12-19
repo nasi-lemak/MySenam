@@ -332,14 +332,15 @@ player and one friend, never a group (`joinWithFriend` in `src/lib/games.ts`,
   the friend accepts on their own and pays any share themselves, to the venue,
   as any player does. The game's rule on who may join, adults only, blocks
   and a phone number are checked for the friend when they accept, as for any
-  invitation, and so is who may be invited, except that a declared adult who
-  accepts a declared adult's invitation sent to their own address has agreed
-  to that one (B175; the owner's decision of 15 December 2026): it changes
-  nothing of whether they can be found or invited otherwise. A child is invited only within a community group both
+  invitation, and so is who may be invited, by the one rule for
+  [invitations by email](#invitations-links-and-private-games): a declared adult
+  accepting at their own confirmed address has agreed to it
+  ([ADR 0119](../architecture/decisions/0119-accepting-an-invitation-sent-to-your-own-address-is-agreement.md)),
+  which changes nothing of whether they can be found or invited otherwise. A child is invited only within a community group both
   belong to. An acceptance the rules refuse ends the invitation and passes
-  the kept place on at once, and the player is not told why (B176); a phone
-  number still to check, or a move of the game being decided, leaves it to
-  try again.
+  the kept place on at once (B176); an age still to say, an address still to
+  confirm, a phone number still to check, or a move of the game being
+  decided, leaves it to try again.
 - **Where the host lets everybody in**, the player is in at once and the
   friend's place is kept with theirs: it counts as taken until the friend
   accepts (they are then in, the place being theirs), turns it down (*I can't
@@ -905,9 +906,28 @@ account, nothing about opting in. Accepting is taking up the invitation, as
 with one by name: in, if the host invited (or lets everybody in) and there is
 room; a request where another player invited and the host decides; the
 waiting list if the game is full and has one. A game full without a waiting
-list leaves the link to use if a place frees. Who may be invited is checked on
-acceptance, by the rules above, and a link they do not allow gets the same
-answer as one that is used, replaced, run out or another address's.
+list leaves the link to use if a place frees.
+
+**Who may accept** is checked on acceptance
+([ADR 0119](../architecture/decisions/0119-accepting-an-invitation-sent-to-your-own-address-is-agreement.md)):
+anybody the rules above let the inviter invite, and a declared adult accepting
+at their own address, which the account has confirmed. That acceptance is their
+agreement with that one sender for that one game or group: it needs no *Let any
+host invite me*, changes none of their settings, and makes them findable or
+invitable by nobody else. The page answers the invitation's own recipient with
+what they can do: an account that has not said whether it is 18 or over is
+asked on the page before accepting (*18 or over* or *Under 18*, saved with
+their preferences as declared, never checked; `PLAYER_INVITATION_AGE`); an
+address not confirmed is sent to *Forgot your password?* for a link and back
+(`PLAYER_INVITATION_CONFIRM_EMAIL`); and somebody who has said they are under
+18 is told they are invited only through a community group, whose members can
+invite them (`PLAYER_INVITATION_UNDER_18`). Each of those keeps the invitation
+but the last. Anything else, another address's link and a block included, gets
+the same answer as one that is used, replaced or run out
+(`404 PLAYER_INVITATION_INVALID`). The same holds for an invitation to a group
+by email (`src/lib/player-invitations.ts` `ownAddressRefusal`,
+`src/app/player-invitation/page.tsx`; `tests/player-invitations.test.ts`,
+`tests/components/player-invitation-page.test.tsx`).
 
 **Withdrawing an invitation by email.** Until it is accepted, the host, or
 the player who sent it, can withdraw it (*Withdraw invitation* beside

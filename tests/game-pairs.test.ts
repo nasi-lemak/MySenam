@@ -319,6 +319,10 @@ describe("the rules on who may play apply to the friend", () => {
     const stranger = await person({ adult: true });
     expect(await joinWithFriendReviewed(me, a.game.id, stranger.email)).toMatchObject({ ok: true });
     const before = await getDb().prepare("SELECT discoverable, invitable FROM player_profiles WHERE user_id = ?").get(stranger.id);
+    // Their own yes counts only at an address the account has confirmed (ADR 0119); until then it is kept for them.
+    expect(await acceptPlayerInvitation(stranger, await tokenFor(stranger.email))).toMatchObject({ ok: false, code: "PLAYER_INVITATION_CONFIRM_EMAIL" });
+    expect(await places(a.game.id)).toMatchObject({ joined: 1, held: 1 });
+    await getDb().prepare("UPDATE users SET email_confirmed_at = datetime('now') WHERE id = ?").run(stranger.id);
     expect(await acceptPlayerInvitation(stranger, await tokenFor(stranger.email))).toMatchObject({ ok: true, status: "accepted" });
     expect(await getDb().prepare("SELECT discoverable, invitable FROM player_profiles WHERE user_id = ?").get(stranger.id)).toEqual(before);
     expect(await places(a.game.id)).toMatchObject({ joined: 2, held: 0 });
@@ -348,7 +352,8 @@ describe("the rules on who may play apply to the friend", () => {
     const me = await person({ adult: true });
     const child = await person({ adult: false });
     expect(await joinWithFriendReviewed(me, game.id, child.email)).toMatchObject({ ok: true });
-    expect(await acceptPlayerInvitation(child, await tokenFor(child.email))).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
+    // Refused, with what a child can do (ADR 0119), and the kept place passed on.
+    expect(await acceptPlayerInvitation(child, await tokenFor(child.email))).toMatchObject({ ok: false, code: "PLAYER_INVITATION_UNDER_18" });
     expect(await places(game.id)).toMatchObject({ joined: 1, held: 0 });
     await leaveReviewed(me.id, game.id);
 

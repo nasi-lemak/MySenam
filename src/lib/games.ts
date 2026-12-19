@@ -15,7 +15,7 @@ import type { ErrorCode, T } from "./i18n";
 import { addDays, formatHour, isPastSlot, slotStartsAt, todayISO } from "./time";
 import type { Near } from "./store";
 import { isWho, whoRefusal, type Who } from "./who";
-import type { Sport } from "./types";
+import type { Refusal, Sport } from "./types";
 import { COUNTER_METHODS } from "./types";
 import { money, region, momentText } from "./region";
 import { paidGamePolicyRefusal } from "./game-payment-policy";
@@ -40,6 +40,8 @@ import {
   newInvitationToken,
   openEmailInvitationCount,
   openEmailInvitations,
+  ageToDeclare,
+  ownAddressRefusal,
   tellInvitationWithdrawn,
   withdrawPlayerInvitation,
   type EmailInvitation,
@@ -1787,26 +1789,45 @@ async function invitationGameTerms(game: OpenGame, invitation: InvitationRow): P
 /** Read-only invitation preview. Token/address verification is done by usableInvitation before calling.
  * Repeat the invitation visibility and player-safety checks; never consume or release a place on preview.
  */
-export async function previewGameInvitation(user: { id: number }, invitation: InvitationRow): Promise<GameInvitationPreview | null> {
+export async function previewGameInvitation(user: { id: number }, invitation: InvitationRow): Promise<GameInvitationPreview | (Refusal & { status?: number })> {
   const gameId = invitation.gameId!;
   const game = await gameById(gameId);
-  if (!game || game.status !== "open" || game.hostId === user.id || isPastSlot(game.date, game.startHour, game.timeZone)) return null;
+  if (!game || game.status !== "open" || game.hostId === user.id || isPastSlot(game.date, game.startHour, game.timeZone)) return invitationInvalid();
   const pairLead = invitation.pairPlayerId ?? null;
   const byHost = game.hostId === invitation.invitedBy;
   const inviter = await myPlace(invitation.invitedBy, gameId);
   if (pairLead !== null) {
-    if (game.visibility === "private" || !["accepted", "requested"].includes(inviter?.status ?? "")) return null;
+    if (game.visibility === "private" || !["accepted", "requested"].includes(inviter?.status ?? "")) return invitationInvalid();
     const lead = await getDb().prepare("SELECT 1 FROM open_game_players WHERE id = ? AND game_id = ? AND user_id = ? AND status IN ('accepted','requested')").get(pairLead, gameId, invitation.invitedBy);
-    if (!lead) return null;
-  } else if (!byHost && (game.visibility === "private" || inviter?.status !== "accepted")) return null;
-  const pairConsent = pairLead !== null && user.id !== invitation.invitedBy
-    && (await declaredAdult(user.id)) === true && (await declaredAdult(invitation.invitedBy)) === true
-    && !(await blockedBetween(invitation.invitedBy, user.id));
-  if ((!pairConsent && !(await mayInvite(invitation.invitedBy, user.id))) || (await blockedInGame(user.id, gameId))) return null;
-  if (game.adultsOnly && (await declaredAdult(user.id)) !== true) return null;
+    if (!lead) return invitationInvalid();
+  } else if (!byHost && (game.visibility === "private" || inviter?.status !== "accepted")) return invitationInvalid();
+  const notYet = await gameInvitationRefusal(user.id, invitation.invitedBy, game);
+  if (notYet) return notYet;
   const existing = await myPlace(user.id, gameId);
-  if (!byHost && (existing?.status === "declined" || existing?.status === "removed")) return null;
+  if (!byHost && (existing?.status === "declined" || existing?.status === "removed")) return invitationInvalid();
   return invitationGameTerms(game, invitation);
+}
+
+/**
+ * Why this account cannot accept this emailed invitation to a game now, or null. The inviter may invite them by the
+ * rules on who may be invited (mayInvite), or they accept at their own confirmed address as a declared adult, their
+ * agreement with that one inviter for this one game (ADR 0119; ownAddressRefusal, whose refusal says what they can do:
+ * say their age, confirm their address, or, under 18, be invited through a group). Never across a block in the game,
+ * which is the one answer every unusable invitation gets. An adults-only game asks somebody who has not said their age
+ * for it, and refuses anybody else not a declared adult in those same words.
+ */
+async function gameInvitationRefusal(userId: number, invitedBy: number, game: OpenGame): Promise<(Refusal & { status?: number }) | null> {
+  if (await blockedInGame(userId, game.id)) return invitationInvalid();
+  if (!(await mayInvite(invitedBy, userId))) {
+    const refused = await ownAddressRefusal(userId, invitedBy);
+    if (refused) return refused;
+  }
+  if (game.adultsOnly) {
+    const adult = await declaredAdult(userId);
+    if (adult === null) return ageToDeclare();
+    if (adult !== true) return invitationInvalid();
+  }
+  return null;
 }
 
 export async function acceptGameInvitation(user: { id: number; phone: string }, invitation: InvitationRow, expectedTerms?: unknown): Promise<PlayerAcceptResult> {
@@ -1840,13 +1861,12 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
     if (pairLead !== null) {
       if (game.visibility === "private" || !["accepted", "requested"].includes((await myPlace(invitation.invitedBy, gameId))?.status ?? "")) return refuseAcceptance();
     } else if (!byHost && (game.visibility === "private" || (await myPlace(invitation.invitedBy, gameId))?.status !== "accepted")) return { refused: invitationInvalid() };
-    // B175: a declared adult's own yes to a specific adult friend's email is consent to
-    // this invitation only, not a change to discoverability or consent to future invitations.
-    const pairConsent = pairLead !== null && user.id !== invitation.invitedBy
-      && (await declaredAdult(user.id)) === true && (await declaredAdult(invitation.invitedBy)) === true
-      && !(await blockedBetween(invitation.invitedBy, user.id));
-    if ((!pairConsent && !(await mayInvite(invitation.invitedBy, user.id))) || (await blockedInGame(user.id, gameId))) return refuseAcceptance();
-    if (game.adultsOnly && (await declaredAdult(user.id)) !== true) return refuseAcceptance();
+    // ADR 0119: a declared adult's own yes to an invitation sent to their own confirmed address is consent to this
+    // invitation only, never a change to whether they can be found or invited by anybody else.
+    const notYet = await gameInvitationRefusal(user.id, invitation.invitedBy, game);
+    // An age to say or an address to confirm is a step the invitee can take: the invitation (and a friend's kept place) stays for it.
+    if (notYet && (notYet.code === "PLAYER_INVITATION_AGE" || notYet.code === "PLAYER_INVITATION_CONFIRM_EMAIL")) return { refused: notYet };
+    if (notYet) return refuseAcceptance(notYet);
     // Phone verification is an intermediate step the customer can complete; keep the invitation for retry.
     const noPhone = await (await import("./phone-check")).phoneRefusal(user.id);
     if (noPhone) return { refused: { ...noPhone, status: 403 } };

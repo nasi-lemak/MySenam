@@ -16,7 +16,8 @@ type Accepted = { kind: "game"; gameId: number; status: string } | { kind: "grou
  * somebody signed out is sent to sign in, or to make an account, and comes
  * back here. Accepting waits for a deliberate tap. A friend asked to join a
  * game with somebody (`&friend=1`, lib/games.ts joinWithFriend) can also turn
- * it down, which passes on the place kept for them.
+ * it down, which passes on the place kept for them. An account that has not
+ * said whether it is 18 or over is asked here, before accepting (ADR 0119).
  */
 export default function PlayerInvitationPage() {
   const t = useT();
@@ -29,6 +30,9 @@ export default function PlayerInvitationPage() {
   const [declined, setDeclined] = useState(false);
   const [preview, setPreview] = useState<PlayerInvitationPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  // What accepting needs first, by the refusal's code (ADR 0119): their age, asked here; or their address confirmed.
+  const [needs, setNeeds] = useState<"age" | "confirmEmail" | null>(null);
+  const [ageError, setAgeError] = useState(false);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -46,11 +50,13 @@ export default function PlayerInvitationPage() {
     let live = true;
     setPreview(null);
     setPreviewError(null);
+    setNeeds(null);
     void fetch("/api/player-invitations", {
       method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, preview: true }),
     }).then(async res => {
       const data = await readJson(res);
+      if (live) setNeeds(needsFor(data?.code));
       if (!res.ok || !data.preview) throw new Error(translateError(t, data) || t("gi7.paymentPreview.loadError"));
       if (live) setPreview(data.preview as PlayerInvitationPreview);
     }).catch(err => { if (live) setPreviewError(err instanceof Error ? err.message : t("gi7.paymentPreview.loadError")); });
@@ -69,7 +75,7 @@ export default function PlayerInvitationPage() {
       });
       const data = await readJson(res);
       if (!res.ok) {
-        if (data.code === "GAME_INVITATION_TERMS_CHANGED") {
+        if (data.code === "GAME_INVITATION_TERMS_CHANGED" || needsFor(data.code)) {
           setPreview(null);
           setRevision(n => n + 1);
         }
@@ -79,6 +85,21 @@ export default function PlayerInvitationPage() {
       else setDone(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("err.PLAYER_INVITATION_INVALID"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Their age, as they declare it (recorded as declared, never checked, as the preferences page records it), then the invitation read again. */
+  async function declareAge(adult: boolean) {
+    setBusy(true);
+    setAgeError(false);
+    try {
+      const res = await fetch("/api/my/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ adult }) });
+      if (!res.ok) throw new Error();
+      setRevision(n => n + 1);
+    } catch {
+      setAgeError(true);
     } finally {
       setBusy(false);
     }
@@ -130,19 +151,31 @@ export default function PlayerInvitationPage() {
               )}
             </section>
           )}
-          {previewError && (
+          {needs === "age" ? (
+            <fieldset className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm" data-testid="invitation-age">
+              <legend className="sr-only">{t("prefs.age")}</legend>
+              <p>{t("gi7.age.ask")}</p>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" disabled={busy} onClick={() => void declareAge(true)} className="min-h-11 rounded-lg border border-brand-300 px-4 font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50">{t("prefs.age.adult")}</button>
+                <button type="button" disabled={busy} onClick={() => void declareAge(false)} className="min-h-11 rounded-lg border border-slate-300 px-4 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{t("prefs.age.minor")}</button>
+              </div>
+              {ageError && <p role="alert" className="text-red-600">{t("gi7.age.error")}</p>}
+            </fieldset>
+          ) : previewError && (
             <div role="alert" className="space-y-2 text-sm text-red-600">
               <p>{previewError}</p>
-              <button type="button" className="underline" onClick={() => setRevision(n => n + 1)}>{t("gi7.paymentPreview.retry")}</button>
+              {needs === "confirmEmail"
+                ? <a href={`/forgot-password?next=${encodeURIComponent(back)}`} className="underline">{t("gi7.confirmLink")}</a>
+                : <button type="button" className="underline" onClick={() => setRevision(n => n + 1)}>{t("gi7.paymentPreview.retry")}</button>}
             </div>
           )}
-          <button
+          {needs !== "age" && <button
             onClick={() => void accept()}
             disabled={busy || !preview}
             className="w-full rounded-lg bg-brand-600 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {busy ? t("gi7.accepting") : t("gi7.accept")}
-          </button>
+          </button>}
           {friend && (
             <button
               onClick={() => void accept(true)}
@@ -174,4 +207,9 @@ export default function PlayerInvitationPage() {
       )}
     </div>
   );
+}
+
+/** What the account the invitation was sent to can do before accepting, from the refusal's code (ADR 0119). */
+function needsFor(code: unknown): "age" | "confirmEmail" | null {
+  return code === "PLAYER_INVITATION_AGE" ? "age" : code === "PLAYER_INVITATION_CONFIRM_EMAIL" ? "confirmEmail" : null;
 }

@@ -4,6 +4,7 @@ import { getDb, withTransaction } from "./db";
 import { errorText, translator, type ErrorCode, type Locale, type Phrase, type Vars } from "./i18n";
 import { abandonUnsent, accountLocale, drainOutbox, enqueue } from "./outbox";
 import { keyedHash } from "./secrets";
+import { blockedBetween } from "./player-safety";
 import type { Refusal } from "./types";
 
 /**
@@ -48,6 +49,32 @@ function refuse(code: ErrorCode, status?: number): Refusal & { status?: number }
 
 /** Every invitation that cannot be used, for whatever reason, is refused in these words. */
 export const invitationInvalid = () => refuse("PLAYER_INVITATION_INVALID", 404);
+
+/** The invitee has not said whether they are 18 or over: the invitation page asks, and they accept after. */
+export const ageToDeclare = () => refuse("PLAYER_INVITATION_AGE", 409);
+
+/**
+ * Accepting an invitation emailed to this account's own address is the account holder's agreement with that one
+ * sender, for that one game or group (ADR 0119): the address must be one the account has confirmed
+ * (`email_confirmed_at`: proved by a link emailed to it, by Google, or by a password reset), and they must have
+ * declared they are 18 or over. It makes nobody findable or invitable by anybody else and changes no setting of theirs.
+ *
+ * Null when that agreement stands. Otherwise the refusal that says what they can do: say their age (asked on the
+ * invitation page, recorded as declared), confirm their address, or, declared under 18, be invited through a group
+ * both sides agreed to. A block between them gets the one answer every unusable invitation gets, so nobody learns of
+ * it. Only ever called for the account usableInvitation matched, so nothing here is told to anybody else.
+ */
+export async function ownAddressRefusal(userId: number, invitedBy: number): Promise<(Refusal & { status?: number }) | null> {
+  if (userId === invitedBy || (await blockedBetween(invitedBy, userId))) return invitationInvalid();
+  const who = (await getDb()
+    .prepare("SELECT u.email_confirmed_at IS NOT NULL AS confirmed, p.adult FROM users u LEFT JOIN player_profiles p ON p.user_id = u.id WHERE u.id = ?")
+    .get(userId)) as { confirmed: boolean; adult: number | null } | undefined;
+  if (!who) return invitationInvalid();
+  if (who.adult === null || who.adult === undefined) return ageToDeclare();
+  if (who.adult !== 1) return refuse("PLAYER_INVITATION_UNDER_18", 403);
+  if (!who.confirmed) return refuse("PLAYER_INVITATION_CONFIRM_EMAIL", 403);
+  return null;
+}
 
 /**
  * The address as typed, trimmed, if it has the shape of one; otherwise a
@@ -220,13 +247,18 @@ export interface GameInvitationPreview {
 
 export type PlayerInvitationPreview = GameInvitationPreview | { kind: "group" };
 
-/** Preview is read-only and only available to the account matching a live token. */
-export async function previewPlayerInvitation(user: { id: number; email: string }, token: unknown): Promise<PlayerInvitationPreview | null> {
+/**
+ * Preview is read-only and only available to the account matching a live token: what accepting would take, or the
+ * refusal accepting would give now (an age to declare, an address to confirm, under 18), so the page can ask for
+ * what is missing before the tap. Anything else that cannot be used is the one PLAYER_INVITATION_INVALID.
+ */
+export async function previewPlayerInvitation(user: { id: number; email: string }, token: unknown): Promise<PlayerInvitationPreview | (Refusal & { status?: number })> {
   const invitation = await usableInvitation(user, token);
-  if (!invitation) return null;
+  if (!invitation) return invitationInvalid();
   if (invitation.gameId !== null) return (await import("./games")).previewGameInvitation(user, invitation);
-  // No group identity or roster is disclosed. The existing acceptance path checks membership eligibility.
-  return { kind: "group" };
+  // No group identity or roster is disclosed; acceptance checks the group itself again under its lock.
+  const refused = await (await import("./groups")).groupInvitationRefusal(user.id, invitation);
+  return refused ?? { kind: "group" };
 }
 
 export type PlayerAcceptResult =

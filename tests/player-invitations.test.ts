@@ -15,7 +15,7 @@ import { decide, gameForViewer, gamePlayers, INVITES_PER_DAY, inviteByEmail, inv
 import { createGroup, decideMember, groupView, inviteToGroup, joinGroup } from "../src/lib/groups";
 import { acceptPlayerInvitation } from "../src/lib/player-invitations";
 import { blockPlayer } from "../src/lib/player-safety";
-import { saveProfile } from "../src/lib/player-profiles";
+import { playerProfile, saveProfile } from "../src/lib/player-profiles";
 import { resetRateLimits } from "../src/lib/rate-limit";
 import { createBooking, listVenues } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
@@ -323,18 +323,23 @@ describe("inviting to a game by email", () => {
     expect(await getDb().prepare("SELECT 1 FROM group_members WHERE user_id = ?").get(willing.id)).toBeUndefined();
   });
 
-  it("applies the rules on who may be invited when it is accepted, and refuses in the same words as no invitation", async () => {
+  it("applies the rules on who may be invited when it is accepted, and says what the invitee can do (ADR 0119)", async () => {
     const { host, game } = await hostGame({ spots: 6 });
+    // An address the account never confirmed: the invitation is not taken as agreement (ADR 0119).
     const stranger = await person({ adult: true });
     const minor = await person({ adult: false });
     const unsaid = await person();
     const nope = await accept(stranger, "y".repeat(32));
     const nopeBody = await nope.json();
-    for (const who of [stranger, minor, unsaid]) {
+    for (const [who, status, code] of [
+      [stranger, 403, "PLAYER_INVITATION_CONFIRM_EMAIL"],
+      [minor, 403, "PLAYER_INVITATION_UNDER_18"],
+      [unsaid, 409, "PLAYER_INVITATION_AGE"],
+    ] as const) {
       await inviteByEmail(host.id, game.id, who.email);
       const res = await accept(who, await tokenFor(who.email));
-      expect(res.status).toBe(404);
-      expect(await res.json()).toEqual(nopeBody);
+      expect(res.status).toBe(status);
+      expect(await res.json()).toMatchObject({ code });
       expect(await statusOf(game.id, who.id)).toBeUndefined();
     }
 
@@ -449,7 +454,7 @@ describe("inviting to a group by email", () => {
     expect(await groupView(id, willing.id)).toBeNull();
   });
 
-  it("makes a declared adult who opted in a member on accepting, and refuses anybody else in the same words as no invitation", async () => {
+  it("makes a declared adult who opted in a member on accepting, and tells anybody else what they can do", async () => {
     const organiser = await person({ adult: true });
     const made = await createGroup(organiser.id, { name: "Wednesday gi7", sport, capacity: 3 });
     if (!made.ok) throw new Error(made.error);
@@ -457,12 +462,11 @@ describe("inviting to a group by email", () => {
     const willing = await person({ adult: true, invitable: true });
     const stranger = await person({ adult: true });
     const minor = await person({ adult: false, invitable: false });
-    const nopeBody = await (await accept(stranger, "z".repeat(32))).json();
-    for (const who of [stranger, minor]) {
+    for (const [who, code] of [[stranger, "PLAYER_INVITATION_CONFIRM_EMAIL"], [minor, "PLAYER_INVITATION_UNDER_18"]] as const) {
       await inviteToGroup(organiser.id, id, who.email);
       const res = await accept(who, await tokenFor(who.email));
-      expect(res.status).toBe(404);
-      expect(await res.json()).toEqual(nopeBody);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ code });
       expect(await memberOf(id, who.id)).toBeUndefined();
     }
     expect(await invitesToday(organiser.id)).toBe(2);
@@ -492,5 +496,119 @@ describe("inviting to a group by email", () => {
     expect(await full.json()).toMatchObject({ error: "That group is full." });
     expect(await memberOf(id, b.id)).toBeUndefined();
     expect((await groupView(id, organiser.id))?.emailInvites).toHaveLength(1);
+  });
+});
+
+/**
+ * ADR 0119: an invitation emailed to the account's own confirmed address, accepted by its holder, is their agreement
+ * with that one sender for that one game or group: no "Let any host invite me" needed, nothing about it changed, and
+ * nobody else's link works. A player who has not said their age is asked for it; one under 18 is still invited only
+ * through a group both sides agreed to.
+ */
+describe("accepting an invitation sent to your own address", () => {
+  const review = (who: Person, token: string) => acceptRoute.POST(req("http://localhost/api/player-invitations", "POST", who.cookie, { token, preview: true }));
+  const confirm = async (who: Person) => {
+    await getDb().prepare("UPDATE users SET email_confirmed_at = datetime('now') WHERE id = ?").run(who.id);
+    return who;
+  };
+  const settings = async (who: Person) => {
+    const p = await playerProfile(who.id);
+    return { adult: p.adult, invitable: p.invitable, discoverable: p.discoverable };
+  };
+
+  it("lets a declared adult with a confirmed address accept a stranger's game invitation, changing none of their settings", async () => {
+    const { host, game } = await hostGame({ spots: 4 });
+    const friend = await confirm(await person({ adult: true }));
+    await inviteByEmail(host.id, game.id, friend.email);
+    const token = await tokenFor(friend.email);
+    expect((await review(friend, token)).status).toBe(200);
+    expect(await accept(friend, token).then((r) => r.json())).toEqual({ kind: "game", gameId: game.id, status: "accepted" });
+    expect(await statusOf(game.id, friend.id)).toBe("accepted");
+    // Not made invitable or findable by anybody: the setting is as it was.
+    expect(await settings(friend)).toEqual({ adult: true, invitable: false, discoverable: false });
+  });
+
+  it("does the same for a group's invitation", async () => {
+    const organiser = await person({ adult: true });
+    const made = await createGroup(organiser.id, { name: "Own address gi7", sport, privacy: "private" });
+    if (!made.ok) throw new Error(made.error);
+    const friend = await confirm(await person({ adult: true }));
+    await inviteToGroup(organiser.id, made.group.id, friend.email);
+    const token = await tokenFor(friend.email);
+    expect(await review(friend, token).then((r) => r.json())).toEqual({ preview: { kind: "group" } });
+    expect(await accept(friend, token).then((r) => r.json())).toMatchObject({ kind: "group", groupId: made.group.id });
+    expect(await memberOf(made.group.id, friend.id)).toBe("member");
+    expect(await settings(friend)).toEqual({ adult: true, invitable: false, discoverable: false });
+  });
+
+  it("refuses somebody else's link in the same words as now, and leaves it for its own address", async () => {
+    const { host, game } = await hostGame({ spots: 4 });
+    const intended = await confirm(await person({ adult: true }));
+    const other = await confirm(await person({ adult: true, invitable: true }));
+    const nopeBody = await (await accept(other, "q".repeat(32))).json();
+    await inviteByEmail(host.id, game.id, intended.email);
+    const token = await tokenFor(intended.email);
+    for (const res of [await review(other, token), await accept(other, token)]) {
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual(nopeBody);
+    }
+    expect(nopeBody).toMatchObject({ code: "PLAYER_INVITATION_INVALID" });
+    expect(await statusOf(game.id, other.id)).toBeUndefined();
+    expect(await accept(intended, token).then((r) => r.json())).toMatchObject({ kind: "game", status: "accepted" });
+  });
+
+  it("answers a block as it answers no invitation at all", async () => {
+    const { host, game } = await hostGame({ spots: 4 });
+    const friend = await confirm(await person({ adult: true }));
+    const nopeBody = await (await accept(friend, "w".repeat(32))).json();
+    expect(await blockPlayer(friend.id, host.id, { related: true })).toMatchObject({ ok: true });
+    await inviteByEmail(host.id, game.id, friend.email);
+    const res = await accept(friend, await tokenFor(friend.email));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual(nopeBody);
+  });
+
+  it("asks a player who has not said their age for it, records it as declared, then lets them accept", async () => {
+    const { host, game } = await hostGame({ spots: 4 });
+    const friend = await confirm(await person());
+    await inviteByEmail(host.id, game.id, friend.email);
+    const token = await tokenFor(friend.email);
+    const asked = await review(friend, token);
+    expect(asked.status).toBe(409);
+    expect(await asked.json()).toMatchObject({ code: "PLAYER_INVITATION_AGE" });
+    // The invitation is kept for after the answer.
+    expect((await accept(friend, token)).status).toBe(409);
+    expect(await saveProfile(friend.id, { adult: true })).toMatchObject({ ok: true });
+    expect((await review(friend, token)).status).toBe(200);
+    expect(await accept(friend, token).then((r) => r.json())).toMatchObject({ kind: "game", status: "accepted" });
+    expect(await settings(friend)).toEqual({ adult: true, invitable: false, discoverable: false });
+  });
+
+  it("still refuses a declared minor outside a group, and says how they can be invited", async () => {
+    const { host, game } = await hostGame({ spots: 4 });
+    const minor = await confirm(await person({ adult: false }));
+    await inviteByEmail(host.id, game.id, minor.email);
+    const token = await tokenFor(minor.email);
+    for (const res of [await review(minor, token), await accept(minor, token)]) {
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ code: "PLAYER_INVITATION_UNDER_18", error: expect.stringContaining("community group") });
+    }
+    expect(await statusOf(game.id, minor.id)).toBeUndefined();
+    const organiser = await person({ adult: true });
+    const made = await createGroup(organiser.id, { name: "Minor gi7", sport, privacy: "private" });
+    if (!made.ok) throw new Error(made.error);
+    await inviteToGroup(organiser.id, made.group.id, minor.email);
+    expect(await accept(minor, await tokenFor(minor.email)).then((r) => r.json())).toMatchObject({ code: "PLAYER_INVITATION_UNDER_18" });
+    expect(await memberOf(made.group.id, minor.id)).toBeUndefined();
+  });
+
+  it("asks an unconfirmed address to be confirmed, keeping the invitation", async () => {
+    const { host, game } = await hostGame({ spots: 4 });
+    const friend = await person({ adult: true });
+    await inviteByEmail(host.id, game.id, friend.email);
+    const token = await tokenFor(friend.email);
+    expect(await accept(friend, token).then((r) => r.json())).toMatchObject({ code: "PLAYER_INVITATION_CONFIRM_EMAIL" });
+    await confirm(friend);
+    expect(await accept(friend, token).then((r) => r.json())).toMatchObject({ kind: "game", status: "accepted" });
   });
 });

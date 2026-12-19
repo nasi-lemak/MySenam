@@ -191,7 +191,8 @@ Decision records: [0000 SQLite (superseded)](architecture/decisions/0000-sqlite-
 [0115 Changed benefits apply to an automatic renewal only after seven days' notice, and what decided each renewal is kept](architecture/decisions/0115-seven-days-notice-before-changed-renewal-benefits.md) ·
 [0116 The English customer phrases are in parts, each imported by the client modules that say it](architecture/decisions/0116-english-phrases-in-parts-imported-by-the-modules-that-say-them.md) ·
 [0117 Untested preview builds for staging, never for production](architecture/decisions/0117-preview-builds-for-staging.md) ·
-[0118 A court is retired, not deleted, and only a branch that sold nothing is removed](architecture/decisions/0118-a-court-is-retired-not-deleted-and-only-a-branch-that-sold-nothing-is-removed.md)
+[0118 A court is retired, not deleted, and only a branch that sold nothing is removed](architecture/decisions/0118-a-court-is-retired-not-deleted-and-only-a-branch-that-sold-nothing-is-removed.md) ·
+[0119 Accepting an invitation sent to your own address is agreement with its sender](architecture/decisions/0119-accepting-an-invitation-sent-to-your-own-address-is-agreement.md)
 
 ## Integrations
 
