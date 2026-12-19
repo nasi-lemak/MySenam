@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AMENITIES, AMENITY_ICONS, type Amenity } from "@/lib/facilities";
 import { DICTIONARIES } from "@/lib/i18n";
 import type { ManagedVenue } from "./shared";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 
@@ -26,6 +27,8 @@ export function FacilitiesEditor({
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<Amenity[]>(venue.amenities);
   const dirty = chosen.length !== venue.amenities.length || chosen.some((a) => !venue.amenities.includes(a));
+  // Not yet saved: asked about before a change of tab, venue or page throws it away (./unsaved.tsx).
+  useUnsaved(dirty);
   return (
     <div className="w-full border-t border-slate-100 pt-2 text-sm">
       <button onClick={() => setOpen(!open)} className="text-xs font-medium text-brand-700 underline">

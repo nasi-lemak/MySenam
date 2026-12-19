@@ -12,6 +12,17 @@ const en = {
   "vn.venues": "Venues",
   "vn.branches": "Branches",
   "vn.details": "Venue details",
+  // The venue page's jump list and its parts (VenuesTab.tsx, EO2).
+  "vn.jump.title": "On this page",
+  "vn.jump.back": "Back to sections",
+  "vn.jump.payments": "Online payments",
+  "vn.part.details": "Details and hours",
+  "vn.part.location": "Listing and location",
+  "vn.part.offer": "Facilities, photos and extras",
+  "vn.part.messages": "Messages to customers",
+  "vn.part.access": "Who may book",
+  "vn.part.rules": "Rules and cancellation",
+  "vn.part.settings": "Alerts, tax and notices",
   // What a save of a venue's details changed, in the activity log (lib/venue-changes.ts)
   "vch.detail": "Venue details: {fields}",
   "vch.f.name": "name",

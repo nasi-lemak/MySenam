@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Addon } from "@/lib/addons";
 import type { ManagedVenue } from "./shared";
 import { money } from "@/lib/region";
+import { useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { useAnnounce } from "./useAnnounce";
@@ -25,7 +26,8 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
   const [addons, setAddons] = useState<Addon[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
-  const [f, setF] = useState(BLANK);
+  // What is typed beside what was read or saved: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [f, setF, takeF] = useDraft(BLANK);
   useAnnounce(error);
   const sports = sportsOf(venue.courts);
 
@@ -86,7 +88,7 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
                   <button
                     onClick={() => {
                       setEditing(a.id);
-                      setF({ name: a.name, kind: a.kind, price: String(a.price), stock: a.stock === null ? "" : String(a.stock), sport: a.sport ?? "" });
+                      takeF({ name: a.name, kind: a.kind, price: String(a.price), stock: a.stock === null ? "" : String(a.stock), sport: a.sport ?? "" });
                     }}
                     className="text-brand-700 underline"
                   >
@@ -115,7 +117,7 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
                 : await send("/api/admin/addons", "POST", body);
               if (ok) {
                 setEditing(null);
-                setF(BLANK);
+                takeF(BLANK);
               }
             }}
             className="flex flex-wrap items-end gap-2"
@@ -162,7 +164,7 @@ export function AddonsEditor({ venue }: { venue: ManagedVenue }) {
                 type="button"
                 onClick={() => {
                   setEditing(null);
-                  setF(BLANK);
+                  takeF(BLANK);
                 }}
                 className="text-xs text-slate-500 underline"
               >

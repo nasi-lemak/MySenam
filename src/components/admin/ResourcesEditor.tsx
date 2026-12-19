@@ -18,6 +18,7 @@ import { StaffDateWords } from "./StaffDateWords";
 import { useAskText } from "@/components/ui/ConfirmDialog";
 import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
+import { useDraft, useUnsaved } from "./unsaved";
 import { STAFF_TAP } from "@/components/ui/Button";
 
 /**
@@ -112,6 +113,8 @@ export function AddResourcesForm({ venueId, onAdded }: { venueId: number; onAdde
   const [sport, setSport] = useState("badminton");
   const chosen = activities.find((a) => a.key === sport) ?? null;
   const [form, setForm] = useState({ count: "1", name: "", noun: "court", offPeak: "", peak: "", capacity: "1", deposit: "0", perPlayer: false, maxPlayers: "", setting: "" });
+  // A name or prices typed and not yet added: asked about before they are thrown away (./unsaved.tsx).
+  useUnsaved(form.name.trim() !== "" || form.offPeak !== "" || form.peak !== "");
   const [error, setError] = useState<string | null>(null);
   const [ownOpen, setOwnOpen] = useState(false);
   useAnnounce(error);
@@ -290,6 +293,8 @@ export function AddResourcesForm({ venueId, onAdded }: { venueId: number; onAdde
 function OwnActivityForm({ venueId, onAdded }: { venueId: number; onAdded: (key: string) => void }) {
   const t = useStaffT();
   const [form, setForm] = useState({ en: "", ms: "", zh: "", ta: "", category: "specialist", model: "exclusive", noun: "court", icon: "", aliases: "" });
+  // An activity named and not yet added: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved([form.en, form.ms, form.zh, form.ta, form.aliases].some((v) => v.trim() !== ""));
   const [error, setError] = useState<string | null>(null);
   useAnnounce(error);
   async function save(e: React.FormEvent) {
@@ -465,19 +470,20 @@ export function CourtActivitiesEditor({ venueId, courts, onSaved }: { venueId: n
   const { activities } = useVenueActivities(venueId);
   const [courtId, setCourtId] = useState(courts[0]?.id ?? 0);
   const court = courts.find((c) => c.id === courtId) ?? courts[0];
-  const [rows, setRows] = useState<{ sport: string; offPeak: string; peak: string }[]>([]);
+  // The court's other activities and their prices as typed, beside the court's own: unsaved, they are asked about before they are lost (./unsaved.tsx).
+  const [rows, setRows, takeRows] = useDraft<{ sport: string; offPeak: string; peak: string }[]>([]);
   const [adding, setAdding] = useState("");
   const [error, setError] = useState<string | null>(null);
   useAnnounce(error);
 
   useEffect(() => {
     if (!court) return;
-    setRows(
+    takeRows(
       court.activities
         .filter((a) => a.sport !== court.sport)
         .map((a) => ({ sport: a.sport, offPeak: a.offPeakRate === null ? "" : String(a.offPeakRate), peak: a.peakRate === null ? "" : String(a.peakRate) }))
     );
-  }, [court]);
+  }, [court, takeRows]);
 
   const offered = useMemo(() => (court ? courtSports(court) : []), [court]);
   if (!court) return null;
@@ -499,6 +505,7 @@ export function CourtActivitiesEditor({ venueId, courts, onSaved }: { venueId: n
         }),
         t
       );
+      takeRows(rows);
       onSaved(
         t("res.bookedFor", {
           court: court.name,
@@ -620,6 +627,8 @@ export function SignOffsPanel({ venueId, courts }: { venueId: number; courts: Co
   const [rows, setRows] = useState<SignOffRow[]>([]);
   useInUse("sign-offs", rows.length > 0);
   const [form, setForm] = useState(EMPTY_SIGN_OFF);
+  // Somebody's sign-off typed and not yet recorded: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved([form.name, form.phone, form.email, form.reference, form.note].some((v) => v.trim() !== ""));
   // For the number's holder, or a participant on it (a child; lib/participants.ts): theirs alone.
   const [who, setWho] = useState<PickedParticipant | null>(null);
   const [error, setError] = useState<string | null>(null);

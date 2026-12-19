@@ -9,6 +9,7 @@ import type { Court, CourtHoursChange, CourtPeakLights, CourtRateChange } from "
 import type { DayHours, HoursChange, WeekHours } from "@/lib/week-hours";
 import { ClockField } from "@/components/ClockField";
 import { CourtWeekHours } from "./BookingPolicyEditor";
+import { useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -110,7 +111,8 @@ export function HoursFromDate({ venueId, current }: { venueId: number; current: 
   const hoursText = useHoursText();
   const blank = () => ({ id: null as number | null, from: tomorrow(), openMin: current.openMin, closeMin: current.closeMin, weekHours: current.weekHours });
   const [changes, setChanges] = useState<HoursChange[] | null>(null);
-  const [form, setForm] = useState(blank);
+  // What is typed beside what was read or last saved: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [form, setForm, takeForm] = useDraft(blank);
   const [refused, setRefused] = useState<{ error: string; stranded: Stranded[] } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // What an action did is said as well as shown (docs/development/design-system.md#announcing).
@@ -137,7 +139,7 @@ export function HoursFromDate({ venueId, current }: { venueId: number; current: 
     setRefused(out ? { error: t.err(out.body as never), stranded: out.stranded } : null);
     if (!out) {
       setNotice(t("r9b.saved", { date: form.from }));
-      setForm(blank());
+      takeForm(blank());
       await load();
     }
   }
@@ -173,7 +175,7 @@ export function HoursFromDate({ venueId, current }: { venueId: number; current: 
                 <li key={c.id} className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{t("r9b.fromDate", { date: c.from })}</span>
                   <span>{hoursText(c)}</span>
-                  <button type="button" onClick={() => setForm({ id: c.id, from: c.from, openMin: c.openMin, closeMin: c.closeMin, weekHours: c.weekHours })} className="font-medium text-brand-700 underline">
+                  <button type="button" onClick={() => takeForm({ id: c.id, from: c.from, openMin: c.openMin, closeMin: c.closeMin, weekHours: c.weekHours })} className="font-medium text-brand-700 underline">
                     {t("r9b.edit")}
                   </button>
                   <button type="button" onClick={() => withdraw(c)} className="font-medium text-red-700 underline">
@@ -234,7 +236,7 @@ export function HoursFromDate({ venueId, current }: { venueId: number; current: 
           {form.id ? t("r9b.saveChange") : t("r9b.save")}
         </button>
         {form.id && (
-          <button type="button" onClick={() => setForm(blank())} className="rounded-md border border-slate-200 px-3 py-1.5 font-medium">
+          <button type="button" onClick={() => takeForm(blank())} className="rounded-md border border-slate-200 px-3 py-1.5 font-medium">
             {t("c.cancel")}
           </button>
         )}
@@ -339,7 +341,8 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
   const [listing, setListing] = useState<CourtListing[] | null>(null);
   // The prices previewed, for the form as it was then: shown only while the form is unchanged.
   const [previewed, setPreview] = useState<{ form: string; days: PreviewDay[] } | null>(null);
-  const [form, setForm] = useState<CourtForm>(() => formFor(courts[0]));
+  // What is typed beside the court's own values or the change opened: unsaved, it is asked about before it is lost (./unsaved.tsx).
+  const [form, setForm, takeForm] = useDraft<CourtForm>(() => formFor(courts[0]));
   const [refused, setRefused] = useState<{ error: string; stranded: Stranded[] } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // What an action did is said as well as shown (docs/development/design-system.md#announcing).
@@ -418,7 +421,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
     setRefused(out ? { error: batchRefusal(t, out.body), stranded: out.stranded } : null);
     if (!out) {
       setNotice(together ? t.plural("r9b.savedForCourts", others.length + 1, { date: form.from }) : t("r9b.saved", { date: form.from }));
-      setForm(formFor(court, form.kind));
+      takeForm(formFor(court, form.kind));
       setPreview(null);
       await load();
     }
@@ -488,7 +491,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
                       type="button"
                       onClick={() => {
                         const c = courts.find((x) => x.id === l.courtId) ?? court;
-                        setForm({
+                        takeForm({
                           ...formFor(c),
                           id: r.id,
                           from: r.from,
@@ -523,7 +526,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
                       type="button"
                       onClick={() => {
                         const c = courts.find((x) => x.id === l.courtId) ?? court;
-                        setForm({ ...formFor(c, "hours"), id: h.id, from: h.from, weekHours: h.weekHours ? JSON.stringify(h.weekHours) : "" });
+                        takeForm({ ...formFor(c, "hours"), id: h.id, from: h.from, weekHours: h.weekHours ? JSON.stringify(h.weekHours) : "" });
                       }}
                       className="font-medium text-brand-700 underline"
                     >
@@ -547,7 +550,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
             disabled={form.id !== null}
             onChange={(e) => {
               setPreview(null);
-              setForm(formFor(courts.find((c) => c.id === Number(e.target.value)) ?? court, form.kind));
+              takeForm(formFor(courts.find((c) => c.id === Number(e.target.value)) ?? court, form.kind));
             }}
             className={`mt-1 ${input}`}
           >
@@ -562,7 +565,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
           {t("r9b.kind")}
           <select value={form.kind} disabled={form.id !== null} onChange={(e) => {
               setPreview(null);
-              setForm(formFor(court, e.target.value as CourtForm["kind"]));
+              takeForm(formFor(court, e.target.value as CourtForm["kind"]));
             }} className={`mt-1 ${input}`}>
             <option value="rates">{t("r9b.kindRates")}</option>
             <option value="hours">{t("r9b.kindHours")}</option>
@@ -689,7 +692,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
           </button>
         )}
         {form.id && (
-          <button type="button" onClick={() => { setForm(formFor(court, form.kind)); setPreview(null); }} className="rounded-md border border-slate-200 px-3 py-1.5 font-medium">
+          <button type="button" onClick={() => { takeForm(formFor(court, form.kind)); setPreview(null); }} className="rounded-md border border-slate-200 px-3 py-1.5 font-medium">
             {t("c.cancel")}
           </button>
         )}

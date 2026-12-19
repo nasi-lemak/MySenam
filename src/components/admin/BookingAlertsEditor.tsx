@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { BookingAlerts, ChangeAlerts } from "@/lib/notify";
 import { region } from "@/lib/region";
 import type { StaffPhrase } from "@/lib/staff-i18n";
+import { useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { LanguageChoice } from "./LanguageChoice";
 import { staffLocales } from "@/lib/staff-locales";
@@ -22,7 +23,8 @@ const WINDOWS: { hours: number | null; phrase: StaffPhrase }[] = [
 export function BookingAlertsEditor({ venueId }: { venueId: number }) {
   const t = useStaffT();
   const [alerts, setAlerts] = useState<BookingAlerts | null>(null);
-  const [form, setForm] = useState({ email: "", phone: "", locale: "", cancellations: false, changes: false, withinHours: 24 as number | null });
+  // What is typed beside what was read or saved: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [form, setForm, takeForm] = useDraft({ email: "", phone: "", locale: "", cancellations: false, changes: false, withinHours: 24 as number | null });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +38,7 @@ export function BookingAlertsEditor({ venueId }: { venueId: number }) {
       .then((d: { alerts?: BookingAlerts; changes?: ChangeAlerts }) => {
         if (!d.alerts) return;
         setAlerts(d.alerts);
-        setForm({
+        takeForm({
           email: d.alerts.email ?? "",
           phone: d.alerts.phone ?? "",
           locale: d.alerts.locale ?? "",
@@ -45,7 +47,7 @@ export function BookingAlertsEditor({ venueId }: { venueId: number }) {
           withinHours: d.changes ? d.changes.withinHours : 24,
         });
       });
-  }, [venueId]);
+  }, [venueId, takeForm]);
 
   async function save() {
     setBusy(true);
@@ -60,6 +62,7 @@ export function BookingAlertsEditor({ venueId }: { venueId: number }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("vn.couldNotSave")));
       setAlerts(data.alerts);
+      takeForm(form);
       setNotice(data.alerts.email || data.alerts.phone ? t("alr.savedOn") : t("alr.savedOff"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("vn.couldNotSave"));

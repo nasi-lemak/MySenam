@@ -86,7 +86,8 @@ export function CashUpPanel({ venues }: { venues: ManagedVenue[] }) {
   const printUrl = `/admin/cash-up?venueId=${venueId}${date ? `&date=${date}` : ""}${staffId ? `&staffId=${staffId}` : ""}`;
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    // Where *Today*'s Cash-up lands (TodayOverview.tsx).
+    <section id="cash-up" className="scroll-mt-24 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{t("p8b.cash.title")}</h3>
         <a href={printUrl} target="_blank" rel="noreferrer" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-brand-700 hover:border-brand-500">

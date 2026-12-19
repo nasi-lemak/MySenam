@@ -19,6 +19,7 @@ import type { MatchReport, Official } from "@/lib/match-reports";
 import { currencySymbol, longDate, money } from "@/lib/region";
 import type { RefusalBody } from "@/lib/i18n";
 import type { StaffT } from "@/lib/staff-i18n";
+import { useUnsaved } from "./unsaved";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { LoadFailed, useDashboardVenue, useOpenedInAddress } from "./place";
 import { CounterEntry } from "./CounterEntry";
@@ -368,6 +369,8 @@ function Create({
     // How a Swiss event is paired: standard pairing, or (only where the template offers it, as chess's does) FIDE's Baku acceleration (ADR 0047).
     swissPairing: "standard" as "standard" | "baku",
   });
+  // A name or description typed and not yet created: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(f.name.trim() !== "" || f.description.trim() !== "");
   const partOf = competitions.find((c) => String(c.id) === f.competitionId) ?? null;
   const courts = venue.courts.filter((c) => courtOffers(c, f.sport));
   const label = "flex flex-col text-xs font-medium text-slate-500";
@@ -797,6 +800,8 @@ function CreateCompetition({ venue, post }: { venue: ManagedVenue; post: (url: s
     courtIds: [] as number[],
     maxDivisionsPerPlayer: "",
   });
+  // A name or description typed and not yet created: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(f.name.trim() !== "");
   const courts = venue.courts.filter((c) => courtOffers(c, f.sport));
   const label = "flex flex-col text-xs font-medium text-slate-500";
   return (

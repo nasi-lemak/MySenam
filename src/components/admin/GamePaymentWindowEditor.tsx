@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
 import type { GamePaymentWindow } from "@/lib/game-payment-window";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 import { useStaffRole } from "./useStaffRole";
@@ -43,6 +44,8 @@ export function GamePaymentWindowEditor({ venueId }: { venueId: number }) {
 
   const valid = !!policy && (policy.minutes === null || (Number.isInteger(policy.minutes) && policy.minutes >= 5 && policy.minutes <= 1440));
   const dirty = !!policy && !!saved && policy.minutes !== saved.minutes;
+  // Not yet saved: asked about before a change of tab, venue or page throws it away (./unsaved.tsx).
+  useUnsaved(dirty);
 
   async function save() {
     if (!policy || !dirty || !valid || busy) return;

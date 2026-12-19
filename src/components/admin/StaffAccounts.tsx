@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
 import type { Admin } from "@/lib/admin-auth";
 import type { ManagedVenue } from "./shared";
+import { useUnsaved } from "./unsaved";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { LanguageChoice } from "./LanguageChoice";
 import { staffLocales } from "@/lib/staff-locales";
@@ -48,6 +49,8 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
   const staffDefault = branchManager ? String(admin.venueId) : isManager ? (venues.length === 1 ? String(venues[0].id) : "business") : "";
   const blank = { name: "", email: "", password: "", venueId: staffDefault, role: "desk", locale: "" };
   const [newStaff, setNewStaff] = useState(blank);
+  // A person typed in and not yet added: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(newStaff.name.trim() !== "" || newStaff.email.trim() !== "" || newStaff.password !== "");
   // The branches can arrive after the form: an untouched form follows the default they give.
   useEffect(() => {
     setNewStaff((n) => (n.name === "" && n.email === "" ? { ...n, venueId: staffDefault } : n));
@@ -56,6 +59,9 @@ export function StaffAccounts({ admin, venues, onError, onNotice }: { admin: Adm
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [options, setOptions] = useState<{ invitations: boolean; typedPassword: boolean }>({ invitations: true, typedPassword: false });
   const [editing, setEditing] = useState<{ id: number; name: string; email: string } | null>(null);
+  // A name or email being changed and not yet saved.
+  const editedFrom = editing ? admins?.find((a) => a.id === editing.id) : undefined;
+  useUnsaved(!!editing && !!editedFrom && (editing.name !== editedFrom.name || editing.email !== editedFrom.email));
   // Giving an account another branch, with its role there (ADR 0092): the owner's and a business manager's.
   const mayBranch = isOwner || isManager;
   const [adding, setAdding] = useState<{ id: number; venueId: string; role: "manager" | "desk" } | null>(null);

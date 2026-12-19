@@ -61,6 +61,13 @@ export default english({
   "board.queueHint": "Taken — click to join the waitlist",
   "board.reservedFor": "Reserved for {name}",
   "board.unavailable": "Unavailable",
+  // Why a cell cannot be chosen, said in the page on a tap: a phone shows no tooltip (B265).
+  "board.whyPast": "Past: this time has gone",
+  "board.whyClosed": "Closed: {reason}",
+  "board.whyClosedDay": "Closed that day",
+  "board.whyBooked": "Booked",
+  "board.whyOutside": "Outside opening hours",
+  "board.whyOk": "OK",
   "board.sharedSlot": "{time} · {cur}{rate} · {left} of {capacity} places left ({level})",
   "board.plainSlot": "{time} · {cur}{rate}",
   // A cell's name for a screen reader and for speech control: its row and time, then what it shows (WCAG 2.5.3).

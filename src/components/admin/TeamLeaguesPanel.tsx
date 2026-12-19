@@ -11,6 +11,7 @@ import { LoadFailed } from "./place";
 import { todayLocal } from "./shared";
 import type { ManagedVenue } from "./shared";
 import { ManagerOnly, useStaffMay } from "./StaffMay";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import type { StaffT } from "@/lib/staff-i18n";
@@ -157,6 +158,8 @@ function Create({ t, venue, templates, courts, send }: { t: StaffT; venue: Manag
     rosterMax: "",
     description: "",
   });
+  // A name or description typed and not yet created: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(f.name.trim() !== "" || f.description.trim() !== "");
   const [picked, setPicked] = useState<number[]>([]);
   const own = (sport: string) => templates.find((x) => x.sports.includes(sport));
   const chosen = templates.find((x) => x.key === f.template) ?? own(f.sport);

@@ -248,6 +248,8 @@ export const STAFF_ACTIONS = {
   reviews: "POST /api/admin/reviews",
   dataRequest: "GET /api/admin/data-request",
   billing: "POST /api/admin/billing",
+  // Online payments: marking a payment to check as checked, and refunding (the lines *Today* offers to go to them).
+  onlinePayments: "POST /api/admin/online-payments",
   closeDown: "POST /api/admin/close-down/request",
   staff: "GET /api/admin/admins",
   // Courts & rates
@@ -346,6 +348,7 @@ export const STAFF_ACTIONS = {
   // Reports of messages between players and what is done about them.
   messageModeration: "POST /api/admin/message-moderation",
   youthGroups: "POST /api/admin/youth-groups",
+  noShowMarks: "POST /api/admin/no-show-marks",
   // The venue guide's setup journey and discoveries (lib/guide); the playbook is every role's own.
   guideSetup: "POST /api/admin/guide/setup",
   // Screens the guide links to that a manager alone uses, named so a link can be held to what its reader may open.

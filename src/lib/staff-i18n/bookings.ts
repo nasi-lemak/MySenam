@@ -81,6 +81,10 @@ const en = {
   "td.paymentChecks_other": "{n} payments to check",
   "td.refundsOverdue_one": "{n} refund overdue",
   "td.refundsOverdue_other": "{n} refunds overdue",
+  "td.noShowAnswers_one": "{n} answer to a no-show mark to decide",
+  "td.noShowAnswers_other": "{n} answers to no-show marks to decide",
+  // *Today*'s way to the day's cash-up, on Customers & sales.
+  "td.cashUp": "Cash-up",
   "td.competitions_one": "{n} competition or message matter to settle",
   "td.competitions_other": "{n} competition or message matters to settle",
   "td.enquiries_one": "{n} hire enquiry not answered",

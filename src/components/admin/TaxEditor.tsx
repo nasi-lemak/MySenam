@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { VenueTax } from "@/lib/tax";
 import type { DeductionReason, DeductionReview, DeductionTreatment } from "@/lib/deposit-deductions";
+import { useDraft, useUnsaved } from "./unsaved";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
@@ -18,7 +19,8 @@ export function TaxEditor({ venueId }: { venueId: number }) {
   const t = useStaffT();
   const clock = useStaffClock();
   const [tax, setTax] = useState<VenueTax | null>(null);
-  const [form, setForm] = useState({ name: "", rate: "", regNo: "" });
+  // What is typed beside what was read or saved: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [form, setForm, takeForm] = useDraft({ name: "", rate: "", regNo: "" });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,6 +28,7 @@ export function TaxEditor({ venueId }: { venueId: number }) {
   const [review, setReview] = useState<DeductionReview | null>(null);
   const [history, setHistory] = useState<History>([]);
   const [reviewer, setReviewer] = useState("");
+  useUnsaved(reviewer.trim() !== "");
   useAnnounce(error);
   useAnnounce(notice);
 
@@ -39,13 +42,13 @@ export function TaxEditor({ venueId }: { venueId: number }) {
         setReview(d.deductionReview ?? null);
         setHistory(d.deductionHistory ?? []);
         setTax(d.tax);
-        setForm({
+        takeForm({
           name: d.tax.name,
           rate: String(d.tax.rate ?? d.usual.venueRate),
           regNo: d.tax.regNo ?? "",
         });
       });
-  }, [venueId]);
+  }, [venueId, takeForm]);
 
   async function save(registered: boolean) {
     setBusy(true);
@@ -60,6 +63,7 @@ export function TaxEditor({ venueId }: { venueId: number }) {
       const data = await readJson(res);
       if (!res.ok) throw new Error(t.err(data, t("tax.couldNotSave")));
       setTax(data.tax);
+      takeForm(form);
       setNotice(registered ? t("tax.savedRegistered", { name: data.tax.name, rate: data.tax.rate }) : t("tax.savedNotRegistered"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("tax.couldNotSave"));

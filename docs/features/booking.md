@@ -1916,6 +1916,15 @@ there are to pay.
 
 ### The booking form and its dialogs
 
+Tapping a time that cannot be chosen says why, in the page rather than in a
+tooltip a phone never shows: *Booked*, *Closed: Public holiday* (or *Closed
+that day*), *Past: this time has gone*, *Outside opening hours*, reserved for a
+class, outside a launch window, and the rest, on a line along the bottom of a
+phone's screen (above the grid's legend on a wider one) with *OK*, until it is
+dismissed or a free time is chosen. The cell stays a disabled button with the
+same name for a screen reader and the keyboard; the tap reaches the cell around
+it (`tests/components/booking-grid-access.test.tsx`).
+
 Tapping a free time on a venue's grid opens the booking form
 (`components/BookingBoard.tsx`). On a phone it is a sheet along the bottom of
 the screen, never more than 60% of its height, scrolling inside, with room

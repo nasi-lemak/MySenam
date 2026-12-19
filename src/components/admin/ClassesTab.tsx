@@ -16,6 +16,7 @@ import type { ManagedVenue } from "./shared";
 import { intlTag, longDate, money } from "@/lib/region";
 import type { ClassStatus } from "@/lib/types";
 import type { StaffPhrase } from "@/lib/staff-i18n";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -92,6 +93,8 @@ export function ClassesTab({ venues }: { venues: ManagedVenue[] }) {
     // Other weekdays it runs on as well as its first date's (0 Sunday … 6 Saturday), for a series (lib/class-schedule.ts).
     weekdays: [] as number[],
   });
+  // A class named and not yet created: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(form.name.trim() !== "" || form.instructor.trim() !== "");
   // What the class says about itself (ClassDetailsFields), and, filled by "Repeat for next term", the series it repeats and how many
   // days that series' students go first (lib/class-entry.ts).
   const [details, setDetails] = useState(detailsForm(null));

@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useState } from "react";
 import type { ImportKind, ImportResult, ImportRow } from "@/lib/customer-import";
 import type { StaffPhrase } from "@/lib/staff-i18n";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { useStaffMay } from "./StaffMay";
 import { useAnnounce } from "./useAnnounce";
@@ -40,6 +41,8 @@ export function CustomerImport({ venueId }: { venueId: number }) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<ImportKind>("customers");
   const [texts, setTexts] = useState<Record<ImportKind, string>>({ customers: "", members: "", balances: "", weekly: "" });
+  // A list pasted and not yet imported: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(Object.values(texts).some((v) => v.trim() !== ""));
   const [preview, setPreview] = useState<{ kind: ImportKind; text: string; result: ImportResult } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

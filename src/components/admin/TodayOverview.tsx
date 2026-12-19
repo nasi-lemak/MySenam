@@ -9,7 +9,7 @@ import { money } from "@/lib/region";
 import { Button } from "@/components/ui/Button";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
-import { goToTarget, useTodaySignals } from "./today-signals";
+import { goToSignal, openOnTab, useTodaySignals } from "./today-signals";
 
 /** How soon an unpaid booking is "now": starting within two hours, or already started and not over. */
 const SOON_MS = 2 * 60 * 60 * 1000;
@@ -37,8 +37,10 @@ export function todayActions(bookings: AdminBookingRow[], kitOut: HireRecord[], 
  * *Today* (OPS-1, OPS-2): the top of the day's work, where both roles land. What needs a decision (applications,
  * flagged bookings, class moves asked for, money owed back: what the panels below already read, told here through
  * `today-signals.ts`), what needs doing now (unpaid bookings starting within two hours, bookings started with nobody
- * checked in, hire kit overdue, from the day list's own answer), and the day in numbers. Each line goes to its rows;
- * with nothing waiting it says so. Shown on today's list only.
+ * checked in, hire kit overdue, from the day list's own answer), and the day in numbers. Each line goes to its rows,
+ * here or on the tab where that queue is worked (EO12); a queue with nothing waiting has no line, and a queue only a
+ * manager works is not told to front desk (the panels ask `useStaffMay`). With nothing waiting it says so. The day's
+ * cash-up, on Customers & sales, is a button away (ES11). Shown on today's list only.
  */
 export function TodayOverview({
   date,
@@ -94,11 +96,17 @@ export function TodayOverview({
           {t("sh.area.today")}
           <StaffDateWords value={date} />
         </h2>
-        {onWalkIn && (
-          <Button variant="primary" size="sm" onClick={onWalkIn} data-testid="today-walk-in">
-            {t("wi.open")}
+        <div className={ACTIONS}>
+          {/* Closing the day's till: the cash-up on Customers & sales, opened at its panel (CashUpPanel), for either role. */}
+          <Button variant="secondary" size="sm" onClick={() => openOnTab("credit", "cash-up")} data-testid="today-cash-up">
+            {t("td.cashUp")}
           </Button>
-        )}
+          {onWalkIn && (
+            <Button variant="primary" size="sm" onClick={onWalkIn} data-testid="today-walk-in">
+              {t("wi.open")}
+            </Button>
+          )}
+        </div>
       </div>
       <div className={GRID}>
         {nothing ? (
@@ -114,7 +122,7 @@ export function TodayOverview({
                 <ul className="space-y-1">
                   {decisions.map((d) => (
                     <li key={d.key}>
-                      <Button variant="link" size="sm" className="text-left" onClick={() => goToTarget(d.target)}>
+                      <Button variant="link" size="sm" className="text-left" onClick={() => goToSignal(d)}>
                         {d.label}
                       </Button>
                     </li>
@@ -173,12 +181,13 @@ export function TodayOverview({
 
 const BOX = "rounded-xl border border-slate-200 bg-white p-4 shadow-sm";
 const HEAD = "flex flex-wrap items-center justify-between gap-2";
+const ACTIONS = "flex flex-wrap items-center gap-2";
 const HEADING = "flex flex-wrap items-baseline gap-2 text-base font-semibold text-slate-900";
 const GRID = "mt-3 grid gap-4 md:grid-cols-3";
 const NUMBERS = "grid grid-cols-2 gap-x-3 gap-y-1 text-sm";
 
 /**
- * *Today*'s place while the day is read (B137): the same box, heading, walk-in button and four lines of figures, with
+ * *Today*'s place while the day is read (B137): the same box, heading, cash-up and walk-in buttons and four lines of figures, with
  * nothing in them, so the list below does not move when the day arrives, on a phone or a tablet as on a desktop. The
  * dashboard shows it while the day list's script arrives, and the day list while the day is read. A day with things to
  * decide or do is taller, by those lines.
@@ -190,7 +199,10 @@ export function TodayPlaceholder({ walkIn = false }: { walkIn?: boolean }) {
     <div className={BOX} aria-hidden="true" data-testid="today-placeholder">
       <div className={HEAD}>
         <p className={HEADING}>{t("sh.area.today")}</p>
-        {walkIn && <span className="inline-flex min-h-8 w-24 rounded-lg bg-slate-100" />}
+        <div className={ACTIONS}>
+          <span className="inline-flex min-h-8 w-20 rounded-lg bg-slate-100" />
+          {walkIn && <span className="inline-flex min-h-8 w-24 rounded-lg bg-slate-100" />}
+        </div>
       </div>
       <div className={GRID}>
         <p className="text-sm text-slate-600 md:col-span-2">&nbsp;</p>

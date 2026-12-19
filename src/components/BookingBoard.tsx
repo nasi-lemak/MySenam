@@ -368,6 +368,9 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
     minute: number;
     length: number;
   } | null>(null);
+  // A cell that cannot be chosen, tapped: why, said in the page (B265). A phone shows no tooltip, and a disabled
+  // button hears no tap, so the tap lands on its cell (the button lets it through) and this says it under the grid.
+  const [why, setWhy] = useState<{ date: string; cell: string; text: string } | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   // Kinds of kit under one heading, arriving from search: that heading marked on the grid, and in view.
   const focusHeading = initial?.heading?.toLowerCase() ?? null;
@@ -661,6 +664,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
    */
   function tapCell(courtId: number, minute: number, byKeyboard = false) {
     setError(null);
+    setWhy(null);
     // Opened from the keyboard (a click with no pointer): focus goes to the form, not left among the grid's other cells.
     if (byKeyboard && !selection) formTakesFocus.current = true;
     const starts = courtId === ANY_COURT ? anyStarts(availability ?? []) : (availability?.find((a) => a.court.id === courtId)?.starts ?? []);
@@ -688,6 +692,33 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
       return length ? { courtId, start: option.minute, length } : prev;
     });
   }
+
+  /**
+   * Why a cell cannot be chosen, as its tooltip and its tap say it (B265): the day closed, the time gone, a class,
+   * a launch or tide window, nobody qualified on duty, outside the hours, or taken. A block by staff, or a buffer, is
+   * not said: customers are told only that the time is unavailable.
+   */
+  const whyNot = (slot: { minute: number } & Partial<CourtAvailability["slots"][number]>): string =>
+    closure
+      ? closure.reason
+        ? t("board.whyClosed", { reason: closure.reason })
+        : t("board.whyClosedDay")
+      : isPastSlot(date, slot.minute / 60, zone)
+        ? t("board.whyPast")
+        : slot.className
+          ? t("board.reservedFor", { name: slot.className })
+          : slot.launchReason
+            ? t(LAUNCH_REASON_PHRASE[slot.launchReason])
+            : slot.unsupervised
+              ? t("sv1.slotNoSupervisor")
+              : slot.outside
+                ? t("board.whyOutside")
+                : !slot.blocked && (slot.capacity ?? 0) > 0 && (slot.booked ?? 0) >= (slot.capacity ?? 0)
+                  ? t("board.whyBooked")
+                  : t("board.unavailable");
+  /** A tap on a cell that cannot be chosen: its row, its time and why, under the grid (or at the foot of a phone's screen). */
+  const explain = (cell: string, row: string, minute: number, text: string) =>
+    setWhy({ date, cell, text: t("board.cellName", { row, time: formatMinute(minute, t.locale), shows: text }) });
 
   // Short, for the grid: "6PM" in English, "6 PTG" in Malay; Chinese and Tamil as written.
   const startLabel = (minute: number) => {
@@ -792,11 +823,19 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                   {anyRow.map((slot) => {
                     const isSelected =
                       selection?.courtId === ANY_COURT && slot.minute < selection.start + selection.length && slot.minute + grid > selection.start;
+                    const shut = !slot.available && !isSelected;
+                    const anyWhy = shut ? (closure || isPastSlot(date, slot.minute / 60, zone) ? whyNot(slot) : t("board.anyNone")) : "";
+                    const anyRowName = onArrival ? t("bowl.anyLane") : anyLabel;
                     return (
-                      <td key={slot.minute} className="p-1 text-center">
+                      // A disabled cell hears no tap: its cell does, and says why (B265).
+                      <td
+                        key={slot.minute}
+                        className="p-1 text-center"
+                        onClick={shut ? () => explain(`${ANY_COURT}:${slot.minute}`, anyRowName, slot.minute, anyWhy) : undefined}
+                      >
                         <button
                           data-cell={`${ANY_COURT}:${slot.minute}`}
-                          disabled={!slot.available && !isSelected}
+                          disabled={shut}
                           onClick={(e) => tapCell(ANY_COURT, slot.minute, e.detail === 0)}
                           aria-label={
                             slot.available || isSelected
@@ -815,10 +854,10 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                                     time: formatMinute(slot.minute, t.locale),
                                     rate: slot.rate,
                                   })
-                              : t("board.anyNone")
+                              : anyWhy
                           }
                           aria-pressed={isSelected}
-                          className={`h-11 w-11 rounded-md text-xs font-medium transition sm:h-9 ${
+                          className={`h-11 w-11 rounded-md text-xs font-medium transition disabled:pointer-events-none sm:h-9 ${
                             isSelected ? SLOT_PICKED : !slot.available ? SLOT_TAKEN : SLOT_FREE
                           }`}
                         >
@@ -907,12 +946,18 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                               ? t("price.free")
                               : plainAmount(slot.rate);
                     const badge = slot.available && slot.lastMinute ? t("lm.badge", { n: slot.lastMinute }) : "";
+                    const shut = !pickable && !queue && !isSelected;
                     return (
-                      <td key={slot.minute} className="p-1 text-center">
+                      // A disabled cell hears no tap: its cell does, and says why (B265).
+                      <td
+                        key={slot.minute}
+                        className="p-1 text-center"
+                        onClick={shut ? () => explain(`${court.id}:${slot.minute}`, court.name, slot.minute, whyNot(slot)) : undefined}
+                      >
                         <button
                           data-cell={`${court.id}:${slot.minute}`}
                           data-queue={!pickable && !isSelected && queue ? "true" : undefined}
-                          disabled={!pickable && !queue && !isSelected}
+                          disabled={shut}
                           onClick={(e) =>
                             pickable || isSelected
                               ? tapCell(court.id, slot.minute, e.detail === 0)
@@ -932,13 +977,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                               : !slot.available
                                 ? queue
                                   ? t("board.queueHint")
-                                  : slot.className
-                                    ? t("board.reservedFor", { name: slot.className })
-                                    : slot.launchReason
-                                      ? t(LAUNCH_REASON_PHRASE[slot.launchReason])
-                                      : slot.unsupervised
-                                        ? t("sv1.slotNoSupervisor")
-                                      : t("board.unavailable")
+                                  : whyNot(slot)
                                 : shared
                                   ? t("board.sharedSlot", {
                                       time: formatMinute(slot.minute, t.locale),
@@ -953,7 +992,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
                                     })
                           }
                           aria-pressed={isSelected}
-                          className={`h-11 w-11 rounded-md text-xs font-medium transition sm:h-9 ${
+                          className={`h-11 w-11 rounded-md text-xs font-medium transition disabled:pointer-events-none sm:h-9 ${
                             isSelected
                               ? SLOT_PICKED
                               : slot.partly
@@ -984,6 +1023,26 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
             </tbody>
           </table>
         </div>
+          {/* Why a tapped cell cannot be chosen (B265): said as it changes, under the grid, and at the foot of a phone's
+              screen where the booking sheet would be, the bottom bar kept off while it shows. */}
+          <div role="status" data-testid="board-why-region">
+            {why && why.date === date && !selection && (
+              <div
+                data-testid="board-why"
+                data-bottom-action
+                className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm text-slate-800 shadow-lg sm:static sm:inset-auto sm:z-auto sm:rounded-none sm:border-0 sm:border-t sm:border-slate-100 sm:shadow-none"
+              >
+                <span>{why.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setWhy(null)}
+                  className="min-h-11 min-w-11 rounded-md px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 sm:min-h-0 sm:min-w-0 sm:py-1"
+                >
+                  {t("board.whyOk")}
+                </button>
+              </div>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 px-4 py-2 text-xs text-slate-600" data-testid="board-legend">
             {/* Each key is a small cell drawn as the grid draws its own, wider than tall and with what the cell shows inside, so
                 none reads as a checkbox to tick. */}

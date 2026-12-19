@@ -16,6 +16,7 @@ import { announce } from "@/components/ui/Announcer";
 import { useAnnounce } from "./useAnnounce";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
 import { useDashboardVenue } from "./place";
+import { useDraft } from "./unsaved";
 
 /**
  * A venue's own online payment account, and what came through it.
@@ -74,7 +75,8 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
   const [toCheck, setToCheck] = useState<PaymentToCheck[]>([]);
   const [workload, setWorkload] = useState<RefundWorkload | null>(null);
   const [withinDays, setWithinDays] = useState(7);
-  const [form, setForm] = useState({
+  // The gateway's settings as typed, beside what was read: unsaved, they are asked about before they are thrown away (./unsaved.tsx).
+  const [form, setForm, takeForm] = useDraft({
     provider: "",
     credentials: {} as Record<string, string>,
     sandbox: false,
@@ -104,7 +106,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
         setSettings(current);
         setRecruitmentReadyVenue(settingsData.recruitmentReady === true ? venueId : null);
         setRecruitmentQueueVenue(settingsData.recruitmentQueueAvailable === true ? venueId : null);
-        setForm({
+        takeForm({
           provider: current.provider,
           credentials: plainFields(current, current.provider),
           sandbox: current.sandbox,
@@ -122,7 +124,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
     } catch (err) {
       setError(err instanceof Error ? err.message : t("opay.couldNotLoadSettings"));
     }
-  }, [venueId, t, desk]);
+  }, [venueId, t, desk, takeForm]);
 
   useEffect(() => {
     load();
@@ -391,7 +393,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
       )}
 
       {toCheck.length > 0 && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4" data-testid="payments-to-check">
+        <div id="payments-to-check" className="mt-4 scroll-mt-24 rounded-xl border border-red-200 bg-red-50 p-4" data-testid="payments-to-check">
           <h3 className="font-semibold text-red-900">{t("hd1.chk.title")}</h3>
           <p className="mt-0.5 text-xs text-red-800">{t("hd1.chk.intro")}</p>
           <ul className="mt-2 space-y-2 text-sm">
@@ -435,7 +437,7 @@ export function OnlinePaymentsPanel({ venues, desk = false }: { venues: ManagedV
       )}
 
       {owed.length > 0 && (
-        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <div id="online-refunds-owed" className="mt-4 scroll-mt-24 rounded-xl border border-amber-200 bg-amber-50 p-4">
           <h3 className="text-sm font-bold text-amber-900">{t("opay.owedTitle")}</h3>
           <p className="mt-0.5 text-xs text-amber-800">{t("opay.owedIntro", { days: withinDays })}</p>
           <ul className="mt-2 space-y-1.5 text-sm">

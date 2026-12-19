@@ -64,7 +64,8 @@ export function NoShowMarksPanel() {
   const when = (m: MarkView) => `${m.date} ${formatHour(m.startHour, t.locale)}`;
   const button = "rounded-md border px-2 py-0.5 text-xs font-semibold";
   return (
-    <details className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm" data-testid="no-show-marks-panel">
+    // Where *Today*'s line for answers waiting lands, unfolded (today-signals.ts).
+    <details id="no-show-marks" className="scroll-mt-24 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm" data-testid="no-show-marks-panel">
       <summary className="cursor-pointer font-semibold text-slate-800">{t("ppls.ns.title")}</summary>
       {askDialog}
       <p className="mt-2 text-slate-600">{t("ppls.ns.intro")}</p>

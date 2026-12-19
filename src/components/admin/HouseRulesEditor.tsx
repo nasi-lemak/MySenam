@@ -1,9 +1,10 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { HouseRules } from "@/lib/house-rules";
 import type { StaffT } from "@/lib/staff-i18n";
+import { useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { useAnnounce } from "./useAnnounce";
@@ -25,29 +26,30 @@ const fields = (t: StaffT): { key: keyof HouseRules; label: string; hint: string
 export function HouseRulesEditor({ venueId }: { venueId: number }) {
   const t = useStaffT();
   const [open, setOpen] = useState(false);
-  const [values, setValues] = useState<Record<keyof HouseRules, string> | null>(null);
+  // What is typed beside what was read or saved: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [values, setValues, takeValues] = useDraft<Record<keyof HouseRules, string> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useAnnounce(error);
   useAnnounce(notice);
 
-  const take = (r: HouseRules) =>
-    setValues({
+  const take = useCallback((r: HouseRules) =>
+    takeValues({
       upcoming: r.upcoming?.toString() ?? "",
       perWeek: r.perWeek?.toString() ?? "",
       perDay: r.perDay?.toString() ?? "",
       aheadDays: r.aheadDays?.toString() ?? "",
       memberAheadDays: r.memberAheadDays?.toString() ?? "",
       seriesWeeks: r.seriesWeeks?.toString() ?? "",
-    });
+    }), [takeValues]);
 
   useEffect(() => {
     if (!open || values) return;
     void fetch(`/api/admin/house-rules?venueId=${venueId}`, { cache: "no-store" })
       .then((r) => readJson(r))
       .then((d: { rules?: HouseRules }) => d.rules && take(d.rules));
-  }, [open, values, venueId]);
+  }, [open, values, venueId, take]);
 
   async function save() {
     if (!values) return;

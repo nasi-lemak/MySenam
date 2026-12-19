@@ -1,7 +1,8 @@
 "use client";
 
 import { readJson } from "@/lib/read-response";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useDraft } from "./unsaved";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { ManagerOnly } from "./StaffMay";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -16,7 +17,8 @@ export function WaiverEditor({ venueId }: { venueId: number }) {
   const t = useStaffT();
   const clock = useStaffClock();
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
+  // What is typed beside what was read or saved: unsaved, it is asked about before it is thrown away (./unsaved.tsx).
+  const [text, setText, takeText] = useDraft("");
   const [saved, setSaved] = useState<{ since: string | null; signed: number }>({ since: null, signed: 0 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,17 +26,20 @@ export function WaiverEditor({ venueId }: { venueId: number }) {
   useAnnounce(error);
   const [confirmDialog, ask] = useConfirm();
 
-  function take(data: { waiver: { text: string; createdAt: string } | null; signed: number }) {
-    setText(data.waiver?.text ?? "");
-    setSaved({ since: data.waiver?.createdAt ?? null, signed: data.signed });
-  }
+  const take = useCallback(
+    (data: { waiver: { text: string; createdAt: string } | null; signed: number }) => {
+      takeText(data.waiver?.text ?? "");
+      setSaved({ since: data.waiver?.createdAt ?? null, signed: data.signed });
+    },
+    [takeText]
+  );
 
   useEffect(() => {
     if (!open) return;
     void fetch(`/api/admin/waiver?venueId=${venueId}`, { cache: "no-store" })
       .then((res) => (res.ok ? readJson(res) : null))
       .then((data) => data && take(data));
-  }, [open, venueId]);
+  }, [open, venueId, take]);
 
   async function save() {
     if (saved.since && !(await ask({ title: t("wv.confirmTitle"), body: t("wv.confirm"), confirmLabel: t("c.save"), cancelLabel: t("c.neverMind") }))) return;

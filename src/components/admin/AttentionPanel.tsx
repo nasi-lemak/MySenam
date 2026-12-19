@@ -24,7 +24,8 @@ import type { OverdueInvoice } from "@/lib/accounts";
 import type { EnquiryAttention } from "@/lib/enquiries";
 import type { PeopleAttention as PeopleData } from "@/lib/people-attention";
 import { PeopleAttention, peopleLineCount } from "./PeopleAttention";
-import { reportToday } from "./today-signals";
+import { reportToday, type TodaySignal } from "./today-signals";
+import { useStaffMay } from "./StaffMay";
 import type { CounterOwedSummary } from "@/lib/counter-owed-visibility";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
@@ -88,6 +89,7 @@ function channelLine(t: StaffT, n: UrgentNotice) {
  */
 export function AttentionPanel() {
   const t = useStaffT();
+  const may = useStaffMay();
   const [data, setData] = useState<{
     open: UrgentNotice[];
     recent: UrgentNotice[];
@@ -161,19 +163,44 @@ export function AttentionPanel() {
       ["td.moveRequests", sum(data.classMoveRequests, (r) => (r.status === "open" && !r.requestedByMe ? 1 : 0)), "attention-move-requests"],
       ["td.safetyFlags", sum(data.safetyFlags), "attention-safety-flags"],
       ["td.counterOwed", sum(data.counterOwed, (c) => c.count), "counter-owed"],
-      ["td.paymentChecks", sum(data.paymentChecks, (c) => c.count), "payment-checks"],
-      ["td.refundsOverdue", sum(data.refundsOverdue, (r) => r.count), "attention"],
       ["td.competitions", (comp?.stranded.length ?? 0) + (comp?.undrawn.length ?? 0) + (data.messageModeration?.openReports ?? 0) + (data.messageModeration?.reviewRequests ?? 0), "competition-attention"],
       ["td.enquiries", data.enquiries?.total ?? 0, "attention-enquiries"],
       ["td.accounts", sum(data.accountsOverdue), "attention-overdue-accounts"],
       ["td.uncovered", sum(data.uncovered), "attention"],
       ["td.guardians", sum(data.guardianTasks) + sum(data.guardianReviews), "attention"],
     ];
-    for (const [key, count, target] of lines) reportToday({ key: `attention:${key}`, label: t.plural(key, count), count, target });
+    // Players' answers to hosts' no-show marks, decided by a manager in the panel folded under the day's work (NoShowMarksPanel), which the desk is not shown.
+    if (may("noShowMarks")) lines.push(["td.noShowAnswers", data.people?.noShow?.answersWaiting ?? 0, "no-show-marks"]);
+    const signals: TodaySignal[] = lines.map(([key, count, target]) => ({ key: `attention:${key}`, label: t.plural(key, count), count, target }));
+    // Online payments to check and refunds past the date customers were told are worked under Online payments, on
+    // Venue details: their lines go straight there, on their venue, for whoever may act on them (a manager: POST
+    // /api/admin/online-payments is MANAGER_ONLY, lib/roles.ts), one a venue (EO12, ES11).
+    if (may("onlinePayments")) {
+      const named = (list: { venueId: number }[] | undefined) => (list ?? []).length > 1;
+      for (const c of data.paymentChecks ?? [])
+        signals.push({
+          key: `attention:td.paymentChecks:${c.venueId}`,
+          label: t.plural("td.paymentChecks", c.count) + (named(data.paymentChecks) ? ` · ${c.venueName}` : ""),
+          count: c.count,
+          target: "payments-to-check",
+          tab: "venues",
+          venueId: c.venueId,
+        });
+      for (const r of data.refundsOverdue ?? [])
+        signals.push({
+          key: `attention:td.refundsOverdue:${r.venueId}`,
+          label: t.plural("td.refundsOverdue", r.count) + (named(data.refundsOverdue) ? ` · ${r.venueName}` : ""),
+          count: r.count,
+          target: "online-refunds-owed",
+          tab: "venues",
+          venueId: r.venueId,
+        });
+    }
+    for (const signal of signals) reportToday(signal);
     return () => {
-      for (const [key] of lines) reportToday({ key: `attention:${key}`, label: "", count: 0, target: "" });
+      for (const signal of signals) reportToday({ ...signal, label: "", count: 0, target: "" });
     };
-  }, [data, t]);
+  }, [data, t, may]);
 
   const overdue = data?.refundsOverdue ?? [];
   const paymentChecks = data?.paymentChecks ?? [];

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
-import { guardLeave } from "./unsaved";
+import { guardBack, guardLeave, noteShown } from "./unsaved";
 
 /**
  * Where a member of staff is on the dashboard, kept in its address (audit R8
@@ -10,7 +10,8 @@ import { guardLeave } from "./unsaved";
  * venue and the day (`&venue=3&date=2026-10-31`), so a reload, the Back
  * button or a link someone was sent lands where they were. A tab is a step in
  * the browser's history; changing the venue or the day replaces the address
- * rather than piling up steps.
+ * rather than piling up steps. Back and Forward between tabs ask first where
+ * a form holds unsaved edits (`guardBack`, ./unsaved.tsx).
  */
 
 /** The value of one of the dashboard's address parameters, or null (on the server, or not given). */
@@ -29,7 +30,11 @@ export function setPlaceParams(values: Record<string, string | null>, mode: "pus
   }
   if (url.href === window.location.href) return;
   if (mode === "push") window.history.pushState(window.history.state, "", url);
-  else window.history.replaceState(window.history.state, "", url);
+  else {
+    window.history.replaceState(window.history.state, "", url);
+    // The same screen, its venue or day changed: this is what the screen shows now (a step pushed is shown once read).
+    noteShown();
+  }
 }
 
 /**
@@ -46,7 +51,9 @@ export function useTabInAddress<T extends string>(allowed: readonly T[], fallbac
   // Read once mounted, so the server's render (the first tab) and the browser's agree.
   useEffect(() => {
     setTabState(read());
-    const back = () => setTabState(read());
+    noteShown();
+    // Back or Forward to another tab: asked first where a form holds unsaved edits.
+    const back = () => guardBack(() => setTabState(read()));
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, [read]);
@@ -54,6 +61,7 @@ export function useTabInAddress<T extends string>(allowed: readonly T[], fallbac
     setTabState(next);
     // What was open on the last screen (a tournament's `id`, a ladder) is not the next screen's.
     setPlaceParams({ tab: next, id: null, ladder: null }, "push");
+    noteShown();
   }, []);
   return [tab, setTab];
 }

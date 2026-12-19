@@ -4,6 +4,7 @@ import { readJson } from "@/lib/read-response";
 import { useCallback, useEffect, useState } from "react";
 import type { ManagedVenue } from "./shared";
 import { region } from "@/lib/region";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
@@ -51,6 +52,8 @@ function VenueBlocks({ venue }: { venue: ManagedVenue }) {
   // Unblocking says why, kept in the activity log: the number being unblocked, and the reason typed.
   const [unblocking, setUnblocking] = useState<string | null>(null);
   const [why, setWhy] = useState("");
+  // A number or a reason typed and not yet sent: asked about before it is thrown away (./unsaved.tsx).
+  useUnsaved(phone.trim() !== "" || reason.trim() !== "" || why.trim() !== "");
   const [error, setError] = useState<string | null>(null);
   useAnnounce(error);
   // Upcoming bookings the number still had when it was refused: left for a decision in the needs-attention list (ADR 0058).

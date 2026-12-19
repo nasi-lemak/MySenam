@@ -3,6 +3,7 @@
 import { readJson } from "@/lib/read-response";
 import { useEffect, useState } from "react";
 import type { GameWithdrawalPreference } from "@/lib/game-withdrawal-cutoff";
+import { useUnsaved } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 import { useStaffRole } from "./useStaffRole";
@@ -42,6 +43,8 @@ export function GameWithdrawalCutoffEditor({ venueId }: { venueId: number }) {
   const valid = !!policy && (policy.cutoffMinutes === null ||
     (Number.isInteger(policy.cutoffMinutes) && policy.cutoffMinutes >= 15 && policy.cutoffMinutes <= 10080));
   const dirty = !!policy && !!saved && policy.cutoffMinutes !== saved.cutoffMinutes;
+  // Not yet saved: asked about before a change of tab, venue or page throws it away (./unsaved.tsx).
+  useUnsaved(dirty);
 
   async function save() {
     if (!policy || !valid || !dirty || busy) return;

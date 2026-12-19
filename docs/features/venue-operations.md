@@ -640,12 +640,19 @@ The dashboard opens on the day list for every role, and on today's date the
 list starts with *Today* (`components/admin/TodayOverview.tsx`), in three
 parts:
 
-- **Needs a decision:** a count per kind, each a link that scrolls to the
-  rows it counts further down the same screen and focuses them: approvals
-  waiting, approvals' and memberships' flags, players' requests to move a
-  game, safety flags, competitions needing the organiser, private hire
-  enquiries, company accounts overdue, counter money owed back, payments to
-  check, refunds overdue and money owed back after the venue cancelled.
+- **Needs a decision:** one line for each queue with something waiting in it,
+  and none for a queue that is empty, each a button to the rows it counts that
+  brings them into view and focuses them: approvals waiting, approvals' and
+  memberships' flags, players' requests to move a game, safety flags,
+  competitions needing the organiser, private hire enquiries, company accounts
+  overdue, counter money owed back and money owed back after the venue
+  cancelled, further down the same screen; and, for a manager, players'
+  answers to no-show marks (the panel under the day's work, unfolded), and
+  payments to check and refunds overdue, which open Venue details on their
+  venue at *Online payments* (one line a venue, named where several have some).
+  A queue only a manager works (`noShowMarks`, `onlinePayments` in
+  `STAFF_ACTIONS`, `lib/roles.ts`) has no line for front desk. A line that
+  opens another tab asks first where a form holds unsaved edits.
 - **Needs action now:** bookings starting within two hours and still unpaid,
   players not checked in a quarter of an hour after their start (classes
   aside) and hired kit overdue back, each booking a link that picks it out in
@@ -658,14 +665,15 @@ parts:
 - **The day in numbers:** bookings, expected, collected and outstanding.
 
 *Book a walk-in* in its heading opens the staff booking sheet under it
-([a walk-in from the day list](#a-walk-in-from-the-day-list)). With nothing to
+([a walk-in from the day list](#a-walk-in-from-the-day-list)); *Cash-up*
+beside it opens Customers & sales at the day's cash-up, for either role. With nothing to
 decide or do it says so. The counts come from the panels
 below as they read themselves (the attention panel, the approvals queue and
 flags, the owed refunds), so *Today* makes no request of its own beyond the
 day list's. Another day shows the day's counts as before, with *Back to
 today*. While the day list's script arrives, and while the day is read, its
-place is kept by an empty *Today* of the same parts (its heading, *Book a
-walk-in*'s place and the four figures), so the list below does not move when
+place is kept by an empty *Today* of the same parts (its heading, the places
+of *Cash-up* and *Book a walk-in* and the four figures), so the list below does not move when
 it comes (`TodayPlaceholder`; layout shift not yet measured again, B137).
 
 A live venue's set-up checklist is one line above the list on this tab only
@@ -680,6 +688,7 @@ when there is nothing to sell, that a manager adds it (or, to a manager,
 where). *Your booking link* is on Venue details, not above the day list.
 
 Tests: `tests/components/today-overview.test.tsx`,
+`tests/components/today-queues.test.tsx` (queues on other tabs, the desk, the cash-up),
 `tests/components/setup-checklist.test.tsx`,
 `tests/setup-plan-agreement.test.ts`.
 
@@ -2068,13 +2077,38 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   on the cash-up clears what was typed for the last one. The day list's own
   venue lists (the counter sale, the walk-in sheet, the entry desk) are not
   yet part of it.
-- **Unsaved edits are asked about.** While a venue's details or a court's
-  rates are edited and not saved, *Unsaved changes* shows by its *Save*, and
-  changing tab or venue asks first (*Leave without saving?*, *Stay here*);
-  closing or reloading the page asks in the browser's own words. A cash-up
-  count being typed is held the same way. Nothing unsaved, nothing asked
-  (`components/admin/unsaved.tsx`). The browser's Back button is not asked
-  about.
+- **Unsaved edits are asked about.** Every staff editor that holds typed text
+  says so while it holds edits not yet saved: a venue's details, a court's
+  rates, a cash-up count, and the venue's rules, waiver, cancellation terms,
+  booking alerts, tax, access, add-ons, peak and dated hours and prices, launch
+  windows, payment settings, notices, a class's, a tournament's or a league's
+  details, a new staff account, a closed day being typed and the like
+  (`useUnsaved`, or `useDraft` for a form measured against what it last read or
+  saved, so a value typed and then put back counts as nothing changed).
+  *Unsaved changes* shows by a venue's or a court's *Save*. Changing tab or
+  venue, a line of [Today](#today) that opens another tab, and the browser's
+  Back or Forward between the dashboard's own addresses ask first, in the
+  site's own dialog (*Leave without saving?*, *Stay here*): on Back the address
+  is put back to the screen still shown while it asks, *Leave without saving*
+  then goes back, and a second Back while the dialog is open does not ask
+  again, so nobody is held on the page. Closing or reloading the page, or
+  leaving for another page, asks in the browser's own words. Nothing unsaved,
+  nothing asked (`components/admin/unsaved.tsx`). Not yet registered: the
+  walk-in sheet, a court's links and its inductions form on Courts & rates,
+  and choosing a message's recipients; switching level or court inside the
+  booking rules and the dated changes still drops what was typed for the
+  last one without asking.
+- **Venue details has a jump list.** At the top of the tab, *On this page*
+  names each part of a venue's page (details and hours, listing and location,
+  facilities, photos and extras, messages to customers, who may book, rules
+  and cancellation, alerts, tax and notices), a group for each branch where a
+  business's manager runs several, the venues by name for the owner, and then
+  closed days, online payments and staff accounts. A part is one tap away: it
+  comes to the top of the screen at once, the focus on its heading, with the
+  address unchanged; each part has *Back to sections*, outside the settings a
+  manager changes, so front desk has it too. The guide's and the checklist's
+  places (`venue-hours-…`, `venue-counter-…` and the rest) are inside their
+  parts as before (`components/admin/VenuesTab.tsx`).
 - **A save says what it did where it was made.** On Venue details and Courts
   & rates, saving a venue's details, its map pin, a closed day or a court's
   row says so beside that button; what has no place of its own goes in the
@@ -2120,6 +2154,8 @@ WhatsApp* link opens a chat with that number, the booking's code written in
 Tests: `tests/dashboard-areas.test.ts`, `tests/dashboard-split.test.ts`,
 `tests/components/dashboard-usability.test.tsx` (one venue, unsaved edits,
 a save's result, closed days, the door's button),
+`tests/components/unsaved-edits.test.tsx` (the editors registered, Back),
+`tests/components/venue-sections.test.tsx` (the jump list),
 `tests/components/more-settings.test.tsx`,
 `tests/components/tournaments-tab.test.tsx` (the address, read-only
 settings), `tests/components/reports-weeks.test.tsx` (*new*, month names)
