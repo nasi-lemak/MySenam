@@ -40,7 +40,7 @@ import { FIRST_PAGE, ListFilter, listParams, type ListQuery } from "./ListFilter
 import { PassProducts, productTerms } from "./PassProducts";
 import { useStaffRole } from "./useStaffRole";
 import { useAnnounce } from "./useAnnounce";
-import { placeParam, setPlaceParams, useDashboardVenue } from "./place";
+import { customerHanded, placeParam, setPlaceParams, takeHandedCustomer, useDashboardVenue } from "./place";
 import { opportunityPromoWindow } from "@/lib/report-visuals";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
 
@@ -56,7 +56,10 @@ interface WalletCustomer {
 
 export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
-  const [query, setQuery] = useState("");
+  // A customer handed over by a booking on the day list (B262; ./place.tsx `openCreditFor`): their number looked up at
+  // once, here and in the passes below, so it is never typed again. Taken once, from memory: never in the address.
+  const [handed] = useState(() => customerHanded());
+  const [query, setQuery] = useState(handed ?? "");
   // Where credit is per venue, which venue's counter this is: the dashboard's one venue (./place.tsx).
   const [creditVenueId, setCreditVenueId] = useDashboardVenue(venues);
   const [scope, setScope] = useState<"venue" | "platform" | null>(null);
@@ -71,11 +74,15 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
 
   async function lookup(e: React.FormEvent) {
     e.preventDefault();
+    await find(query);
+  }
+
+  async function find(asked: string) {
     setError(null);
     setNotice(null);
     try {
       const res = await fetch(
-        `/api/admin/wallet?q=${encodeURIComponent(query)}&venueId=${creditVenueId}`,
+        `/api/admin/wallet?q=${encodeURIComponent(asked)}&venueId=${creditVenueId}`,
         { cache: "no-store" }
       );
       const data = await readJson(res);
@@ -89,6 +96,12 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
       setEntries([]);
     }
   }
+
+  useEffect(() => {
+    takeHandedCustomer();
+    if (handed) void find(handed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the customer handed over on opening
+  }, []);
 
   async function topUp() {
     if (!customer) return;
@@ -248,7 +261,7 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
 
       <AccountsPanel venues={venues} />
 
-      <PassesPanel venues={venues} />
+      <PassesPanel venues={venues} customer={handed} />
 
       <VouchersPanel venues={venues} />
 
@@ -261,8 +274,8 @@ export function CreditTab({ venues }: { venues: ManagedVenue[] }) {
   );
 }
 
-/** Sell and manage multi-visit passes at the counter. */
-function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
+/** Sell and manage multi-visit passes at the counter; `customer`, a number handed over, finds that customer's passes first. */
+function PassesPanel({ venues, customer }: { venues: ManagedVenue[]; customer: string | null }) {
   const t = useStaffT();
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
@@ -307,7 +320,9 @@ function PassesPanel({ venues }: { venues: ManagedVenue[] }) {
   const [priceReason, setPriceReason] = useState("");
   const [via, setVia] = useState<CounterMethod | "">("");
   // Found by code, name or number, by status, a page at a time (X1-7).
-  const [query, setQuery] = useState<ListQuery>(() => placeParam("review") === "passes" && Number(placeParam("venue")) === venueId ? { ...FIRST_PAGE, status: "lapsing" } : FIRST_PAGE);
+  const [query, setQuery] = useState<ListQuery>(() =>
+    customer ? { ...FIRST_PAGE, q: customer } : placeParam("review") === "passes" && Number(placeParam("venue")) === venueId ? { ...FIRST_PAGE, status: "lapsing" } : FIRST_PAGE
+  );
   useEffect(() => {
     if (placeParam("review") !== "passes") return;
     setPlaceParams({ review: null });

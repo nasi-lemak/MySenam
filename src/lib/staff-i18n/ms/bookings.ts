@@ -298,6 +298,8 @@ const ms: Record<keyof typeof en, string> = {
   "sch.blockedChoose": "{court}, {time}: disekat, tiada sebab diberi. Lepaskan untuk dijual semula?",
   "sch.blockedChooseWhy": "{court}, {time}: disekat ({reason}). Lepaskan untuk dijual semula?",
   "sch.release": "Lepaskan",
+  "bk.openCredit": "Buka di {tab}",
+  "bk.openCreditTitle": "Kredit dan pas pelanggan ini, nombornya sudah dicari",
   "sch.past": "Sudah lepas — tiada sesiapa boleh menempahnya; klik untuk merekodkannya sebagai tidak digunakan",
   "sch.pastChoose": "{court}, {time} sudah lepas: tiada sesiapa boleh menempahnya lagi, jadi tiada apa untuk disekat. Sekat hanya untuk merekodkan bahawa gelanggang tidak boleh digunakan ketika itu (laporan mengiranya sebagai tidak tersedia).",
   "sch.pastBlock": "Sekat juga",

@@ -4,15 +4,17 @@ import { useState } from "react";
 import { readJson } from "@/lib/read-response";
 import { MAX_SUPPORT_MESSAGE, MIN_SUPPORT_MESSAGE, SUPPORT_TOPICS, type SupportTopic } from "@/lib/support-shared";
 import { useStaffT } from "./StaffLanguage";
+import { useDashboardVenue } from "./place";
 
 /**
  * *Contact MySenam* for a venue's staff, front desk included (lib/support.ts, `/api/admin/support/contact`): the same case
  * a customer's *Report a problem* makes, marked as from this venue and this member of staff. Replies go to the account's
- * own address. Somebody at several venues says which one it is about.
+ * own address. Somebody at several venues says which one it is about, starting on the dashboard's venue.
  */
 export function ContactMySenam({ venues, email }: { venues: { id: number; name: string }[]; email: string }) {
   const t = useStaffT();
-  const [venueId, setVenueId] = useState<number | null>(venues[0]?.id ?? null);
+  // The dashboard's one venue (./place.tsx, B260): the case is about the branch being worked on unless staff say otherwise.
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [topic, setTopic] = useState<SupportTopic>("app");
   const [bookingCode, setBookingCode] = useState("");
   const [message, setMessage] = useState("");
@@ -62,7 +64,7 @@ export function ContactMySenam({ venues, email }: { venues: { id: number; name: 
           {venues.length > 1 && (
             <label className={label}>
               {t("spt.c.venue")}
-              <select value={venueId ?? ""} onChange={(e) => setVenueId(Number(e.target.value))} className={input}>
+              <select value={venueId} onChange={(e) => setVenueId(Number(e.target.value))} className={input}>
                 {venues.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.name}

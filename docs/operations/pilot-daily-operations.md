@@ -186,7 +186,8 @@ operator does with it ([`src/lib/support.ts`](../../src/lib/support.ts)):
    scripts ([security](../architecture/security.md#rate-limiting)).
 3. **Contact MySenam** (the install's own name on another install), for a venue's staff in the dashboard, front desk
    included: the same case, marked as from that venue and that member of staff; replies go to the staff account's address.
-   Somebody at several venues says which one.
+   Somebody at several venues says which one: it starts on the dashboard's venue, the one the other screens are on, and a
+   venue chosen there is theirs too ([one venue for every screen](../features/venue-operations.md#the-staff-dashboard-its-place-keeping-up-its-fields)).
 4. **The queue, for the platform owner only.** **Support cases** lists cases by status: *Open* (the operator's turn, oldest
    first), *Waiting for them* (answered), *Closed*. Each shows what it is about, who sent it (a customer signed in or not, or
    a named member of staff at a venue), where replies go, when it arrived, the message, the booking it names with a link to

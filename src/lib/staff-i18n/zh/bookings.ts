@@ -298,6 +298,8 @@ const zh: Record<keyof typeof en, string> = {
   "sch.blockedChoose": "{court}，{time}：已封，未注明原因。解除以重新开放预订？",
   "sch.blockedChooseWhy": "{court}，{time}：已封（{reason}）。解除以重新开放预订？",
   "sch.release": "解除",
+  "bk.openCredit": "在{tab}中打开",
+  "bk.openCreditTitle": "此顾客的储值与次卡，已按其号码查找",
   "sch.past": "已过 — 无法预订；点击可记录为停用",
   "sch.pastChoose": "{court}，{time} 已过：无人能再预订，无需封场。仅在需要记录当时场地停用时才封场（报表会将其计为不可用）。",
   "sch.pastBlock": "仍要封场",

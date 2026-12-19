@@ -427,7 +427,6 @@ export function ScheduleTab({
           <WalkInSheet
             venues={venues.filter((v) => v.id === venueId).map((v) => ({ id: v.id, name: v.name }))}
             date={date}
-            startVenueId={venueId}
             at={sheetAt}
             onBooked={sheetBooked}
             onClose={closeSheet}

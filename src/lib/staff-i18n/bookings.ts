@@ -308,6 +308,8 @@ const en = {
   "sch.blockedChoose": "{court}, {time}: blocked, no reason given. Release it to put it back on sale?",
   "sch.blockedChooseWhy": "{court}, {time}: blocked ({reason}). Release it to put it back on sale?",
   "sch.release": "Release",
+  "bk.openCredit": "Open in {tab}",
+  "bk.openCreditTitle": "This customer's credit and passes, their number already looked up",
   "sch.past": "Past — nobody can book it; click to record it as out of use",
   "sch.pastChoose": "{court}, {time} has passed: nobody can book it now, so there is nothing to block. Block it only to record that the court was out of use then (the reports count it as unavailable).",
   "sch.pastBlock": "Block anyway",

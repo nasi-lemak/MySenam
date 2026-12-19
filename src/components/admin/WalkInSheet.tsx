@@ -19,6 +19,7 @@ import { FormError } from "@/components/ui/FormError";
 import type { StaffT } from "@/lib/staff-i18n";
 import { useStaffT } from "./StaffLanguage";
 import type { DayVenue } from "./BookingsTab";
+import { useDashboardVenue } from "./place";
 
 /**
  * The staff booking sheet (audit OPS-9; docs/features/venue-operations.md#a-walk-in-from-the-day-list): a walk-in or a
@@ -95,15 +96,14 @@ function bookableHere(a: CourtAvailability): boolean {
 export function WalkInSheet({
   venues,
   date,
-  startVenueId,
   at,
   onBooked,
   onClose,
 }: {
+  /** The venues to book at; the court schedule gives only its own, the one its cell is at. */
   venues: DayVenue[];
   /** The day the list shows: the sheet books on it. */
   date: string;
-  startVenueId?: number;
   /** Opened from a free cell on the court schedule: its court and time chosen first. */
   at?: WalkInAt;
   onBooked: (b: WalkInBooked) => void;
@@ -112,11 +112,9 @@ export function WalkInSheet({
   const t = useStaffT();
   const ids = useId();
   const errorId = `${ids}-error`;
-  const [venueId, setVenueId] = useState<number>(() =>
-    startVenueId && venues.some((v) => v.id === startVenueId)
-      ? startVenueId
-      : (venues[0]?.id ?? 0),
-  );
+  // The dashboard's one venue (./place.tsx, B260): the one the day list and every other screen are on, and a venue
+  // chosen here is theirs too.
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const venue = venues.find((v) => v.id === venueId);
 
   // What is free on the day, as the venue's own page reads it for its staff (GET /api/availability).

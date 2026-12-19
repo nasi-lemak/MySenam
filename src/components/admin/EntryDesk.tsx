@@ -9,6 +9,7 @@ import { money } from "@/lib/region";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { announce } from "@/components/ui/Announcer";
 import { STAFF_TAP } from "@/components/ui/Button";
+import { useDashboardVenue } from "./place";
 
 /**
  * Entry with no set time at the desk (lib/entries.ts;
@@ -29,7 +30,8 @@ interface Person {
 export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }) {
   const t = useStaffT();
   const clock = useStaffClock();
-  const [venueId, setVenueId] = useState(venues[0]?.id ?? 0);
+  // The dashboard's one venue (./place.tsx, B260), as the day list around it.
+  const [venueId, setVenueId] = useDashboardVenue(venues);
   const [resources, setResources] = useState<Resource[]>([]);
   const [inNow, setInNow] = useState<OpenEntry[]>([]);
   const [courtId, setCourtId] = useState(0);
@@ -56,6 +58,9 @@ export function EntryDesk({ venues }: { venues: { id: number; name: string }[] }
       // The last reading stays on screen.
     }
   }, [venueId]);
+
+  // Another venue: who was found, and what lets them in, was at the last one.
+  useEffect(() => setPeople(null), [venueId]);
 
   useEffect(() => {
     load();
