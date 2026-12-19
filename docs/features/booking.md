@@ -1675,7 +1675,7 @@ leaving it to the team; `src/lib/series-renewal.ts`):
   after its last booked one was cancelled, by the customer or the venue), nor at
   a suspended venue, nor for a renewed one.
 - **Renewing** (*Renew it* on My Booking, on any week of the series, and on the
-  account page, on its last week still to come; the email's link opens it on
+  account page, on the week the series is listed by, its next; the email's link opens it on
   My Booking): books the
   next N weeks, the series' original length to start with (its first to its
   last week as made), at most the venue's weekly limit and 26
@@ -2816,7 +2816,9 @@ The account page (`/account`) is the customer's hub, in a personal overview and 
   (*For Arjun*, the account's own saying nothing), what it is (*Junior swim · Pool 1*, *Lesson with Ravi · Court 2*, or the
   court) and how it is paid (*Paid with credit*, *Paid with a pass*, *Paid online*, *Paid at the counter*, *RM15 to pay at the
   counter*, held until paid online, free, or on a company or school account; `src/lib/booking-words.ts`), and whether it
-  carries an open game; then *Book again* for the latest of what they played (one per venue and activity, three at most),
+  carries an open game. A weekly booking of court time is listed once, by its next week (with its renewal, where it is
+  offered), and the weeks after it are folded under it (*3 more weeks of this weekly booking, to Thu 15 Jan*), each
+  still its own card with its own actions once unfolded; unfolded already where a notice is for one of them. Then *Book again* for the latest of what they played (one per venue and activity, three at most),
   the family's session summaries, matches, entry code, and links to make-ups and waiting-list entries on My Booking. Past and cancelled
   bookings are folded below. When nothing is coming up, discovery actions point to courts, games and classes. The
   competitions themselves (entries, places, a league forming) are on

@@ -141,6 +141,30 @@ describe("the account page", () => {
     expect(screen.getByText("MS-PAST")).toBeTruthy();
   });
 
+  it("lists a weekly booking once, its next week shown and the weeks after folded under it (B315)", async () => {
+    const weekly = (id: number, k: number) => row({ id, code: `MS-WK${id}`, date: day(k), seriesCode: "SR-WEEKLY", courtName: "Court 2", sport: "badminton" });
+    const bookings = [weekly(11, 1), weekly(12, 8), weekly(13, 15), row({ id: 5, code: "MS-SOLO", date: day(3) }), weekly(14, 22)];
+    route = (u) =>
+      u.startsWith("/api/my/summary")
+        ? json(accountSummaryOf(bookings, { user: { id: 1, name: "Mum", email: "mum@x.my", phone: "0123000111" } }))
+        : u.startsWith("/api/my/bookings")
+          ? json({ bookings, refunds: [] })
+          : json({ passes: [], memberships: [], receipts: [], entries: [], venues: [], guests: [], people: [], invites: [], balance: 0, balances: [], vouchers: [] });
+    window.history.replaceState(null, "", "/account#coming-up");
+    await show(<AccountHub />);
+    const list = within(screen.getByTestId("coming-up-bookings"));
+    const folded = list.getByTestId("series-weeks-SR-WEEKLY");
+    // The next week and the other booking are in the list; the three weeks after it are folded, and say how many and to when.
+    const shown = list.getAllByTestId(/^booking-card-/).filter((e) => !folded.contains(e)).map((e) => e.dataset.testid!.replace("booking-card-", ""));
+    expect(shown).toEqual(["MS-WK11", "MS-SOLO"]);
+    expect(folded.tagName).toBe("DETAILS");
+    expect((folded as HTMLDetailsElement).open).toBe(false);
+    expect(folded.querySelector("summary")!.textContent).toContain("3 more weeks of this weekly booking");
+    expect(within(folded).getAllByTestId(/^booking-card-/).map((e) => e.dataset.testid)).toEqual(["booking-card-MS-WK12", "booking-card-MS-WK13", "booking-card-MS-WK14"]);
+    // Its renewal is asked about once, on the week it is listed by, not on a week folded away.
+    expect(calls.filter((c) => c.url.startsWith("/api/bookings/renew?")).map((c) => c.url)).toEqual(["/api/bookings/renew?code=MS-WK11"]);
+  });
+
   it("shows a family's sessions naming only the guardian's children, with can't come on one somebody else booked", async () => {
     route = (u) =>
       u === "/api/my/family"
