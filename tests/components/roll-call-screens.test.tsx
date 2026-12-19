@@ -397,3 +397,20 @@ describe("a player passing on a listed game", () => {
     expect(screen.queryByTestId("game-share-32")).toBeNull();
   });
 });
+
+describe("a player in a game, on its card", () => {
+  it("adds it to a calendar and finds the way there, once in and while it is still to come (B303)", async () => {
+    mine.playing = [
+      game({ id: 41, venueId: 3, mine: { playerId: 9, status: "accepted", paid: false, expiresAt: null } }),
+      game({ id: 42, mine: { playerId: 10, status: "requested", paid: false, expiresAt: null } }),
+    ];
+    render(<GamesPage manageOnly />);
+    await settle();
+    const links = within(screen.getByTestId("game-calendar-41"));
+    expect(links.getByRole("link", { name: "Add to calendar" }).getAttribute("href")).toBe("/api/games/41/calendar?format=ics");
+    expect(links.getByRole("link", { name: "Add to Google Calendar" }).getAttribute("href")).toBe("/api/games/41/calendar?format=google");
+    expect(links.getByRole("link", { name: "Getting here" }).getAttribute("href")).toBe("/venue/3#getting-here");
+    // Only asked: nothing to put in a calendar yet.
+    expect(screen.queryByTestId("game-calendar-42")).toBeNull();
+  });
+});

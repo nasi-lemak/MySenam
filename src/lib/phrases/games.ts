@@ -29,6 +29,8 @@ export default english({
   "games.in": "You're in",
   "games.pay": "Pay my {cur}{amount} share",
   "games.paid": "Share paid",
+  "games.calendar": "Add to calendar",
+  "games.calendarGoogle": "Add to Google Calendar",
   "games.paymentDeadline.pending": "Payment pending",
   "games.paymentDeadline.by": "Payment due by {when}.",
   "games.paymentDeadline.passed": "Payment deadline passed; the place may be released.",

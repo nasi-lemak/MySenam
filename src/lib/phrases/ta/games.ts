@@ -24,6 +24,8 @@ const TA: Record<keyof typeof games, string> = {
   "games.in": "நீங்கள் சேர்ந்துவிட்டீர்கள்",
   "games.pay": "என் {cur}{amount} பங்கைச் செலுத்து",
   "games.paid": "பங்கு செலுத்தப்பட்டது",
+  "games.calendar": "நாட்காட்டியில் சேர்",
+  "games.calendarGoogle": "Google Calendar இல் சேர்",
   "games.paymentDeadline.pending": "கட்டணம் நிலுவையில் உள்ளது",
   "games.paymentDeadline.by": "{when} க்குள் கட்டணம் செலுத்த வேண்டும்.",
   "games.paymentDeadline.passed": "கட்டணக் காலக்கெடு முடிந்தது; அந்த இடம் விடுவிக்கப்படலாம்.",

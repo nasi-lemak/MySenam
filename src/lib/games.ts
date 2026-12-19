@@ -17,7 +17,7 @@ import type { Near } from "./store";
 import { isWho, whoRefusal, type Who } from "./who";
 import type { Refusal, Sport } from "./types";
 import { COUNTER_METHODS } from "./types";
-import { money, region, momentText } from "./region";
+import { money, region, momentText, shortDate } from "./region";
 import { paidGamePolicyRefusal } from "./game-payment-policy";
 import { newGamePaymentWindow } from "./game-payment-window";
 import { signOffHolds } from "./sign-offs";
@@ -907,7 +907,7 @@ async function fillPlaces(game: OpenGame): Promise<void> {
       await tellPlayer(p.user_id, game, "offered", { dedupeKey: `game-offer:${p.id}:${until}` });
     } else {
       await db.prepare("UPDATE open_game_players SET status = 'requested', decided_at = NULL WHERE id = ?").run(p.id);
-      await tellHost(game, "asked");
+      await tellHost(game, "asked", { player: p.user_id });
     }
   }
 }
@@ -1276,7 +1276,7 @@ export async function askToJoin(user: { id: number; phone: string }, gameId: num
     if (status === "accepted") {
       await setShareDeadline(gameId, user.id);
       await tellHost(game, "joined");
-    } else if (status === "requested") await tellHost(game, "asked");
+    } else if (status === "requested") await tellHost(game, "asked", { player: user.id });
     return { status, fromOffer };
   });
   if ("error" in outcome) return { ok: false, error: outcome.error, code: outcome.code, status: outcome.status };
@@ -1375,7 +1375,7 @@ export async function joinWithFriend(user: { id: number; phone: string }, gameId
       pairPlayerId: rowId,
     });
     if (status === "accepted") await setShareDeadline(gameId, user.id);
-    await tellHost(game, status === "accepted" ? "joined" : "asked");
+    await tellHost(game, status === "accepted" ? "joined" : "asked", { player: user.id });
     return { status };
   });
   if ("error" in outcome) return { ok: false, error: outcome.error, ...(outcome.code ? { code: outcome.code, status: 409 } : {}) };
@@ -1919,7 +1919,7 @@ export async function acceptGameInvitation(user: { id: number; phone: string }, 
     if (pairLead !== null && fromOffer) await fillPlaces(game);
     if (status === "accepted") await setShareDeadline(gameId, user.id);
     if (status === "accepted") await tellHost(game, "joined");
-    else if (status === "requested") await tellHost(game, "asked");
+    else if (status === "requested") await tellHost(game, "asked", { player: user.id });
     return { status };
   });
   if ("refused" in outcome) return outcome.refused;
@@ -3116,8 +3116,8 @@ export async function remindPlayers(now = new Date()): Promise<number> {
 
 // ------------------------------------------------------------ telling people
 
-/** A game's date and hours, in the reader's language. */
-const when = (g: OpenGame, locale = "en") => `${g.date} ${formatHour(g.startHour, locale)}–${formatHour(g.endHour, locale)}`;
+/** A game's date in words, as a booking's email writes it, and its hours, in the reader's language (B302). */
+const when = (g: OpenGame, locale = "en") => `${shortDate(g.date, locale, true)} ${formatHour(g.startHour, locale)}–${formatHour(g.endHour, locale)}`;
 
 async function emailUser(userId: number, venueId: number, subject: Written, body: Written, dedupeKey?: string, link = "/games"): Promise<void> {
   await emailPlayer({ venueId, userId, subject, body, link: `${baseUrl()}${link}`, dedupeKey });
@@ -3145,7 +3145,12 @@ async function tellPlayer(
           tr,
           tr("mail.game.accepted.b", { host: g.hostName, game: game(tr), code: g.bookingCode }),
           g.share > 0 && (g.courtPaid ? tr("mail.game.courtPaid") : tr(g.payOnline ? "mail.game.shareOnline" : "mail.game.shareVenue", { share }))
-        ),
+        ) +
+        // Its calendar entry (signed out: signing in, then the game's card) and the venue's *Getting here* (B303).
+        tr("mail.game.accepted.calendar", {
+          calendar: `${baseUrl()}/api/games/${g.id}/calendar?format=ics`,
+          directions: `${baseUrl()}/venue/${g.venueId}#getting-here`,
+        }),
     ],
     declined: [(tr) => tr("mail.game.declined.s", at(tr)), (tr) => tr("mail.game.declined.b", { host: g.hostName, game: game(tr) })],
     removed: [(tr) => tr("mail.game.removed.s", at(tr)), (tr) => sentences(tr, tr("mail.game.removed.b", { host: g.hostName, game: game(tr) }), tr("mail.refundShare"))],
@@ -3195,10 +3200,27 @@ export async function remindToAnswer(userId: number, g: OpenGame, group: string,
 /**
  * An email to a game's host, in their language. Somebody leaving is named (their first name, as the host's own game
  * shows it), with the place free again, any share they had paid owed back to them by the venue, and where to find
- * somebody else: the game's own card, with its suggested players and its link to share.
+ * somebody else: the game's own card, with its suggested players and its link to share. Somebody asking to join
+ * (`player`) is named the same way, with the level they gave for the game's sport, as their word (B302).
  */
-async function tellHost(g: OpenGame, what: "asked" | "joined" | "left", opts: { name?: string; owed?: number } = {}): Promise<void> {
+async function tellHost(g: OpenGame, what: "asked" | "joined" | "left", opts: { name?: string; owed?: number; player?: number } = {}): Promise<void> {
   const at = (tr: T) => ({ venue: g.venueName, when: when(g, tr.locale) });
+  if (what === "asked") {
+    const who = (await getDb()
+      .prepare("SELECT u.name, pl.level FROM users u LEFT JOIN player_levels pl ON pl.user_id = u.id AND pl.sport = ? WHERE u.id = ?")
+      .get(g.sport, opts.player ?? 0)) as { name: string; level: Level | null } | undefined;
+    const name = who ? firstName(who.name) : "";
+    const level = who?.level ?? null;
+    await emailUser(
+      g.hostId,
+      g.venueId,
+      (tr) => tr("mail.game.asked.s", { name, ...at(tr) }),
+      (tr) => sentences(tr, tr("mail.game.asked.b", { name, ...at(tr) }), level !== null && tr("mail.game.asked.level", { level: tr(`games.level.${level}`) })),
+      undefined,
+      `/games?game=${g.id}`
+    );
+    return;
+  }
   if (what === "left" && opts.name) {
     const name = opts.name;
     await emailUser(

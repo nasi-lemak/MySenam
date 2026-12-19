@@ -207,6 +207,11 @@ and only that (`src/lib/games.ts`).
   booking owes it again (joining moves no money: the venue refunds), and points
   to the game's own card (`/games?game=ID`) for *Suggested players* or a link
   to share. Somebody leaving because their account is closed is not named.
+  Somebody asking to join is named the same way, with the level they gave for
+  the game's sport where they gave one, as their own word (B302). A game's
+  emails write its date in words with the weekday (*Mon, 21 Dec*), as a
+  booking's do. The *You're in* email ends with the game's calendar entry and
+  the venue's *Getting here* (B303).
   Each email about a game leads to the game itself (`/games?game=ID`) for
   whoever still has something to do in it: the host (somebody asked, joined
   or left), and a player accepted, invited, offered a freed place, told of a
@@ -215,6 +220,17 @@ and only that (`src/lib/games.ts`).
   One telling a player they were declined or removed, or that the game is
   off, leads to the list of games (`/games`), since a private game is no
   longer theirs to open (`tests/games-play.test.ts`).
+- **A game in a calendar** (B303): its host and each player accepted into it,
+  while it is still to come, have *Add to calendar* (an `.ics` file),
+  *Add to Google Calendar* and *Getting here* (the venue's page,
+  `/venue/ID#getting-here`) on their card, as a group plan's booked session
+  has. The entry (`GET /api/games/ID/calendar`, `src/lib/game-calendar.ts`) holds the court, the
+  venue, its address and the time in UTC from the venue's zone, never a
+  booking code, a share or anybody's name; it keeps one identity per game,
+  its sequence counting the changes of time applied, so an entry imported
+  again replaces the old one. Signed out, as from the email on another
+  device, the link signs in and returns to the game's card; anybody else, or
+  a game called off, is answered *not found* (`tests/game-calendar.test.ts`).
 
 ### Finding open games
 

@@ -1449,6 +1449,16 @@ function MyGames({
           </span>
           <span className="flex flex-wrap items-center gap-2">
             {g.mine?.status === "accepted" && <MessagesLink kind="game" id={g.id} what="game" />}
+            {/* In and still to come: its calendar entry and the way there, as a group plan's booked session has (B303). */}
+            {g.mine?.status === "accepted" && g.status !== "cancelled" && !started(g) && (
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`game-calendar-${g.id}`}>
+                <a href={`/api/games/${g.id}/calendar?format=ics`} className="text-xs font-medium text-brand-700 underline">{t("games.calendar")}</a>
+                <a href={`/api/games/${g.id}/calendar?format=google`} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-brand-700 underline">
+                  {t("games.calendarGoogle")}
+                </a>
+                <a href={`/venue/${g.venueId}#getting-here`} className="text-xs font-medium text-brand-700 underline">{t("arrival.title")}</a>
+              </span>
+            )}
             {g.mine?.status === "accepted" && g.visibility === "public" && g.status === "open" && !started(g) && (
               // A listed game opens by its number for anybody, so a player may pass it on; a private one only its host can.
               <WhatsAppShare
