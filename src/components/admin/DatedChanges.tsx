@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { readJson } from "@/lib/read-response";
-import { formatMinute, parseClock } from "@/lib/interval";
+import { endAfterStart, formatMinute, parseClock } from "@/lib/interval";
 import { peakLightsOn } from "@/lib/pricing";
 import { sportLabel } from "@/lib/i18n";
 import type { Court, CourtHoursChange, CourtPeakLights, CourtRateChange } from "@/lib/types";
 import type { DayHours, HoursChange, WeekHours } from "@/lib/week-hours";
-import { ClockField } from "@/components/ClockField";
+import { ClockField, ClockText } from "@/components/ClockField";
 import { CourtWeekHours } from "./BookingPolicyEditor";
 import { guardLeave, useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
@@ -296,7 +296,7 @@ function readPeakLightsForm(f: CourtForm): CourtPeakLights | undefined {
     if (from.trim() === "" && until.trim() === "") return null;
     const a = parseClock(from);
     const b = parseClock(until);
-    return a === null || b === null ? undefined : { from: a, until: b };
+    return a === null || b === null ? undefined : { from: a, until: endAfterStart(a, b) };
   };
   const weekday = pair(f.weekdayFrom, f.weekdayUntil);
   const weekend = pair(f.weekendFrom, f.weekendUntil);
@@ -639,8 +639,8 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
                 <span key={a} className="flex flex-col font-medium text-slate-500">
                   {label}
                   <span className="mt-1 flex items-center gap-1">
-                    <input value={form[a]} onChange={(e) => setForm({ ...form, [a]: e.target.value })} aria-label={`${label}: ${t("r9b.from")}`} placeholder={t("lt.ct.venues")} inputMode="numeric" className={`w-16 ${input}`} />–
-                    <input value={form[b]} onChange={(e) => setForm({ ...form, [b]: e.target.value })} aria-label={`${label}: ${t("r9b.until")}`} inputMode="numeric" className={`w-16 ${input}`} />
+                    <ClockText value={form[a]} onChange={(v) => setForm({ ...form, [a]: v })} label={`${label}: ${t("r9b.from")}`} className={`w-28 ${input}`} />–
+                    <ClockText value={form[b]} onChange={(v) => setForm({ ...form, [b]: v })} label={`${label}: ${t("r9b.until")}`} className={`w-28 ${input}`} />
                   </span>
                 </span>
               ))}
@@ -649,9 +649,10 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
                 <span className="mt-1 flex items-center gap-1">
                   <input value={form.lightsFee} onChange={(e) => setForm({ ...form, lightsFee: e.target.value })} aria-label={t("lt.ct.lights")} placeholder={t("lt.ct.none")} inputMode="decimal" className={`w-16 ${input}`} />
                   {t("lt.ct.perHourFrom")}
-                  <input value={form.lightsFrom} onChange={(e) => setForm({ ...form, lightsFrom: e.target.value })} aria-label={`${t("lt.ct.lights")}: ${t("r9b.from")}`} placeholder="19:00" inputMode="numeric" className={`w-16 ${input}`} />
+                  <ClockText value={form.lightsFrom} onChange={(v) => setForm({ ...form, lightsFrom: v })} label={`${t("lt.ct.lights")}: ${t("r9b.from")}`} className={`w-28 ${input}`} />
                 </span>
               </span>
+              <p className="basis-full text-fg-muted">{t("r9b.peakLightsEmpty")}</p>
             </div>
           )}
         </fieldset>

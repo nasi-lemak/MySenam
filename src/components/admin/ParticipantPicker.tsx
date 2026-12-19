@@ -2,7 +2,7 @@
 
 import { withBookingPhone } from "@/lib/booking-phone";
 import { readJson } from "@/lib/read-response";
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { useStaffClock, useStaffT } from "./StaffLanguage";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
@@ -22,7 +22,22 @@ interface Candidate {
 }
 
 const RELATIONSHIPS = ["parent", "guardian", "other"] as const;
-const input = "rounded-md border border-slate-300 px-2 py-1 text-sm focus:border-brand-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-2 py-1 text-sm font-normal text-slate-900 focus:border-brand-500 focus:outline-none";
+const label = "flex flex-col gap-0.5 text-xs font-medium text-fg-muted";
+
+/**
+ * Enter in one of the picker's own boxes does the picker's own step and never
+ * submits the form it sits in (an induction, a waiting-list place, a court
+ * entry): the picker is a part of that form, not a form of its own, since a
+ * form cannot hold another.
+ */
+function onEnter(run: () => void, ready = true) {
+  return (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    if (ready) run();
+  };
+}
 
 /**
  * Who something recorded at the counter is for (lib/participants.ts; ADR
@@ -214,15 +229,19 @@ export function ParticipantPicker({
               ) : (
                 <>
                   <p className="text-slate-600">{t("gv.g.intro", { adult })}</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      aria-label={t("pbk2.g.otherPhone")}
-                      placeholder={t("pbk2.g.otherPhone")}
-                      inputMode="tel"
-                      value={other.phone}
-                      onChange={(e) => setOther({ ...other, phone: e.target.value, found: null, chosen: null })}
-                      className={`w-44 ${input}`}
-                    />
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className={label}>
+                      {t("pbk2.g.otherPhone")}
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="off"
+                        value={other.phone}
+                        onChange={(e) => setOther({ ...other, phone: e.target.value, found: null, chosen: null })}
+                        onKeyDown={onEnter(() => void findOther(), other.phone.replace(/\D/g, "").length >= 7)}
+                        className={`w-44 ${input}`}
+                      />
+                    </label>
                     <button
                       type="button"
                       disabled={other.phone.replace(/\D/g, "").length < 7}
@@ -244,14 +263,17 @@ export function ParticipantPicker({
                   ))}
                   {other.chosen !== null && other.made === null && (
                     <>
-                      <input
-                        type="email"
-                        aria-label={t("gv.g.email", { adult })}
-                        placeholder={t("gv.g.email", { adult })}
-                        value={other.email}
-                        onChange={(e) => setOther({ ...other, email: e.target.value })}
-                        className={`w-full max-w-sm ${input}`}
-                      />
+                      <label className={`${label} max-w-sm`}>
+                        {t("gv.g.email", { adult })}
+                        <input
+                          type="email"
+                          autoComplete="off"
+                          value={other.email}
+                          onChange={(e) => setOther({ ...other, email: e.target.value })}
+                          onKeyDown={onEnter(() => void invite())}
+                          className={`w-full ${input}`}
+                        />
+                      </label>
                       <button type="button" onClick={() => void invite()} className="rounded-lg bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">
                         {t("gv.g.invite", { adult })}
                       </button>
@@ -283,15 +305,30 @@ export function ParticipantPicker({
           ) : (
             <div className="space-y-1 rounded-lg border border-slate-100 bg-slate-50 p-2">
               <div className="flex flex-wrap items-end gap-2">
-                <input placeholder={t("ptc.pick.name")} aria-label={t("ptc.pick.name")} maxLength={40} value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} className={`w-40 ${input}`} />
-                <input
-                  placeholder={t("ptc.pick.birthYear")} aria-label={t("ptc.pick.birthYear")}
-                  inputMode="numeric"
-                  maxLength={4}
-                  value={form.birthYear}
-                  onChange={(e) => setForm({ ...form, birthYear: e.target.value })}
-                  className={`w-28 ${input}`}
-                />
+                <label className={label}>
+                  {t("ptc.pick.name")}
+                  <input
+                    autoComplete="off"
+                    maxLength={40}
+                    value={form.displayName}
+                    onChange={(e) => setForm({ ...form, displayName: e.target.value })}
+                    onKeyDown={onEnter(() => void create(), form.displayName.trim() !== "")}
+                    className={`w-40 ${input}`}
+                  />
+                </label>
+                <label className={label}>
+                  {t("ptc.pick.birthYear")}
+                  <input
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={4}
+                    value={form.birthYear}
+                    onChange={(e) => setForm({ ...form, birthYear: e.target.value })}
+                    onKeyDown={onEnter(() => void create(), form.displayName.trim() !== "")}
+                    className={`w-28 ${input}`}
+                  />
+                </label>
+                {/* Each choice says it in full ("guardian is their parent"), so the box needs no words above it. */}
                 <select aria-label={t("ptc.pick.relationship")} value={form.relationship} onChange={(e) => setForm({ ...form, relationship: e.target.value })} className={input}>
                   {RELATIONSHIPS.map((r) => (
                     <option key={r} value={r}>

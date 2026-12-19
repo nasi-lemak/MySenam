@@ -678,6 +678,7 @@ const zh: Record<keyof typeof en, string> = {
   "r9b.peak": "高峰",
   "r9b.peakLights": "同时从该日期起设置场地自身的高峰时段和灯光费",
   "r9b.peakLightsHint": "不勾选时，场地自身的高峰时段和灯光费在该日期保持不变。",
+  "r9b.peakLightsEmpty": "高峰时段留空即沿用场馆的时段，灯光费留空即不收。结束时间早于开始时间即为次日早晨。",
   "r9b.peakLightsLine": "平日高峰 {weekday}，周末高峰 {weekend}；灯光 {lights}",
   "r9b.venues": "按场馆设置",
   "r9b.lightsLine": "{time} 起每小时 {fee}",

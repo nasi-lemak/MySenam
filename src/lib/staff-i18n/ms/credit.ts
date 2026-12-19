@@ -501,6 +501,7 @@ const ms: Record<keyof typeof en, string> = {
   "p8b.list.searchInvoices": "Nombor invois atau akaun",
   "p8b.list.searchLabel": "Cari dalam senarai",
   "p8b.list.find": "Cari",
+  "p8b.list.clear": "Kosongkan carian",
   "p8b.list.status": "Tunjukkan",
   "p8b.list.all": "Semua",
   "p8b.list.active": "Aktif",

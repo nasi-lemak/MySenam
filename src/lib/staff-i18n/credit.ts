@@ -498,6 +498,7 @@ const en = {
   "p8b.list.searchInvoices": "Invoice number or account",
   "p8b.list.searchLabel": "Search the list",
   "p8b.list.find": "Find",
+  "p8b.list.clear": "Clear search",
   "p8b.list.status": "Show",
   "p8b.list.all": "All",
   "p8b.list.active": "Active",
