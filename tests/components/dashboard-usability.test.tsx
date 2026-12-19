@@ -477,3 +477,41 @@ describe("the dashboard with no venues yet", () => {
     expect(within(notice).queryByRole("button", { name: "Venues & staff" })).toBeNull();
   });
 });
+
+describe("choosing a tab on a phone (B273)", () => {
+  /** The dashboard for a manager of one venue, its tab bar ending `barBottom` pixels down a 664-pixel screen. */
+  async function dashboard(barBottom: number) {
+    const { default: AdminPage } = await import("../../src/app/admin/page");
+    const admin = { id: 3, name: "Mira", email: "mira@x.test", venueId: 7, businessId: null, businessName: null, venueIds: [7], role: "manager" };
+    const venue = { id: 7, name: "Arena", area: "PJ", courts: [court], publishedAt: "2026-01-01", suspendedAt: null };
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "/api/admin/auth/me" ? json({ admin, venues: [venue], may: null, branches: [], branchRequired: false }) : json({}, 404)
+    );
+    vi.stubGlobal("innerHeight", 664);
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    const real = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return this.getAttribute("data-testid") === "dashboard-areas" ? ({ top: 300, bottom: barBottom } as DOMRect) : real.call(this);
+    });
+    render(<AdminPage />);
+    await settle();
+    await settle();
+    return scrollTo;
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("brings what the tab shows up under the bar when the bar fills the screen", async () => {
+    const scrollTo = await dashboard(648);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Credit & passes" })));
+    await act(async () => void (await new Promise((r) => requestAnimationFrame(() => r(null)))));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 640 });
+  });
+
+  it("leaves the page where it is when what the tab shows is already on the screen", async () => {
+    const scrollTo = await dashboard(300);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Credit & passes" })));
+    await act(async () => void (await new Promise((r) => requestAnimationFrame(() => r(null)))));
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+});

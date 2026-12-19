@@ -91,6 +91,20 @@ export default function AdminPage() {
   const [addressedTab, setTabNow] = useTabInAddress<Tab>(TABS, "bookings");
   // A change of tab asks first where a form holds unsaved edits (components/admin/unsaved.tsx).
   const setTab = useCallback((next: Tab) => guardLeave(() => setTabNow(next)), [setTabNow]);
+  // A tab chosen from the tab bar (B273): on a phone the bar fills most of the first screen, so what the tab shows starts
+  // below it; when the bar ends in the screen's lower quarter, the page is scrolled to just under it, the bar one scroll back.
+  const chooseTab = useCallback(
+    (next: Tab) =>
+      guardLeave(() => {
+        setTabNow(next);
+        requestAnimationFrame(() => {
+          const bar = document.querySelector('[data-testid="dashboard-areas"]');
+          const below = bar ? bar.getBoundingClientRect().bottom : 0;
+          if (below > window.innerHeight * 0.75) window.scrollTo({ top: window.scrollY + below - 8 });
+        });
+      }),
+    [setTabNow]
+  );
   // Signed in: the dashboard in the account's own language, where it has one.
   useAccountLanguage(admin?.locale);
 
@@ -403,7 +417,7 @@ export default function AdminPage() {
                 {a.tabs.map((id) => (
                   <li key={id}>
                     <button
-                      onClick={() => setTab(id)}
+                      onClick={() => chooseTab(id)}
                       aria-current={tab === id ? "page" : undefined}
                       className={`inline-flex min-h-9 ${STAFF_TAP} items-center rounded-full px-3.5 text-sm font-medium transition ${
                         tab === id

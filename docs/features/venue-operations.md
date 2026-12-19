@@ -2204,7 +2204,7 @@ and `tests/components/desk-sees-what-it-may.test.tsx`.
 ## Retiring a court
 
 A court is never deleted: what it sold names it for as long as that is kept. A manager **retires** it instead, under *Courts &
-rates → Retire a court* ([ADR 0118](../architecture/decisions/0118-a-court-is-retired-not-deleted-and-only-a-branch-that-sold-nothing-is-removed.md),
+rates → Retire a court*, at the foot of the tab since it is rare ([ADR 0118](../architecture/decisions/0118-a-court-is-retired-not-deleted-and-only-a-branch-that-sold-nothing-is-removed.md),
 `src/lib/court-retirement.ts`, migration 0614, `POST /api/admin/court-retirement`).
 
 - **Confirmed in the site's own dialog**, naming the court. Managers only (`MANAGER_ONLY`); the front desk sees the section

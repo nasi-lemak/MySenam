@@ -397,8 +397,6 @@ export function CourtsTab({
 
       {venue && venue.courts.length > 0 && <PriceGridPanel key={`grid-${venue.id}`} courts={venue.courts} />}
 
-      {/* Taking a court off sale for good, and the courts retired, with Bring back (lib/court-retirement.ts, ADR 0118). */}
-      {venue && <CourtRetirement key={`retired-${venue.id}`} venueId={venue.id} courts={venue.courts} onChanged={refreshVenues} />}
 
       {venue && venue.courts.length > 0 && (
         <ManagerOnly may="datedCourtChanges">
@@ -734,6 +732,9 @@ export function CourtsTab({
         {/* Holds are a manager's to read as well as to place: not asked for at all for front desk. */}
         {venue && may("approvalHolds") && <ApprovalHolds key={`approval-holds-${venue.id}`} venueId={venue.id} />}
       </MoreSettings>
+      {/* Taking a court off sale for good, and the courts retired, with Bring back (lib/court-retirement.ts, ADR 0118): rare,
+          so at the foot of the tab, after the settings changed every week. */}
+      {venue && <CourtRetirement key={`retired-${venue.id}`} venueId={venue.id} courts={venue.courts} onChanged={refreshVenues} />}
       {confirmDialog}
     </div>
   );
