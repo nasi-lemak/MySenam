@@ -148,6 +148,21 @@ manager's setting; times to the minute):
   Islamic holidays can move a day once the moon is sighted, and some venues
   open at their usual prices on a holiday anyway.
 
+### Public holidays
+
+In Malaysia *Fill in* starts on the state the venue's address names
+(`stateOfAddress` in `src/lib/holiday-calendar.ts`, given by
+`GET /api/admin/peak-rules` as `state`): the address's state field first, as
+the manager wrote it (*KL*, *Penang* and *Malacca* too), else the last state
+its street address or area names, since an address ends with its state
+(*Jalan Perak, 50450 Kuala Lumpur* is in Kuala Lumpur). A town alone names no
+state, so where none is named it starts on *every state (national only)*, as
+before, and the choice is the venue's. The set-up checklist and the guide's
+setup plan have an optional step, *Fill in the public holidays*, done once
+holidays to come are listed; the checklist fills them in for the state the
+address names, with a way to the list to choose another
+(`tests/holidays-setup-step.test.ts`, `tests/components/peak-holidays-state.test.tsx`).
+
 The list (`src/lib/holiday-calendar.ts`) is Singapore's from the Ministry of
 Manpower and Malaysia's federal and state schedule from the Prime Minister's
 Department: the rest of 2026 and all of 2027. The settings page says how far

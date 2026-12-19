@@ -135,13 +135,15 @@ and only that (`src/lib/games.ts`).
   - *Payment deadlines* (`GAME_SHARE_DEADLINES_READY`, migration 0591): a
     per-game window of 5–1440 minutes after acceptance, never past the start;
     a reminder in its last ten minutes; unpaid places released by the hold
-    sweep under the game's lock to the waitlist; late money owed back. A
-    manager can save a window preference, marked inactive; once active, new
-    eligible games would take a copy of it. The player's and host's screens
+    sweep under the game's lock to the waitlist; late money owed back. While
+    inactive the window preference is not shown to venue staff (B321;
+    `src/lib/game-settings-ready.ts`), and one saved before is kept; once
+    active, new eligible games would take a copy of it. The player's and host's screens
     already show a deadline when one exists, as information only.
-  - *Withdrawal cutoff* (migration 0596): a manager's preference of 15–10080
-    minutes before the start, copied onto new eligible games; nothing reads it
-    to change a refund.
+  - *Withdrawal cutoff* (migration 0596, `GAME_WITHDRAWAL_CUTOFF_ACTIVE`): a
+    manager's preference of 15–10080 minutes before the start, copied onto new
+    eligible games; nothing reads it to change a refund, so it is not shown to
+    venue staff, and one saved before stays and is still copied.
   - *Replacement-funded refunds* (`REPLACEMENT_REFUND_READY`, migrations
     0594–0595): a planner, allocation records (each tied to both payments and
     places by composite keys, deleted with them), a guarded transaction and a

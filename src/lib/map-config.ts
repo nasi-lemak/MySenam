@@ -28,8 +28,17 @@ export const OSM_TILES: TileProvider = {
   detectRetina: false,
 };
 
-/** `streetZoom`: a venue's street; `nearPx`: how near the screen before the map loads, about a phone's screen (B98). */
-export const MAP = { tiles: OSM_TILES, streetZoom: 17, nearPx: 600 } as const;
+/**
+ * `streetZoom`: a venue's street; `pinZoom`: the least zoom a tap puts a pin in at (a tap further out zooms in on the spot
+ * instead: at the country's zoom one tap is tens of kilometres wide, B317); `pinStep`: how many levels such a tap zooms in;
+ * `nearPx`: how near the screen before the map loads, about a phone's screen (B98).
+ */
+export const MAP = { tiles: OSM_TILES, streetZoom: 17, pinZoom: 15, pinStep: 5, nearPx: 600 } as const;
+
+/** Where a tap on a map for putting a pin in leads: the pin, at street level; or nearer, on that spot, from further out. */
+export function pinTap(zoom: number): { pin: true } | { pin: false; zoom: number } {
+  return zoom >= MAP.pinZoom ? { pin: true } : { pin: false, zoom: Math.min(zoom + MAP.pinStep, MAP.streetZoom) };
+}
 
 const PLACEHOLDERS = new Set(["{z}", "{x}", "{y}"]);
 

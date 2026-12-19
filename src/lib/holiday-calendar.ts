@@ -156,3 +156,47 @@ export function publicHolidays(country: CountryCode, state: MyState | null, from
   for (const e of list) if (e.date >= from && kept(e) && !byDate.has(e.date)) byDate.set(e.date, e.name);
   return [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([date, name]) => ({ date, name }));
 }
+
+/** The names a Malaysian address may give each state by, lower case: its own, and the ones people write. */
+const STATE_NAMES: Record<MyState, string[]> = {
+  Johor: ["johor", "johore"],
+  Kedah: ["kedah"],
+  Kelantan: ["kelantan"],
+  Melaka: ["melaka", "malacca"],
+  "Negeri Sembilan": ["negeri sembilan", "negri sembilan", "n sembilan"],
+  Pahang: ["pahang"],
+  Perak: ["perak"],
+  Perlis: ["perlis"],
+  "Pulau Pinang": ["pulau pinang", "penang", "p pinang"],
+  Sabah: ["sabah"],
+  Sarawak: ["sarawak"],
+  Selangor: ["selangor"],
+  Terengganu: ["terengganu", "trengganu"],
+  "W.P. Kuala Lumpur": ["kuala lumpur", "wp kuala lumpur", "wilayah persekutuan kuala lumpur"],
+  "W.P. Labuan": ["labuan"],
+  "W.P. Putrajaya": ["putrajaya"],
+};
+
+const plain = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+
+/**
+ * The Malaysian state a venue's address names, to start the holidays to fill in on (B322;
+ * docs/features/pricing.md#public-holidays): its state field first (as the manager wrote it, "KL" too), else the last state
+ * its address or area names (an address ends with its state: "Jalan Perak, 50450 Kuala Lumpur" is in Kuala Lumpur). Null
+ * where none is named: then the choice is left to staff, never guessed from a town.
+ */
+export function stateOfAddress(state: string | null | undefined, ...rest: (string | null | undefined)[]): MyState | null {
+  const field = plain(state ?? "");
+  if (field.trim() === "kl") return "W.P. Kuala Lumpur";
+  for (const text of [state, ...rest]) {
+    const said = plain(text ?? "");
+    let best: { state: MyState; at: number } | null = null;
+    for (const s of MY_STATES)
+      for (const name of STATE_NAMES[s]) {
+        const at = said.lastIndexOf(` ${name} `);
+        if (at >= 0 && (!best || at > best.at)) best = { state: s, at };
+      }
+    if (best) return best.state;
+  }
+  return null;
+}

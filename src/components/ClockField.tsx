@@ -3,6 +3,14 @@
 import { clockOf, parseClock } from "@/lib/interval";
 
 /**
+ * Room for a time as the device shows it, AM or PM and its picker icon included ("08:00 AM" at text size), whatever
+ * width the form gives the field: a field narrower than this clipped it to "08:00 AN" on a phone (B324). A minimum
+ * width outweighs a width, so every form's own `w-24`/`w-28` keeps its place and no field is cut short.
+ */
+export const CLOCK_ROOM = "min-w-[8.5rem]";
+const roomy = (className?: string) => (className ? `${CLOCK_ROOM} ${className}` : CLOCK_ROOM);
+
+/**
  * A time of day to the minute, as minutes of the business day. With `after`,
  * it is an end: a time at or before `after` is the next morning (00:00 is
  * midnight, 01:30 the night's last half hour), up to 4 AM.
@@ -33,7 +41,7 @@ export function ClockField({
         if (m > 1680) return;
         onChange(m);
       }}
-      className={className}
+      className={roomy(className)}
     />
   );
 }
@@ -55,7 +63,7 @@ export function ClockText({ value, onChange, label, className }: { value: string
       aria-label={label}
       value={minute === null ? "" : clockOf(minute)}
       onChange={(e) => onChange(e.target.value)}
-      className={className}
+      className={roomy(className)}
     />
   );
 }

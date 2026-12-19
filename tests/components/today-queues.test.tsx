@@ -116,6 +116,32 @@ describe("Today's queues on other tabs", () => {
     expect(screen.getByTestId("today-nothing")).toBeTruthy();
   });
 
+  // B318: the platform owner's Today said "Nothing needs you right now" while a venue waited to go live.
+  it("gives the platform owner a line for venues waiting to go live, which opens Going live", async () => {
+    Object.assign(attention, { applicationsWaiting: 1 });
+    await show("manager");
+    expect(screen.queryByTestId("today-nothing")).toBeNull();
+    const decide = screen.getByTestId("today-decide");
+    expect(decide.textContent).toContain("1 venue waiting to go live");
+    await act(async () => within(decide).getByText("1 venue waiting to go live").click());
+    expect(new URLSearchParams(window.location.search).get("tab")).toBe("venues");
+    const part = drawn("venue-applications");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(part.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it("has no going-live line where none waits, or for anybody but the owner (null)", async () => {
+    for (const applicationsWaiting of [0, null]) {
+      cleanup();
+      clearToday();
+      Object.assign(attention, { applicationsWaiting });
+      await show("manager");
+      expect(screen.getByTestId("today-nothing")).toBeTruthy();
+    }
+  });
+
   it("names the venue on each line where queues wait at more than one", async () => {
     Object.assign(attention, {
       paymentChecks: [

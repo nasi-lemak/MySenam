@@ -67,6 +67,8 @@ const en = {
   "td.owed_other": "{n} payments owed back on cancelled bookings",
   "td.approvals_one": "{n} application to approve",
   "td.approvals_other": "{n} applications to approve",
+  "td.applications_one": "{n} venue waiting to go live",
+  "td.applications_other": "{n} venues waiting to go live",
   "td.approvalFlags_one": "{n} booking to decide after an approval was taken back",
   "td.approvalFlags_other": "{n} bookings to decide after an approval was taken back",
   "td.membershipFlags_one": "{n} booking to decide after a membership stopped covering it",

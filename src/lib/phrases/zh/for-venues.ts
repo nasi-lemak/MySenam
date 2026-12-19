@@ -13,6 +13,7 @@ const ZH: Record<keyof typeof for_venues, string> = {
   "apply.email": "您的电邮",
   "apply.password": "设置密码",
   "apply.passwordHint": "至少 10 个字符，用于登录。",
+  "apply.twoFactor": "经理登录时需要密码，以及手机上身份验证应用生成的六位数验证码。该应用免费（例如 Google Authenticator 或 Microsoft Authenticator）；首次登录时设置，只需一分钟。",
   "apply.message": "还有什么需要我们知道的？场地、运动项目、营业时间等。",
   "apply.agree": "提交申请即表示您同意",
   "apply.termsLink": "场馆条款",

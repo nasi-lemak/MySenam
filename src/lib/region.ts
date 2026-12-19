@@ -55,7 +55,9 @@ export interface Region {
   /** The languages offered, the first the default. */
   locales: ("en" | "ms" | "zh" | "ta")[];
   map: {
+    /** The whole country, which a pin must be inside (lib/geo.ts `inCountry`). */
     bounds: { south: number; north: number; west: number; east: number };
+    /** Where a map with nothing on it opens: over where most of the country's venues are, not the middle of its sea. */
     center: [number, number];
     zoom: number;
   };
@@ -89,8 +91,9 @@ const REGIONS: Record<CountryCode, Region> = {
     placeExample: "Bangsar, KLCC",
     tagline: "gelanggang, gim dan kelas, satu tempahan",
     locales: ["en", "ms", "zh", "ta"],
-    // Perlis to Sabah, Johor to the Thai border.
-    map: { bounds: { south: 0.85, north: 7.4, west: 99.6, east: 119.3 }, center: [4.2, 108], zoom: 5 },
+    // Perlis to Sabah, Johor to the Thai border; a map with nothing on it opens on Peninsular Malaysia, where most
+    // people live (centred on the South China Sea it showed a phone mostly water, B317).
+    map: { bounds: { south: 0.85, north: 7.4, west: 99.6, east: 119.3 }, center: [3.9, 102.1], zoom: 6 },
     gateway: "billplz",
     // Service tax on rental and leasing, from 1 January 2026; a venue's
     // accountant says whether court hire is that.

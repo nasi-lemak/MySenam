@@ -19,6 +19,26 @@ state on `/account` and in the `/my-booking` lookup. The daily view splits
 **expected** vs **collected** vs **outstanding** revenue so a shift can be
 reconciled at closing.
 
+### How to pay the venue
+
+A venue may say, in its own words, how customers pay it: its DuitNow number,
+bank transfer details, or *cash or card at the front desk before play*. A
+manager writes it under the venue's details (*How to pay us (optional)*, at
+most 300 characters, `venues.payment_note`, migration 0615; `PATCH
+/api/admin/venues/[id]` `paymentNote`, blank clears it), and the change is
+logged as every change to the details is. It is shown to customers where the
+payment is at the counter: on the booking form, on the confirmation of a
+booking with something still to pay, and on My Booking for a confirmed
+booking not yet paid. It is never shown on the counter's own form (staff take
+the payment themselves), nor on a booking already paid, on an account, or
+held while it is paid online. Each time it is said as the venue's own words,
+with the line that the customer pays the venue directly and the site takes and
+holds none of the money: what a customer pays at the counter or by transfer
+goes straight to the venue, which marks it paid as it does any counter
+payment (above). The note is the venue's text, not checked by the site. Tested
+in `tests/venue-payment-note.test.ts` and `tests/components/booking-sheet-safety.test.tsx`
+(*how to pay the venue*), on PGlite.
+
 ### Paying online to hold a booking
 
 For venues losing slots to people who never come: under *Venues & staff →
@@ -285,7 +305,12 @@ running booking software and running a payments business.
   under *Cancellations, refunds and no-shows* (`refundCancelled` in
   `lib/payments.ts`). *Staff refund it* is the default and the old behaviour.
   *Refund it straight away* sends it back through Stripe as the customer
-  cancels, exactly as the one-click refund would. *Give it back as credit*
+  cancels, exactly as the one-click refund would. It is offered only where a
+  gateway the venue can use refunds on its own: its connected account's, or
+  else one this install offers (`GET /api/admin/cancel-policy` answers which,
+  as `refunds`); a venue whose only gateway is Billplz is not offered it, and
+  the setting says Billplz has no way to refund automatically, so its payments
+  stay with staff. A choice saved before is kept and said for what it is. *Give it back as credit*
   turns it into stored credit at the venue for the account that booked, written
   to `online_refunds` under a key made from the payment and what is owed on it,
   so a retry credits once. Whatever cannot go that way stays under *Refunds

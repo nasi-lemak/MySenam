@@ -567,7 +567,7 @@ export default async function VenuePage({
       <ApprovalOffers t={t} venueId={venue.id} />
       {/* Booking first, after the venue and what changes what can be booked: it is what nearly everybody came for. */}
       <div id="book" className="scroll-mt-20">
-        <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} source={linkSource} />
+        <BookingBoard venueId={venue.id} venueName={venue.name} sports={sports} dates={dates} initial={initial} contact={venueContact(venue)} payNote={venue.paymentNote ?? null} weekend={(await peakRules(venue.id)).weekendDays} challenge={challenge} source={linkSource} />
       </div>
       {/* Booking at the counter with a first-time code instead (docs/features/pricing.md#first-time-codes, ADR 0110): under
           the board, not above it, a six-digit counter code for staff, which nobody booking online needs. */}

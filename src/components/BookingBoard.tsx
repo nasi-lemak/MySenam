@@ -69,6 +69,7 @@ import { Button, TAP } from "@/components/ui/Button";
 import type { LinkChannel } from "@/lib/booking-source";
 import "@/lib/phrases/errors";
 import "@/lib/phrases/venue";
+import { PaymentNote } from "./PaymentNote";
 
 interface Props {
   venueId: number;
@@ -80,6 +81,8 @@ interface Props {
   initial?: { sport?: Sport; date?: string; courtId?: number; start?: number; minutes?: number; heading?: string; places?: number; weeks?: number };
   /** The venue's number (and WhatsApp), shown with a refusal that may send them to call it (lib/venue-contact.ts). */
   contact?: VenueContactInfo | null;
+  /** How to pay the venue, in its own words (migration 0615): shown on the form where payment is at the counter. */
+  payNote?: string | null;
   /** The venue's weekend days (its peak rules), marked on the date strip; Saturday and Sunday unless it keeps others. */
   weekend?: number[];
   /** From a ladder challenge's *Book a court*, for a player in it (lib/ladders.ts `challengeForBookingForm`): whom it is against, as the public sees them. */
@@ -162,7 +165,7 @@ interface Confirmation {
   skipped: { date: string; reason: string }[];
   seriesCode: string | null;
   court: Court;
-  venue: { name: string; area: string; timeZone?: string; address?: string | null; lat?: number | null; lng?: number | null; googlePlaceId?: string | null; locationCredit?: LocationCredit | null };
+  venue: { name: string; area: string; timeZone?: string; address?: string | null; lat?: number | null; lng?: number | null; googlePlaceId?: string | null; locationCredit?: LocationCredit | null; paymentNote?: string | null };
   /** Paying from credit or a pass failed: the booking stands unpaid, and why (its code, to say it in the reader's language). */
   walletError?: string | null;
   walletErrorCode?: string | null;
@@ -307,7 +310,7 @@ const againIntent = (): number | null => {
   return Number.isInteger(id) && id > 0 ? id : null;
 };
 
-export default function BookingBoard({ venueId, venueName = "", sports, dates, initial, contact = null, weekend, challenge = null, source = null }: Props) {
+export default function BookingBoard({ venueId, venueName = "", sports, dates, initial, contact = null, payNote = null, weekend, challenge = null, source = null }: Props) {
   const t = useT();
   // The venue's booking terms, read once for every form this grid opens (B98): a booking does not change them.
   const termsMemo = useTermsMemo();
@@ -1098,6 +1101,7 @@ export default function BookingBoard({ venueId, venueName = "", sports, dates, i
           t={t}
           venueName={venueName}
           contact={contact}
+          payNote={payNote}
           here={here}
           error={bookingError}
           errorOwn={bookingErrorOwn}
@@ -1172,6 +1176,7 @@ function BookingForm({
   t,
   venueName,
   contact = null,
+  payNote = null,
   here,
   error = null,
   errorOwn = false,
@@ -1204,6 +1209,8 @@ function BookingForm({
   venueName: string;
   /** The venue's number, shown under a refusal (lib/venue-contact.ts). */
   contact?: VenueContactInfo | null;
+  /** How to pay the venue, in its own words: shown with the payment part to a customer, not at the counter (B320). */
+  payNote?: string | null;
   /** The venue page with this choice in its address (lib/booking-address.ts): where a sign-in or an account detour comes back to. */
   here: string;
   /** Why the last try was refused: said in the form, by the button, and given the focus. */
@@ -2319,6 +2326,8 @@ function BookingForm({
         </div>
       )}
 
+      {/* How to pay the venue, in its own words, to a customer (staff at the counter take the payment themselves; B320). */}
+      {!atCounter && <PaymentNote t={t} venue={venueName} note={payNote} className="mt-2" />}
       {/* One discount at a time unless the venue allows a code with a concession price, and the code does (lib/discounts.ts). */}
       {concession && !codeWithConcession && <p className="mt-2 text-xs text-slate-500">{t("stk.form.oneDiscount")}</p>}
       {/* One disclosure for the promo code and the pass together (audit DSC-23): it opens both fields where it is, and closes
@@ -2894,6 +2903,10 @@ function ConfirmationModal({
         )}
         {confirmation.account && (
           <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">{t("done.onAccount", { name: confirmation.account.name })}</p>
+        )}
+        {/* Something still to pay at the counter: how, in the venue's own words (B320); not where staff booked it there. */}
+        {!confirmation.counter && !confirmation.account && !holdUntil && unpaid.some((b) => b.totalPrice > 0) && (
+          <PaymentNote t={t} venue={venue.name} note={venue.paymentNote} className="mt-3" />
         )}
         {confirmation.inductionNeeded && (
           <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900" data-testid="done-induction">

@@ -19,6 +19,7 @@ export default english({
   "apply.email": "Your email",
   "apply.password": "Choose a password",
   "apply.passwordHint": "At least 10 characters. You will sign in with it.",
+  "apply.twoFactor": "Managers sign in with the password and a six-digit code from an authenticator app on their phone. The app is free (Google Authenticator or Microsoft Authenticator, for example); you set it up the first time you sign in, and it takes a minute.",
   "apply.message": "Anything we should know? Courts, sports, opening hours.",
   "apply.agree": "By applying you agree to the",
   "apply.termsLink": "terms for venues",

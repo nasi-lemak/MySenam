@@ -82,6 +82,17 @@ describe("test bookings on the go-live banner", () => {
     expect(screen.getByText("2 test bookings cleared.")).toBeTruthy();
   });
 
+  // B319: after going live the panel still said the venue could not go live while a paid test stood.
+  it("says what holds going live only while the venue is a draft", async () => {
+    render(<GoLiveBanner venueId={7} refreshKey="x" onChange={() => {}} live />);
+    await act(async () => {});
+    expect(screen.getByTestId("test-bookings-body").textContent).not.toMatch(/cannot go live/);
+    cleanup();
+    render(<GoLiveBanner venueId={7} refreshKey="x" onChange={() => {}} />);
+    await act(async () => {});
+    expect(screen.getByTestId("test-bookings-body").textContent).toMatch(/The venue cannot go live while a test booking with a payment on it stands\.$/);
+  });
+
   it("B90: once the last is cleared the panel goes, but what was done is still said, and the day list is told to read itself again", async () => {
     TESTS = [UNPAID[0]];
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {

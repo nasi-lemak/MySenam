@@ -9,6 +9,7 @@ import { TestAccounts } from "@/components/admin/TestAccounts";
 import { GoLiveBanner } from "@/components/admin/GoLiveBanner";
 import { SetupChecklist } from "@/components/admin/SetupChecklist";
 import { BookingLinkCard } from "@/components/admin/BookingLinkCard";
+import { YouAreLive } from "@/components/admin/YouAreLive";
 import { ApprovalsReview, RevocationFlags } from "@/components/admin/ApprovalsPanel";
 import MembershipFlags from "@/components/admin/MembershipFlags";
 import { TodayPlaceholder } from "@/components/admin/TodayOverview";
@@ -525,6 +526,8 @@ export default function AdminPage() {
         </div>
       ) : (
         <Suspense fallback={opening}>
+          {/* A venue newly live: You're live on Today, with its booking link to share (B323), until put away. */}
+          {!isOwner && tab === "bookings" && <YouAreLive venues={venues} />}
           {/* Applications to approve, and bookings flagged after an approval was taken back or a membership stopped covering
               somebody (each shown only when there are some), under Today's overview. */}
           {tab === "bookings" && <BookingsTab venues={venues} decisions={decisions} />}

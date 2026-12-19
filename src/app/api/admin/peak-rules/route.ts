@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { denyVenue, requireAdmin } from "@/lib/admin-auth";
-import { peakRules, setLastMinute, setPeakRules, upcomingHolidays } from "@/lib/peak";
+import { holidayState, peakRules, setLastMinute, setPeakRules, upcomingHolidays } from "@/lib/peak";
 import { formatMinute } from "@/lib/interval";
 import { readMinute } from "@/lib/api";
 import { logFromRequest } from "@/lib/activity";
@@ -15,12 +15,15 @@ async function venueOf(req: NextRequest, raw: unknown) {
   return denyVenue(admin, venueId) ?? venueId;
 }
 
-/** `?venueId` → when the venue's peak rates apply, and its holidays from today. */
+/**
+ * `?venueId` → when the venue's peak rates apply, its holidays from today, and the state its address names (`state`, in
+ * Malaysia; null where it names none), for the holidays to fill in to start on.
+ */
 export async function GET(req: NextRequest) {
   const venueId = await venueOf(req, req.nextUrl.searchParams.get("venueId"));
   if (venueId instanceof NextResponse) return venueId;
   const { holidays: _, ...rules } = await peakRules(venueId);
-  return NextResponse.json({ rules, holidays: await upcomingHolidays(venueId) });
+  return NextResponse.json({ rules, holidays: await upcomingHolidays(venueId), state: await holidayState(venueId) });
 }
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

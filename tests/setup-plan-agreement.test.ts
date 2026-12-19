@@ -8,6 +8,7 @@ import { createAdmin } from "../src/lib/admin-auth";
 import { getDb } from "../src/lib/db";
 import { savePaymentSettings } from "../src/lib/payments";
 import { createPassProduct } from "../src/lib/pass-products";
+import { fillHolidays } from "../src/lib/peak";
 import { markDetailsChecked, venueSetup, type VenueSetup } from "../src/lib/setup";
 import { SETUP_STEP_IDS, setupComplete, setupSteps, type SetupFacts } from "../src/lib/setup-steps";
 import { createBooking, createCourt, createVenue } from "../src/lib/store";
@@ -27,7 +28,7 @@ import { emptyProfile } from "../src/lib/guide/profile-types";
  */
 
 /** The ways a venue's setup moves, each as staff (or a customer) would move it. */
-const TOGGLES = ["court", "details", "testBooking", "onlineAccount", "payToHold", "paidOnline", "reviewed", "photos", "facilities", "pass", "retiredPass"] as const;
+const TOGGLES = ["court", "details", "testBooking", "onlineAccount", "payToHold", "paidOnline", "reviewed", "photos", "facilities", "pass", "retiredPass", "holidays"] as const;
 type Toggle = (typeof TOGGLES)[number];
 
 let adminId: number;
@@ -62,6 +63,10 @@ async function venueWith(on: ReadonlySet<Toggle>): Promise<number> {
   if (on.has("photos"))
     await db.prepare("INSERT INTO venue_photos (venue_id, key, width, height, color, position) VALUES (?, ?, 800, 600, '#808080', 0)").run(venueId, `agree-photo-${n}`);
   if (on.has("facilities")) await db.prepare("UPDATE venues SET amenities = ARRAY['showers'] WHERE id = ?").run(venueId);
+  if (on.has("holidays")) {
+    const filled = await fillHolidays(venueId, "Selangor");
+    if (!filled.ok || filled.added === 0) throw new Error("holidays");
+  }
   if (on.has("pass") || on.has("retiredPass")) {
     const pass = await createPassProduct(venueId, { name: "Ten visits", entries: 10, price: 150, validDays: 90 }, adminId);
     if (!pass.ok) throw new Error(pass.error);
@@ -144,7 +149,7 @@ describe("the checklist and the guide's plan, over venue states in the database"
 
 describe("the one rule, over every combination of the facts", () => {
   it("is what the plan shows for a profile with those facts", () => {
-    const keys = ["courts", "detailsChecked", "testBooking", "onlinePayment", "photos", "facilities", "counterSells", "onlineMoney", "cancellationReviewed"] as const;
+    const keys = ["courts", "detailsChecked", "testBooking", "onlinePayment", "photos", "facilities", "counterSells", "onlineMoney", "cancellationReviewed", "holidays"] as const;
     for (let mask = 0; mask < 1 << keys.length; mask++) {
       const has = (k: (typeof keys)[number]) => (mask & (1 << keys.indexOf(k))) !== 0;
       const facts: SetupFacts = {
@@ -157,6 +162,7 @@ describe("the one rule, over every combination of the facts", () => {
         counterSells: has("counterSells"),
         onlineMoney: has("onlineMoney"),
         cancellationReviewed: has("cancellationReviewed"),
+        holidays: has("holidays"),
       };
       // The profile the plan reads, with those facts where the profile keeps them.
       const profile = emptyProfile(1);
@@ -164,12 +170,13 @@ describe("the one rule, over every combination of the facts", () => {
       profile.commerce.passProducts = facts.counterSells ? 1 : 0;
       profile.payments.online.accountEnabled = facts.onlinePayment;
       profile.policies.payToHold = facts.onlineMoney && !facts.onlinePayment;
+      profile.rates.holidays = facts.holidays ? 3 : 0;
       // An enabled account is money taken online: such a combination is not a venue there can be.
       if (facts.onlinePayment && !facts.onlineMoney) continue;
       const acknowledged: Record<string, Acknowledgement> = facts.cancellationReviewed ? { "cancellation-terms": { at: "2026-12-11 10:00:00", byAdminId: 1, byName: "Musa" } } : {};
       const plan = buildSetupPlan({ profile, answers: emptyAnswers(), acknowledged, role: "manager" });
       const steps = setupSteps(facts);
-      const checklist = { ...facts, venueId: 1, dismissed: false, steps, complete: setupComplete(steps) };
+      const checklist = { ...facts, venueId: 1, dismissed: false, steps, complete: setupComplete(steps), holidayState: null };
       expectAgreement(checklist, plan, JSON.stringify(facts));
     }
   });

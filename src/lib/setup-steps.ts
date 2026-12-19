@@ -31,10 +31,12 @@ export interface SetupFacts {
   onlineMoney: boolean;
   /** A manager said they reviewed the cancellation and refund terms (the guide's `cancellation-terms` review). */
   cancellationReviewed: boolean;
+  /** Public holidays to come on its list, priced like the weekend (lib/peak.ts). */
+  holidays: boolean;
 }
 
 /** The steps, in the order the checklist lists them. Ids are the guide's own (permanent: reviews are recorded under them). */
-export const SETUP_STEP_IDS = ["courts", "details", "test-booking", "cancellation-terms", "online-payment", "photos", "memberships"] as const;
+export const SETUP_STEP_IDS = ["courts", "details", "test-booking", "cancellation-terms", "online-payment", "photos", "holidays", "memberships"] as const;
 export type SetupStepId = (typeof SETUP_STEP_IDS)[number];
 
 export interface SetupStepState {
@@ -60,6 +62,8 @@ export function setupSteps(f: SetupFacts): SetupStepState[] {
     step("cancellation-terms", f.onlineMoney, f.cancellationReviewed),
     step("online-payment", false, f.onlinePayment),
     step("photos", false, f.photos && f.facilities),
+    // The public holidays priced like the weekend: filled in from the calendar, for the venue's state (B322).
+    step("holidays", false, f.holidays),
     // What the counter sells: until there is a pass or a plan, nothing (OPS-14).
     step("memberships", false, f.counterSells),
   ];

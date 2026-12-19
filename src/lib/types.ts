@@ -58,6 +58,11 @@ export interface Venue {
   emergencyInfo: string | null;
   /** Customers may message `phone` on WhatsApp: a click-to-chat link beside it (lib/venue-contact.ts). */
   phoneWhatsapp?: boolean;
+  /**
+   * The venue's own words on how to pay it where payment is at the counter (DuitNow or bank details, "pay before play"),
+   * shown to customers on the booking form, the confirmation and My Booking; null where it said nothing (migration 0615).
+   */
+  paymentNote?: string | null;
   /** When customers could first reach it; null for a draft (lib/listing.ts). */
   publishedAt: string | null;
   /** Taken off the marketplace; null otherwise. */
@@ -301,6 +306,8 @@ export function hireDeposit(court: Pick<Court, "deposit" | "capacity" | "flatRat
 
 /** Keeps the emergency note to something readable on a phone at midnight. */
 export const MAX_EMERGENCY_INFO = 300;
+/** The most a venue's *How to pay us* note may hold (migration 0615). */
+export const MAX_PAYMENT_NOTE = 300;
 
 /** The longest a door code should go unchanged before staff are nagged. */
 export const ACCESS_CODE_STALE_DAYS = 30;

@@ -89,6 +89,35 @@ describe("the application form", () => {
     expect(screen.getByTestId("apply-unverified").textContent).toContain("Billplz");
   });
 
+  // B316: the walk of 19 December 2026 met the authenticator app only at the first sign-in, after signing up.
+  it("says before sign-up that managers sign in with a code from a free authenticator app, where the install asks for one", SLOW, async () => {
+    address = "";
+    const was = process.env.MYSENAM_STAFF_2FA;
+    process.env.MYSENAM_STAFF_2FA = "managers";
+    try {
+      render(await ListYourVenuePage());
+      const note = screen.getByTestId("apply-two-factor").textContent ?? "";
+      expect(note).toBe(en("apply.twoFactor"));
+      expect(note).toMatch(/authenticator app/);
+      expect(note).toMatch(/free/);
+    } finally {
+      if (was === undefined) delete process.env.MYSENAM_STAFF_2FA;
+      else process.env.MYSENAM_STAFF_2FA = was;
+    }
+  });
+
+  it("says nothing of an app where managers are not asked for one", SLOW, async () => {
+    address = "";
+    const was = process.env.MYSENAM_STAFF_2FA;
+    delete process.env.MYSENAM_STAFF_2FA;
+    try {
+      render(await ListYourVenuePage());
+      expect(screen.queryByTestId("apply-two-factor")).toBeNull();
+    } finally {
+      if (was !== undefined) process.env.MYSENAM_STAFF_2FA = was;
+    }
+  });
+
   it("says nothing of the kind where it is not asked to", () => {
     address = "";
     render(<ApplyForm />);

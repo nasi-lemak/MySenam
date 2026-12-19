@@ -8,7 +8,10 @@ With `MYSENAM_MARKETPLACE=on`, the install is the shared MySenam marketplace:
 independent venues, players booking across them.
 
 - **Businesses sign themselves up** at `/list-your-venue` (linked from the
-  footer) and start straight away. Once they confirm their email, their
+  footer) and start straight away. Where the install asks managers for a
+  second step (every manager on a marketplace), the form says under the
+  password, before they sign up, that managers sign in with a six-digit code
+  from a free authenticator app on their phone, set up the first time. Once they confirm their email, their
   account opens with the venue as a **draft**: theirs to set up — courts,
   rates, hours, staff, classes, passes, test bookings — and nobody else's to
   see. A banner on their dashboard, the first thing under the tabs, says it is a draft, lists anything missing
@@ -163,7 +166,12 @@ It is a state after live: **closing** from the moment it starts, **closed** once
 
 A booking made while its venue is a draft is a **test booking**: the set-up
 checklist asks for one, and staff try the counter, take a payment and print a
-receipt on them (`src/lib/test-bookings.ts`, migration 0254). The database
+receipt on them (`src/lib/test-bookings.ts`, migration 0254). The checklist
+and the guide say that, signed in as staff, the venue's own page gives the
+counter's booking form, the one the front desk books customers with; customers
+see their own form, with the same times and prices. The test bookings panel
+says a venue cannot go live with a paid test standing only while it is a
+draft. The database
 marks each as it is written (`bookings.test`), whichever path writes it.
 Bookings already made at venues still in draft when the migration ran were
 marked too; nothing at a venue already live changed.
@@ -271,7 +279,10 @@ live, with the evidence in front of them.
   *use my location* puts the pin where the phone is and fills the address in
   with what the map calls that place, if they have not typed one. They drag
   or tap the pin onto the entrance if it is not quite right (OpenStreetMap,
-  through Leaflet). No pin, or a pin outside Malaysia, and the form is not
+  through Leaflet). A tap below street zoom (15) puts no pin: the map zooms
+  in on that spot and says to zoom in and tap the entrance, so a pin is never
+  put down from the whole country's view; Malaysia's map opens over
+  Peninsular Malaysia (`pinTap` in `src/lib/map-config.ts`). No pin, or a pin outside Malaysia, and the form is not
   accepted; an address the map does not know still needs a tap. A pin left
   where the address leads is shown as such in the checks below (0 km from
   the address).
@@ -294,7 +305,8 @@ live, with the evidence in front of them.
 - **What the owner checked.** *Approve* stays greyed out until they tick
   that they looked at the map, phoned the venue's number, found the
   business somewhere besides this form, and that any photos show this
-  venue. What was ticked is recorded with the
+  venue, which is said under it on the page. A venue waiting has a line on
+  the owner's *Today* that opens the applications. What was ticked is recorded with the
   approval, and the venue keeps its pin.
 - **Branches** are added by a signed-in manager as drafts, so there is no
   email to confirm, but they have a pin and the same checks when they ask to

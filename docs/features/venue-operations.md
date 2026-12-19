@@ -674,6 +674,9 @@ parts:
   answers to no-show marks (the panel under the day's work, unfolded), and
   payments to check and refunds overdue, which open Venue details on their
   venue at *Online payments* (one line a venue, named where several have some).
+  For the platform owner, venues waiting to go live (`applicationsWaiting` in
+  the attention data, counted for the owner only), which opens the venue
+  applications on Venue details.
   A queue only a manager works (`noShowMarks`, `onlinePayments` in
   `STAFF_ACTIONS`, `lib/roles.ts`) has no line for front desk. A line that
   opens another tab asks first where a form holds unsaved edits.
@@ -709,12 +712,20 @@ among the steps left until a manager records the review in the guide. Its
 optional step *What the counter sells* is done once
 the venue sells a pass or membership; the Customers & sales screen says,
 when there is nothing to sell, that a manager adds it (or, to a manager,
-where). *Your booking link* is on Venue details, not above the day list.
+where). Its optional step *Fill in the public holidays* is done once
+holidays to come are on the venue's list; it fills them in for the state the
+venue's address names, where it names one ([public holidays](pricing.md#public-holidays)).
+*Your booking link* is on Venue details, not above the day list, but in the
+first 30 days after a venue goes live *Today* shows *You're live* with the
+same card (copy the link, *Share on WhatsApp*, the QR poster) until *Got it*
+puts it away; that is kept in the browser only, so another browser shows it
+again (`components/admin/YouAreLive.tsx`).
 
 Tests: `tests/components/today-overview.test.tsx`,
 `tests/components/today-queues.test.tsx` (queues on other tabs, the desk, the cash-up),
 `tests/components/setup-checklist.test.tsx`,
-`tests/setup-plan-agreement.test.ts`.
+`tests/setup-plan-agreement.test.ts`, `tests/applications-on-today.test.ts`,
+`tests/components/you-are-live.test.tsx`.
 
 ### More time on a booking
 
@@ -2074,6 +2085,21 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   A section inside that holds something (a roster, a rule, a key, an
   e-invoice set-up) opens the fold by itself and is counted *in use*, so
   nothing set up is out of sight (`components/admin/MoreSettings.tsx`).
+  A venue's page folds its sales tax, time zone and calendar feed under
+  *Advanced* at the end of its alerts and notices, closed unless one is set
+  (registered for tax or an adviser's review recorded, a zone chosen, a feed
+  turned on), when it opens by itself (`components/admin/AdvancedSettings.tsx`).
+  Settings built but not in use are not shown to venue staff at all: the game
+  payment window and withdrawal cutoff ([matchmaking](matchmaking.md#hosting-and-joining)),
+  and recruitment holds until they are ready or the venue has requests to see
+  through ([group planning](group-planning.md#recruitment-hold-preferences-not-active));
+  what a venue saved before is kept (`tests/components/branches-settings-shown.test.tsx`).
+- **Court rates on a phone.** Below 640 px each court on Courts & rates is a
+  card, every field with its column's name over it and Save (with the rates
+  for every court of its sport) at its foot; wider, a table, scrolled sideways
+  where it is wider than the screen (`tests/components/courts-table-phone.test.tsx`).
+  Every time field keeps room for the whole time, AM or PM and its picker
+  included (`CLOCK_ROOM` in `components/ClockField.tsx`).
 - **What front desk may only read reads as text.** A manager's settings
   shown to the desk are still disabled fields, without their white frames,
   under *A manager changes this.*

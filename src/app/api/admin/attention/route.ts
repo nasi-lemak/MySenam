@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { denyVenue, requireAdmin } from "@/lib/admin-auth";
+import { denyVenue, isOwner, requireAdmin } from "@/lib/admin-auth";
+import { countWaitingApplications } from "@/lib/applications";
 import { logAction } from "@/lib/activity";
 import { closeNoticeTask, guardianReviews, openNoticeTasks } from "@/lib/contact-guardians";
 import { markTold, noticeById, openNotices, recentlyClosed } from "@/lib/urgent";
@@ -70,6 +71,8 @@ async function windowOverrideAlerts(venueIds: number[] | null) {
  * often reversed (managers and the owner); passes, memberships and vouchers ending within two weeks; passes nearly used; strikes lately and numbers at the limit;
  * coaches with lessons coming and no email address; and children on teams whom nobody acts for now, by team and since when, nothing of
  * the child (managers and the owner, ADR 0102) (lib/people-attention.ts).
+ * And `applicationsWaiting` (the platform owner's; null for anybody else): how many venues wait for the owner's decision to go
+ * live, for a line on *Today* that opens *Going live* (lib/applications.ts, B318).
  */
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req);
@@ -106,6 +109,7 @@ export async function GET(req: NextRequest) {
     // People (lib/people-attention.ts): no-show marks answered, what ends soon, strikes, coaches nobody can tell, children on teams nobody acts for.
     people: await peopleAttention(admin),
     stoppedAttempts: await stoppedAttemptWorklist(admin),
+    applicationsWaiting: isOwner(admin) ? await countWaitingApplications() : null,
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
 

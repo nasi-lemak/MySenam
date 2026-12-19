@@ -2,8 +2,9 @@ import { getDb } from "./db";
 import { DEFAULT_PEAK, isValidDateString, todayISO, type LastMinute, type PeakRules } from "./time";
 import { venueZoneOf } from "./zones";
 import { LATEST_MINUTE } from "./interval";
-import { isMyState, publicHolidays } from "./holiday-calendar";
+import { isMyState, publicHolidays, stateOfAddress, type MyState } from "./holiday-calendar";
 import { region } from "./region";
+import { storedAddressDetails } from "./venue-address";
 
 /**
  * Each venue's peak hours, weekend and holidays: when its courts' peak rates
@@ -86,6 +87,21 @@ export async function upcomingHolidays(venueId: number): Promise<Holiday[]> {
   return (await getDb()
     .prepare("SELECT date, name FROM venue_holidays WHERE venue_id = ? AND date >= ? ORDER BY date")
     .all(venueId, todayISO())) as Holiday[];
+}
+
+/**
+ * The state whose public holidays a venue's list starts on, as its address names it (Malaysia only; `stateOfAddress` in
+ * lib/holiday-calendar.ts): what the holidays' *Fill in* and the setup checklist's holidays step start on (B322). Null where
+ * the address names none, or outside Malaysia.
+ */
+export async function holidayState(venueId: number): Promise<MyState | null> {
+  if (region().country !== "MY") return null;
+  const row = (await getDb().prepare("SELECT address, area, address_details FROM venues WHERE id = ?").get(venueId)) as
+    | { address: string; area: string; address_details: string | null }
+    | undefined;
+  if (!row) return null;
+  const details = row.address_details ? storedAddressDetails(row.address_details, row.address, row.area, "MY") : null;
+  return stateOfAddress(details?.state ?? null, row.address, row.area);
 }
 
 type Result<T> = { ok: true } & T | { ok: false; error: string };

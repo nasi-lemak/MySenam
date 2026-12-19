@@ -363,8 +363,9 @@ export function CourtsTab({
       {venue && (
         <div id="court-rates" className="scroll-mt-4">
         <ScrollRegion label={t("sh.tab.courts")} className="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <table className="w-full min-w-[620px] text-sm">
-            <thead>
+          {/* Each court a card on a phone, with every field and its Save in view; a table from sm, scrolled where it is wider (B325). */}
+          <table className="block w-full text-sm sm:table sm:min-w-[620px]" data-testid="court-rates-table">
+            <thead className="hidden sm:table-header-group">
               <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                 {[
                   t("ct.col.court"), t("ct.col.sport"), t("ct.col.offPeak"), t("ct.col.peak"),
@@ -376,7 +377,7 @@ export function CourtsTab({
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="block sm:table-row-group">
               {venue.courts.map((court) => (
                 <CourtRow
                   key={court.id}
@@ -740,6 +741,18 @@ export function CourtsTab({
   );
 }
 
+/** A cell of a court's row: a block in the card below sm, a table cell from sm (B325). */
+const CELL = "block min-w-0 sm:table-cell sm:px-3 sm:py-2";
+
+/** The column's name over its field in the card below sm, where the table's head is not shown; the field keeps its own label. */
+function CardLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <span aria-hidden className="mb-0.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 sm:hidden">
+      {children}
+    </span>
+  );
+}
+
 function CourtRow({
   court,
   editable = true,
@@ -786,18 +799,22 @@ function CourtRow({
   useUnsaved(editable && dirty);
 
   return (
-    <tr className="border-b border-slate-100 last:border-0">
-      <td className="px-3 py-2">
+    // Below sm a card, each field over its name, Save at its foot; from sm a row of the table (B325).
+    <tr className="grid grid-cols-2 gap-x-3 gap-y-2 border-b border-slate-100 p-3 last:border-0 sm:table-row sm:p-0">
+      <td className={`col-span-2 ${CELL}`}>
+        <CardLabel>{t("ct.col.court")}</CardLabel>
         <input disabled={!editable} aria-label={t("ct.col.court")}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="w-44 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
+          className="w-full rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none sm:w-44"
         />
       </td>
-      <td className="px-3 py-2">
+      <td className={CELL}>
+        <CardLabel>{t("ct.col.sport")}</CardLabel>
         <ActivityGlyph sport={court.sport} /> {sportLabel(t.customer, court.sport)}
       </td>
-      <td className="px-3 py-2">
+      <td className={CELL}>
+        <CardLabel>{t("ct.col.offPeak")}</CardLabel>
         <input disabled={!editable} aria-label={t("q8b.l.of", { field: t("ct.col.offPeak"), thing: court.name })}
           type="number"
             step={0.01}
@@ -807,7 +824,8 @@ function CourtRow({
           className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
-      <td className="px-3 py-2">
+      <td className={CELL}>
+        <CardLabel>{t("ct.col.peak")}</CardLabel>
         <input disabled={!editable} aria-label={t("q8b.l.of", { field: t("ct.col.peak"), thing: court.name })}
           type="number"
             step={0.01}
@@ -817,7 +835,8 @@ function CourtRow({
           className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
-      <td className="px-3 py-2">
+      <td className={CELL}>
+        <CardLabel>{t("ct.col.memberOffPeak")}</CardLabel>
         <input disabled={!editable} aria-label={t("q8b.l.of", { field: t("ct.col.memberOffPeak"), thing: court.name })}
           type="number"
             step={0.01}
@@ -829,7 +848,8 @@ function CourtRow({
           className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
-      <td className="px-3 py-2">
+      <td className={CELL}>
+        <CardLabel>{t("ct.col.memberPeak")}</CardLabel>
         <input disabled={!editable} aria-label={t("q8b.l.of", { field: t("ct.col.memberPeak"), thing: court.name })}
           type="number"
             step={0.01}
@@ -841,7 +861,8 @@ function CourtRow({
           className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
-      <td className="px-3 py-2">
+      <td className={CELL}>
+        <CardLabel>{t("ct.col.capacity")}</CardLabel>
         <input disabled={!editable} aria-label={t("q8b.l.of", { field: t("ct.col.capacity"), thing: court.name })}
           type="number"
           min={1}
@@ -852,7 +873,8 @@ function CourtRow({
           className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
-      <td className="px-3 py-2">
+      <td className={CELL}>
+        <CardLabel>{t("ct.col.deposit")}</CardLabel>
         <input disabled={!editable} aria-label={t("q8b.l.of", { field: t("ct.col.deposit"), thing: court.name })}
           type="number"
             step={0.01}
@@ -864,7 +886,8 @@ function CourtRow({
           className="w-20 rounded-md border border-slate-200 px-2 py-1 focus:border-brand-500 focus:outline-none"
         />
       </td>
-      <td className="px-3 py-2">
+      <td className={CELL}>
+        <CardLabel>{t("ct.col.door")}</CardLabel>
         {/* An action, named as one: what the door is now is said beside it, not as the button's words. */}
         <span className="flex flex-wrap items-center gap-1.5 whitespace-nowrap">
           <button
@@ -882,7 +905,7 @@ function CourtRow({
           </span>
         </span>
       </td>
-      <td className="px-3 py-2">
+      <td className={`col-span-2 ${CELL}`}>
         {editable && (
         <button
           disabled={!dirty}

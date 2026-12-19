@@ -66,6 +66,8 @@ const zh: Record<keyof typeof en, string> = {
   "td.owed_other": "{n} 笔已取消预订的款项待退还",
   "td.approvals_one": "{n} 份申请待审批",
   "td.approvals_other": "{n} 份申请待审批",
+  "td.applications_one": "{n} 个场馆等待上线",
+  "td.applications_other": "{n} 个场馆等待上线",
   "td.approvalFlags_one": "{n} 个预订因审批被撤回而待决定",
   "td.approvalFlags_other": "{n} 个预订因审批被撤回而待决定",
   "td.membershipFlags_one": "{n} 个预订因会员资格不再适用而待决定",

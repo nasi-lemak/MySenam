@@ -57,6 +57,7 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
   const [confirmDialog, ask] = useConfirm();
   const [askDialog, askText] = useAskText();
   const [ticked, setTicked] = useState<Record<number, string[]>>({});
+  const allTicked = (id: number) => REVIEW_CHECKS.every((c) => ticked[id]?.includes(c.id));
   const tick = (id: number, check: string) =>
     setTicked((all) => {
       const now = all[id] ?? [];
@@ -136,7 +137,8 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
   const [introBefore, introAfter] = t("app.intro", { path: "{path}" }).split("{path}");
 
   return (
-    <section>
+    // Where *Today*'s line for venues waiting to go live opens (AttentionPanel, B318).
+    <section id="venue-applications" className="scroll-mt-4">
       <h2 className="text-lg font-bold">
         {pending.length > 0 ? t("app.titleWaiting", { n: pending.length }) : t("app.title")}
       </h2>
@@ -200,10 +202,11 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
                     </p>
                   )}
                 </div>
+                <div className="flex flex-col items-end gap-1">
                 <div className="flex gap-2">
                   <button
-                    disabled={busy || !REVIEW_CHECKS.every((c) => ticked[a.id]?.includes(c.id))}
-                    title={t("app.tickFirst")}
+                    disabled={busy || !allTicked(a.id)}
+                    aria-describedby={allTicked(a.id) ? undefined : `approve-why-${a.id}`}
                     onClick={() => decide(a, "approve")}
                     className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                   >
@@ -216,6 +219,13 @@ export function ApplicationsPanel({ onChange }: { onChange: () => void }) {
                   >
                     {t("app.notYet")}
                   </button>
+                </div>
+                {/* Why Approve is not yet pressable, on the page rather than only in a hover title a phone never shows (B324). */}
+                {!allTicked(a.id) && (
+                  <p id={`approve-why-${a.id}`} className="text-xs text-slate-600" data-testid={`approve-why-${a.id}`}>
+                    {t("app.tickFirst")}
+                  </p>
+                )}
                 </div>
               </div>
               <Evidence a={a} />
