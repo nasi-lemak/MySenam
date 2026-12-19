@@ -921,6 +921,7 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
   if (!account) return null;
 
   const all = async (sql: string, ...args: unknown[]) => await db.prepare(sql).all(...args);
+  const { ACCOUNT_OWN_BOOKING } = await import("./store");
 
   return {
     takenAt: new Date().toISOString(),
@@ -944,8 +945,9 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
        FROM bookings b
        JOIN courts c ON c.id = b.court_id
        JOIN venues v ON v.id = c.venue_id
-       WHERE b.user_id = ?
+       WHERE ${ACCOUNT_OWN_BOOKING("b")}
        ORDER BY b.date DESC`,
+      userId,
       userId
     ),
     wallet: {
@@ -1071,7 +1073,8 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     reviews: await all(
       `SELECT v.name AS venue, r.author, r.rating, r.body, r.played_on, r.created_at, r.updated_at, r.reply
          FROM venue_reviews r JOIN venues v ON v.id = r.venue_id
-        WHERE r.user_id = ? OR r.booking_id IN (SELECT id FROM bookings WHERE user_id = ?) ORDER BY r.id`,
+        WHERE r.user_id = ? OR r.booking_id IN (SELECT b.id FROM bookings b WHERE ${ACCOUNT_OWN_BOOKING("b")}) ORDER BY r.id`,
+      userId,
       userId,
       userId
     ),
@@ -1127,8 +1130,9 @@ export async function exportCustomerData(userId: number): Promise<CustomerExport
     messages: await all(
       `SELECT m.created_at, m.channel, m.kind, m.recipient, m.status, m.subject, m.body
          FROM messages m
-        WHERE m.booking_id IN (SELECT id FROM bookings WHERE user_id = ?) OR (m.channel = 'email' AND lower(m.recipient) = lower(?))
+        WHERE m.booking_id IN (SELECT b.id FROM bookings b WHERE ${ACCOUNT_OWN_BOOKING("b")}) OR (m.channel = 'email' AND lower(m.recipient) = lower(?))
         ORDER BY m.id`,
+      userId,
       userId,
       account.email
     ),
@@ -1488,9 +1492,12 @@ export async function eraseCustomer(userId: number, opts: { reapplying?: boolean
     entry = null;
     freed = [];
     cancelled = 0;
-    // Nothing should still be held for somebody who is leaving. Only what is
-    // provably theirs: a booking that merely shares a phone number may belong
-    // to the person who used the counter before them. Each is cancelled on
+    // The bookings the account lists as its holder's own (`ACCOUNT_OWN_BOOKING`: a guest's under its confirmed email,
+    // one claimed by its checked number) become the account's first, so every step below takes them as it takes those
+    // it made. Never one that merely shares a phone number: it may belong to the person who used the counter before
+    // them. A child's go with the child (`eraseManaged`).
+    await db.prepare(`UPDATE bookings b SET user_id = ? WHERE b.user_id IS NULL AND ${store.ACCOUNT_OWN_BOOKING("b")}`).run(userId, userId, userId);
+    // Nothing should still be held for somebody who is leaving. Each is cancelled on
     // their own terms, as if they had cancelled it, through the one
     // cancellation money path: credit notes, what is owed back online, shares
     // owed to friends and players, a company account's credit (lib/store.ts

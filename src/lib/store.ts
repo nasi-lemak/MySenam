@@ -6037,6 +6037,10 @@ export interface UserBookingRow extends Booking {
   classTitle?: string | null;
 }
 
+/** SQL, for account `u`: bookings not linked to an account that are its holder's, a guest's under its confirmed email or claimed by it. */
+const UNLINKED_OWN = `SELECT gb.id FROM bookings gb WHERE gb.user_id IS NULL AND gb.email IS NOT NULL AND u.email_confirmed_at IS NOT NULL AND lower(gb.email) = lower(u.email)
+    UNION ALL SELECT cb.id FROM bookings cb WHERE cb.claimed_by_user_id = u.id`;
+
 /**
  * The bookings an account sees as its own (two `?`: the account's id, twice):
  * those it made, and three kinds made without an account
@@ -6056,9 +6060,19 @@ export interface UserBookingRow extends Booking {
  */
 export const ACCOUNT_BOOKING = (b: string) => `(${b}.user_id = ? OR (${b}.user_id IS NULL AND ${b}.id IN (
   SELECT ab.id FROM users u CROSS JOIN LATERAL (
-    SELECT gb.id FROM bookings gb WHERE gb.user_id IS NULL AND gb.email IS NOT NULL AND u.email_confirmed_at IS NOT NULL AND lower(gb.email) = lower(u.email)
-    UNION ALL SELECT cb.id FROM bookings cb WHERE cb.claimed_by_user_id = u.id
+    ${UNLINKED_OWN}
     UNION ALL ${HELD_THROUGH_RELATIONSHIP("u.id")}
+  ) ab WHERE u.id = ?)))`;
+
+/**
+ * SQL, `ACCOUNT_BOOKING` less those held through a child's relationship: the bookings that are the account holder's own,
+ * made by it, a guest's under its confirmed email or claimed by its checked number (never a shared phone alone). What
+ * the account's data download and its closing take (lib/privacy.ts); a child's go with the child (`eraseManaged`).
+ * Parameters: the account's id, twice.
+ */
+export const ACCOUNT_OWN_BOOKING = (b: string) => `(${b}.user_id = ? OR (${b}.user_id IS NULL AND ${b}.id IN (
+  SELECT ab.id FROM users u CROSS JOIN LATERAL (
+    ${UNLINKED_OWN}
   ) ab WHERE u.id = ?)))`;
 
 /**

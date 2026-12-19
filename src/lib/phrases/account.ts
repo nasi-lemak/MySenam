@@ -227,7 +227,7 @@ export default english({
   "data.keep": "Keep it",
   "data.irreversible": "This cannot be undone.",
   "data.point1": "Any booking you have coming up is cancelled and the court released.",
-  "data.point2": "Your name and number come off every booking made from this account.",
+  "data.point2": "Your name and number come off every booking that is yours here, made from this account or under its email.",
   "data.point3":
     "Bookings you made as a guest, without signing in, are not linked to this account — ask the venue to remove those.",
   "data.point4":

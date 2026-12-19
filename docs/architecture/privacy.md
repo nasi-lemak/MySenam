@@ -124,9 +124,14 @@ the number is.
 ## Erasure keeps the books
 
 A booking is also the venue's accounting record, so "forget me" cannot mean
-"make the takings disappear". Closing an account:
+"make the takings disappear". The account's own bookings are the ones it
+made and those it lists as its holder's (`ACCOUNT_OWN_BOOKING` in
+`src/lib/store.ts`): a guest's booking under its confirmed email, one it
+claimed by its checked number, never one that only shares a phone number. Its
+data download lists them, and closing it makes them the account's first, so
+each step below takes them; a child's go with the child. Closing an account:
 
-- cancels upcoming bookings made from it, releasing the courts, each on the
+- cancels its upcoming bookings, releasing the courts, each on the
   customer's own terms, as if they had cancelled it themselves, through the
   one cancellation money path (`cancelForErasure` in `src/lib/store.ts`):
   free up to the venue's cutoff, everything going back as it was paid

@@ -224,7 +224,7 @@ const MS: Record<keyof typeof account, string> = {
   "data.point1":
     "Mana-mana tempahan akan datang anda akan dibatalkan dan gelanggang itu dilepaskan.",
   "data.point2":
-    "Nama dan nombor anda akan dibuang daripada setiap tempahan yang dibuat daripada akaun ini.",
+    "Nama dan nombor anda akan dibuang daripada setiap tempahan milik anda di sini, yang dibuat daripada akaun ini atau di bawah e-melnya.",
   "data.point3":
     "Tempahan yang anda buat sebagai tetamu, tanpa log masuk, tidak terikat kepada akaun ini — minta pusat berkenaan membuangnya.",
   "data.point4":

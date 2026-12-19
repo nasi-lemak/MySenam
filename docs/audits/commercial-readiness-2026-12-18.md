@@ -96,7 +96,7 @@ venues, Billplz or the counter) waits on it.
 | VJ1 | Front desk, venue | A walk-in left unpaid at the counter of a pay-to-hold venue was held for online payment and let go when the hold ran out, freeing the court under the player (reproduced) | The route held whatever was unpaid while the policy was on, staff's included | Only a booking made online is held. B256 | `tests/holds.test.ts` | Yes, where pay-to-hold is on | P1, fixed |
 | VJ2 | Venue's customers, parents | A stopped coach kept their private page, record and calendar feed, with students' names and numbers, for up to a year (reproduced) | The link lookup did not check the coach was active; only the routes that change something did | The lookup refuses a stopped coach; editing them back restores the link; the Stop dialog says so. S68 | `tests/coach-link-retired.test.ts` | Yes | P1, fixed |
 | PJ1 | Returning player, parent | *Book again* and a moved lesson's cancellation answered not found for bookings the account lists as its own but did not make itself (reproduced) | Both checked `user_id`, the account's list uses `ACCOUNT_BOOKING` | Both use `accountHasBooking`. B257 | `tests/account-booking-again.test.ts` | No | P2, fixed |
-| PJ2 | Player closing their account | The data download and erasure leave out guest bookings under the account's confirmed email that the account lists and can cancel; the dialog says every booking to come is cancelled (reproduced) | Export and erasure use `user_id` | [Owner decision](#owner-decisions). S70 | — | No (the dialog's wording before the pilot) | P2, open |
+| PJ2 | Player closing their account | The data download and erasure leave out guest bookings under the account's confirmed email that the account lists and can cancel; the dialog says every booking to come is cancelled (reproduced) | Export and erasure use `user_id` | Both take every booking the account lists as its holder's own (`ACCOUNT_OWN_BOOKING`), never one sharing only a phone number; the owner's go-ahead of 19 December. S70 | `tests/erasure-account-own-bookings.test.ts` | No | P2, fixed |
 | PJ3 | Competitive player, anyone on a venue's Wi-Fi | A league night's results, all from one address, used up booking creation's 20 an hour there, so the next player could not book (reproduced) | One unscoped bucket shared by fifteen routes | Each has its own; the two promo checks the security document names still count in booking's. S69 | `tests/rate-limit-scopes.test.ts` | Yes, for venues running leagues | P1, fixed |
 | T2 | Engineer | `tests/my-booking-server.test.tsx` failed when a random booking code held the letters RM (`MS-RMQGW8`) | It checked for "RM", not a price | It checks for an amount | `tests/my-booking-server.test.tsx` | No | P3, fixed |
 | T1 | Engineer | Two Fill My Empty Courts tests failed on a Friday (tomorrow a weekend, peak all day) | Tests used tomorrow | They choose an off-peak day | `tests/court-fill.test.ts` | No | P3, fixed |
@@ -136,12 +136,9 @@ that a Stripe page closes with its hold holds for ordinary holds.
    to #137 through #138); closing them, with a comment, waits on the owner's
    yes.
 
-- **Closing an account (PJ2, S70).** Should *Download my data* and *close
-  account* take every booking the account lists as its own (guest bookings
-  under its confirmed email, ones claimed by its checked number), as the
-  account already lets the customer view and cancel them? Recommended: yes,
-  and a child's stay with `eraseManaged`. Until decided, the dialog promises
-  more than it does.
+- **Closing an account (PJ2, S70): decided 19 December 2026.** The owner
+  agreed with the recommendation: the download and the closing take every
+  booking the account lists as its holder's own. Built.
 
 ## Activation blockers
 
@@ -192,6 +189,10 @@ None of these stops the first launch; each must be done before its switch.
   added: 444 tests, all passed.
 - RD1's, VJ1's, VJ2's, PJ1's and PJ3's tests each fail with their fix
   reverted and pass with it (run on PGlite).
+- After PJ2's change, the 114 PGlite files on export, erasure, account
+  bookings and phrases: 113 passed; `tests/guide-setup-ui.test.tsx`, which
+  the testing guide records as timing-sensitive under load, failed one test
+  there and passed alone (24 tests). PJ2's test fails with the change reverted.
 
 ## Compatibility kept only where something was deployed
 
