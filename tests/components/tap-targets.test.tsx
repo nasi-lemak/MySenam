@@ -117,7 +117,7 @@ describe("the booking form, on a phone", () => {
     );
   });
 
-  it("makes every field a guest fills in, and Sign in to use your credit or passes, 44 pixels tall", async () => {
+  it("makes every field a guest fills in, Sign in to use your credit or passes and to book every week, 44 pixels tall", async () => {
     await act(async () =>
       void render(
         <LanguageProvider locale="en">
@@ -130,10 +130,17 @@ describe("the booking form, on a phone", () => {
     await act(async () => void (await new Promise((r) => setTimeout(r, 260))));
     const form = screen.getByTestId("booking-form");
     const fields = [...form.querySelectorAll<HTMLElement>("input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select")];
-    // Start, length, name, phone, email and repeat at least.
-    expect(fields.length).toBeGreaterThanOrEqual(6);
+    // Start, length, name, phone and email at least.
+    expect(fields.length).toBeGreaterThanOrEqual(5);
     for (const field of fields) expect(tallOnTouch(field.className), `${field.outerHTML}`).toBe(true);
     expect(tallOnTouch(screen.getByTestId("sign-in-for-credit").className)).toBe(true);
+    // A weekly booking needs an account: a guest is offered the sign-in, coming back here, not a choice refused after the form.
+    expect(form.textContent).not.toMatch(/Weekly/);
+    const weekly = within(screen.getByTestId("weekly-sign-in")).getByRole("link", { name: "Sign in to book the same slot every week." });
+    // Back to this very choice, as the credit sign-in is.
+    expect(weekly.getAttribute("href")).toMatch(/^\/login\?next=/);
+    expect(weekly.getAttribute("href")).toBe(screen.getByTestId("sign-in-for-credit").getAttribute("href"));
+    expect(tallOnTouch(weekly.className)).toBe(true);
   });
 });
 

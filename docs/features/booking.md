@@ -1000,7 +1000,7 @@ claim, [below](#waitlists)).
 | A member's or resident's guest allowance | The resident's own invitations (`GUEST_LIMIT`, [below](#residents-inviting-their-own-guests)) | Counted against the host's allowance; a manager may override | Counted against the host's allowance; refused |
 | House rules: how far ahead | Refused (`LIMIT_AHEAD`, `LIMIT_AHEAD_MEMBERS`) | Refused; a member's number on staff's word has the members' window | Refused |
 | House rules: bookings at once, a week, a day | Refused (`LIMIT_UPCOMING`, `LIMIT_WEEK`, `LIMIT_DAY`) | Refused; a manager may override | Refused |
-| A weekly booking needs an account | Refused (`SERIES_NEEDS_ACCOUNT`) | Refused; a manager may book it as assisted | One booking at a time |
+| A weekly booking needs an account | Refused (`SERIES_NEEDS_ACCOUNT`); signed out, the form offers no weekly choice but a sign-in that comes back to it | Refused; a manager may book it as assisted | One booking at a time |
 | The limit on online bookings without an account (`GUEST_SURGE_PER_HOUR` unpaid ones made online or through the API in the hour) | Held until paid where the venue takes payment online; refused where it does not | Paid as it is booked, or refused; a manager may override | Refused |
 | A blocked number | Refused (`PHONE_BLOCKED`) | Refused, never overridden | Refused |
 | No-show strikes | Held until paid online; refused where nothing is taken online | Paid as it is booked, or refused; a manager may override | Refused |

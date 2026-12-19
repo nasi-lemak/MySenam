@@ -1966,7 +1966,16 @@ function BookingForm({
             }}
           />
         )}
-        {more.length === 0 && (
+        {more.length === 0 && signedOut && !atCounter && (
+          // A weekly booking needs an account (SERIES_NEEDS_ACCOUNT): a guest is offered the sign-in, not a choice refused after the form.
+          <p className="flex flex-col text-xs font-medium text-slate-500" data-testid="weekly-sign-in">
+            {t("form.repeat")}
+            <a href={`/login?next=${encodeURIComponent(here)}`} className={`mt-1 inline-flex items-center text-sm font-medium text-brand-700 underline ${TAP}`}>
+              {t("err.SERIES_NEEDS_ACCOUNT")}
+            </a>
+          </p>
+        )}
+        {more.length === 0 && !(signedOut && !atCounter) && (
         <label className="flex flex-col text-xs font-medium text-slate-500">
           {t("form.repeat")}
           <select
