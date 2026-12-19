@@ -238,6 +238,8 @@ describe("a weekly booking with credit", () => {
     wallet = 50;
     // RM15 for the first two weeks, RM25 from the third (a price changed from a date).
     weekPrices = (w) => (w < 2 ? 15 : 25);
+    // A weekly booking is an account's (SERIES_NEEDS_ACCOUNT): signed in.
+    me = { id: 7, name: "Siti", phone: "0123456789", email: "" };
     await board();
     const form = await open();
     await settle();
@@ -257,6 +259,8 @@ describe("a weekly booking with credit", () => {
   it("says on Book what the weeks come to, never the first week's price a week (B140)", async () => {
     // RM15 for the first two weeks, RM25 from the third: no one price a week is true.
     weekPrices = (w) => (w < 2 ? 15 : 25);
+    // A weekly booking is an account's (SERIES_NEEDS_ACCOUNT): signed in.
+    me = { id: 7, name: "Siti", phone: "0123456789", email: "" };
     await board();
     const form = await open();
     await settle();

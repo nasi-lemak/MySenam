@@ -181,6 +181,8 @@ describe("the choice kept in the address", () => {
   });
 
   it("starts a weekly booking at the weeks a weekly game carried on asks for, never more than the venue allows", async () => {
+    // A weekly booking is an account's (SERIES_NEEDS_ACCOUNT), as is the weekly game that asks for it: signed in.
+    user = { id: 7, name: "Siti", phone: "0123456789", email: "" };
     await board({ sport: "badminton", date: DAY, courtId: 1, start: 600, minutes: 60, weeks: 6 });
     await settle();
     const repeat = within(screen.getByRole("form", { name: "Your booking" })).getByLabelText("Repeat") as HTMLSelectElement;
