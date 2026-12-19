@@ -65,7 +65,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ url: paying.url });
   }
   if (body.action === "join") {
-    const limited = await rateLimit(req, "booking");
+    const limited = await rateLimit(req, "booking", "league-join");
     if (limited) return limited;
     // Box-mates are given this number to arrange matches: it had better be theirs.
     const noPhone = await phoneRefusal(user.id);

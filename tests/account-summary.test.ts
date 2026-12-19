@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 process.env.MYSENAM_URL = "https://book.example.my";
@@ -15,7 +16,7 @@ import { POST as myCancelRoute } from "../src/app/api/my/bookings/cancel/route";
 import { ensureBootstrapAdmin } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { askToJoin, openGame } from "../src/lib/games";
+import { openGame } from "../src/lib/games";
 import { addManaged } from "../src/lib/managed-people";
 import { createBooking, createCourt, createVenue, getBookingById, topUpWallet } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
@@ -104,7 +105,7 @@ describe("the cancel preview on the account", () => {
     expect(res.status).toBe(200);
     expect((await res.json()).preview).toMatchObject({ refund: 0, how: "none", game: { id: opened.game.id, told: 0 } });
 
-    expect(await askToJoin(guest, opened.game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(guest, opened.game.id)).toMatchObject({ ok: true });
     res = await post("/api/my/bookings/cancel", host.cookie, { bookingId: booking.id, preview: true });
     expect((await res.json()).preview.game).toEqual({ id: opened.game.id, told: 1 });
     expect((await getBookingById(booking.id))!.status).toBe("confirmed");

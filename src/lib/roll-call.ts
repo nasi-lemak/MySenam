@@ -171,7 +171,7 @@ export async function rollCallsForNewMember(groupId: number, userId: number): Pr
  * invitation from the host stands again and is taken up as any (a place if one is free, else the waiting list where
  * the game keeps one). Refused as it would be to anybody, it leaves them out, as they were.
  */
-export async function backIn(user: { id: number; phone: string }, gameId: number): Promise<GameResult> {
+export async function backIn(user: { id: number; phone: string }, gameId: number, review: { termsVersion?: unknown } = {}): Promise<GameResult> {
   const db = getDb();
   const game = await gameById(gameId);
   if (!game || game.status !== "open") return { ok: false, error: "That game is not taking players.", status: 404 };
@@ -188,7 +188,7 @@ export async function backIn(user: { id: number; phone: string }, gameId: number
   // An invitation holds no place; taking it up does, under the game's lock (askToJoin).
   const again = await db.prepare("UPDATE open_game_players SET status = 'invited', expires_at = ?, decided_at = NULL WHERE id = ? AND status = 'left'").run(until, row.id);
   if (again.changes === 0) return { ok: false, error: "You are not in that game.", status: 404 };
-  const joined = await askToJoin(user, gameId);
+  const joined = await askToJoin(user, gameId, review);
   if (!joined.ok)
     await db.prepare("UPDATE open_game_players SET status = 'left', expires_at = NULL, decided_at = datetime('now') WHERE id = ? AND status = 'invited'").run(row.id);
   return joined;

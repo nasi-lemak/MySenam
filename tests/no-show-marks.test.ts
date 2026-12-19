@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -11,7 +12,7 @@ import { GET as myGames } from "../src/app/api/my/games/route";
 import { GET as attention } from "../src/app/api/admin/attention/route";
 import { POST as hostAct } from "../src/app/api/games/[id]/players/[playerId]/route";
 import { getDb } from "../src/lib/db";
-import { askToJoin, decide, gameById, gamePlayers, MAX_NO_SHOWS, openGame, recentNoShows } from "../src/lib/games";
+import { decide, gameById, gamePlayers, MAX_NO_SHOWS, openGame, recentNoShows } from "../src/lib/games";
 import { recommendGames, recommendPlayers } from "../src/lib/matchmaking";
 import {
   answerNoShow,
@@ -69,7 +70,7 @@ async function hostGame(court = courtA) {
 /** `who` joins a new game that has since been played, `daysAgo` days ago; returns the row to mark. */
 async function played(who: User, opts: { court?: number; daysAgo?: number } = {}) {
   const { host, game, booking } = await hostGame(opts.court);
-  expect((await askToJoin(who, game.id)).ok).toBe(true);
+  expect((await joinReviewed(who, game.id)).ok).toBe(true);
   await getDb().prepare("UPDATE bookings SET date = ? WHERE id = ?").run(addDays(todayISO(), -(opts.daysAgo ?? 1)), booking.id);
   const row = (await gamePlayers(game.id)).find((p) => p.userId === who.id)!;
   return { host, game, playerId: row.id };
@@ -162,7 +163,7 @@ describe("making a mark", () => {
         .run(game.id, u.id, venueA);
     }
     const flake = await player("Flake");
-    expect((await askToJoin(flake, game.id)).ok).toBe(true);
+    expect((await joinReviewed(flake, game.id)).ok).toBe(true);
     await getDb().prepare("UPDATE bookings SET date = ? WHERE id = ?").run(addDays(todayISO(), -1), booking.id);
     const row = (await gamePlayers(game.id)).find((p) => p.userId === flake.id)!;
     expect(await markNoShow(host.id, row.id, "Not there")).toMatchObject({ ok: false, code: "NS_HOST_LIMIT", status: 429 });
@@ -190,9 +191,9 @@ describe("where a mark counts", () => {
     expect(await recentNoShows(flake.id, venueB)).toBe(0);
     expect(await recentNoShows(flake.id, null)).toBe(0);
     const here = await hostGame(courtA);
-    expect(await askToJoin(flake, here.game.id)).toMatchObject({ ok: false, code: "NO_SHOW_LIMIT" });
+    expect(await joinReviewed(flake, here.game.id)).toMatchObject({ ok: false, code: "NO_SHOW_LIMIT" });
     const there = await hostGame(courtB);
-    expect((await askToJoin(flake, there.game.id)).ok).toBe(true);
+    expect((await joinReviewed(flake, there.game.id)).ok).toBe(true);
   });
 
   it("is also what suggestions use: games at the venue are left out, the rest are not, and nobody is stopped everywhere", async () => {
@@ -230,7 +231,7 @@ describe("where a mark counts", () => {
     expect(await rowOf(marks[0])).toMatchObject({ no_show_scope: "platform", no_show_status: "upheld" });
     expect(await recentNoShows(flake.id, null)).toBe(MAX_NO_SHOWS);
     expect(await recentNoShows(flake.id, venueB)).toBe(MAX_NO_SHOWS);
-    expect(await askToJoin(flake, (await hostGame(courtB)).game.id)).toMatchObject({ ok: false, code: "NO_SHOW_LIMIT" });
+    expect(await joinReviewed(flake, (await hostGame(courtB)).game.id)).toMatchObject({ ok: false, code: "NO_SHOW_LIMIT" });
     expect((await mailsTo(flake)).some((m) => /every venue/.test(m.body))).toBe(true);
     // And is on record with who and why.
     const log = (await getDb().prepare("SELECT detail FROM staff_actions WHERE action = 'no-show.reviewed' AND detail LIKE ?").all(`Mark ${marks[0]}:%`)) as { detail: string }[];
@@ -245,7 +246,7 @@ describe("where a mark counts", () => {
       await getDb().prepare("INSERT INTO open_game_players (game_id, user_id, status, no_show) VALUES (?, ?, 'accepted', 1)").run(game.id, flake.id);
     }
     expect(await recentNoShows(flake.id, venueB)).toBe(MAX_NO_SHOWS);
-    expect(await askToJoin(flake, (await hostGame(courtB)).game.id)).toMatchObject({ ok: false, code: "NO_SHOW_LIMIT" });
+    expect(await joinReviewed(flake, (await hostGame(courtB)).game.id)).toMatchObject({ ok: false, code: "NO_SHOW_LIMIT" });
     // Reviewable by the owner, and by no venue's manager.
     const waiting = await listNoShowMarks(owner, "review");
     expect(waiting.filter((m) => m.scope === "legacy_platform").length).toBeGreaterThanOrEqual(MAX_NO_SHOWS);

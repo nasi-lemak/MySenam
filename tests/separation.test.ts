@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -14,7 +15,7 @@ import { claim, isConflict } from "../src/lib/claims";
 import { setCourtParts } from "../src/lib/court-links";
 import { getDb, withTransaction } from "../src/lib/db";
 import { hostMove } from "../src/lib/game-moves";
-import { askToJoin, openGame } from "../src/lib/games";
+import { openGame } from "../src/lib/games";
 import { checkIntegrity } from "../src/lib/integrity";
 import {
   createBooking,
@@ -291,7 +292,7 @@ describe("every path", () => {
     if (!booked.ok) throw new Error(booked.error);
     const game = await openGame(host.id, { bookingCode: booked.booking.code, spots: 4, level: null, share: 5, autoAccept: true });
     if (!game.ok) throw new Error(game.error);
-    expect((await askToJoin(guest, game.game.id)).ok).toBe(true);
+    expect((await joinReviewed(guest, game.game.id)).ok).toBe(true);
     // Straight after its own time, on the same court: its own booking does not keep it away.
     expect(await hostMove(host.id, game.game.id, { date, start: at(19) })).toMatchObject({ ok: true, outcome: "proposal" });
     // Somebody else keeps the separation from the time held for it.

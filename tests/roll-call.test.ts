@@ -1,11 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { joinReviewed, leaveReviewed, backInReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { extendSeries, mySeries, setSeriesGroup, startSeries } from "../src/lib/game-series";
-import { askToJoin, findGames, gamePlayers, invitePlayer, invitesToday, leaveGame, myGames, openGame, openGameOn } from "../src/lib/games";
+import { findGames, gamePlayers, invitePlayer, invitesToday, myGames, openGame, openGameOn } from "../src/lib/games";
 import { closeGroup, createGroup, decideMember, joinGroup, leaveGroup } from "../src/lib/groups";
 import { saveProfile } from "../src/lib/player-profiles";
 import { backIn, NOT_YOUR_GROUP, ROLL_CALL_DAYS, rollCallOf, sendDueRollCalls, sendRollCall } from "../src/lib/roll-call";
@@ -160,23 +161,38 @@ describe("in or out", () => {
     const id = opened.game.id;
 
     // In: the host's own invitation is their yes, even where the host decides.
-    expect((await askToJoin(a, id)).ok).toBe(true);
+    expect((await joinReviewed(a, id)).ok).toBe(true);
     expect(await status(id, a.id)).toBe("accepted");
     // Out: turned down, and still there as an answer.
-    expect((await leaveGame(b.id, id)).ok).toBe(true);
+    expect((await leaveReviewed(b.id, id)).ok).toBe(true);
     expect(await status(id, b.id)).toBe("left");
     const theirs = (await myGames(b.id)).playing.find((x) => x.id === id);
     expect(theirs).toMatchObject({ mine: { status: "left" }, rollCall: { groupName: g.name } });
 
     // In after all: the last place.
-    expect((await backIn(b, id)).ok).toBe(true);
+    expect((await backInReviewed(b, id)).ok).toBe(true);
     expect(await status(id, b.id)).toBe("accepted");
     // Full: the next to change their mind goes on the waiting list the game keeps.
-    expect((await leaveGame(c.id, id)).ok).toBe(true);
-    expect((await backIn(c, id)).ok).toBe(true);
+    expect((await leaveReviewed(c.id, id)).ok).toBe(true);
+    expect((await backInReviewed(c, id)).ok).toBe(true);
     expect(await status(id, c.id)).toBe("waitlisted");
     // In twice is refused as any second join, and out again is out.
-    expect((await backIn(a, id)).ok).toBe(false);
+    expect((await backInReviewed(a, id)).ok).toBe(false);
+  });
+
+  it("in after all to a game with a share needs the terms the page shows, as any join does, and holds no place without them", async () => {
+    const host = await player();
+    const [a] = [await player()];
+    const g = await group(host, [a]);
+    const opened = await openGame(host.id, { bookingCode: (await booking(host)).code, spots: 2, level: null, share: 5, autoAccept: true, waitlist: false, rollCallGroupId: g.id });
+    if (!opened.ok) throw new Error(opened.error);
+    const id = opened.game.id;
+    expect((await leaveReviewed(a.id, id)).ok).toBe(true);
+    expect(await backIn(a, id)).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED", status: 409 });
+    expect(await backIn(a, id, { termsVersion: "stale" })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED" });
+    expect(await status(id, a.id)).toBe("left");
+    expect((await backInReviewed(a, id)).ok).toBe(true);
+    expect(await status(id, a.id)).toBe("accepted");
   });
 
   it("in after all is refused where it would be refused to anybody, leaving them out as they were", async () => {
@@ -186,14 +202,14 @@ describe("in or out", () => {
     const opened = await openGame(host.id, { bookingCode: (await booking(host)).code, spots: 1, level: null, share: 5, autoAccept: false, waitlist: false, rollCallGroupId: g.id });
     if (!opened.ok) throw new Error(opened.error);
     const id = opened.game.id;
-    expect((await askToJoin(a, id)).ok).toBe(true);
-    expect((await leaveGame(b.id, id)).ok).toBe(true);
-    expect(await backIn(b, id)).toMatchObject({ ok: false, error: "That game is full." });
+    expect((await joinReviewed(a, id)).ok).toBe(true);
+    expect((await leaveReviewed(b.id, id)).ok).toBe(true);
+    expect(await backInReviewed(b, id)).toMatchObject({ ok: false, error: "That game is full." });
     expect(await status(id, b.id)).toBe("left");
     // Somebody who has left the group is no longer part of its roll call.
-    expect((await leaveGame(a.id, id)).ok).toBe(true);
+    expect((await leaveReviewed(a.id, id)).ok).toBe(true);
     expect((await leaveGroup(b.id, g.id)).ok).toBe(true);
-    expect(await backIn(b, id)).toMatchObject({ ok: false, status: 404 });
+    expect(await backInReviewed(b, id)).toMatchObject({ ok: false, status: 404 });
   });
 
   it("is only for a roll call's invitation: somebody who left an ordinary game, or turned down one sent by hand, asks again as anybody does", async () => {
@@ -201,9 +217,9 @@ describe("in or out", () => {
     const opened = await openGame(host.id, { bookingCode: (await booking(host)).code, spots: 2, level: null, share: 5, autoAccept: true });
     if (!opened.ok) throw new Error(opened.error);
     const p = await player();
-    expect((await askToJoin(p, opened.game.id)).ok).toBe(true);
-    expect((await leaveGame(p.id, opened.game.id)).ok).toBe(true);
-    expect(await backIn(p, opened.game.id)).toMatchObject({ ok: false, status: 404 });
+    expect((await joinReviewed(p, opened.game.id)).ok).toBe(true);
+    expect((await leaveReviewed(p.id, opened.game.id)).ok).toBe(true);
+    expect(await backInReviewed(p, opened.game.id)).toMatchObject({ ok: false, status: 404 });
     expect((await myGames(p.id)).playing.find((x) => x.id === opened.game.id)).toBeUndefined();
 
     // A game with a roll call, and a player invited to it by hand (not in the group), who said no.
@@ -215,8 +231,8 @@ describe("in or out", () => {
     await getDb().prepare("INSERT INTO player_profiles (user_id, adult, invitable) VALUES (?, 1, 1) ON CONFLICT (user_id) DO UPDATE SET invitable = 1").run(friend.id);
     expect((await invitePlayer(host.id, withGroup.game.id, friend.id)).ok).toBe(true);
     expect(await invitesToday(host.id)).toBe(1);
-    expect((await leaveGame(friend.id, withGroup.game.id)).ok).toBe(true);
-    expect(await backIn(friend, withGroup.game.id)).toMatchObject({ ok: false, status: 404 });
+    expect((await leaveReviewed(friend.id, withGroup.game.id)).ok).toBe(true);
+    expect(await backInReviewed(friend, withGroup.game.id)).toMatchObject({ ok: false, status: 404 });
   });
 });
 
@@ -227,7 +243,7 @@ describe("somebody who joins the group after the roll call went", () => {
     const g = await group(host, [early]);
     const opened = await openGame(host.id, { bookingCode: (await booking(host)).code, spots: 3, level: null, share: 5, autoAccept: false, visibility: "private", rollCallGroupId: g.id });
     if (!opened.ok) throw new Error(opened.error);
-    expect((await leaveGame(early.id, opened.game.id)).ok).toBe(true);
+    expect((await leaveReviewed(early.id, opened.game.id)).ok).toBe(true);
     // A late member, asking and let in by the organiser.
     const late = await player();
     expect((await joinGroup(late.id, g.id)).ok).toBe(true);

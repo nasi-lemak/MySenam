@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const noPhone = await phoneRefusal(user.id);
   if (noPhone) return refusal(noPhone, 403);
-  const limited = await rateLimit(req, "booking");
+  const limited = await rateLimit(req, "booking", "game-series");
   if (limited) return limited;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body.bookingCode !== "string") return NextResponse.json({ error: "Which booking?" }, { status: 400 });

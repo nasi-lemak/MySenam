@@ -65,13 +65,19 @@ async function draw(params: Record<string, string>, session?: string): Promise<{
   return { html, start: el.props.start };
 }
 
+/** A price as the page writes one (RM23, RM 23.00, RM23.00), never just the letters. */
+const PRICE = /RM\s?\d/;
+
 /** Nothing of the booking: not its booker, number, venue, court or price, in the HTML or in what the browser is handed. */
 function nothingOf(drawn: { html: string; start: MyBookingStart }, opts: { code?: string } = {}) {
   const sent = JSON.stringify(drawn.start);
-  for (const secret of [BOOKER, PHONE, VENUE, COURT, "RM"]) {
+  for (const secret of [BOOKER, PHONE, VENUE, COURT]) {
     expect(drawn.html, secret).not.toContain(secret);
     expect(sent, secret).not.toContain(secret);
   }
+  // No price: an amount, not the letters, which a random booking code can hold (MS-RMQGW8).
+  expect(drawn.html).not.toMatch(PRICE);
+  expect(sent).not.toMatch(PRICE);
   if (opts.code) {
     expect(drawn.start.found).toBeNull();
     expect(sent).not.toContain(`"code":"${opts.code}","courtId"`);
@@ -185,10 +191,11 @@ describe("drawn without it otherwise: the lookup form, as for a code that does n
     expect((await familySessions(dad.id)).map((f) => f.bookingId)).toContain(made.booking.id);
     const drawn = await draw({ code: made.booking.code }, dad.session);
     expect(drawn.start.found).toBeNull();
-    for (const secret of ["Mum Rahimah", "0171111003", "Kid Aqilah", VENUE, COURT, "RM"]) {
+    for (const secret of ["Mum Rahimah", "0171111003", "Kid Aqilah", VENUE, COURT]) {
       expect(drawn.html, secret).not.toContain(secret);
       expect(JSON.stringify(drawn.start), secret).not.toContain(secret);
     }
+    expect(drawn.html).not.toMatch(PRICE);
     // Its booker sees it.
     expect((await draw({ code: made.booking.code }, mum.session)).html).toContain("Kid Aqilah");
   });

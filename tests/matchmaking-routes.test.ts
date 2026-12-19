@@ -1,11 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
 import { NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
-import { askToJoin, openGame, setPlayerLevel } from "../src/lib/games";
+import { openGame, setPlayerLevel } from "../src/lib/games";
 import { createBooking, listVenues } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 import { getDb } from "../src/lib/db";
@@ -125,7 +126,7 @@ describe("blocks and reports", () => {
   it("block, list and unblock somebody met in a game; report them to the owner, who alone sees reports", async () => {
     const { host, game } = await hostGame();
     const p = await player();
-    await askToJoin(p, game.id);
+    await joinReviewed(p, game.id);
     const blocks = await import("../src/app/api/players/blocks/route");
     const stranger = await player();
     expect((await blocks.POST(json("http://localhost/api/players/blocks", "POST", stranger.cookie, { userId: host.id }))).status).toBe(404);

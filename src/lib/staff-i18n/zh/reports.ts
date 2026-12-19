@@ -530,7 +530,7 @@ const zh: Record<keyof typeof en, string> = {
   "coach.day.6": "周六",
   "coach.saveFailed": "无法保存",
   "coach.stopTitle": "停止接受 {name} 的课？",
-  "coach.stopBody": "已预订的课照常进行。",
+  "coach.stopBody": "已预订的课照常进行。教练的专属链接和日历订阅将停止使用；再次编辑该教练即可恢复。",
   "coach.title": "教练：一对一私教课",
   "coach.intro": "顾客在您的场馆页面预订课程：系统为他们选一个空闲场地，教练费加在场地价格之上。每位教练同一时间只能被预订一次。教练的课表链接会向持有者显示其课程和学员电话：只交给教练本人，教练离职时请撤销。教练也可以在该链接设置自己的每周时间和休假；在这里修改教练的上课日会取代他们自己设置的时间。",
   "coach.perHour": "{amount}/小时",

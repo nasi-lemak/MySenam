@@ -365,7 +365,7 @@ async function keepCurrent(ctx: {
     // Nadia's request, on the game still to come: asked once, and left as the walk answered it.
     if (game !== null && newcomer) {
       const asked = await db.prepare("SELECT 1 AS one FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game, newcomer.id);
-      if (!asked) note("Nadia asking to join Hafiz's game", await askToJoin({ id: newcomer.id, phone: newcomer.phone }, game));
+      if (!asked) note("Nadia asking to join Hafiz's game", await askToJoin({ id: newcomer.id, phone: newcomer.phone }, game, { termsVersion: (await gameById(game))?.joinTermsVersion }));
     }
   }
   if (competitor && (await upcomingGame(competitor.id, venue.id)) === null)

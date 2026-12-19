@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { askToJoin, openGame, setPlayerLevel } from "../src/lib/games";
+import { openGame, setPlayerLevel } from "../src/lib/games";
 import { recommendGames, recommendPlayers, WEIGHTS } from "../src/lib/matchmaking";
 import { saveProfile } from "../src/lib/player-profiles";
 import { currentStanding, earnedRatingsOf, gameReferenceRatings, matchingThreshold, poolEarned, rankingPolicy, setRankingPolicy } from "../src/lib/ratings";
@@ -205,7 +206,7 @@ describe("players suggested to a host", () => {
     await getDb().prepare("INSERT INTO player_blocks (blocker_id, blocked_id) VALUES (?, ?)").run(host.id, blocked.id);
     const joined = await adult("beginner", { discoverable: true, levelBasis: "earned", ratingShared: true });
     await rate(joined.id, 1300);
-    await askToJoin(joined, g.id);
+    await joinReviewed(joined, g.id);
     const found = await recommendPlayers(host.id, g.id);
     if (!found.ok) throw new Error(found.error);
     expect(found.players.map((p) => p.userId)).not.toContain(blocked.id);

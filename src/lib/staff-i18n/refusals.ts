@@ -1568,7 +1568,6 @@ export const REFUSAL_SENTENCES = [
   "The booking has changed since this payment was applied, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.",
   "The receipt for this payment cannot be credited by that amount, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.",
   "An automatic adjustment was already made on this dispute, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.",
-  "This dispute was recorded before reconciliations were kept, so it cannot be reconciled here yet. Refunds and collection on it stay paused.",
 ] as const;
 
 export type RefusalSentence = (typeof REFUSAL_SENTENCES)[number];

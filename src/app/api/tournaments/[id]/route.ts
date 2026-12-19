@@ -106,7 +106,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ url: paying.url });
   }
   if (body.action === "enter") {
-    const limited = await rateLimit(req, "booking");
+    const limited = await rateLimit(req, "booking", "tournament-entry");
     if (limited) return limited;
     const noPhone = await phoneRefusal(user.id);
     if (noPhone) return refusal(noPhone, 403);

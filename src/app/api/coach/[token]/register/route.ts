@@ -25,7 +25,7 @@ async function coachOf(
   const limited = await rateLimit(req, "official", "coach-register");
   if (limited) return { error: limited };
   const found = await coachForToken((await params).token);
-  if (!found || !found.coach.active) return { error: NextResponse.json({ error: "This link is no longer in use." }, { status: 404 }) };
+  if (!found) return { error: NextResponse.json({ error: "This link is no longer in use." }, { status: 404 }) };
   const viewer: Viewer = { kind: "coach", coachId: found.coach.id, name: found.coach.name };
   return { found, viewer };
 }

@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 process.env.MYSENAM_URL = "https://book.example.my";
@@ -20,7 +21,7 @@ import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/l
 import { saveCoach } from "../src/lib/coaching";
 import { getDb } from "../src/lib/db";
 import { familySessions } from "../src/lib/family-bookings";
-import { askToJoin, openGame } from "../src/lib/games";
+import { openGame } from "../src/lib/games";
 import { addManaged, editManaged } from "../src/lib/managed-people";
 import { acceptInvite, createInvite, revokeGuardianship } from "../src/lib/participants";
 import { myMatches } from "../src/lib/my-matches";
@@ -154,7 +155,7 @@ describe("a person's agenda", () => {
     const court6 = await book(mum, courts[0], 3, 18);
     const host = await account("Host");
     const { game } = await hostGame(host, 3, 17);
-    expect(await askToJoin(mum, game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(mum, game.id)).toMatchObject({ ok: true });
     // Day 5: a tournament match.
     const rival = await account("Rival");
     const { id: tId, match } = await tournamentMatch(mum, rival, 5);
@@ -312,7 +313,7 @@ describe("a person's agenda", () => {
     if (!enrolled.ok) throw new Error("enrol");
     await book(me, courts[0], 6, 12);
     const first = await hostGame(host, 6, 14);
-    expect(await askToJoin(me, first.game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(me, first.game.id)).toMatchObject({ ok: true });
     await tournamentMatch(me, rival, 8);
     const ladder = await ladderChallenge(me, rival, 8, 19);
     const few = await queries(() => agendaOf(me));
@@ -327,7 +328,7 @@ describe("a person's agenda", () => {
     if (!again.ok) throw new Error("enrol");
     for (const hour of [16, 17]) {
       const more = await hostGame(host, 7, hour);
-      expect(await askToJoin(me, more.game.id)).toMatchObject({ ok: true });
+      expect(await joinReviewed(me, more.game.id)).toMatchObject({ ok: true });
     }
     await tournamentMatch(me, rival, 9);
     await ladderChallenge(me, rival, 9, 20);

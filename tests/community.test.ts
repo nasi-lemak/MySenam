@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -6,7 +7,7 @@ import { NextRequest } from "next/server";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { endSeries, extendSeries, inviteRegulars, mySeries, startSeries } from "../src/lib/game-series";
-import { askToJoin, gamePlayers, invitePlayer, openGame, setPlayerLevel } from "../src/lib/games";
+import { gamePlayers, invitePlayer, openGame, setPlayerLevel } from "../src/lib/games";
 import {
   closeGroup,
   createGroup,
@@ -231,7 +232,7 @@ describe("weekly games", () => {
     if (!started.ok) throw new Error(started.error);
     const [first, second] = started.series.games;
     const regular = await player({ adult: true });
-    await askToJoin(regular, first.id);
+    await joinReviewed(regular, first.id);
     expect((await gamePlayers(second.id)).length).toBe(0);
     expect(await inviteRegulars(host.id, second.id)).toEqual({ ok: true, invited: 1 });
     expect((await gamePlayers(second.id))[0]).toMatchObject({ userId: regular.id, status: "invited" });

@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -7,7 +8,7 @@ import { registerUser } from "../src/lib/auth";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { updatePolicy } from "../src/lib/booking-policy";
 import { getDb } from "../src/lib/db";
-import { askToJoin, openGame } from "../src/lib/games";
+import { openGame } from "../src/lib/games";
 import { createResources } from "../src/lib/resources";
 import { addSignOff, revokeSignOff, signOffHolds } from "../src/lib/sign-offs";
 import { createBooking, createBookingSeries, createVenue, joinSlotWaitlist, rescheduleBooking } from "../src/lib/store";
@@ -159,9 +160,9 @@ describe("an activity that asks for a sign-off", () => {
     if (!booked.ok) throw new Error(booked.error);
     const game = await openGame(host.id, { bookingCode: booked.booking.code, spots: 2, level: null, share: 5, autoAccept: true });
     if (!game.ok) throw new Error(game.error);
-    expect(await askToJoin({ id: guest.id, phone: guest.phone }, game.game.id)).toMatchObject({ ok: false, code: "SIGN_OFF_NEEDED" });
+    expect(await joinReviewed({ id: guest.id, phone: guest.phone }, game.game.id)).toMatchObject({ ok: false, code: "SIGN_OFF_NEEDED" });
     await addSignOff({ venueId, sport: "archery", phone: guest.phone, name: "Guest", adminId: staffId });
-    expect((await askToJoin({ id: guest.id, phone: guest.phone }, game.game.id)).ok).toBe(true);
+    expect((await joinReviewed({ id: guest.id, phone: guest.phone }, game.game.id)).ok).toBe(true);
   });
 });
 

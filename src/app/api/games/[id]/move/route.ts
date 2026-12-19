@@ -68,7 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!seen.ok) return refusal(seen, ("status" in seen && typeof seen.status === "number" ? seen.status : 409));
     return NextResponse.json({ preview: seen.preview });
   }
-  const limited = await rateLimit(req, "booking");
+  const limited = await rateLimit(req, "booking", "game-move");
   if (limited) return limited;
   const moved = await hostMove(host.user.id, host.game.id, { date: body.date, start, ...court });
   if (!moved.ok) return refusal(moved, moved.status ?? 409);

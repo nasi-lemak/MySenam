@@ -578,8 +578,8 @@ A case is reconciled once: the same request again changes nothing, and a
 different one is refused. Cases the screen cannot reconcile stay paused
 and say so: a booking changed since the payment was applied (a deposit
 then a balance, cancelled, several bookings), an earlier automatic
-adjustment on the dispute that would need undoing, or a dispute recorded
-before migration 0610 (M44 in
+adjustment on the dispute that would need undoing, or a refund on the
+payment still waiting for the gateway (M44 in
 [known limitations](../roadmap/known-limitations.md#money-m)). The
 cases in `tests/group-plan-recruitment-capacity.test.ts` and
 `tests/recruitment-dispute-clearance.test.ts` were run on PGlite with a

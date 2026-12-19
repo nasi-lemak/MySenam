@@ -831,7 +831,10 @@ and pays the way any booking is paid. A venue can instead assign the coach itsel
   and is told. The coach's lessons, link and payouts name the student taking
   part (the booking's participants), with the adult's number to reach them.
 - Staff see *🎓 Lesson with Ana Lim* on the booking, and the staff calendar
-  feed names the coach. *Stop* retires a coach; lessons already booked stand.
+  feed names the coach. *Stop* retires a coach; lessons already booked stand,
+  and the coach's private link, its record and their calendar feed answer as a
+  link no longer in use until the coach is edited again (`coachForToken`), so
+  somebody who has left keeps no students' names or numbers.
 
 ### Finding coaching
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { joinReviewed, leaveReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -18,7 +19,7 @@ import { listActivity } from "../src/lib/activity";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
 import { counterOwed, previewStaffCancel, settleOwed, staffCancel } from "../src/lib/counter-refunds";
 import { getDb } from "../src/lib/db";
-import { askToJoin, leaveGame, openGame } from "../src/lib/games";
+import { openGame } from "../src/lib/games";
 import { savePaymentSettings, settleBill } from "../src/lib/payments";
 import { resetRateLimits } from "../src/lib/rate-limit";
 import { venueReport } from "../src/lib/reports";
@@ -261,7 +262,7 @@ describe("a player in an open game", () => {
     const made = await openGame(host.id, { bookingCode: b.code, spots: 2, level: null, share: 5, autoAccept: true });
     if (!made.ok) throw new Error(made.error);
     const p = await player("Pak Player");
-    expect((await askToJoin(p, made.game.id)).ok).toBe(true);
+    expect((await joinReviewed(p, made.game.id)).ok).toBe(true);
     const cookie = `${SESSION_COOKIE}=${(await createSession(p.id)).token}`;
     return { b, game: made.game, p, cookie };
   }
@@ -291,7 +292,7 @@ describe("a player in an open game", () => {
     if (!owed.ok || !paid.ok) throw new Error("add");
     const { collectAddonPurchase } = await import("../src/lib/addon-purchases");
     expect((await collectAddonPurchase(paid.purchase.id, venueId, "transfer", staff)).ok).toBe(true);
-    expect((await leaveGame(p.id, g.id)).ok).toBe(true);
+    expect((await leaveReviewed(p.id, g.id)).ok).toBe(true);
     const status = (await getDb().prepare("SELECT status FROM addon_purchases WHERE booking_id = ? ORDER BY id").all(b.id)) as { status: string }[];
     expect(status.map((s) => s.status)).toEqual(["cancelled", "given_back"]);
     expect(await creditOf(paid.purchase.id)).toMatchObject({ total: 5 });

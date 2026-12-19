@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
   if (paidAtCounter !== undefined && paidAtCounter !== null && !COUNTER_METHODS.includes(paidAtCounter as CounterMethod))
     return NextResponse.json({ error: `paidAtCounter must be one of ${COUNTER_METHODS.join(", ")}.` }, { status: 400 });
 
-  const limited = await rateLimit(req, "booking");
+  const limited = await rateLimit(req, "booking", "class-enrol");
   if (limited) return limited;
 
   const user = await getSessionUser(req);

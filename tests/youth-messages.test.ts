@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 // The rest hours are pinned off so a test never depends on the time of day it runs at; the tests of the rest hours set their own.
@@ -6,7 +7,7 @@ process.env.YOUTH_QUIET_HOURS = "off";
 
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { askToJoin, openGame } from "../src/lib/games";
+import { openGame } from "../src/lib/games";
 import { closeGroup, createGroup, decideMember, joinGroup, leaveGroup } from "../src/lib/groups";
 import { addManaged } from "../src/lib/managed-people";
 import { cutoffFor, forgetMessagesOfUser, messagesExport, pruneYouthMessages } from "../src/lib/message-privacy";
@@ -268,7 +269,7 @@ describe("never private", () => {
     if (b.ok) {
       const game = await openGame(org.id, { bookingCode: b.booking.code, spots: 4, level: null, share: 0, autoAccept: true });
       if (game.ok) {
-        await askToJoin({ id: a.kid.id, phone: a.kid.phone }, game.game.id);
+        await joinReviewed({ id: a.kid.id, phone: a.kid.phone }, game.game.id);
         expect(await sendMessage(a.kid.id, "game", game.game.id, "hi")).toMatchObject({ ok: false, code: "PM_ADULTS" });
         expect(await sendMessage(other.id, "game", game.game.id, "hi")).toMatchObject({ ok: false });
       }

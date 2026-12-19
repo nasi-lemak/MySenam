@@ -121,11 +121,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ game: invited.game });
   }
   if (body.action === "joinWithFriend") {
-    const limited = (await rateLimit(req, "booking")) ?? (await rateLimit(req, "social"));
+    const limited = (await rateLimit(req, "booking", "game-join")) ?? (await rateLimit(req, "social"));
     if (limited) return limited;
     const noPhone = await phoneRefusal(user.id);
     if (noPhone) return refusal(noPhone, 403);
-    const paired = await joinWithFriend(user, gameId, body.email, { termsVersion: body.termsVersion, requireReview: true });
+    const paired = await joinWithFriend(user, gameId, body.email, { termsVersion: body.termsVersion });
     if (!paired.ok) return NextResponse.json({ error: paired.error, code: paired.code }, { status: paired.status ?? 409 });
     return NextResponse.json({ game: paired.game });
   }
@@ -182,18 +182,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json(sent);
   }
   if (body.action === "join" || body.action === "backIn") {
-    const limited = await rateLimit(req, "booking");
+    const limited = await rateLimit(req, "booking", "game-join");
     if (limited) return limited;
     const noPhone = await phoneRefusal(user.id);
     if (noPhone) return refusal(noPhone, 403);
   }
   const result =
     body.action === "join"
-      ? await askToJoin(user, gameId, { link: typeof body.link === "string" ? body.link : undefined, termsVersion: body.termsVersion, requireReview: true })
+      ? await askToJoin(user, gameId, { link: typeof body.link === "string" ? body.link : undefined, termsVersion: body.termsVersion })
       : body.action === "backIn"
-        ? await backIn(user, gameId)
+        ? await backIn(user, gameId, { termsVersion: body.termsVersion })
         : body.action === "leave"
-        ? await leaveGame(user.id, gameId, { version: body.leaveVersion, requireReview: true })
+        ? await leaveGame(user.id, gameId, { version: body.leaveVersion })
         : body.action === "close"
           ? await closeGame(user.id, gameId)
           : body.action === "cancel"

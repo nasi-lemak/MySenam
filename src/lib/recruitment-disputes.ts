@@ -203,7 +203,7 @@ export function disputeReviewToken(d: {
 
 export type DisputeClearanceRefusal =
   | "invalid" | "forbidden" | "notFound" | "stale" | "notUnderReview" | "alreadyCleared"
-  | "tooMuch" | "notSettled" | "refundInFlight" | "bookingChanged" | "receiptChanged" | "earlierAdjustment" | "legacy";
+  | "tooMuch" | "notSettled" | "refundInFlight" | "bookingChanged" | "receiptChanged" | "earlierAdjustment";
 
 export type DisputeClearanceResult =
   | { ok: true; replayed: boolean; outcome: "won" | "lost"; amount: number; fromRefundOwed: number; fromBooking: number; bookingCode: string | null; paymentId: number }
@@ -283,8 +283,6 @@ export async function clearRecruitmentDispute(
       }
       if (d.recruitment_review_reason === null) throw new Refused("notUnderReview");
       if (disputeReviewToken(d) !== token) throw new Refused("stale");
-      // Earlier code's effects on a pre-migration record cannot be known.
-      if (d.recruitment_review_reason === "legacy_dispute_unknown") throw new Refused("legacy");
       const reconciled = toMinor(d.recruitment_reconciled_amount);
       // An automatic adjustment already made on this dispute is not undone here.
       if (outcome === "won" ? reconciled > 0 : asked < reconciled) throw new Refused("earlierAdjustment");

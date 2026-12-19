@@ -2283,7 +2283,7 @@ async function refundToCredit(row: PaymentRow, bookingIds: number[], amount: num
  * players (ADR 0016). A share already paid follows the owed-back rule
  * (`settleShare`).
  */
-export async function startSharePayment(user: { id: number; name: string; phone: string; email: string }, gameId: number, review?: { version: unknown; confirmed: unknown }): Promise<StartResult> {
+export async function startSharePayment(user: { id: number; name: string; phone: string; email: string }, gameId: number, review: { version: unknown; confirmed: unknown }): Promise<StartResult> {
   const db = getDb();
   const row = (await db
     .prepare(
@@ -2335,19 +2335,15 @@ export async function startSharePayment(user: { id: number; name: string; phone:
   if (!account) return { ok: false, error: `${venue.name} does not take payment online. Pay at the venue.`, status: 409 };
 
   if (row.deadline_passed) return { ok: false, error: "Your payment deadline has passed.", status: 409 };
-  // The public API always supplies review; trusted internal legacy callers
-  // retain their current behavior. Evidence is for the current refund policy,
-  // not permission to impose a future penalty.
-  let consentId: number | null = null;
-  if (review) {
-    const consent = await (await import("./game-share-cancellation-consent")).recordGameShareConsent(user.id, gameId, review.version, review.confirmed);
-    if (!consent || consent.playerId !== row.player_id || consent.generation !== row.share_generation ||
-        consent.bookingId !== row.booking_id || consent.venueId !== row.venue_id ||
-        consent.share !== Number(row.share) || consent.date !== row.date ||
-        consent.courtName !== row.court_name || consent.startHour !== hoursOf(row.start_min) || consent.endHour !== hoursOf(row.end_min))
-      return { ok: false, error: "Review the current share payment and refund terms before paying.", code: "GAME_SHARE_CONSENT_REQUIRED", status: 409 };
-    consentId = consent.consentId;
-  }
+  // Every payment of a share records the player's consent to the terms they reviewed (the current refund
+  // policy, never permission to impose a future penalty).
+  const consent = await (await import("./game-share-cancellation-consent")).recordGameShareConsent(user.id, gameId, review.version, review.confirmed);
+  if (!consent || consent.playerId !== row.player_id || consent.generation !== row.share_generation ||
+      consent.bookingId !== row.booking_id || consent.venueId !== row.venue_id ||
+      consent.share !== Number(row.share) || consent.date !== row.date ||
+      consent.courtName !== row.court_name || consent.startHour !== hoursOf(row.start_min) || consent.endHour !== hoursOf(row.end_min))
+    return { ok: false, error: "Review the current share payment and refund terms before paying.", code: "GAME_SHARE_CONSENT_REQUIRED", status: 409 };
+  const consentId: number = consent.consentId;
 
   const reusable = (await db
     .prepare(
@@ -2356,9 +2352,9 @@ export async function startSharePayment(user: { id: number; name: string; phone:
     )
     .get(row.player_id, row.share_generation, row.share)) as PaymentRow | undefined;
   if (reusable) {
-    // Do not relabel an already-issued checkout as consented to new terms.
-    // Legacy unlinked attempts retain existing reuse behavior pending generation integration.
-    if (consentId !== null && reusable.game_share_consent_id != null && reusable.game_share_consent_id !== consentId)
+    // Never relabel an issued page as consented to other terms. A page issued before consents were kept (none on
+    // it) is for this generation and amount, so it is reused as issued.
+    if (reusable.game_share_consent_id != null && reusable.game_share_consent_id !== consentId)
       return { ok: false, error: "An earlier payment link has different terms. Contact the venue before paying.", code: "GAME_SHARE_CHECKOUT_TERMS_CHANGED", status: 409 };
     return { ok: true, url: reusable.url, amount: row.share, reused: true };
   }

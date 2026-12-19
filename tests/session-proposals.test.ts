@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 process.env.MYSENAM_URL = "https://book.example.my";
@@ -14,7 +15,7 @@ import { POST as proposalsRoute } from "../src/app/api/my/session-proposals/rout
 import { POST as intentsRoute } from "../src/app/api/my/play-intents/route";
 import { getDb } from "../src/lib/db";
 import { translator } from "../src/lib/i18n";
-import { askToJoin, gameById, openGame, setPlayerLevel, suggestedShare, type Level } from "../src/lib/games";
+import { gameById, openGame, setPlayerLevel, suggestedShare, type Level } from "../src/lib/games";
 import { blockPlayer, related } from "../src/lib/player-safety";
 import { saveProfile } from "../src/lib/player-profiles";
 import { eraseCustomer } from "../src/lib/privacy";
@@ -605,7 +606,7 @@ describe("from an agreed proposal to an ordinary game", () => {
     expect((await myProposals(b.id))[0]).toMatchObject({ status: "arranged", gameHref: `/games?game=${game.id}` });
     // From here on it is the game's: withdrawing the proposal is refused, joining is the invitation's own path.
     expect(await withdrawProposal(b.id, made.id)).toMatchObject({ ok: false, code: "PROPOSAL_ARRANGED" });
-    const joined = await askToJoin({ id: b.id, phone: b.phone }, game.id);
+    const joined = await joinReviewed({ id: b.id, phone: b.phone }, game.id);
     expect(joined.ok).toBe(true);
     expect(((await getDb().prepare("SELECT status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, b.id)) as { status: string }).status).toBe("accepted");
   });

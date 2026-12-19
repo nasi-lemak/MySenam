@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { payShareReviewed, joinReviewed, leaveReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -219,10 +220,10 @@ describe("joining", () => {
     const a = await player();
     const b = await player();
     sent.length = 0;
-    expect((await askToJoin(a, game.id)).ok).toBe(true);
+    expect((await joinReviewed(a, game.id)).ok).toBe(true);
     expect(sent.at(-1)?.to).toBe(host.email);
-    expect(await askToJoin(a, game.id)).toMatchObject({ ok: false, error: "You have asked already." });
-    expect((await askToJoin(b, game.id)).ok).toBe(true);
+    expect(await joinReviewed(a, game.id)).toMatchObject({ ok: false, error: "You have asked already." });
+    expect((await joinReviewed(b, game.id)).ok).toBe(true);
 
     const { hosting } = await myGames(host.id);
     const asked = hosting.find((g) => g.id === game.id)!.players!;
@@ -245,23 +246,23 @@ describe("joining", () => {
   it("is straight in where the host lets everybody in, and out again by leaving", async () => {
     const { game } = await hostGame({ autoAccept: true });
     const a = await player();
-    expect((await askToJoin(a, game.id)).ok && (await myGames(a.id)).playing[0].mine?.status).toBe("accepted");
-    expect((await leaveGame(a.id, game.id)).ok).toBe(true);
-    expect((await askToJoin(a, game.id)).ok).toBe(true);
+    expect((await joinReviewed(a, game.id)).ok && (await myGames(a.id)).playing[0].mine?.status).toBe("accepted");
+    expect((await leaveReviewed(a.id, game.id)).ok).toBe(true);
+    expect((await joinReviewed(a, game.id)).ok).toBe(true);
   });
 
   it("is not for the host, nor once the host has closed it", async () => {
     const { host, game } = await hostGame();
-    expect(await askToJoin(host, game.id)).toMatchObject({ ok: false, error: "It is your own game." });
+    expect(await joinReviewed(host, game.id)).toMatchObject({ ok: false, error: "It is your own game." });
     expect((await closeGame(host.id, game.id)).ok).toBe(true);
-    expect(await askToJoin(await player(), game.id)).toMatchObject({ ok: false });
+    expect(await joinReviewed(await player(), game.id)).toMatchObject({ ok: false });
   });
 
   it(`stops after ${MAX_NO_SHOWS} no-shows`, async () => {
     const flake = await player("Flake");
     for (let i = 0; i < MAX_NO_SHOWS; i++) {
       const { host, game, booking: b } = await hostGame({ autoAccept: true });
-      expect((await askToJoin(flake, game.id)).ok).toBe(true);
+      expect((await joinReviewed(flake, game.id)).ok).toBe(true);
       // The game has been and gone.
       await getDb().prepare("UPDATE bookings SET date = ? WHERE id = ?").run(addDays(todayISO(), -1), b.id);
       const me = (await myGames(host.id)).hosting.find((g) => g.id === game.id)!.players![0];
@@ -269,7 +270,7 @@ describe("joining", () => {
       expect((await decide(host.id, me.id, "no_show", { reason: "Did not turn up" })).ok).toBe(true);
     }
     const { game } = await hostGame();
-    expect(await askToJoin(flake, game.id)).toMatchObject({ ok: false, error: expect.stringContaining("missed") });
+    expect(await joinReviewed(flake, game.id)).toMatchObject({ ok: false, error: expect.stringContaining("missed") });
   });
 });
 
@@ -322,13 +323,13 @@ describe("proposed player withdrawal cutoff", () => {
       const off = await hostGame({ share: 5 });
       expect(await snapshot(off.game.id)).toEqual({ minutes: null });
       const p = await player();
-      await askToJoin(p, original.game.id);
-      await startSharePayment(p, original.game.id);
+      await joinReviewed(p, original.game.id);
+      await payShareReviewed(p, original.game.id);
       const bill = lastBill();
       await settleBill({ billId: bill, paid: true, paidAt: null });
       // Even if the proposal would classify departure as late, the existing refund rule remains.
       await db.prepare("UPDATE open_games SET proposed_withdrawal_cutoff_minutes = 10080 WHERE id = ?").run(original.game.id);
-      expect(await leaveGame(p.id, original.game.id)).toMatchObject({ ok: true });
+      expect(await leaveReviewed(p.id, original.game.id)).toMatchObject({ ok: true });
       expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 5 });
     } finally {
       await setVenueGameWithdrawalPreference(venueId, previous);
@@ -342,13 +343,13 @@ describe("shares", () => {
     fakeBillplz();
     const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player();
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: false, status: 404 });
-    await askToJoin(a, game.id);
-    const started = await startSharePayment(a, game.id);
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: false, status: 404 });
+    await joinReviewed(a, game.id);
+    const started = await payShareReviewed(a, game.id);
     expect(started).toMatchObject({ ok: true, amount: 5 });
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     expect((await myGames(a.id)).playing[0].mine?.paid).toBe(true);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: false, error: "Your share is paid already." });
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: false, error: "Your share is paid already." });
 
     // The host pays what is left, not the whole court.
     const hostPays = await startBookingPayment({ codes: [b.code], phone: host.phone });
@@ -359,12 +360,12 @@ describe("shares", () => {
     fakeBillplz();
     const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player();
-    await askToJoin(a, game.id);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    await joinReviewed(a, game.id);
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true });
     const oldBill = lastBill();
     // The old provider page can still be payable after it is no longer reusable.
     await getDb().prepare("UPDATE online_payments SET created_at = datetime('now', '-2 days') WHERE bill_id = ?").run(oldBill);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true, reused: false });
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true, reused: false });
     const newBill = lastBill();
     expect(newBill).not.toBe(oldBill);
     await settleBill({ billId: newBill, paid: true, paidAt: null });
@@ -382,8 +383,8 @@ describe("shares", () => {
     fakeBillplz();
     const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player();
-    await askToJoin(a, game.id);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    await joinReviewed(a, game.id);
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true });
     const bill = lastBill();
     // Model a booking whose counted payments now leave just two units outstanding.
     const counted = b.totalPrice - 2;
@@ -400,11 +401,11 @@ describe("shares", () => {
     const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 4 });
     const [a, c] = [await player(), await player()];
     for (const p of [a, c]) {
-      await askToJoin(p, game.id);
-      await startSharePayment(p, game.id);
+      await joinReviewed(p, game.id);
+      await payShareReviewed(p, game.id);
       await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     }
-    await leaveGame(a.id, game.id);
+    await leaveReviewed(a.id, game.id);
     sent.length = 0;
     expect((await cancelBooking(b.code, host.phone)).ok).toBe(true);
     const owed = (await getDb()
@@ -420,11 +421,11 @@ describe("shares", () => {
     fakeBillplz();
     const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 6 });
     const a = await player();
-    await askToJoin(a, game.id);
-    await startSharePayment(a, game.id);
+    await joinReviewed(a, game.id);
+    await payShareReviewed(a, game.id);
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     expect(await startBookingPayment({ codes: [b.code], phone: host.phone })).toMatchObject({ ok: true, amount: b.totalPrice - 6 });
-    await leaveGame(a.id, game.id);
+    await leaveReviewed(a.id, game.id);
     // The venue gives the 6 back, so it is not off the host's part any more.
     expect(await startBookingPayment({ codes: [b.code], phone: host.phone })).toMatchObject({ ok: true, amount: b.totalPrice });
   });
@@ -433,12 +434,12 @@ describe("shares", () => {
     fakeBillplz();
     const { game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player(), other = await player();
-    await askToJoin(a, game.id);
-    await startSharePayment(a, game.id);
+    await joinReviewed(a, game.id);
+    await payShareReviewed(a, game.id);
     const aBill = lastBill();
     await settleBill({ billId: aBill, paid: true, paidAt: null });
-    await askToJoin(other, game.id);
-    await startSharePayment(other, game.id);
+    await joinReviewed(other, game.id);
+    await payShareReviewed(other, game.id);
     const otherBill = lastBill();
     await settleBill({ billId: otherBill, paid: true, paidAt: null });
     const db = getDb();
@@ -447,11 +448,11 @@ describe("shares", () => {
     await db.prepare("UPDATE online_payments SET refund_due = 2, refunded = 2 WHERE bill_id = ?").run(aBill);
     await unpayShare(b.id, 2);
     expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 8 });
-    expect(await leaveGame(a.id, game.id)).toMatchObject({ ok: true });
+    expect(await leaveReviewed(a.id, game.id)).toMatchObject({ ok: true });
     expect(await db.prepare("SELECT refund_due::float AS due, refunded::float AS refunded FROM online_payments WHERE bill_id = ?").get(aBill)).toEqual({ due: 5, refunded: 2 });
     expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(otherBill)).toEqual({ due: 0 });
     expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 5 });
-    expect(await leaveGame(a.id, game.id)).toMatchObject({ ok: false });
+    expect(await leaveReviewed(a.id, game.id)).toMatchObject({ ok: false });
     expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 5 });
   });
 
@@ -459,12 +460,12 @@ describe("shares", () => {
     fakeBillplz();
     const { game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player(), other = await player();
-    await askToJoin(a, game.id);
-    await startSharePayment(a, game.id);
+    await joinReviewed(a, game.id);
+    await payShareReviewed(a, game.id);
     const bill = lastBill();
     await settleBill({ billId: bill, paid: true, paidAt: null });
-    await askToJoin(other, game.id);
-    await startSharePayment(other, game.id);
+    await joinReviewed(other, game.id);
+    await payShareReviewed(other, game.id);
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     const db = getDb();
     // An existing RM2 refund obligation, already deducted but not yet returned.
@@ -495,13 +496,13 @@ describe("shares", () => {
     fakeBillplz();
     const { game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player();
-    await askToJoin(a, game.id);
-    await startSharePayment(a, game.id);
+    await joinReviewed(a, game.id);
+    await payShareReviewed(a, game.id);
     const oldBill = lastBill();
     await settleBill({ billId: oldBill, paid: true, paidAt: null });
-    await leaveGame(a.id, game.id);
-    await askToJoin(a, game.id);
-    await startSharePayment(a, game.id);
+    await leaveReviewed(a.id, game.id);
+    await joinReviewed(a, game.id);
+    await payShareReviewed(a, game.id);
     const newBill = lastBill();
     expect(newBill).not.toBe(oldBill);
     await settleBill({ billId: newBill, paid: true, paidAt: null });
@@ -522,8 +523,8 @@ describe("shares", () => {
     const db = getDb();
     // Tag test payments explicitly: the independent reservation-generation settlement PR is not merged.
     async function paidPlace(user: User, gameId: number) {
-      expect(await askToJoin(user, gameId)).toMatchObject({ ok: true });
-      expect(await startSharePayment(user, gameId)).toMatchObject({ ok: true });
+      expect(await joinReviewed(user, gameId)).toMatchObject({ ok: true });
+      expect(await payShareReviewed(user, gameId)).toMatchObject({ ok: true });
       const bill = lastBill();
       await settleBill({ billId: bill, paid: true, paidAt: null });
       const place = (await db.prepare("SELECT id, share_generation FROM open_game_players WHERE game_id = ? AND user_id = ?").get(gameId, user.id)) as { id: number; share_generation: number };
@@ -531,7 +532,7 @@ describe("shares", () => {
       return { playerId: place.id, generation: place.share_generation, paymentId: payment.id };
     }
     const a = await paidPlace(original, game.id);
-    await leaveGame(original.id, game.id);
+    await leaveReviewed(original.id, game.id);
     const b = await paidPlace(replacement, game.id);
     const unrelated = await hostGame({ autoAccept: true, share: 5 });
     const c = await paidPlace(await player(), unrelated.game.id);
@@ -561,18 +562,18 @@ describe("shares", () => {
     const { game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
     const original = await player(), replacement = await player();
     const db = getDb();
-    await askToJoin(original, game.id);
-    await startSharePayment(original, game.id);
+    await joinReviewed(original, game.id);
+    await payShareReviewed(original, game.id);
     const oldBill = lastBill();
     await settleBill({ billId: oldBill, paid: true, paidAt: null });
-    await leaveGame(original.id, game.id);
+    await leaveReviewed(original.id, game.id);
     // Synthetic retained-share fixture. No approved policy or provider refund
     // is being created here: restore the original counted amount only in this test.
     const a = (await db.prepare("SELECT id, share_generation, decided_at FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, original.id)) as { id: number; share_generation: number; decided_at: string };
     const old = (await db.prepare("UPDATE online_payments SET game_share_generation = ?, refund_due = 0 WHERE bill_id = ? RETURNING id").get(a.share_generation, oldBill)) as { id: number };
     await db.prepare("UPDATE bookings SET shares_paid = 5 WHERE id = ?").run(b.id);
-    await askToJoin(replacement, game.id);
-    await startSharePayment(replacement, game.id);
+    await joinReviewed(replacement, game.id);
+    await payShareReviewed(replacement, game.id);
     const nextBill = lastBill();
     const p = (await db.prepare("SELECT share_generation FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, replacement.id)) as { share_generation: number };
     // Simulate the callback's claimed-payment state before ordinary settlement.
@@ -602,8 +603,8 @@ describe("shares", () => {
     const original = await player(), replacement = await player();
     const db = getDb();
     async function paidPlace(user: User) {
-      expect(await askToJoin(user, game.id)).toMatchObject({ ok: true });
-      expect(await startSharePayment(user, game.id)).toMatchObject({ ok: true });
+      expect(await joinReviewed(user, game.id)).toMatchObject({ ok: true });
+      expect(await payShareReviewed(user, game.id)).toMatchObject({ ok: true });
       const bill = lastBill();
       await settleBill({ billId: bill, paid: true, paidAt: null });
       const place = (await db.prepare("SELECT id, share_generation FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, user.id)) as { id: number; share_generation: number };
@@ -611,7 +612,7 @@ describe("shares", () => {
       return { ...place, paymentId: payment.id };
     }
     const a = await paidPlace(original);
-    await leaveGame(original.id, game.id);
+    await leaveReviewed(original.id, game.id);
     const r = await paidPlace(replacement);
     // Synthetic post-allocation ledger: existing refund and replacement contribution
     // already recorded, with the same net position as an approved allocation.
@@ -625,7 +626,7 @@ describe("shares", () => {
     expect(await reviewReplacementReversal(game.id, allocation.id)).toMatchObject({
       ok: true, originalProtectedRefund: 500, replacementLostContribution: 0,
     });
-    expect(await leaveGame(replacement.id, game.id)).toMatchObject({ ok: true });
+    expect(await leaveReviewed(replacement.id, game.id)).toMatchObject({ ok: true });
     const reviewed = await reviewReplacementReversal(game.id, allocation.id);
     expect(reviewed).toMatchObject({
       ok: true, originalProtectedRefund: 500, originalRecordedRefundDue: 500,
@@ -641,15 +642,15 @@ describe("shares", () => {
     fakeBillplz();
     const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 6 });
     const a = await player();
-    await askToJoin(a, game.id);
-    await startSharePayment(a, game.id);
+    await joinReviewed(a, game.id);
+    await payShareReviewed(a, game.id);
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     const rest = b.totalPrice - 6;
     expect(await startBookingPayment({ codes: [b.code], phone: host.phone })).toMatchObject({ ok: true, amount: rest });
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     const hostBill = lastBill();
 
-    await leaveGame(a.id, game.id);
+    await leaveReviewed(a.id, game.id);
     // The venue handed the 6 back, so the booking is 6 short: the host owes it, and only it.
     const row = (await getDb()
       .prepare("SELECT payment_status, (total_price - shares_paid)::float AS due FROM bookings WHERE id = ?")
@@ -677,9 +678,9 @@ describe("shares", () => {
     fakeBillplz();
     const { game } = await hostGame({ autoAccept: true, share: 3 });
     const a = await player();
-    await askToJoin(a, game.id);
-    await startSharePayment(a, game.id);
-    await leaveGame(a.id, game.id);
+    await joinReviewed(a, game.id);
+    await payShareReviewed(a, game.id);
+    await leaveReviewed(a.id, game.id);
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     const row = (await getDb().prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(lastBill())) as { due: number };
     expect(row.due).toBe(3);
@@ -689,12 +690,12 @@ describe("shares", () => {
     fakeBillplz();
     const { game, booking: b } = await hostGame({ autoAccept: true, share: 3 });
     const a = await player();
-    expect((await askToJoin(a, game.id)).ok).toBe(true);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    expect((await joinReviewed(a, game.id)).ok).toBe(true);
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true });
     const oldBill = lastBill();
-    expect((await leaveGame(a.id, game.id)).ok).toBe(true);
-    expect((await askToJoin(a, game.id)).ok).toBe(true);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true, reused: false });
+    expect((await leaveReviewed(a.id, game.id)).ok).toBe(true);
+    expect((await joinReviewed(a, game.id)).ok).toBe(true);
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true, reused: false });
     const currentBill = lastBill();
     expect(currentBill).not.toBe(oldBill);
     await settleBill({ billId: oldBill, paid: true, paidAt: null });
@@ -711,12 +712,12 @@ describe("shares", () => {
     fakeBillplz();
     const { game, booking: b } = await hostGame({ autoAccept: true, share: 3 });
     const a = await player();
-    await askToJoin(a, game.id);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    await joinReviewed(a, game.id);
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true });
     const legacy = lastBill();
     const db = getDb();
     await db.prepare("UPDATE online_payments SET game_share_generation = NULL WHERE bill_id = ?").run(legacy);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true, reused: false });
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true, reused: false });
     const fresh = lastBill();
     expect(fresh).not.toBe(legacy);
     await settleBill({ billId: legacy, paid: true, paidAt: null });
@@ -733,15 +734,15 @@ describe("shares", () => {
     const db = getDb();
     await db.prepare("UPDATE open_games SET share_payment_minutes = 30 WHERE id = ?").run(game.id);
     const a = await player(), waiting = await player();
-    expect((await askToJoin(a, game.id)).ok).toBe(true);
+    expect((await joinReviewed(a, game.id)).ok).toBe(true);
     const deadline = await db.prepare("SELECT share_payment_deadline FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, a.id);
     expect(deadline).toMatchObject({ share_payment_deadline: expect.anything() });
-    expect((await askToJoin(waiting, game.id)).ok).toBe(true);
+    expect((await joinReviewed(waiting, game.id)).ok).toBe(true);
     expect((await myGames(waiting.id)).playing.find(g => g.id === game.id)?.mine?.status).toBe("waitlisted");
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true });
     const bill = lastBill();
     await db.prepare("UPDATE open_game_players SET share_payment_deadline = now() - interval '1 minute' WHERE game_id = ? AND user_id = ?").run(game.id, a.id);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: false, status: 409 });
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: false, status: 409 });
     await settleBill({ billId: bill, paid: true, paidAt: null });
     expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 3 });
     expect(await expireSharePaymentHolds()).toBe(1);
@@ -760,7 +761,7 @@ describe("shares", () => {
     const db = getDb();
     await db.prepare("UPDATE open_games SET share_payment_minutes = 30 WHERE id = ?").run(game.id);
     const a = await player();
-    expect((await askToJoin(a, game.id)).ok).toBe(true);
+    expect((await joinReviewed(a, game.id)).ok).toBe(true);
     const messages = async (pattern: string) => await db.prepare("SELECT COUNT(*)::int AS n FROM messages WHERE recipient = ? AND dedupe_key LIKE ?").get(a.email, pattern);
     expect(await messages("game-share-due:%")).toEqual({ n: 1 });
     expect(await remindSharePaymentHolds()).toBe(0);
@@ -768,7 +769,7 @@ describe("shares", () => {
     expect(await remindSharePaymentHolds()).toBe(1);
     expect(await remindSharePaymentHolds()).toBe(0);
     expect(await messages("game-share-reminder:%")).toEqual({ n: 1 });
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true });
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     expect(await remindSharePaymentHolds()).toBe(0);
     expect(await messages("game-share-reminder:%")).toEqual({ n: 1 });
@@ -780,9 +781,9 @@ describe("shares", () => {
     const db = getDb();
     await db.prepare("UPDATE open_games SET share_payment_minutes = 30 WHERE id = ?").run(game.id);
     const a = await player(), other = await player();
-    await askToJoin(a, game.id);
-    await askToJoin(other, game.id);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    await joinReviewed(a, game.id);
+    await joinReviewed(other, game.id);
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true });
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     expect(await startBookingPayment({ codes: [b.code], phone: host.phone })).toMatchObject({ ok: true });
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
@@ -797,8 +798,8 @@ describe("shares", () => {
     const { game, booking: b } = await hostGame({ autoAccept: true, spots: 1 });
     await getDb().prepare("UPDATE open_games SET share = ? WHERE id = ?").run(b.totalPrice, game.id);
     const a = await player();
-    await askToJoin(a, game.id);
-    await startSharePayment(a, game.id);
+    await joinReviewed(a, game.id);
+    await payShareReviewed(a, game.id);
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     const row = (await getDb().prepare("SELECT payment_status FROM bookings WHERE id = ?").get(b.id)) as { payment_status: string };
     expect(row.payment_status).toBe("paid");
@@ -811,8 +812,8 @@ describe("voluntary withdrawal financial review", () => {
     fakeBillplz();
     const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player(), outsider = await player();
-    await askToJoin(a, game.id);
-    await startSharePayment(a, game.id);
+    await joinReviewed(a, game.id);
+    await payShareReviewed(a, game.id);
     const bill = lastBill();
     await settleBill({ billId: bill, paid: true, paidAt: null });
     expect(await previewGameLeave(outsider.id, game.id)).toBeNull();
@@ -821,9 +822,9 @@ describe("voluntary withdrawal financial review", () => {
     expect(quote).toMatchObject({ refundAmount: 5, pendingPayment: false, version: expect.any(String) });
     const db = getDb();
     expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 0 });
-    expect(await leaveGame(a.id, game.id, { requireReview: true })).toMatchObject({ ok: false, code: "GAME_LEAVE_REVIEW_REQUIRED" });
+    expect(await leaveGame(a.id, game.id, {})).toMatchObject({ ok: false, code: "GAME_LEAVE_REVIEW_REQUIRED" });
     expect(await db.prepare("SELECT status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, a.id)).toEqual({ status: "accepted" });
-    expect(await leaveGame(a.id, game.id, { requireReview: true, version: quote.version })).toMatchObject({ ok: true });
+    expect(await leaveGame(a.id, game.id, { version: quote.version })).toMatchObject({ ok: true });
     expect(await db.prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 5 });
     expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(b.id)).toEqual({ shares: 0 });
   });
@@ -832,16 +833,16 @@ describe("voluntary withdrawal financial review", () => {
     fakeBillplz();
     const { game } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player();
-    await askToJoin(a, game.id);
-    await startSharePayment(a, game.id);
+    await joinReviewed(a, game.id);
+    await payShareReviewed(a, game.id);
     const pending = (await previewGameLeave(a.id, game.id))!;
     expect(pending).toMatchObject({ refundAmount: 0, pendingPayment: true });
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
-    expect(await leaveGame(a.id, game.id, { requireReview: true, version: pending.version })).toMatchObject({ ok: false, code: "GAME_LEAVE_REVIEW_REQUIRED", status: 409 });
+    expect(await leaveGame(a.id, game.id, { version: pending.version })).toMatchObject({ ok: false, code: "GAME_LEAVE_REVIEW_REQUIRED", status: 409 });
     const paid = (await previewGameLeave(a.id, game.id))!;
     expect(paid).toMatchObject({ refundAmount: 5, pendingPayment: false });
     expect(paid.version).not.toBe(pending.version);
-    expect(await leaveGame(a.id, game.id, { requireReview: true, version: paid.version })).toMatchObject({ ok: true });
+    expect(await leaveGame(a.id, game.id, { version: paid.version })).toMatchObject({ ok: true });
   });
 });
 
@@ -874,12 +875,12 @@ describe("a court already paid in full (B113)", () => {
     fakeBillplz();
     const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player();
-    await askToJoin(a, game.id);
+    await joinReviewed(a, game.id);
     expect((await gameById(game.id))?.courtPaid).toBe(false);
     await payCourt(host, b.code);
     const bills = billNumber;
     const before = await sharePayments(game.id);
-    const refused = await startSharePayment(a, game.id);
+    const refused = await payShareReviewed(a, game.id);
     expect(refused).toMatchObject({ ok: false, code: "SHARE_COURT_PAID", status: 409 });
     expect(refused.ok ? "" : refused.error).not.toMatch(/host/i);
     // No payment page asked for, none recorded.
@@ -896,14 +897,14 @@ describe("leaving the platform", () => {
   it("takes a player out of games to come, and their own games with their bookings", async () => {
     const { host, game } = await hostGame({ autoAccept: true });
     const a = await player();
-    await askToJoin(a, game.id);
+    await joinReviewed(a, game.id);
     sent.length = 0;
     expect((await eraseCustomer(a.id)).ok).toBe(true);
     expect(sent.map((m) => m.to)).toEqual([host.email]);
 
     const second = await hostGame({ autoAccept: true });
     const b = await player();
-    await askToJoin(b, second.game.id);
+    await joinReviewed(b, second.game.id);
     sent.length = 0;
     expect((await eraseCustomer(second.host.id)).ok).toBe(true);
     expect(sent.map((m) => m.to)).toEqual([b.email]);
@@ -922,20 +923,20 @@ describe("joining with reviewed terms", () => {
   it("rejects missing or changed paid terms before creating a place, then accepts the current version", async () => {
     const { game } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player();
-    expect(await askToJoin(a, game.id, { requireReview: true })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED", status: 409 });
+    expect(await askToJoin(a, game.id, {})).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED", status: 409 });
     await getDb().prepare("UPDATE open_games SET share = 6 WHERE id = ?").run(game.id);
-    expect(await askToJoin(a, game.id, { requireReview: true, termsVersion: game.joinTermsVersion })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED" });
+    expect(await askToJoin(a, game.id, { termsVersion: game.joinTermsVersion })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED" });
     expect(await getDb().prepare("SELECT 1 FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, a.id)).toBeUndefined();
     const fresh = (await gameById(game.id))!;
     expect(fresh.joinTermsVersion).not.toBe(game.joinTermsVersion);
-    expect(await askToJoin(a, game.id, { requireReview: true, termsVersion: fresh.joinTermsVersion })).toMatchObject({ ok: true });
+    expect(await askToJoin(a, game.id, { termsVersion: fresh.joinTermsVersion })).toMatchObject({ ok: true });
   });
 
   it("does not create a friend invitation or reserve either place on stale terms", async () => {
     const { game } = await hostGame({ autoAccept: true, share: 5, spots: 2 });
     const a = await player();
     await getDb().prepare("UPDATE open_games SET share = 6 WHERE id = ?").run(game.id);
-    expect(await joinWithFriend(a, game.id, "friend-reviewed@example.com", { requireReview: true, termsVersion: game.joinTermsVersion })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED", status: 409 });
+    expect(await joinWithFriend(a, game.id, "friend-reviewed@example.com", { termsVersion: game.joinTermsVersion })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED", status: 409 });
     expect(await getDb().prepare("SELECT 1 FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, a.id)).toBeUndefined();
     expect(await getDb().prepare("SELECT 1 FROM player_invitations WHERE game_id = ? AND invited_by = ?").get(game.id, a.id)).toBeUndefined();
   });
@@ -943,15 +944,15 @@ describe("joining with reviewed terms", () => {
   it("preserves an offered waitlist place when the price changed before taking it", async () => {
     const { game } = await hostGame({ autoAccept: true, share: 5, spots: 1, waitlist: true });
     const a = await player(), waiting = await player();
-    await askToJoin(a, game.id);
-    await askToJoin(waiting, game.id);
-    await leaveGame(a.id, game.id);
+    await joinReviewed(a, game.id);
+    await joinReviewed(waiting, game.id);
+    await leaveReviewed(a.id, game.id);
     const offered = (await gameById(game.id))!;
     await getDb().prepare("UPDATE open_games SET share = 6 WHERE id = ?").run(game.id);
-    expect(await askToJoin(waiting, game.id, { requireReview: true, termsVersion: offered.joinTermsVersion })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED" });
+    expect(await askToJoin(waiting, game.id, { termsVersion: offered.joinTermsVersion })).toMatchObject({ ok: false, code: "GAME_JOIN_TERMS_CHANGED" });
     expect(await getDb().prepare("SELECT status FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, waiting.id)).toEqual({ status: "offered" });
     const fresh = (await gameById(game.id))!;
-    expect(await askToJoin(waiting, game.id, { requireReview: true, termsVersion: fresh.joinTermsVersion })).toMatchObject({ ok: true });
+    expect(await askToJoin(waiting, game.id, { termsVersion: fresh.joinTermsVersion })).toMatchObject({ ok: true });
   });
 });
 
@@ -960,7 +961,7 @@ describe("explicit current share refund terms", () => {
     await savePaymentSettings(venueId, { apiKey: "key-123", collectionId: "col-123", xSignatureKey: "sig-123", sandbox: true, enabled: true });
     const { host, game } = await hostGame({ autoAccept: true, share: 5 });
     const p = await player(), stranger = await player();
-    await askToJoin(p, game.id);
+    await joinReviewed(p, game.id);
     expect(await reviewGameShareTerms(host.id, game.id)).toBeNull();
     expect(await reviewGameShareTerms(stranger.id, game.id)).toBeNull();
     const first = (await reviewGameShareTerms(p.id, game.id))!;
@@ -978,8 +979,8 @@ describe("explicit current share refund terms", () => {
     expect(await recordGameShareConsent(p.id, game.id, fresh.version, true)).toMatchObject({ policy: first.policy, share: 6 });
     expect(await recordGameShareConsent(p.id, game.id, fresh.version, true)).not.toBeNull();
     expect(await count()).toEqual({ n: 1 });
-    await leaveGame(p.id, game.id);
-    await askToJoin(p, game.id);
+    await leaveReviewed(p.id, game.id);
+    await joinReviewed(p, game.id);
     expect(await recordGameShareConsent(p.id, game.id, fresh.version, true)).toBeNull();
     const rejoined = (await reviewGameShareTerms(p.id, game.id))!;
     expect(rejoined.version).not.toBe(fresh.version);
@@ -992,7 +993,7 @@ describe("explicit current share refund terms", () => {
     fakeBillplz();
     const { game } = await hostGame({ autoAccept: true, share: 5 });
     const p = await player();
-    await askToJoin(p, game.id);
+    await joinReviewed(p, game.id);
     const cookie = `${SESSION_COOKIE}=${(await createSession(p.id)).token}`;
     const route = await import("../src/app/api/games/[id]/route");
     const post = (body: object, signedIn = true) => route.POST(
@@ -1035,7 +1036,7 @@ describe("explicit current share refund terms", () => {
       await db.prepare("UPDATE bookings SET date = ? WHERE id = (SELECT booking_id FROM open_games WHERE id = ?)").run(originalDate.date, game.id);
     }
     await settleBill({ billId: bill, paid: true, paidAt: null });
-    await leaveGame(p.id, game.id);
+    await leaveReviewed(p.id, game.id);
     expect(await getDb().prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(bill)).toEqual({ due: 5 });
   });
 });
@@ -1058,9 +1059,9 @@ describe("host financial exposure", () => {
     fakeBillplz();
     const { host, game, booking: b } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player(), unpaid = await player(), outsider = await player();
-    await askToJoin(a, game.id);
-    await askToJoin(unpaid, game.id);
-    await startSharePayment(a, game.id);
+    await joinReviewed(a, game.id);
+    await joinReviewed(unpaid, game.id);
+    await payShareReviewed(a, game.id);
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     const db = getDb();
     const price = (await db.prepare("SELECT total_price::float AS total FROM bookings WHERE id = ?").get(b.id)) as { total: number };
@@ -1072,7 +1073,7 @@ describe("host financial exposure", () => {
     expect((await gameForViewer(game.id, null))?.financialExposure).toBeUndefined();
     expect((await hostFinancialExposureOf(outsider.id, [game.id])).size).toBe(0);
     expect((await myGames(a.id)).playing.find(g => g.id === game.id)?.financialExposure).toBeUndefined();
-    await leaveGame(a.id, game.id);
+    await leaveReviewed(a.id, game.id);
     expect((await gameForViewer(game.id, host.id))?.financialExposure).toMatchObject({
       covered: 0, outstanding: price.total, refundablePlayerShares: 0, unpaidAccepted: 1,
     });
@@ -1110,9 +1111,9 @@ describe("reminders", () => {
   it("remind each player the day before, once for each time the game is at; never its host, nor somebody who left", async () => {
     const { host, game } = await hostGame({ autoAccept: true, share: 4 });
     const [a, b] = [await player(), await player()];
-    expect((await askToJoin(a, game.id)).ok).toBe(true);
-    expect((await askToJoin(b, game.id)).ok).toBe(true);
-    expect((await leaveGame(b.id, game.id)).ok).toBe(true);
+    expect((await joinReviewed(a, game.id)).ok).toBe(true);
+    expect((await joinReviewed(b, game.id)).ok).toBe(true);
+    expect((await leaveReviewed(b.id, game.id)).ok).toBe(true);
     const g = (await gameById(game.id))!;
     const start = slotStartsAt(g.date, g.startHour, g.timeZone).getTime();
     // Other games in this file may fall in the same window: only this one's people are looked at.
@@ -1134,7 +1135,7 @@ describe("reminders", () => {
   it("are not sent to somebody who joined within the day before the game", async () => {
     const { game } = await hostGame({ autoAccept: true, share: 0 });
     const late = await player();
-    expect((await askToJoin(late, game.id)).ok).toBe(true);
+    expect((await joinReviewed(late, game.id)).ok).toBe(true);
     const g = (await gameById(game.id))!;
     const start = slotStartsAt(g.date, g.startHour, g.timeZone).getTime();
     // As if they joined two hours before it starts.
@@ -1161,7 +1162,7 @@ describe("checking minimums before stopping recruitment", () => {
     expect((await myGames(host.id)).hosting.find(g => g.id === game.id)?.recruitmentTargets).toEqual(targets);
     expect((await gameForViewer(game.id, a.id))?.recruitmentTargets).toBeUndefined();
     expect((await gameForViewer(game.id, null))?.recruitmentTargets).toBeUndefined();
-    await askToJoin(a, game.id);
+    await joinReviewed(a, game.id);
     expect((await myGames(a.id)).playing.find(g => g.id === game.id)?.recruitmentTargets).toBeUndefined();
     expect((await gameById(game.id))?.status).toBe("open");
     expect(await getDb().prepare("SELECT status FROM bookings WHERE id = ?").get(b.id)).toMatchObject({ status: "confirmed" });
@@ -1172,7 +1173,7 @@ describe("checking minimums before stopping recruitment", () => {
   it("refuses other users, malformed targets and pending requests", async () => {
     const { game, host } = await hostGame();
     const a = await player();
-    await askToJoin(a, game.id);
+    await joinReviewed(a, game.id);
     expect(await closeIfReady(a.id, game.id, 2, 0)).toMatchObject({ ok: false, status: 404 });
     expect(await closeIfReady(host.id, game.id, "2", 0)).toMatchObject({ ok: false, status: 400 });
     expect(await closeIfReady(host.id, game.id, 2, -1)).toMatchObject({ ok: false, status: 400 });
@@ -1183,10 +1184,10 @@ describe("checking minimums before stopping recruitment", () => {
   it("rechecks withdrawals and counts the host once on a free game", async () => {
     const { game, host } = await hostGame({ autoAccept: true, share: 0 });
     const a = await player();
-    await askToJoin(a, game.id);
-    await leaveGame(a.id, game.id);
+    await joinReviewed(a, game.id);
+    await leaveReviewed(a.id, game.id);
     expect(await closeIfReady(host.id, game.id, 2, 0)).toMatchObject({ ok: false, code: "GAME_NOT_READY" });
-    await askToJoin(a, game.id);
+    await joinReviewed(a, game.id);
     expect(await closeIfReady(host.id, game.id, 2, 0)).toMatchObject({ ok: true, game: { status: "closed", joined: 1 } });
     expect(await closeIfReady(host.id, game.id, 2, 0)).toMatchObject({ ok: false, status: 404 });
   });
@@ -1196,8 +1197,8 @@ describe("checking minimums before stopping recruitment", () => {
     fakeBillplz();
     const { game, host, booking: b } = await hostGame({ autoAccept: true, share: 5 });
     const a = await player();
-    await askToJoin(a, game.id);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    await joinReviewed(a, game.id);
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true });
     expect(await closeIfReady(host.id, game.id, 2, 1)).toMatchObject({ ok: false, code: "GAME_NOT_READY" });
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     expect(await closeIfReady(host.id, game.id, 2, 1)).toMatchObject({ ok: true, game: { status: "closed" } });

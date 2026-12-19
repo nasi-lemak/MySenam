@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { payShareReviewed, joinReviewed, leaveReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -23,9 +24,9 @@ import { NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { askToJoin, cancelGame, gameById, gameForViewer, invitePlayer, leaveGame, myGames, openGame } from "../src/lib/games";
+import { cancelGame, gameById, gameForViewer, invitePlayer, myGames, openGame } from "../src/lib/games";
 import { expireMoves, hostMove, keepPlace, previewMove, staffMove, withdrawMove } from "../src/lib/game-moves";
-import { savePaymentSettings, settleBill, startSharePayment } from "../src/lib/payments";
+import { savePaymentSettings, settleBill } from "../src/lib/payments";
 import { saveProfile } from "../src/lib/player-profiles";
 import { createBooking, createCourt, getBookingById, listVenues, rescheduleBooking, rescheduleOptions } from "../src/lib/store";
 import { setCourtParts } from "../src/lib/court-links";
@@ -65,7 +66,7 @@ async function gameWith(players = 0, over: Partial<Parameters<typeof openGame>[1
   const people: User[] = [];
   for (let i = 0; i < players; i++) {
     const p = await player();
-    const joined = await askToJoin(p, opened.game.id);
+    const joined = await joinReviewed(p, opened.game.id);
     if (!joined.ok) throw new Error(joined.error);
     people.push(p);
   }
@@ -126,7 +127,7 @@ describe("a game nobody is in yet", () => {
   it("moves with its booking, and whoever asked, was invited or is waiting hears the new time", async () => {
     const { host, game, booking, date, at } = await gameWith(0, { autoAccept: false });
     const asker = await player();
-    expect((await askToJoin(asker, game.id)).ok).toBe(true);
+    expect((await joinReviewed(asker, game.id)).ok).toBe(true);
     const guest = await player();
     await saveProfile(guest.id, { adult: true, invitable: true });
     expect((await invitePlayer(host.id, game.id, guest.id)).ok).toBe(true);
@@ -163,7 +164,7 @@ describe("a game with players in it", () => {
     const { game, booking, date, players, at } = await gameWith(2, { autoAccept: true });
     const waiting = await player();
     await getDb().prepare("UPDATE open_games SET auto_accept = 0 WHERE id = ?").run(game.id);
-    await askToJoin(waiting, game.id);
+    await joinReviewed(waiting, game.id);
     const start = await freeLater(booking.code, date, at);
     const seen = await previewMove(booking.code, { date, start }, "customer");
     expect(seen).toMatchObject({
@@ -217,7 +218,7 @@ describe("a game with players in it", () => {
     const stranger = await player();
     expect(await createBooking({ courtId, date, hours: [start / 60], name: stranger.name, phone: stranger.phone, userId: stranger.id })).toMatchObject({ ok: false });
     // Nobody joins while the players are asked, and the booking cannot be moved again.
-    expect(await askToJoin(await player(), game.id)).toMatchObject({ ok: false });
+    expect(await joinReviewed(await player(), game.id)).toMatchObject({ ok: false });
     expect(await rescheduleBooking(booking.code, { date, start: start + 60 }, "staff")).toMatchObject({ ok: false, code: "RESCHEDULE_PROPOSED" });
     expect((await gameForViewer(game.id, a.id))?.mine).toMatchObject({ toConfirm: true });
 
@@ -226,7 +227,7 @@ describe("a game with players in it", () => {
     expect((await moveRow(game.id))!.status).toBe("pending");
     expect((await bookingRow(booking.id)).start_min).toBe(at);
     // The other leaves: that is their answer, and the game moves.
-    expect((await leaveGame(b.id, game.id)).ok).toBe(true);
+    expect((await leaveReviewed(b.id, game.id)).ok).toBe(true);
     expect((await moveRow(game.id))!.status).toBe("applied");
     expect((await bookingRow(booking.id)).start_min).toBe(start);
     expect(await holds(m.id)).toBe(0);
@@ -237,7 +238,7 @@ describe("a game with players in it", () => {
     const answers = (await getDb().prepare("SELECT answer FROM game_move_answers WHERE move_id = ? ORDER BY answer").all(m.id)) as { answer: string }[];
     expect(answers.map((x) => x.answer)).toEqual(["left", "yes"]);
     // Joining is open again.
-    expect((await askToJoin(await player(), game.id)).ok).toBe(true);
+    expect((await joinReviewed(await player(), game.id)).ok).toBe(true);
   });
 
   it("is refused onto a time that is not free, leaving nothing behind", async () => {
@@ -279,14 +280,14 @@ describe("a game with players in it", () => {
     await savePaymentSettings(venueId, { apiKey: "key-123", collectionId: "col-123", xSignatureKey: "sig-123", sandbox: true, enabled: true });
     fakeBillplz();
     const { host, game, booking, date, players, at } = await gameWith(1);
-    expect((await startSharePayment(players[0], game.id)).ok).toBe(true);
+    expect((await payShareReviewed(players[0], game.id)).ok).toBe(true);
     await settleBill({ billId: `move${billNumber}`, paid: true, paidAt: null });
     const start = await freeLater(booking.code, date, at);
     const seen = await previewMove(booking.code, { date, start }, "customer");
     expect(seen).toMatchObject({ ok: true, preview: { sharesPaid: 5, players: [{ paid: true }] } });
     // A share a game's player paid does not stop its host proposing a time; friends' shares in a split still would.
     expect((await hostMove(host.id, game.id, { date, start })).ok).toBe(true);
-    expect((await leaveGame(players[0].id, game.id)).ok).toBe(true);
+    expect((await leaveReviewed(players[0].id, game.id)).ok).toBe(true);
     const owed = (await getDb().prepare("SELECT refund_due::float AS due FROM online_payments WHERE bill_id = ?").get(`move${billNumber}`)) as { due: number };
     expect(owed.due).toBe(5);
     // Everybody left: the game moved, and the booking owes the share again.
@@ -329,7 +330,7 @@ describe("a game with players in it", () => {
     expect(hostView.players?.filter((p) => p.toConfirm)).toHaveLength(2);
     expect(hostView.move).toMatchObject({ kind: "venue", waitingFor: 2 });
     expect(await keepPlace(players[0].id, game.id)).toEqual({ ok: true });
-    expect((await leaveGame(players[1].id, game.id)).ok).toBe(true);
+    expect((await leaveReviewed(players[1].id, game.id)).ok).toBe(true);
     expect((await myGames(game.hostId)).hosting.find((g) => g.id === game.id)!.move).toBeNull();
     // Recorded in the activity log, reason and all.
     const log = (await getDb().prepare("SELECT detail FROM staff_actions WHERE action = 'booking.rescheduled' AND booking_code = ? ORDER BY id DESC LIMIT 1").get(booking.code)) as { detail: string };
@@ -396,7 +397,7 @@ describe("moving at the same time as something else", () => {
     const { host, game, booking, date, at } = await gameWith(1);
     const start = await freeLater(booking.code, date, at);
     const late = await player();
-    const [moved, joined] = await Promise.all([hostMove(host.id, game.id, { date, start }), askToJoin(late, game.id)]);
+    const [moved, joined] = await Promise.all([hostMove(host.id, game.id, { date, start }), joinReviewed(late, game.id)]);
     // Either the late player got in before the proposal (and is asked too), or was turned away while it waits.
     if (joined.ok) {
       expect(moved.ok).toBe(true);
@@ -423,7 +424,7 @@ describe("a proposal onto a court sharing the game's floor", () => {
     const opened = await openGame(host.id, { bookingCode: made.booking.code, spots: 4, level: null, share: 5, autoAccept: true });
     if (!opened.ok) throw new Error(opened.error);
     const p = await player();
-    expect((await askToJoin(p, opened.game.id)).ok).toBe(true);
+    expect((await joinReviewed(p, opened.game.id)).ok).toBe(true);
 
     // An hour later on the whole hall, overlapping the game's own last hour on court A.
     const proposed = await hostMove(host.id, opened.game.id, { date, start: 19 * 60, courtId: whole });

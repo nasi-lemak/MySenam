@@ -9,6 +9,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { getDb } from "../src/lib/db";
 import { holdPolicy, releaseExpiredHolds, setHoldPolicy } from "../src/lib/holds";
 import { savePaymentSettings, settleBill, startBookingPayment } from "../src/lib/payments";
@@ -124,6 +125,24 @@ describe("asking for payment to hold a booking", () => {
       .prepare("SELECT hold_until > datetime('now', '+15 minutes') AS ok FROM bookings WHERE id = ?")
       .get(booking.id)) as { ok: boolean };
     expect(ok).toBe(true);
+  });
+
+  it("does not hold a booking the desk leaves unpaid through the booking route, and a lapsed sweep leaves it standing (VJ1)", async () => {
+    expect((await holdPolicy(venueId)).active).toBe(true);
+    const desk = await createAdmin({ name: "Desk Dee", email: `desk${++n}@hold.my`, password: "a long enough password", venueId, role: "desk" });
+    if (!desk.ok) throw new Error(desk.error);
+    const res = await book(new NextRequest("http://localhost/api/bookings", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: `${ADMIN_SESSION_COOKIE}=${(await createAdminSession(desk.admin.id)).token}` },
+      body: JSON.stringify({ courtId, date, hours: [16], name: "Walk In", phone: "0191110099" }),
+    }));
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.holdUntil).toBeNull();
+    expect(await getDb().prepare("SELECT hold_until, made_on, payment_status FROM bookings WHERE id = ?").get(body.booking.id))
+      .toMatchObject({ hold_until: null, made_on: "staff", payment_status: "unpaid" });
+    await releaseExpiredHolds();
+    expect(await findBooking(body.booking.code, "0191110099")).toMatchObject({ status: "confirmed", paymentStatus: "unpaid" });
   });
 
   it("does not hold a free booking, nor one staff make, nor where it is off", async () => {

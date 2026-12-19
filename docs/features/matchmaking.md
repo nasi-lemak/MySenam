@@ -80,10 +80,11 @@ and only that (`src/lib/games.ts`).
   an accepted place is described as held, not paid. Free games and courts paid
   in full show none of this. Every game carries a fingerprint of its terms
   (`joinTermsVersion`: share, venue, session, payment method, any payment
-  window and acceptance mode). Joining, joining with a friend, accepting an
-  email invitation (its private, read-only preview gives the same version),
-  leaving a place with an online share, and opening a share's payment page
-  each send the version the player was shown; the server compares it under the
+  window and acceptance mode). Joining, joining with a friend, a roll call's
+  *in after all*, accepting an email invitation (its private, read-only
+  preview gives the same version), leaving a place with an online share, and
+  opening a share's payment page each send the version the player was shown,
+  whatever calls them (no caller is exempt); the server compares it under the
   game's lock and refuses a stale one (`409`) without using up an invitation or
   waitlist offer, and the page reloads so the player decides again. Leaving
   first shows what the venue will owe back, and so does *Leave the game* from a

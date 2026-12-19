@@ -1458,9 +1458,12 @@ function MyGames({
               </>
             )}
             {!started(g) && g.mine?.status === "left" && g.rollCall && (
-              <button onClick={() => void act(`/api/games/${g.id}`, { action: "backIn" })} className={answer("primary")}>
-                {t("games.rollCall.backIn")}
-              </button>
+              <>
+                <GamePaymentTerms t={t} g={g} showPrice />
+                <button onClick={() => void act(`/api/games/${g.id}`, { action: "backIn", termsVersion: g.joinTermsVersion })} className={answer("primary")}>
+                  {t("games.rollCall.backIn")}
+                </button>
+              </>
             )}
             {!started(g) && !g.mine?.toConfirm && g.mine?.status !== "left" && (
               <button onClick={() => void reviewLeave(g)} disabled={leaving !== null} className={answer("secondary")}>

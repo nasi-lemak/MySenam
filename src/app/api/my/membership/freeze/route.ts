@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await getSessionUser(req);
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
-  const limited = await rateLimit(req, "booking");
+  const limited = await rateLimit(req, "booking", "membership-freeze");
   if (limited) return limited;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const asked = await askToFreeze(user.id, body ?? {});

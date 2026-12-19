@@ -1,11 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 process.env.YOUTH_QUIET_HOURS = "off";
 
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { askToJoin, openGame } from "../src/lib/games";
+import { openGame } from "../src/lib/games";
 import { createGroup, decideMember, joinGroup } from "../src/lib/groups";
 import { addManaged } from "../src/lib/managed-people";
 import { digestHours, sendDueDigests } from "../src/lib/message-digest";
@@ -45,7 +46,7 @@ async function game(host: User, players: User[]) {
   if (!b.ok) throw new Error("booking");
   const g = await openGame(host.id, { bookingCode: b.booking.code, spots: 6, level: null, share: 0, autoAccept: true });
   if (!g.ok) throw new Error(g.error);
-  for (const p of players) await askToJoin({ id: p.id, phone: p.phone }, g.game.id);
+  for (const p of players) await joinReviewed({ id: p.id, phone: p.phone }, g.game.id);
   return g.game;
 }
 

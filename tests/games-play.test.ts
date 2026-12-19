@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -17,7 +18,7 @@ vi.mock("../src/lib/outbox", async (original) => {
 
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { askToJoin, decide, findGames, hostableBookings, myGames, notHostable, openGame } from "../src/lib/games";
+import { decide, findGames, hostableBookings, myGames, notHostable, openGame } from "../src/lib/games";
 import { savePaymentSettings } from "../src/lib/payments";
 import { splitBooking } from "../src/lib/splits";
 import { createBooking, listVenues } from "../src/lib/store";
@@ -124,11 +125,11 @@ describe("a player's own games, read in a fixed number of queries", () => {
         const made = await open(host, (await booking(host)).code);
         if (!made.ok) throw new Error(made.error);
         opened.push(made.game.id);
-        await askToJoin(guest, made.game.id);
+        await joinReviewed(guest, made.game.id);
         // Somebody else's game the guest is in too.
         const theirs = await open(someone, (await booking(someone)).code);
         if (!theirs.ok) throw new Error(theirs.error);
-        await askToJoin(guest, theirs.game.id);
+        await joinReviewed(guest, theirs.game.id);
       }
     };
     const db = getDb();
@@ -172,8 +173,8 @@ describe("game emails", () => {
     if (!made.ok) throw new Error(made.error);
     const id = made.game.id;
     links.length = 0;
-    await askToJoin(a, id);
-    await askToJoin(b, id);
+    await joinReviewed(a, id);
+    await joinReviewed(b, id);
     // The host is told somebody asked: to the game's own card.
     expect(links.filter((l) => l.userId === host.id).map((l) => new URL(l.link).pathname + new URL(l.link).search)).toEqual([`/games?game=${id}`, `/games?game=${id}`]);
     const asked = (await myGames(host.id)).hosting.find((g) => g.id === id)!.players!;

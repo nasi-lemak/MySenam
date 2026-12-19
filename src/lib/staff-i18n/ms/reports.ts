@@ -530,7 +530,7 @@ const ms: Record<keyof typeof en, string> = {
   "coach.day.6": "Sab",
   "coach.saveFailed": "Tidak dapat disimpan",
   "coach.stopTitle": "Berhenti menerima kelas dengan {name}?",
-  "coach.stopBody": "Kelas yang sudah ditempah kekal.",
+  "coach.stopBody": "Kelas yang sudah ditempah kekal. Pautan peribadi dan suapan kalendar jurulatih berhenti berfungsi; menyunting jurulatih semula memulihkannya.",
   "coach.title": "Jurulatih: kelas persendirian",
   "coach.intro": "Pelanggan menempah kelas dari halaman pusat anda: gelanggang kosong dipilih untuk mereka, dan yuran jurulatih ditambah pada harganya. Seorang jurulatih hanya boleh ditempah sekali pada satu masa. Pautan jadual jurulatih menunjukkan kelas dan nombor telefon pelajarnya kepada sesiapa yang memilikinya: berikan kepada jurulatih itu sahaja, dan tarik balik apabila dia berhenti. Di situ jurulatih juga boleh menetapkan waktu mingguan dan cutinya sendiri; menukar hari jurulatih di sini akan menggantikan waktu yang ditetapkannya.",
   "coach.perHour": "{amount}/jam",

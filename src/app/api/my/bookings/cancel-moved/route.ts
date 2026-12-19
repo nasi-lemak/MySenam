@@ -6,8 +6,7 @@ import { currentLocale } from "@/lib/locale";
 import { notifyBookingCancelled, tickOutbox } from "@/lib/notify";
 import { refundCancelled } from "@/lib/payments";
 import { counterRefundLines } from "@/lib/counter-refunds";
-import { getBookingById } from "@/lib/store";
-import { getDb } from "@/lib/db";
+import { accountHasBooking, getBookingById } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +25,8 @@ export async function POST(req: NextRequest) {
   }
   const { bookingId } = (body ?? {}) as Record<string, unknown>;
   if (!Number.isInteger(bookingId)) return NextResponse.json({ error: "bookingId is required." }, { status: 400 });
-  const mine = (await getDb().prepare("SELECT 1 AS x FROM bookings WHERE id = ? AND user_id = ?").get(bookingId, user.id)) as { x: number } | undefined;
+  // Every booking the account lists as its own (`ACCOUNT_BOOKING`), where the offer is shown.
+  const mine = await accountHasBooking(user.id, bookingId as number);
   const booking = mine ? await getBookingById(bookingId as number) : null;
   if (!booking) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
   const result = await cancelMovedLesson(booking);

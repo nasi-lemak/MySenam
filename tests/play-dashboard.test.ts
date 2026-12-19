@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -12,7 +13,7 @@ import { createAdmin, ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-
 import { registerUser, type User } from "../src/lib/auth";
 import { guardianEntrant, isEntrantRefusal } from "../src/lib/competition-entrants";
 import { getDb } from "../src/lib/db";
-import { askToJoin, openGame } from "../src/lib/games";
+import { openGame } from "../src/lib/games";
 import { hostMove, keepPlace, staffMove } from "../src/lib/game-moves";
 import { createLadder, join as joinLadder } from "../src/lib/ladders";
 import { createLeague, join as joinLeague, startSeason } from "../src/lib/leagues";
@@ -101,7 +102,7 @@ describe("your play", () => {
     const host = await player("Host");
     const asker = await player("Asker");
     const { game, booking } = await hostGame(host);
-    const asked = await askToJoin(asker, game.id);
+    const asked = await joinReviewed(asker, game.id);
     expect(asked.ok).toBe(true);
     const { items } = await playDashboard(host.id);
     expect(items.map((i) => [i.kind, i.attention, i.link, i.date])).toEqual([
@@ -248,7 +249,7 @@ describe("waiting on others", () => {
     const guest = await player("Guest");
     const asked = await hostGame(host);
     const playing = await hostGame(host);
-    expect((await askToJoin(guest, asked.game.id)).ok).toBe(true);
+    expect((await joinReviewed(guest, asked.game.id)).ok).toBe(true);
     await place(playing.game.id, guest.id, "accepted", null, null);
     const { items, waiting } = await playDashboard(guest.id);
     expect(items.map((i) => i.kind)).toEqual(["next_game"]);

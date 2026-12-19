@@ -15,7 +15,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const limited = await rateLimit(req, "login", "coach-self");
   if (limited) return limited;
   const found = await coachForToken((await params).token);
-  if (!found || !found.coach.active) return NextResponse.json({ error: "This link is no longer in use." }, { status: 404 });
+  if (!found) return NextResponse.json({ error: "This link is no longer in use." }, { status: 404 });
   const body = await jsonObject(req).catch(() => null);
   if (!body || !("locale" in body)) return NextResponse.json({ error: "locale is required." }, { status: 400 });
   const set = await setCoachLocale(found.coach.id, null, body.locale);

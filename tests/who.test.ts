@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -11,7 +12,7 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import { ensureBootstrapAdmin, listAdmins } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
-import { askToJoin, findGames, gameById, openGame } from "../src/lib/games";
+import { findGames, gameById, openGame } from "../src/lib/games";
 import { createLeague, join } from "../src/lib/leagues";
 import { exportCustomerData } from "../src/lib/privacy";
 import { resetRateLimits } from "../src/lib/rate-limit";
@@ -89,15 +90,15 @@ describe("open games", () => {
     const opened = await openGame(host.id, { bookingCode: (await bookingFor(host)).code, spots: 2, level: null, share: 5, autoAccept: true, who: "women" });
     if (!opened.ok) throw new Error(opened.error);
     expect(opened.game.who).toBe("women");
-    expect(await askToJoin(man, opened.game.id)).toMatchObject({ ok: false, code: "WHO_WOMEN", status: 403 });
-    expect(await askToJoin(await player("unsaid"), opened.game.id)).toMatchObject({ ok: false, code: "WHO_WOMEN" });
-    expect(await askToJoin(await player(), opened.game.id)).toMatchObject({ ok: false, code: "GENDER_NEEDED" });
-    expect(await askToJoin(await player("woman"), opened.game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(man, opened.game.id)).toMatchObject({ ok: false, code: "WHO_WOMEN", status: 403 });
+    expect(await joinReviewed(await player("unsaid"), opened.game.id)).toMatchObject({ ok: false, code: "WHO_WOMEN" });
+    expect(await joinReviewed(await player(), opened.game.id)).toMatchObject({ ok: false, code: "GENDER_NEEDED" });
+    expect(await joinReviewed(await player("woman"), opened.game.id)).toMatchObject({ ok: true });
 
     const anyone = await player();
     const open = await openGame(anyone.id, { bookingCode: (await bookingFor(anyone)).code, spots: 2, level: null, share: 5, autoAccept: true });
     if (!open.ok) throw new Error(open.error);
-    expect(await askToJoin(man, open.game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(man, open.game.id)).toMatchObject({ ok: true });
 
     const womenOnly = await findGames({ who: "women" });
     expect(womenOnly.map((g) => g.id)).toContain(opened.game.id);

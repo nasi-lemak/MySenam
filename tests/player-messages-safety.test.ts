@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { leaveReviewed, joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -8,7 +9,7 @@ import { NextRequest } from "next/server";
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { askToJoin, leaveGame, openGame } from "../src/lib/games";
+import { openGame } from "../src/lib/games";
 import { createGroup, decideMember, joinGroup } from "../src/lib/groups";
 import { listActivity } from "../src/lib/activity";
 import { cutoffFor, messagesExport, pruneMessageReports } from "../src/lib/message-privacy";
@@ -53,7 +54,7 @@ async function gameAt(v: number, host: User, players: User[] = []) {
   if (!b.ok) throw new Error(`booking: ${b.error}`);
   const g = await openGame(host.id, { bookingCode: b.booking.code, spots: 8, level: null, share: 0, autoAccept: true });
   if (!g.ok) throw new Error(g.error);
-  for (const p of players) await askToJoin({ id: p.id, phone: p.phone }, g.game.id);
+  for (const p of players) await joinReviewed({ id: p.id, phone: p.phone }, g.game.id);
   return g.game;
 }
 
@@ -421,7 +422,7 @@ describe("races", () => {
       const a = await person();
       const g = await gameAt(0, host, [a]);
       await sendMessage(host.id, "game", g.id, "before");
-      const [sent, left] = await Promise.all([sendMessage(a.id, "game", g.id, "racing"), leaveGame(a.id, g.id)]);
+      const [sent, left] = await Promise.all([sendMessage(a.id, "game", g.id, "racing"), leaveReviewed(a.id, g.id)]);
       expect(left.ok).toBe(true);
       const kept = ((await getDb().prepare("SELECT COUNT(*)::int AS n FROM player_messages WHERE sender_id = ? AND body = 'racing'").get(a.id)) as { n: number }).n;
       // Either the message was written while they were in (and is kept) or they were already out (and it was refused as if they never were).

@@ -53,7 +53,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id, challengeId } = await params;
   const found = (await getDb().prepare("SELECT id FROM ladder_challenges WHERE id = ? AND ladder_id = ?").get(Number(challengeId), Number(id))) as { id: number } | undefined;
   if (!found) return NextResponse.json({ error: "Not found." }, { status: 404 });
-  const limited = await rateLimit(req, "booking");
+  const limited = await rateLimit(req, "booking", "ladder-challenge");
   if (limited) return limited;
   const body = await readJsonObject(req);
   if (body instanceof NextResponse) return body;

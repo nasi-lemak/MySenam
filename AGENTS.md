@@ -22,6 +22,13 @@ which names the one authoritative document for each subject.
   service. A scenario for something not built is not written as passing.
 - Schema changes are new files in `db/migrations/`; never edit or delete an
   applied migration ([database](docs/architecture/database.md)).
+- MySenam is early-stage: prefer one coherent design over backward
+  compatibility kept for its own sake. Preserve customer data, financial
+  integrity, active bookings, issued links and integrations actually deployed;
+  otherwise change an internal interface, an unreleased feature or a redundant
+  implementation outright, migrate the data and update every consumer in the
+  same change, and remove what it supersedes rather than keep parallel paths
+  or exemptions for "legacy" callers.
 - Never print secrets or connection strings, and never ask for a key in chat:
   use environment variables ([configuration](docs/development/configuration.md)).
 - Competitions are configured by data: a new sport is a template and rules

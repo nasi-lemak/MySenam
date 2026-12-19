@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { payShareReviewed, joinReviewed, leaveReviewed, joinWithFriendReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -10,27 +11,11 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import {
-  askToJoin,
-  decide,
-  expireHolds,
-  findGames,
-  gameById,
-  gameTimeChanged,
-  gameForViewer,
-  joinWithFriend,
-  leaveGame,
-  myGames,
-  openGame,
-  PAIR_NO_ROOM,
-  PAIR_NO_ROOM_HOST,
-  withdrawEmailInvitation,
-} from "../src/lib/games";
+import { decide, expireHolds, findGames, gameById, gameTimeChanged, gameForViewer, myGames, openGame, PAIR_NO_ROOM, PAIR_NO_ROOM_HOST, withdrawEmailInvitation } from "../src/lib/games";
 import { createGroup, decideMember, joinGroup } from "../src/lib/groups";
 import { acceptPlayerInvitation, previewPlayerInvitation, declinePlayerInvitation } from "../src/lib/player-invitations";
 import { blockPlayer } from "../src/lib/player-safety";
 import { saveProfile } from "../src/lib/player-profiles";
-import { startSharePayment } from "../src/lib/payments";
 import { resetRateLimits } from "../src/lib/rate-limit";
 import { createBooking, createCourt, listVenues, updateCourt } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
@@ -124,7 +109,7 @@ describe("joining a game with a friend, where the host lets everybody in", () =>
     const { game } = await hostGame({ spots: 3, share: 8 });
     const me = await person({ adult: true });
     const friend = await friendly();
-    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toMatchObject({ ok: true });
     expect(await statusOf(game.id, me.id)).toBe("accepted");
     // Two places taken: the requester's, and the friend's kept for them.
     expect(await places(game.id)).toMatchObject({ spots: 3, joined: 1, held: 1 });
@@ -132,7 +117,7 @@ describe("joining a game with a friend, where the host lets everybody in", () =>
     // The friend is emailed a link, never looked up; nothing is in their name until they say yes.
     expect((await mailsTo(friend.email)).at(-1)?.body).toContain("You decide, and pay any share, yourself");
     expect(await statusOf(game.id, friend.id)).toBeUndefined();
-    expect(await startSharePayment(friend, game.id)).toMatchObject({ ok: false, status: 404 });
+    expect(await payShareReviewed(friend, game.id)).toMatchObject({ ok: false, status: 404 });
     // Nothing is charged to the requester for the friend: no payment of any kind was started.
     expect(((await getDb().prepare("SELECT COUNT(*)::int AS n FROM online_payments").get()) as { n: number }).n).toBe(0);
 
@@ -145,10 +130,10 @@ describe("joining a game with a friend, where the host lets everybody in", () =>
 
   it("refuses a pair where fewer than two places are free, changing nothing; a pair never joins the waiting list", async () => {
     const { game } = await hostGame({ spots: 2, waitlist: true });
-    expect(await askToJoin(await person({ adult: true }), game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(await person({ adult: true }), game.id)).toMatchObject({ ok: true });
     const me = await person({ adult: true });
     const friend = await friendly();
-    expect(await joinWithFriend(me, game.id, friend.email)).toEqual({ ok: false, error: PAIR_NO_ROOM, code: "GAME_PAIR_NO_ROOM", status: 409 });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toEqual({ ok: false, error: PAIR_NO_ROOM, code: "GAME_PAIR_NO_ROOM", status: 409 });
     expect(await statusOf(game.id, me.id)).toBeUndefined();
     expect(await invitationOf(game.id, me.id)).toBeUndefined();
     expect(await mailsTo(friend.email)).toEqual([]);
@@ -157,11 +142,11 @@ describe("joining a game with a friend, where the host lets everybody in", () =>
   it("is not offered in a private game: the host invites each player there", async () => {
     const { host, game } = await hostGame({ visibility: "private" });
     const outsider = await person({ adult: true });
-    expect(await joinWithFriend(outsider, game.id, "someone@players.my")).toMatchObject({ ok: false, status: 404 });
+    expect(await joinWithFriendReviewed(outsider, game.id, "someone@players.my")).toMatchObject({ ok: false, status: 404 });
     const invited = await person({ adult: true, invitable: true });
     const { invitePlayer } = await import("../src/lib/games");
     expect(await invitePlayer(host.id, game.id, invited.id)).toMatchObject({ ok: true });
-    expect(await joinWithFriend(invited, game.id, "someone@players.my")).toMatchObject({ ok: false, code: "GAME_PAIR_PRIVATE" });
+    expect(await joinWithFriendReviewed(invited, game.id, "someone@players.my")).toMatchObject({ ok: false, code: "GAME_PAIR_PRIVATE" });
   });
 
   it("holds both places or neither when pairs and players ask at once, and never puts more in than the game has", async () => {
@@ -170,9 +155,9 @@ describe("joining a game with a friend, where the host lets everybody in", () =>
     const friends = await Promise.all([1, 2].map(() => friendly()));
     const single = await person({ adult: true });
     const answers = await Promise.all([
-      joinWithFriend(pairs[0], game.id, friends[0].email),
-      joinWithFriend(pairs[1], game.id, friends[1].email),
-      askToJoin(single, game.id),
+      joinWithFriendReviewed(pairs[0], game.id, friends[0].email),
+      joinWithFriendReviewed(pairs[1], game.id, friends[1].email),
+      joinReviewed(single, game.id),
     ]);
     const after = await places(game.id);
     expect(after.taken).toBeLessThanOrEqual(3);
@@ -185,7 +170,7 @@ describe("joining a game with a friend, where the host lets everybody in", () =>
       expect(await acceptPlayerInvitation(friends[won], await tokenFor(friends[won].email))).toMatchObject({ ok: true, status: "accepted" });
       expect(await places(game.id)).toMatchObject({ joined: 3, held: 0 });
     }
-    expect(await askToJoin(await person({ adult: true }), game.id)).toMatchObject({ ok: false });
+    expect(await joinReviewed(await person({ adult: true }), game.id)).toMatchObject({ ok: false });
   });
 
   it("stays within a court priced per player: the pair fills the booking's players and nobody is let in beyond them (B151)", async () => {
@@ -194,10 +179,10 @@ describe("joining a game with a friend, where the host lets everybody in", () =>
     expect(game.spots).toBe(2);
     const me = await person({ adult: true });
     const friend = await friendly();
-    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toMatchObject({ ok: true });
     // The friend's place is kept: a third person is refused while it is.
-    expect(await askToJoin(await person({ adult: true }), game.id)).toEqual({ ok: false, error: "That game is full." });
-    expect(await joinWithFriend(await person({ adult: true }), game.id, (await friendly()).email)).toMatchObject({ ok: false, code: "GAME_PAIR_NO_ROOM" });
+    expect(await joinReviewed(await person({ adult: true }), game.id)).toEqual({ ok: false, error: "That game is full." });
+    expect(await joinWithFriendReviewed(await person({ adult: true }), game.id, (await friendly()).email)).toMatchObject({ ok: false, code: "GAME_PAIR_NO_ROOM" });
     expect(await acceptPlayerInvitation(friend, await tokenFor(friend.email))).toMatchObject({ ok: true, status: "accepted" });
     expect(await places(game.id)).toMatchObject({ spots: 2, joined: 2, held: 0 });
     // The booking's price and players are as sold.
@@ -210,9 +195,9 @@ describe("releasing a friend's kept place", () => {
     const { game } = await hostGame({ spots: 2, waitlist: true });
     const me = await person({ adult: true });
     const friend = await friendly();
-    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toMatchObject({ ok: true });
     const waiting = await person({ adult: true });
-    expect(await askToJoin(waiting, game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(waiting, game.id)).toMatchObject({ ok: true });
     expect(await statusOf(game.id, waiting.id)).toBe("waitlisted");
     expect(await declinePlayerInvitation(friend, await tokenFor(friend.email))).toEqual({ ok: true });
     // The place goes to whoever waited, held for them as any freed place is.
@@ -227,9 +212,9 @@ describe("releasing a friend's kept place", () => {
     const { game } = await hostGame({ spots: 2, waitlist: true });
     const me = await person({ adult: true });
     const friend = await friendly();
-    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toMatchObject({ ok: true });
     const waiting = await person({ adult: true });
-    await askToJoin(waiting, game.id);
+    await joinReviewed(waiting, game.id);
     const inv = (await invitationOf(game.id, me.id))!;
     expect(await withdrawEmailInvitation(me.id, game.id, inv.id)).toMatchObject({ ok: true, changed: true });
     expect(await statusOf(game.id, waiting.id)).toBe("offered");
@@ -238,9 +223,9 @@ describe("releasing a friend's kept place", () => {
     const second = await hostGame({ spots: 2, waitlist: true });
     const me2 = await person({ adult: true });
     const friend2 = await friendly();
-    expect(await joinWithFriend(me2, second.game.id, friend2.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me2, second.game.id, friend2.email)).toMatchObject({ ok: true });
     const token = await tokenFor(friend2.email);
-    expect(await leaveGame(me2.id, second.game.id)).toMatchObject({ ok: true });
+    expect(await leaveReviewed(me2.id, second.game.id)).toMatchObject({ ok: true });
     expect(await places(second.game.id)).toMatchObject({ joined: 0, held: 0 });
     expect(await acceptPlayerInvitation(friend2, token)).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
   });
@@ -249,9 +234,9 @@ describe("releasing a friend's kept place", () => {
     const { game } = await hostGame({ spots: 2, waitlist: true });
     const me = await person({ adult: true });
     const friend = await friendly();
-    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toMatchObject({ ok: true });
     const waiting = await person({ adult: true });
-    await askToJoin(waiting, game.id);
+    await joinReviewed(waiting, game.id);
     await getDb().prepare("UPDATE player_invitations SET expires_at = datetime('now', '-1 minute') WHERE game_id = ? AND invited_by = ?").run(game.id, me.id);
     // No longer counted the moment it ran out, before anything tidies it up.
     expect(await places(game.id)).toMatchObject({ joined: 1, held: 0 });
@@ -266,7 +251,7 @@ describe("a pair where the host decides", () => {
     const { host, game } = await hostGame({ spots: 3, autoAccept: false });
     const me = await person({ adult: true });
     const friend = await friendly();
-    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toMatchObject({ ok: true });
     expect(await statusOf(game.id, me.id)).toBe("requested");
     // A request holds no place, as any request: nothing is kept until the host says yes.
     expect(await places(game.id)).toMatchObject({ joined: 0, held: 0 });
@@ -285,11 +270,11 @@ describe("a pair where the host decides", () => {
     const { host, game } = await hostGame({ spots: 2, autoAccept: false });
     const me = await person({ adult: true });
     const friend = await friendly();
-    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toMatchObject({ ok: true });
     const token = await tokenFor(friend.email);
     // Somebody else asked and was let in first: one place left for a pair.
     const other = await person({ adult: true });
-    await askToJoin(other, game.id);
+    await joinReviewed(other, game.id);
     const rowOf = async (userId: number) => ((await getDb().prepare("SELECT id FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, userId)) as { id: number }).id;
     expect(await decide(host.id, await rowOf(other.id), "accept")).toMatchObject({ ok: true });
     expect(await decide(host.id, await rowOf(me.id), "accept")).toEqual({ ok: false, error: PAIR_NO_ROOM_HOST });
@@ -303,13 +288,13 @@ describe("a pair where the host decides", () => {
     const { host, game } = await hostGame({ spots: 2, autoAccept: false });
     const me = await person({ adult: true });
     const friend = await friendly();
-    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toMatchObject({ ok: true });
     const row = ((await getDb().prepare("SELECT id FROM open_game_players WHERE game_id = ? AND user_id = ?").get(game.id, me.id)) as { id: number }).id;
     expect(await decide(host.id, row, "accept")).toMatchObject({ ok: true });
     expect(await places(game.id)).toMatchObject({ joined: 1, held: 1 });
     // The game is full to everybody else, and the friend's yes takes the place kept.
     const late = await person({ adult: true });
-    await askToJoin(late, game.id);
+    await joinReviewed(late, game.id);
     expect(await statusOf(game.id, late.id)).not.toBe("accepted");
     expect(await acceptPlayerInvitation(friend, await tokenFor(friend.email))).toMatchObject({ ok: true, status: "accepted" });
   });
@@ -318,9 +303,9 @@ describe("a pair where the host decides", () => {
     const { game } = await hostGame({ spots: 3, autoAccept: false });
     const me = await person({ adult: true });
     const friend = await friendly();
-    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toMatchObject({ ok: true });
     expect(await acceptPlayerInvitation(friend, await tokenFor(friend.email))).toMatchObject({ ok: true, status: "requested" });
-    expect(await leaveGame(me.id, game.id)).toMatchObject({ ok: true });
+    expect(await leaveReviewed(me.id, game.id)).toMatchObject({ ok: true });
     expect(await statusOf(game.id, friend.id)).toBe("left");
     expect((await mailsTo(friend.email)).at(-1)?.subject).toMatch(/^Request withdrawn/);
   });
@@ -332,7 +317,7 @@ describe("the rules on who may play apply to the friend", () => {
     const a = await hostGame({ spots: 3 });
     const me = await person({ adult: true });
     const stranger = await person({ adult: true });
-    expect(await joinWithFriend(me, a.game.id, stranger.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, a.game.id, stranger.email)).toMatchObject({ ok: true });
     const before = await getDb().prepare("SELECT discoverable, invitable FROM player_profiles WHERE user_id = ?").get(stranger.id);
     expect(await acceptPlayerInvitation(stranger, await tokenFor(stranger.email))).toMatchObject({ ok: true, status: "accepted" });
     expect(await getDb().prepare("SELECT discoverable, invitable FROM player_profiles WHERE user_id = ?").get(stranger.id)).toEqual(before);
@@ -343,9 +328,9 @@ describe("the rules on who may play apply to the friend", () => {
     const me3 = await person({ adult: true });
     const blocked = await friendly();
     await getDb().prepare("INSERT INTO player_blocks (blocker_id, blocked_id) VALUES (?, ?)").run(c.host.id, blocked.id);
-    expect(await joinWithFriend(me3, c.game.id, blocked.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me3, c.game.id, blocked.email)).toMatchObject({ ok: true });
     const waiting = await person({ adult: true });
-    await askToJoin(waiting, c.game.id);
+    await joinReviewed(waiting, c.game.id);
     const token = await tokenFor(blocked.email);
     expect(await acceptPlayerInvitation(waiting, token)).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
     expect(await statusOf(c.game.id, waiting.id)).toBe("waitlisted");
@@ -362,10 +347,10 @@ describe("the rules on who may play apply to the friend", () => {
     const adultsOnly = await hostGame({ spots: 3, adultsOnly: true });
     const me = await person({ adult: true });
     const child = await person({ adult: false });
-    expect(await joinWithFriend(me, game.id, child.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, child.email)).toMatchObject({ ok: true });
     expect(await acceptPlayerInvitation(child, await tokenFor(child.email))).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
     expect(await places(game.id)).toMatchObject({ joined: 1, held: 0 });
-    await leaveGame(me.id, game.id);
+    await leaveReviewed(me.id, game.id);
 
     const group = await createGroup(me.id, { name: "Juniors pair", sport });
     if (!group.ok) throw new Error(group.error);
@@ -374,9 +359,9 @@ describe("the rules on who may play apply to the friend", () => {
     expect(await decideMember(me.id, member.id, "accept")).toMatchObject({ ok: true });
     resetRateLimits();
     // An adults-only game: the group does not make a child an adult.
-    expect(await joinWithFriend(me, adultsOnly.game.id, child.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, adultsOnly.game.id, child.email)).toMatchObject({ ok: true });
     expect(await acceptPlayerInvitation(child, await tokenFor(child.email))).toMatchObject({ ok: false, code: "PLAYER_INVITATION_INVALID" });
-    expect(await joinWithFriend(me, game.id, child.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, child.email)).toMatchObject({ ok: true });
     expect(await acceptPlayerInvitation(child, await tokenFor(child.email))).toMatchObject({ ok: true, status: "accepted" });
   });
 
@@ -385,7 +370,7 @@ describe("the rules on who may play apply to the friend", () => {
     const me = await person({ adult: true });
     const friend = await friendly();
     expect(await blockPlayer(game.hostId, me.id, { related: true })).toMatchObject({ ok: true });
-    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: false });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toMatchObject({ ok: false });
     expect(await mailsTo(friend.email)).toEqual([]);
   });
 });
@@ -395,7 +380,7 @@ describe("pair invitation expiry after a time change (B176)", () => {
     const { game } = await hostGame({ spots: 3 });
     const me = await person({ adult: true });
     const friend = await friendly();
-    expect(await joinWithFriend(me, game.id, friend.email)).toMatchObject({ ok: true });
+    expect(await joinWithFriendReviewed(me, game.id, friend.email)).toMatchObject({ ok: true });
     const inv = (await invitationOf(game.id, me.id))!;
     const db = getDb();
     // Simulate the earlier start having shortened the original invitation deadline.

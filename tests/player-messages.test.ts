@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { leaveReviewed, joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { cancelGame, askToJoin, decide, leaveGame, openGame } from "../src/lib/games";
+import { cancelGame, decide, openGame } from "../src/lib/games";
 import { closeGroup, createGroup, decideMember, joinGroup } from "../src/lib/groups";
 import { blockedBetween, unblockPlayer } from "../src/lib/player-safety";
 import { saveProfile } from "../src/lib/player-profiles";
@@ -45,7 +46,7 @@ async function game(host: User, players: User[] = []) {
   const g = await openGame(host.id, { bookingCode: b.booking.code, spots: 6, level: null, share: 0, autoAccept: true });
   if (!g.ok) throw new Error(g.error);
   for (const p of players) {
-    const joined = await askToJoin({ id: p.id, phone: p.phone }, g.game.id);
+    const joined = await joinReviewed({ id: p.id, phone: p.phone }, g.game.id);
     if (!joined.ok) throw new Error(joined.error);
   }
   return g.game;
@@ -116,7 +117,7 @@ describe("who can message, and when", () => {
     const pending = await person();
     const closed = await openGame(host.id, { bookingCode: (await createBooking({ courtId, date: addDays(todayISO(), 12), hours: [20], name: host.name, phone: host.phone, userId: host.id }).then((b) => (b.ok ? b.booking.code : "")))!, spots: 2, level: null, share: 0, autoAccept: false });
     if (!closed.ok) throw new Error(closed.error);
-    await askToJoin({ id: pending.id, phone: pending.phone }, closed.game.id);
+    await joinReviewed({ id: pending.id, phone: pending.phone }, closed.game.id);
     expect(await threadView(pending.id, "game", closed.game.id)).toMatchObject({ ok: false, code: "PM_NOT_FOUND" });
   });
 
@@ -283,7 +284,7 @@ describe("teams and leaving", () => {
     const g = await game(host, [a]);
     expect(await send(host, "game", g.id, "welcome")).toMatchObject({ ok: true });
     expect(await texts(a, "game", g.id)).toEqual(["welcome"]);
-    expect((await leaveGame(a.id, g.id)).ok).toBe(true);
+    expect((await leaveReviewed(a.id, g.id)).ok).toBe(true);
     expect(await threadView(a.id, "game", g.id)).toMatchObject({ ok: false, code: "PM_NOT_FOUND" });
   });
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -12,7 +13,7 @@ import { accessEntryId, accessList, addAccess, linkAccess, setAccessSettings } f
 import { ADMIN_SESSION_COOKIE, createAdmin, createAdminSession } from "../src/lib/admin-auth";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
 import { getDb, transactionStats } from "../src/lib/db";
-import { askToJoin, decide, gameForViewer, gamePlayers, inviteByEmail, openGame, withdrawEmailInvitation } from "../src/lib/games";
+import { decide, gameForViewer, gamePlayers, inviteByEmail, openGame, withdrawEmailInvitation } from "../src/lib/games";
 import { createGroup, groupView, inviteToGroup, withdrawGroupInvitation } from "../src/lib/groups";
 import { acceptGuestInvitation, inviteGuest, myInviteVenues, setGuestPolicy, withdrawGuestInvitation } from "../src/lib/guest-invites";
 import { translator } from "../src/lib/i18n";
@@ -457,7 +458,7 @@ describe("a host withdrawing an emailed invitation to a game", () => {
   it("lets the player who sent it withdraw it; anybody else, or another game's host, hears it is not found", async () => {
     const { host: h, game } = await hostGame({ autoAccept: false });
     const inside = await person({ adult: true });
-    await askToJoin(inside, game.id);
+    await joinReviewed(inside, game.id);
     await decide(h.id, (await gamePlayers(game.id)).find((p) => p.userId === inside.id)!.id, "accept");
     await inviteByEmail(inside.id, game.id, "rv7-from-player@nowhere.my");
     const { id } = await lastInvitation("game_id", game.id);

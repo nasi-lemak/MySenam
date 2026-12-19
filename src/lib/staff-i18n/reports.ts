@@ -534,7 +534,7 @@ const en = {
   "coach.day.6": "Sat",
   "coach.saveFailed": "Could not save",
   "coach.stopTitle": "Stop taking lessons with {name}?",
-  "coach.stopBody": "Lessons already booked stand.",
+  "coach.stopBody": "Lessons already booked stand. Their private link and calendar feed stop working; editing the coach again brings them back.",
   "coach.title": "Coaches: one-to-one lessons",
   "coach.intro": "Customers book a lesson from your venue page: a free court is picked for them, and the coach's fee goes on top of its price. A coach can only be booked once at a time. A coach's schedule link shows their lessons and students' numbers to whoever has it: give it to the coach alone, and withdraw it when they leave. There the coach can also set their own weekly hours and time off; changing a coach's days here replaces the hours they set.",
   "coach.perHour": "{amount}/hr",

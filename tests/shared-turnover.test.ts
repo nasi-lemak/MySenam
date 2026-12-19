@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -10,7 +11,7 @@ vi.mock("next/headers", () => ({
 import pg from "pg";
 import { registerUser } from "../src/lib/auth";
 import { hostMove } from "../src/lib/game-moves";
-import { askToJoin, openGame } from "../src/lib/games";
+import { openGame } from "../src/lib/games";
 import { claimBuffers, policyFor, startTakes, updatePolicy, validateSettings } from "../src/lib/booking-policy";
 import { claim, isConflict } from "../src/lib/claims";
 import { getDb, withTransaction } from "../src/lib/db";
@@ -258,7 +259,7 @@ describe("turned over whole", () => {
     if (!booked.ok) throw new Error(booked.error);
     const game = await openGame(host.id, { bookingCode: booked.booking.code, spots: 2, level: null, share: 5, autoAccept: true });
     if (!game.ok) throw new Error(game.error);
-    expect((await askToJoin(guest, game.game.id)).ok).toBe(true);
+    expect((await joinReviewed(guest, game.game.id)).ok).toBe(true);
     // Straight after its own session: its own cleaning does not keep it away.
     expect(await hostMove(host.id, game.game.id, { date, start: at(11) })).toMatchObject({ ok: true, outcome: "proposal" });
     const hold = (await getDb()

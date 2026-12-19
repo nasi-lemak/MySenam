@@ -1539,5 +1539,4 @@ export const REFUSALS: Record<RefusalSentence, string> = {
   "The booking has changed since this payment was applied, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.": "此付款入账后预订已有变化，因此暂时无法在此对账。该付款的退款和收款仍保持暂停。",
   "The receipt for this payment cannot be credited by that amount, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.": "此付款的收据无法按该金额开具贷项，因此暂时无法在此对账。该付款的退款和收款仍保持暂停。",
   "An automatic adjustment was already made on this dispute, so this case cannot be reconciled here yet. Refunds and collection on it stay paused.": "此争议已做过自动调整，因此暂时无法在此对账。该付款的退款和收款仍保持暂停。",
-  "This dispute was recorded before reconciliations were kept, so it cannot be reconciled here yet. Refunds and collection on it stay paused.": "此争议在开始保存对账记录之前录入，因此暂时无法在此对账。该付款的退款和收款仍保持暂停。",
 };

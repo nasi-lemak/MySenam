@@ -811,7 +811,8 @@ async function book(req: NextRequest, body: unknown): Promise<NextResponse> {
   // Online only: at the counter it was paid as it was booked, or a manager went past it (lib/limits.ts `policyCheck`).
   const mustPay =
     !byStaff && ((await struckOut(venue.id, phone)).out || (!user && (await guestSurge(venue.id)))) && (await takesPaymentOnline(venue.id));
-  const holdUntil = !account && (policy.active || mustPay)
+  // Only a booking made online is held: one the counter leaves unpaid is paid for later, at the counter.
+  const holdUntil = !account && ((policy.active && !byStaff) || mustPay)
     ? await attemptStep(() =>
         holdNewBookings(
           result.bookings.filter((b) => b.paymentStatus === "unpaid").map((b) => b.id),

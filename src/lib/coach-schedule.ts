@@ -148,12 +148,16 @@ export interface CoachByToken {
   zone: string;
 }
 
+/**
+ * The coach a private link belongs to, while it has not run out and the coach is not stopped (`retireCoach`): a
+ * stopped coach's page, record, calendar feed and every change at their link answer as a link no longer in use.
+ */
 export async function coachForToken(token: string): Promise<CoachByToken | null> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const row = (await getDb()
     .prepare(
       `SELECT k.id, k.locale, v.name, v.address, v.time_zone, v.lat, v.lng FROM coaches k JOIN venues v ON v.id = k.venue_id
-        WHERE k.link_hash = ? AND k.link_expires_at > now()`
+        WHERE k.link_hash = ? AND k.link_expires_at > now() AND k.active = 1`
     )
     .get(linkHash(token))) as { id: number; locale: string | null; name: string; address: string; time_zone: string | null; lat: number | null; lng: number | null } | undefined;
   if (!row) return null;
@@ -161,13 +165,13 @@ export async function coachForToken(token: string): Promise<CoachByToken | null>
   return coach ? { coach, locale: chosenCoachLocale(row.locale), venueName: row.name, venueAddress: row.address, zone: venueZoneOf(row) } : null;
 }
 
-/** The coach a calendar feed's own secret belongs to, while their link works: the feed only, never the page or a change. */
+/** The coach a calendar feed's own secret belongs to, while their link works (not run out, coach not stopped): the feed only, never the page or a change. */
 export async function coachForFeed(token: string): Promise<CoachByToken | null> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const row = (await getDb()
     .prepare(
       `SELECT k.id, k.locale, v.name, v.address, v.time_zone, v.lat, v.lng FROM coaches k JOIN venues v ON v.id = k.venue_id
-        WHERE k.feed_hash = ? AND k.link_expires_at > now()`
+        WHERE k.feed_hash = ? AND k.link_expires_at > now() AND k.active = 1`
     )
     .get(linkHash(token))) as { id: number; locale: string | null; name: string; address: string; time_zone: string | null; lat: number | null; lng: number | null } | undefined;
   if (!row) return null;

@@ -411,10 +411,13 @@ function gameJoinTermsVersion(g: OpenGame): string {
 }
 
 const JOIN_TERMS_CHANGED = { error: "The game terms have changed or need review. Review them before joining.", code: "GAME_JOIN_TERMS_CHANGED", status: 409 } as const;
-type JoinReview = { termsVersion?: unknown; requireReview?: boolean };
-/** API callers require a version for a paid game. Trusted legacy internal calls remain compatible. */
+type JoinReview = { termsVersion?: unknown };
+/**
+ * Joining a game with a share to pay needs the terms the player saw (`joinTermsVersion`), whoever calls: every
+ * way in, the roll call's "back in" among them. A free game needs none, but a version given is still checked.
+ */
 function joinTermsChanged(g: OpenGame, review: JoinReview): boolean {
-  return (review.termsVersion !== undefined || (review.requireReview && g.share > 0 && !g.courtPaid)) && review.termsVersion !== gameJoinTermsVersion(g) ? true : false;
+  return (review.termsVersion !== undefined || (g.share > 0 && !g.courtPaid)) && review.termsVersion !== gameJoinTermsVersion(g);
 }
 
 /** The game open on a booking, where one is (not called off): its players pay their shares there, not by a split. */
@@ -1505,7 +1508,7 @@ export async function previewGameLeave(userId: number, gameId: number): Promise<
   return row ? leaveRefundPreview(game, row.id) : null;
 }
 
-export async function leaveGame(userId: number, gameId: number, review: { version?: unknown; requireReview?: boolean } = {}): Promise<GameResult> {
+export async function leaveGame(userId: number, gameId: number, review: { version?: unknown } = {}): Promise<GameResult> {
   const db = getDb();
   const game = await gameById(gameId);
   if (!game) return { ok: false, error: "You are not in that game.", status: 404 };
@@ -1518,7 +1521,7 @@ export async function leaveGame(userId: number, gameId: number, review: { versio
       | { id: number; status: PlayerStatus }
       | undefined;
     if (!row || !ACTIVE.includes(row.status)) return "You are not in that game.";
-    if (row.status === "accepted" && (review.requireReview || review.version !== undefined)) {
+    if (row.status === "accepted") {
       const quote = await leaveRefundPreview(current, row.id);
       if ((quote.refundAmount > 0 || quote.pendingPayment || review.version !== undefined) && quote.version !== review.version)
         return { error: "Your payment or withdrawal details have changed or need review.", code: "GAME_LEAVE_REVIEW_REQUIRED", status: 409 };

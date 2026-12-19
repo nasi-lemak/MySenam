@@ -1,13 +1,14 @@
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { payShareReviewed, joinReviewed, leaveReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
 import { carryOn, mySeries, nextWeeks, RUN_OUT_DAYS, startSeries, weeklyBookings } from "../src/lib/game-series";
-import { askToJoin, cancelGame, editGame, gameById, gamePlayers, leaveGame, openGame } from "../src/lib/games";
+import { cancelGame, editGame, gameById, gamePlayers, openGame } from "../src/lib/games";
 import { createGroup, decideMember, joinGroup } from "../src/lib/groups";
-import { savePaymentSettings, settleBill, startSharePayment } from "../src/lib/payments";
+import { savePaymentSettings, settleBill } from "../src/lib/payments";
 import { saveProfile } from "../src/lib/player-profiles";
 import { setHouseRules } from "../src/lib/house-rules";
 import { nudgeRollCall, rollCallOf } from "../src/lib/roll-call";
@@ -101,8 +102,8 @@ describe("reminding those who have not answered a roll call", () => {
     const opened = await openGame(host.id, { bookingCode: (await booking(host)).code, spots: 4, level: null, share: 5, autoAccept: false, rollCallGroupId: g.id });
     if (!opened.ok) throw new Error(opened.error);
     // a is in, b is out, c has not answered.
-    expect((await askToJoin(a, opened.game.id)).ok).toBe(true);
-    expect((await leaveGame(b.id, opened.game.id)).ok).toBe(true);
+    expect((await joinReviewed(a, opened.game.id)).ok).toBe(true);
+    expect((await leaveReviewed(b.id, opened.game.id)).ok).toBe(true);
     const before = { a: (await mailTo(a)).length, b: (await mailTo(b)).length, c: (await mailTo(c)).length };
 
     // Only its host can.
@@ -134,7 +135,7 @@ describe("reminding those who have not answered a roll call", () => {
     expect(await nudgeRollCall(host.id, plain.game.id)).toMatchObject({ ok: false, code: "ROLL_CALL_NOT_SENT" });
     const opened = await openGame(host.id, { bookingCode: (await booking(host)).code, spots: 2, level: null, share: 0, autoAccept: true, rollCallGroupId: g.id });
     if (!opened.ok) throw new Error(opened.error);
-    expect((await askToJoin(a, opened.game.id)).ok).toBe(true);
+    expect((await joinReviewed(a, opened.game.id)).ok).toBe(true);
     expect(await nudgeRollCall(host.id, opened.game.id)).toMatchObject({ ok: false, code: "ROLL_CALL_ALL_ANSWERED" });
     // Nothing was spent: the reminder is still there to use.
     expect((await rollCallOf(opened.game.id))!.nudgedAt).toBeNull();
@@ -235,7 +236,7 @@ describe("changing a game once it is open", () => {
     const [a, b, c] = [await player(), await player(), await player()];
     const opened = await openGame(host.id, { bookingCode: (await booking(host)).code, spots: 2, level: null, share: 0, autoAccept: true, waitlist: true });
     if (!opened.ok) throw new Error(opened.error);
-    for (const p of [a, b, c]) expect((await askToJoin(p, opened.game.id)).ok).toBe(true);
+    for (const p of [a, b, c]) expect((await joinReviewed(p, opened.game.id)).ok).toBe(true);
     expect((await gamePlayers(opened.game.id)).map((p) => p.status)).toEqual(["accepted", "accepted", "waitlisted"]);
     expect(await editGame(host.id, opened.game.id, { spots: 1 })).toMatchObject({
       ok: false,
@@ -257,7 +258,7 @@ describe("changing a game once it is open", () => {
     const [a, b] = [await player(), await player()];
     const opened = await openGame(host.id, { bookingCode: (await booking(host)).code, spots: 3, level: null, share: 6, autoAccept: true });
     if (!opened.ok) throw new Error(opened.error);
-    expect((await askToJoin(a, opened.game.id)).ok).toBe(true);
+    expect((await joinReviewed(a, opened.game.id)).ok).toBe(true);
     const before = (await mailTo(a)).length;
     expect(await editGame(host.id, opened.game.id, { share: 8 })).toMatchObject({ ok: true, game: { share: 8 } });
     const told = (await mailTo(a)).slice(before);
@@ -267,7 +268,7 @@ describe("changing a game once it is open", () => {
     expect((await editGame(host.id, opened.game.id, { share: 8, note: "x" })).ok).toBe(true);
     expect((await mailTo(a)).length).toBe(before + 1);
 
-    expect((await askToJoin(b, opened.game.id)).ok).toBe(true);
+    expect((await joinReviewed(b, opened.game.id)).ok).toBe(true);
     await getDb().prepare("UPDATE open_game_players SET paid_at = datetime('now') WHERE game_id = ? AND user_id = ?").run(opened.game.id, b.id);
     expect(await editGame(host.id, opened.game.id, { share: 5 })).toMatchObject({ ok: false, code: "GAME_EDIT_PAID" });
     expect((await gameById(opened.game.id))!.share).toBe(8);
@@ -287,7 +288,7 @@ describe("changing a game once it is open", () => {
 
     // Somebody paid in week 3: its share stays, and that is said.
     const a = await player();
-    expect((await askToJoin(a, w3.id)).ok).toBe(true);
+    expect((await joinReviewed(a, w3.id)).ok).toBe(true);
     await getDb().prepare("UPDATE open_game_players SET paid_at = datetime('now') WHERE game_id = ?").run(w3.id);
     const later = await editGame(host.id, w2.id, { share: 6 }, { later: true });
     expect(later).toMatchObject({ ok: true, later: { changed: 0, skipped: [{ date: w3.date, reason: "Somebody has paid their share, or is paying it: the share stays as it is." }] } });
@@ -317,11 +318,11 @@ describe("the host told who left", () => {
     const [a, b] = [await player(), await player()];
     const opened = await openGame(host.id, { bookingCode: (await booking(host)).code, spots: 3, level: null, share: 5, autoAccept: true });
     if (!opened.ok) throw new Error(opened.error);
-    for (const p of [a, b]) expect((await askToJoin(p, opened.game.id)).ok).toBe(true);
-    expect((await startSharePayment(a, opened.game.id)).ok).toBe(true);
+    for (const p of [a, b]) expect((await joinReviewed(p, opened.game.id)).ok).toBe(true);
+    expect((await payShareReviewed(a, opened.game.id)).ok).toBe(true);
     await settleBill({ billId: `org${bill}`, paid: true, paidAt: null });
 
-    expect((await leaveGame(a.id, opened.game.id)).ok).toBe(true);
+    expect((await leaveReviewed(a.id, opened.game.id)).ok).toBe(true);
     const paidLeft = (await mailTo(host)).at(-1)!;
     expect(paidLeft.params).toContain(`${a.name.split(" ")[0]} left your game`);
     expect(paidLeft.params).toContain("Their place is free again.");
@@ -329,7 +330,7 @@ describe("the host told who left", () => {
     expect(paidLeft.params).toContain("see Suggested players, or make a link to share");
     expect(paidLeft.params).toContain(`/games?game=${opened.game.id}`);
 
-    expect((await leaveGame(b.id, opened.game.id)).ok).toBe(true);
+    expect((await leaveReviewed(b.id, opened.game.id)).ok).toBe(true);
     const unpaidLeft = (await mailTo(host)).at(-1)!;
     expect(unpaidLeft.params).toContain(`${b.name.split(" ")[0]} left your game`);
     expect(unpaidLeft.params).not.toContain("refunds");

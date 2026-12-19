@@ -1,31 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { joinReviewed, leaveReviewed } from "./helpers/game-share";
 import { NextRequest } from "next/server";
 
 process.env.MYSENAM_DB = ":memory:";
 
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import {
-  askToJoin,
-  cancelGame,
-  createGameLink,
-  gameDays,
-  gameIdForCode,
-  normaliseGameCode,
-  decide,
-  expireHolds,
-  findGames,
-  gameForViewer,
-  gamePlayers,
-  INVITES_PER_DAY,
-  inviteByEmail,
-  invitePlayer,
-  leaveGame,
-  myGames,
-  openGame,
-  revokeGameLinks,
-  setPlayerLevel,
-} from "../src/lib/games";
+import { cancelGame, createGameLink, gameDays, gameIdForCode, normaliseGameCode, decide, expireHolds, findGames, gameForViewer, gamePlayers, INVITES_PER_DAY, inviteByEmail, invitePlayer, myGames, openGame, revokeGameLinks, setPlayerLevel } from "../src/lib/games";
 import { distanceBand, recommendGames, recommendPlayers, WEIGHTS } from "../src/lib/matchmaking";
 import { acceptPlayerInvitation, previewPlayerInvitation } from "../src/lib/player-invitations";
 import { playerProfile, saveProfile } from "../src/lib/player-profiles";
@@ -120,7 +101,7 @@ describe("suggested games", () => {
     await getDb().prepare("UPDATE open_games SET who = 'women' WHERE id = ?").run(women.game.id);
     const adultsOnlyFull = await hostGame({ spots: 1 });
     const filler = await adult();
-    await askToJoin(filler, adultsOnlyFull.game.id);
+    await joinReviewed(filler, adultsOnlyFull.game.id);
     const blockedHost = await hostGame();
     await getDb().prepare("INSERT INTO player_blocks (blocker_id, blocked_id) VALUES (?, ?)").run(blockedHost.host.id, me.id);
     const priv = await hostGame({ visibility: "private" });
@@ -165,7 +146,7 @@ describe("suggested games", () => {
   it("offers a full game that keeps a waiting list, below the rest, and says so", async () => {
     const me = await adult();
     const full = await hostGame({ spots: 1, waitlist: true });
-    await askToJoin(await adult(), full.game.id);
+    await joinReviewed(await adult(), full.game.id);
     const found = (await recommendGames(me.id, { limit: 50 })).games.find((g) => g.id === full.game.id)!;
     expect(found.match.reasons).toContainEqual({ code: "WAITLIST_ONLY", points: WEIGHTS.waitlistOnly });
   });
@@ -233,7 +214,7 @@ describe("private games and links", () => {
     const stranger = await adult();
     expect((await findGames({ limit: 500 })).map((g) => g.id)).not.toContain(game.id);
     expect(await gameForViewer(game.id, stranger.id)).toBeNull();
-    expect(await askToJoin(stranger, game.id)).toMatchObject({ ok: false, status: 404 });
+    expect(await joinReviewed(stranger, game.id)).toMatchObject({ ok: false, status: 404 });
 
     const link = await createGameLink(host.id, game.id, 24);
     if (!link.ok) throw new Error(link.error);
@@ -241,14 +222,14 @@ describe("private games and links", () => {
     expect(await getDb().prepare("SELECT 1 FROM game_links WHERE token_hash = ?").get(link.token)).toBeUndefined();
     expect(await gameForViewer(game.id, stranger.id, link.token)).toMatchObject({ id: game.id });
     expect(await gameForViewer(game.id + 1000, stranger.id, link.token)).toBeNull();
-    expect(await askToJoin(stranger, game.id, { link: link.token })).toMatchObject({ ok: true });
+    expect(await joinReviewed(stranger, game.id, { link: link.token })).toMatchObject({ ok: true });
     // A link is a way in, not the host's yes.
     expect(await statusOf(game.id, stranger.id)).toBe("requested");
 
     expect(await revokeGameLinks(stranger.id, game.id)).toBe(0);
     expect(await revokeGameLinks(host.id, game.id)).toBe(1);
     const late = await adult();
-    expect(await askToJoin(late, game.id, { link: link.token })).toMatchObject({ ok: false, status: 404 });
+    expect(await joinReviewed(late, game.id, { link: link.token })).toMatchObject({ ok: false, status: 404 });
     const old = await createGameLink(host.id, game.id, 1);
     if (!old.ok) throw new Error(old.error);
     await getDb().prepare("UPDATE game_links SET expires_at = datetime('now', '-1 minutes') WHERE game_id = ? AND revoked_at IS NULL").run(game.id);
@@ -270,7 +251,7 @@ describe("private games and links", () => {
     expect(normaliseGameCode("o1il-0000")).toBe("01110000");
     const stranger = await adult();
     expect(await gameForViewer(game.id, stranger.id, made.code)).toMatchObject({ id: game.id });
-    expect(await askToJoin(stranger, game.id, { link: made.code.toLowerCase() })).toMatchObject({ ok: true });
+    expect(await joinReviewed(stranger, game.id, { link: made.code.toLowerCase() })).toMatchObject({ ok: true });
     // A way in, not the host's yes.
     expect(await statusOf(game.id, stranger.id)).toBe("requested");
     // Another game's code, a wrong one or rubbish: nothing, alike.
@@ -287,7 +268,7 @@ describe("private games and links", () => {
     expect(await revokeGameLinks(host.id, game.id)).toBe(1);
     expect(await gameIdForCode(first.code)).toBeNull();
     const late = await adult();
-    expect(await askToJoin(late, game.id, { link: first.code })).toMatchObject({ ok: false, status: 404 });
+    expect(await joinReviewed(late, game.id, { link: first.code })).toMatchObject({ ok: false, status: 404 });
 
     const second = await createGameLink(host.id, game.id, 24);
     if (!second.ok) throw new Error(second.error);
@@ -329,16 +310,16 @@ describe("waiting lists and freed places", () => {
   it("holds a freed place for the next in line, passes it on when it runs out, and never twice", async () => {
     const { host, game } = await hostGame({ spots: 1, waitlist: true, autoAccept: true });
     const [a, b, c] = [await adult(), await adult(), await adult()];
-    await askToJoin(a, game.id);
-    expect(await askToJoin(b, game.id)).toMatchObject({ ok: true, game: { joined: 1, waiting: 1 } });
-    await askToJoin(c, game.id);
+    await joinReviewed(a, game.id);
+    expect(await joinReviewed(b, game.id)).toMatchObject({ ok: true, game: { joined: 1, waiting: 1 } });
+    await joinReviewed(c, game.id);
     expect(await statusOf(game.id, b.id)).toBe("waitlisted");
 
-    await leaveGame(a.id, game.id);
+    await leaveReviewed(a.id, game.id);
     expect(await statusOf(game.id, b.id)).toBe("offered");
     expect(await statusOf(game.id, c.id)).toBe("waitlisted");
     // The held place counts: nobody else gets it meanwhile.
-    expect(await askToJoin(await adult(), game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(await adult(), game.id)).toMatchObject({ ok: true });
     const held = (await myGames(b.id)).playing.find((g) => g.id === game.id)!;
     expect(held.mine).toMatchObject({ status: "offered", expiresAt: expect.any(String) });
 
@@ -352,10 +333,10 @@ describe("waiting lists and freed places", () => {
       .prepare("SELECT COUNT(*)::int AS n FROM messages WHERE dedupe_key LIKE 'game-offer:%' AND recipient = ?")
       .get(c.email)) as { n: number };
     expect(offers.n).toBe(1);
-    expect(await askToJoin(b, game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(b, game.id)).toMatchObject({ ok: true });
     expect(await statusOf(game.id, b.id)).toBe("waitlisted");
 
-    expect(await askToJoin(c, game.id)).toMatchObject({ ok: true, game: { joined: 1, held: 0 } });
+    expect(await joinReviewed(c, game.id)).toMatchObject({ ok: true, game: { joined: 1, held: 0 } });
     expect(await statusOf(game.id, c.id)).toBe("accepted");
     void host;
   });
@@ -363,10 +344,10 @@ describe("waiting lists and freed places", () => {
   it("puts the next in line to a host who decides, and an offer taken after it lapsed is refused", async () => {
     const { host, game } = await hostGame({ spots: 1, waitlist: true, autoAccept: false });
     const [a, b] = [await adult(), await adult()];
-    await askToJoin(a, game.id);
+    await joinReviewed(a, game.id);
     const aRow = (await gamePlayers(game.id)).find((p) => p.userId === a.id)!;
     await decide(host.id, aRow.id, "accept");
-    await askToJoin(b, game.id);
+    await joinReviewed(b, game.id);
     expect(await statusOf(game.id, b.id)).toBe("waitlisted");
     await decide(host.id, aRow.id, "remove");
     // The host decides: B is now a request, not a held place.
@@ -374,18 +355,18 @@ describe("waiting lists and freed places", () => {
 
     const auto = await hostGame({ spots: 1, waitlist: true, autoAccept: true });
     const [x, y] = [await adult(), await adult()];
-    await askToJoin(x, auto.game.id);
-    await askToJoin(y, auto.game.id);
-    await leaveGame(x.id, auto.game.id);
+    await joinReviewed(x, auto.game.id);
+    await joinReviewed(y, auto.game.id);
+    await leaveReviewed(x.id, auto.game.id);
     await getDb().prepare("UPDATE open_game_players SET expires_at = datetime('now', '-1 minutes') WHERE game_id = ? AND user_id = ?").run(auto.game.id, y.id);
-    expect(await askToJoin(y, auto.game.id)).toMatchObject({ ok: false, error: "The place held for you has gone to the next in line." });
+    expect(await joinReviewed(y, auto.game.id)).toMatchObject({ ok: false, error: "The place held for you has gone to the next in line." });
     expect(await statusOf(auto.game.id, y.id)).toBe("expired");
   });
 
   it("turns people away from a full game without a list", async () => {
     const { game } = await hostGame({ spots: 1, waitlist: false });
-    await askToJoin(await adult(), game.id);
-    expect(await askToJoin(await adult(), game.id)).toMatchObject({ ok: false, error: "That game is full." });
+    await joinReviewed(await adult(), game.id);
+    expect(await joinReviewed(await adult(), game.id)).toMatchObject({ ok: false, error: "That game is full." });
   });
 });
 
@@ -393,7 +374,7 @@ describe("one place, never taken twice", () => {
   it("lets exactly one of many people joining at once into the last place", async () => {
     const { game } = await hostGame({ spots: 1, autoAccept: true, waitlist: false });
     const people = await Promise.all(Array.from({ length: 6 }, () => adult()));
-    const results = await Promise.all(people.map((p) => askToJoin(p, game.id)));
+    const results = await Promise.all(people.map((p) => joinReviewed(p, game.id)));
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.filter((r) => !r.ok).every((r) => !r.ok && r.error === "That game is full.")).toBe(true);
     const accepted = (await getDb().prepare("SELECT COUNT(*)::int AS n FROM open_game_players WHERE game_id = ? AND status = 'accepted'").get(game.id)) as { n: number };
@@ -403,8 +384,8 @@ describe("one place, never taken twice", () => {
   it("lets a host saying yes to two at once fill only the one place", async () => {
     const { host, game } = await hostGame({ spots: 1, autoAccept: false });
     const [a, b] = [await adult(), await adult()];
-    await askToJoin(a, game.id);
-    await askToJoin(b, game.id);
+    await joinReviewed(a, game.id);
+    await joinReviewed(b, game.id);
     const rows = await gamePlayers(game.id);
     const results = await Promise.all(rows.map((r) => decide(host.id, r.id, "accept")));
     expect(results.filter((r) => r.ok)).toHaveLength(1);
@@ -428,12 +409,12 @@ describe("invitations", () => {
     const invitedRow = (await gamePlayers(game.id)).find((p) => p.userId === open.id)!;
     expect(invitedRow).toMatchObject({ status: "invited", invited: true, expiresAt: expect.any(String) });
     // Accepting the host's invitation is in, even where the host decides.
-    expect(await askToJoin(open, game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(open, game.id)).toMatchObject({ ok: true });
     expect(await statusOf(game.id, open.id)).toBe("accepted");
 
     // Somebody who has played in their game can be invited to the next without opting in.
     const second = await hostGame({ spots: 2 });
-    await askToJoin(stranger, second.game.id);
+    await joinReviewed(stranger, second.game.id);
     const next = await hostGame({ spots: 2 }, undefined, second.host);
     expect(await invitePlayer(second.host.id, next.game.id, stranger.id)).toMatchObject({ ok: true });
 
@@ -441,23 +422,23 @@ describe("invitations", () => {
     await invitePlayer(host.id, game.id, withdrawn.id);
     const w = (await gamePlayers(game.id)).find((p) => p.userId === withdrawn.id)!;
     await decide(host.id, w.id, "remove");
-    expect(await askToJoin(withdrawn, game.id)).toMatchObject({ ok: false, error: "The host has said no." });
+    expect(await joinReviewed(withdrawn, game.id)).toMatchObject({ ok: false, error: "The host has said no." });
 
     const lapsed = await adult("intermediate", { invitable: true });
     await invitePlayer(host.id, game.id, lapsed.id);
     await getDb().prepare("UPDATE open_game_players SET expires_at = datetime('now', '-1 minutes') WHERE game_id = ? AND user_id = ?").run(game.id, lapsed.id);
-    expect(await askToJoin(lapsed, game.id)).toMatchObject({ ok: false, error: "That invitation has expired." });
+    expect(await joinReviewed(lapsed, game.id)).toMatchObject({ ok: false, error: "That invitation has expired." });
     expect(await expireHolds()).toMatchObject({ invitations: expect.any(Number) });
   });
 
   it("from another player, still leave a host who decides to decide", async () => {
     const { host, game } = await hostGame({ spots: 3, autoAccept: false });
     const inside = await adult();
-    await askToJoin(inside, game.id);
+    await joinReviewed(inside, game.id);
     await decide(host.id, (await gamePlayers(game.id))[0].id, "accept");
     const friend = await adult("intermediate", { invitable: true });
     expect(await invitePlayer(inside.id, game.id, friend.id)).toMatchObject({ ok: true });
-    await askToJoin(friend, game.id);
+    await joinReviewed(friend, game.id);
     expect(await statusOf(game.id, friend.id)).toBe("requested");
   });
 
@@ -497,23 +478,23 @@ describe("blocks and reports", () => {
     const pest = await adult();
     // Not somebody they have come across: nothing to block.
     expect(await blockPlayer(host.id, pest.id)).toMatchObject({ ok: false, status: 404 });
-    await askToJoin(pest, game.id);
+    await joinReviewed(pest, game.id);
     expect(await blockPlayer(host.id, pest.id)).toMatchObject({ ok: true });
     // What they asked is turned down; asking again is refused like a closed game.
     expect(await statusOf(game.id, pest.id)).toBe("declined");
     const other = await hostGame({ spots: 3 });
-    await askToJoin(host, other.game.id);
-    expect(await askToJoin(pest, other.game.id)).toMatchObject({ ok: false, error: "That game is not taking players." });
+    await joinReviewed(host, other.game.id);
+    expect(await joinReviewed(pest, other.game.id)).toMatchObject({ ok: false, error: "That game is not taking players." });
     expect(await myBlocks(host.id)).toEqual([expect.objectContaining({ userId: pest.id, name: pest.name.split(" ")[0] })]);
     await unblockPlayer(host.id, pest.id);
-    expect(await askToJoin(pest, other.game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(pest, other.game.id)).toMatchObject({ ok: true });
   });
 
   it("go to the owners, once per person, from people who have come across each other", async () => {
     const { host, game } = await hostGame({ spots: 3 });
     const p = await adult();
     const unrelated = await adult();
-    await askToJoin(p, game.id);
+    await joinReviewed(p, game.id);
     expect(await reportPlayer(unrelated.id, { userId: p.id, reason: "abuse" })).toMatchObject({ ok: false, status: 404 });
     expect(await reportPlayer(host.id, { userId: p.id, reason: "nonsense" })).toMatchObject({ ok: false });
     expect(await reportPlayer(host.id, { userId: p.id, gameId: game.id, reason: "no_show", note: "Did not come" })).toMatchObject({ ok: true });
@@ -532,7 +513,7 @@ describe("a host's own game", () => {
     const { host, game } = await hostGame({ spots: 2, waitlist: true });
     const other = await hostGame();
     const a = await adult();
-    await askToJoin(a, game.id);
+    await joinReviewed(a, game.id);
     const row = (await gamePlayers(game.id))[0];
     expect(await decide(other.host.id, row.id, "remove")).toMatchObject({ ok: false, status: 404 });
     expect(await cancelGame(other.host.id, game.id)).toMatchObject({ ok: false, status: 404 });
@@ -541,15 +522,15 @@ describe("a host's own game", () => {
     expect(booking.status).toBe("confirmed");
     const told = (await getDb().prepare("SELECT subject FROM messages WHERE recipient = ? ORDER BY id DESC LIMIT 1").get(a.email)) as { subject: string };
     expect(told.subject).toMatch(/called off/);
-    expect(await askToJoin(await adult(), game.id)).toMatchObject({ ok: false });
+    expect(await joinReviewed(await adult(), game.id)).toMatchObject({ ok: false });
   });
 
   it("can be adults only, on the player's own word", async () => {
     const { game } = await hostGame({ adultsOnly: true });
     const unsaid = await player();
-    expect(await askToJoin(unsaid, game.id)).toMatchObject({ ok: false, code: "ADULTS_ONLY" });
+    expect(await joinReviewed(unsaid, game.id)).toMatchObject({ ok: false, code: "ADULTS_ONLY" });
     await saveProfile(unsaid.id, { adult: true });
-    expect(await askToJoin(unsaid, game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(unsaid, game.id)).toMatchObject({ ok: true });
   });
 
   it("keeps a women-only rule in suggestions as in joining", async () => {

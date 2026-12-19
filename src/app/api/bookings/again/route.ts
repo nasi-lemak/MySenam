@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { bookingPhone, PRIVATE_ANSWER } from "@/lib/booking-phone";
 import { rateLimit } from "@/lib/rate-limit";
 import { mayManageBooking, managementRequired } from "@/lib/booking-management";
-import { bookAgainLink, findBooking } from "@/lib/store";
+import { accountHasBooking, bookAgainLink, findBooking } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +29,9 @@ export async function GET(req: NextRequest) {
   }
   else {
     const user = await getSessionUser(req);
-    if (user)
-      mine =
-        (await getDb().prepare("SELECT 1 AS n FROM bookings WHERE UPPER(code) = UPPER(?) AND user_id = ?").get(code.trim(), user.id)) !==
-        undefined;
+    // Every booking the account lists as its own (`ACCOUNT_BOOKING`), as cancelling from the account does.
+    const row = user ? ((await getDb().prepare("SELECT id FROM bookings WHERE UPPER(code) = UPPER(?)").get(code.trim())) as { id: number } | undefined) : undefined;
+    mine = !!user && !!row && (await accountHasBooking(user.id, row.id));
   }
   if (!mine)
     return NextResponse.json({ error: "Booking not found. Check the code and phone number.", code: "BOOKING_NOT_FOUND_CODE" }, { status: 404 });

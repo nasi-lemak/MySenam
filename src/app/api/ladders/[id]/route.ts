@@ -59,7 +59,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!ladder) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const body = await readJsonObject(req);
   if (body instanceof NextResponse) return body;
-  const limited = await rateLimit(req, "booking");
+  const limited = await rateLimit(req, "booking", "ladder-join");
   if (limited) return limited;
   const mine = async (playerId: unknown) => (await myPlaces(user.id, ladder.id)).find((p) => p.playerId === Number(playerId)) ?? null;
   // A ladder of teams: the captain of a persistent team enters it, at the bottom; the captain acts for its place from then on.

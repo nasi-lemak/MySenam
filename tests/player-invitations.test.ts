@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { joinReviewed, leaveReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -10,7 +11,7 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import { createSession, registerUser, SESSION_COOKIE, type User } from "../src/lib/auth";
 import { getDb, transactionStats } from "../src/lib/db";
-import { askToJoin, decide, gameForViewer, gamePlayers, INVITES_PER_DAY, inviteByEmail, invitesToday, myGames, openGame, setPlayerLevel } from "../src/lib/games";
+import { decide, gameForViewer, gamePlayers, INVITES_PER_DAY, inviteByEmail, invitesToday, myGames, openGame, setPlayerLevel } from "../src/lib/games";
 import { createGroup, decideMember, groupView, inviteToGroup, joinGroup } from "../src/lib/groups";
 import { acceptPlayerInvitation } from "../src/lib/player-invitations";
 import { blockPlayer } from "../src/lib/player-safety";
@@ -339,7 +340,7 @@ describe("inviting to a game by email", () => {
 
     // Somebody the host has come across here is a declared adult the host may invite.
     const known = await person({ adult: true });
-    await askToJoin(known, game.id);
+    await joinReviewed(known, game.id);
     await decide(host.id, (await gamePlayers(game.id)).find((p) => p.userId === known.id)!.id, "accept");
     const { game: next } = await hostGame({ spots: 4 }, host);
     await inviteByEmail(host.id, next.id, known.email);
@@ -370,7 +371,7 @@ describe("inviting to a game by email", () => {
     const { host, game } = await hostGame({ spots: 4, autoAccept: false });
     const inside = await person({ adult: true });
     await setPlayerLevel(inside.id, sport, "intermediate");
-    await askToJoin(inside, game.id);
+    await joinReviewed(inside, game.id);
     await decide(host.id, (await gamePlayers(game.id))[0].id, "accept");
     const friend = await person({ adult: true, invitable: true });
     expect(await inviteByEmail(inside.id, game.id, friend.email)).toMatchObject({ ok: true });
@@ -383,12 +384,11 @@ describe("inviting to a game by email", () => {
     await inviteByEmail(host.id, game.id, willing.email);
     const token = await tokenFor(willing.email);
     const first = await person({ adult: true });
-    await askToJoin(first, game.id);
+    await joinReviewed(first, game.id);
     const full = await accept(willing, token);
     expect(full.status).toBe(409);
     expect(await full.json()).toMatchObject({ error: "That game is full." });
-    const { leaveGame } = await import("../src/lib/games");
-    await leaveGame(first.id, game.id);
+    await leaveReviewed(first.id, game.id);
     expect(await accept(willing, token).then((r) => r.json())).toEqual({ kind: "game", gameId: game.id, status: "accepted" });
   });
 

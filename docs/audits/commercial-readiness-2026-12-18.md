@@ -92,6 +92,13 @@ venues, Billplz or the counter) waits on it.
 | U4 | Customer, host, staff | Four of the drafts' screens (the organiser's recruitment panel, the hold-policy editor, the recruitment queue, the host's money) used phrases from parts they never import, so a language's chunk could be missing on a page that loads only them (ADR 0116) | Drafts written without running the phrase check | Each imports its part | `tests/phrase-parts.test.ts` | No | P2, fixed |
 | U5 | Staff using a screen reader | The recruitment queue's decisions were shown but not announced | Draft | Announced, as other staff screens are | `tests/announce-staff.test.ts` | No | P3, fixed |
 | RD1 | Venue manager, payer | A converted dispute held for review paused refunds and collection on its payment with no way to clear it | Clearance not built | A manager reconciles it with the gateway's result, won or lost with the amount taken back (refused while a refund awaits the gateway's answer, which could have counted the same money twice). M44 holds the cases it refuses | `tests/recruitment-dispute-clearance.test.ts`, `tests/components/dispute-reconcile.test.tsx` | Before recruitment holds | P1, built |
+| RV1 | Player, venue | A roll call's *in after all* joined a game with a share to pay without showing or checking its terms: internal callers were exempt from the review | An exemption kept for "legacy" callers | Every paid join, leave and share payment needs the reviewed terms, whoever calls; the exemption is gone and the page shows the terms. M45 | `tests/roll-call.test.ts`, `tests/games.test.ts` | No | P2, fixed |
+| VJ1 | Front desk, venue | A walk-in left unpaid at the counter of a pay-to-hold venue was held for online payment and let go when the hold ran out, freeing the court under the player (reproduced) | The route held whatever was unpaid while the policy was on, staff's included | Only a booking made online is held. B256 | `tests/holds.test.ts` | Yes, where pay-to-hold is on | P1, fixed |
+| VJ2 | Venue's customers, parents | A stopped coach kept their private page, record and calendar feed, with students' names and numbers, for up to a year (reproduced) | The link lookup did not check the coach was active; only the routes that change something did | The lookup refuses a stopped coach; editing them back restores the link; the Stop dialog says so. S68 | `tests/coach-link-retired.test.ts` | Yes | P1, fixed |
+| PJ1 | Returning player, parent | *Book again* and a moved lesson's cancellation answered not found for bookings the account lists as its own but did not make itself (reproduced) | Both checked `user_id`, the account's list uses `ACCOUNT_BOOKING` | Both use `accountHasBooking`. B257 | `tests/account-booking-again.test.ts` | No | P2, fixed |
+| PJ2 | Player closing their account | The data download and erasure leave out guest bookings under the account's confirmed email that the account lists and can cancel; the dialog says every booking to come is cancelled (reproduced) | Export and erasure use `user_id` | [Owner decision](#owner-decisions). S70 | — | No (the dialog's wording before the pilot) | P2, open |
+| PJ3 | Competitive player, anyone on a venue's Wi-Fi | A league night's results, all from one address, used up booking creation's 20 an hour there, so the next player could not book (reproduced) | One unscoped bucket shared by fifteen routes | Each has its own; the two promo checks the security document names still count in booking's. S69 | `tests/rate-limit-scopes.test.ts` | Yes, for venues running leagues | P1, fixed |
+| T2 | Engineer | `tests/my-booking-server.test.tsx` failed when a random booking code held the letters RM (`MS-RMQGW8`) | It checked for "RM", not a price | It checks for an amount | `tests/my-booking-server.test.tsx` | No | P3, fixed |
 | T1 | Engineer | Two Fill My Empty Courts tests failed on a Friday (tomorrow a weekend, peak all day) | Tests used tomorrow | They choose an off-peak day | `tests/court-fill.test.ts` | No | P3, fixed |
 
 **A rule the drafts changed, kept:** leaving a game the host has called off is
@@ -128,6 +135,13 @@ that a Stripe page closes with its hold holds for ordinary holds.
 4. **Closing the draft pull requests.** #113 to #138 are integrated here (#135
    to #137 through #138); closing them, with a comment, waits on the owner's
    yes.
+
+- **Closing an account (PJ2, S70).** Should *Download my data* and *close
+  account* take every booking the account lists as its own (guest bookings
+  under its confirmed email, ones claimed by its checked number), as the
+  account already lets the customer view and cancel them? Recommended: yes,
+  and a child's stay with `eraseManaged`. Until decided, the dialog promises
+  more than it does.
 
 ## Activation blockers
 
@@ -171,6 +185,25 @@ None of these stops the first launch; each must be done before its switch.
 - The tests written for CR1 to CR5, TX1, TX5 and TX8 each fail without their
   fix (CR4, CR5 and TX1 checked by reverting the fix; CR1 and CR2 by the
   reviewer's reproduction on the unfixed code) and pass with it.
+- The whole PGlite suite on `fb0d8fb6`: 953 files passed, 1 failed, 4
+  skipped as expected (10,383 tests passed): T2's four tests, which pass alone
+  and failed only on the booking code that run happened to draw. Then on the
+  throwaway PostgreSQL 16 server, the 30 database files this branch changed or
+  added: 444 tests, all passed.
+- RD1's, VJ1's, VJ2's, PJ1's and PJ3's tests each fail with their fix
+  reverted and pass with it (run on PGlite).
+
+## Compatibility kept only where something was deployed
+
+On the owner's direction of 18 December 2026 (now in `AGENTS.md`), code kept
+only for compatibility with unreleased or internal callers was removed rather
+than carried: the exemption from terms review for internal callers of joining,
+leaving and paying a share (RV1), and the dispute clearance's refusal of
+recruitment disputes recorded before migration 0610, which exist only in
+staging's synthetic data. Kept, because something deployed depends on them:
+share pages issued before consents were recorded (reused for their own
+generation and amount), invitation links already sent, old fragment links and
+no-show history. Applied migrations, released or on staging, are not edited.
 
 ## Next
 
@@ -215,4 +248,4 @@ For an agent resuming this work without repeating it:
   (`tests/phrase-parts.test.ts`); staff screens that write announce it
   (`tests/announce-staff.test.ts`); manager-only routes are listed in
   `src/lib/roles.ts` and `tests/admin-route-classes.test.ts`; the next free
-  limitation numbers are S68, B256 and M45.
+  limitation numbers are S71, B258 and M46.

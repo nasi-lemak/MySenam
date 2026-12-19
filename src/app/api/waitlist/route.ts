@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   const unkept = contactRefusal({ name, email });
   if (unkept) return refusal(unkept, 400);
 
-  const limited = await rateLimit(req, "booking");
+  const limited = await rateLimit(req, "booking", "waitlist");
   if (limited) return limited;
 
   const user = await getSessionUser(req);

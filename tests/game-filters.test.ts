@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -10,7 +11,7 @@ vi.mock("next/headers", () => ({
 import { NextRequest } from "next/server";
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { askToJoin, findGames, gameVenues, openGame, openGameCounts, type OpenGame } from "../src/lib/games";
+import { findGames, gameVenues, openGame, openGameCounts, type OpenGame } from "../src/lib/games";
 import { saveProfile } from "../src/lib/player-profiles";
 import { createBooking, listVenues } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
@@ -104,19 +105,19 @@ describe("finding games by places free", () => {
     const date = addDays(todayISO(), 5);
     // Three places: one taken, one held for the next in line: one free.
     const held = await hosted(venueB, { spots: 3, waitlist: true }, 5);
-    await askToJoin(await person(), held.id);
+    await joinReviewed(await person(), held.id);
     const offered = await person();
     await getDb()
       .prepare("INSERT INTO open_game_players (game_id, user_id, status, expires_at) VALUES (?, ?, 'offered', datetime('now', '+1 hour'))")
       .run(held.id, offered.id);
     // Three places, two asking where the host decides: a request holds no place, so three are free.
     const asked = await hosted(venueB, { spots: 3, autoAccept: false }, 5);
-    await askToJoin(await person(), asked.id);
-    await askToJoin(await person(), asked.id);
+    await joinReviewed(await person(), asked.id);
+    await joinReviewed(await person(), asked.id);
     // Full, with somebody waiting: listed for its waiting list, with no place free.
     const full = await hosted(venueB, { spots: 1, waitlist: true }, 5);
-    await askToJoin(await person(), full.id);
-    await askToJoin(await person(), full.id);
+    await joinReviewed(await person(), full.id);
+    await joinReviewed(await person(), full.id);
     const found = async (minPlaces?: number) => ids(await findGames({ date, minPlaces, venueIds: [venueB.id], limit: 200 }));
     expect(await found()).toEqual(expect.arrayContaining([held.id, asked.id, full.id]));
     expect(await found(1)).toEqual(expect.arrayContaining([held.id, asked.id]));

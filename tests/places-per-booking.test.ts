@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
@@ -12,7 +13,7 @@ import { createApiKey } from "../src/lib/api-keys";
 import { registerUser } from "../src/lib/auth";
 import { gamePlayersOf, gameSpotsOn, MOST_GAME_PLAYERS, mostPerBookingAllowed, mostSplitParts, mostSpots, placesPerBooking } from "../src/lib/court-activities";
 import { activity, allActivities, setActivities } from "../src/lib/activity-registry";
-import { askToJoin, decide, editGame, fitGameToBooking, gameById, hostableBookings, myGames, notHostable, openGame, overCapGames, findGames } from "../src/lib/games";
+import { decide, editGame, fitGameToBooking, gameById, hostableBookings, myGames, notHostable, openGame, overCapGames, findGames } from "../src/lib/games";
 import { getDb } from "../src/lib/db";
 import { withdrawPlace } from "../src/lib/place-withdrawals";
 import { createActivity } from "../src/lib/activities";
@@ -266,7 +267,7 @@ describe("a game on a booking sold by the place (B114)", () => {
     if (!opened.ok) throw new Error(opened.error);
     // Three people, at once, take the three places the booking paid for; a fourth finds it full.
     const players = await Promise.all(["One", "Two", "Three", "Four"].map((x) => account(`Paddler ${x}`)));
-    const answers = await Promise.all(players.map((p) => askToJoin(p, opened.game.id)));
+    const answers = await Promise.all(players.map((p) => joinReviewed(p, opened.game.id)));
     expect(answers.filter((a) => a.ok)).toHaveLength(3);
     expect(answers.filter((a) => !a.ok)).toEqual([expect.objectContaining({ error: "That game is full." })]);
     expect((await gameById(opened.game.id))?.joined).toBe(3);
@@ -315,9 +316,9 @@ describe("a game on a court priced per player (B151)", () => {
     const opened = await openGame(host.id, { bookingCode: booking.code, spots: 3, level: null, share: 10, autoAccept: true, waitlist: false });
     if (!opened.ok) throw new Error(opened.error);
     const players = await Promise.all(["A", "B", "C", "D"].map((x) => account(`Per Head ${x}`)));
-    for (const p of players.slice(0, 3)) expect(await askToJoin(p, opened.game.id)).toMatchObject({ ok: true });
+    for (const p of players.slice(0, 3)) expect(await joinReviewed(p, opened.game.id)).toMatchObject({ ok: true });
     // Four playing, the host and three, as the booking was priced for: the next is refused, with the reason.
-    expect(await askToJoin(players[3], opened.game.id)).toEqual({ ok: false, error: "That game is full." });
+    expect(await joinReviewed(players[3], opened.game.id)).toEqual({ ok: false, error: "That game is full." });
     expect(await gameById(opened.game.id)).toMatchObject({ spots: 3, joined: 3 });
     // Nobody joining is charged on the booking, nor priced again.
     expect(await priceOf(booking.id)).toEqual(before);
@@ -328,9 +329,9 @@ describe("a game on a court priced per player (B151)", () => {
     const booking = await booked(host, 13, 3);
     const opened = await openGame(host.id, { bookingCode: booking.code, spots: 2, level: null, share: 0, autoAccept: true, waitlist: false });
     if (!opened.ok) throw new Error(opened.error);
-    expect(await askToJoin(await account("Last Place First"), opened.game.id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(await account("Last Place First"), opened.game.id)).toMatchObject({ ok: true });
     const two = await Promise.all([account("Last Place Second"), account("Last Place Third")]);
-    const answers = await Promise.all(two.map((p) => askToJoin(p, opened.game.id)));
+    const answers = await Promise.all(two.map((p) => joinReviewed(p, opened.game.id)));
     expect(answers.filter((a) => a.ok)).toHaveLength(1);
     expect(answers.filter((a) => !a.ok)).toEqual([expect.objectContaining({ error: "That game is full." })]);
     expect((await gameById(opened.game.id))?.joined).toBe(2);
@@ -372,7 +373,7 @@ describe("a game on a court priced per player (B151)", () => {
     expect(await gameById(id)).toMatchObject({ spots: 2, joined: 4 });
     // Asking now waits in line, and the host cannot let them in past the booking's players.
     const late = await account("Before Rule Late");
-    expect(await askToJoin(late, id)).toMatchObject({ ok: true });
+    expect(await joinReviewed(late, id)).toMatchObject({ ok: true });
     const waiting = (await gameById(id))!;
     expect(waiting.waiting).toBe(1);
     const row = (await db.prepare("SELECT id FROM open_game_players WHERE game_id = ? AND user_id = ?").get(id, late.id)) as { id: number };
@@ -387,7 +388,7 @@ describe("a game on a court priced per player (B151)", () => {
     expect((await findGames({ sport: "futsal", date })).map((g) => g.id)).toContain(id);
     await db.prepare("UPDATE open_games SET waitlist = 0 WHERE id = ?").run(id);
     expect((await findGames({ sport: "futsal", date })).map((g) => g.id)).not.toContain(id);
-    expect(await askToJoin(await account("Before Rule Later"), id)).toEqual({ ok: false, error: "That game is full." });
+    expect(await joinReviewed(await account("Before Rule Later"), id)).toEqual({ ok: false, error: "That game is full." });
   });
 
   it("shows a game over its booking's players to its host and to staff, and puts it right only without taking anybody out (B151)", async () => {

@@ -4,13 +4,14 @@
  * left on the court, and an old page for a share the host has since changed.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { payShareReviewed, joinReviewed } from "./helpers/game-share";
 
 process.env.MYSENAM_DB = ":memory:";
 
 import { registerUser, type User } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
-import { askToJoin, cancelGame, editGame, myGames, openGame } from "../src/lib/games";
-import { savePaymentSettings, settleBill, startSharePayment } from "../src/lib/payments";
+import { cancelGame, editGame, myGames, openGame } from "../src/lib/games";
+import { savePaymentSettings, settleBill } from "../src/lib/payments";
 import { createBooking, listVenues } from "../src/lib/store";
 import { addDays, todayISO } from "../src/lib/time";
 
@@ -49,8 +50,8 @@ describe("share settlement guards", () => {
     fakeBillplz();
     const { host, game, booking } = await hostGame(5);
     const a = await player();
-    await askToJoin(a, game.id);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    await joinReviewed(a, game.id);
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true });
     const bill = lastBill();
     expect(await cancelGame(host.id, game.id)).toMatchObject({ ok: true });
     await settleBill({ billId: bill, paid: true, paidAt: null });
@@ -59,19 +60,19 @@ describe("share settlement guards", () => {
     expect(await db.prepare("SELECT shares_paid::float AS shares FROM bookings WHERE id = ?").get(booking.id)).toEqual({ shares: 0 });
     expect((await myGames(a.id)).playing.find((g) => g.id === game.id)?.mine?.paid ?? false).toBe(false);
     // And no new page is opened for it.
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: false, status: 409 });
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: false, status: 409 });
   });
 
   it("opens no page for a share larger than what is left on the court, and says to pay at the counter (G2)", async () => {
     fakeBillplz();
     const { game } = await hostGame((t) => Math.round(t * 0.6 * 100) / 100, 2);
     const [a, c] = [await player(), await player()];
-    await askToJoin(a, game.id);
-    await askToJoin(c, game.id);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    await joinReviewed(a, game.id);
+    await joinReviewed(c, game.id);
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true });
     await settleBill({ billId: lastBill(), paid: true, paidAt: null });
     const pages = billNumber;
-    expect(await startSharePayment(c, game.id)).toMatchObject({ ok: false, code: "SHARE_OVER_BALANCE", status: 409 });
+    expect(await payShareReviewed(c, game.id)).toMatchObject({ ok: false, code: "SHARE_OVER_BALANCE", status: 409 });
     expect(billNumber).toBe(pages);
   });
 
@@ -79,8 +80,8 @@ describe("share settlement guards", () => {
     fakeBillplz();
     const { host, game, booking } = await hostGame(5);
     const a = await player();
-    await askToJoin(a, game.id);
-    expect(await startSharePayment(a, game.id)).toMatchObject({ ok: true });
+    await joinReviewed(a, game.id);
+    expect(await payShareReviewed(a, game.id)).toMatchObject({ ok: true });
     const bill = lastBill();
     const db = getDb();
     // Older than the day during which a pending page stops the share being edited.
