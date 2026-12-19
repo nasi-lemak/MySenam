@@ -9,7 +9,7 @@ import type { Court, CourtHoursChange, CourtPeakLights, CourtRateChange } from "
 import type { DayHours, HoursChange, WeekHours } from "@/lib/week-hours";
 import { ClockField } from "@/components/ClockField";
 import { CourtWeekHours } from "./BookingPolicyEditor";
-import { useDraft } from "./unsaved";
+import { guardLeave, useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { StaffDateWords } from "./StaffDateWords";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -489,7 +489,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
                     <span>{ratesText(r)}</span>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={() => guardLeave(() => {
                         const c = courts.find((x) => x.id === l.courtId) ?? court;
                         takeForm({
                           ...formFor(c),
@@ -507,7 +507,7 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
                           ...peakLightsFields(r.peakLights ?? peakLightsOn(c, r.from)),
                         });
                         setPreview(null);
-                      }}
+                      })}
                       className="font-medium text-brand-700 underline"
                     >
                       {t("r9b.edit")}
@@ -524,10 +524,10 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
                     <span>{t("r9b.kindHours")}: {ownHoursText(h)}</span>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={() => guardLeave(() => {
                         const c = courts.find((x) => x.id === l.courtId) ?? court;
                         takeForm({ ...formFor(c, "hours"), id: h.id, from: h.from, weekHours: h.weekHours ? JSON.stringify(h.weekHours) : "" });
-                      }}
+                      })}
                       className="font-medium text-brand-700 underline"
                     >
                       {t("r9b.edit")}
@@ -549,8 +549,12 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
             value={form.courtId}
             disabled={form.id !== null}
             onChange={(e) => {
-              setPreview(null);
-              takeForm(formFor(courts.find((c) => c.id === Number(e.target.value)) ?? court, form.kind));
+              const next = courts.find((c) => c.id === Number(e.target.value)) ?? court;
+              // Another court's form replaces this one: asked first while it holds edits (B271).
+              guardLeave(() => {
+                setPreview(null);
+                takeForm(formFor(next, form.kind));
+              });
             }}
             className={`mt-1 ${input}`}
           >
@@ -564,8 +568,11 @@ export function CourtChangesFromDate({ venueId, courts }: { venueId: number; cou
         <label className="flex flex-col font-medium text-fg-muted">
           {t("r9b.kind")}
           <select value={form.kind} disabled={form.id !== null} onChange={(e) => {
-              setPreview(null);
-              takeForm(formFor(court, e.target.value as CourtForm["kind"]));
+              const kind = e.target.value as CourtForm["kind"];
+              guardLeave(() => {
+                setPreview(null);
+                takeForm(formFor(court, kind));
+              });
             }} className={`mt-1 ${input}`}>
             <option value="rates">{t("r9b.kindRates")}</option>
             <option value="hours">{t("r9b.kindHours")}</option>

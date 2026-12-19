@@ -12,7 +12,7 @@ import { sportLabel } from "@/lib/i18n";
 import { activity } from "@/lib/activity-registry";
 import type { StaffT } from "@/lib/staff-i18n";
 import type { StaffText } from "@/lib/staff-text";
-import { useDraft } from "./unsaved";
+import { guardLeave, useDraft } from "./unsaved";
 import { useStaffT } from "./StaffLanguage";
 import { HelpTip } from "./guide/HelpTip";
 import { useAnnounce } from "./useAnnounce";
@@ -274,12 +274,16 @@ export function BookingPolicyEditor({ venueId, courts }: { venueId: number; cour
           value={levelKey}
           onChange={(e) => {
             const v = e.target.value;
-            if (v === "venue" || v === "business") setLevel({ level: v });
-            else if (v.startsWith("sport:")) setLevel({ level: "sport", sport: v.slice(6) as Sport });
-            else if (v.startsWith("product:")) {
-              const [, id, sport] = v.split(":");
-              setLevel({ level: "court", courtId: Number(id), sport });
-            } else setLevel({ level: "court", courtId: Number(v.slice(6)) });
+            const next: Level =
+              v === "venue" || v === "business"
+                ? { level: v }
+                : v.startsWith("sport:")
+                  ? { level: "sport", sport: v.slice(6) as Sport }
+                  : v.startsWith("product:")
+                    ? { level: "court", courtId: Number(v.split(":")[1]), sport: v.split(":")[2] }
+                    : { level: "court", courtId: Number(v.slice(6)) };
+            // Another level's settings replace what is typed: asked first while it holds edits (B271).
+            guardLeave(() => setLevel(next));
           }}
           className="mt-1 rounded-md border border-slate-300 px-2 py-1 text-sm"
         >

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { BookingPolicyEditor } from "../../src/components/admin/BookingPolicyEditor";
+import { LeaveGuard } from "../../src/components/admin/unsaved";
 import { LanguageProvider } from "../../src/components/Language";
 import { PLATFORM_POLICY } from "../../src/lib/booking-rules";
 import type { Court } from "../../src/lib/types";
@@ -158,6 +159,23 @@ describe("the booking-rules editor", () => {
     expect(sent.settings.maxLength).toBe(120);
     expect(sent.settings.startEvery).toBeNull();
     expect(sent.settings.weekHours).toEqual([null, "closed", null, null, null, null, null]);
+  });
+
+  it("asks before another level's settings replace what is typed, and keeps it on Stay (B271)", async () => {
+    render(<LeaveGuard />);
+    await editor();
+    type("Longest booking (minutes)", "150");
+    await act(async () => void fireEvent.change(screen.getByLabelText("Applies to"), { target: { value: "court:11" } }));
+    expect(screen.getByText("Leave without saving?")).toBeTruthy();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Stay here" })));
+    // Still the venue's rules, with what was typed.
+    expect((screen.getByLabelText("Applies to") as HTMLSelectElement).value).toBe("venue");
+    expect(field("Longest booking (minutes)").value).toBe("150");
+    await act(async () => void fireEvent.change(screen.getByLabelText("Applies to"), { target: { value: "court:11" } }));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Leave without saving" })));
+    await act(async () => {});
+    expect((screen.getByLabelText("Applies to") as HTMLSelectElement).value).toBe("court:11");
+    expect(field("Longest booking (minutes)").value).toBe("");
   });
 
   it("sets one activity on a court that sells several apart from the court's", async () => {

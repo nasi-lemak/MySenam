@@ -34,6 +34,39 @@ const pinText = (t: StaffT): PinPickerText => ({
   locationFailed: t("biz.pin.locationFailed"),
 });
 
+/**
+ * Remove a branch still being set up (ADR 0118, `DELETE /api/admin/branches`), asked first in the site's own dialog
+ * naming it: the business's manager's from its branch requests, the platform owner's from the businesses list. Null
+ * when not confirmed; otherwise what to say.
+ */
+async function removeBranch(
+  venueId: number,
+  name: string,
+  t: StaffT,
+  askConfirm: ReturnType<typeof useConfirm>[1]
+): Promise<{ notice: string } | { error: string } | null> {
+  const go = await askConfirm({
+    title: t("biz.rm.title", { name }),
+    body: t("biz.rm.body", { name }),
+    confirmLabel: t("biz.rm.remove"),
+    cancelLabel: t("c.neverMind"),
+    tone: "danger",
+  });
+  if (!go) return null;
+  const res = await fetch(`/api/admin/branches?venueId=${venueId}`, { method: "DELETE" });
+  const data = await readJson(res);
+  if (res.ok) return { notice: t("biz.rm.removed", { name }) };
+  if (data.code === "BRANCH_HOLDS") {
+    const holds = Object.entries((data.holds ?? {}) as Record<string, number>)
+      .map(([kind, n]) => t(`biz.rm.hold.${kind}` as "biz.rm.hold.bookings", { n }))
+      .join(", ");
+    return { error: t("biz.rm.holds", { name, holds }) };
+  }
+  if (data.code === "BRANCH_LIVE") return { error: t("biz.rm.live", { name }) };
+  if (data.code === "BRANCH_ONLY_ONE") return { error: t("biz.rm.onlyOne", { name }) };
+  return { error: t.err(data, t("biz.doFailed")) };
+}
+
 interface BranchRequest {
   id: number;
   /** The branch it is for: a draft one may be removed (lib/branch-removal.ts). */
@@ -97,28 +130,10 @@ export function BranchRequestPanel({
     if (r.venueId === null) return;
     setError(null);
     setNotice(null);
-    const go = await askConfirm({
-      title: t("biz.rm.title", { name: r.businessName }),
-      body: t("biz.rm.body", { name: r.businessName }),
-      confirmLabel: t("biz.rm.remove"),
-      cancelLabel: t("c.neverMind"),
-      tone: "danger",
-    });
-    if (!go) return;
-    const res = await fetch(`/api/admin/branches?venueId=${r.venueId}`, { method: "DELETE" });
-    const data = await readJson(res);
-    if (!res.ok) {
-      if (data.code === "BRANCH_HOLDS") {
-        const holds = Object.entries((data.holds ?? {}) as Record<string, number>)
-          .map(([kind, n]) => t(`biz.rm.hold.${kind}` as "biz.rm.hold.bookings", { n }))
-          .join(", ");
-        return setError(t("biz.rm.holds", { name: r.businessName, holds }));
-      }
-      if (data.code === "BRANCH_LIVE") return setError(t("biz.rm.live", { name: r.businessName }));
-      if (data.code === "BRANCH_ONLY_ONE") return setError(t("biz.rm.onlyOne", { name: r.businessName }));
-      return setError(t.err(data, t("biz.doFailed")));
-    }
-    setNotice(t("biz.rm.removed", { name: r.businessName }));
+    const said = await removeBranch(r.venueId, r.businessName, t, askConfirm);
+    if (said === null) return;
+    if ("error" in said) return setError(said.error);
+    setNotice(said.notice);
     await load();
     onChange();
   }
@@ -268,7 +283,7 @@ interface Business {
   name: string;
   suspended: boolean;
   suspendedReason: string | null;
-  branches: { id: number; name: string; area: string }[];
+  branches: { id: number; name: string; area: string; settingUp: boolean }[];
   managers: { id: number; name: string; email: string }[];
 }
 
@@ -280,6 +295,10 @@ interface Business {
 export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; onChange: () => void }) {
   const t = useStaffT();
   const [askDialog, askText] = useAskText();
+  const [confirmDialog, askConfirm] = useConfirm();
+  // What removing a branch still being set up said, shown under the list (B272).
+  const [removal, setRemoval] = useState<{ notice: string } | { error: string } | null>(null);
+  useAnnounce(removal && "error" in removal ? removal.error : null);
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [staff, setStaff] = useState<Admin[]>([]);
   const [name, setName] = useState("");
@@ -388,7 +407,34 @@ export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; 
                 </button>
               </div>
               <div className="text-slate-600">
-                {b.branches.length === 0 ? t("biz.noBranches") : b.branches.map((v) => `${v.name} (${v.area})`).join(" · ")}
+                {b.branches.length === 0
+                  ? t("biz.noBranches")
+                  : b.branches.map((v, i) => (
+                      <span key={v.id}>
+                        {i > 0 && " · "}
+                        {v.name} ({v.area})
+                        {/* A branch still being set up, beside another: the owner may remove it as its manager may (B272). */}
+                        {v.settingUp && b.branches.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setRemoval(null);
+                              const said = await removeBranch(v.id, v.name, t, askConfirm);
+                              if (said === null) return;
+                              setRemoval(said);
+                              if ("error" in said) return;
+                              announce(said.notice);
+                              await load();
+                              onChange();
+                            }}
+                            className="ml-1 text-xs font-medium text-red-700 underline"
+                            data-testid={`remove-branch-${v.id}`}
+                          >
+                            {t("biz.rm.remove")}
+                          </button>
+                        )}
+                      </span>
+                    ))}
               </div>
               <div className="text-xs text-slate-500">
                 {t("biz.managedBy", { who: b.managers.length === 0 ? t("biz.nobodyYet") : b.managers.map((m) => m.email).join(", ") })}
@@ -396,6 +442,11 @@ export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; 
             </li>
           ))}
         </ul>
+      )}
+      {removal && (
+        <p role={"error" in removal ? "alert" : "status"} className={`mt-2 text-sm ${"error" in removal ? "text-red-700" : "text-emerald-700"}`} data-testid="branch-removal">
+          {"error" in removal ? removal.error : removal.notice}
+        </p>
       )}
       <form onSubmit={submit} className="mt-3 space-y-3 rounded-xl border border-dashed border-slate-300 bg-white p-4 text-sm">
         <div className="flex flex-wrap items-center gap-2">
@@ -442,6 +493,7 @@ export function BusinessesPanel({ venues, onChange }: { venues: ManagedVenue[]; 
         {error && <p className="text-red-600">{error}</p>}
       </form>
       {askDialog}
+      {confirmDialog}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { CourtChangesFromDate, HoursFromDate } from "../../src/components/admin/DatedChanges";
 import { LanguageProvider } from "../../src/components/Language";
+import { LeaveGuard } from "../../src/components/admin/unsaved";
 import type { Court } from "../../src/lib/types";
 
 /**
@@ -202,6 +203,27 @@ describe("a court's rates from a date", () => {
         peakLights,
       },
     });
+  });
+
+  it("asks before another kind of change, or one waiting opened to edit, replaces what is typed (B271)", async () => {
+    render(
+      <>
+        <LeaveGuard />
+        <CourtChangesFromDate venueId={3} courts={COURTS} />
+      </>
+    );
+    await act(async () => {});
+    fireEvent.change(field("Off-peak ("), { target: { value: "22" } });
+    await act(async () => void fireEvent.change(field("What changes"), { target: { value: "hours" } }));
+    expect(screen.getByText("Leave without saving?")).toBeTruthy();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Stay here" })));
+    expect(field("What changes").value).toBe("rates");
+    expect(field("Off-peak (").value).toBe("22");
+    // Opening the rates waiting asks too, and replaces the form on Leave.
+    await click("Change");
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Leave without saving" })));
+    await act(async () => {});
+    expect(field("Off-peak (").value).toBe("25");
   });
 
   it("withdraws rates waiting", async () => {

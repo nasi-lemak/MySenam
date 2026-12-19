@@ -81,7 +81,7 @@ for the owner.
 | EO3 | A save's result appeared at the top of the page, far from the button pressed. | Fixed for venue details, the pin, closed days, courts and the door. Other editors use the banner, which now scrolls into view. |
 | EO4 | The guide's *Open* went to the right tab but not to the form. | Fixed: 27 steps name the form they need. |
 | EO5 | The go-live banner never said the venue needs a map pin, and its items were not links. | Fixed: they are buttons, and the hours step mentions the pin. |
-| EO6 | Unsaved edits were lost without a word on changing tab, venue or page. | Fixed (B261): about forty editors and the browser's Back; switching inside two editors is open: B271. |
+| EO6 | Unsaved edits were lost without a word on changing tab, venue or page. | Fixed (B261, B271): about forty editors, switching inside two of them, and the browser's Back. |
 | EO7 | Some editors save as they change and others with *Save*. | Proposed on the roadmap. |
 | EO8 | A court, or a branch still being set up, cannot be removed. | Built: a court is retired; a branch that sold nothing is removed (ADR 0118). |
 | EO9 | The door button did not say what it opens. | Fixed: it reads *Door code*, with a staffed or unmanned badge. |

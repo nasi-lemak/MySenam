@@ -2095,9 +2095,9 @@ WhatsApp* link opens a chat with that number, the booking's code written in
   leaving for another page, asks in the browser's own words. Nothing unsaved,
   nothing asked (`components/admin/unsaved.tsx`). Not yet registered: the
   walk-in sheet, a court's links and its inductions form on Courts & rates,
-  and choosing a message's recipients; switching level or court inside the
-  booking rules and the dated changes still drops what was typed for the
-  last one without asking.
+  and choosing a message's recipients. Inside the booking rules and the dated
+  changes, switching the level, the court or the kind of change, or opening a
+  change waiting, asks the same question first (B271).
 - **Venue details has a jump list.** At the top of the tab, *On this page*
   names each part of a venue's page (details and hours, listing and location,
   facilities, photos and extras, messages to customers, who may book, rules
@@ -2200,7 +2200,7 @@ staff → Add a branch*, *Remove* beside a branch *being set up*, confirmed in t
 ([ADR 0118](../architecture/decisions/0118-a-court-is-retired-not-deleted-and-only-a-branch-that-sold-nothing-is-removed.md),
 `src/lib/branch-removal.ts`, `DELETE /api/admin/branches`).
 
-- **Who.** The business's manager, or the platform owner (through the route); not a branch's own manager, nor the front desk.
+- **Who.** The business's manager, or the platform owner (*Remove* beside a branch still being set up in the list of businesses); not a branch's own manager, nor the front desk.
   Logged under the business (`venue.branch_removed`), since the branch's own log goes with it.
 - **Which.** Never live (not published, no approved application, no close-down started), not the business's only branch (a business
   that never goes live is cleared away by the [stale-draft purge](../product/marketplace.md#running-the-marketplace)), and holding nothing sold or

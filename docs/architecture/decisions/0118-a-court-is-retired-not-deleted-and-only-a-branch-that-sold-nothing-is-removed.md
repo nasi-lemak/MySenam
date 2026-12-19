@@ -59,4 +59,4 @@
 
 - Reports count a retired court's hours as sellable for the days after it was retired, as for any court in the period, which lowers
   the utilisation shown for such a period.
-- The platform owner's screen has no *Remove* button for a draft branch; the owner removes one through the route.
+- The platform owner removes a draft branch from the list of businesses, by the same route a business manager uses.

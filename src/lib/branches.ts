@@ -39,7 +39,8 @@ export interface Business {
   /** Suspended by the platform owner: why, or null. */
   suspendedReason: string | null;
   suspended: boolean;
-  branches: { id: number; name: string; area: string }[];
+  /** `settingUp`: never live (unpublished, no approved application, no close-down), so removable if it holds nothing. */
+  branches: { id: number; name: string; area: string; settingUp: boolean }[];
   managers: { id: number; name: string; email: string }[];
 }
 
@@ -52,14 +53,19 @@ export async function listBusinesses(): Promise<Business[]> {
       .all()) as { id: number; name: string; suspended_at: string | null; suspended_reason: string | null }[]
   ).map((b) => ({ id: b.id, name: b.name, suspended: b.suspended_at !== null, suspendedReason: b.suspended_reason }));
   const branches = (await db
-    .prepare("SELECT id, name, area, business_id FROM venues WHERE business_id IS NOT NULL ORDER BY name")
-    .all()) as { id: number; name: string; area: string; business_id: number }[];
+    .prepare(
+      `SELECT v.id, v.name, v.area, v.business_id,
+              (v.published_at IS NULL AND v.closing_since IS NULL
+                AND NOT EXISTS (SELECT 1 FROM venue_applications a WHERE a.venue_id = v.id AND a.status = 'approved')) AS "settingUp"
+         FROM venues v WHERE v.business_id IS NOT NULL ORDER BY v.name`
+    )
+    .all()) as { id: number; name: string; area: string; business_id: number; settingUp: boolean }[];
   const managers = (await db
     .prepare("SELECT id, name, email, business_id FROM admins WHERE business_id IS NOT NULL ORDER BY id")
     .all()) as { id: number; name: string; email: string; business_id: number }[];
   return businesses.map((b) => ({
     ...b,
-    branches: branches.filter((v) => v.business_id === b.id).map(({ id, name, area }) => ({ id, name, area })),
+    branches: branches.filter((v) => v.business_id === b.id).map(({ id, name, area, settingUp }) => ({ id, name, area, settingUp: !!settingUp })),
     managers: managers.filter((m) => m.business_id === b.id).map(({ id, name, email }) => ({ id, name, email })),
   }));
 }
