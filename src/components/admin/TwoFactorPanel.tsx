@@ -63,10 +63,13 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
 
   const input = "w-28 rounded-md border border-slate-300 px-2 py-1 text-center font-mono tracking-widest";
   const quiet = `text-xs font-semibold text-brand-700 underline ${STAFF_TAP}`;
-  const codeField = (
+  // Setting up takes the app's six digits, so a phone shows its number pad; once on, a recovery code (letters, digits and a
+  // dash) is taken too, so the ordinary keyboard.
+  const codeField = (digitsOnly: boolean) => (
     <input
       aria-label={t("tfa.code")}
-      inputMode="numeric"
+      inputMode={digitsOnly ? "numeric" : "text"}
+      autoCapitalize="none"
       autoComplete="one-time-code"
       autoCorrect="off"
       spellCheck={false}
@@ -128,17 +131,12 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
           <p className="text-slate-600">
             {t("tfa.onSince", { date: status.enabledAt ? clock.day(status.enabledAt) : "", n: status.recoveryLeft })}
           </p>
-          {/* Enter asks for new recovery codes, the first of the two; turning it off is only ever its own button. */}
-          <form
-            className="flex flex-wrap items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!busy && code) void renew();
-            }}
-          >
-            {codeField}
+          {/* Two actions take the same code, and new codes void the old ones, so Enter does neither: each is only its own button. */}
+          <div className="flex flex-wrap items-center gap-2">
+            {codeField(false)}
             <button
-              type="submit"
+              type="button"
+              onClick={() => void renew()}
               disabled={busy || !code}
               className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
             >
@@ -161,7 +159,7 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
                 {t("tfa.turnOff")}
               </button>
             )}
-          </form>
+          </div>
           <p className="text-xs text-slate-500">{t("tfa.eitherNeeds")}</p>
         </div>
       ) : setup ? (
@@ -181,7 +179,7 @@ export function TwoFactorPanel({ status, onChange }: { status: TwoFactorStatus; 
               if (!busy && code.length >= 6) void turnOn();
             }}
           >
-            {codeField}
+            {codeField(true)}
             <button
               type="submit"
               disabled={busy || code.length < 6}

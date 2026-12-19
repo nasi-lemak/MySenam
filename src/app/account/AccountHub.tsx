@@ -9,7 +9,8 @@ import { addDays, formatHour, hoursUntilSlot, isPastSlot, todayISO } from "@/lib
 
 import type { UserBookingRow } from "@/lib/store";
 import type { AccountBooking, AccountSummary } from "@/lib/account-summary";
-import { downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-links";
+import { bookingShareText, downloadIcs, googleCalendarUrl, whatsappShareUrl } from "@/lib/booking-links";
+import { CopyButton } from "@/components/ui/CopyButton";
 import CheckInQr from "@/components/CheckInQr";
 import Wallet from "@/components/Wallet";
 import MyWaitlist from "@/components/MyWaitlist";
@@ -1031,10 +1032,18 @@ function BookingCard({
       {/* Sharing and calendars: under More, so the card keeps one main and one other action in sight. */}
       <details className="mt-3">
         <summary className={`${buttonClass({ variant: "quiet", size: "lg" })} cursor-pointer`}>{t("hub.shareMore")}</summary>
-        <div className="mt-2 grid grid-cols-3 gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-2">
           <a href={whatsappShareUrl(shareInfo, t)} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant: "secondary", size: "md" })}>
             {t("acct.share")}
           </a>
+          {/* The same message for any other app: Telegram, Messenger, a text message. */}
+          <CopyButton
+            text={bookingShareText(shareInfo, t)}
+            label={t("share.copyMessage")}
+            copiedLabel={t("share.copied")}
+            failedLabel={t("share.copyFailed")}
+            className={buttonClass({ variant: "secondary", size: "md" })}
+          />
           <a href={googleCalendarUrl(shareInfo)} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant: "secondary", size: "md" })}>
             {t("acct.calendar")}
           </a>

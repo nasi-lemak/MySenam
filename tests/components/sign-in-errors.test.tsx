@@ -144,4 +144,29 @@ describe("staff sign-in", () => {
     pointsTo(email, alert);
     pointsTo(password, alert);
   });
+
+  it("after the password, takes the app's code on the number pad, or a recovery code on the keyboard when asked", async () => {
+    const sent: unknown[] = [];
+    route = (u, init) => {
+      if (u.startsWith("/api/admin/auth/me")) return json({ admin: null, venues: [] }, 401);
+      if (u === "/api/admin/auth/login") {
+        sent.push(JSON.parse(init?.body ?? "{}"));
+        return sent.length === 1 ? json({ twoFactor: true, ticket: "t-1" }) : json({ error: "Wrong code." }, 401);
+      }
+      return undefined;
+    };
+    await show(<AdminPage />);
+    fireEvent.change(screen.getByPlaceholderText("you@venue.com"), { target: { value: "desk@venue.my" } });
+    fireEvent.change(document.querySelector("input[type=password]")!, { target: { value: "a long password" } });
+    await submit(screen.getByPlaceholderText("you@venue.com"));
+    const app = screen.getByLabelText("Code from your authenticator app");
+    expect(app.getAttribute("inputmode")).toBe("numeric");
+    expect(app.getAttribute("autocomplete")).toBe("one-time-code");
+    fireEvent.click(screen.getByRole("button", { name: "Use a recovery code instead" }));
+    const recovery = screen.getByLabelText("Recovery code");
+    expect(recovery.getAttribute("inputmode")).toBe("text");
+    fireEvent.change(recovery, { target: { value: "a1b2c-3d4e5" } });
+    await submit(recovery);
+    expect(sent[1]).toEqual({ ticket: "t-1", code: "a1b2c-3d4e5" });
+  });
 });

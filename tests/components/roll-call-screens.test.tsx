@@ -294,6 +294,8 @@ describe("sharing on WhatsApp", () => {
     expect(text).toContain(`${window.location.origin}/games?game=15`);
     expect(text).toContain(`Ask to join it: ${window.location.origin}/games/groups/7`);
     expect(within(screen.getByTestId("hosted-15")).getByText(/Only the group's members can answer/)).toBeTruthy();
+    // For any other app, the same message to copy beside it.
+    expect(within(screen.getByTestId("hosted-15")).getByRole("button", { name: "Copy message" })).toBeTruthy();
     // A private group is not offered to anybody else; a game no longer open is not posted.
     expect(textOf(within(screen.getByTestId("hosted-16")).getByTestId("roll-call-share"))).not.toContain("/games/groups/");
     expect(within(screen.getByTestId("hosted-17")).queryByTestId("roll-call-share")).toBeNull();

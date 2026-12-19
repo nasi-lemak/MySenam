@@ -78,6 +78,8 @@ export default function AdminPage() {
   // Two-factor: the ticket the password earned, the code that completes it, and this account's state.
   const [ticket, setTicket] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  // A recovery code has letters and a dash, which a phone's number pad cannot type: asked for, the field takes the keyboard.
+  const [byRecovery, setByRecovery] = useState(false);
   const [twoFactor, setTwoFactor] = useState<TwoFactorStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -203,21 +205,35 @@ export default function AdminPage() {
           className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
         >
           {ticket ? (
-            <label className="block text-sm font-medium text-slate-700">
-              {t("sh.codeLabel")}
-              <input
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                required
-                autoFocus
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="123456"
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-center font-mono tracking-widest focus:border-brand-500 focus:outline-none"
-                {...invalidProps("staff-sign-in-error", error)}
-              />
-              <span className="mt-1 block text-xs font-normal text-slate-500">{t("sh.lostPhone")}</span>
-            </label>
+            <div>
+              <label className="block text-sm font-medium text-slate-700">
+                {byRecovery ? t("sh.recoveryLabel") : t("sh.codeLabel")}
+                <input
+                  key={byRecovery ? "recovery" : "app"}
+                  inputMode={byRecovery ? "text" : "numeric"}
+                  autoComplete={byRecovery ? "off" : "one-time-code"}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                  autoFocus
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder={byRecovery ? "a1b2c-3d4e5" : "123456"}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-center font-mono tracking-widest focus:border-brand-500 focus:outline-none"
+                  {...invalidProps("staff-sign-in-error", error)}
+                />
+              </label>
+              {!byRecovery && <span className="mt-1 block text-xs font-normal text-fg-muted">{t("sh.lostPhone")}</span>}
+              <button
+                type="button"
+                onClick={() => setByRecovery((v) => !v)}
+                className={`mt-1 text-xs font-medium text-brand-700 underline ${STAFF_TAP}`}
+                data-testid="sign-in-recovery"
+              >
+                {byRecovery ? t("sh.useAppCode") : t("sh.useRecovery")}
+              </button>
+            </div>
           ) : (
           <>
           <label className="block text-sm font-medium text-slate-700">

@@ -44,6 +44,7 @@ import { buttonClass, ButtonLink } from "@/components/ui/Button";
 import { useAskText, useConfirm, type ConfirmOptions } from "@/components/ui/ConfirmDialog";
 import "@/lib/phrases/games";
 import { BACK_LINK } from "@/components/ui/player-surface";
+import { WhatsAppShare } from "@/components/WhatsAppShare";
 
 const LEVELS: Level[] = ["beginner", "intermediate", "advanced", "competitive"];
 /** How near a weekly game's date is when its roll call goes (lib/roll-call.ts ROLL_CALL_DAYS). */
@@ -1447,15 +1448,12 @@ function MyGames({
             {g.mine?.status === "accepted" && <MessagesLink kind="game" id={g.id} what="game" />}
             {g.mine?.status === "accepted" && g.visibility === "public" && g.status === "open" && !started(g) && (
               // A listed game opens by its number for anybody, so a player may pass it on; a private one only its host can.
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent(linkMessage(t, g, { url: `${window.location.origin}/games?game=${g.id}` }))}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <WhatsAppShare
+                text={linkMessage(t, g, { url: `${window.location.origin}/games?game=${g.id}` })}
+                label={t("games.linkShare")}
                 className="text-xs font-medium text-brand-700 underline"
-                data-testid={`game-share-${g.id}`}
-              >
-                {t("games.linkShare")}
-              </a>
+                testId={`game-share-${g.id}`}
+              />
             )}
             {g.mine?.status === "accepted" && g.share > 0 &&
               (g.mine.paid ? (
@@ -1770,15 +1768,12 @@ function RollCallSummary({ t, g, canShare, act }: { t: T; g: OpenGame; canShare:
       )}
       {canShare && (
         <p className="mt-1 text-xs text-slate-600">
-          <a
-            href={`https://wa.me/?text=${encodeURIComponent(rollCallMessage(t, g))}`}
-            target="_blank"
-            rel="noopener noreferrer"
+          <WhatsAppShare
+            text={rollCallMessage(t, g)}
+            label={t("games.rollCall.share")}
             className="font-medium text-brand-700 underline"
-            data-testid="roll-call-share"
-          >
-            {t("games.rollCall.share")}
-          </a>{" "}
+            testId="roll-call-share"
+          />{" "}
           · {t("games.rollCall.shareNote")}
         </p>
       )}

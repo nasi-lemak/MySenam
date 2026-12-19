@@ -211,12 +211,17 @@ describe("staff two-factor", () => {
     for (const c of CODES) expect(text.split("\n")).toContain(c);
   });
 
-  it("once on, Enter asks for new recovery codes; turning it off is only its own button", async () => {
+  it("once on, takes a recovery code on the keyboard, and Enter neither renews the codes nor turns it off", async () => {
     render(<TwoFactorPanel status={on} onChange={() => {}} />);
     const field = screen.getByLabelText("Code");
     expect(field.getAttribute("autocomplete")).toBe("one-time-code");
+    // A recovery code has letters and a dash: no number pad.
+    expect(field.getAttribute("inputmode")).toBe("text");
     fireEvent.change(field, { target: { value: "654321" } });
-    await act(async () => void fireEvent.submit(field.closest("form")!));
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(field.closest("form")).toBeNull();
+    expect(posts).toEqual([]);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "New recovery codes" })));
     expect(posts).toEqual([{ action: "renew", code: "654321" }]);
     expect(screen.getByRole("button", { name: "Copy all" })).toBeTruthy();
   });
