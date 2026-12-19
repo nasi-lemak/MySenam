@@ -14,6 +14,7 @@ const ZH: Record<keyof typeof home, string> = {
   "home.go.dropin": "查找可直接入场的地方",
   "home.field.activity": "项目",
   "home.field.anyActivity": "所有项目",
+  "home.needsActivity": "请选择一个项目以查找空档。",
   "home.field.where": "地点",
   "home.field.wherePh": "区域或地点，留空则不限",
   "home.field.nearYou": "你附近",

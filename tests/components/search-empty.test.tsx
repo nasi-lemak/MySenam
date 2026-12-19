@@ -49,7 +49,9 @@ describe("search with no activity chosen", () => {
   it("asks for one where several are offered, and searches nothing until then", async () => {
     render(<SearchClient sports={["badminton", "futsal"]} start={{ date: DATE }} />);
     await settle();
-    expect(screen.getByTestId("search-choose").textContent).toBe("Choose an activity above to see what's free.");
+    // Said first, above the form it asks about, so it is in view on a phone (B309).
+    expect(screen.getByTestId("search-choose").textContent).toBe("Choose an activity below to see what's free.");
+    expect(screen.getByTestId("search-choose").compareDocumentPosition(screen.getByRole("searchbox")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(calls).toHaveLength(0);
   });
 
@@ -95,5 +97,31 @@ describe("leaving the page while it searches", () => {
     release();
     await settle();
     expect(`${window.location.pathname}${window.location.search}`).toBe("/venue/9?date=2026-12-11");
+  });
+});
+
+describe("arriving with a search (B309)", () => {
+  it("opens on what it found, the choices said in one line, and Change opens the form", async () => {
+    reply = { results: [] };
+    render(<SearchClient sports={["badminton", "futsal"]} start={{ sport: "badminton", date: DATE, fromHour: 17, toHour: 23, minutes: 60, near: { lat: 3.1, lng: 101.6, km: 10, where: null }, handed: true }} />);
+    await settle();
+    const summary = screen.getByTestId("search-summary");
+    expect(summary.textContent).toContain("Badminton");
+    expect(summary.textContent).toContain("Evening");
+    expect(summary.textContent).toContain("Within 10 km of you");
+    // No form above the answer: the activity's chooser is folded away, the empty answer straight under the line.
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.getByText(/Nothing within 10 km/)).toBeTruthy();
+    await act(async () => void screen.getByRole("button", { name: "Change" }).click());
+    await settle();
+    expect(screen.queryByTestId("search-summary")).toBeNull();
+    expect(screen.getByRole("searchbox")).toBeTruthy();
+  });
+
+  it("keeps the whole form open when the address carried no activity", async () => {
+    render(<SearchClient sports={["badminton", "futsal"]} start={{ date: DATE, handed: false }} />);
+    await settle();
+    expect(screen.queryByTestId("search-summary")).toBeNull();
+    expect(screen.getByRole("searchbox")).toBeTruthy();
   });
 });

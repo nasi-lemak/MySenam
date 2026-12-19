@@ -29,8 +29,11 @@ activity picked for them. A signed-in customer starts on the activity they
 play most here (the first of [their usual places](booking.md#your-usual)),
 shown chosen in the field, in each way that offers it; it is not written into
 the address, and *All activities* is one choice away (written `sport=all`).
-*Book a venue* or *Drop in* with all activities opens court search, which asks
-for one ([search defaults](#search-defaults-and-empty-results)). *Drop in*
+*Book a venue* or *Drop in* with all activities, where more than one is
+offered, does not leave the page: *Find* says *Choose an activity to search for
+a free time* beside the field and puts the focus on it, since court search could
+only ask for one ([search defaults](#search-defaults-and-empty-results);
+`tests/components/home-search.test.tsx`). *Drop in*
 says the venue decides on the day whether there is room: a day pass is bought
 on the venue's page, not here.
 
@@ -220,8 +223,15 @@ availability*, to the venue's page, never that there is none
 Court search (*Find a time to book*) starts on the activity in its address,
 else a signed-in customer's usual one where it can be booked here, else the
 only activity there is; with several and none of these, it asks *Choose an
-activity* and searches nothing, rather than picking one, as the front page
-does ([the front page](#the-front-page)).
+activity below* above its form, where a phone shows it at once, and searches
+nothing, rather than picking one, as the front page does
+([the front page](#the-front-page)). Arriving with a search whose address names
+its activity (from the front page, a shared search, Back from a venue or a
+refresh), the page opens on what it found: the choices are said in one line
+(*Badminton · Today · Evening · 1 hour · Within 10 km of you*) with *Change*,
+which opens the whole form in its place, so the results, or why there are none,
+are straight under the heading rather than a screen and a half down. With no
+activity in the address the form is open (`tests/components/search-empty.test.tsx`).
 
 Every choice on the search page is kept in its
 address as it is made (`sport, date, from, to, minutes`, then `near`, `km` and

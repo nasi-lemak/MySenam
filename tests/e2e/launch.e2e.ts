@@ -104,6 +104,8 @@ describe("a customer", () => {
     await page.getByTestId("home-search").waitFor();
     const go = page.getByTestId("home-go");
     expect(await go.textContent()).toContain("Find available slots");
+    // A court search is for one activity: chosen first, or Home asks for one before leaving (B309).
+    await page.getByLabel("Activity", { exact: true }).selectOption({ index: 1 });
     await go.click();
     await page.waitForURL(/\/search\?/);
     await page.goto(`${url}/`);

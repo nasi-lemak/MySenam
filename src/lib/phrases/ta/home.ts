@@ -14,6 +14,7 @@ const TA: Record<keyof typeof home, string> = {
   "home.go.dropin": "நேரடியாகச் செல்லக்கூடிய இடங்களைக் கண்டறியுங்கள்",
   "home.field.activity": "செயல்பாடு",
   "home.field.anyActivity": "எல்லாச் செயல்பாடுகளும்",
+  "home.needsActivity": "காலியான நேரத்தைத் தேட ஒரு செயல்பாட்டைத் தேர்ந்தெடுங்கள்.",
   "home.field.where": "எங்கே",
   "home.field.wherePh": "பகுதி அல்லது இடம், அல்லது எங்கும்",
   "home.field.nearYou": "உங்கள் அருகில்",

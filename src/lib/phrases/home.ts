@@ -19,6 +19,7 @@ export default english({
   "home.go.dropin": "Find places to drop in",
   "home.field.activity": "Activity",
   "home.field.anyActivity": "All activities",
+  "home.needsActivity": "Choose an activity to search for a free time.",
   "home.field.where": "Where",
   "home.field.wherePh": "Area or place, or anywhere",
   "home.field.nearYou": "Near you",

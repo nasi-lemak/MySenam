@@ -102,7 +102,7 @@ export function HomeSearch({
   };
   const [choice, setChoice] = useState<HomeChoice>(() => firstChoice(start));
   const [place, setPlace] = useState(start.near?.where ?? "");
-  const [status, setStatus] = useState<null | "locating" | "locationFailed" | "notFound" | "searching">(null);
+  const [status, setStatus] = useState<null | "locating" | "locationFailed" | "notFound" | "searching" | "needsActivity">(null);
   // *More options* starts open when the address chose one of them (a length), so a choice is never hidden.
   const [more, setMore] = useState(Boolean(start.minutes));
   const wrote = useRef(false);
@@ -184,6 +184,7 @@ export function HomeSearch({
   const has = (f: (typeof spec.fields)[number]) => spec.fields.includes(f);
 
   function pickMode(mode: HomeMode) {
+    if (status === "needsActivity") setStatus(null);
     setChoice((c) => {
       const s = HOME_MODE_SPECS[mode];
       return { ...c, mode, sport: sportForMode(picked.current ? c.sport : undefined, offerFor(mode), s.anyActivity, usualSport) };
@@ -220,6 +221,13 @@ export function HomeSearch({
 
   async function go(e: React.FormEvent) {
     e.preventDefault();
+    // A court search, or dropping in, is for one activity: with all of them chosen and more than one offered, the search page
+    // could only ask for one, below its whole form (B309). Asked here, beside the field, before leaving the page.
+    if ((choice.mode === "venue" || choice.mode === "dropin") && !choice.sport && sports.length > 1) {
+      setStatus("needsActivity");
+      document.getElementById(`${ids}-sport`)?.focus();
+      return;
+    }
     let near = choice.near;
     const typed = place.trim();
     // A place typed and not yet looked up is looked up now; an empty one means anywhere, unless it is the phone's own.
@@ -357,7 +365,10 @@ export function HomeSearch({
               onChange={(e) => {
                 picked.current = true;
                 setChoice((c) => ({ ...c, sport: e.target.value }));
+                if (status === "needsActivity") setStatus(null);
               }}
+              aria-invalid={status === "needsActivity" || undefined}
+              aria-describedby={status === "needsActivity" ? `${ids}-needs-activity` : undefined}
               className={field}
             >
               {spec.anyActivity && <option value="">{t("home.field.anyActivity")}</option>}
@@ -468,6 +479,11 @@ export function HomeSearch({
             {status === "locationFailed" && (
               <span className="text-slate-700" role="status">
                 {t("near.locationFailed")}
+              </span>
+            )}
+            {status === "needsActivity" && (
+              <span id={`${ids}-needs-activity`} className="font-medium text-danger" role="alert">
+                {t("home.needsActivity")}
               </span>
             )}
             {status === "notFound" && (
