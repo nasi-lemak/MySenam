@@ -21,7 +21,7 @@ import { venueZoneOf } from "./zones";
  *    discount stacking, choosing a coach, and asking for reviews;
  *  - its opening hours from a later date (`venue_hours_changes`, ADR 0027),
  *    those in force and those still waiting;
- *  - each court (`courts`, every column but its door code, unstaffed opening
+ *  - each court not retired (`courts`, every column but its door code, unstaffed opening
  *    and what the database keeps itself), with the activities it offers at
  *    their rates (`court_activities`), the courts it takes when booked
  *    (`court_links`, and so `court_spaces`), its rates and own hours from a
@@ -93,7 +93,7 @@ export const VENUE_SETTINGS = [
 ] as const;
 
 /** A court's columns never copied: its identity, its door, and what the database keeps from other rows. */
-const COURT_NOT_COPIED = ["id", "venue_id", "access_code", "access_code_changed_at", "unmanned", "activities", "dated_changes"];
+const COURT_NOT_COPIED = ["id", "venue_id", "access_code", "access_code_changed_at", "unmanned", "activities", "dated_changes", "retired_at"];
 
 /** Every table a copy writes rows to, besides the venue's own: `tests/branch-copy.test.ts` holds the rest empty. */
 export const COPIED_TABLES = [
@@ -190,7 +190,7 @@ export async function copyBranchSetup(fromVenueId: number, toVenueId: number, ad
 
   // Courts, one by one, to know each new id.
   const courtCols = (await columnsOf("courts")).filter((c) => !COURT_NOT_COPIED.includes(c));
-  const sources = (await db.prepare("SELECT id, name, sport FROM courts WHERE venue_id = ? ORDER BY id").all(fromVenueId)) as {
+  const sources = (await db.prepare("SELECT id, name, sport FROM courts WHERE venue_id = ? AND retired_at IS NULL ORDER BY id").all(fromVenueId)) as {
     id: number;
     name: string;
     sport: string;

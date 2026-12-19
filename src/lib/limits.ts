@@ -444,9 +444,11 @@ export const VENUE_CAPS = {
 /** Every so many, the platform owner hears how big a venue has got. */
 export const ALERT_EVERY = { courts: 10, upcomingClassSessions: 50 } as const;
 
+/** A venue's courts on sale, for its cap: a retired court (lib/court-retirement.ts) is not counted until it is brought back. */
 export async function courtCount(venueId: number): Promise<number> {
-  return ((await getDb().prepare("SELECT COUNT(*) AS n FROM courts WHERE venue_id = ?").get(venueId)) as { n: number })
-    .n;
+  return Number(
+    ((await getDb().prepare("SELECT COUNT(*) AS n FROM courts WHERE venue_id = ? AND retired_at IS NULL").get(venueId)) as { n: number }).n
+  );
 }
 
 export async function upcomingClassSessions(venueId: number): Promise<number> {

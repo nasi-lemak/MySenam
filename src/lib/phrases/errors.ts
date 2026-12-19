@@ -64,6 +64,7 @@ export default english({
   // Refusals a customer can be shown. The English here is the text the store
   // used to carry inline, so a code and its sentence cannot drift apart.
   "err.COURT_NOT_FOUND": "Court not found.",
+  "err.COURT_RETIRED": "{court} is no longer booked here. Please pick another court.",
   "err.VENUE_NOT_FOUND": "Venue not found.",
   "err.UNKNOWN_SPORT": "Unknown sport.",
   "err.NO_SPORT_AT_VENUE": "That venue has no {sport} courts.",

@@ -39,6 +39,7 @@ import { batchRefusal } from "./batch-refusal";
 import { MoreSettings, offeringFacts, useInUse } from "./MoreSettings";
 import { useAnnounce } from "./useAnnounce";
 import { ScrollRegion } from "@/components/ui/ScrollRegion";
+import { CourtRetirement } from "./CourtRetirement";
 
 /** A surface's name as customers read it, in the same language. */
 const surfaceLabel = (t: T, x: string) => {
@@ -340,6 +341,8 @@ export function CourtsTab({
         {head}
         <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-sm text-slate-600">{t("mgr.ct.firstCourts")}</p>
         {addForm}
+        {/* Courts retired here, to bring back (lib/court-retirement.ts). */}
+        <CourtRetirement key={`retired-${venue.id}`} venueId={venue.id} courts={venue.courts} onChanged={refreshVenues} />
       </div>
     );
 
@@ -393,6 +396,9 @@ export function CourtsTab({
       )}
 
       {venue && venue.courts.length > 0 && <PriceGridPanel key={`grid-${venue.id}`} courts={venue.courts} />}
+
+      {/* Taking a court off sale for good, and the courts retired, with Bring back (lib/court-retirement.ts, ADR 0118). */}
+      {venue && <CourtRetirement key={`retired-${venue.id}`} venueId={venue.id} courts={venue.courts} onChanged={refreshVenues} />}
 
       {venue && venue.courts.length > 0 && (
         <ManagerOnly may="datedCourtChanges">

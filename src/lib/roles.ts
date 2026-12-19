@@ -26,6 +26,8 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   // A venue's close-down (ADR 0093): its managers read it and may ask for one; acting on it is the platform owner's (in the route).
   { path: /^\/api\/admin\/close-down(\/request)?$/, methods: "all" },
   { path: /^\/api\/admin\/courts(\/\d+)?$/, methods: ["POST", "PATCH", "DELETE"] },
+  // Retiring a court and bringing it back (lib/court-retirement.ts, ADR 0118); the desk may read the retired ones.
+  { path: /^\/api\/admin\/court-retirement$/, methods: ["POST"] },
   { path: /^\/api\/admin\/classes(\/\d+)?$/, methods: ["POST", "DELETE"] },
   // Moving a class (POST /api/admin/classes/:id/move) is not listed: front desk may move a class at its own venue unless a manager turns that off for the
   // venue (the route asks `venues.desk_may_move_classes` and answers as this list does), and a move that is consequential or exceptional waits for a
@@ -177,8 +179,9 @@ export const MANAGER_ONLY: { path: RegExp; methods: string[] | "all" }[] = [
   { path: /^\/api\/admin\/courts\/\d+\/changes(\/\d+)?$/, methods: ["POST", "PATCH", "DELETE"] },
   // Clearing test bookings from before going live gives back what was paid; keeping one as real puts it in the books (lib/test-bookings.ts).
   { path: /^\/api\/admin\/test-bookings$/, methods: ["POST"] },
-  // Adding a branch, and starting it from another's set-up (lib/branch-copy.ts): a business manager's.
-  { path: /^\/api\/admin\/branches$/, methods: ["POST"] },
+  // Adding a branch, and starting it from another's set-up (lib/branch-copy.ts), and removing one still being set up
+  // (lib/branch-removal.ts): a business manager's (or the platform owner's, for removing one).
+  { path: /^\/api\/admin\/branches$/, methods: ["POST", "DELETE"] },
   // Ticking "details checked" on the set-up checklist, or hiding it: setting the venue up is a manager's (lib/setup.ts); the desk may read it.
   { path: /^\/api\/admin\/setup$/, methods: ["POST"] },
   // The setup journey (lib/guide): what it knows of the venue's configuration, the manager's answers and what they reviewed.
@@ -241,6 +244,7 @@ export const STAFF_ACTIONS = {
   goLive: "POST /api/admin/go-live",
   testBookings: "POST /api/admin/test-bookings",
   addBranch: "POST /api/admin/branches",
+  removeBranch: "DELETE /api/admin/branches",
   reviews: "POST /api/admin/reviews",
   dataRequest: "GET /api/admin/data-request",
   billing: "POST /api/admin/billing",
@@ -249,6 +253,7 @@ export const STAFF_ACTIONS = {
   // Courts & rates
   courts: "POST /api/admin/courts",
   courtChange: "PATCH /api/admin/courts/1",
+  courtRetire: "POST /api/admin/court-retirement",
   datedCourtChanges: "POST /api/admin/courts/1/changes",
   activities: "POST /api/admin/activities",
   courtLinks: "POST /api/admin/court-links",

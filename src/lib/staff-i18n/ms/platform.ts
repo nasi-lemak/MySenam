@@ -369,6 +369,21 @@ const ms: Record<keyof typeof en, string> = {
   "vsc.ev.registerDone": "Permohonan dibuat",
   "vsc.sub.fit": "dengan pilihan",
   "vsc.sub.plain": "tanpa pilihan",
+  "biz.rm.remove": "Buang",
+  "biz.rm.removeFor": "Buang {name}",
+  "biz.rm.title": "Buang {name}?",
+  "biz.rm.body": "{name} belum pernah beroperasi, jadi ia dibuang bersama semua yang disediakan di situ: gelanggang, kadar, peraturan, kelas, foto dan lognya sendiri. Cawangan yang pernah menjual apa-apa atau menyimpan butiran pelanggan tidak dibuang. Tindakan ini tidak boleh dibatalkan.",
+  "biz.rm.removed": "{name} telah dibuang. Log perniagaan mencatatnya.",
+  "biz.rm.holds": "{name} tidak dibuang: ia menyimpan {holds}.",
+  "biz.rm.live": "{name} sudah beroperasi, jadi ia tidak dibuang. Cawangan yang beroperasi ditutup buat selama-lamanya melalui penutupan, yang menyelesaikan apa yang dipegang pelanggannya: mohon penutupan di bawah Penutupan.",
+  "biz.rm.onlyOne": "{name} ialah satu-satunya cawangan perniagaan, jadi ia tidak dibuang di sini.",
+  "biz.rm.hold.bookings": "tempahan ({n})",
+  "biz.rm.hold.payments": "bayaran atau resit ({n})",
+  "biz.rm.hold.passes": "pas yang dijual ({n})",
+  "biz.rm.hold.memberships": "keahlian ({n})",
+  "biz.rm.hold.entries": "penyertaan ({n})",
+  "biz.rm.hold.customers": "butiran pelanggan ({n})",
+  "biz.rm.hold.staff": "akaun kakitangan yang berpangkalan di situ ({n})",
 };
 
 export default ms;

@@ -369,6 +369,21 @@ const zh: Record<keyof typeof en, string> = {
   "vsc.ev.registerDone": "提交申请",
   "vsc.sub.fit": "带有选择",
   "vsc.sub.plain": "没有选择",
+  "biz.rm.remove": "移除",
+  "biz.rm.removeFor": "移除{name}",
+  "biz.rm.title": "移除{name}？",
+  "biz.rm.body": "{name}从未上线，因此会连同在此设置的一切一并移除：其场地、价格、规则、课程、照片和本身的日志。已售出任何项目或保存客户资料的分店不会被移除。此操作无法撤销。",
+  "biz.rm.removed": "{name}已移除，并已记录在企业日志中。",
+  "biz.rm.holds": "{name}未被移除：其中有{holds}。",
+  "biz.rm.live": "{name}已上线，因此不会被移除。已上线的分店须通过结业流程永久关闭，以处理客户持有的项目：请在“结业”下申请。",
+  "biz.rm.onlyOne": "{name}是该企业唯一的分店，因此不在此处移除。",
+  "biz.rm.hold.bookings": "预订（{n}）",
+  "biz.rm.hold.payments": "付款或收据（{n}）",
+  "biz.rm.hold.passes": "已售套票（{n}）",
+  "biz.rm.hold.memberships": "会员资格（{n}）",
+  "biz.rm.hold.entries": "报名（{n}）",
+  "biz.rm.hold.customers": "客户资料（{n}）",
+  "biz.rm.hold.staff": "以此为据点的员工账户（{n}）",
 };
 
 export default zh;
