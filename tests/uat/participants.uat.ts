@@ -313,8 +313,8 @@ describe("participants: children apart from the account that books for them", ()
       await atCounter();
       await page.getByText("Nobody this venue knows on this number.").waitFor();
       await page.getByRole("button", { name: "Add somebody new on this number" }).click();
-      await page.getByPlaceholder("Their first name").fill("Mei");
-      await page.getByPlaceholder("Birth year (optional)").fill("2015");
+      await page.getByLabel("Their first name").fill("Mei");
+      await page.getByLabel("Birth year (optional)").fill("2015");
       await page.getByLabel("The guardian is their").selectOption({ label: "guardian is their parent" });
       await page.getByLabel(`${guardian.name} told me they are this person's parent`, { exact: false }).check();
       await page.getByRole("button", { name: "Add", exact: true }).click();

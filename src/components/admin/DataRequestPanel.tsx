@@ -17,7 +17,8 @@ export function DataRequestPanel({ venues }: { venues: ManagedVenue[] }) {
   const t = useStaffT();
   const [venueId, setVenueId] = useDashboardVenue(venues);
   const [phone, setPhone] = useState("");
-  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm";
+  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900";
+  const label = "flex flex-col text-xs font-medium text-fg-muted";
   const ready = venueId > 0 && phone.replace(/\D/g, "").length >= 7;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,26 +51,38 @@ export function DataRequestPanel({ venues }: { venues: ManagedVenue[] }) {
       <p className="mt-1 text-sm text-slate-500">
         {t("dreq.intro")}
       </p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      {/* A form, so Enter in the number downloads the file. */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void download();
+        }}
+        className="mt-3 flex flex-wrap items-end gap-2"
+      >
         {venues.length > 1 && (
-          <select aria-label={t("c.venue")} value={venueId} onChange={(e) => setVenueId(Number(e.target.value))} className={input}>
-            {venues.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
+          <label className={label}>
+            {t("c.venue")}
+            <select value={venueId} onChange={(e) => setVenueId(Number(e.target.value))} className={`mt-1 ${input}`}>
+              {venues.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-        <input aria-label={t("dreq.phone")} placeholder={t("dreq.phone")} value={phone} onChange={(e) => setPhone(e.target.value)} className={input} />
+        <label className={label}>
+          {t("dreq.phone")}
+          <input type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} className={`mt-1 ${input}`} />
+        </label>
         <button
-          type="button"
+          type="submit"
           disabled={!ready || busy}
-          onClick={download}
           className={`rounded-md px-3 py-2 text-sm font-semibold text-white ${ready && !busy ? "bg-brand-600 hover:bg-brand-700" : "bg-slate-300"}`}
         >
           {t("c.download")}
         </button>
-      </div>
+      </form>
       {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
     </section>
   );

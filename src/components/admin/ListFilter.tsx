@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { StaffPhrase } from "@/lib/staff-i18n";
+import { STAFF_TAP } from "@/components/ui/Button";
 import { useStaffT } from "./StaffLanguage";
 
 /** What a list is asked for: the words typed, a status, a page (lib/list-search.ts). */
@@ -21,7 +22,9 @@ export function listParams(query: ListQuery): string {
 /**
  * Search, a status and pages for one of the counter's lists that grow
  * (X1-7): memberships, passes, receipts, vouchers, invoices. Searching or
- * choosing a status goes back to the first page.
+ * choosing a status goes back to the first page. Emptying the box (deleting
+ * the words, or the browser's own ✕) shows the whole list again at once, and
+ * *Clear* does the same while a search is applied.
  */
 export function ListFilter({
   query,
@@ -54,7 +57,11 @@ export function ListFilter({
         <input
           type="search"
           value={typed}
-          onChange={(e) => setTyped(e.target.value)}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            // Nothing left to search for: the whole list again, without waiting for Find.
+            if (e.target.value.trim() === "" && query.q !== "") onChange({ ...query, q: "", page: 1 });
+          }}
           placeholder={t(placeholder ?? "p8b.list.search")}
           aria-label={t("p8b.list.searchLabel")}
           className={`w-56 ${input}`}
@@ -62,6 +69,18 @@ export function ListFilter({
         <button type="submit" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500">
           {t("p8b.list.find")}
         </button>
+        {query.q !== "" && (
+          <button
+            type="button"
+            onClick={() => {
+              setTyped("");
+              onChange({ ...query, q: "", page: 1 });
+            }}
+            className={`rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500 ${STAFF_TAP}`}
+          >
+            {t("p8b.list.clear")}
+          </button>
+        )}
       </form>
       <select value={query.status} onChange={(e) => onChange({ ...query, status: e.target.value, page: 1 })} aria-label={t("p8b.list.status")} className={input}>
         <option value="">{t("p8b.list.all")}</option>

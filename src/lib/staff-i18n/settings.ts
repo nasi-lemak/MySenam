@@ -682,6 +682,7 @@ const en = {
   "r9b.peak": "Peak",
   "r9b.peakLights": "Its own peak hours and lights fee from then too",
   "r9b.peakLightsHint": "Unticked, the court's own peak hours and lights fee stay as they are on that date.",
+  "r9b.peakLightsEmpty": "Peak hours left empty are the venue's, and a lights fee left empty is none. An end earlier than its start is the next morning.",
   "r9b.peakLightsLine": "peak weekdays {weekday}, weekends {weekend}; lights {lights}",
   "r9b.venues": "the venue's",
   "r9b.lightsLine": "{fee} an hour from {time}",

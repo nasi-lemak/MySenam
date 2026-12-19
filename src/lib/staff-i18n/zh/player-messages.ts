@@ -206,7 +206,7 @@ const zh: Record<keyof typeof en, string> = {
   "msg4.hold.groupLabel": "小组编号",
   "msg4.hold.childLabel": "孩子的账户编号",
   "msg4.hold.referenceLabel": "外部参考说明，用文字（不含号码）",
-  "msg4.hold.reviewOnLabel": "复核日期（年-月-日，可不填）",
+  "msg4.hold.reviewOnLabel": "复核日期（可不填）",
   "msg4.hold.dueCases": "有 {cases} 个已结案件和 {holds} 项保全已保留超过 {months} 个月。这是提示您作出决定，并非删除。",
   "msg4.hold.keep": "保留：已复核",
   "msg4.hold.closedCase": "{group} 中的案件 {id}，{when} 结案",

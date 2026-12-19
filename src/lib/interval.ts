@@ -115,6 +115,15 @@ export function clockOf(minute: number): string {
   return `${String(h).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 }
 
+/**
+ * The end of a window picked on a clock (a time picker has no 25:00): before
+ * its start, it is the next morning, 01:00 after 18:00 being 25:00, up to
+ * LATEST_MINUTE. The same start and end stay the same (no window at all).
+ */
+export function endAfterStart(start: number, end: number): number {
+  return end < start && end < 1440 && end + 1440 <= LATEST_MINUTE ? end + 1440 : end;
+}
+
 /** "18:07" or "18:07:00" to minutes; an hour below the venue's opening may be meant as after midnight by the caller. */
 export function parseClock(text: unknown): number | null {
   if (typeof text !== "string") return null;

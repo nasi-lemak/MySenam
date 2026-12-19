@@ -104,19 +104,19 @@ export function CounterEntry({
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col text-xs text-fg-muted">
           {t("lg5.phone")}
-          <input required value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className={input} />
+          <input required type="tel" inputMode="tel" autoComplete="off" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className={input} />
         </label>
         {!who && (
           <label className="flex flex-col text-xs text-fg-muted">
             {t("lg5.name")}
-            <input required minLength={2} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={input} />
+            <input required minLength={2} autoComplete="off" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={input} />
           </label>
         )}
         {category !== "open" && genders(f.gender, (v) => setF({ ...f, gender: v }), t("lg5.gender"))}
         {teamSize === 2 && (
           <label className="flex flex-col text-xs text-fg-muted">
             {t("lg5.partner")}
-            <input required minLength={2} value={f.partner} onChange={(e) => setF({ ...f, partner: e.target.value })} className={input} />
+            <input required minLength={2} autoComplete="off" value={f.partner} onChange={(e) => setF({ ...f, partner: e.target.value })} className={input} />
           </label>
         )}
         {teamSize === 2 && (category === "mixed" || (kind === "league" && category !== "open")) &&
@@ -125,18 +125,18 @@ export function CounterEntry({
           <>
             <label className="flex flex-col text-xs text-fg-muted">
               {t("lg5.teamName")}
-              <input required minLength={2} value={f.teamName} onChange={(e) => setF({ ...f, teamName: e.target.value })} className={input} />
+              <input required minLength={2} autoComplete="off" value={f.teamName} onChange={(e) => setF({ ...f, teamName: e.target.value })} className={input} />
             </label>
             <label className="flex flex-col text-xs text-fg-muted">
               {t("lg5.roster")}
-              <textarea required rows={3} value={f.roster} onChange={(e) => setF({ ...f, roster: e.target.value })} className={input} />
+              <textarea required rows={3} autoComplete="off" value={f.roster} onChange={(e) => setF({ ...f, roster: e.target.value })} className={input} />
             </label>
           </>
         )}
         {mark && (
           <label className="flex flex-col text-xs text-fg-muted">
             {t("lg5.entryMark")}
-            <input value={f.entryMark} onChange={(e) => setF({ ...f, entryMark: e.target.value })} className={`w-28 ${input}`} />
+            <input autoComplete="off" value={f.entryMark} onChange={(e) => setF({ ...f, entryMark: e.target.value })} className={`w-28 ${input}`} />
           </label>
         )}
         {ageRange && (
@@ -163,7 +163,7 @@ export function CounterEntry({
           <>
             <label className="flex flex-col text-xs text-fg-muted">
               {t("lg5.guardianName")}
-              <input required minLength={2} value={f.guardian} onChange={(e) => setF({ ...f, guardian: e.target.value })} className={input} />
+              <input required minLength={2} autoComplete="off" value={f.guardian} onChange={(e) => setF({ ...f, guardian: e.target.value })} className={input} />
             </label>
             <label className="flex items-center gap-1 text-xs text-slate-600">
               <input type="checkbox" required checked={f.guardianOk} onChange={(e) => setF({ ...f, guardianOk: e.target.checked })} />

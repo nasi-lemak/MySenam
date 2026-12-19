@@ -20,7 +20,8 @@ import { useAskText, useConfirm } from "@/components/ui/ConfirmDialog";
 import { useAnnounce } from "./useAnnounce";
 import { announce } from "@/components/ui/Announcer";
 
-const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
+const input = "rounded-md border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900 focus:border-brand-500 focus:outline-none";
+const label = "flex flex-col text-xs font-medium text-fg-muted";
 
 const pinText = (t: StaffT): PinPickerText => ({
   label: t("biz.pin.label"),
@@ -188,7 +189,7 @@ export function BranchRequestPanel({
       {confirmDialog}
       <h2 className="text-lg font-bold">{t("biz.addBranch")}</h2>
       <p className="mt-1 text-sm text-slate-500">{t("biz.addBranchIntro", { business: businessName })}</p>
-      <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-slate-300 bg-white p-4">
+      <form onSubmit={submit} className="mt-3 space-y-3 rounded-xl border border-dashed border-slate-300 bg-white p-4">
         {googleEnabled && <div className="w-full"><GoogleLocationChoice placeId={googlePlaceId} address={form.address}
           onChange={(id, typedName) => {
             if (id && id !== googlePlaceId) { setPin(null); setPinVersion(n => n + 1); }
@@ -197,12 +198,30 @@ export function BranchRequestPanel({
             setShowPin(false);
             if (typedName) setForm(old => ({ ...old, name: old.name || typedName.slice(0, 100) }));
           }} /></div>}
-        <input required minLength={2} placeholder={t("biz.branchName")} aria-label={t("biz.branchName")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`w-52 ${input}`} />
-        <input required minLength={2} placeholder={t("biz.area")} aria-label={t("biz.area")} value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} className={`w-40 ${input}`} />
-        <input required minLength={5} placeholder={t("biz.address")} aria-label={t("biz.address")} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={`w-64 ${input}`} />
+        {/* Labels above the fields, so what each is stays said once something is typed in it (as the owner's Add a venue, VenuesTab.tsx). */}
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className={label}>
+            {t("biz.branchName")}
+            <input required minLength={2} autoComplete="organization" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`mt-1 w-full ${input}`} />
+          </label>
+          <label className={label}>
+            {t("biz.area")}
+            <input required minLength={2} value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} className={`mt-1 w-full ${input}`} />
+          </label>
+          <label className={`${label} sm:col-span-2`}>
+            {t("biz.address")}
+            <input required minLength={5} autoComplete="street-address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={`mt-1 w-full ${input}`} />
+          </label>
+          <label className={label}>
+            {t("c.phone")}
+            <input required type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`mt-1 w-full ${input}`} />
+          </label>
+          <label className={label}>
+            {t("biz.anything")}
+            <input autoComplete="off" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`mt-1 w-full ${input}`} />
+          </label>
+        </div>
         <AddressDetailsFields value={addressDetails} onChange={setAddressDetails} />
-        <input required placeholder={t("c.phone")} aria-label={t("c.phone")} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`w-40 ${input}`} />
-        <input placeholder={t("biz.anything")} aria-label={t("biz.anything")} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`min-w-0 flex-1 ${input}`} />
         <div className="w-full">
           {googlePlaceId && <button type="button" className="min-h-11 text-sm underline" aria-expanded={showPin} onClick={() => setShowPin(v => !v)}>{t("biz.pin.label")}</button>}
           {!pin && !googlePlaceId && <LocationLater checked={locationLater} onChange={setLocationLater} />}

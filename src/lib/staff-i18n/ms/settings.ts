@@ -678,6 +678,7 @@ const ms: Record<keyof typeof en, string> = {
   "r9b.peak": "Waktu puncak",
   "r9b.peakLights": "Waktu puncak dan fi lampu sendiri mulai tarikh itu juga",
   "r9b.peakLightsHint": "Jika tidak ditanda, waktu puncak dan fi lampu gelanggang kekal seperti pada tarikh itu.",
+  "r9b.peakLightsEmpty": "Waktu puncak yang dibiarkan kosong ialah waktu tempat itu, dan caj lampu yang dibiarkan kosong bermakna tiada. Waktu tamat yang lebih awal daripada waktu mula ialah pagi esoknya.",
   "r9b.peakLightsLine": "puncak hari biasa {weekday}, hujung minggu {weekend}; lampu {lights}",
   "r9b.venues": "ikut venue",
   "r9b.lightsLine": "{fee} sejam mulai {time}",

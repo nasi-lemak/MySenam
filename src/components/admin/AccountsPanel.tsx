@@ -109,7 +109,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
   const [y, m] = thisMonth.split("-").map(Number);
   const lastMonth = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 
-  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none";
   return (
     <section className="border-t border-slate-200 pt-6">
       <h2 className="text-lg font-bold">{t("acc.title")}</h2>
@@ -195,7 +195,7 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
               ))}
               {may("accountBookers") && (
               <form
-                className="flex flex-wrap items-center gap-1"
+                className="flex flex-wrap items-end gap-1"
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const b = booker[a.id] ?? { name: "", phone: "" };
@@ -203,18 +203,27 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
                     setBooker({ ...booker, [a.id]: { name: "", phone: "" } });
                 }}
               >
-                <input
-                  placeholder={t("acc.whoMayBook")} aria-label={t("acc.whoMayBook")}
-                  value={booker[a.id]?.name ?? ""}
-                  onChange={(e) => setBooker({ ...booker, [a.id]: { phone: booker[a.id]?.phone ?? "", name: e.target.value } })}
-                  className="w-32 rounded-md border border-slate-300 px-2 py-1 text-xs"
-                />
-                <input
-                  placeholder={t("acc.theirPhone")} aria-label={t("acc.theirPhone")}
-                  value={booker[a.id]?.phone ?? ""}
-                  onChange={(e) => setBooker({ ...booker, [a.id]: { name: booker[a.id]?.name ?? "", phone: e.target.value } })}
-                  className="w-28 rounded-md border border-slate-300 px-2 py-1 text-xs"
-                />
+                {/* Somebody else's name and number, typed by staff: never the browser's own. */}
+                <label className="flex flex-col text-xs text-fg-muted">
+                  {t("acc.whoMayBook")}
+                  <input
+                    autoComplete="off"
+                    value={booker[a.id]?.name ?? ""}
+                    onChange={(e) => setBooker({ ...booker, [a.id]: { phone: booker[a.id]?.phone ?? "", name: e.target.value } })}
+                    className="mt-0.5 w-32 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-900"
+                  />
+                </label>
+                <label className="flex flex-col text-xs text-fg-muted">
+                  {t("acc.theirPhone")}
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="off"
+                    value={booker[a.id]?.phone ?? ""}
+                    onChange={(e) => setBooker({ ...booker, [a.id]: { name: booker[a.id]?.name ?? "", phone: e.target.value } })}
+                    className="mt-0.5 w-28 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-900"
+                  />
+                </label>
                 <button className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium hover:border-brand-500">{t("c.add")}</button>
               </form>
               )}
@@ -306,11 +315,27 @@ export function AccountsPanel({ venues }: { venues: ManagedVenue[] }) {
       <ManagerOnly may="accounts">
       <form onSubmit={save} className="mt-4 grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3">
         <p className="text-sm font-semibold sm:col-span-3">{form.id ? t("acc.changeName", { name: form.name }) : t("acc.open")}</p>
-        <input required placeholder={t("acc.org")} aria-label={t("acc.org")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} />
-        <input placeholder={t("acc.contact")} aria-label={t("acc.contact")} value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} className={input} />
-        <input required type="email" placeholder={t("acc.email")} aria-label={t("acc.email")} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={input} />
-        <input placeholder={t("acc.address")} aria-label={t("acc.address")} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={input} />
-        <input placeholder={t("acc.taxNo")} aria-label={t("acc.taxNo")} value={form.taxNo} onChange={(e) => setForm({ ...form, taxNo: e.target.value })} className={input} />
+        {/* The organisation's details, typed by staff: never the browser's own. */}
+        <label className="flex flex-col text-xs text-fg-muted">
+          {t("acc.org")}
+          <input required autoComplete="off" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} />
+        </label>
+        <label className="flex flex-col text-xs text-fg-muted">
+          {t("acc.contact")}
+          <input autoComplete="off" value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} className={input} />
+        </label>
+        <label className="flex flex-col text-xs text-fg-muted">
+          {t("acc.email")}
+          <input required type="email" autoComplete="off" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={input} />
+        </label>
+        <label className="flex flex-col text-xs text-fg-muted">
+          {t("acc.address")}
+          <input autoComplete="off" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={input} />
+        </label>
+        <label className="flex flex-col text-xs text-fg-muted">
+          {t("acc.taxNo")}
+          <input autoComplete="off" value={form.taxNo} onChange={(e) => setForm({ ...form, taxNo: e.target.value })} className={input} />
+        </label>
         <div className="flex flex-wrap gap-2">
           <label className="flex flex-1 flex-col text-xs text-fg-muted">
             {t("acc.daysToPay")}

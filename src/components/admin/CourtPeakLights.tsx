@@ -2,7 +2,8 @@
 
 import { readJson } from "@/lib/read-response";
 import { useState } from "react";
-import { formatMinute, parseClock } from "@/lib/interval";
+import { endAfterStart, formatMinute, parseClock } from "@/lib/interval";
+import { ClockText } from "@/components/ClockField";
 import { money } from "@/lib/region";
 import type { Court } from "@/lib/types";
 import { useStaffT } from "./StaffLanguage";
@@ -73,7 +74,7 @@ function CourtPeakLightsRow({ court, onSaved }: { court: Court; onSaved: (notice
     if (from.trim() === "" && until.trim() === "") return null;
     const f = parseClock(from);
     const u = parseClock(until);
-    return f === null || u === null ? undefined : { from: f, until: u };
+    return f === null || u === null ? undefined : { from: f, until: endAfterStart(f, u) };
   };
 
   async function save() {
@@ -108,9 +109,14 @@ function CourtPeakLightsRow({ court, onSaved }: { court: Court; onSaved: (notice
     setBusy(false);
   }
 
-  const input = (k: keyof Draft, label: string, placeholder: string) => (
-    <input value={d[k]} onChange={set(k)} aria-label={label} placeholder={placeholder} inputMode="numeric" className="w-16 rounded-md border border-slate-200 px-1.5 py-1 text-xs" />
-  );
+  const box = "rounded-md border border-slate-200 px-1.5 py-1 text-xs";
+  // Times on the device's time picker: a phone's number pad has no ":" (components/ClockField.tsx `ClockText`).
+  const input = (k: keyof Draft, label: string, placeholder: string) =>
+    k === "lightsFee" ? (
+      <input value={d[k]} onChange={set(k)} aria-label={label} placeholder={placeholder} inputMode="decimal" className={`w-16 ${box}`} />
+    ) : (
+      <ClockText value={d[k]} onChange={(v) => setD({ ...d, [k]: v })} label={label} className={`w-24 ${box}`} />
+    );
   return (
     <tr className="border-t border-slate-100 align-top">
       <td className="py-1.5 pr-2 font-medium">{court.name}</td>

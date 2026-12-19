@@ -501,6 +501,7 @@ const zh: Record<keyof typeof en, string> = {
   "p8b.list.searchInvoices": "发票号或账户",
   "p8b.list.searchLabel": "搜索清单",
   "p8b.list.find": "查找",
+  "p8b.list.clear": "清除搜索",
   "p8b.list.status": "显示",
   "p8b.list.all": "全部",
   "p8b.list.active": "有效",

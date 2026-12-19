@@ -109,7 +109,8 @@ export function VouchersPanel({ venues }: { venues: ManagedVenue[] }) {
     await load();
   }
 
-  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none";
+  const input = "rounded-md border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900 focus:border-brand-500 focus:outline-none";
+  const label = "flex flex-col text-xs font-medium text-fg-muted";
   return (
     <section className="border-t border-slate-200 pt-6">
       {confirmDialog}
@@ -118,27 +119,49 @@ export function VouchersPanel({ venues }: { venues: ManagedVenue[] }) {
         {t("vch.intro")}
       </p>
       {venues.length > 1 && (
-        <select aria-label={t("q8b.l.venue")} value={venueId} onChange={(e) => setVenueId(Number(e.target.value))} className={`mt-3 ${input}`}>
-          {venues.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </select>
+        <label className={`mt-3 ${label} w-fit`}>
+          {t("q8b.l.venue")}
+          <select value={venueId} onChange={(e) => setVenueId(Number(e.target.value))} className={`mt-1 ${input}`}>
+            {venues.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
+      {/* The buyer's details, typed by staff: never the browser's own (components/admin/WalkInSheet.tsx). */}
       <form onSubmit={sell} className="mt-3 grid gap-2 sm:grid-cols-3">
-        <input aria-label={t("c.amount")} type="number" min={10} step={0.01} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className={input} />
-        <input aria-label={t("vch.boughtBy")} placeholder={t("vch.boughtBy")} required value={form.buyerName} onChange={(e) => setForm({ ...form, buyerName: e.target.value })} className={input} />
-        <input aria-label={t("vch.buyerEmail")} placeholder={t("vch.buyerEmail")} type="email" value={form.buyerEmail} onChange={(e) => setForm({ ...form, buyerEmail: e.target.value })} className={input} />
-        <input aria-label={t("vch.recipient")} placeholder={t("vch.recipient")} value={form.recipientName} onChange={(e) => setForm({ ...form, recipientName: e.target.value })} className={input} />
-        <input aria-label={t("vch.message")} placeholder={t("vch.message")} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={input} />
-        <select aria-label={t("vch.paidBy")} value={form.via} onChange={(e) => setForm({ ...form, via: e.target.value })} className={input}>
-          {COUNTER_METHODS.map((m: CounterMethod) => (
-            <option key={m} value={m}>
-              {t(`c.via.${m}`)}
-            </option>
-          ))}
-        </select>
+        <label className={label}>
+          {t("c.amount")}
+          <input type="number" min={10} step={0.01} inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className={`mt-1 ${input}`} />
+        </label>
+        <label className={label}>
+          {t("vch.boughtBy")}
+          <input required autoComplete="off" value={form.buyerName} onChange={(e) => setForm({ ...form, buyerName: e.target.value })} className={`mt-1 ${input}`} />
+        </label>
+        <label className={label}>
+          {t("vch.buyerEmail")}
+          <input type="email" autoComplete="off" value={form.buyerEmail} onChange={(e) => setForm({ ...form, buyerEmail: e.target.value })} className={`mt-1 ${input}`} />
+        </label>
+        <label className={label}>
+          {t("vch.recipient")}
+          <input autoComplete="off" value={form.recipientName} onChange={(e) => setForm({ ...form, recipientName: e.target.value })} className={`mt-1 ${input}`} />
+        </label>
+        <label className={label}>
+          {t("vch.message")}
+          <input autoComplete="off" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`mt-1 ${input}`} />
+        </label>
+        <label className={label}>
+          {t("vch.paidBy")}
+          <select value={form.via} onChange={(e) => setForm({ ...form, via: e.target.value })} className={`mt-1 ${input}`}>
+            {COUNTER_METHODS.map((m: CounterMethod) => (
+              <option key={m} value={m}>
+                {t(`c.via.${m}`)}
+              </option>
+            ))}
+          </select>
+        </label>
         <button className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 sm:col-span-3 sm:justify-self-start">
           {t("vch.sell")}
         </button>

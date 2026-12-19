@@ -37,3 +37,25 @@ export function ClockField({
     />
   );
 }
+
+/**
+ * A time of day kept as the text "HH:MM" a form sends, or empty: the device's
+ * own time picker, since a phone's number pad has no ":" to type one with.
+ * A time past midnight ("25:00", the business day's next morning) shows as
+ * its clock time (01:00) and is kept as it was until changed; an end picked
+ * before its start is read as the next morning (lib/interval.ts
+ * `endAfterStart`).
+ */
+export function ClockText({ value, onChange, label, className }: { value: string; onChange: (text: string) => void; label: string; className?: string }) {
+  const minute = parseClock(value);
+  return (
+    <input
+      type="time"
+      step={60}
+      aria-label={label}
+      value={minute === null ? "" : clockOf(minute)}
+      onChange={(e) => onChange(e.target.value)}
+      className={className}
+    />
+  );
+}

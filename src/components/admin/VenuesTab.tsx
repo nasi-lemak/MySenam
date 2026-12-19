@@ -696,6 +696,8 @@ function VenueRow({
       <label className="flex flex-col text-xs font-medium text-fg-muted">
         {t("c.phone")}
         <input
+          type="tel"
+          inputMode="tel"
           value={fields.phone}
           onChange={(e) => setFields({ ...fields, phone: e.target.value })}
           className={`mt-1 w-36 ${inputClass}`}
@@ -826,6 +828,8 @@ function VenueRow({
             <label className="flex flex-col text-xs font-medium text-fg-muted">
               {t("vn.emergencyPhone")}
               <input
+                type="tel"
+                inputMode="tel"
                 value={fields.emergencyPhone}
                 onChange={(e) => setFields({ ...fields, emergencyPhone: e.target.value })}
                 placeholder={`+${region().phone.countryCode} ${region().phone.example.replace(/^0/, "")}`}
